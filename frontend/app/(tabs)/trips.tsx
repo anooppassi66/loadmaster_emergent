@@ -1,0 +1,226 @@
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  formatCurrency,
+  formatDate,
+  listCustomers,
+  listMaterials,
+  listTrips,
+  listVehicles,
+} from "../../src/store";
+import type { Customer, Material, Trip, Vehicle } from "../../src/types";
+import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { Chip } from "../../src/ui";
+
+export default function TripsScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [query, setQuery] = useState("");
+
+  const load = useCallback(async () => {
+    const [t, c, m, v] = await Promise.all([
+      listTrips(),
+      listCustomers(),
+      listMaterials(),
+      listVehicles(),
+    ]);
+    setTrips(t.sort((a, b) => (a.date < b.date ? 1 : -1)));
+    setCustomers(c);
+    setMaterials(m);
+    setVehicles(v);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return trips;
+    return trips.filter((t) => {
+      const cust = customers.find((c) => c.id === t.customerId);
+      const mat = materials.find((m) => m.id === t.materialId);
+      const veh = vehicles.find((v) => v.id === t.vehicleId);
+      return (
+        (cust?.name || "").toLowerCase().includes(q) ||
+        (mat?.name || "").toLowerCase().includes(q) ||
+        (veh?.number || "").toLowerCase().includes(q) ||
+        t.dcNo.toLowerCase().includes(q)
+      );
+    });
+  }, [query, trips, customers, materials, vehicles]);
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Text style={styles.title}>All Trips</Text>
+        <Pressable
+          testID="trips-add-btn"
+          onPress={() => router.push("/add-trip")}
+          style={styles.addBtn}
+        >
+          <Text style={styles.addBtnText}>+ Add</Text>
+        </Pressable>
+      </View>
+      <View style={styles.searchWrap}>
+        <TextInput
+          testID="trips-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search customer / DC / material / vehicle"
+          placeholderTextColor={colors.muted}
+          style={styles.search}
+        />
+      </View>
+
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: spacing.xl,
+        }}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No trips yet</Text>
+            <Text style={styles.emptyText}>
+              Log your first delivery to start building the ledger.
+            </Text>
+            <Pressable
+              testID="trips-empty-add"
+              onPress={() => router.push("/add-trip")}
+              style={styles.emptyCta}
+            >
+              <Text style={styles.emptyCtaText}>+ Add First Trip</Text>
+            </Pressable>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const cust = customers.find((c) => c.id === item.customerId);
+          const mat = materials.find((m) => m.id === item.materialId);
+          const veh = vehicles.find((v) => v.id === item.vehicleId);
+          return (
+            <Pressable
+              testID={`trip-row-${item.id}`}
+              onPress={() =>
+                cust && router.push(`/customer/${cust.id}`)
+              }
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.rowTop}>
+                <Text style={styles.custName}>{cust?.name || "Unknown"}</Text>
+                <Text style={styles.amount}>{formatCurrency(item.amount)}</Text>
+              </View>
+              <View style={styles.rowMid}>
+                <Text style={styles.meta}>{formatDate(item.date)}</Text>
+                <Text style={styles.metaDot}>•</Text>
+                <Text style={styles.meta}>DC {item.dcNo || "—"}</Text>
+              </View>
+              <View style={styles.rowBottom}>
+                <Chip label={mat?.name || "Material"} tone="brand" />
+                <Chip label={`Qty ${item.quantity}`} tone="neutral" />
+                <Chip label={`₹${item.rate}`} tone="neutral" />
+                {veh ? <Chip label={veh.number} tone="info" /> : null}
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  title: { fontSize: 22, fontWeight: "800", color: colors.onSurface },
+  addBtn: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  addBtnText: { color: "#fff", fontWeight: "700" },
+  searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  search: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: colors.onSurface,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  rowTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  custName: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  amount: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.error,
+  },
+  rowMid: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    marginTop: 4,
+  },
+  meta: { fontSize: 12, color: colors.muted },
+  metaDot: { color: colors.muted, marginHorizontal: 4 },
+  rowBottom: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  empty: { padding: spacing.xl, alignItems: "center" },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },
+  emptyText: {
+    color: colors.muted,
+    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
+    textAlign: "center",
+  },
+  emptyCta: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  emptyCtaText: { color: "#fff", fontWeight: "700" },
+});

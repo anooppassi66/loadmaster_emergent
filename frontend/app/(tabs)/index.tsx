@@ -1,0 +1,400 @@
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
+import {
+  formatCurrency,
+  getAllCustomerBalances,
+  getDashboardTotals,
+} from "../../src/store";
+import type { CustomerBalance } from "../../src/store";
+import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { Card, Chip } from "../../src/ui";
+
+export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [totals, setTotals] = useState({
+    totalDebit: 0,
+    totalCredit: 0,
+    net: 0,
+    tripCount: 0,
+    customerCount: 0,
+  });
+  const [customers, setCustomers] = useState<CustomerBalance[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    const [t, c] = await Promise.all([getDashboardTotals(), getAllCustomerBalances()]);
+    setTotals(t);
+    setCustomers(
+      c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
+    );
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: spacing.xl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
+      >
+        {/* Hero */}
+        <LinearGradient
+          colors={[colors.brand, colors.surfaceInverse]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
+        >
+          <Text style={styles.heroBrand}>GSM Suppliers</Text>
+          <Text style={styles.heroSub}>Business Ledger</Text>
+
+          <View style={styles.netCard}>
+            <Text style={styles.netLabel}>Net Balance</Text>
+            <Text
+              style={[
+                styles.netAmount,
+                { color: totals.net >= 0 ? colors.error : colors.success },
+              ]}
+              testID="home-net-balance"
+            >
+              {formatCurrency(totals.net)}
+            </Text>
+            <Text style={styles.netHint}>
+              {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
+            </Text>
+          </View>
+
+          <View style={styles.heroRow}>
+            <MetricCell label="Total Debit" value={formatCurrency(totals.totalDebit)} tone="danger" testID="home-total-debit" />
+            <View style={styles.vDivider} />
+            <MetricCell label="Total Credit" value={formatCurrency(totals.totalCredit)} tone="success" testID="home-total-credit" />
+            <View style={styles.vDivider} />
+            <MetricCell label="No. of Trips" value={String(totals.tripCount)} tone="light" testID="home-trip-count" />
+          </View>
+        </LinearGradient>
+
+        {/* Quick actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.actionsGrid}>
+            <ActionTile
+              testID="home-action-add-trip"
+              icon="＋"
+              label="Add Trip"
+              onPress={() => router.push("/add-trip")}
+              tone={colors.error}
+            />
+            <ActionTile
+              testID="home-action-add-payment"
+              icon="₹"
+              label="Add Payment"
+              onPress={() => router.push("/add-payment")}
+              tone={colors.success}
+            />
+            <ActionTile
+              testID="home-action-add-customer"
+              icon="◉"
+              label="New Customer"
+              onPress={() => router.push("/add-customer")}
+              tone={colors.brandPrimary}
+            />
+            <ActionTile
+              testID="home-action-add-material"
+              icon="▤"
+              label="New Material"
+              onPress={() => router.push("/add-material")}
+              tone={colors.info}
+            />
+          </View>
+        </View>
+
+        {/* Recent customers */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Customers</Text>
+            <Pressable
+              testID="home-view-all-customers"
+              onPress={() => router.push("/(tabs)/customers")}
+            >
+              <Text style={styles.link}>View all →</Text>
+            </Pressable>
+          </View>
+          {customers.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyTitle}>No customers yet</Text>
+              <Text style={styles.emptyText}>
+                Add your first customer to start tracking trips and payments.
+              </Text>
+              <Pressable
+                testID="home-empty-add-customer"
+                onPress={() => router.push("/add-customer")}
+                style={styles.emptyCta}
+              >
+                <Text style={styles.emptyCtaText}>+ New Customer</Text>
+              </Pressable>
+            </Card>
+          ) : (
+            customers.map((c) => (
+              <Pressable
+                key={c.customer.id}
+                testID={`home-customer-row-${c.customer.id}`}
+                onPress={() => router.push(`/customer/${c.customer.id}`)}
+                style={({ pressed }) => [styles.customerRow, pressed && { opacity: 0.8 }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.customerName}>{c.customer.name}</Text>
+                  <Text style={styles.customerSub}>
+                    {c.tripCount} trips · {c.customer.phone || "—"}
+                  </Text>
+                </View>
+                <View style={{ alignItems: "flex-end" }}>
+                  <Text
+                    style={[
+                      styles.customerAmt,
+                      { color: c.net >= 0 ? colors.error : colors.success },
+                    ]}
+                  >
+                    {formatCurrency(Math.abs(c.net))}
+                  </Text>
+                  <Chip
+                    label={c.net >= 0 ? "will give" : "advance"}
+                    tone={c.net >= 0 ? "danger" : "success"}
+                  />
+                </View>
+              </Pressable>
+            ))
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function MetricCell({
+  label,
+  value,
+  tone,
+  testID,
+}: {
+  label: string;
+  value: string;
+  tone: "danger" | "success" | "light";
+  testID?: string;
+}) {
+  const color =
+    tone === "danger" ? "#FCA5A5" : tone === "success" ? "#86EFAC" : "#FFFFFF";
+  return (
+    <View style={{ flex: 1, alignItems: "center" }}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text testID={testID} style={[styles.metricValue, { color }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function ActionTile({
+  icon,
+  label,
+  onPress,
+  tone,
+  testID,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  tone: string;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
+    >
+      <View style={[styles.actionIcon, { backgroundColor: tone }]}>
+        <Text style={styles.actionIconText}>{icon}</Text>
+      </View>
+      <Text style={styles.actionLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.surfaceSecondary },
+  hero: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  heroBrand: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  heroSub: {
+    color: "#CBD5E1",
+    fontSize: 13,
+    marginTop: 2,
+  },
+  netCard: {
+    marginTop: spacing.lg,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
+  },
+  netLabel: {
+    color: "#CBD5E1",
+    fontSize: 12,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    fontWeight: "700",
+  },
+  netAmount: {
+    fontFamily: monoFont,
+    fontSize: 32,
+    fontWeight: "800",
+    marginTop: spacing.xs,
+  },
+  netHint: {
+    color: "#94A3B8",
+    fontSize: 12,
+    marginTop: spacing.xs,
+  },
+  heroRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.lg,
+  },
+  vDivider: {
+    width: 1,
+    height: 34,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    marginHorizontal: spacing.sm,
+  },
+  metricLabel: {
+    color: "#CBD5E1",
+    fontSize: 10.5,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  metricValue: {
+    fontFamily: monoFont,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  section: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    color: colors.onSurface,
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: spacing.md,
+  },
+  link: {
+    color: colors.brandPrimary,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  actionsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+  },
+  actionTile: {
+    width: "47%",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: spacing.lg,
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionIconText: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  actionLabel: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  customerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  customerName: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  customerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  customerAmt: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+    marginBottom: spacing.xs,
+  },
+  emptyText: { color: colors.muted, fontSize: 13, marginBottom: spacing.md },
+  emptyCta: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  emptyCtaText: { color: "#fff", fontWeight: "700" },
+});

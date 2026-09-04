@@ -1,0 +1,246 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Customer, Material, Payment, Trip, Vehicle } from "./types";
+
+const K = {
+  customers: "gsm:customers",
+  materials: "gsm:materials",
+  vehicles: "gsm:vehicles",
+  trips: "gsm:trips",
+  payments: "gsm:payments",
+  seeded: "gsm:seeded_v1",
+};
+
+function uid(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+async function readList<T>(key: string): Promise<T[]> {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as T[];
+  } catch {
+    return [];
+  }
+}
+
+async function writeList<T>(key: string, list: T[]): Promise<void> {
+  await AsyncStorage.setItem(key, JSON.stringify(list));
+}
+
+// ------------------ Customers ------------------
+export async function listCustomers(): Promise<Customer[]> {
+  return readList<Customer>(K.customers);
+}
+
+export async function addCustomer(input: {
+  name: string;
+  phone: string;
+}): Promise<Customer> {
+  const list = await listCustomers();
+  const c: Customer = {
+    id: uid(),
+    name: input.name.trim(),
+    phone: input.phone.trim(),
+    createdAt: new Date().toISOString(),
+  };
+  list.push(c);
+  await writeList(K.customers, list);
+  return c;
+}
+
+export async function getCustomer(id: string): Promise<Customer | undefined> {
+  const list = await listCustomers();
+  return list.find((c) => c.id === id);
+}
+
+// ------------------ Materials ------------------
+export async function listMaterials(): Promise<Material[]> {
+  return readList<Material>(K.materials);
+}
+export async function addMaterial(name: string): Promise<Material> {
+  const list = await listMaterials();
+  const m: Material = { id: uid(), name: name.trim() };
+  list.push(m);
+  await writeList(K.materials, list);
+  return m;
+}
+export async function deleteMaterial(id: string): Promise<void> {
+  const list = await listMaterials();
+  await writeList(
+    K.materials,
+    list.filter((m) => m.id !== id),
+  );
+}
+
+// ------------------ Vehicles ------------------
+export async function listVehicles(): Promise<Vehicle[]> {
+  return readList<Vehicle>(K.vehicles);
+}
+export async function addVehicle(number: string): Promise<Vehicle> {
+  const list = await listVehicles();
+  const v: Vehicle = { id: uid(), number: number.trim().toUpperCase() };
+  list.push(v);
+  await writeList(K.vehicles, list);
+  return v;
+}
+export async function deleteVehicle(id: string): Promise<void> {
+  const list = await listVehicles();
+  await writeList(
+    K.vehicles,
+    list.filter((v) => v.id !== id),
+  );
+}
+
+// ------------------ Trips ------------------
+export async function listTrips(): Promise<Trip[]> {
+  return readList<Trip>(K.trips);
+}
+export async function listTripsForCustomer(customerId: string): Promise<Trip[]> {
+  const list = await listTrips();
+  return list.filter((t) => t.customerId === customerId);
+}
+export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Trip> {
+  const list = await listTrips();
+  const t: Trip = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  list.push(t);
+  await writeList(K.trips, list);
+  return t;
+}
+
+// ------------------ Payments ------------------
+export async function listPayments(): Promise<Payment[]> {
+  return readList<Payment>(K.payments);
+}
+export async function listPaymentsForCustomer(
+  customerId: string,
+): Promise<Payment[]> {
+  const list = await listPayments();
+  return list.filter((p) => p.customerId === customerId);
+}
+export async function addPayment(
+  input: Omit<Payment, "id" | "createdAt">,
+): Promise<Payment> {
+  const list = await listPayments();
+  const p: Payment = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  list.push(p);
+  await writeList(K.payments, list);
+  return p;
+}
+
+// ------------------ Aggregates ------------------
+export type CustomerBalance = {
+  customer: Customer;
+  totalDebit: number;
+  totalCredit: number;
+  net: number; // debit - credit; positive => customer owes us
+  tripCount: number;
+};
+
+export async function getCustomerBalance(
+  customerId: string,
+): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number }> {
+  const [trips, payments] = await Promise.all([
+    listTripsForCustomer(customerId),
+    listPaymentsForCustomer(customerId),
+  ]);
+  const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  return {
+    totalDebit,
+    totalCredit,
+    net: totalDebit - totalCredit,
+    tripCount: trips.length,
+  };
+}
+
+export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
+  const [customers, trips, payments] = await Promise.all([
+    listCustomers(),
+    listTrips(),
+    listPayments(),
+  ]);
+  return customers.map((c) => {
+    const cTrips = trips.filter((t) => t.customerId === c.id);
+    const cPay = payments.filter((p) => p.customerId === c.id);
+    const totalDebit = cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    return {
+      customer: c,
+      totalDebit,
+      totalCredit,
+      net: totalDebit - totalCredit,
+      tripCount: cTrips.length,
+    };
+  });
+}
+
+export async function getDashboardTotals(): Promise<{
+  totalDebit: number;
+  totalCredit: number;
+  net: number;
+  tripCount: number;
+  customerCount: number;
+}> {
+  const [customers, trips, payments] = await Promise.all([
+    listCustomers(),
+    listTrips(),
+    listPayments(),
+  ]);
+  const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  return {
+    totalDebit,
+    totalCredit,
+    net: totalDebit - totalCredit,
+    tripCount: trips.length,
+    customerCount: customers.length,
+  };
+}
+
+// ------------------ Seed ------------------
+export async function seedIfEmpty(): Promise<void> {
+  const seeded = await AsyncStorage.getItem(K.seeded);
+  if (seeded) return;
+  const [customers, materials, vehicles] = await Promise.all([
+    listCustomers(),
+    listMaterials(),
+    listVehicles(),
+  ]);
+  if (customers.length === 0 && materials.length === 0 && vehicles.length === 0) {
+    const defaultMaterials: Material[] = [
+      { id: uid(), name: "M.Sand" },
+      { id: uid(), name: "P.Sand" },
+      { id: uid(), name: "20MM Aggregate" },
+      { id: uid(), name: "40MM Aggregate" },
+      { id: uid(), name: "6MM Aggregate" },
+    ];
+    const defaultVehicles: Vehicle[] = [
+      { id: uid(), number: "TS08UJ7417" },
+      { id: uid(), number: "AP16BC1234" },
+    ];
+    await writeList(K.materials, defaultMaterials);
+    await writeList(K.vehicles, defaultVehicles);
+  }
+  await AsyncStorage.setItem(K.seeded, "1");
+}
+
+// ------------------ Utils ------------------
+export function formatCurrency(n: number): string {
+  const abs = Math.abs(n);
+  const formatted = abs.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${n < 0 ? "-" : ""}₹${formatted}`;
+}
+
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+export const _uid = uid;

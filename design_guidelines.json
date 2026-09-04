@@ -1,0 +1,147 @@
+{
+  "app_name": "GSM Suppliers",
+  "personality": "1 iOS-Native Clean (Tuned for Data Utility)",
+  "personality_one_liner": "A highly readable, utility-driven ledger providing instant clarity and trust for construction material suppliers on the go.",
+  "color": {
+    "surface": "#FFFFFF",
+    "onSurface": "#0F172A",
+    "surfaceSecondary": "#F8FAFC",
+    "onSurfaceSecondary": "#334155",
+    "surfaceTertiary": "#F1F5F9",
+    "onSurfaceTertiary": "#475569",
+    "surfaceInverse": "#0F172A",
+    "onSurfaceInverse": "#FFFFFF",
+    "brand": "#1A365D",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#2563EB",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#DBEAFE",
+    "onBrandSecondary": "#1E3A8A",
+    "brandTertiary": "#EFF6FF",
+    "onBrandTertiary": "#1D4ED8",
+    "success": "#16A34A",
+    "onSuccess": "#FFFFFF",
+    "warning": "#EAB308",
+    "onWarning": "#FFFFFF",
+    "error": "#DC2626",
+    "onError": "#FFFFFF",
+    "info": "#0EA5E9",
+    "onInfo": "#FFFFFF",
+    "border": "#E2E8F0",
+    "borderStrong": "#94A3B8",
+    "divider": "#F1F5F9",
+    "muted": "#64748B"
+  },
+  "typography": {
+    "displayFontFamily": "Plus Jakarta Sans",
+    "textFontFamily": "Plus Jakarta Sans",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous touch targets (min 44pt), tight table paddings for data density. Use md/lg for container padding, and sm/xs for internal tabular spacing.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "1",
+  "navigation": "bottom_tabs",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": [
+      "Use solid surface colors for maximum contrast outdoors."
+    ],
+    "dont's": [
+      "No blur or glass on data tables or forms to maintain readability."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Home Dashboard",
+      "purpose": "A high-level glance at the entire business standing across all customers.",
+      "states": {
+        "loading": "Skeleton loaders for metric cards.",
+        "empty": "No trips/payments recorded yet. Show 'Add First Trip' CTA.",
+        "error": "Failed to load dashboard data. Tap to retry."
+      },
+      "layout": "Top section: A prominent navy blue hero card (brand) summarizing Net Balance, Total Debit, Total Credit, and Total Trips. Middle section: Large Quick Action tiles for 'Add Trip' and 'Add Payment'. Bottom section: Recent Customers list showing their running balances."
+    },
+    {
+      "name": "Customer Ledger Detail",
+      "purpose": "A precise, tabular statement of a single customer's transactions.",
+      "states": {
+        "loading": "Spinner centered in table view.",
+        "empty": "Empty warehouse image with 'No transactions found for this customer'.",
+        "error": "Failed to load ledger."
+      },
+      "layout": "Header: Customer name & 'Will Give/Get' summary. Body: Dense, FlatList-driven table. Columns: Date, Particulars (Material/Vehicle), Debit (Red), Credit (Green). Bottom: Sticky footer displaying Total Net and a primary CTA 'Share PDF'."
+    },
+    {
+      "name": "Add Trip Form",
+      "purpose": "Frictionless data entry for logging a material delivery.",
+      "states": {
+        "loading": "Saving trip...",
+        "empty": "N/A",
+        "error": "Failed to save trip. Check fields."
+      },
+      "layout": "Single-column scrolling form. Inputs: Customer Picker, Date, DC/No, Material, Quantity, Rate, Vehicle Picker. The 'Amount' field auto-calculates. Sticky primary CTA 'Save Trip' at bottom."
+    },
+    {
+      "name": "Add Payment Form",
+      "purpose": "Frictionless data entry for logging received money.",
+      "states": {
+        "loading": "Saving payment...",
+        "empty": "N/A",
+        "error": "Failed to save payment."
+      },
+      "layout": "Single-column scrolling form. Inputs: Customer Picker, Date, Amount (large numeric keypad preferred style), Notes. Sticky primary CTA 'Save Payment' at bottom."
+    }
+  ],
+  "images": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1622645636770-11fbf0611463?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxjb25zdHJ1Y3Rpb24lMjBtYXRlcmlhbHMlMjBkdW1wJTIwdHJ1Y2t8ZW58MHx8fHwxNzg4NDkxMzUxfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Heavy construction dump truck operating in quarry"
+    },
+    "empty_warehouse": {
+      "url": "https://images.unsplash.com/photo-1694885169342-909981fb408a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMHdhcmVob3VzZSUyMGNvbmNyZXRlJTIwY2xlYW58ZW58MHx8fHwxNzg4NDkxMzUxfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Clean empty warehouse space"
+    }
+  },
+  "instructions_to_main_agent": [
+    "CRITICAL: Use a monospace font (like Space Grotesk, JetBrains Mono, or Geist Mono) for all currency amounts, quantities, and numeric balances across the app to ensure tabular alignment.",
+    "For the Ledger Table: ensure horizontal scrolling is enabled if columns get too crowded on small screens. Implement fixed headers for the table.",
+    "Use strictly defined signal colors for financial flows: Debit/Trips are 'error' (#DC2626) and Credit/Payments are 'success' (#16A34A). Represent these with small tinted chips in the ledger table.",
+    "In the 'Add Trip' form, automatically calculate the 'Amount' field when 'Quantity' and 'Rate' are entered.",
+    "For the 'hero_background' image on the dashboard, apply a heavy Navy gradient scrim overlay (from brand to surfaceInverse) so that white text remains highly legible (WCAG AAA).",
+    "Keep forms to a single screen with bottom-sticky submission buttons. Do not use multi-step wizards.",
+    "Apply solid, 1pt borders (`border`) around the ledger table and form inputs. Avoid floating shadows, as this is a high-utility accounting tool, not a lifestyle app."
+  ]
+}

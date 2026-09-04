@@ -1,0 +1,246 @@
+import React from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewProps,
+} from "react-native";
+import { colors, monoFont, radius, spacing } from "./theme";
+
+type ButtonProps = {
+  label: string;
+  onPress?: () => void;
+  testID?: string;
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "success";
+  disabled?: boolean;
+  fullWidth?: boolean;
+  icon?: React.ReactNode;
+};
+
+export function Button({
+  label,
+  onPress,
+  testID,
+  variant = "primary",
+  disabled,
+  fullWidth,
+  icon,
+}: ButtonProps) {
+  const palette = getButtonPalette(variant, !!disabled);
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        s.btn,
+        {
+          backgroundColor: palette.bg,
+          borderColor: palette.border,
+          opacity: pressed && !disabled ? 0.85 : 1,
+          width: fullWidth ? "100%" : undefined,
+        },
+      ]}
+    >
+      {icon}
+      <Text style={[s.btnLabel, { color: palette.fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function getButtonPalette(variant: NonNullable<ButtonProps["variant"]>, disabled: boolean) {
+  if (disabled) {
+    return { bg: colors.surfaceTertiary, fg: colors.muted, border: colors.border };
+  }
+  switch (variant) {
+    case "primary":
+      return { bg: colors.brand, fg: colors.onBrand, border: colors.brand };
+    case "secondary":
+      return {
+        bg: colors.brandTertiary,
+        fg: colors.onBrandTertiary,
+        border: colors.brandSecondary,
+      };
+    case "ghost":
+      return { bg: "transparent", fg: colors.brandPrimary, border: "transparent" };
+    case "danger":
+      return { bg: colors.error, fg: colors.onError, border: colors.error };
+    case "success":
+      return { bg: colors.success, fg: colors.onSuccess, border: colors.success };
+  }
+}
+
+type FieldProps = TextInputProps & {
+  label: string;
+  testID?: string;
+  mono?: boolean;
+  right?: React.ReactNode;
+};
+
+export function Field({ label, right, mono, style, testID, ...rest }: FieldProps) {
+  return (
+    <View style={s.fieldWrap}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <View style={s.fieldInputWrap}>
+        <TextInput
+          testID={testID}
+          placeholderTextColor={colors.muted}
+          style={[
+            s.fieldInput,
+            mono ? { fontFamily: monoFont } : null,
+            style as any,
+          ]}
+          {...rest}
+        />
+        {right}
+      </View>
+    </View>
+  );
+}
+
+type SelectRowProps = {
+  label: string;
+  value?: string;
+  placeholder?: string;
+  onPress: () => void;
+  testID?: string;
+};
+
+export function SelectRow({ label, value, placeholder, onPress, testID }: SelectRowProps) {
+  return (
+    <View style={s.fieldWrap}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        style={({ pressed }) => [
+          s.fieldInputWrap,
+          {
+            paddingVertical: spacing.md,
+            opacity: pressed ? 0.85 : 1,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            s.fieldInput,
+            { paddingVertical: 0, color: value ? colors.onSurface : colors.muted },
+          ]}
+        >
+          {value || placeholder || "Select"}
+        </Text>
+        <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>›</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function Card({ style, children, ...rest }: ViewProps) {
+  return (
+    <View {...rest} style={[s.card, style]}>
+      {children}
+    </View>
+  );
+}
+
+export function Chip({
+  label,
+  tone = "neutral",
+  testID,
+}: {
+  label: string;
+  tone?: "neutral" | "success" | "danger" | "info" | "brand";
+  testID?: string;
+}) {
+  const palette = getChipPalette(tone);
+  return (
+    <View
+      testID={testID}
+      style={[s.chip, { backgroundColor: palette.bg, borderColor: palette.border }]}
+    >
+      <Text style={[s.chipText, { color: palette.fg }]}>{label}</Text>
+    </View>
+  );
+}
+
+function getChipPalette(tone: "neutral" | "success" | "danger" | "info" | "brand") {
+  switch (tone) {
+    case "success":
+      return { bg: colors.successBg, fg: colors.success, border: colors.successBg };
+    case "danger":
+      return { bg: colors.errorBg, fg: colors.error, border: colors.errorBg };
+    case "info":
+      return { bg: colors.brandTertiary, fg: colors.info, border: colors.brandSecondary };
+    case "brand":
+      return { bg: colors.brandSecondary, fg: colors.onBrandSecondary, border: colors.brandSecondary };
+    default:
+      return { bg: colors.surfaceTertiary, fg: colors.onSurfaceTertiary, border: colors.border };
+  }
+}
+
+const s = StyleSheet.create({
+  btn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    minHeight: 48,
+  },
+  btnLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    letterSpacing: 0.2,
+  },
+  fieldWrap: {
+    marginBottom: spacing.lg,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginBottom: spacing.xs + 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  fieldInputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
+  fieldInput: {
+    flex: 1,
+    fontSize: 16,
+    color: colors.onSurface,
+    paddingVertical: 12,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+  },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+  },
+  chipText: {
+    fontFamily: monoFont,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+});

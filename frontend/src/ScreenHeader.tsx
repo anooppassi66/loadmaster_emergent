@@ -1,0 +1,69 @@
+import { useRouter } from "expo-router";
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, radius, spacing } from "./theme";
+
+export function ScreenHeader({
+  title,
+  subtitle,
+  right,
+  testID,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+  testID?: string;
+}) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  return (
+    <View style={[styles.wrap, { paddingTop: insets.top }]} testID={testID}>
+      <View style={styles.row}>
+        <Pressable
+          testID="header-back-btn"
+          onPress={() => router.back()}
+          style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={styles.backText}>‹</Text>
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {right ? <View style={{ marginLeft: spacing.sm }}>{right}</View> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+  },
+  back: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    marginRight: spacing.sm,
+  },
+  backText: { color: "#fff", fontSize: 26, marginTop: -4 },
+  title: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  subtitle: { color: "#CBD5E1", fontSize: 12, marginTop: 2 },
+});
