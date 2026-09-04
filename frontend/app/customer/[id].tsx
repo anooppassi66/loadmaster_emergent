@@ -9,6 +9,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  deleteCustomer,
+  deletePayment,
+  deleteTrip,
   formatCurrency,
   formatDate,
   getCustomer,
@@ -26,7 +29,8 @@ import type {
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
-import { Chip } from "../../src/ui";
+import { ActionSheet } from "../../src/ActionSheet";
+import { buildLedgerHTML, sharePdf } from "../../src/pdf";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -41,6 +45,11 @@ export default function CustomerLedgerScreen() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+
+  const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
+  const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -95,16 +104,63 @@ export default function CustomerLedgerScreen() {
   const vehicleNum = (vid?: string | null) =>
     vid ? vehicles.find((v) => v.id === vid)?.number || "" : "";
 
+  const onSharePdf = async () => {
+    if (!customer) return;
+    const html = buildLedgerHTML({
+      customer,
+      trips,
+      payments,
+      materials,
+      vehicles,
+    });
+    try {
+      await sharePdf(html, `${customer.name}-statement.pdf`);
+    } catch (e) {
+      console.log("Share PDF error", e);
+    }
+  };
+
+  const onEditRow = (row: Row) => {
+    if (row.kind === "trip") {
+      router.push(`/add-trip?editId=${row.id}`);
+    } else {
+      router.push(`/add-payment?editId=${row.id}`);
+    }
+  };
+
+  const onDeleteRowConfirmed = async (row: Row) => {
+    if (row.kind === "trip") {
+      await deleteTrip(row.id);
+    } else {
+      await deletePayment(row.id);
+    }
+    await load();
+  };
+
+  const onDeleteCustomerConfirmed = async () => {
+    if (!id) return;
+    await deleteCustomer(id);
+    router.back();
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={customer?.name || "Customer"}
         subtitle={customer?.phone ? `📞 ${customer.phone}` : "Statement"}
+        right={
+          <Pressable
+            testID="ledger-menu-btn"
+            onPress={() => setMenuOpen(true)}
+            style={styles.menuBtn}
+            hitSlop={8}
+          >
+            <Text style={styles.menuBtnText}>⋯</Text>
+          </Pressable>
+        }
       />
 
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
-      >
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         {/* Summary Card */}
         <View style={styles.summary}>
           <Text style={styles.summaryTitle}>
@@ -151,13 +207,21 @@ export default function CustomerLedgerScreen() {
               </Text>
             </View>
           </View>
+
+          <Pressable
+            testID="ledger-share-pdf-btn"
+            onPress={onSharePdf}
+            style={styles.shareCta}
+          >
+            <Text style={styles.shareCtaIcon}>⇪</Text>
+            <Text style={styles.shareCtaText}>Share Statement PDF</Text>
+          </Pressable>
         </View>
 
         {/* Table */}
         <View style={styles.tableWrap}>
           <ScrollView horizontal showsHorizontalScrollIndicator>
             <View>
-              {/* Header */}
               <View style={styles.tHeader}>
                 <TH label="Date" w={92} />
                 <TH label="DC No" w={64} />
@@ -177,14 +241,16 @@ export default function CustomerLedgerScreen() {
                 </View>
               ) : (
                 rows.map((row, idx) => (
-                  <View
+                  <Pressable
                     key={`${row.kind}-${row.id}`}
-                    style={[
+                    testID={`ledger-row-${row.id}`}
+                    onPress={() => setRowSheet({ open: true, row })}
+                    style={({ pressed }) => [
                       styles.tRow,
                       row.kind === "payment" && { backgroundColor: colors.successBg },
                       idx === rows.length - 1 && { borderBottomWidth: 0 },
+                      pressed && { opacity: 0.85 },
                     ]}
-                    testID={`ledger-row-${row.id}`}
                   >
                     <TD w={92} text={formatDate(row.date)} mono />
                     {row.kind === "trip" ? (
@@ -225,11 +291,14 @@ export default function CustomerLedgerScreen() {
                         <TD w={110} text="" />
                       </>
                     )}
-                  </View>
+                  </Pressable>
                 ))
               )}
             </View>
           </ScrollView>
+          {rows.length > 0 ? (
+            <Text style={styles.tapHint}>Tap any row to edit or delete</Text>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -251,6 +320,110 @@ export default function CustomerLedgerScreen() {
           <Text style={styles.footerBtnText}>+ Payment</Text>
         </Pressable>
       </View>
+
+      {/* Header menu */}
+      <ActionSheet
+        testID="ledger-menu-sheet"
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        title={customer?.name || "Options"}
+        subtitle="Customer actions"
+        actions={[
+          {
+            key: "share",
+            label: "Share Statement PDF",
+            icon: "⇪",
+            tone: "brand",
+            testID: "menu-share-pdf",
+            onPress: onSharePdf,
+          },
+          {
+            key: "delete",
+            label: "Delete Customer",
+            icon: "🗑",
+            tone: "danger",
+            testID: "menu-delete-customer",
+            onPress: () => setConfirmDelCustomer(true),
+          },
+        ]}
+      />
+
+      {/* Row edit/delete sheet */}
+      <ActionSheet
+        testID="ledger-row-sheet"
+        visible={rowSheet.open}
+        onClose={() => setRowSheet({ open: false })}
+        title={
+          rowSheet.row?.kind === "trip"
+            ? `Trip · ${formatCurrency(rowSheet.row.amount)}`
+            : rowSheet.row
+              ? `Payment · ${formatCurrency(rowSheet.row.amount)}`
+              : "Row"
+        }
+        subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
+        actions={[
+          {
+            key: "edit",
+            label: rowSheet.row?.kind === "trip" ? "Edit Trip" : "Edit Payment",
+            icon: "✎",
+            tone: "brand",
+            testID: "row-edit",
+            onPress: () => rowSheet.row && onEditRow(rowSheet.row),
+          },
+          {
+            key: "delete",
+            label: rowSheet.row?.kind === "trip" ? "Delete Trip" : "Delete Payment",
+            icon: "🗑",
+            tone: "danger",
+            testID: "row-delete",
+            onPress: () =>
+              rowSheet.row && setConfirmDelRow({ open: true, row: rowSheet.row }),
+          },
+        ]}
+      />
+
+      {/* Confirm delete customer */}
+      <ActionSheet
+        testID="confirm-delete-customer"
+        visible={confirmDelCustomer}
+        onClose={() => setConfirmDelCustomer(false)}
+        title={`Delete ${customer?.name || "customer"}?`}
+        subtitle="This removes the customer along with every trip and payment. This cannot be undone."
+        actions={[
+          {
+            key: "confirm",
+            label: "Delete Customer",
+            icon: "🗑",
+            tone: "danger",
+            testID: "confirm-delete-customer-btn",
+            onPress: onDeleteCustomerConfirmed,
+          },
+        ]}
+      />
+
+      {/* Confirm delete row */}
+      <ActionSheet
+        testID="confirm-delete-row"
+        visible={confirmDelRow.open}
+        onClose={() => setConfirmDelRow({ open: false })}
+        title={
+          confirmDelRow.row?.kind === "trip"
+            ? "Delete this trip?"
+            : "Delete this payment?"
+        }
+        subtitle="This cannot be undone."
+        actions={[
+          {
+            key: "confirm",
+            label: "Delete",
+            icon: "🗑",
+            tone: "danger",
+            testID: "confirm-delete-row-btn",
+            onPress: () =>
+              confirmDelRow.row && onDeleteRowConfirmed(confirmDelRow.row),
+          },
+        ]}
+      />
     </View>
   );
 }
@@ -398,6 +571,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 4,
   },
+  shareCta: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandSecondary,
+    borderWidth: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  shareCtaIcon: { color: colors.brand, fontSize: 16, fontWeight: "800" },
+  shareCtaText: { color: colors.brand, fontWeight: "800" },
   tableWrap: {
     marginHorizontal: spacing.lg,
     borderWidth: 1,
@@ -442,6 +629,14 @@ const styles = StyleSheet.create({
     minWidth: 300,
   },
   emptyText: { color: colors.muted, textAlign: "center" },
+  tapHint: {
+    padding: spacing.sm,
+    textAlign: "center",
+    fontSize: 11,
+    color: colors.muted,
+    borderTopColor: colors.divider,
+    borderTopWidth: 1,
+  },
   footer: {
     position: "absolute",
     left: 0,
@@ -461,4 +656,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  menuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  menuBtnText: {
+    color: "#fff",
+    fontSize: 22,
+    fontWeight: "800",
+    marginTop: -8,
+  },
 });

@@ -107,6 +107,25 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   await writeList(K.trips, list);
   return t;
 }
+export async function getTrip(id: string): Promise<Trip | undefined> {
+  const list = await listTrips();
+  return list.find((t) => t.id === id);
+}
+export async function updateTrip(
+  id: string,
+  patch: Partial<Omit<Trip, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listTrips();
+  const next = list.map((t) => (t.id === id ? { ...t, ...patch } : t));
+  await writeList(K.trips, next);
+}
+export async function deleteTrip(id: string): Promise<void> {
+  const list = await listTrips();
+  await writeList(
+    K.trips,
+    list.filter((t) => t.id !== id),
+  );
+}
 
 // ------------------ Payments ------------------
 export async function listPayments(): Promise<Payment[]> {
@@ -126,6 +145,47 @@ export async function addPayment(
   list.push(p);
   await writeList(K.payments, list);
   return p;
+}
+export async function getPayment(id: string): Promise<Payment | undefined> {
+  const list = await listPayments();
+  return list.find((p) => p.id === id);
+}
+export async function updatePayment(
+  id: string,
+  patch: Partial<Omit<Payment, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listPayments();
+  const next = list.map((p) => (p.id === id ? { ...p, ...patch } : p));
+  await writeList(K.payments, next);
+}
+export async function deletePayment(id: string): Promise<void> {
+  const list = await listPayments();
+  await writeList(
+    K.payments,
+    list.filter((p) => p.id !== id),
+  );
+}
+
+export async function deleteCustomer(id: string): Promise<void> {
+  const [customers, trips, payments] = await Promise.all([
+    listCustomers(),
+    listTrips(),
+    listPayments(),
+  ]);
+  await Promise.all([
+    writeList(
+      K.customers,
+      customers.filter((c) => c.id !== id),
+    ),
+    writeList(
+      K.trips,
+      trips.filter((t) => t.customerId !== id),
+    ),
+    writeList(
+      K.payments,
+      payments.filter((p) => p.customerId !== id),
+    ),
+  ]);
 }
 
 // ------------------ Aggregates ------------------

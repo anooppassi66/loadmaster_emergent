@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  deleteTrip,
   formatCurrency,
   formatDate,
   listCustomers,
@@ -20,6 +21,7 @@ import {
 import type { Customer, Material, Trip, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
+import { ActionSheet } from "../../src/ActionSheet";
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -29,6 +31,8 @@ export default function TripsScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [query, setQuery] = useState("");
+  const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
 
   const load = useCallback(async () => {
     const [t, c, m, v] = await Promise.all([
@@ -117,9 +121,7 @@ export default function TripsScreen() {
           return (
             <Pressable
               testID={`trip-row-${item.id}`}
-              onPress={() =>
-                cust && router.push(`/customer/${cust.id}`)
-              }
+              onPress={() => setRowSheet({ open: true, trip: item })}
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
             >
               <View style={styles.rowTop}>
@@ -140,6 +142,70 @@ export default function TripsScreen() {
             </Pressable>
           );
         }}
+      />
+
+      <ActionSheet
+        testID="trip-row-sheet"
+        visible={rowSheet.open}
+        onClose={() => setRowSheet({ open: false })}
+        title={rowSheet.trip ? formatCurrency(rowSheet.trip.amount) : "Trip"}
+        subtitle={
+          rowSheet.trip
+            ? `${customers.find((c) => c.id === rowSheet.trip!.customerId)?.name || "Customer"} · ${formatDate(rowSheet.trip.date)}`
+            : undefined
+        }
+        actions={[
+          {
+            key: "open",
+            label: "Open Customer Ledger",
+            icon: "▤",
+            tone: "brand",
+            testID: "trip-open-ledger",
+            onPress: () =>
+              rowSheet.trip &&
+              router.push(`/customer/${rowSheet.trip.customerId}`),
+          },
+          {
+            key: "edit",
+            label: "Edit Trip",
+            icon: "✎",
+            tone: "brand",
+            testID: "trip-edit",
+            onPress: () =>
+              rowSheet.trip && router.push(`/add-trip?editId=${rowSheet.trip.id}`),
+          },
+          {
+            key: "delete",
+            label: "Delete Trip",
+            icon: "🗑",
+            tone: "danger",
+            testID: "trip-delete",
+            onPress: () =>
+              rowSheet.trip && setConfirmDel({ open: true, trip: rowSheet.trip }),
+          },
+        ]}
+      />
+
+      <ActionSheet
+        testID="trip-confirm-delete"
+        visible={confirmDel.open}
+        onClose={() => setConfirmDel({ open: false })}
+        title="Delete this trip?"
+        subtitle="This cannot be undone."
+        actions={[
+          {
+            key: "confirm",
+            label: "Delete Trip",
+            icon: "🗑",
+            tone: "danger",
+            testID: "trip-confirm-delete-btn",
+            onPress: async () => {
+              if (!confirmDel.trip) return;
+              await deleteTrip(confirmDel.trip.id);
+              await load();
+            },
+          },
+        ]}
       />
     </View>
   );

@@ -1,0 +1,175 @@
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
+import type { Customer, Material, Payment, Trip, Vehicle } from "./types";
+import { formatCurrency, formatDate } from "./store";
+
+type Row =
+  | ({ kind: "trip" } & Trip)
+  | ({ kind: "payment" } & Payment);
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function buildLedgerHTML(input: {
+  brandName?: string;
+  customer: Customer;
+  trips: Trip[];
+  payments: Payment[];
+  materials: Material[];
+  vehicles: Vehicle[];
+}): string {
+  const { customer, trips, payments, materials, vehicles } = input;
+  const brand = input.brandName || "GSM Suppliers";
+
+  const rows: Row[] = [
+    ...trips.map((t) => ({ kind: "trip" as const, ...t })),
+    ...payments.map((p) => ({ kind: "payment" as const, ...p })),
+  ].sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
+  const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
+  const net = totalDebit - totalCredit;
+  const from = rows.length ? formatDate(rows[0].date) : "—";
+  const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
+
+  const materialName = (mid: string) =>
+    materials.find((m) => m.id === mid)?.name || "—";
+  const vehicleNum = (vid?: string | null) =>
+    vid ? vehicles.find((v) => v.id === vid)?.number || "" : "";
+
+  const tableRows = rows
+    .map((r) => {
+      if (r.kind === "trip") {
+        return `<tr>
+          <td>${esc(formatDate(r.date))}</td>
+          <td>${esc(r.dcNo || "—")}</td>
+          <td>${esc(materialName(r.materialId))}</td>
+          <td class="num">${r.quantity}</td>
+          <td class="num">${esc(formatCurrency(r.rate))}</td>
+          <td class="num debit">${esc(formatCurrency(r.amount))}</td>
+          <td class="num"></td>
+          <td>${esc(vehicleNum(r.vehicleId) || "—")}</td>
+        </tr>`;
+      }
+      return `<tr class="pay-row">
+        <td>${esc(formatDate(r.date))}</td>
+        <td>—</td>
+        <td class="credit">${esc(r.note || "Payment received")}</td>
+        <td class="num"></td>
+        <td class="num"></td>
+        <td class="num"></td>
+        <td class="num credit">${esc(formatCurrency(r.amount))}</td>
+        <td>—</td>
+      </tr>`;
+    })
+    .join("");
+
+  const netLabel = net >= 0 ? `${esc(customer.name)} will give` : `${esc(customer.name)} advance`;
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>${esc(customer.name)} — Statement</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; }
+  .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
+  .container { padding: 20px 24px; }
+  h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
+  .phone { text-align: center; color: #475569; font-size: 12px; }
+  .range { text-align: center; color: #64748B; font-size: 12px; margin-bottom: 18px; }
+  .summary { display: table; width: 100%; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 18px; }
+  .summary .cell { display: table-cell; width: 25%; padding: 14px 10px; text-align: center; border-right: 1px solid #F1F5F9; vertical-align: middle; }
+  .summary .cell:last-child { border-right: 0; }
+  .summary .label { font-size: 10px; color: #64748B; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
+  .summary .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .val.debit { color: #DC2626; }
+  .val.credit { color: #16A34A; }
+  .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 18px; }
+  .net-hint { font-size: 10.5px; color: #64748B; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 12px; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 8px; font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; }
+  td.debit { color: #DC2626; font-weight: 700; }
+  td.credit { color: #16A34A; font-weight: 700; }
+  .pay-row td { background: #F0FDF4; }
+  .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
+</style>
+</head>
+<body>
+  <div class="brand-bar">${esc(brand)}</div>
+  <div class="container">
+    <h1>${esc(customer.name)} Statement</h1>
+    ${customer.phone ? `<div class="phone">Phone Number : ${esc(customer.phone)}</div>` : ""}
+    <div class="range">(${from} → ${to})</div>
+
+    <div class="summary">
+      <div class="cell"><div class="label">Total Debit(-)</div><div class="val debit">${esc(formatCurrency(totalDebit))}</div></div>
+      <div class="cell"><div class="label">Total Credit(+)</div><div class="val credit">${esc(formatCurrency(totalCredit))}</div></div>
+      <div class="cell">
+        <div class="label">Net Balance</div>
+        <div class="val net">${esc(formatCurrency(Math.abs(net)))}</div>
+        <div class="net-hint">(${netLabel})</div>
+      </div>
+      <div class="cell"><div class="label">No. of trips</div><div class="val">${trips.length}</div></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>DC No</th>
+          <th>Item</th>
+          <th style="text-align:right">Qty</th>
+          <th style="text-align:right">Rate</th>
+          <th style="text-align:right">Debit(-)</th>
+          <th style="text-align:right">Credit(+)</th>
+          <th>Vehicle</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${tableRows || `<tr><td colspan="8" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>`}
+      </tbody>
+    </table>
+
+    <div class="footer">Generated by ${esc(brand)} · ${esc(formatDate(new Date().toISOString()))}</div>
+  </div>
+</body>
+</html>`;
+}
+
+export async function sharePdf(html: string, filename: string): Promise<void> {
+  // On web, open the print dialog directly.
+  if (Platform.OS === "web") {
+    try {
+      await Print.printAsync({ html });
+    } catch {
+      const w = window.open("", "_blank");
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+        w.print();
+      }
+    }
+    return;
+  }
+  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  const canShare = await Sharing.isAvailableAsync();
+  if (canShare) {
+    await Sharing.shareAsync(uri, {
+      mimeType: "application/pdf",
+      dialogTitle: filename,
+      UTI: "com.adobe.pdf",
+    });
+  }
+}

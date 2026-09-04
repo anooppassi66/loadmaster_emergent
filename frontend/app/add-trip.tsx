@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,9 +12,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addTrip,
   formatCurrency,
+  getTrip,
   listCustomers,
   listMaterials,
   listVehicles,
+  updateTrip,
 } from "../src/store";
 import type { Customer, Material, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -25,7 +27,8 @@ import { PickerModal } from "../src/Picker";
 export default function AddTripScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ customerId?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
+  const editing = !!params.editId;
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -62,6 +65,22 @@ export default function AddTripScreen() {
       load();
     }, [load]),
   );
+
+  // Load trip when editing
+  useEffect(() => {
+    if (!params.editId) return;
+    (async () => {
+      const t = await getTrip(params.editId!);
+      if (!t) return;
+      setCustomerId(t.customerId);
+      setMaterialId(t.materialId);
+      setVehicleId(t.vehicleId ?? null);
+      setDcNo(t.dcNo);
+      setQty(String(t.quantity));
+      setRate(String(t.rate));
+      setDateText(isoToDateText(t.date));
+    })();
+  }, [params.editId]);
 
   const amount = useMemo(() => {
     const q = parseFloat(qty);
@@ -101,16 +120,29 @@ export default function AddTripScreen() {
     setError(null);
     setSaving(true);
     try {
-      await addTrip({
-        customerId,
-        materialId,
-        vehicleId: vehicleId || null,
-        dcNo,
-        quantity: q,
-        rate: r,
-        amount,
-        date: iso,
-      });
+      if (editing && params.editId) {
+        await updateTrip(params.editId, {
+          customerId,
+          materialId,
+          vehicleId: vehicleId || null,
+          dcNo,
+          quantity: q,
+          rate: r,
+          amount,
+          date: iso,
+        });
+      } else {
+        await addTrip({
+          customerId,
+          materialId,
+          vehicleId: vehicleId || null,
+          dcNo,
+          quantity: q,
+          rate: r,
+          amount,
+          date: iso,
+        });
+      }
       router.back();
     } catch (e: any) {
       setError(e?.message || "Failed to save trip");
@@ -121,7 +153,7 @@ export default function AddTripScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Add Trip" subtitle="Log a new delivery" />
+      <ScreenHeader title={editing ? "Edit Trip" : "Add Trip"} subtitle={editing ? "Update delivery details" : "Log a new delivery"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -207,7 +239,7 @@ export default function AddTripScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-trip-save"
-            label={saving ? "Saving..." : "Save Trip"}
+            label={saving ? "Saving..." : editing ? "Update Trip" : "Save Trip"}
             onPress={onSave}
             disabled={saving}
             fullWidth
@@ -262,6 +294,13 @@ function parseDate(t: string): string | null {
   const d = new Date(year, mon, day);
   if (isNaN(d.getTime())) return null;
   return d.toISOString();
+}
+
+function isoToDateText(iso: string): string {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getFullYear()}`;
 }
 
 const styles = StyleSheet.create({

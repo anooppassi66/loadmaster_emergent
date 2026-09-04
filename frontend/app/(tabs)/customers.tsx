@@ -10,18 +10,22 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  deleteCustomer,
   formatCurrency,
   getAllCustomerBalances,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
+import { ActionSheet } from "../../src/ActionSheet";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
+  const [sheet, setSheet] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
+  const [confirmDel, setConfirmDel] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
 
   const load = useCallback(async () => {
     const r = await getAllCustomerBalances();
@@ -120,8 +124,69 @@ export default function CustomersScreen() {
                 tone={item.net >= 0 ? "danger" : "success"}
               />
             </View>
+            <Pressable
+              testID={`customer-more-${item.customer.id}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                setSheet({ open: true, row: item });
+              }}
+              hitSlop={8}
+              style={styles.moreBtn}
+            >
+              <Text style={styles.moreBtnText}>⋯</Text>
+            </Pressable>
           </Pressable>
         )}
+      />
+
+      <ActionSheet
+        testID="customer-row-sheet"
+        visible={sheet.open}
+        onClose={() => setSheet({ open: false })}
+        title={sheet.row?.customer.name}
+        subtitle={sheet.row?.customer.phone || undefined}
+        actions={[
+          {
+            key: "open",
+            label: "Open Ledger",
+            icon: "▤",
+            tone: "brand",
+            testID: "customer-open-ledger",
+            onPress: () =>
+              sheet.row && router.push(`/customer/${sheet.row.customer.id}`),
+          },
+          {
+            key: "delete",
+            label: "Remove Customer",
+            icon: "🗑",
+            tone: "danger",
+            testID: "customer-remove",
+            onPress: () =>
+              sheet.row && setConfirmDel({ open: true, row: sheet.row }),
+          },
+        ]}
+      />
+
+      <ActionSheet
+        testID="customer-confirm-delete"
+        visible={confirmDel.open}
+        onClose={() => setConfirmDel({ open: false })}
+        title={`Remove ${confirmDel.row?.customer.name || "customer"}?`}
+        subtitle="This removes the customer along with every trip and payment. This cannot be undone."
+        actions={[
+          {
+            key: "confirm",
+            label: "Remove",
+            icon: "🗑",
+            tone: "danger",
+            testID: "customer-confirm-delete-btn",
+            onPress: async () => {
+              if (!confirmDel.row) return;
+              await deleteCustomer(confirmDel.row.customer.id);
+              await load();
+            },
+          },
+        ]}
       />
     </View>
   );
@@ -183,6 +248,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     marginBottom: 4,
+  },
+  moreBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+    marginLeft: spacing.sm,
+  },
+  moreBtnText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 18,
+    fontWeight: "800",
+    marginTop: -6,
   },
   empty: { padding: spacing.xl, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },

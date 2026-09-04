@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,7 +9,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addPayment, listCustomers } from "../src/store";
+import {
+  addPayment,
+  getPayment,
+  listCustomers,
+  updatePayment,
+} from "../src/store";
 import type { Customer } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
@@ -19,7 +24,8 @@ import { PickerModal } from "../src/Picker";
 export default function AddPaymentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ customerId?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
+  const editing = !!params.editId;
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
@@ -39,6 +45,18 @@ export default function AddPaymentScreen() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!params.editId) return;
+    (async () => {
+      const p = await getPayment(params.editId!);
+      if (!p) return;
+      setCustomerId(p.customerId);
+      setAmount(String(p.amount));
+      setNote(p.note || "");
+      setDateText(isoToDateText(p.date));
+    })();
+  }, [params.editId]);
 
   const custName = customers.find((c) => c.id === customerId)?.name;
 
@@ -60,7 +78,11 @@ export default function AddPaymentScreen() {
     setError(null);
     setSaving(true);
     try {
-      await addPayment({ customerId, amount: a, note, date: iso });
+      if (editing && params.editId) {
+        await updatePayment(params.editId, { customerId, amount: a, note, date: iso });
+      } else {
+        await addPayment({ customerId, amount: a, note, date: iso });
+      }
       router.back();
     } catch (e: any) {
       setError(e?.message || "Failed to save payment");
@@ -71,7 +93,7 @@ export default function AddPaymentScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Add Payment" subtitle="Record received amount" />
+      <ScreenHeader title={editing ? "Edit Payment" : "Add Payment"} subtitle={editing ? "Update payment details" : "Record received amount"} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -116,7 +138,7 @@ export default function AddPaymentScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-payment-save"
-            label={saving ? "Saving..." : "Save Payment"}
+            label={saving ? "Saving..." : editing ? "Update Payment" : "Save Payment"}
             onPress={onSave}
             disabled={saving}
             variant="success"
@@ -153,6 +175,12 @@ function parseDate(t: string): string | null {
   const d = new Date(year, mon, day);
   if (isNaN(d.getTime())) return null;
   return d.toISOString();
+}
+function isoToDateText(iso: string): string {
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getFullYear()}`;
 }
 
 const styles = StyleSheet.create({

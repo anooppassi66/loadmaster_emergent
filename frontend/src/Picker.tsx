@@ -90,11 +90,11 @@ export function PickerModal({
               }}
               style={({ pressed }) => [styles.item, pressed && { opacity: 0.85 }]}
             >
-              <Text testID={`picker-option-label-${item.id}`} style={styles.itemLabel} pointerEvents="none">
+              <Text testID={`picker-option-label-${item.id}`} style={[styles.itemLabel, { pointerEvents: "none" }]}>
                 {item.label}
               </Text>
               {item.hint ? (
-                <Text style={styles.itemHint} pointerEvents="none">{item.hint}</Text>
+                <Text style={[styles.itemHint, { pointerEvents: "none" }]}>{item.hint}</Text>
               ) : null}
             </Pressable>
           )}
