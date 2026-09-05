@@ -25,6 +25,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { ActionSheet } from "../src/ActionSheet";
 import { PickerModal } from "../src/Picker";
+import { useToast } from "../src/Toast";
 
 const CATEGORIES = [
   "Fuel",
@@ -65,6 +66,7 @@ function formatCurrency(n: number): string {
 export default function AddExpenseScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const params = useLocalSearchParams<{ editId?: string }>();
   const editing = !!params.editId;
 
@@ -124,6 +126,7 @@ export default function AddExpenseScreen() {
           date: iso!,
           driverId: driverId || null,
         });
+        toast.success("Expense updated successfully");
       } else {
         await addExpense({
           category,
@@ -132,6 +135,7 @@ export default function AddExpenseScreen() {
           date: iso!,
           driverId: driverId || null,
         });
+        toast.success("Expense added successfully");
       }
       // Reset form or exit
       if (editing) {

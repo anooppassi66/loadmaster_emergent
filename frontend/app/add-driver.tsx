@@ -15,10 +15,12 @@ import type { Driver } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
+import { useToast } from "../src/Toast";
 
 export default function AddDriverScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
@@ -42,6 +44,7 @@ export default function AddDriverScreen() {
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     await addDriver({ name, phone });
+    toast.success("Driver added successfully");
     setName("");
     setPhone("");
     load();

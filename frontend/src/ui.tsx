@@ -133,7 +133,6 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error }:
         style={({ pressed }) => [
           s.fieldInputWrap,
           {
-            paddingVertical: spacing.md,
             opacity: pressed ? 0.85 : 1,
           },
           error
@@ -239,12 +238,13 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
+    minHeight: 52,
   },
   fieldInput: {
     flex: 1,
     fontSize: 16,
     color: colors.onSurface,
-    paddingVertical: 12,
+    paddingVertical: 14,
   },
   errorText: {
     color: colors.error,

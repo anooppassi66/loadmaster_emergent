@@ -26,6 +26,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { BillPhotoField } from "../src/BillPhotoField";
+import { useToast } from "../src/Toast";
 
 type Errors = Partial<Record<
   | "customer"
@@ -41,6 +42,7 @@ type Errors = Partial<Record<
 export default function AddTripScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
 
@@ -193,8 +195,10 @@ export default function AddTripScreen() {
     try {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
+        toast.success("Trip updated successfully");
       } else {
         await addTrip(payload);
+        toast.success("Trip added successfully");
       }
       router.back();
     } finally {

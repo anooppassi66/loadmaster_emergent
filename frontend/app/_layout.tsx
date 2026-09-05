@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { Image } from "react-native";
 import { colors } from "../src/theme";
 import { seedIfEmpty } from "../src/store";
+import { ToastProvider } from "../src/Toast";
 
 LogBox.ignoreAllLogs(true);
 
@@ -31,23 +32,25 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.surfaceSecondary },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add-trip" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-payment" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-customer" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-material" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-vehicle" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-driver" options={{ presentation: "card" }} />
-          <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
-          <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
-        </Stack>
+        <ToastProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.surfaceSecondary },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="add-trip" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-payment" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-customer" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-material" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-vehicle" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-driver" options={{ presentation: "card" }} />
+            <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
+            <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
+          </Stack>
+        </ToastProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

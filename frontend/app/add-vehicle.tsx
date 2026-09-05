@@ -15,10 +15,12 @@ import type { Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
+import { useToast } from "../src/Toast";
 
 export default function AddVehicleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [num, setNum] = useState("");
   const [items, setItems] = useState<Vehicle[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,7 @@ export default function AddVehicleScreen() {
     }
     setError(null);
     await addVehicle(num);
+    toast.success("Vehicle added successfully");
     setNum("");
     load();
   };

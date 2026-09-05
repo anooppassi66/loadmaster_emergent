@@ -12,12 +12,14 @@ import { addCustomer } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
+import { useToast } from "../src/Toast";
 
 type Errors = Partial<Record<"name" | "phone", string>>;
 
 export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -44,6 +46,7 @@ export default function AddCustomerScreen() {
             ? openingBalance
             : undefined,
       });
+      toast.success("Customer added successfully");
       router.back();
     } finally {
       setSaving(false);

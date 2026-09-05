@@ -15,10 +15,12 @@ import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
+import { useToast } from "../src/Toast";
 
 export default function AddMaterialScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [name, setName] = useState("");
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export default function AddMaterialScreen() {
     }
     setError(null);
     await addMaterial(name);
+    toast.success("Material added successfully");
     setName("");
     load();
   };

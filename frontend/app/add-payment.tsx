@@ -23,6 +23,7 @@ import { colors, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { PickerModal } from "../src/Picker";
+import { useToast } from "../src/Toast";
 
 const METHOD_META: Record<
   PaymentMethod,
@@ -40,6 +41,7 @@ type Errors = { customer?: string; amount?: string; date?: string; method?: stri
 export default function AddPaymentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -95,6 +97,7 @@ export default function AddPaymentScreen() {
           note: method, // keep note in sync with method label for ledger display
           date: iso!,
         });
+        toast.success("Payment updated successfully");
       } else {
         await addPayment({
           customerId: customerId!,
@@ -103,6 +106,7 @@ export default function AddPaymentScreen() {
           note: method,
           date: iso!,
         });
+        toast.success("Payment added successfully");
       }
       router.back();
     } finally {

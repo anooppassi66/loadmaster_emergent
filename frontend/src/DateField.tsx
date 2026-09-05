@@ -89,8 +89,8 @@ export function DateField({
               border: "none",
               outline: "none",
               background: "transparent",
-              paddingTop: 12,
-              paddingBottom: 12,
+              paddingTop: 0,
+              paddingBottom: 0,
               paddingLeft: 0,
               paddingRight: 0,
             }}
@@ -146,8 +146,8 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    minHeight: 48,
+    paddingVertical: 14,
+    minHeight: 52,
   },
   value: {
     flex: 1,
