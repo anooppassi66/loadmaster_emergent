@@ -42,7 +42,7 @@ export default function TabsLayout() {
         name="customers"
         options={{
           title: "Customers",
-          tabBarIcon: ({ color }) => <TabIcon label="◉" color={color} />,
+          tabBarIcon: ({ color }) => <TabIcon label="♟" color={color} />,
         }}
       />
       <Tabs.Screen

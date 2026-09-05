@@ -75,7 +75,7 @@ export default function AddExpenseScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
   const [showDriver, setShowDriver] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ amount?: string; date?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<Expense[]>([]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
@@ -107,17 +107,13 @@ export default function AddExpenseScreen() {
   }, [params.editId]);
 
   const onSave = async () => {
+    const e: { amount?: string; date?: string } = {};
     const a = parseFloat(amount);
-    if (isNaN(a) || a <= 0) {
-      setError("Enter a valid amount");
-      return;
-    }
+    if (isNaN(a) || a <= 0) e.amount = "Enter a valid amount";
     const iso = parseDate(dateText);
-    if (!iso) {
-      setError("Enter a valid date");
-      return;
-    }
-    setError(null);
+    if (!iso) e.date = "Enter a valid date";
+    setError(Object.keys(e).length ? e : null);
+    if (Object.keys(e).length > 0) return;
     setSaving(true);
     try {
       if (editing && params.editId) {
@@ -125,7 +121,7 @@ export default function AddExpenseScreen() {
           category,
           amount: a,
           note,
-          date: iso,
+          date: iso!,
           driverId: driverId || null,
         });
       } else {
@@ -133,7 +129,7 @@ export default function AddExpenseScreen() {
           category,
           amount: a,
           note,
-          date: iso,
+          date: iso!,
           driverId: driverId || null,
         });
       }
@@ -147,8 +143,6 @@ export default function AddExpenseScreen() {
         setDateText(defaultDate());
         await load();
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to save expense");
     } finally {
       setSaving(false);
     }
@@ -204,16 +198,18 @@ export default function AddExpenseScreen() {
           <Field
             testID="add-expense-amount"
             label="Amount (₹)"
-            placeholder="0.00"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => {
+              setAmount(t);
+              if (error?.amount) setError((p) => ({ ...(p || {}), amount: undefined }));
+            }}
             keyboardType="decimal-pad"
             mono
+            error={error?.amount}
           />
           <Field
             testID="add-expense-note"
             label="Note (optional)"
-            placeholder="e.g. Diesel top-up for TS08UJ7417"
             value={note}
             onChangeText={setNote}
           />
@@ -224,7 +220,7 @@ export default function AddExpenseScreen() {
             placeholder="Link this expense to a driver"
             onPress={() => setShowDriver(true)}
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {null}
 
           {!editing ? (
             <>

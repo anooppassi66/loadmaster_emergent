@@ -63,12 +63,15 @@ export default function AddVehicleScreen() {
           <Field
             testID="add-vehicle-number"
             label="Vehicle Number"
-            placeholder="e.g. TS08UJ7417"
             value={num}
-            onChangeText={(t) => setNum(t.toUpperCase())}
+            onChangeText={(t) => {
+              setNum(t.toUpperCase());
+              if (error) setError(null);
+            }}
             autoFocus
             autoCapitalize="characters"
             mono
+            error={error}
           />
           <Button
             testID="add-vehicle-save"
@@ -77,7 +80,7 @@ export default function AddVehicleScreen() {
             variant="secondary"
             fullWidth
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {null}
 
           <Text style={styles.section}>SAVED VEHICLES ({items.length})</Text>
           {items.length === 0 ? (

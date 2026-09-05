@@ -22,7 +22,6 @@ export default function AddMaterialScreen() {
   const [name, setName] = useState("");
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
-
   const load = useCallback(async () => {
     setItems(await listMaterials());
   }, []);
@@ -63,10 +62,13 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-name"
             label="Material Name"
-            placeholder="e.g. M.Sand, 20MM Aggregate"
             value={name}
-            onChangeText={setName}
+            onChangeText={(t) => {
+              setName(t);
+              if (error) setError(null);
+            }}
             autoFocus
+            error={error}
           />
           <Button
             testID="add-material-save"
@@ -75,7 +77,7 @@ export default function AddMaterialScreen() {
             variant="secondary"
             fullWidth
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {null}
 
           <Text style={styles.section}>SAVED MATERIALS ({items.length})</Text>
           {items.length === 0 ? (

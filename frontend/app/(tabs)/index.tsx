@@ -113,7 +113,7 @@ export default function HomeScreen() {
             />
             <ActionTile
               testID="home-action-add-customer"
-              icon="◉"
+              icon="♟"
               label="New Customer"
               onPress={() => router.push("/add-customer")}
               tone={colors.brandPrimary}

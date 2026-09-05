@@ -35,7 +35,7 @@ export default function AddPaymentScreen() {
   const [note, setNote] = useState("");
   const [dateText, setDateText] = useState(defaultDate());
   const [showCust, setShowCust] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ customer?: string; amount?: string; date?: string }>({});
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -62,31 +62,22 @@ export default function AddPaymentScreen() {
   const custName = customers.find((c) => c.id === customerId)?.name;
 
   const onSave = async () => {
-    if (!customerId) {
-      setError("Please select a customer");
-      return;
-    }
+    const e: { customer?: string; amount?: string; date?: string } = {};
+    if (!customerId) e.customer = "Please select a customer";
     const a = parseFloat(amount);
-    if (isNaN(a) || a <= 0) {
-      setError("Enter a valid amount");
-      return;
-    }
+    if (isNaN(a) || a <= 0) e.amount = "Enter a valid amount";
     const iso = parseDate(dateText);
-    if (!iso) {
-      setError("Enter date as DD-MM-YYYY");
-      return;
-    }
-    setError(null);
+    if (!iso) e.date = "Enter a valid date";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     setSaving(true);
     try {
       if (editing && params.editId) {
-        await updatePayment(params.editId, { customerId, amount: a, note, date: iso });
+        await updatePayment(params.editId, { customerId: customerId!, amount: a, note, date: iso! });
       } else {
-        await addPayment({ customerId, amount: a, note, date: iso });
+        await addPayment({ customerId: customerId!, amount: a, note, date: iso! });
       }
       router.back();
-    } catch (e: any) {
-      setError(e?.message || "Failed to save payment");
     } finally {
       setSaving(false);
     }
@@ -109,6 +100,7 @@ export default function AddPaymentScreen() {
             value={custName}
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
+            error={errors.customer}
           />
           <DateField
             testID="add-payment-date"
@@ -119,20 +111,22 @@ export default function AddPaymentScreen() {
           <Field
             testID="add-payment-amount"
             label="Amount (₹)"
-            placeholder="0.00"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => {
+              setAmount(t);
+              if (errors.amount) setErrors((p) => ({ ...p, amount: undefined }));
+            }}
             keyboardType="decimal-pad"
             mono
+            error={errors.amount}
           />
           <Field
             testID="add-payment-note"
             label="Note (optional)"
-            placeholder="e.g. Account Pay to ravi"
             value={note}
             onChangeText={setNote}
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button

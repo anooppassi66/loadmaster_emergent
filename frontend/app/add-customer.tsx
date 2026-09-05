@@ -5,7 +5,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,26 +13,27 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 
+type Errors = Partial<Record<"name" | "phone", string>>;
+
 export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
   const onSave = async () => {
-    if (!name.trim()) {
-      setError("Customer name is required");
-      return;
-    }
+    const e: Errors = {};
+    if (!name.trim()) e.name = "Customer name is required";
+    if (phone && !/^\d{10}$/.test(phone))
+      e.phone = "Phone must be exactly 10 digits";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     setSaving(true);
-    setError(null);
     try {
       await addCustomer({ name, phone });
       router.back();
-    } catch (e: any) {
-      setError(e?.message || "Failed to save");
     } finally {
       setSaving(false);
     }
@@ -53,21 +53,27 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-name"
             label="Customer Name"
-            placeholder="e.g. Skyline Builders"
             value={name}
-            onChangeText={setName}
+            onChangeText={(t) => {
+              setName(t);
+              if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+            }}
             autoFocus
+            error={errors.name}
           />
           <Field
             testID="add-customer-phone"
             label="Phone Number"
-            placeholder="e.g. 9704301743"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={(t) => {
+              setPhone(t.replace(/\D/g, "").slice(0, 10));
+              if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
+            }}
             keyboardType="phone-pad"
+            maxLength={10}
             mono
+            error={errors.phone}
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -90,5 +96,4 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
   },
-  error: { color: colors.error, marginTop: spacing.sm },
 });

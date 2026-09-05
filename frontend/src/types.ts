@@ -29,10 +29,14 @@ export type Trip = {
   billPhoto?: string; // data URL or file URI
   phone?: string;
   materialId: string;
+  // Sale side
   quantity: number;
   rate: number;
   amount: number;
-  costPerUnit?: number; // optional purchase cost per unit
+  // Purchase side (COGS)
+  purchaseQuantity?: number;
+  purchaseRate?: number;
+  costPerUnit?: number; // legacy fallback
   vehicleId?: string | null;
   driverId?: string | null;
   createdAt: string;

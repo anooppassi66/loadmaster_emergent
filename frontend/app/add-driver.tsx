@@ -22,7 +22,7 @@ export default function AddDriverScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
 
   const load = useCallback(async () => {
     setItems(await listDrivers());
@@ -35,11 +35,12 @@ export default function AddDriverScreen() {
   );
 
   const onSave = async () => {
-    if (!name.trim()) {
-      setError("Driver name is required");
-      return;
-    }
-    setError(null);
+    const e: { name?: string; phone?: string } = {};
+    if (!name.trim()) e.name = "Driver name is required";
+    if (phone && !/^\d{10}$/.test(phone))
+      e.phone = "Phone must be exactly 10 digits";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     await addDriver({ name, phone });
     setName("");
     setPhone("");
@@ -65,19 +66,26 @@ export default function AddDriverScreen() {
           <Field
             testID="add-driver-name"
             label="Driver Name"
-            placeholder="e.g. Ravi Kumar"
             value={name}
-            onChangeText={setName}
+            onChangeText={(t) => {
+              setName(t);
+              if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+            }}
             autoFocus
+            error={errors.name}
           />
           <Field
             testID="add-driver-phone"
             label="Phone (optional)"
-            placeholder="e.g. 9704301743"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={(t) => {
+              setPhone(t.replace(/\D/g, "").slice(0, 10));
+              if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
+            }}
             keyboardType="phone-pad"
+            maxLength={10}
             mono
+            error={errors.phone}
           />
           <Button
             testID="add-driver-save"
@@ -86,7 +94,6 @@ export default function AddDriverScreen() {
             variant="secondary"
             fullWidth
           />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <Text style={styles.section}>SAVED DRIVERS ({items.length})</Text>
           {items.length === 0 ? (
@@ -136,7 +143,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
   },
-  error: { color: colors.error, marginTop: spacing.sm },
   section: {
     color: colors.muted,
     fontWeight: "800",

@@ -21,11 +21,23 @@ import {
 } from "../src/store";
 import type { Customer, Driver, Material, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { BillPhotoField } from "../src/BillPhotoField";
+
+type Errors = Partial<Record<
+  | "customer"
+  | "material"
+  | "quantity"
+  | "rate"
+  | "purchaseQuantity"
+  | "purchaseRate"
+  | "date"
+  | "phone",
+  string
+>>;
 
 export default function AddTripScreen() {
   const router = useRouter();
@@ -47,15 +59,20 @@ export default function AddTripScreen() {
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [phone, setPhone] = useState("");
+  // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
-  const [cost, setCost] = useState("");
+  // Purchase
+  const [purchaseQty, setPurchaseQty] = useState("");
+  const [purchaseRate, setPurchaseRate] = useState("");
+
   const [dateText, setDateText] = useState(defaultDate());
   const [showCust, setShowCust] = useState(false);
   const [showMat, setShowMat] = useState(false);
   const [showVeh, setShowVeh] = useState(false);
   const [showDriver, setShowDriver] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -77,7 +94,6 @@ export default function AddTripScreen() {
     }, [load]),
   );
 
-  // Load trip when editing
   useEffect(() => {
     if (!params.editId) return;
     (async () => {
@@ -92,84 +108,88 @@ export default function AddTripScreen() {
       setPhone(t.phone || "");
       setQty(String(t.quantity));
       setRate(String(t.rate));
-      setCost(t.costPerUnit != null ? String(t.costPerUnit) : "");
+      // Backfill from legacy costPerUnit if present
+      if (t.purchaseQuantity != null) setPurchaseQty(String(t.purchaseQuantity));
+      else if (t.costPerUnit != null && t.quantity) setPurchaseQty(String(t.quantity));
+      if (t.purchaseRate != null) setPurchaseRate(String(t.purchaseRate));
+      else if (t.costPerUnit != null) setPurchaseRate(String(t.costPerUnit));
       setDateText(isoToDateText(t.date));
     })();
   }, [params.editId]);
 
-  const amount = useMemo(() => {
+  const saleAmount = useMemo(() => {
     const q = parseFloat(qty);
     const r = parseFloat(rate);
     if (isNaN(q) || isNaN(r)) return 0;
     return +(q * r).toFixed(2);
   }, [qty, rate]);
 
+  const purchaseAmount = useMemo(() => {
+    const q = parseFloat(purchaseQty);
+    const r = parseFloat(purchaseRate);
+    if (isNaN(q) || isNaN(r)) return 0;
+    return +(q * r).toFixed(2);
+  }, [purchaseQty, purchaseRate]);
+
   const custName = customers.find((c) => c.id === customerId)?.name;
   const matName = materials.find((m) => m.id === materialId)?.name;
   const vehNum = vehicles.find((v) => v.id === vehicleId)?.number;
   const driverName = drivers.find((d) => d.id === driverId)?.name;
 
-  const onSave = async () => {
-    if (!customerId) {
-      setError("Please select a customer");
-      return;
-    }
-    if (!materialId) {
-      setError("Please select a material");
-      return;
-    }
+  const validate = (): Errors => {
+    const e: Errors = {};
+    if (!customerId) e.customer = "Please select a customer";
+    if (!materialId) e.material = "Please select a material";
     const q = parseFloat(qty);
     const r = parseFloat(rate);
-    if (isNaN(q) || q <= 0) {
-      setError("Enter a valid quantity");
-      return;
-    }
-    if (isNaN(r) || r <= 0) {
-      setError("Enter a valid rate");
-      return;
+    if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
+    if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
+    if (purchaseQty && purchaseRate) {
+      const pq = parseFloat(purchaseQty);
+      const pr = parseFloat(purchaseRate);
+      if (isNaN(pq) || pq <= 0) e.purchaseQuantity = "Invalid";
+      if (isNaN(pr) || pr <= 0) e.purchaseRate = "Invalid";
+    } else if (purchaseQty && !purchaseRate) {
+      e.purchaseRate = "Enter rate";
+    } else if (!purchaseQty && purchaseRate) {
+      e.purchaseQuantity = "Enter quantity";
     }
     const iso = parseDate(dateText);
-    if (!iso) {
-      setError("Enter date as DD-MM-YYYY");
-      return;
-    }
-    setError(null);
+    if (!iso) e.date = "Enter a valid date";
+    if (phone && !/^\d{10}$/.test(phone)) e.phone = "Phone must be exactly 10 digits";
+    return e;
+  };
+
+  const onSave = async () => {
+    const e = validate();
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
+
+    const iso = parseDate(dateText)!;
+    const payload = {
+      customerId: customerId!,
+      materialId: materialId!,
+      vehicleId: vehicleId || null,
+      driverId: driverId || null,
+      dcNo,
+      billPhoto,
+      phone,
+      quantity: parseFloat(qty),
+      rate: parseFloat(rate),
+      amount: saleAmount,
+      purchaseQuantity: purchaseQty ? parseFloat(purchaseQty) : undefined,
+      purchaseRate: purchaseRate ? parseFloat(purchaseRate) : undefined,
+      costPerUnit: undefined,
+      date: iso,
+    };
     setSaving(true);
     try {
       if (editing && params.editId) {
-        await updateTrip(params.editId, {
-          customerId,
-          materialId,
-          vehicleId: vehicleId || null,
-          driverId: driverId || null,
-          dcNo,
-          billPhoto,
-          phone,
-          quantity: q,
-          rate: r,
-          amount,
-          costPerUnit: cost ? parseFloat(cost) || 0 : undefined,
-          date: iso,
-        });
+        await updateTrip(params.editId, payload);
       } else {
-        await addTrip({
-          customerId,
-          materialId,
-          vehicleId: vehicleId || null,
-          driverId: driverId || null,
-          dcNo,
-          billPhoto,
-          phone,
-          quantity: q,
-          rate: r,
-          amount,
-          costPerUnit: cost ? parseFloat(cost) || 0 : undefined,
-          date: iso,
-        });
+        await addTrip(payload);
       }
       router.back();
-    } catch (e: any) {
-      setError(e?.message || "Failed to save trip");
     } finally {
       setSaving(false);
     }
@@ -177,7 +197,10 @@ export default function AddTripScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title={editing ? "Edit Trip" : "Add Trip"} subtitle={editing ? "Update delivery details" : "Log a new delivery"} />
+      <ScreenHeader
+        title={editing ? "Edit Trip" : "Add Trip"}
+        subtitle={editing ? "Update delivery details" : "Log a new delivery"}
+      />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -192,6 +215,7 @@ export default function AddTripScreen() {
             value={custName}
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
+            error={errors.customer}
           />
           <DateField
             testID="add-trip-date"
@@ -202,10 +226,8 @@ export default function AddTripScreen() {
           <Field
             testID="add-trip-dcno"
             label="DC / No"
-            placeholder="e.g. 57"
             value={dcNo}
             onChangeText={setDcNo}
-            keyboardType="default"
           />
           <SelectRow
             testID="add-trip-material"
@@ -213,15 +235,17 @@ export default function AddTripScreen() {
             value={matName}
             placeholder="Select material"
             onPress={() => setShowMat(true)}
+            error={errors.material}
           />
           <Field
             testID="add-trip-phone"
             label="Phone (optional)"
-            placeholder="e.g. 9704301743"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={(t) => setPhone(t.replace(/\D/g, "").slice(0, 10))}
             keyboardType="phone-pad"
+            maxLength={10}
             mono
+            error={errors.phone}
           />
           <BillPhotoField
             testID="add-trip-bill-photo"
@@ -229,47 +253,88 @@ export default function AddTripScreen() {
             value={billPhoto}
             onChange={setBillPhoto}
           />
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Field
-                testID="add-trip-qty"
-                label="Quantity"
-                placeholder="0.00"
-                value={qty}
-                onChangeText={setQty}
-                keyboardType="decimal-pad"
-                mono
-              />
+
+          {/* Sale section */}
+          <View style={styles.groupCard}>
+            <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
+              <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
             </View>
-            <View style={{ width: spacing.md }} />
-            <View style={{ flex: 1 }}>
-              <Field
-                testID="add-trip-rate"
-                label="Rate (₹)"
-                placeholder="0.00"
-                value={rate}
-                onChangeText={setRate}
-                keyboardType="decimal-pad"
-                mono
-              />
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-qty"
+                  label="Quantity"
+                  value={qty}
+                  onChangeText={setQty}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.quantity}
+                />
+              </View>
+              <View style={{ width: spacing.md }} />
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-rate"
+                  label="Rate (₹)"
+                  value={rate}
+                  onChangeText={setRate}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.rate}
+                />
+              </View>
+            </View>
+            <View style={[styles.totalPill, { backgroundColor: "#DCFCE7", borderColor: "#86EFAC" }]}>
+              <Text style={[styles.totalPillLabel, { color: colors.success }]}>
+                Total Amount
+              </Text>
+              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.success }]}>
+                {formatCurrency(saleAmount)}
+              </Text>
             </View>
           </View>
 
-          <Field
-            testID="add-trip-cost"
-            label="Cost per Unit (₹, optional)"
-            placeholder="0.00"
-            value={cost}
-            onChangeText={setCost}
-            keyboardType="decimal-pad"
-            mono
-          />
-
-          <View style={styles.amountCard}>
-            <Text style={styles.amountLabel}>Total Amount</Text>
-            <Text testID="add-trip-amount" style={styles.amountValue}>
-              {formatCurrency(amount)}
+          {/* Purchase section */}
+          <View style={styles.groupCard}>
+            <View style={[styles.groupBadge, { backgroundColor: colors.warning }]}>
+              <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
+            </View>
+            <Text style={styles.groupHint}>
+              Optional — enter what you paid to track profit per trip.
             </Text>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-purchase-qty"
+                  label="Quantity"
+                  value={purchaseQty}
+                  onChangeText={setPurchaseQty}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.purchaseQuantity}
+                />
+              </View>
+              <View style={{ width: spacing.md }} />
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-purchase-rate"
+                  label="Rate (₹)"
+                  value={purchaseRate}
+                  onChangeText={setPurchaseRate}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.purchaseRate}
+                />
+              </View>
+            </View>
+            <View style={[styles.totalPill, { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }]}>
+              <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
+                Total Cost
+              </Text>
+              <Text testID="add-trip-purchase-amount" style={[styles.totalPillValue, { color: "#92400E" }]}>
+                {formatCurrency(purchaseAmount)}
+              </Text>
+            </View>
           </View>
 
           <SelectRow
@@ -286,8 +351,6 @@ export default function AddTripScreen() {
             placeholder="Select driver"
             onPress={() => setShowDriver(true)}
           />
-
-          {error ? <Text style={styles.error}>{error}</Text> : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -305,7 +368,10 @@ export default function AddTripScreen() {
         onClose={() => setShowCust(false)}
         title="Select Customer"
         options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.phone }))}
-        onSelect={setCustomerId}
+        onSelect={(id) => {
+          setCustomerId(id);
+          setErrors((e) => ({ ...e, customer: undefined }));
+        }}
         emptyText="No customers yet"
         onAddNew={() => router.push("/add-customer")}
       />
@@ -314,7 +380,10 @@ export default function AddTripScreen() {
         onClose={() => setShowMat(false)}
         title="Select Material"
         options={materials.map((m) => ({ id: m.id, label: m.name }))}
-        onSelect={setMaterialId}
+        onSelect={(id) => {
+          setMaterialId(id);
+          setErrors((e) => ({ ...e, material: undefined }));
+        }}
         emptyText="No materials yet"
         onAddNew={() => router.push("/add-material")}
       />
@@ -377,23 +446,46 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
   },
-  error: { color: colors.error, marginTop: spacing.sm },
-  amountCard: {
-    backgroundColor: colors.brandTertiary,
-    borderColor: colors.brandSecondary,
+  groupCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  groupBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: spacing.md,
+  },
+  groupBadgeText: {
+    color: "#fff",
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  groupHint: {
+    color: colors.muted,
+    fontSize: 12,
+    marginBottom: spacing.md,
+    marginTop: -spacing.sm,
+  },
+  totalPill: {
     borderWidth: 1,
     borderRadius: 12,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  amountLabel: { color: colors.onBrandTertiary, fontWeight: "700", fontSize: 13 },
-  amountValue: {
+  totalPillLabel: { fontWeight: "800", fontSize: 13 },
+  totalPillValue: {
     fontFamily: monoFont,
-    color: colors.brand,
     fontWeight: "800",
-    fontSize: 20,
+    fontSize: 18,
   },
 });

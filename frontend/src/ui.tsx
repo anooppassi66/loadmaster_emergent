@@ -78,13 +78,21 @@ type FieldProps = TextInputProps & {
   testID?: string;
   mono?: boolean;
   right?: React.ReactNode;
+  error?: string | null;
 };
 
-export function Field({ label, right, mono, style, testID, ...rest }: FieldProps) {
+export function Field({ label, right, mono, style, testID, error, ...rest }: FieldProps) {
   return (
     <View style={s.fieldWrap}>
       <Text style={s.fieldLabel}>{label}</Text>
-      <View style={s.fieldInputWrap}>
+      <View
+        style={[
+          s.fieldInputWrap,
+          error
+            ? { borderColor: colors.error, backgroundColor: colors.errorBg }
+            : null,
+        ]}
+      >
         <TextInput
           testID={testID}
           placeholderTextColor={colors.muted}
@@ -97,6 +105,11 @@ export function Field({ label, right, mono, style, testID, ...rest }: FieldProps
         />
         {right}
       </View>
+      {error ? (
+        <Text style={s.errorText} testID={testID ? `${testID}-error` : undefined}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -107,9 +120,10 @@ type SelectRowProps = {
   placeholder?: string;
   onPress: () => void;
   testID?: string;
+  error?: string | null;
 };
 
-export function SelectRow({ label, value, placeholder, onPress, testID }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, onPress, testID, error }: SelectRowProps) {
   return (
     <View style={s.fieldWrap}>
       <Text style={s.fieldLabel}>{label}</Text>
@@ -122,6 +136,9 @@ export function SelectRow({ label, value, placeholder, onPress, testID }: Select
             paddingVertical: spacing.md,
             opacity: pressed ? 0.85 : 1,
           },
+          error
+            ? { borderColor: colors.error, backgroundColor: colors.errorBg }
+            : null,
         ]}
       >
         <Text
@@ -134,6 +151,11 @@ export function SelectRow({ label, value, placeholder, onPress, testID }: Select
         </Text>
         <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>›</Text>
       </Pressable>
+      {error ? (
+        <Text style={s.errorText} testID={testID ? `${testID}-error` : undefined}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -223,6 +245,12 @@ const s = StyleSheet.create({
     fontSize: 16,
     color: colors.onSurface,
     paddingVertical: 12,
+  },
+  errorText: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 6,
   },
   card: {
     backgroundColor: colors.surface,

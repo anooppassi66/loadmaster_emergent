@@ -357,7 +357,10 @@ export async function getDailyPnL(): Promise<DayPnL[]> {
   for (const t of trips) {
     const day = ensure(toDayKey(t.date));
     day.revenue += Number(t.amount) || 0;
-    if (t.costPerUnit && t.quantity) {
+    // Purchase side (COGS): prefer new purchaseQuantity × purchaseRate, else legacy costPerUnit × quantity
+    if (t.purchaseQuantity != null && t.purchaseRate != null) {
+      day.cogs += Number(t.purchaseQuantity) * Number(t.purchaseRate);
+    } else if (t.costPerUnit && t.quantity) {
       day.cogs += Number(t.costPerUnit) * Number(t.quantity);
     }
     day.tripCount += 1;
