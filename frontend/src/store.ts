@@ -61,6 +61,14 @@ export async function getCustomer(id: string): Promise<Customer | undefined> {
   const list = await listCustomers();
   return list.find((c) => c.id === id);
 }
+export async function updateCustomer(
+  id: string,
+  patch: Partial<Omit<Customer, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listCustomers();
+  const next = list.map((c) => (c.id === id ? { ...c, ...patch } : c));
+  await writeList(K.customers, next);
+}
 
 // ------------------ Materials ------------------
 export async function listMaterials(): Promise<Material[]> {

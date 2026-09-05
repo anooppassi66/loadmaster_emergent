@@ -113,7 +113,7 @@ export function buildLedgerHTML(input: {
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
-  <div class="brand-bar">${esc(brand)}</div>
+  <div class="brand-bar">🏗 ${esc(brand)}</div>
   <div class="container">
     <h1>${esc(customer.name)} Statement</h1>
     ${customer.phone ? `<div class="phone">Phone Number : ${esc(customer.phone)}</div>` : ""}

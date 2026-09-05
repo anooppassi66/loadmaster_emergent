@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addCustomer } from "../src/store";
+import { addCustomer, getCustomer, updateCustomer } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
@@ -20,6 +20,9 @@ export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const params = useLocalSearchParams<{ editId?: string }>();
+  const editing = !!params.editId;
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -27,6 +30,19 @@ export default function AddCustomerScreen() {
   const [advance, setAdvance] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!params.editId) return;
+    (async () => {
+      const c = await getCustomer(params.editId!);
+      if (!c) return;
+      setName(c.name);
+      setPhone(c.phone || "");
+      setAddress(c.address || "");
+      setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
+      setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
+    })();
+  }, [params.editId]);
 
   const onSave = async () => {
     const e: Errors = {};
@@ -39,7 +55,7 @@ export default function AddCustomerScreen() {
     try {
       const openingBalance = opening ? parseFloat(opening) : undefined;
       const advancePayment = advance ? parseFloat(advance) : undefined;
-      await addCustomer({
+      const payload = {
         name,
         phone,
         address,
@@ -51,8 +67,14 @@ export default function AddCustomerScreen() {
           advancePayment != null && !isNaN(advancePayment) && advancePayment !== 0
             ? advancePayment
             : undefined,
-      });
-      toast.success("Customer added successfully");
+      };
+      if (editing && params.editId) {
+        await updateCustomer(params.editId, payload);
+        toast.success("Customer updated successfully");
+      } else {
+        await addCustomer(payload);
+        toast.success("Customer added successfully");
+      }
       router.back();
     } finally {
       setSaving(false);
@@ -61,7 +83,10 @@ export default function AddCustomerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="New Customer" subtitle="Add a new client" />
+      <ScreenHeader
+        title={editing ? "Edit Customer" : "New Customer"}
+        subtitle={editing ? "Update customer details" : "Add a new client"}
+      />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -79,7 +104,7 @@ export default function AddCustomerScreen() {
               setName(t);
               if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
             }}
-            autoFocus
+            autoFocus={!editing}
             error={errors.name}
           />
           <Field
@@ -128,7 +153,7 @@ export default function AddCustomerScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-customer-save"
-            label={saving ? "Saving..." : "Save Customer"}
+            label={saving ? "Saving..." : editing ? "Update Customer" : "Save Customer"}
             onPress={onSave}
             disabled={saving}
             fullWidth

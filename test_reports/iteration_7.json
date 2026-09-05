@@ -1,0 +1,49 @@
+{
+  "summary": "Frontend-only test of 5 new asks (Vehicle+Driver required, DC/No numeric keypad, Home card left border, Edit Customer from ledger & Customers tab, GSM Suppliers logo on Home hero and PDF). All 5 asks pass end-to-end. Vehicle/Driver validation shows red border + testID-scoped error messages ('add-trip-vehicle-error', 'add-trip-driver-error') and errors clear on select. DC/No input has inputMode='numeric' on web. Home hero renders 52x52 logo.png; each home-customer-row card has borderLeftWidth 4px with red (rgb(220,38,38)) when customer owes and green (rgb(22,163,74)) when in advance. Customers tab sheet exposes customer-open-ledger / customer-edit / customer-remove in order; ledger menu exposes menu-share-pdf / menu-edit-customer / menu-delete-customer in the required order. Edit route opens /add-customer?editId=<id> with 'Edit Customer' title and prefilled name/phone/opening; phone change persisted and 'Customer updated successfully' toast shown and new phone reflected on the ledger header. PDF opens with '🏗 GSM Suppliers' brand-bar; table columns are Date / DC No / Item / Site / Landmark / Qty / Rate / Debit(-) / Credit(+) with no Vehicle column and no 'Bill photo' text. No React Native red-screen errors and no deprecated Expo packages in the changed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "add-trip.tsx onSave still passes vehicleId/driverId with `|| null` fallback (lines 185-186) even though validate() now guarantees both are set — harmless but the `|| null` can be tightened to `vehicleId!` / `driverId!` to match the new required contract.",
+    "Non-blocking console warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' appears on all screens on RN Web — pre-existing, not caused by this iteration.",
+    "Non-blocking console warning: 'GO_BACK was not handled' appears when /add-trip is opened as a deep link and then Save fires router.back() — only visible when testing via direct URL, not in normal user flow from Home → +Trip."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Seeded via localStorage: customers cust1 (Test Corp, phone 9998887771, opening 1000) and cust2 (Advance LLC, advance 500); driver drv1 (Ramesh); material mat1 (Sand); vehicles veh1 (TS08UJ7417) and veh2 (AP16BC1234). No backend involved (client-only Expo app with AsyncStorage/localStorage).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "TextInput testIDs render directly on the <input> element (use selector `input[data-testid=\"...\"]`), NOT on a wrapping div. SelectRow testIDs render on the pressable row div. Error messages use their own testIDs like `add-trip-vehicle-error`. window.open is used for PDF share on web; intercept it to sniff generated HTML.",
+  "detailed_verification": {
+    "hero_logo_src_includes_logo_png": true,
+    "hero_logo_size": "52x52",
+    "home_customer_row_cust1_borderLeftColor": "rgb(220, 38, 38)",
+    "home_customer_row_cust2_borderLeftColor": "rgb(22, 163, 74)",
+    "home_customer_row_borderLeftWidth": "4px",
+    "add_trip_dcno_inputMode": "numeric",
+    "add_trip_vehicle_error_text": "Please select a vehicle",
+    "add_trip_driver_error_text": "Please select a driver",
+    "add_trip_vehicle_row_borderColor_on_error": "rgb(220, 38, 38)",
+    "add_trip_vehicle_row_bg_on_error": "rgb(254, 226, 226)",
+    "vehicle_error_clears_on_select": true,
+    "driver_error_clears_on_select": true,
+    "trip_added_toast": true,
+    "customers_sheet_actions": ["customer-open-ledger", "customer-edit", "customer-remove"],
+    "customers_edit_prefill": {"name": "Test Corp", "phone": "9998887771", "opening": "1000"},
+    "ledger_menu_order": ["menu-share-pdf", "menu-edit-customer", "menu-delete-customer"],
+    "edit_from_ledger_prefill": {"name": "Test Corp", "phone": "9998887771"},
+    "customer_updated_toast": true,
+    "ledger_header_reflects_new_phone_9111222333": true,
+    "pdf_brand_bar_present": true,
+    "pdf_contains_emoji_and_GSM_Suppliers": true,
+    "pdf_columns": ["Date", "DC No", "Item", "Site / Landmark", "Qty", "Rate", "Debit(-)", "Credit(+)"],
+    "pdf_has_vehicle_column": false,
+    "pdf_has_bill_photo_text": false
+  }
+}

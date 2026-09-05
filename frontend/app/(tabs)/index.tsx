@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
+  Image,
   Linking,
   Pressable,
   RefreshControl,
@@ -66,8 +67,17 @@ export default function HomeScreen() {
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
-          <Text style={styles.heroBrand}>GSM Suppliers</Text>
-          <Text style={styles.heroSub}>Business Ledger</Text>
+          <View style={styles.heroBrandRow}>
+            <Image
+              source={require("../../assets/images/logo.png")}
+              style={styles.heroLogo}
+              resizeMode="contain"
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroBrand}>GSM Suppliers</Text>
+              <Text style={styles.heroSub}>Business Ledger</Text>
+            </View>
+          </View>
 
           <View style={styles.netCard}>
             <Text style={styles.netLabel}>Net Balance</Text>
@@ -162,7 +172,11 @@ export default function HomeScreen() {
                   key={c.customer.id}
                   testID={`home-customer-row-${c.customer.id}`}
                   onPress={() => router.push(`/customer/${c.customer.id}`)}
-                  style={({ pressed }) => [styles.customerCard, pressed && { opacity: 0.85 }]}
+                  style={({ pressed }) => [
+                    styles.customerCard,
+                    { borderLeftWidth: 4, borderLeftColor: positive ? colors.error : colors.success },
+                    pressed && { opacity: 0.85 },
+                  ]}
                 >
                   <View style={styles.customerCardTop}>
                     <View style={styles.custAvatar}>
@@ -357,6 +371,17 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
+  },
+  heroBrandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  heroLogo: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
   },
   heroBrand: {
     color: "#FFFFFF",

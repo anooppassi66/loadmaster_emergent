@@ -467,6 +467,14 @@ export default function CustomerLedgerScreen() {
             onPress: onSharePdf,
           },
           {
+            key: "edit",
+            label: "Edit Customer",
+            icon: "✎",
+            tone: "brand",
+            testID: "menu-edit-customer",
+            onPress: () => id && router.push(`/add-customer?editId=${id}`),
+          },
+          {
             key: "delete",
             label: "Delete Customer",
             icon: "🗑",

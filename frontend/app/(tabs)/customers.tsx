@@ -198,6 +198,15 @@ export default function CustomersScreen() {
               sheet.row && router.push(`/customer/${sheet.row.customer.id}`),
           },
           {
+            key: "edit",
+            label: "Edit Customer",
+            icon: "✎",
+            tone: "brand",
+            testID: "customer-edit",
+            onPress: () =>
+              sheet.row && router.push(`/add-customer?editId=${sheet.row.customer.id}`),
+          },
+          {
             key: "delete",
             label: "Remove Customer",
             icon: "🗑",

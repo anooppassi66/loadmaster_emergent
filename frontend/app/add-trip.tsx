@@ -35,7 +35,9 @@ type Errors = Partial<Record<
   | "rate"
   | "purchaseQuantity"
   | "purchaseRate"
-  | "date",
+  | "date"
+  | "vehicle"
+  | "driver",
   string
 >>;
 
@@ -166,6 +168,8 @@ export default function AddTripScreen() {
     }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
+    if (!vehicleId) e.vehicle = "Please select a vehicle";
+    if (!driverId) e.driver = "Please select a driver";
     return e;
   };
 
@@ -240,6 +244,7 @@ export default function AddTripScreen() {
             placeholder="Delivery challan number"
             value={dcNo}
             onChangeText={setDcNo}
+            keyboardType="number-pad"
           />
           <SelectRow
             testID="add-trip-material"
@@ -372,17 +377,19 @@ export default function AddTripScreen() {
 
           <SelectRow
             testID="add-trip-vehicle"
-            label="Vehicle (optional)"
+            label="Vehicle"
             value={vehNum}
             placeholder="Select vehicle"
             onPress={() => setShowVeh(true)}
+            error={errors.vehicle}
           />
           <SelectRow
             testID="add-trip-driver"
-            label="Driver (optional)"
+            label="Driver"
             value={driverName}
             placeholder="Select driver"
             onPress={() => setShowDriver(true)}
+            error={errors.driver}
           />
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
@@ -425,7 +432,10 @@ export default function AddTripScreen() {
         onClose={() => setShowVeh(false)}
         title="Select Vehicle"
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
-        onSelect={setVehicleId}
+        onSelect={(id) => {
+          setVehicleId(id);
+          setErrors((e) => ({ ...e, vehicle: undefined }));
+        }}
         emptyText="No vehicles yet"
         onAddNew={() => router.push("/add-vehicle")}
       />
@@ -438,7 +448,10 @@ export default function AddTripScreen() {
           label: d.name,
           hint: d.phone,
         }))}
-        onSelect={setDriverId}
+        onSelect={(id) => {
+          setDriverId(id);
+          setErrors((e) => ({ ...e, driver: undefined }));
+        }}
         emptyText="No drivers yet"
         onAddNew={() => router.push("/add-driver")}
       />
