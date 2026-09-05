@@ -15,18 +15,26 @@ export type Vehicle = {
   number: string;
 };
 
+export type Driver = {
+  id: string;
+  name: string;
+  phone?: string;
+};
+
 export type Trip = {
   id: string;
   customerId: string;
   date: string; // ISO string
   dcNo: string;
-  billNo?: string;
+  billPhoto?: string; // data URL or file URI
   phone?: string;
   materialId: string;
   quantity: number;
   rate: number;
   amount: number;
+  costPerUnit?: number; // optional purchase cost per unit
   vehicleId?: string | null;
+  driverId?: string | null;
   createdAt: string;
 };
 
@@ -36,6 +44,16 @@ export type Payment = {
   date: string; // ISO string
   amount: number;
   note?: string;
+  createdAt: string;
+};
+
+export type Expense = {
+  id: string;
+  date: string;
+  category: string;
+  amount: number;
+  note?: string;
+  driverId?: string | null;
   createdAt: string;
 };
 

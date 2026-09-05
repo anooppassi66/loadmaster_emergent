@@ -14,11 +14,12 @@ import {
   formatCurrency,
   formatDate,
   listCustomers,
+  listDrivers,
   listMaterials,
   listTrips,
   listVehicles,
 } from "../../src/store";
-import type { Customer, Material, Trip, Vehicle } from "../../src/types";
+import type { Customer, Driver, Material, Trip, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -30,21 +31,24 @@ export default function TripsScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
   const [query, setQuery] = useState("");
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
 
   const load = useCallback(async () => {
-    const [t, c, m, v] = await Promise.all([
+    const [t, c, m, v, dr] = await Promise.all([
       listTrips(),
       listCustomers(),
       listMaterials(),
       listVehicles(),
+      listDrivers(),
     ]);
     setTrips(t.sort((a, b) => (a.date < b.date ? 1 : -1)));
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
+    setDrivers(dr);
   }, []);
 
   useFocusEffect(
@@ -60,14 +64,16 @@ export default function TripsScreen() {
       const cust = customers.find((c) => c.id === t.customerId);
       const mat = materials.find((m) => m.id === t.materialId);
       const veh = vehicles.find((v) => v.id === t.vehicleId);
+      const drv = drivers.find((d) => d.id === t.driverId);
       return (
         (cust?.name || "").toLowerCase().includes(q) ||
         (mat?.name || "").toLowerCase().includes(q) ||
         (veh?.number || "").toLowerCase().includes(q) ||
+        (drv?.name || "").toLowerCase().includes(q) ||
         t.dcNo.toLowerCase().includes(q)
       );
     });
-  }, [query, trips, customers, materials, vehicles]);
+  }, [query, trips, customers, materials, vehicles, drivers]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -86,7 +92,7 @@ export default function TripsScreen() {
           testID="trips-search"
           value={query}
           onChangeText={setQuery}
-          placeholder="Search customer / DC / material / vehicle"
+          placeholder="Search customer / DC / material / vehicle / driver"
           placeholderTextColor={colors.muted}
           style={styles.search}
         />
@@ -118,6 +124,7 @@ export default function TripsScreen() {
           const cust = customers.find((c) => c.id === item.customerId);
           const mat = materials.find((m) => m.id === item.materialId);
           const veh = vehicles.find((v) => v.id === item.vehicleId);
+          const drv = drivers.find((d) => d.id === item.driverId);
           return (
             <Pressable
               testID={`trip-row-${item.id}`}
@@ -138,6 +145,7 @@ export default function TripsScreen() {
                 <Chip label={`Qty ${item.quantity}`} tone="neutral" />
                 <Chip label={`₹${item.rate}`} tone="neutral" />
                 {veh ? <Chip label={veh.number} tone="info" /> : null}
+                {drv ? <Chip label={`👤 ${drv.name}`} tone="success" /> : null}
               </View>
             </Pressable>
           );

@@ -46,11 +46,15 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="pnl"
         options={{
-          title: "Settings",
-          tabBarIcon: ({ color }) => <TabIcon label="⚙" color={color} />,
+          title: "P&L",
+          tabBarIcon: ({ color }) => <TabIcon label="₹" color={color} />,
         }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{ href: null }}
       />
     </Tabs>
   );

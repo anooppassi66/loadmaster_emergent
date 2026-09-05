@@ -44,6 +44,8 @@ export default function RootLayout() {
           <Stack.Screen name="add-customer" options={{ presentation: "card" }} />
           <Stack.Screen name="add-material" options={{ presentation: "card" }} />
           <Stack.Screen name="add-vehicle" options={{ presentation: "card" }} />
+          <Stack.Screen name="add-driver" options={{ presentation: "card" }} />
+          <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
           <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
         </Stack>
       </SafeAreaProvider>

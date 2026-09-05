@@ -15,6 +15,7 @@ import {
   formatCurrency,
   formatDate,
   getCustomer,
+  listDrivers,
   listMaterials,
   listPaymentsForCustomer,
   listTripsForCustomer,
@@ -22,6 +23,7 @@ import {
 } from "../../src/store";
 import type {
   Customer,
+  Driver,
   Material,
   Payment,
   Trip,
@@ -45,6 +47,7 @@ export default function CustomerLedgerScreen() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -53,18 +56,20 @@ export default function CustomerLedgerScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [c, t, p, m, v] = await Promise.all([
+    const [c, t, p, m, v, dr] = await Promise.all([
       getCustomer(id),
       listTripsForCustomer(id),
       listPaymentsForCustomer(id),
       listMaterials(),
       listVehicles(),
+      listDrivers(),
     ]);
     setCustomer(c ?? null);
     setTrips(t);
     setPayments(p);
     setMaterials(m);
     setVehicles(v);
+    setDrivers(dr);
   }, [id]);
 
   useFocusEffect(
@@ -112,6 +117,7 @@ export default function CustomerLedgerScreen() {
       payments,
       materials,
       vehicles,
+      drivers,
     });
     try {
       await sharePdf(html, `${customer.name}-statement.pdf`);

@@ -1,12 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Customer, Material, Payment, Trip, Vehicle } from "./types";
+import type { Customer, Driver, Expense, Material, Payment, Trip, Vehicle } from "./types";
 
 const K = {
   customers: "gsm:customers",
   materials: "gsm:materials",
   vehicles: "gsm:vehicles",
+  drivers: "gsm:drivers",
   trips: "gsm:trips",
   payments: "gsm:payments",
+  expenses: "gsm:expenses",
   seeded: "gsm:seeded_v1",
 };
 
@@ -92,6 +94,32 @@ export async function deleteVehicle(id: string): Promise<void> {
   );
 }
 
+// ------------------ Drivers ------------------
+export async function listDrivers(): Promise<Driver[]> {
+  return readList<Driver>(K.drivers);
+}
+export async function addDriver(input: {
+  name: string;
+  phone?: string;
+}): Promise<Driver> {
+  const list = await listDrivers();
+  const d: Driver = {
+    id: uid(),
+    name: input.name.trim(),
+    phone: input.phone?.trim() || undefined,
+  };
+  list.push(d);
+  await writeList(K.drivers, list);
+  return d;
+}
+export async function deleteDriver(id: string): Promise<void> {
+  const list = await listDrivers();
+  await writeList(
+    K.drivers,
+    list.filter((d) => d.id !== id),
+  );
+}
+
 // ------------------ Trips ------------------
 export async function listTrips(): Promise<Trip[]> {
   return readList<Trip>(K.trips);
@@ -163,6 +191,39 @@ export async function deletePayment(id: string): Promise<void> {
   await writeList(
     K.payments,
     list.filter((p) => p.id !== id),
+  );
+}
+
+// ------------------ Expenses ------------------
+export async function listExpenses(): Promise<Expense[]> {
+  return readList<Expense>(K.expenses);
+}
+export async function addExpense(
+  input: Omit<Expense, "id" | "createdAt">,
+): Promise<Expense> {
+  const list = await listExpenses();
+  const e: Expense = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  list.push(e);
+  await writeList(K.expenses, list);
+  return e;
+}
+export async function getExpense(id: string): Promise<Expense | undefined> {
+  const list = await listExpenses();
+  return list.find((e) => e.id === id);
+}
+export async function updateExpense(
+  id: string,
+  patch: Partial<Omit<Expense, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listExpenses();
+  const next = list.map((e) => (e.id === id ? { ...e, ...patch } : e));
+  await writeList(K.expenses, next);
+}
+export async function deleteExpense(id: string): Promise<void> {
+  const list = await listExpenses();
+  await writeList(
+    K.expenses,
+    list.filter((e) => e.id !== id),
   );
 }
 
@@ -256,6 +317,105 @@ export async function getDashboardTotals(): Promise<{
     tripCount: trips.length,
     customerCount: customers.length,
   };
+}
+
+export type DayPnL = {
+  date: string; // YYYY-MM-DD
+  revenue: number;
+  cogs: number; // cost of goods
+  grossProfit: number; // revenue - cogs
+  expenses: number;
+  netProfit: number; // grossProfit - expenses
+  tripCount: number;
+};
+
+function toDayKey(iso: string): string {
+  const d = new Date(iso);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export async function getDailyPnL(): Promise<DayPnL[]> {
+  const [trips, expenses] = await Promise.all([listTrips(), listExpenses()]);
+  const map = new Map<string, DayPnL>();
+  const ensure = (key: string) => {
+    if (!map.has(key)) {
+      map.set(key, {
+        date: key,
+        revenue: 0,
+        cogs: 0,
+        grossProfit: 0,
+        expenses: 0,
+        netProfit: 0,
+        tripCount: 0,
+      });
+    }
+    return map.get(key)!;
+  };
+  for (const t of trips) {
+    const day = ensure(toDayKey(t.date));
+    day.revenue += Number(t.amount) || 0;
+    if (t.costPerUnit && t.quantity) {
+      day.cogs += Number(t.costPerUnit) * Number(t.quantity);
+    }
+    day.tripCount += 1;
+  }
+  for (const e of expenses) {
+    const day = ensure(toDayKey(e.date));
+    day.expenses += Number(e.amount) || 0;
+  }
+  for (const day of map.values()) {
+    day.grossProfit = day.revenue - day.cogs;
+    day.netProfit = day.grossProfit - day.expenses;
+  }
+  return [...map.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+export async function getPnLTotals(): Promise<{
+  revenue: number;
+  cogs: number;
+  grossProfit: number;
+  expenses: number;
+  netProfit: number;
+}> {
+  const days = await getDailyPnL();
+  return days.reduce(
+    (acc, d) => ({
+      revenue: acc.revenue + d.revenue,
+      cogs: acc.cogs + d.cogs,
+      grossProfit: acc.grossProfit + d.grossProfit,
+      expenses: acc.expenses + d.expenses,
+      netProfit: acc.netProfit + d.netProfit,
+    }),
+    { revenue: 0, cogs: 0, grossProfit: 0, expenses: 0, netProfit: 0 },
+  );
+}
+
+export type DriverSummary = {
+  driver: Driver;
+  tripCount: number;
+  revenue: number;
+  expenses: number;
+};
+
+export async function getDriverSummaries(): Promise<DriverSummary[]> {
+  const [drivers, trips, expenses] = await Promise.all([
+    listDrivers(),
+    listTrips(),
+    listExpenses(),
+  ]);
+  return drivers.map((d) => {
+    const dTrips = trips.filter((t) => t.driverId === d.id);
+    const dExp = expenses.filter((e) => e.driverId === d.id);
+    return {
+      driver: d,
+      tripCount: dTrips.length,
+      revenue: dTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0),
+      expenses: dExp.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+    };
+  });
 }
 
 // ------------------ Seed ------------------

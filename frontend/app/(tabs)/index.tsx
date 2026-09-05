@@ -185,8 +185,72 @@ export default function HomeScreen() {
             ))
           )}
         </View>
+
+        {/* Manage */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Manage</Text>
+          <ManageRow
+            icon="▤"
+            label="Materials"
+            hint="Add/manage material types"
+            testID="home-manage-materials"
+            onPress={() => router.push("/add-material")}
+          />
+          <ManageRow
+            icon="⛟"
+            label="Vehicles"
+            hint="Add/manage vehicle numbers"
+            testID="home-manage-vehicles"
+            onPress={() => router.push("/add-vehicle")}
+          />
+          <ManageRow
+            icon="🚚"
+            label="Drivers"
+            hint="Add/manage driver names"
+            testID="home-manage-drivers"
+            onPress={() => router.push("/add-driver")}
+          />
+          <ManageRow
+            icon="💸"
+            label="Expenses"
+            hint="Track daily overheads"
+            testID="home-manage-expenses"
+            onPress={() => router.push("/add-expense")}
+          />
+        </View>
       </ScrollView>
     </View>
+  );
+}
+
+function ManageRow({
+  icon,
+  label,
+  hint,
+  onPress,
+  testID,
+}: {
+  icon: string;
+  label: string;
+  hint: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [styles.manageRow, pressed && { opacity: 0.85 }]}
+    >
+      <View style={styles.manageIcon}>
+        <Text style={styles.manageIconText}>{icon}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.manageLabel}>{label}</Text>
+        <Text style={styles.manageHint}>{hint}</Text>
+      </View>
+      <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+    </Pressable>
   );
 }
 
@@ -397,4 +461,26 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   emptyCtaText: { color: "#fff", fontWeight: "700" },
+  manageRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  manageIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  manageIconText: { color: colors.brand, fontSize: 18, fontWeight: "800" },
+  manageLabel: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
+  manageHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
 });

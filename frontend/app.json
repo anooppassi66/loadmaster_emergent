@@ -9,14 +9,19 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.emergent.customertrips.dnix9e"
+      "bundleIdentifier": "com.emergent.customertrips.dnix9e",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Attach a photo of the bill to a trip",
+        "NSPhotoLibraryUsageDescription": "Attach a bill photo from your library"
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.emergent.customertrips.dnix9e"
+      "package": "com.emergent.customertrips.dnix9e",
+      "permissions": ["CAMERA", "READ_EXTERNAL_STORAGE"]
     },
     "web": {
       "bundler": "metro",
@@ -40,7 +45,14 @@
       "expo-web-browser",
       "expo-status-bar",
       "expo-sharing",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach a bill photo from your library",
+          "cameraPermission": "Take a photo of the bill"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

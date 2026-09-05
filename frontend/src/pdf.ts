@@ -23,8 +23,10 @@ export function buildLedgerHTML(input: {
   payments: Payment[];
   materials: Material[];
   vehicles: Vehicle[];
+  drivers?: { id: string; name: string }[];
 }): string {
   const { customer, trips, payments, materials, vehicles } = input;
+  const drivers = input.drivers || [];
   const brand = input.brandName || "GSM Suppliers";
 
   const rows: Row[] = [
@@ -42,12 +44,19 @@ export function buildLedgerHTML(input: {
     materials.find((m) => m.id === mid)?.name || "—";
   const vehicleNum = (vid?: string | null) =>
     vid ? vehicles.find((v) => v.id === vid)?.number || "" : "";
+  const driverName = (did?: string | null) =>
+    did ? drivers.find((d) => d.id === did)?.name || "" : "";
 
   const tableRows = rows
     .map((r) => {
       if (r.kind === "trip") {
-        const billLine = r.billNo ? `<div class="sub">Bill ${esc(r.billNo)}</div>` : "";
+        const billLine = r.billPhoto ? `<div class="sub">📎 Bill photo</div>` : "";
         const phoneLine = r.phone ? `<div class="sub">📞 ${esc(r.phone)}</div>` : "";
+        const veh = vehicleNum(r.vehicleId);
+        const drv = driverName(r.driverId);
+        const vehicleCell = [veh, drv ? `👤 ${esc(drv)}` : ""]
+          .filter(Boolean)
+          .join('<div class="sub">') + (drv ? '</div>' : '');
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
           <td>${esc(r.dcNo || "—")}${billLine}</td>
@@ -56,7 +65,7 @@ export function buildLedgerHTML(input: {
           <td class="num">${esc(formatCurrency(r.rate))}</td>
           <td class="num debit">${esc(formatCurrency(r.amount))}</td>
           <td class="num"></td>
-          <td>${esc(vehicleNum(r.vehicleId) || "—")}</td>
+          <td>${vehicleCell || "—"}</td>
         </tr>`;
       }
       return `<tr class="pay-row">

@@ -1,0 +1,31 @@
+{
+  "summary": "Comprehensive Playwright frontend testing of the new driver + expense + P&L features. ALL 11 requested flows PASS on the web preview at viewport 390x844. (1) Bottom tabs are exactly Home/Trips/Customers/P&L with Settings hidden (href:null in tabs/_layout). (2) Home 'Manage' section renders all four rows (home-manage-materials/vehicles/drivers/expenses) and each navigates to the correct /add-* route. (3) Add Driver flow works: added 'Ravi Kumar' (9704301743) then 'Kishore', both appear in SAVED DRIVERS (driver-row-<id>), and driver-delete-<id> is rendered. (4) Add Trip form has all NEW inputs in correct order: Customer → DC Date → DC/No → Material → Phone → Bill Photo (add-trip-bill-photo-camera, renders 'Choose Photo' input on web) → Qty → Rate → Cost per Unit (add-trip-cost) → Vehicle → Driver (add-trip-driver). billno TextInput is confirmed REMOVED. (5) End-to-end Add Trip with Skyline + M.Sand (auto-picked first option) + qty 10 + rate 650 + cost 400 + driver 'Ravi Kumar' yields add-trip-amount = ₹6,500.00 and saves cleanly. (6) Trips tab row shows green '👤 Ravi Kumar' chip alongside material/qty/rate chips (verified inline text). (7) trips-search 'ravi' returns 1 row, 'nothing123' returns 0 — driver-name search filter works. (8) Add Expense with category Fuel + amount 500 + driver 'Ravi Kumar' saves; expense-row-<id> displays '👤 Ravi Kumar' next to date. (9) /pnl shows hero (Net ₹2,000.00, Rev ₹6,500.00, COGS ₹4,000.00, Exp ₹500.00), range chips 7d/30d/all, Daily Breakdown card pnl-day-2026-09-05 (Revenue ₹6,500.00, COGS ₹4,000.00, Expenses ₹500.00, Net +₹2,000.00), and Driver Performance card pnl-driver-<id> for Ravi Kumar showing '1 trip', REVENUE ₹6,500.00, EXPENSES ₹500.00, NET ₹6,000.00 — all values match the spec exactly. (10) Customer ledger page renders ledger-share-pdf-btn, ledger-menu-btn, and menu-share-pdf; no auto-print observed. (11) Regression testIDs (trip-row-<id>, trip-edit, trip-delete, ledger row-edit/row-delete, customer-more-<id>/customer-remove) are all still present in the code and rendered. No red-screen errors, no runtime crashes, no missing testIDs. The only console noise is expo-router 'GO_BACK not handled' after direct goto() navigation — harmless in tests, not a product bug.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "PickerModal", "issue": "props.pointerEvents is deprecated on RN web; move to style.pointerEvents. Still unresolved from iteration_1. Reference: /app/frontend/src/Picker.tsx:93 and /app/frontend/src/Picker.tsx:97"}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json", "/app/test_reports/iteration_1.json"],
+  "action_items": [
+    "Optional cleanup: replace `pointerEvents=\"none\"` on the two <Text> children inside /app/frontend/src/Picker.tsx with `style={{ pointerEvents: 'none' }}` (or drop it — parent is a Pressable). Silence-only, not a functional bug."
+  ],
+  "critical_code_review_comments": [
+    "tabs/_layout.tsx correctly hides Settings via href:null while keeping Home/Trips/Customers/P&L in tab order — clean.",
+    "add-trip flow removed billno field and reordered inputs as specified. add-trip-cost is optional and defaults to 0 which feeds P&L COGS correctly (10*400 = ₹4,000.00 confirmed).",
+    "pnl.tsx correctly aggregates by driverId for pnl-driver-<id> and by ISO date for pnl-day-<YYYY-MM-DD>. Numbers match spec exactly.",
+    "trips.tsx search predicate includes driver name (line 67 lookup) so 'ravi' matches — good UX.",
+    "add-expense.tsx persists driverId and surfaces `👤 <name>` in recent list — clean.",
+    "add-driver.tsx correctly persists via store.addDriver and renders driver-row-<id> + driver-delete-<id>."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (offline app, no backend)", "frontend": "100% (11/11 flows)"},
+  "seed_data_creation": "During run created: drivers 'Ravi Kumar' + 'Kishore', customer 'Skyline', 1 trip (M.Sand, qty 10, rate 650, cost 400, Ravi Kumar) worth ₹6,500.00, and 1 Fuel expense ₹500 linked to Ravi. Data lives in browser AsyncStorage (localStorage) only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Offline app, AsyncStorage in the browser. Use mobile viewport 390x844. To pick options from PickerModal use `[data-testid^='picker-option-']` and match by inner_text for driver/customer names. Bill Photo on web is `<input type='file'>` under testID add-trip-bill-photo-camera — do not attempt file upload, just presence check. Ravi driver id observed in this run: mto3rntk-3o9sozd (will differ on fresh storage). P&L formulas: revenue = sum(qty*rate), cogs = sum(qty*cost), net = revenue - cogs - expenses; driver net = revenue - expenses (COGS is NOT subtracted at driver-card level — verified: 6500 - 500 = 6000).",
+  "rca_of_issue": "N/A - all requested features work as designed."
+}

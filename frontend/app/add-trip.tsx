@@ -14,16 +14,18 @@ import {
   formatCurrency,
   getTrip,
   listCustomers,
+  listDrivers,
   listMaterials,
   listVehicles,
   updateTrip,
 } from "../src/store";
-import type { Customer, Material, Vehicle } from "../src/types";
+import type { Customer, Driver, Material, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
+import { BillPhotoField } from "../src/BillPhotoField";
 
 export default function AddTripScreen() {
   const router = useRouter();
@@ -34,33 +36,39 @@ export default function AddTripScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
 
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
   const [materialId, setMaterialId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [driverId, setDriverId] = useState<string | null>(null);
   const [dcNo, setDcNo] = useState("");
-  const [billNo, setBillNo] = useState("");
+  const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [phone, setPhone] = useState("");
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
+  const [cost, setCost] = useState("");
   const [dateText, setDateText] = useState(defaultDate());
   const [showCust, setShowCust] = useState(false);
   const [showMat, setShowMat] = useState(false);
   const [showVeh, setShowVeh] = useState(false);
+  const [showDriver, setShowDriver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const [c, m, v] = await Promise.all([
+    const [c, m, v, dr] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
+      listDrivers(),
     ]);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
+    setDrivers(dr);
   }, []);
 
   useFocusEffect(
@@ -78,11 +86,13 @@ export default function AddTripScreen() {
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
+      setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo);
-      setBillNo(t.billNo || "");
+      setBillPhoto(t.billPhoto);
       setPhone(t.phone || "");
       setQty(String(t.quantity));
       setRate(String(t.rate));
+      setCost(t.costPerUnit != null ? String(t.costPerUnit) : "");
       setDateText(isoToDateText(t.date));
     })();
   }, [params.editId]);
@@ -97,6 +107,7 @@ export default function AddTripScreen() {
   const custName = customers.find((c) => c.id === customerId)?.name;
   const matName = materials.find((m) => m.id === materialId)?.name;
   const vehNum = vehicles.find((v) => v.id === vehicleId)?.number;
+  const driverName = drivers.find((d) => d.id === driverId)?.name;
 
   const onSave = async () => {
     if (!customerId) {
@@ -130,12 +141,14 @@ export default function AddTripScreen() {
           customerId,
           materialId,
           vehicleId: vehicleId || null,
+          driverId: driverId || null,
           dcNo,
-          billNo,
+          billPhoto,
           phone,
           quantity: q,
           rate: r,
           amount,
+          costPerUnit: cost ? parseFloat(cost) || 0 : undefined,
           date: iso,
         });
       } else {
@@ -143,12 +156,14 @@ export default function AddTripScreen() {
           customerId,
           materialId,
           vehicleId: vehicleId || null,
+          driverId: driverId || null,
           dcNo,
-          billNo,
+          billPhoto,
           phone,
           quantity: q,
           rate: r,
           amount,
+          costPerUnit: cost ? parseFloat(cost) || 0 : undefined,
           date: iso,
         });
       }
@@ -200,13 +215,6 @@ export default function AddTripScreen() {
             onPress={() => setShowMat(true)}
           />
           <Field
-            testID="add-trip-billno"
-            label="Bill No (optional)"
-            placeholder="e.g. INV-105"
-            value={billNo}
-            onChangeText={setBillNo}
-          />
-          <Field
             testID="add-trip-phone"
             label="Phone (optional)"
             placeholder="e.g. 9704301743"
@@ -214,6 +222,12 @@ export default function AddTripScreen() {
             onChangeText={setPhone}
             keyboardType="phone-pad"
             mono
+          />
+          <BillPhotoField
+            testID="add-trip-bill-photo"
+            label="Bill Photo (optional)"
+            value={billPhoto}
+            onChange={setBillPhoto}
           />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
@@ -241,6 +255,16 @@ export default function AddTripScreen() {
             </View>
           </View>
 
+          <Field
+            testID="add-trip-cost"
+            label="Cost per Unit (₹, optional)"
+            placeholder="0.00"
+            value={cost}
+            onChangeText={setCost}
+            keyboardType="decimal-pad"
+            mono
+          />
+
           <View style={styles.amountCard}>
             <Text style={styles.amountLabel}>Total Amount</Text>
             <Text testID="add-trip-amount" style={styles.amountValue}>
@@ -254,6 +278,13 @@ export default function AddTripScreen() {
             value={vehNum}
             placeholder="Select vehicle"
             onPress={() => setShowVeh(true)}
+          />
+          <SelectRow
+            testID="add-trip-driver"
+            label="Driver (optional)"
+            value={driverName}
+            placeholder="Select driver"
+            onPress={() => setShowDriver(true)}
           />
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -295,6 +326,19 @@ export default function AddTripScreen() {
         onSelect={setVehicleId}
         emptyText="No vehicles yet"
         onAddNew={() => router.push("/add-vehicle")}
+      />
+      <PickerModal
+        visible={showDriver}
+        onClose={() => setShowDriver(false)}
+        title="Select Driver"
+        options={drivers.map((d) => ({
+          id: d.id,
+          label: d.name,
+          hint: d.phone,
+        }))}
+        onSelect={setDriverId}
+        emptyText="No drivers yet"
+        onAddNew={() => router.push("/add-driver")}
       />
     </View>
   );
