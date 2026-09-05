@@ -63,6 +63,7 @@ export default function AddVehicleScreen() {
           <Field
             testID="add-vehicle-number"
             label="Vehicle Number"
+            placeholder="Vehicle registration number"
             value={num}
             onChangeText={(t) => {
               setNum(t.toUpperCase());

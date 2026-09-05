@@ -16,7 +16,6 @@ import {
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
-import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
 
 export default function CustomersScreen() {
@@ -93,50 +92,83 @@ export default function CustomersScreen() {
             </Pressable>
           </View>
         }
-        renderItem={({ item }) => (
-          <Pressable
-            testID={`customer-row-${item.customer.id}`}
-            onPress={() => router.push(`/customer/${item.customer.id}`)}
-            style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-          >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {item.customer.name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{item.customer.name}</Text>
-              <Text style={styles.sub}>
-                {item.customer.phone || "No phone"} · {item.tripCount} trips
-              </Text>
-            </View>
-            <View style={{ alignItems: "flex-end" }}>
-              <Text
-                style={[
-                  styles.amt,
-                  { color: item.net >= 0 ? colors.error : colors.success },
-                ]}
-              >
-                {formatCurrency(Math.abs(item.net))}
-              </Text>
-              <Chip
-                label={item.net >= 0 ? "will give" : "advance"}
-                tone={item.net >= 0 ? "danger" : "success"}
-              />
-            </View>
+        renderItem={({ item }) => {
+          const positive = item.net >= 0;
+          return (
             <Pressable
-              testID={`customer-more-${item.customer.id}`}
-              onPress={(e) => {
-                e.stopPropagation();
-                setSheet({ open: true, row: item });
-              }}
-              hitSlop={8}
-              style={styles.moreBtn}
+              testID={`customer-row-${item.customer.id}`}
+              onPress={() => router.push(`/customer/${item.customer.id}`)}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
             >
-              <Text style={styles.moreBtnText}>⋯</Text>
+              <View style={styles.cardTop}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>
+                    {item.customer.name.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {item.customer.name}
+                  </Text>
+                  {item.customer.phone ? (
+                    <Text style={styles.sub}>📞 {item.customer.phone}</Text>
+                  ) : (
+                    <Text style={styles.sub}>No phone on file</Text>
+                  )}
+                  {item.customer.address ? (
+                    <Text style={styles.sub} numberOfLines={1}>
+                      📍 {item.customer.address}
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  testID={`customer-more-${item.customer.id}`}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    setSheet({ open: true, row: item });
+                  }}
+                  hitSlop={8}
+                  style={styles.moreBtn}
+                >
+                  <Text style={styles.moreBtnText}>⋯</Text>
+                </Pressable>
+              </View>
+              <View style={styles.cardBottom}>
+                <View style={styles.tripPill}>
+                  <Text style={styles.tripPillValue}>{item.tripCount}</Text>
+                  <Text style={styles.tripPillLabel}>
+                    {item.tripCount === 1 ? "trip" : "trips"}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.balancePill,
+                    {
+                      backgroundColor: positive ? colors.errorBg : colors.successBg,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.balanceLabel,
+                      { color: positive ? colors.error : colors.success },
+                    ]}
+                  >
+                    {positive ? "will give" : "advance"}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.balanceValue,
+                      { color: positive ? colors.error : colors.success },
+                    ]}
+                  >
+                    {formatCurrency(Math.abs(item.net))}
+                  </Text>
+                </View>
+              </View>
             </Pressable>
-          </Pressable>
-        )}
+          );
+        }}
       />
 
       <ActionSheet
@@ -222,9 +254,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
@@ -232,22 +261,69 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginBottom: spacing.sm,
   },
+  cardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  cardBottom: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.brandSecondary,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.brand,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { color: colors.onBrandSecondary, fontWeight: "800" },
-  name: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
+  avatarText: { color: "#FFFFFF", fontWeight: "800", fontSize: 18 },
+  name: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  amt: {
+  tripPill: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  tripPillValue: {
     fontFamily: monoFont,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
-    marginBottom: 4,
+    color: colors.brand,
+  },
+  tripPillLabel: {
+    fontSize: 11,
+    color: colors.brand,
+    fontWeight: "700",
+  },
+  balancePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  balanceLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  balanceValue: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
   },
   moreBtn: {
     width: 32,
@@ -256,7 +332,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
-    marginLeft: spacing.sm,
   },
   moreBtnText: {
     color: colors.onSurfaceSecondary,

@@ -36,47 +36,39 @@ export function buildLedgerHTML(input: {
 
   const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
   const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
-  const net = totalDebit - totalCredit;
+  const opening = Number(customer.openingBalance || 0);
+  const net = opening + totalDebit - totalCredit;
   const from = rows.length ? formatDate(rows[0].date) : "—";
   const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
 
   const materialName = (mid: string) =>
     materials.find((m) => m.id === mid)?.name || "—";
-  const vehicleNum = (vid?: string | null) =>
-    vid ? vehicles.find((v) => v.id === vid)?.number || "" : "";
-  const driverName = (did?: string | null) =>
-    did ? drivers.find((d) => d.id === did)?.name || "" : "";
 
   const tableRows = rows
     .map((r) => {
       if (r.kind === "trip") {
         const billLine = r.billPhoto ? `<div class="sub">📎 Bill photo</div>` : "";
-        const phoneLine = r.phone ? `<div class="sub">📞 ${esc(r.phone)}</div>` : "";
-        const veh = vehicleNum(r.vehicleId);
-        const drv = driverName(r.driverId);
-        const vehicleCell = [veh, drv ? `👤 ${esc(drv)}` : ""]
-          .filter(Boolean)
-          .join('<div class="sub">') + (drv ? '</div>' : '');
+        const siteCell = r.siteLandmark ? esc(r.siteLandmark) : "—";
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
           <td>${esc(r.dcNo || "—")}${billLine}</td>
-          <td>${esc(materialName(r.materialId))}${phoneLine}</td>
+          <td>${esc(materialName(r.materialId))}</td>
+          <td>${siteCell}</td>
           <td class="num">${r.quantity}</td>
           <td class="num">${esc(formatCurrency(r.rate))}</td>
           <td class="num debit">${esc(formatCurrency(r.amount))}</td>
           <td class="num"></td>
-          <td>${vehicleCell || "—"}</td>
         </tr>`;
       }
       return `<tr class="pay-row">
         <td>${esc(formatDate(r.date))}</td>
         <td>—</td>
-        <td class="credit">${esc(r.note || "Payment received")}</td>
+        <td class="credit">${esc(r.method || r.note || "Payment received")}</td>
+        <td>—</td>
         <td class="num"></td>
         <td class="num"></td>
         <td class="num"></td>
         <td class="num credit">${esc(formatCurrency(r.amount))}</td>
-        <td>—</td>
       </tr>`;
     })
     .join("");
@@ -125,6 +117,7 @@ export function buildLedgerHTML(input: {
   <div class="container">
     <h1>${esc(customer.name)} Statement</h1>
     ${customer.phone ? `<div class="phone">Phone Number : ${esc(customer.phone)}</div>` : ""}
+    ${customer.address ? `<div class="phone">📍 ${esc(customer.address)}</div>` : ""}
     <div class="range">(${from} → ${to})</div>
 
     <div class="summary">
@@ -144,15 +137,29 @@ export function buildLedgerHTML(input: {
           <th>Date</th>
           <th>DC No</th>
           <th>Item</th>
+          <th>Site / Landmark</th>
           <th style="text-align:right">Qty</th>
           <th style="text-align:right">Rate</th>
           <th style="text-align:right">Debit(-)</th>
           <th style="text-align:right">Credit(+)</th>
-          <th>Vehicle</th>
         </tr>
       </thead>
       <tbody>
-        ${tableRows || `<tr><td colspan="8" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>`}
+        ${
+          opening !== 0
+            ? `<tr style="background:#EFF6FF;">
+                <td>Opening</td>
+                <td>—</td>
+                <td style="color:#1A365D;font-weight:700;">Opening Balance</td>
+                <td>—</td>
+                <td class="num"></td>
+                <td class="num"></td>
+                <td class="num debit">${opening > 0 ? esc(formatCurrency(opening)) : ""}</td>
+                <td class="num credit">${opening < 0 ? esc(formatCurrency(Math.abs(opening))) : ""}</td>
+              </tr>`
+            : ""
+        }
+        ${tableRows || (opening === 0 ? `<tr><td colspan="8" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
       </tbody>
     </table>
 

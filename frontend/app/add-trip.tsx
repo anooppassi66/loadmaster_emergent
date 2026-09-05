@@ -34,8 +34,7 @@ type Errors = Partial<Record<
   | "rate"
   | "purchaseQuantity"
   | "purchaseRate"
-  | "date"
-  | "phone",
+  | "date",
   string
 >>;
 
@@ -58,13 +57,15 @@ export default function AddTripScreen() {
   const [driverId, setDriverId] = useState<string | null>(null);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
-  const [phone, setPhone] = useState("");
+  const [siteLandmark, setSiteLandmark] = useState("");
   // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  // Auto-link: sale qty mirrors purchase qty unless user manually changes it
+  const [saleQtyManual, setSaleQtyManual] = useState(false);
 
   const [dateText, setDateText] = useState(defaultDate());
   const [showCust, setShowCust] = useState(false);
@@ -105,7 +106,7 @@ export default function AddTripScreen() {
       setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo);
       setBillPhoto(t.billPhoto);
-      setPhone(t.phone || "");
+      setSiteLandmark(t.siteLandmark || "");
       setQty(String(t.quantity));
       setRate(String(t.rate));
       // Backfill from legacy costPerUnit if present
@@ -113,6 +114,13 @@ export default function AddTripScreen() {
       else if (t.costPerUnit != null && t.quantity) setPurchaseQty(String(t.quantity));
       if (t.purchaseRate != null) setPurchaseRate(String(t.purchaseRate));
       else if (t.costPerUnit != null) setPurchaseRate(String(t.costPerUnit));
+      // If existing trip has different purchase & sale qty, keep them independent
+      if (
+        t.purchaseQuantity != null &&
+        Number(t.purchaseQuantity) !== Number(t.quantity)
+      ) {
+        setSaleQtyManual(true);
+      }
       setDateText(isoToDateText(t.date));
     })();
   }, [params.editId]);
@@ -156,7 +164,6 @@ export default function AddTripScreen() {
     }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
-    if (phone && !/^\d{10}$/.test(phone)) e.phone = "Phone must be exactly 10 digits";
     return e;
   };
 
@@ -173,7 +180,7 @@ export default function AddTripScreen() {
       driverId: driverId || null,
       dcNo,
       billPhoto,
-      phone,
+      siteLandmark,
       quantity: parseFloat(qty),
       rate: parseFloat(rate),
       amount: saleAmount,
@@ -226,6 +233,7 @@ export default function AddTripScreen() {
           <Field
             testID="add-trip-dcno"
             label="DC / No"
+            placeholder="Delivery challan number"
             value={dcNo}
             onChangeText={setDcNo}
           />
@@ -238,14 +246,11 @@ export default function AddTripScreen() {
             error={errors.material}
           />
           <Field
-            testID="add-trip-phone"
-            label="Phone (optional)"
-            value={phone}
-            onChangeText={(t) => setPhone(t.replace(/\D/g, "").slice(0, 10))}
-            keyboardType="phone-pad"
-            maxLength={10}
-            mono
-            error={errors.phone}
+            testID="add-trip-sitelandmark"
+            label="Site / Landmark (optional)"
+            placeholder="Delivery site or landmark"
+            value={siteLandmark}
+            onChangeText={setSiteLandmark}
           />
           <BillPhotoField
             testID="add-trip-bill-photo"
@@ -254,47 +259,7 @@ export default function AddTripScreen() {
             onChange={setBillPhoto}
           />
 
-          {/* Sale section */}
-          <View style={styles.groupCard}>
-            <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
-              <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
-            </View>
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-qty"
-                  label="Quantity"
-                  value={qty}
-                  onChangeText={setQty}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.quantity}
-                />
-              </View>
-              <View style={{ width: spacing.md }} />
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-rate"
-                  label="Rate (₹)"
-                  value={rate}
-                  onChangeText={setRate}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.rate}
-                />
-              </View>
-            </View>
-            <View style={[styles.totalPill, { backgroundColor: "#DCFCE7", borderColor: "#86EFAC" }]}>
-              <Text style={[styles.totalPillLabel, { color: colors.success }]}>
-                Total Amount
-              </Text>
-              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.success }]}>
-                {formatCurrency(saleAmount)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Purchase section */}
+          {/* Purchase section (entered first) */}
           <View style={styles.groupCard}>
             <View style={[styles.groupBadge, { backgroundColor: colors.warning }]}>
               <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
@@ -307,8 +272,15 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-purchase-qty"
                   label="Quantity"
+                  placeholder="0.00"
                   value={purchaseQty}
-                  onChangeText={setPurchaseQty}
+                  onChangeText={(v) => {
+                    setPurchaseQty(v);
+                    // Auto-mirror to sale unless user has manually changed sale
+                    if (!saleQtyManual) setQty(v);
+                    if (errors.purchaseQuantity)
+                      setErrors((e) => ({ ...e, purchaseQuantity: undefined }));
+                  }}
                   keyboardType="decimal-pad"
                   mono
                   error={errors.purchaseQuantity}
@@ -319,8 +291,13 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-purchase-rate"
                   label="Rate (₹)"
+                  placeholder="0.00"
                   value={purchaseRate}
-                  onChangeText={setPurchaseRate}
+                  onChangeText={(v) => {
+                    setPurchaseRate(v);
+                    if (errors.purchaseRate)
+                      setErrors((e) => ({ ...e, purchaseRate: undefined }));
+                  }}
                   keyboardType="decimal-pad"
                   mono
                   error={errors.purchaseRate}
@@ -333,6 +310,58 @@ export default function AddTripScreen() {
               </Text>
               <Text testID="add-trip-purchase-amount" style={[styles.totalPillValue, { color: "#92400E" }]}>
                 {formatCurrency(purchaseAmount)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Sale section */}
+          <View style={styles.groupCard}>
+            <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
+              <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
+            </View>
+            <View style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-qty"
+                  label="Quantity"
+                  placeholder="0.00"
+                  value={qty}
+                  onChangeText={(v) => {
+                    setQty(v);
+                    // User is manually editing sale qty — break the auto-link
+                    setSaleQtyManual(true);
+                    if (errors.quantity)
+                      setErrors((e) => ({ ...e, quantity: undefined }));
+                  }}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.quantity}
+                />
+              </View>
+              <View style={{ width: spacing.md }} />
+              <View style={{ flex: 1 }}>
+                <Field
+                  testID="add-trip-rate"
+                  label="Rate (₹)"
+                  placeholder="0.00"
+                  value={rate}
+                  onChangeText={(v) => {
+                    setRate(v);
+                    if (errors.rate)
+                      setErrors((e) => ({ ...e, rate: undefined }));
+                  }}
+                  keyboardType="decimal-pad"
+                  mono
+                  error={errors.rate}
+                />
+              </View>
+            </View>
+            <View style={[styles.totalPill, { backgroundColor: "#DCFCE7", borderColor: "#86EFAC" }]}>
+              <Text style={[styles.totalPillLabel, { color: colors.success }]}>
+                Total Amount
+              </Text>
+              <Text testID="add-trip-amount" style={[styles.totalPillValue, { color: colors.success }]}>
+                {formatCurrency(saleAmount)}
               </Text>
             </View>
           </View>

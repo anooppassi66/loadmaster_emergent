@@ -137,8 +137,9 @@ export default function TripsScreen() {
               </View>
               <View style={styles.rowMid}>
                 <Text style={styles.meta}>{formatDate(item.date)}</Text>
-                <Text style={styles.metaDot}>•</Text>
-                <Text style={styles.meta}>DC {item.dcNo || "—"}</Text>
+                {item.dcNo ? (
+                  <Text style={styles.metaPill}>DC {item.dcNo}</Text>
+                ) : null}
               </View>
               <View style={styles.rowBottom}>
                 <Chip label={mat?.name || "Material"} tone="brand" />
@@ -271,10 +272,20 @@ const styles = StyleSheet.create({
   rowMid: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
+    gap: spacing.sm,
     marginTop: 4,
   },
   meta: { fontSize: 12, color: colors.muted },
+  metaPill: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    backgroundColor: colors.surfaceTertiary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: "hidden",
+  },
   metaDot: { color: colors.muted, marginHorizontal: 4 },
   rowBottom: {
     flexDirection: "row",

@@ -62,6 +62,7 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-name"
             label="Material Name"
+            placeholder="Material or product name"
             value={name}
             onChangeText={(t) => {
               setName(t);

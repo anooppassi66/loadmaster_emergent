@@ -38,12 +38,16 @@ export async function listCustomers(): Promise<Customer[]> {
 export async function addCustomer(input: {
   name: string;
   phone: string;
+  address?: string;
+  openingBalance?: number;
 }): Promise<Customer> {
   const list = await listCustomers();
   const c: Customer = {
     id: uid(),
     name: input.name.trim(),
     phone: input.phone.trim(),
+    address: input.address?.trim() || undefined,
+    openingBalance: input.openingBalance || undefined,
     createdAt: new Date().toISOString(),
   };
   list.push(c);
@@ -260,18 +264,21 @@ export type CustomerBalance = {
 
 export async function getCustomerBalance(
   customerId: string,
-): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number }> {
-  const [trips, payments] = await Promise.all([
+): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number; openingBalance: number }> {
+  const [customer, trips, payments] = await Promise.all([
+    getCustomer(customerId),
     listTripsForCustomer(customerId),
     listPaymentsForCustomer(customerId),
   ]);
+  const opening = Number(customer?.openingBalance || 0);
   const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   return {
     totalDebit,
     totalCredit,
-    net: totalDebit - totalCredit,
+    net: opening + totalDebit - totalCredit,
     tripCount: trips.length,
+    openingBalance: opening,
   };
 }
 
@@ -286,11 +293,12 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     const cPay = payments.filter((p) => p.customerId === c.id);
     const totalDebit = cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    const opening = Number(c.openingBalance || 0);
     return {
       customer: c,
       totalDebit,
       totalCredit,
-      net: totalDebit - totalCredit,
+      net: opening + totalDebit - totalCredit,
       tripCount: cTrips.length,
     };
   });

@@ -66,6 +66,7 @@ export default function AddDriverScreen() {
           <Field
             testID="add-driver-name"
             label="Driver Name"
+            placeholder="Enter driver name"
             value={name}
             onChangeText={(t) => {
               setName(t);
@@ -77,6 +78,7 @@ export default function AddDriverScreen() {
           <Field
             testID="add-driver-phone"
             label="Phone (optional)"
+            placeholder="10-digit mobile number"
             value={phone}
             onChangeText={(t) => {
               setPhone(t.replace(/\D/g, "").slice(0, 10));

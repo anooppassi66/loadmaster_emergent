@@ -87,15 +87,17 @@ export default function CustomerLedgerScreen() {
   }, [trips, payments]);
 
   const totals = useMemo(() => {
+    const opening = Number(customer?.openingBalance || 0);
     const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
     const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
     return {
+      opening,
       totalDebit,
       totalCredit,
-      net: totalDebit - totalCredit,
+      net: opening + totalDebit - totalCredit,
       tripCount: trips.length,
     };
-  }, [trips, payments]);
+  }, [trips, payments, customer]);
 
   const dateRange = useMemo(() => {
     if (rows.length === 0) return "—";
@@ -169,50 +171,82 @@ export default function CustomerLedgerScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         {/* Summary Card */}
         <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>
-            {customer?.name || "Customer"} Statement
-          </Text>
-          <Text style={styles.summarySub}>({dateRange})</Text>
+          <View style={styles.summaryHeader}>
+            <View style={styles.custAvatar}>
+              <Text style={styles.custAvatarText}>
+                {(customer?.name || "?").charAt(0).toUpperCase()}
+              </Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.summaryTitle}>
+                {customer?.name || "Customer"} Statement
+              </Text>
+              <Text style={styles.summarySub}>{dateRange}</Text>
+            </View>
+          </View>
+
+          {customer?.address ? (
+            <Text style={styles.addressLine}>📍 {customer.address}</Text>
+          ) : null}
+
+          <View style={styles.netHeroCard}>
+            <Text style={styles.metricLabel}>Net Balance</Text>
+            <Text
+              testID="ledger-net"
+              style={[
+                styles.netValue,
+                { color: totals.net >= 0 ? colors.error : colors.success },
+              ]}
+            >
+              {formatCurrency(Math.abs(totals.net))}
+            </Text>
+            <Text style={styles.netHint}>
+              {customer?.name || "Customer"}{" "}
+              {totals.net >= 0 ? "will give" : "gets refund"}
+            </Text>
+          </View>
 
           <View style={styles.metricsRow}>
             <Metric
               label="Total Debit(-)"
               value={formatCurrency(totals.totalDebit)}
+              tint={colors.error}
               testID="ledger-total-debit"
             />
             <View style={styles.vDiv} />
             <Metric
               label="Total Credit(+)"
               value={formatCurrency(totals.totalCredit)}
+              tint={colors.success}
               testID="ledger-total-credit"
+            />
+            <View style={styles.vDiv} />
+            <Metric
+              label="No. of Trips"
+              value={String(totals.tripCount)}
+              tint={colors.brand}
+              testID="ledger-trip-count"
             />
           </View>
 
-          <View style={styles.metricsRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.metricLabel}>Net Balance</Text>
+          {totals.opening !== 0 ? (
+            <View style={styles.openingBanner} testID="ledger-opening-banner">
+              <Text style={styles.openingLabel}>Opening Balance</Text>
               <Text
-                testID="ledger-net"
+                testID="ledger-opening-amount"
                 style={[
-                  styles.netValue,
-                  { color: totals.net >= 0 ? colors.error : colors.success },
+                  styles.openingValue,
+                  {
+                    color:
+                      totals.opening > 0 ? colors.error : colors.success,
+                  },
                 ]}
               >
-                {formatCurrency(Math.abs(totals.net))}
-              </Text>
-              <Text style={styles.netHint}>
-                ({customer?.name || "Customer"}{" "}
-                {totals.net >= 0 ? "will give" : "gets refund"})
+                {formatCurrency(Math.abs(totals.opening))}{" "}
+                {totals.opening > 0 ? "(Dr)" : "(Cr)"}
               </Text>
             </View>
-            <View style={styles.vDiv} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.metricLabel}>No. of trips</Text>
-              <Text testID="ledger-trip-count" style={styles.tripCount}>
-                {totals.tripCount}
-              </Text>
-            </View>
-          </View>
+          ) : null}
 
           <Pressable
             testID="ledger-share-pdf-btn"
@@ -232,21 +266,61 @@ export default function CustomerLedgerScreen() {
                 <TH label="Date" w={92} />
                 <TH label="DC No" w={64} />
                 <TH label="Item" w={130} />
+                <TH label="Site" w={120} />
                 <TH label="Qty" w={62} align="right" />
                 <TH label="Rate" w={80} align="right" />
                 <TH label="Debit(-)" w={100} align="right" />
                 <TH label="Credit(+)" w={100} align="right" />
-                <TH label="Vehicle" w={110} />
               </View>
 
-              {rows.length === 0 ? (
+              {rows.length === 0 && !totals.opening ? (
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyText}>
                     No transactions yet. Add a trip or payment to begin.
                   </Text>
                 </View>
               ) : (
-                rows.map((row, idx) => (
+                <>
+                  {totals.opening !== 0 ? (
+                    <View style={styles.openingRow} testID="ledger-opening-row">
+                      <TD w={92} text="Opening" weight="700" />
+                      <TD w={64} text="—" />
+                      <TD
+                        w={130}
+                        text="Opening Balance"
+                        color={colors.brand}
+                        weight="700"
+                      />
+                      <TD w={120} text="—" />
+                      <TD w={62} text="" />
+                      <TD w={80} text="" />
+                      <TD
+                        w={100}
+                        align="right"
+                        mono
+                        color={totals.opening > 0 ? colors.error : colors.success}
+                        weight="800"
+                        text={
+                          totals.opening > 0
+                            ? formatCurrency(totals.opening)
+                            : ""
+                        }
+                      />
+                      <TD
+                        w={100}
+                        align="right"
+                        mono
+                        color={colors.success}
+                        weight="800"
+                        text={
+                          totals.opening < 0
+                            ? formatCurrency(Math.abs(totals.opening))
+                            : ""
+                        }
+                      />
+                    </View>
+                  ) : null}
+                  {rows.map((row, idx) => (
                   <Pressable
                     key={`${row.kind}-${row.id}`}
                     testID={`ledger-row-${row.id}`}
@@ -263,6 +337,7 @@ export default function CustomerLedgerScreen() {
                       <>
                         <TD w={64} text={row.dcNo || "—"} mono />
                         <TD w={130} text={materialName(row.materialId)} />
+                        <TD w={120} text={row.siteLandmark || "—"} />
                         <TD w={62} align="right" mono text={String(row.quantity)} />
                         <TD w={80} align="right" mono text={formatCurrency(row.rate)} />
                         <TD
@@ -273,17 +348,17 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.amount)}
                         />
                         <TD w={100} text="" />
-                        <TD w={110} mono text={vehicleNum(row.vehicleId) || "—"} />
                       </>
                     ) : (
                       <>
                         <TD w={64} text="—" />
                         <TD
                           w={130}
-                          text={row.note || "Payment received"}
+                          text={row.method || row.note || "Payment received"}
                           color={colors.success}
                           weight="700"
                         />
+                        <TD w={120} text="—" />
                         <TD w={62} text="" />
                         <TD w={80} text="" />
                         <TD w={100} text="" />
@@ -294,11 +369,11 @@ export default function CustomerLedgerScreen() {
                           color={colors.success}
                           text={formatCurrency(row.amount)}
                         />
-                        <TD w={110} text="" />
                       </>
                     )}
                   </Pressable>
-                ))
+                ))}
+                </>
               )}
             </View>
           </ScrollView>
@@ -438,15 +513,20 @@ function Metric({
   label,
   value,
   testID,
+  tint,
 }: {
   label: string;
   value: string;
   testID?: string;
+  tint?: string;
 }) {
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, alignItems: "center" }}>
       <Text style={styles.metricLabel}>{label}</Text>
-      <Text testID={testID} style={styles.metricValue}>
+      <Text
+        testID={testID}
+        style={[styles.metricValue, tint ? { color: tint } : null]}
+      >
         {value}
       </Text>
     </View>
@@ -513,26 +593,73 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.lg,
   },
+  summaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  custAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  custAvatarText: { color: "#fff", fontWeight: "800", fontSize: 18 },
+  addressLine: {
+    color: colors.muted,
+    fontSize: 12,
+    marginBottom: spacing.md,
+  },
+  netHeroCard: {
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    alignItems: "center",
+    marginBottom: spacing.md,
+  },
+  openingBanner: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+  },
+  openingLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brand,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  openingValue: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
+  },
   summaryTitle: {
     fontSize: 16,
     fontWeight: "800",
     color: colors.onSurface,
-    textAlign: "center",
   },
   summarySub: {
     fontSize: 12,
     color: colors.muted,
-    textAlign: "center",
     marginTop: 2,
-    marginBottom: spacing.md,
   },
   metricsRow: {
     flexDirection: "row",
     alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: spacing.md,
-    marginTop: spacing.sm,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
   },
   vDiv: {
     width: 1,
@@ -622,6 +749,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     borderBottomColor: colors.divider,
     borderBottomWidth: 1,
+  },
+  openingRow: {
+    flexDirection: "row",
+    borderBottomColor: colors.divider,
+    borderBottomWidth: 1,
+    backgroundColor: colors.brandTertiary,
   },
   td: {
     paddingVertical: 10,

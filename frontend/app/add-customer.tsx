@@ -20,6 +20,8 @@ export default function AddCustomerScreen() {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [opening, setOpening] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +34,16 @@ export default function AddCustomerScreen() {
     if (Object.keys(e).length > 0) return;
     setSaving(true);
     try {
-      await addCustomer({ name, phone });
+      const openingBalance = opening ? parseFloat(opening) : undefined;
+      await addCustomer({
+        name,
+        phone,
+        address,
+        openingBalance:
+          openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
+            ? openingBalance
+            : undefined,
+      });
       router.back();
     } finally {
       setSaving(false);
@@ -53,6 +64,7 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-name"
             label="Customer Name"
+            placeholder="Enter customer name"
             value={name}
             onChangeText={(t) => {
               setName(t);
@@ -64,6 +76,7 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-phone"
             label="Phone Number"
+            placeholder="10-digit mobile number"
             value={phone}
             onChangeText={(t) => {
               setPhone(t.replace(/\D/g, "").slice(0, 10));
@@ -73,6 +86,25 @@ export default function AddCustomerScreen() {
             maxLength={10}
             mono
             error={errors.phone}
+          />
+          <Field
+            testID="add-customer-address"
+            label="Address (optional)"
+            placeholder="Street, area, city, pincode"
+            value={address}
+            onChangeText={setAddress}
+            multiline
+            numberOfLines={3}
+            style={{ minHeight: 76, textAlignVertical: "top" }}
+          />
+          <Field
+            testID="add-customer-opening"
+            label="Opening Balance (optional)"
+            placeholder="Amount customer already owes"
+            value={opening}
+            onChangeText={setOpening}
+            keyboardType="decimal-pad"
+            mono
           />
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>

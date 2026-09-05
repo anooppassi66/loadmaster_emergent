@@ -2,6 +2,8 @@ export type Customer = {
   id: string;
   name: string;
   phone: string;
+  address?: string;
+  openingBalance?: number; // positive = customer owes (debit)
   createdAt: string;
 };
 
@@ -27,7 +29,7 @@ export type Trip = {
   date: string; // ISO string
   dcNo: string;
   billPhoto?: string; // data URL or file URI
-  phone?: string;
+  siteLandmark?: string;
   materialId: string;
   // Sale side
   quantity: number;
@@ -42,11 +44,22 @@ export type Trip = {
   createdAt: string;
 };
 
+export const PAYMENT_METHODS = [
+  "Cash",
+  "Phone Pe",
+  "Google Pay",
+  "Cheque",
+  "Account Transfer",
+] as const;
+
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 export type Payment = {
   id: string;
   customerId: string;
-  date: string; // ISO string
+  date: string;
   amount: number;
+  method?: PaymentMethod;
   note?: string;
   createdAt: string;
 };
