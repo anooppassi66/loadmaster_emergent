@@ -24,6 +24,7 @@ export default function AddCustomerScreen() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [opening, setOpening] = useState("");
+  const [advance, setAdvance] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +38,7 @@ export default function AddCustomerScreen() {
     setSaving(true);
     try {
       const openingBalance = opening ? parseFloat(opening) : undefined;
+      const advancePayment = advance ? parseFloat(advance) : undefined;
       await addCustomer({
         name,
         phone,
@@ -44,6 +46,10 @@ export default function AddCustomerScreen() {
         openingBalance:
           openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
             ? openingBalance
+            : undefined,
+        advancePayment:
+          advancePayment != null && !isNaN(advancePayment) && advancePayment !== 0
+            ? advancePayment
             : undefined,
       });
       toast.success("Customer added successfully");
@@ -106,6 +112,15 @@ export default function AddCustomerScreen() {
             placeholder="Amount customer already owes"
             value={opening}
             onChangeText={setOpening}
+            keyboardType="decimal-pad"
+            mono
+          />
+          <Field
+            testID="add-customer-advance"
+            label="Advance Payment (optional)"
+            placeholder="Amount customer already paid"
+            value={advance}
+            onChangeText={setAdvance}
             keyboardType="decimal-pad"
             mono
           />

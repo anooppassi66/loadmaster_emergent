@@ -3,7 +3,8 @@ export type Customer = {
   name: string;
   phone: string;
   address?: string;
-  openingBalance?: number; // positive = customer owes (debit)
+  openingBalance?: number; // amount customer already owes (Dr)
+  advancePayment?: number; // amount customer has paid in advance (Cr)
   createdAt: string;
 };
 

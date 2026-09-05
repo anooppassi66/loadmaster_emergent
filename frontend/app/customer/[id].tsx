@@ -88,13 +88,15 @@ export default function CustomerLedgerScreen() {
 
   const totals = useMemo(() => {
     const opening = Number(customer?.openingBalance || 0);
+    const advance = Number(customer?.advancePayment || 0);
     const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
     const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
     return {
       opening,
+      advance,
       totalDebit,
       totalCredit,
-      net: opening + totalDebit - totalCredit,
+      net: opening + totalDebit - advance - totalCredit,
       tripCount: trips.length,
     };
   }, [trips, payments, customer]);
@@ -247,6 +249,25 @@ export default function CustomerLedgerScreen() {
               </Text>
             </View>
           ) : null}
+          {totals.advance !== 0 ? (
+            <View
+              style={[
+                styles.openingBanner,
+                { borderColor: "#86EFAC", backgroundColor: "#F0FDF4" },
+              ]}
+              testID="ledger-advance-banner"
+            >
+              <Text style={[styles.openingLabel, { color: colors.success }]}>
+                Advance Payment
+              </Text>
+              <Text
+                testID="ledger-advance-amount"
+                style={[styles.openingValue, { color: colors.success }]}
+              >
+                {formatCurrency(totals.advance)} (Cr)
+              </Text>
+            </View>
+          ) : null}
 
           <Pressable
             testID="ledger-share-pdf-btn"
@@ -273,7 +294,7 @@ export default function CustomerLedgerScreen() {
                 <TH label="Credit(+)" w={100} align="right" />
               </View>
 
-              {rows.length === 0 && !totals.opening ? (
+              {rows.length === 0 && !totals.opening && !totals.advance ? (
                 <View style={styles.emptyBox}>
                   <Text style={styles.emptyText}>
                     No transactions yet. Add a trip or payment to begin.
@@ -317,6 +338,33 @@ export default function CustomerLedgerScreen() {
                             ? formatCurrency(Math.abs(totals.opening))
                             : ""
                         }
+                      />
+                    </View>
+                  ) : null}
+                  {totals.advance !== 0 ? (
+                    <View
+                      style={[styles.openingRow, { backgroundColor: "#F0FDF4" }]}
+                      testID="ledger-advance-row"
+                    >
+                      <TD w={92} text="Advance" weight="700" />
+                      <TD w={64} text="—" />
+                      <TD
+                        w={130}
+                        text="Advance Payment"
+                        color={colors.success}
+                        weight="700"
+                      />
+                      <TD w={120} text="—" />
+                      <TD w={62} text="" />
+                      <TD w={80} text="" />
+                      <TD w={100} text="" />
+                      <TD
+                        w={100}
+                        align="right"
+                        mono
+                        color={colors.success}
+                        weight="800"
+                        text={formatCurrency(totals.advance)}
                       />
                     </View>
                   ) : null}

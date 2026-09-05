@@ -40,6 +40,7 @@ export async function addCustomer(input: {
   phone: string;
   address?: string;
   openingBalance?: number;
+  advancePayment?: number;
 }): Promise<Customer> {
   const list = await listCustomers();
   const c: Customer = {
@@ -48,6 +49,7 @@ export async function addCustomer(input: {
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
     openingBalance: input.openingBalance || undefined,
+    advancePayment: input.advancePayment || undefined,
     createdAt: new Date().toISOString(),
   };
   list.push(c);
@@ -264,21 +266,23 @@ export type CustomerBalance = {
 
 export async function getCustomerBalance(
   customerId: string,
-): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number; openingBalance: number }> {
+): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number; openingBalance: number; advancePayment: number }> {
   const [customer, trips, payments] = await Promise.all([
     getCustomer(customerId),
     listTripsForCustomer(customerId),
     listPaymentsForCustomer(customerId),
   ]);
   const opening = Number(customer?.openingBalance || 0);
+  const advance = Number(customer?.advancePayment || 0);
   const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   return {
     totalDebit,
     totalCredit,
-    net: opening + totalDebit - totalCredit,
+    net: opening + totalDebit - advance - totalCredit,
     tripCount: trips.length,
     openingBalance: opening,
+    advancePayment: advance,
   };
 }
 
@@ -294,11 +298,12 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     const totalDebit = cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const opening = Number(c.openingBalance || 0);
+    const advance = Number(c.advancePayment || 0);
     return {
       customer: c,
       totalDebit,
       totalCredit,
-      net: opening + totalDebit - totalCredit,
+      net: opening + totalDebit - advance - totalCredit,
       tripCount: cTrips.length,
     };
   });

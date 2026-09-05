@@ -37,7 +37,8 @@ export function buildLedgerHTML(input: {
   const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
   const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
   const opening = Number(customer.openingBalance || 0);
-  const net = opening + totalDebit - totalCredit;
+  const advance = Number(customer.advancePayment || 0);
+  const net = opening + totalDebit - advance - totalCredit;
   const from = rows.length ? formatDate(rows[0].date) : "—";
   const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
 
@@ -47,11 +48,10 @@ export function buildLedgerHTML(input: {
   const tableRows = rows
     .map((r) => {
       if (r.kind === "trip") {
-        const billLine = r.billPhoto ? `<div class="sub">📎 Bill photo</div>` : "";
         const siteCell = r.siteLandmark ? esc(r.siteLandmark) : "—";
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
-          <td>${esc(r.dcNo || "—")}${billLine}</td>
+          <td>${esc(r.dcNo || "—")}</td>
           <td>${esc(materialName(r.materialId))}</td>
           <td>${siteCell}</td>
           <td class="num">${r.quantity}</td>
@@ -159,7 +159,21 @@ export function buildLedgerHTML(input: {
               </tr>`
             : ""
         }
-        ${tableRows || (opening === 0 ? `<tr><td colspan="8" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
+        ${
+          advance !== 0
+            ? `<tr style="background:#F0FDF4;">
+                <td>Advance</td>
+                <td>—</td>
+                <td style="color:#16A34A;font-weight:700;">Advance Payment</td>
+                <td>—</td>
+                <td class="num"></td>
+                <td class="num"></td>
+                <td class="num"></td>
+                <td class="num credit">${esc(formatCurrency(advance))}</td>
+              </tr>`
+            : ""
+        }
+        ${tableRows || (opening === 0 && advance === 0 ? `<tr><td colspan="8" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
       </tbody>
     </table>
 

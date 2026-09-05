@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,7 +18,7 @@ import {
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
-import { Card, Chip } from "../../src/ui";
+import { Card } from "../../src/ui";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -154,35 +155,79 @@ export default function HomeScreen() {
               </Pressable>
             </Card>
           ) : (
-            customers.map((c) => (
-              <Pressable
-                key={c.customer.id}
-                testID={`home-customer-row-${c.customer.id}`}
-                onPress={() => router.push(`/customer/${c.customer.id}`)}
-                style={({ pressed }) => [styles.customerRow, pressed && { opacity: 0.8 }]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.customerName}>{c.customer.name}</Text>
-                  <Text style={styles.customerSub}>
-                    {c.tripCount} trips · {c.customer.phone || "—"}
-                  </Text>
-                </View>
-                <View style={{ alignItems: "flex-end" }}>
-                  <Text
-                    style={[
-                      styles.customerAmt,
-                      { color: c.net >= 0 ? colors.error : colors.success },
-                    ]}
-                  >
-                    {formatCurrency(Math.abs(c.net))}
-                  </Text>
-                  <Chip
-                    label={c.net >= 0 ? "will give" : "advance"}
-                    tone={c.net >= 0 ? "danger" : "success"}
-                  />
-                </View>
-              </Pressable>
-            ))
+            customers.map((c) => {
+              const positive = c.net >= 0;
+              return (
+                <Pressable
+                  key={c.customer.id}
+                  testID={`home-customer-row-${c.customer.id}`}
+                  onPress={() => router.push(`/customer/${c.customer.id}`)}
+                  style={({ pressed }) => [styles.customerCard, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.customerCardTop}>
+                    <View style={styles.custAvatar}>
+                      <Text style={styles.custAvatarText}>
+                        {c.customer.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.customerName} numberOfLines={1}>
+                        {c.customer.name}
+                      </Text>
+                      {c.customer.phone ? (
+                        <Pressable
+                          testID={`home-customer-call-${c.customer.id}`}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            Linking.openURL(`tel:${c.customer.phone}`);
+                          }}
+                          hitSlop={6}
+                        >
+                          <Text style={styles.phoneLink} numberOfLines={1}>
+                            📞 {c.customer.phone}
+                          </Text>
+                        </Pressable>
+                      ) : (
+                        <Text style={styles.customerSub}>No phone on file</Text>
+                      )}
+                    </View>
+                  </View>
+                  <View style={styles.customerCardBottom}>
+                    <View style={styles.tripBadge}>
+                      <Text style={styles.tripBadgeValue}>{c.tripCount}</Text>
+                      <Text style={styles.tripBadgeLabel}>
+                        {c.tripCount === 1 ? "trip" : "trips"}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.balancePill,
+                        {
+                          backgroundColor: positive ? colors.errorBg : colors.successBg,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.balanceLabel,
+                          { color: positive ? colors.error : colors.success },
+                        ]}
+                      >
+                        {positive ? "will give" : "advance"}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.balanceValue,
+                          { color: positive ? colors.error : colors.success },
+                        ]}
+                      >
+                        {formatCurrency(Math.abs(c.net))}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })
           )}
         </View>
 
@@ -437,6 +482,82 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  customerCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  customerCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  customerCardBottom: {
+    marginTop: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  custAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  custAvatarText: { color: "#FFFFFF", fontWeight: "800", fontSize: 18 },
+  phoneLink: {
+    fontSize: 12,
+    color: colors.brandPrimary,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  tripBadge: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  tripBadgeValue: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.brand,
+  },
+  tripBadgeLabel: {
+    fontSize: 11,
+    color: colors.brand,
+    fontWeight: "700",
+  },
+  balancePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  balanceLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  balanceValue: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
   },
   customerName: { fontSize: 15, fontWeight: "700", color: colors.onSurface },
   customerSub: { fontSize: 12, color: colors.muted, marginTop: 2 },

@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -111,7 +112,16 @@ export default function CustomersScreen() {
                     {item.customer.name}
                   </Text>
                   {item.customer.phone ? (
-                    <Text style={styles.sub}>📞 {item.customer.phone}</Text>
+                    <Pressable
+                      testID={`customer-call-${item.customer.id}`}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        Linking.openURL(`tel:${item.customer.phone}`);
+                      }}
+                      hitSlop={6}
+                    >
+                      <Text style={styles.phoneLink}>📞 {item.customer.phone}</Text>
+                    </Pressable>
                   ) : (
                     <Text style={styles.sub}>No phone on file</Text>
                   )}
@@ -283,6 +293,12 @@ const styles = StyleSheet.create({
   avatarText: { color: "#FFFFFF", fontWeight: "800", fontSize: 18 },
   name: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  phoneLink: {
+    fontSize: 12,
+    color: colors.brandPrimary,
+    fontWeight: "700",
+    marginTop: 2,
+  },
   tripPill: {
     flexDirection: "row",
     alignItems: "baseline",

@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only testing of 4 asks: (a) Advance Payment input on add-customer, (b) Home customer card redesign, (c) tap-to-call from Home & Customers, (d) Bill photo removed from PDF. All 4 asks work as specified. Ledger banners, advance table row, and PDF advance/opening rows render correctly. Net balance math verified with combined opening (1000) + trip (2000) - advance (500) = ₹2,500.00, and the same amount reflects on the Home card. No React Native red-screen errors. No deprecated Expo packages detected in the changed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/home_with_customer.png", "/tmp/ledger.png", "/tmp/cust_tab2.png", "/tmp/ledger_after_trip.png", "/tmp/home_after_trip.png"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Phone tap-to-call: Pressable + Linking.openURL('tel:...') renders as a <div> on RN Web, not an <a href='tel:...'>. Element and tap handler exist and match spec ('at minimum the element exists'), but a semantic <a href='tel:'> would be more idiomatic on web and would let the browser hand off to the OS dialer without JS. Consider using expo-router <Link> or a plain anchor wrapper for web to guarantee protocol handoff. Not blocking.",
+    "store.addCustomer uses input.openingBalance || undefined which converts 0 to undefined — that is desired here, and add-customer.tsx already guards against 0. OK.",
+    "types.ts still exposes Trip.billPhoto (used elsewhere); only the PDF was updated to hide the '📎 Bill photo' subtext, matching the spec."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created a single test customer 'Advance Corp' (phone 9876543210, opening 1000, advance 500) via the UI and injected one test trip (amount 2000) directly into AsyncStorage/localStorage to verify Net Balance math without going through the full Add-Trip form.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "App is a client-only Expo Router web app using AsyncStorage (localStorage on web); no backend calls. Use goto('/customer/<id>') to jump directly to a ledger and evaluate() to seed trips via localStorage keys gsm:customers, gsm:trips, gsm:payments. Bottom tab bar labels: Home / Trips / Customers / P&L.",
+  "detailed_verification": {
+    "add-customer-advance_field_present": true,
+    "ledger-opening-amount": "₹1,000.00 (Dr)",
+    "ledger-advance-amount": "₹500.00 (Cr)",
+    "ledger-net_after_opening_and_advance_only": "₹500.00",
+    "ledger-advance-row_rendered": true,
+    "home-customer-row_avatar_and_trips_pill_and_balance_pill": true,
+    "home-customer-call_element_exists_with_phone": true,
+    "customer-call_element_on_customers_tab_exists_with_phone": true,
+    "pdf_opens_in_new_tab": true,
+    "pdf_contains_'Bill photo'_text": false,
+    "pdf_contains_Advance_Payment_row": true,
+    "pdf_contains_Opening_Balance_row": true,
+    "ledger-net_after_adding_trip_2000": "₹2,500.00",
+    "home_card_balance_after_trip": "₹2,500.00 WILL GIVE, 1 trip"
+  }
+}
