@@ -20,6 +20,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
+import { DateField } from "../src/DateField";
 
 export default function AddPaymentScreen() {
   const router = useRouter();
@@ -109,13 +110,11 @@ export default function AddPaymentScreen() {
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
           />
-          <Field
+          <DateField
             testID="add-payment-date"
             label="Date"
-            placeholder="DD-MM-YYYY"
             value={dateText}
-            onChangeText={setDateText}
-            mono
+            onChange={setDateText}
           />
           <Field
             testID="add-payment-amount"

@@ -23,6 +23,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
+import { DateField } from "../src/DateField";
 
 export default function AddTripScreen() {
   const router = useRouter();
@@ -40,6 +41,8 @@ export default function AddTripScreen() {
   const [materialId, setMaterialId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [dcNo, setDcNo] = useState("");
+  const [billNo, setBillNo] = useState("");
+  const [phone, setPhone] = useState("");
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
   const [dateText, setDateText] = useState(defaultDate());
@@ -76,6 +79,8 @@ export default function AddTripScreen() {
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
       setDcNo(t.dcNo);
+      setBillNo(t.billNo || "");
+      setPhone(t.phone || "");
       setQty(String(t.quantity));
       setRate(String(t.rate));
       setDateText(isoToDateText(t.date));
@@ -126,6 +131,8 @@ export default function AddTripScreen() {
           materialId,
           vehicleId: vehicleId || null,
           dcNo,
+          billNo,
+          phone,
           quantity: q,
           rate: r,
           amount,
@@ -137,6 +144,8 @@ export default function AddTripScreen() {
           materialId,
           vehicleId: vehicleId || null,
           dcNo,
+          billNo,
+          phone,
           quantity: q,
           rate: r,
           amount,
@@ -169,14 +178,11 @@ export default function AddTripScreen() {
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
           />
-          <Field
+          <DateField
             testID="add-trip-date"
             label="DC Date"
-            placeholder="DD-MM-YYYY"
             value={dateText}
-            onChangeText={setDateText}
-            keyboardType="numbers-and-punctuation"
-            mono
+            onChange={setDateText}
           />
           <Field
             testID="add-trip-dcno"
@@ -192,6 +198,22 @@ export default function AddTripScreen() {
             value={matName}
             placeholder="Select material"
             onPress={() => setShowMat(true)}
+          />
+          <Field
+            testID="add-trip-billno"
+            label="Bill No (optional)"
+            placeholder="e.g. INV-105"
+            value={billNo}
+            onChangeText={setBillNo}
+          />
+          <Field
+            testID="add-trip-phone"
+            label="Phone (optional)"
+            placeholder="e.g. 9704301743"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            mono
           />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>

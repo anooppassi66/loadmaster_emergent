@@ -46,10 +46,12 @@ export function buildLedgerHTML(input: {
   const tableRows = rows
     .map((r) => {
       if (r.kind === "trip") {
+        const billLine = r.billNo ? `<div class="sub">Bill ${esc(r.billNo)}</div>` : "";
+        const phoneLine = r.phone ? `<div class="sub">📞 ${esc(r.phone)}</div>` : "";
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
-          <td>${esc(r.dcNo || "—")}</td>
-          <td>${esc(materialName(r.materialId))}</td>
+          <td>${esc(r.dcNo || "—")}${billLine}</td>
+          <td>${esc(materialName(r.materialId))}${phoneLine}</td>
           <td class="num">${r.quantity}</td>
           <td class="num">${esc(formatCurrency(r.rate))}</td>
           <td class="num debit">${esc(formatCurrency(r.amount))}</td>
@@ -101,11 +103,15 @@ export function buildLedgerHTML(input: {
   td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; }
   td.debit { color: #DC2626; font-weight: 700; }
   td.credit { color: #16A34A; font-weight: 700; }
+  td .sub { font-size: 10px; color: #64748B; margin-top: 2px; }
   .pay-row td { background: #F0FDF4; }
   .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
+  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  @media print { .save-btn { display: none; } }
 </style>
 </head>
 <body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   <div class="brand-bar">${esc(brand)}</div>
   <div class="container">
     <h1>${esc(customer.name)} Statement</h1>
@@ -148,17 +154,24 @@ export function buildLedgerHTML(input: {
 }
 
 export async function sharePdf(html: string, filename: string): Promise<void> {
-  // On web, open the print dialog directly.
+  // On web, open the statement in a new tab as a viewable page.
+  // User can Save-as-PDF from the browser toolbar. No auto-print dialog.
   if (Platform.OS === "web") {
     try {
-      await Print.printAsync({ html });
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, "_blank");
+      if (!w) {
+        // Popup blocked → navigate current tab.
+        window.location.href = url;
+      }
+      // Revoke after a delay so the new tab has time to load.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       const w = window.open("", "_blank");
       if (w) {
         w.document.write(html);
         w.document.close();
-        w.focus();
-        w.print();
       }
     }
     return;

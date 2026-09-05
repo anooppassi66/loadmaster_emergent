@@ -1,0 +1,166 @@
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
+import React, { useState } from "react";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { colors, monoFont, radius, spacing } from "./theme";
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+function fmt(d: Date): string {
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+}
+
+function parse(text: string): Date | null {
+  const m = text.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (!m) return null;
+  const d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+export function DateField({
+  label,
+  value,
+  onChange,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  testID?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const currentDate = parse(value) || new Date();
+
+  const handleNativeChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === "android") {
+      // Android auto-dismisses; close and update
+      setOpen(false);
+    }
+    if (event.type === "dismissed") {
+      if (Platform.OS === "ios") setOpen(false);
+      return;
+    }
+    if (selected) onChange(fmt(selected));
+  };
+
+  if (Platform.OS === "web") {
+    // Convert DD-MM-YYYY <-> YYYY-MM-DD for native web input
+    const toWeb = (v: string) => {
+      const d = parse(v);
+      if (!d) return "";
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+    const fromWeb = (v: string) => {
+      const m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (!m) return null;
+      return new Date(
+        parseInt(m[1], 10),
+        parseInt(m[2], 10) - 1,
+        parseInt(m[3], 10),
+      );
+    };
+    return (
+      <View style={s.wrap}>
+        <Text style={s.label}>{label}</Text>
+        <View style={s.inputWrap}>
+          {/* @ts-ignore React Native Web accepts native input */}
+          <input
+            data-testid={testID}
+            type="date"
+            value={toWeb(value)}
+            onChange={(e: any) => {
+              const d = fromWeb(e.target.value);
+              if (d) onChange(fmt(d));
+            }}
+            style={{
+              flex: 1,
+              fontFamily: monoFont,
+              fontSize: 16,
+              color: colors.onSurface,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              paddingTop: 12,
+              paddingBottom: 12,
+              paddingLeft: 0,
+              paddingRight: 0,
+            }}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={s.wrap}>
+      <Text style={s.label}>{label}</Text>
+      <Pressable
+        testID={testID}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [s.inputWrap, pressed && { opacity: 0.85 }]}
+      >
+        <Text style={s.value}>{value || "DD-MM-YYYY"}</Text>
+        <Text style={s.chev}>📅</Text>
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={currentDate}
+          mode="date"
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={handleNativeChange}
+        />
+      ) : null}
+      {Platform.OS === "ios" && open ? (
+        <Pressable onPress={() => setOpen(false)} style={s.iosDone}>
+          <Text style={s.iosDoneText}>Done</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { marginBottom: spacing.lg },
+  label: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginBottom: spacing.xs + 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  inputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    minHeight: 48,
+  },
+  value: {
+    flex: 1,
+    fontFamily: monoFont,
+    fontSize: 16,
+    color: colors.onSurface,
+  },
+  chev: { fontSize: 16, marginLeft: spacing.sm },
+  iosDone: {
+    alignSelf: "flex-end",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    marginTop: 4,
+  },
+  iosDoneText: { color: colors.brandPrimary, fontWeight: "700" },
+});

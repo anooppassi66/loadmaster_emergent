@@ -20,6 +20,8 @@ export type Trip = {
   customerId: string;
   date: string; // ISO string
   dcNo: string;
+  billNo?: string;
+  phone?: string;
   materialId: string;
   quantity: number;
   rate: number;
