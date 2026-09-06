@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   deleteCustomer,
   deletePayment,
@@ -165,7 +166,7 @@ export default function CustomerLedgerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={customer?.name || "Customer"}
-        subtitle={customer?.phone ? `📞 ${customer.phone}` : "Statement"}
+        subtitle={customer?.phone || "Statement"}
         right={
           <Pressable
             testID="ledger-menu-btn"
@@ -196,7 +197,10 @@ export default function CustomerLedgerScreen() {
           </View>
 
           {customer?.address ? (
-            <Text style={styles.addressLine}>📍 {customer.address}</Text>
+            <View style={styles.addressRow}>
+              <Ionicons name="location" size={14} color={colors.brand} />
+              <Text style={styles.addressLine}>{customer.address}</Text>
+            </View>
           ) : null}
 
           <View style={styles.netHeroCard}>
@@ -700,10 +704,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   custAvatarText: { color: "#fff", fontWeight: "800", fontSize: 18 },
-  addressLine: {
-    color: colors.muted,
-    fontSize: 12,
+  addressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
     marginBottom: spacing.md,
+  },
+  addressLine: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
   },
   netHeroCard: {
     backgroundColor: colors.surfaceSecondary,
