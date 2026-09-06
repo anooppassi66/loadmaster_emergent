@@ -52,6 +52,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "(tabs)",
           "add-trip",
           "trips",
+          "add-customer",
+          "add-vehicle",
         ]);
         if (first && !allowed.has(first)) {
           router.replace("/(tabs)/trips");
