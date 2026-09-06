@@ -15,15 +15,18 @@ import {
   formatCurrency,
   getAllCustomerBalances,
   getDashboardTotals,
+  signOut,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { CustomerCard } from "../../src/CustomerCard";
+import { useAuth } from "../../src/auth";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me, refresh: refreshAuth } = useAuth();
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -216,6 +219,26 @@ export default function HomeScreen() {
             hint="Track daily overheads"
             testID="home-manage-expenses"
             onPress={() => router.push("/add-expense")}
+          />
+          {me?.role === "super_admin" ? (
+            <ManageRow
+              icon="👥"
+              label="Users"
+              hint="Add Admins & Supervisors"
+              testID="home-manage-users"
+              onPress={() => router.push("/users")}
+            />
+          ) : null}
+          <ManageRow
+            icon="⎋"
+            label={me ? `Sign out (${me.name})` : "Sign out"}
+            hint="Switch to another account"
+            testID="home-signout"
+            onPress={async () => {
+              await signOut();
+              await refreshAuth();
+              router.replace("/login");
+            }}
           />
         </View>
       </ScrollView>

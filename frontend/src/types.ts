@@ -43,6 +43,22 @@ export type Trip = {
   vehicleId?: string | null;
   driverId?: string | null;
   createdAt: string;
+  // Draft workflow (Supervisor creates → Admin approves)
+  status?: "draft" | "published";
+  createdByUserId?: string | null;
+  approvedByUserId?: string | null;
+  approvedAt?: string | null;
+};
+
+export type UserRole = "super_admin" | "admin" | "supervisor";
+
+export type User = {
+  id: string;
+  name: string;
+  phone: string;
+  pin: string; // 4-digit
+  role: UserRole;
+  createdAt: string;
 };
 
 export const PAYMENT_METHODS = [

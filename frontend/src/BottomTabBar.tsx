@@ -4,6 +4,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
+import { canAccessTab, useAuth } from "./auth";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
 type MdiName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -27,6 +28,7 @@ const LABELS: Record<string, string> = {
 
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   return (
     <View
       style={[
@@ -39,6 +41,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       <View style={styles.inner}>
         {state.routes
           .filter((r) => ICONS[r.name])
+          .filter((r) => canAccessTab(user?.role, r.name))
           .map((route) => {
             const routeIndex = state.routes.findIndex((x) => x.key === route.key);
             const focused = state.index === routeIndex;

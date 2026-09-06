@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Customer, Driver, Expense, Material, Payment, Trip, Vehicle } from "./types";
+import type { Customer, Driver, Expense, Material, Payment, Trip, User, UserRole, Vehicle } from "./types";
 
 const K = {
   customers: "gsm:customers",
@@ -10,6 +10,8 @@ const K = {
   payments: "gsm:payments",
   expenses: "gsm:expenses",
   seeded: "gsm:seeded_v1",
+  users: "gsm:users",
+  session: "gsm:session",
 };
 
 function uid(): string {
@@ -488,3 +490,96 @@ export function formatDate(iso: string): string {
 }
 
 export const _uid = uid;
+
+// ------------------ Users & Session ------------------
+function normalizePhone(p: string): string {
+  return (p || "").replace(/\D/g, "");
+}
+
+export async function listUsers(): Promise<User[]> {
+  return readList<User>(K.users);
+}
+
+export async function getUserById(id: string): Promise<User | undefined> {
+  const list = await listUsers();
+  return list.find((u) => u.id === id);
+}
+
+export async function getUserByPhone(phone: string): Promise<User | undefined> {
+  const list = await listUsers();
+  const p = normalizePhone(phone);
+  return list.find((u) => normalizePhone(u.phone) === p);
+}
+
+export async function hasAnyUser(): Promise<boolean> {
+  const list = await listUsers();
+  return list.length > 0;
+}
+
+export async function addUser(input: {
+  name: string;
+  phone: string;
+  pin: string;
+  role: UserRole;
+}): Promise<User> {
+  const list = await listUsers();
+  // Prevent duplicate phones
+  const p = normalizePhone(input.phone);
+  if (list.some((u) => normalizePhone(u.phone) === p)) {
+    throw new Error("A user with this phone already exists");
+  }
+  const u: User = {
+    id: uid(),
+    name: input.name.trim(),
+    phone: input.phone.trim(),
+    pin: input.pin.trim(),
+    role: input.role,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(u);
+  await writeList(K.users, list);
+  return u;
+}
+
+export async function updateUser(
+  id: string,
+  patch: Partial<Omit<User, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listUsers();
+  const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
+  await writeList(K.users, next);
+}
+
+export async function deleteUser(id: string): Promise<void> {
+  const list = await listUsers();
+  await writeList(
+    K.users,
+    list.filter((u) => u.id !== id),
+  );
+  // if the deleted user was signed in, clear session
+  const sess = await getSessionUserId();
+  if (sess === id) await signOut();
+}
+
+// Session
+export async function getSessionUserId(): Promise<string | null> {
+  return AsyncStorage.getItem(K.session);
+}
+export async function getCurrentUser(): Promise<User | null> {
+  const id = await getSessionUserId();
+  if (!id) return null;
+  return (await getUserById(id)) || null;
+}
+export async function signIn(
+  phone: string,
+  pin: string,
+): Promise<User> {
+  const u = await getUserByPhone(phone);
+  if (!u) throw new Error("No account found for this phone number");
+  if (u.pin !== pin.trim()) throw new Error("Incorrect PIN");
+  await AsyncStorage.setItem(K.session, u.id);
+  return u;
+}
+export async function signOut(): Promise<void> {
+  await AsyncStorage.removeItem(K.session);
+}

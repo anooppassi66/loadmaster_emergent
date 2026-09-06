@@ -1,0 +1,434 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import {
+  addUser,
+  deleteUser,
+  listUsers,
+  updateUser,
+} from "../src/store";
+import type { User, UserRole } from "../src/types";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { useAuth } from "../src/auth";
+import { colors, radius, spacing } from "../src/theme";
+import { Button, Field, SelectRow } from "../src/ui";
+import { ActionSheet } from "../src/ActionSheet";
+import { useToast } from "../src/Toast";
+import { pickAvatarColor } from "../src/CustomerCard";
+
+const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
+  {
+    value: "admin",
+    label: "Admin",
+    hint: "Full access, except managing users",
+  },
+  {
+    value: "supervisor",
+    label: "Supervisor",
+    hint: "Can only add trips (as drafts) for admin approval",
+  },
+];
+
+export default function UsersScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const toast = useToast();
+  const { user: me, refresh } = useAuth();
+  const params = useLocalSearchParams<{ editId?: string }>();
+  const editId = params.editId;
+
+  const [items, setItems] = useState<User[]>([]);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const [role, setRole] = useState<UserRole>("admin");
+  const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [errors, setErrors] = useState<{
+    name?: string;
+    phone?: string;
+    pin?: string;
+  }>({});
+  const [busy, setBusy] = useState(false);
+  const [rowSheet, setRowSheet] = useState<{ open: boolean; user?: User }>({
+    open: false,
+  });
+  const [confirmDel, setConfirmDel] = useState<{ open: boolean; user?: User }>({
+    open: false,
+  });
+
+  const load = useCallback(async () => {
+    const list = await listUsers();
+    // sort: super_admin first, then admin, then supervisor. Within each by createdAt.
+    const rank: Record<UserRole, number> = {
+      super_admin: 0,
+      admin: 1,
+      supervisor: 2,
+    };
+    list.sort(
+      (a, b) => rank[a.role] - rank[b.role] || (a.createdAt < b.createdAt ? -1 : 1),
+    );
+    setItems(list);
+    if (editId) {
+      const editing = list.find((u) => u.id === editId);
+      if (editing) {
+        setName(editing.name);
+        setPhone(editing.phone);
+        setPin(editing.pin);
+        setRole(editing.role === "super_admin" ? "admin" : editing.role);
+      }
+    }
+  }, [editId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const reset = () => {
+    setName("");
+    setPhone("");
+    setPin("");
+    setRole("admin");
+    setErrors({});
+    if (editId) router.setParams({ editId: undefined as any });
+  };
+
+  const onSubmit = async () => {
+    const errs: typeof errors = {};
+    if (!name.trim()) errs.name = "Enter name";
+    if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
+      errs.phone = "Enter a 10-digit phone";
+    if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    setBusy(true);
+    try {
+      if (editId) {
+        await updateUser(editId, {
+          name: name.trim(),
+          phone: phone.trim(),
+          pin: pin.trim(),
+          role,
+        });
+        toast.show("User updated");
+      } else {
+        await addUser({
+          name: name.trim(),
+          phone: phone.trim(),
+          pin: pin.trim(),
+          role,
+        });
+        toast.show(`${role === "admin" ? "Admin" : "Supervisor"} added`);
+      }
+      reset();
+      await refresh();
+      await load();
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to save", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (me?.role !== "super_admin") {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+        <ScreenHeader title="Users" subtitle="Access restricted" />
+        <View style={styles.forbid}>
+          <Ionicons name="lock-closed" size={40} color={colors.muted} />
+          <Text style={styles.forbidTitle}>Only the Super Admin can manage users.</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const roleLabel = ROLE_OPTIONS.find((r) => r.value === role)?.label || "Admin";
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="Manage Users"
+        subtitle="Add Admins and Supervisors"
+      />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.lg,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {editId ? "Edit User" : "Add New User"}
+            </Text>
+            <Field
+              testID="user-name"
+              label="Full Name"
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.name}
+            />
+            <Field
+              testID="user-phone"
+              label="Phone Number"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setErrors((e) => ({ ...e, phone: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              mono
+              error={errors.phone}
+            />
+            <Field
+              testID="user-pin"
+              label="4-digit PIN"
+              value={pin}
+              onChangeText={(t) => {
+                setPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setErrors((e) => ({ ...e, pin: undefined }));
+              }}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={4}
+              mono
+              error={errors.pin}
+            />
+            <SelectRow
+              testID="user-role"
+              label="Role"
+              value={roleLabel}
+              onPress={() => setRolePickerOpen(true)}
+            />
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="user-submit"
+                  label={busy ? "Saving…" : editId ? "Update" : "Add User"}
+                  onPress={onSubmit}
+                  disabled={busy}
+                  fullWidth
+                />
+              </View>
+              {editId ? (
+                <View style={{ flex: 1 }}>
+                  <Button
+                    testID="user-cancel-edit"
+                    label="Cancel"
+                    variant="secondary"
+                    onPress={reset}
+                    fullWidth
+                  />
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          <Text style={styles.sectionTitle}>All Users</Text>
+          {items.map((u) => {
+            const av = pickAvatarColor(u.name);
+            return (
+              <Pressable
+                key={u.id}
+                testID={`user-row-${u.id}`}
+                onPress={() =>
+                  u.role !== "super_admin" &&
+                  setRowSheet({ open: true, user: u })
+                }
+                style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+              >
+                <View style={[styles.avatar, { backgroundColor: av.bg }]}>
+                  <Text style={[styles.avatarText, { color: av.fg }]}>
+                    {u.name.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowName}>{u.name}</Text>
+                  <Text style={styles.rowPhone}>{u.phone}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.rolePill,
+                    { backgroundColor: rolePillBg(u.role) },
+                  ]}
+                >
+                  <Text style={[styles.rolePillText, { color: rolePillFg(u.role) }]}>
+                    {roleShort(u.role)}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <ActionSheet
+        testID="role-picker"
+        visible={rolePickerOpen}
+        onClose={() => setRolePickerOpen(false)}
+        title="Select Role"
+        subtitle="What can this user do?"
+        actions={ROLE_OPTIONS.map((o) => ({
+          key: o.value,
+          label: `${o.label} — ${o.hint}`,
+          icon: o.value === "admin" ? "★" : "✓",
+          tone: "brand",
+          testID: `role-${o.value}`,
+          onPress: () => setRole(o.value),
+        }))}
+      />
+
+      <ActionSheet
+        testID="user-row-sheet"
+        visible={rowSheet.open}
+        onClose={() => setRowSheet({ open: false })}
+        title={rowSheet.user?.name}
+        subtitle={rowSheet.user ? roleLabelFor(rowSheet.user.role) : undefined}
+        actions={[
+          {
+            key: "edit",
+            label: "Edit User",
+            icon: "✎",
+            tone: "brand",
+            testID: "user-row-edit",
+            onPress: () =>
+              rowSheet.user &&
+              router.setParams({ editId: rowSheet.user.id as any }),
+          },
+          {
+            key: "delete",
+            label: "Delete User",
+            icon: "🗑",
+            tone: "danger",
+            testID: "user-row-delete",
+            onPress: () =>
+              rowSheet.user && setConfirmDel({ open: true, user: rowSheet.user }),
+          },
+        ]}
+      />
+
+      <ActionSheet
+        testID="user-confirm-delete"
+        visible={confirmDel.open}
+        onClose={() => setConfirmDel({ open: false })}
+        title={`Delete ${confirmDel.user?.name}?`}
+        subtitle="This user will no longer be able to sign in."
+        actions={[
+          {
+            key: "confirm",
+            label: "Delete",
+            icon: "🗑",
+            tone: "danger",
+            testID: "user-confirm-delete-btn",
+            onPress: async () => {
+              if (!confirmDel.user) return;
+              await deleteUser(confirmDel.user.id);
+              await load();
+              toast.show("User deleted");
+            },
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+function roleLabelFor(r: UserRole): string {
+  if (r === "super_admin") return "Super Admin";
+  if (r === "admin") return "Admin";
+  return "Supervisor";
+}
+function roleShort(r: UserRole): string {
+  if (r === "super_admin") return "SUPER";
+  if (r === "admin") return "ADMIN";
+  return "SUPERVISOR";
+}
+function rolePillBg(r: UserRole): string {
+  if (r === "super_admin") return "#FEF3C7";
+  if (r === "admin") return colors.brandTertiary;
+  return colors.successBg;
+}
+function rolePillFg(r: UserRole): string {
+  if (r === "super_admin") return "#92400E";
+  if (r === "admin") return colors.brand;
+  return colors.success;
+}
+
+const styles = StyleSheet.create({
+  forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: colors.muted,
+    marginBottom: spacing.sm,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontWeight: "900", fontSize: 16 },
+  rowName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  rowPhone: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  rolePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  rolePillText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+  },
+});
