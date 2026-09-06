@@ -204,6 +204,13 @@ export default function HomeScreen() {
             onPress={() => router.push("/add-driver")}
           />
           <ManageRow
+            icon="📈"
+            label="Driver Performance"
+            hint="See trips, revenue & profit per driver"
+            testID="home-manage-driver-performance"
+            onPress={() => router.push("/(tabs)/pnl")}
+          />
+          <ManageRow
             icon="💸"
             label="Expenses"
             hint="Track daily overheads"
