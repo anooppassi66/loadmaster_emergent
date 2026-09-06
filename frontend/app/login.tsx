@@ -163,14 +163,9 @@ export default function LoginScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 {selectedRoleMeta ? (
-                  <>
-                    <Text style={styles.selectedTitle} numberOfLines={1}>
-                      {selectedRoleMeta.label}
-                    </Text>
-                    <Text style={styles.selectedSub}>
-                      {selectedRoleMeta.hint}
-                    </Text>
-                  </>
+                  <Text style={styles.selectedTitle} numberOfLines={1}>
+                    {selectedRoleMeta.label}
+                  </Text>
                 ) : (
                   <Text style={styles.placeholder}>Select Role</Text>
                 )}
@@ -273,7 +268,7 @@ export default function LoginScreen() {
         actions={ROLES.filter((r) => availableRoles.has(r.value) || !anyUser).map(
           (r) => ({
             key: r.value,
-            label: `${r.label} — ${r.hint}`,
+            label: r.label,
             icon:
               r.value === "super_admin"
                 ? "★"
@@ -408,7 +403,7 @@ const styles = StyleSheet.create({
   roleRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 68,
+    minHeight: 60,
     paddingHorizontal: spacing.md,
     borderRadius: 16,
     backgroundColor: "#FFFFFF",
