@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  FlatList,
   Pressable,
+  SectionList,
   StyleSheet,
   Text,
   TextInput,
@@ -23,6 +23,22 @@ import type { Customer, Driver, Material, Trip, Vehicle } from "../../src/types"
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
+import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -35,6 +51,7 @@ export default function TripsScreen() {
   const [query, setQuery] = useState("");
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
 
   const load = useCallback(async () => {
     const [t, c, m, v, dr] = await Promise.all([
@@ -65,15 +82,55 @@ export default function TripsScreen() {
       const mat = materials.find((m) => m.id === t.materialId);
       const veh = vehicles.find((v) => v.id === t.vehicleId);
       const drv = drivers.find((d) => d.id === t.driverId);
+      // Month/year matching helpers based on trip.date (YYYY-MM-DD)
+      const dateStr = t.date || "";
+      const yr = dateStr.slice(0, 4);
+      const moNum = dateStr.slice(5, 7); // "09"
+      const moIdx = Number(moNum) - 1;
+      const monthFull =
+        moIdx >= 0 && moIdx < 12 ? MONTHS[moIdx].toLowerCase() : "";
+      const monthShort = monthFull ? monthFull.slice(0, 3) : "";
+      const monthYearFull = monthFull ? `${monthFull} ${yr}` : "";
+      const monthYearShort = monthShort ? `${monthShort} ${yr}` : "";
+      const numericMy = moNum && yr ? `${moNum}-${yr}` : "";
+      const numericMySlash = moNum && yr ? `${moNum}/${yr}` : "";
       return (
         (cust?.name || "").toLowerCase().includes(q) ||
         (mat?.name || "").toLowerCase().includes(q) ||
         (veh?.number || "").toLowerCase().includes(q) ||
         (drv?.name || "").toLowerCase().includes(q) ||
-        t.dcNo.toLowerCase().includes(q)
+        t.dcNo.toLowerCase().includes(q) ||
+        formatDate(t.date).toLowerCase().includes(q) ||
+        monthFull.includes(q) ||
+        monthShort.includes(q) ||
+        monthYearFull.includes(q) ||
+        monthYearShort.includes(q) ||
+        numericMy.includes(q) ||
+        numericMySlash.includes(q) ||
+        yr.includes(q)
       );
     });
   }, [query, trips, customers, materials, vehicles, drivers]);
+
+  const sections = useMemo(() => {
+    // Group by YYYY-MM, sorted newest first.
+    const byMonth = new Map<string, Trip[]>();
+    for (const t of filtered) {
+      const key = (t.date || "").slice(0, 7); // YYYY-MM
+      if (!byMonth.has(key)) byMonth.set(key, []);
+      byMonth.get(key)!.push(t);
+    }
+    const keys = Array.from(byMonth.keys()).sort((a, b) => (a < b ? 1 : -1));
+    return keys.map((k) => {
+      const items = byMonth.get(k)!;
+      const total = items.reduce((s, t) => s + t.amount, 0);
+      const [yr, mo] = k.split("-");
+      const label = k
+        ? `${MONTHS[Math.max(0, Math.min(11, Number(mo) - 1))]} ${yr}`
+        : "Unscheduled";
+      return { key: k, title: label, total, data: items };
+    });
+  }, [filtered]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -92,15 +149,16 @@ export default function TripsScreen() {
           testID="trips-search"
           value={query}
           onChangeText={setQuery}
-          placeholder="Search customer / DC / material / vehicle / driver"
+          placeholder="Search customer / DC / material / vehicle / month"
           placeholderTextColor={colors.muted}
           style={styles.search}
         />
       </View>
 
-      <FlatList
-        data={filtered}
+      <SectionList
+        sections={sections}
         keyExtractor={(item) => item.id}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.xl,
@@ -120,6 +178,23 @@ export default function TripsScreen() {
             </Pressable>
           </View>
         }
+        renderSectionHeader={({ section }) => {
+          const s = section as any;
+          const loads = s.data?.length || 0;
+          return (
+            <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionTitle}>{s.title}</Text>
+                <Text style={styles.sectionSub}>
+                  {loads} {loads === 1 ? "load" : "loads"}
+                </Text>
+              </View>
+              <Text style={styles.sectionTotal}>
+                {formatCurrency(s.total)}
+              </Text>
+            </View>
+          );
+        }}
         renderItem={({ item }) => {
           const cust = customers.find((c) => c.id === item.customerId);
           const mat = materials.find((m) => m.id === item.materialId);
@@ -148,6 +223,20 @@ export default function TripsScreen() {
                 {veh ? <Chip label={veh.number} tone="info" /> : null}
                 {drv ? <Chip label={`👤 ${drv.name}`} tone="success" /> : null}
               </View>
+              {item.billPhoto ? (
+                <Pressable
+                  testID={`trip-view-bill-${item.id}`}
+                  onPress={() => setBillPreview(item.billPhoto)}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.viewBillBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={styles.viewBillIcon}>📄</Text>
+                  <Text style={styles.viewBillText}>View Bill</Text>
+                </Pressable>
+              ) : null}
             </Pressable>
           );
         }}
@@ -216,6 +305,13 @@ export default function TripsScreen() {
           },
         ]}
       />
+
+      <BillPhotoPreview
+        testID="trips-bill-preview"
+        uri={billPreview}
+        visible={!!billPreview}
+        onClose={() => setBillPreview(undefined)}
+      />
     </View>
   );
 }
@@ -256,6 +352,57 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  sectionSub: {
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  sectionTotal: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.brand,
+  },
+  viewBillBtn: {
+    marginTop: spacing.sm,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+  },
+  viewBillIcon: { fontSize: 14 },
+  viewBillText: {
+    color: colors.brand,
+    fontWeight: "800",
+    fontSize: 12,
+    letterSpacing: 0.4,
   },
   rowTop: {
     flexDirection: "row",

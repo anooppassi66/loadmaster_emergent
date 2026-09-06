@@ -101,3 +101,73 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Offline GSM Suppliers ledger app. Latest asks: (1) Show Bill Photo on trip rows / cards (user attached screenshot pointing to location); (2) Share Statement PDF button opens WhatsApp directly to customer's number."
+
+frontend:
+  - task: "Trips tab: View Bill button (replaces thumbnail)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(tabs)/trips.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Removed inline bill photo thumbnail. Added text 'View Bill' button (📄 icon) on each trip card, shown only when the trip has a billPhoto. Tapping opens the fullscreen preview modal."
+
+  - task: "Trips tab: Month-wise grouping with monthly total"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(tabs)/trips.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Switched from FlatList to SectionList. Trips are grouped by month (YYYY-MM). Section header shows e.g. 'September 2026' with the total ₹ amount for that month on the right. Sections are ordered newest-first."
+
+  - task: "Customer Ledger: 'View' button in Bill column"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/customer/[id].tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Changed the previously-added Bill column from a small image thumbnail to a text 'View' pill button (only when billPhoto exists, otherwise em-dash). Tap opens fullscreen preview modal."
+
+  - task: "Share Statement PDF via WhatsApp"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/customer/[id].tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Rewired onSharePdf to shareToWhatsApp: prints PDF then opens native share sheet, with WhatsApp text-summary fallback using customer phone."
+
+metadata:
+  created_by: "main_agent"
+  version: "1.1"
+  test_sequence: 9
+  run_ui: true
+
+test_plan:
+  current_focus:
+    - "Trips tab: View Bill button (replaces thumbnail)"
+    - "Trips tab: Month-wise grouping with monthly total"
+    - "Customer Ledger: 'View' button in Bill column"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    - agent: "main"
+      message: "New round of UX changes: (1) Trips tab now groups by month with a header like 'September 2026 · ₹1,60,638' and shows a 'View Bill' text button on each card (only if a photo is attached). (2) Customer Ledger table shows a 'View' pill in the Bill column. (3) Share Statement PDF is wired via shareToWhatsApp. Please seed via UI: one customer, two trips in same month with different dates (one WITH a bill photo attached via gallery picker on native / file picker on web, one WITHOUT), then verify: (a) Trips tab section header shows month + correct total, (b) card without photo has NO 'View Bill' button, (c) card with photo shows 'View Bill' → tap opens fullscreen dark modal → tap-anywhere closes it, (d) Customer Ledger table shows a 'View' pill in the Bill column of the trip with a photo (and em-dash for the one without), tap opens the same preview. (e) 'Share Statement PDF' button does not crash. This is offline app so no backend."

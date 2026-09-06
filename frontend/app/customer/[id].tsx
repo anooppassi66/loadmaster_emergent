@@ -32,7 +32,8 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
-import { buildLedgerHTML, sharePdf } from "../../src/pdf";
+import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
+import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -53,6 +54,7 @@ export default function CustomerLedgerScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
+  const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -123,8 +125,14 @@ export default function CustomerLedgerScreen() {
       vehicles,
       drivers,
     });
+    const summary = buildStatementSummary({ customer, trips, payments });
     try {
-      await sharePdf(html, `${customer.name}-statement.pdf`);
+      await shareToWhatsApp({
+        html,
+        summary,
+        phone: customer.phone,
+        filename: `${customer.name}-statement.pdf`,
+      });
     } catch (e) {
       console.log("Share PDF error", e);
     }
@@ -292,6 +300,7 @@ export default function CustomerLedgerScreen() {
                 <TH label="Rate" w={80} align="right" />
                 <TH label="Debit(-)" w={100} align="right" />
                 <TH label="Credit(+)" w={100} align="right" />
+                <TH label="Bill" w={64} align="right" />
               </View>
 
               {rows.length === 0 && !totals.opening && !totals.advance ? (
@@ -339,6 +348,7 @@ export default function CustomerLedgerScreen() {
                             : ""
                         }
                       />
+                      <TD w={64} text="" />
                     </View>
                   ) : null}
                   {totals.advance !== 0 ? (
@@ -366,6 +376,7 @@ export default function CustomerLedgerScreen() {
                         weight="800"
                         text={formatCurrency(totals.advance)}
                       />
+                      <TD w={64} text="" />
                     </View>
                   ) : null}
                   {rows.map((row, idx) => (
@@ -396,6 +407,23 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.amount)}
                         />
                         <TD w={100} text="" />
+                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
+                          {row.billPhoto ? (
+                            <Pressable
+                              testID={`ledger-view-bill-${row.id}`}
+                              onPress={() => setBillPreview(row.billPhoto)}
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.viewBillPill,
+                                pressed && { opacity: 0.85 },
+                              ]}
+                            >
+                              <Text style={styles.viewBillPillText}>View</Text>
+                            </Pressable>
+                          ) : (
+                            <Text style={styles.dashCell}>—</Text>
+                          )}
+                        </View>
                       </>
                     ) : (
                       <>
@@ -417,6 +445,7 @@ export default function CustomerLedgerScreen() {
                           color={colors.success}
                           text={formatCurrency(row.amount)}
                         />
+                        <TD w={64} text="" />
                       </>
                     )}
                   </Pressable>
@@ -560,6 +589,13 @@ export default function CustomerLedgerScreen() {
               confirmDelRow.row && onDeleteRowConfirmed(confirmDelRow.row),
           },
         ]}
+      />
+      {/* Bill Photo Preview Modal */}
+      <BillPhotoPreview
+        testID="ledger-bill-preview"
+        uri={billPreview}
+        visible={!!billPreview}
+        onClose={() => setBillPreview(undefined)}
       />
     </View>
   );
@@ -819,6 +855,21 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
   },
   tdText: { fontSize: 13 },
+  viewBillPill: {
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  viewBillPillText: {
+    color: colors.brand,
+    fontWeight: "800",
+    fontSize: 11,
+    letterSpacing: 0.4,
+  },
+  dashCell: { color: colors.muted, fontSize: 13, fontWeight: "600" },
   emptyBox: {
     padding: spacing.xl,
     minWidth: 300,

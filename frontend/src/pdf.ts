@@ -183,6 +183,99 @@ export function buildLedgerHTML(input: {
 </html>`;
 }
 
+export function buildStatementSummary(input: {
+  brandName?: string;
+  customer: Customer;
+  trips: Trip[];
+  payments: Payment[];
+}): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const { customer, trips, payments } = input;
+  const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
+  const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
+  const opening = Number(customer.openingBalance || 0);
+  const advance = Number(customer.advancePayment || 0);
+  const net = opening + totalDebit - advance - totalCredit;
+  const line = "-------------------";
+  return [
+    `*${brand} — Statement*`,
+    `Customer: ${customer.name}`,
+    customer.phone ? `Phone: ${customer.phone}` : "",
+    line,
+    `Total Debit(-): ₹${totalDebit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    `Total Credit(+): ₹${totalCredit.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    opening ? `Opening Balance: ₹${Math.abs(opening).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${opening > 0 ? "(Dr)" : "(Cr)"}` : "",
+    advance ? `Advance Paid: ₹${advance.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "",
+    line,
+    `*Net Balance: ₹${Math.abs(net).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`,
+    `_${net >= 0 ? `${customer.name} will give` : `${customer.name} gets refund`}_`,
+    "",
+    `Trips: ${trips.length}`,
+    "",
+    `— Sent from ${brand} Ledger`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function normalizePhoneForWhatsApp(phone: string): string {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  // If it's a 10-digit Indian number, prepend 91
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+export async function shareToWhatsApp(input: {
+  html: string;
+  summary: string;
+  phone?: string;
+  filename: string;
+}): Promise<void> {
+  const { html, summary, phone, filename } = input;
+  const encodedText = encodeURIComponent(summary);
+  const waPhone = phone ? normalizePhoneForWhatsApp(phone) : "";
+
+  if (Platform.OS === "web") {
+    // Web: open WhatsApp with pre-filled text
+    const waUrl = waPhone
+      ? `https://wa.me/${waPhone}?text=${encodedText}`
+      : `https://wa.me/?text=${encodedText}`;
+    const win = window.open(waUrl, "_blank");
+    if (!win) window.location.href = waUrl;
+    return;
+  }
+
+  // Native: generate PDF, then open the OS share sheet (user picks WhatsApp).
+  // We also pre-open WhatsApp with a text summary as a fallback.
+  try {
+    const { uri } = await Print.printToFileAsync({ html, base64: false });
+    const canShare = await Sharing.isAvailableAsync();
+    if (canShare) {
+      await Sharing.shareAsync(uri, {
+        mimeType: "application/pdf",
+        dialogTitle: filename,
+        UTI: "com.adobe.pdf",
+      });
+      return;
+    }
+  } catch (e) {
+    // Fall through to WhatsApp text share
+  }
+  // Fallback: open WhatsApp chat with text summary
+  const waUrl = waPhone
+    ? `whatsapp://send?phone=${waPhone}&text=${encodedText}`
+    : `whatsapp://send?text=${encodedText}`;
+  try {
+    await Linking.openURL(waUrl);
+  } catch {
+    await Linking.openURL(
+      waPhone
+        ? `https://wa.me/${waPhone}?text=${encodedText}`
+        : `https://wa.me/?text=${encodedText}`,
+    );
+  }
+}
+
 export async function sharePdf(html: string, filename: string): Promise<void> {
   // On web, open the statement in a new tab as a viewable page.
   // User can Save-as-PDF from the browser toolbar. No auto-print dialog.

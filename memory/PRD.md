@@ -36,3 +36,10 @@ A phone-friendly, offline-first mobile ledger app for Indian construction materi
 ## Design
 - Navy brand (`#1A365D`), signal red for debits, green for credits, monospace tabular numerics.
 - Bottom Tabs (Home / Trips / Customers / Settings), stack for add- flows and ledger detail.
+
+## Updates (Sep 2026)
+- Trips Tab: List is grouped by month (SectionList). Section header shows `MonthName YYYY` with loads count and monthly ₹ total.
+- Trips Tab: Search input matches month name (`september`, `sep`), month-year (`september 2026`, `09-2026`, `09/2026`) and year, in addition to customer/DC/material/vehicle/driver.
+- Trips Tab: Trip card shows a text "View Bill" button (only when a bill photo is attached). Tap opens a fullscreen dark preview modal.
+- Customer Ledger: Table has a new right-most "Bill" column with a "View" pill when a photo exists (else em-dash). Tap opens the same fullscreen preview modal.
+- Share Statement PDF button now routes through `shareToWhatsApp` (prints PDF then opens native share sheet, with WhatsApp text summary fallback populated with the customer's phone).
