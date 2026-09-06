@@ -236,6 +236,7 @@ export default function PnLScreen() {
 }
 
 function DriverGrid({ data }: { data: DriverSummary[] }) {
+  const router = useRouter();
   const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
   return (
     <View>
@@ -244,10 +245,11 @@ function DriverGrid({ data }: { data: DriverSummary[] }) {
         const positive = net >= 0;
         const revenuePct = Math.min(100, (d.revenue / maxRevenue) * 100);
         return (
-          <View
+          <Pressable
             key={d.driver.id}
             testID={`pnl-driver-${d.driver.id}`}
-            style={styles.driverCard}
+            onPress={() => router.push(`/driver/${d.driver.id}`)}
+            style={({ pressed }) => [styles.driverCard, pressed && { opacity: 0.9 }]}
           >
             {/* Rank badge */}
             <View style={styles.driverHead}>
@@ -308,7 +310,7 @@ function DriverGrid({ data }: { data: DriverSummary[] }) {
                 bold
               />
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </View>

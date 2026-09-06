@@ -43,3 +43,18 @@ A phone-friendly, offline-first mobile ledger app for Indian construction materi
 - Trips Tab: Trip card shows a text "View Bill" button (only when a bill photo is attached). Tap opens a fullscreen dark preview modal.
 - Customer Ledger: Table has a new right-most "Bill" column with a "View" pill when a photo exists (else em-dash). Tap opens the same fullscreen preview modal.
 - Share Statement PDF button now routes through `shareToWhatsApp` (prints PDF then opens native share sheet, with WhatsApp text summary fallback populated with the customer's phone).
+
+## Updates (Bottom nav + Cards)
+- Custom Bottom Tab Bar (`src/BottomTabBar.tsx`) using `@react-native-vector-icons/ionicons`.
+  - White floating bar, rounded top corners, subtle shadow.
+  - Active tab: filled Ionicon in brand blue, light-blue pill background around the icon, blue label, small blue underline.
+  - Inactive tabs: outline icon in muted gray, gray label.
+- New `CustomerCard` component (`src/CustomerCard.tsx`) used on both Home and Customers tab:
+  - Large color-cycled avatar (blue/green/amber/pink/purple/cyan/rose/emerald, chosen by name hash).
+  - Bold name (20pt) + blue phone number that opens the dialer.
+  - Divider line.
+  - Bottom row: "🚚 X trip(s)" light-blue pill + expanded "WILL GIVE / ADVANCE ₹amount" red/green pill.
+- Driver Details screen (`app/driver/[id].tsx`):
+  - Reached by tapping a driver row on the P&L Driver Performance section.
+  - Shows big avatar, tap-to-call phone chip, trips/revenue/expenses stats, profit pill, list of trips (tap goes to that customer ledger), list of expenses.
+  - Header ⋯ menu to Edit / Delete driver.

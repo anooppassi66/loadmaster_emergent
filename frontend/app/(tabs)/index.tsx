@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Image,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -20,6 +19,7 @@ import {
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { CustomerCard } from "../../src/CustomerCard";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -165,83 +165,17 @@ export default function HomeScreen() {
               </Pressable>
             </Card>
           ) : (
-            customers.map((c) => {
-              const positive = c.net >= 0;
-              return (
-                <Pressable
-                  key={c.customer.id}
-                  testID={`home-customer-row-${c.customer.id}`}
-                  onPress={() => router.push(`/customer/${c.customer.id}`)}
-                  style={({ pressed }) => [
-                    styles.customerCard,
-                    { borderLeftWidth: 4, borderLeftColor: positive ? colors.error : colors.success },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={styles.customerCardTop}>
-                    <View style={styles.custAvatar}>
-                      <Text style={styles.custAvatarText}>
-                        {c.customer.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.customerName} numberOfLines={1}>
-                        {c.customer.name}
-                      </Text>
-                      {c.customer.phone ? (
-                        <Pressable
-                          testID={`home-customer-call-${c.customer.id}`}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            Linking.openURL(`tel:${c.customer.phone}`);
-                          }}
-                          hitSlop={6}
-                        >
-                          <Text style={styles.phoneLink} numberOfLines={1}>
-                            📞 {c.customer.phone}
-                          </Text>
-                        </Pressable>
-                      ) : (
-                        <Text style={styles.customerSub}>No phone on file</Text>
-                      )}
-                    </View>
-                  </View>
-                  <View style={styles.customerCardBottom}>
-                    <View style={styles.tripBadge}>
-                      <Text style={styles.tripBadgeValue}>{c.tripCount}</Text>
-                      <Text style={styles.tripBadgeLabel}>
-                        {c.tripCount === 1 ? "trip" : "trips"}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.balancePill,
-                        {
-                          backgroundColor: positive ? colors.errorBg : colors.successBg,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.balanceLabel,
-                          { color: positive ? colors.error : colors.success },
-                        ]}
-                      >
-                        {positive ? "will give" : "advance"}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.balanceValue,
-                          { color: positive ? colors.error : colors.success },
-                        ]}
-                      >
-                        {formatCurrency(Math.abs(c.net))}
-                      </Text>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })
+            customers.map((c) => (
+              <CustomerCard
+                key={c.customer.id}
+                testID={`home-customer-row-${c.customer.id}`}
+                name={c.customer.name}
+                phone={c.customer.phone}
+                tripCount={c.tripCount}
+                net={c.net}
+                onPress={() => router.push(`/customer/${c.customer.id}`)}
+              />
+            ))
           )}
         </View>
 

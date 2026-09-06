@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -12,12 +11,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deleteCustomer,
-  formatCurrency,
   getAllCustomerBalances,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
+import { CustomerCard } from "../../src/CustomerCard";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
@@ -93,92 +92,17 @@ export default function CustomersScreen() {
             </Pressable>
           </View>
         }
-        renderItem={({ item }) => {
-          const positive = item.net >= 0;
-          return (
-            <Pressable
-              testID={`customer-row-${item.customer.id}`}
-              onPress={() => router.push(`/customer/${item.customer.id}`)}
-              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
-            >
-              <View style={styles.cardTop}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {item.customer.name.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {item.customer.name}
-                  </Text>
-                  {item.customer.phone ? (
-                    <Pressable
-                      testID={`customer-call-${item.customer.id}`}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        Linking.openURL(`tel:${item.customer.phone}`);
-                      }}
-                      hitSlop={6}
-                    >
-                      <Text style={styles.phoneLink}>📞 {item.customer.phone}</Text>
-                    </Pressable>
-                  ) : (
-                    <Text style={styles.sub}>No phone on file</Text>
-                  )}
-                  {item.customer.address ? (
-                    <Text style={styles.sub} numberOfLines={1}>
-                      📍 {item.customer.address}
-                    </Text>
-                  ) : null}
-                </View>
-                <Pressable
-                  testID={`customer-more-${item.customer.id}`}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    setSheet({ open: true, row: item });
-                  }}
-                  hitSlop={8}
-                  style={styles.moreBtn}
-                >
-                  <Text style={styles.moreBtnText}>⋯</Text>
-                </Pressable>
-              </View>
-              <View style={styles.cardBottom}>
-                <View style={styles.tripPill}>
-                  <Text style={styles.tripPillValue}>{item.tripCount}</Text>
-                  <Text style={styles.tripPillLabel}>
-                    {item.tripCount === 1 ? "trip" : "trips"}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.balancePill,
-                    {
-                      backgroundColor: positive ? colors.errorBg : colors.successBg,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.balanceLabel,
-                      { color: positive ? colors.error : colors.success },
-                    ]}
-                  >
-                    {positive ? "will give" : "advance"}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.balanceValue,
-                      { color: positive ? colors.error : colors.success },
-                    ]}
-                  >
-                    {formatCurrency(Math.abs(item.net))}
-                  </Text>
-                </View>
-              </View>
-            </Pressable>
-          );
-        }}
+        renderItem={({ item }) => (
+          <CustomerCard
+            testID={`customer-row-${item.customer.id}`}
+            name={item.customer.name}
+            phone={item.customer.phone}
+            tripCount={item.tripCount}
+            net={item.net}
+            onPress={() => router.push(`/customer/${item.customer.id}`)}
+            onMore={() => setSheet({ open: true, row: item })}
+          />
+        )}
       />
 
       <ActionSheet
@@ -271,98 +195,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 14,
     color: colors.onSurface,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  cardTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  cardBottom: {
-    marginTop: spacing.md,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.brand,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { color: "#FFFFFF", fontWeight: "800", fontSize: 18 },
-  name: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  phoneLink: {
-    fontSize: 12,
-    color: colors.brandPrimary,
-    fontWeight: "700",
-    marginTop: 2,
-  },
-  tripPill: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-  },
-  tripPillValue: {
-    fontFamily: monoFont,
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.brand,
-  },
-  tripPillLabel: {
-    fontSize: 11,
-    color: colors.brand,
-    fontWeight: "700",
-  },
-  balancePill: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-  },
-  balanceLabel: {
-    fontSize: 11,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  balanceValue: {
-    fontFamily: monoFont,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  moreBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceTertiary,
-  },
-  moreBtnText: {
-    color: colors.onSurfaceSecondary,
-    fontSize: 18,
-    fontWeight: "800",
-    marginTop: -6,
   },
   empty: { padding: spacing.xl, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },
