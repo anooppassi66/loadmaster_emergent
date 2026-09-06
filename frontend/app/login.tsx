@@ -13,7 +13,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { listUsers, signInByRole } from "../src/store";
 import type { UserRole } from "../src/types";
@@ -145,12 +144,12 @@ export default function LoginScreen() {
               Login to your GSM Suppliers account
             </Text>
 
-            {/* Role selector */}
+            {/* Role selector — thick outlined pill */}
             <Pressable
               testID="login-role-btn"
               onPress={() => setPickerOpen(true)}
               style={[
-                styles.inputRow,
+                styles.roleRow,
                 errors.role ? { borderColor: colors.error } : null,
               ]}
               hitSlop={4}
@@ -158,7 +157,7 @@ export default function LoginScreen() {
               <View style={styles.iconLeft}>
                 <Ionicons
                   name={roleIconFor(selectedRole || "supervisor")}
-                  size={22}
+                  size={26}
                   color="#0F172A"
                 />
               </View>
@@ -176,7 +175,7 @@ export default function LoginScreen() {
                   <Text style={styles.placeholder}>Select Role</Text>
                 )}
               </View>
-              <Ionicons name="chevron-down" size={20} color="#94A3B8" />
+              <Ionicons name="chevron-down" size={22} color="#0F172A" />
             </Pressable>
             {errors.role ? (
               <Text style={styles.errText}>{errors.role}</Text>
@@ -185,13 +184,13 @@ export default function LoginScreen() {
             {/* Password */}
             <View
               style={[
-                styles.inputRow,
+                styles.pwdRow,
                 { marginTop: spacing.md },
                 errors.pwd ? { borderColor: colors.error } : null,
               ]}
             >
               <View style={styles.iconLeft}>
-                <Ionicons name="lock-closed-outline" size={22} color="#0F172A" />
+                <Ionicons name="lock-closed-outline" size={24} color="#0F172A" />
               </View>
               <TextInput
                 testID="login-password"
@@ -215,7 +214,7 @@ export default function LoginScreen() {
               >
                 <Ionicons
                   name={showPwd ? "eye-outline" : "eye-off-outline"}
-                  size={20}
+                  size={22}
                   color="#64748B"
                 />
               </Pressable>
@@ -261,25 +260,7 @@ export default function LoginScreen() {
             ) : null}
           </View>
 
-          <View style={{ flex: 1 }} />
-
-          {/* Bottom feature strip */}
-          <View style={[styles.features, { paddingBottom: insets.bottom + 8 }]}>
-            <FeatureCell
-              icon={<Ionicons name="shield-checkmark-outline" size={20} color="#0F172A" />}
-              label="Quality Materials"
-            />
-            <View style={styles.featDiv} />
-            <FeatureCell
-              icon={<MaterialCommunityIcons name="truck-fast-outline" size={22} color="#0F172A" />}
-              label="On-Time Delivery"
-            />
-            <View style={styles.featDiv} />
-            <FeatureCell
-              icon={<Ionicons name="people-outline" size={20} color="#0F172A" />}
-              label="Trusted Partner"
-            />
-          </View>
+          <View style={{ height: spacing.xl }} />
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -312,15 +293,6 @@ export default function LoginScreen() {
   );
 }
 
-function FeatureCell({ icon, label }: { icon: React.ReactNode; label: string }) {
-  return (
-    <View style={styles.featCell}>
-      {icon}
-      <Text style={styles.featLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
@@ -330,14 +302,15 @@ const styles = StyleSheet.create({
   },
   leftLabel: { alignSelf: "flex-start" },
   leftLabelText: {
-    color: "#334155",
+    color: "#0F172A",
     fontWeight: "900",
-    fontSize: 11,
-    letterSpacing: 0.6,
+    fontSize: 14,
+    letterSpacing: 0.4,
+    lineHeight: 18,
   },
   leftUnderline: {
-    marginTop: 4,
-    width: 34,
+    marginTop: 6,
+    width: 44,
     height: 3,
     backgroundColor: "#DC2626",
     borderRadius: 2,
@@ -346,61 +319,65 @@ const styles = StyleSheet.create({
   rightLine1: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 18,
-    fontWeight: "800",
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+    lineHeight: 26,
   },
   rightLine2: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 18,
-    fontWeight: "800",
-    marginTop: -2,
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+    lineHeight: 26,
   },
   rightLine3: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 18,
-    fontWeight: "800",
-    marginTop: -2,
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.5,
+    lineHeight: 26,
   },
   rightUnderline: {
-    marginTop: 2,
-    width: 60,
-    height: 2,
+    marginTop: 6,
+    width: 78,
+    height: 3,
     backgroundColor: "#DC2626",
     borderRadius: 2,
   },
   logoWrap: {
     alignItems: "center",
-    marginTop: spacing.md,
-    marginBottom: spacing.lg,
+    marginTop: spacing.xl,
+    marginBottom: spacing.xl,
   },
   gsmText: {
     color: "#DC2626",
-    fontSize: 64,
+    fontSize: 96,
     fontWeight: "900",
     letterSpacing: 2,
-    lineHeight: 66,
+    lineHeight: 96,
   },
   suppliersText: {
     color: "#0F172A",
-    fontSize: 34,
+    fontSize: 42,
     fontWeight: "900",
     letterSpacing: 4,
-    marginTop: -4,
+    marginTop: 2,
   },
   tagWrap: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 4,
+    marginTop: 10,
   },
-  tagLine: { width: 24, height: 1, backgroundColor: "#0F172A" },
+  tagLine: { width: 40, height: 1.5, backgroundColor: "#0F172A" },
   tagText: {
     color: "#0F172A",
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "900",
     letterSpacing: 2,
-    marginHorizontal: 6,
+    marginHorizontal: 10,
   },
   card: {
     marginHorizontal: spacing.lg,
@@ -415,56 +392,66 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   welcome: {
-    fontSize: 28,
+    fontSize: 34,
     fontWeight: "900",
     color: "#0F172A",
     textAlign: "center",
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
   subtitle: {
-    marginTop: 4,
-    fontSize: 13,
+    marginTop: 6,
+    fontSize: 14,
     color: "#475569",
     textAlign: "center",
     marginBottom: spacing.lg,
   },
-  inputRow: {
+  roleRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 56,
+    minHeight: 68,
     paddingHorizontal: spacing.md,
-    borderRadius: 12,
-    backgroundColor: "#F8FAFC",
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 2,
+    borderColor: "#0F172A",
+  },
+  pwdRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 60,
+    paddingHorizontal: spacing.md,
+    borderRadius: 14,
+    backgroundColor: "#F1F5F9",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
   iconLeft: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 4,
+    marginRight: 6,
   },
   placeholder: {
-    color: "#94A3B8",
-    fontSize: 15,
-    fontWeight: "600",
+    color: "#0F172A",
+    fontSize: 17,
+    fontWeight: "800",
   },
   selectedTitle: {
     color: "#0F172A",
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 17,
+    fontWeight: "900",
   },
   selectedSub: {
     color: "#64748B",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.2,
     marginTop: 2,
   },
   pwdInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 17,
     color: "#0F172A",
     fontWeight: "700",
     paddingVertical: Platform.OS === "ios" ? 14 : 8,
@@ -479,20 +466,20 @@ const styles = StyleSheet.create({
   },
   loginBtn: {
     marginTop: spacing.lg,
-    height: 54,
-    borderRadius: 12,
+    height: 60,
+    borderRadius: 14,
     backgroundColor: "#DC2626",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#DC2626",
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
   loginBtnText: {
     color: "#FFFFFF",
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -500,7 +487,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
   taglineLine: {
     flex: 1,
@@ -509,36 +496,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#CBD5E1",
   },
   tagline: {
-    marginHorizontal: 8,
-    color: "#475569",
-    fontSize: 12,
+    marginHorizontal: 10,
+    color: "#334155",
+    fontSize: 13,
     fontStyle: "italic",
-    fontWeight: "600",
+    fontWeight: "700",
   },
   linkText: {
     color: colors.brandPrimary,
     fontSize: 13,
     fontWeight: "700",
-  },
-  features: {
-    marginTop: spacing.xl,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingVertical: 12,
-    backgroundColor: "rgba(255,255,255,0.7)",
-  },
-  featCell: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 6,
-  },
-  featDiv: { width: 1, height: 22, backgroundColor: "#CBD5E1" },
-  featLabel: {
-    color: "#0F172A",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.2,
   },
 });
