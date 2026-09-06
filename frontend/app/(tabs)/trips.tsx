@@ -144,6 +144,7 @@ export default function TripsScreen() {
     const trip = rowSheet.trip;
     if (!trip) return [];
     const isDraft = trip.status === "draft";
+    const isOwnDraft = isDraft && trip.createdByUserId === me?.id;
     const actions: any[] = [];
 
     if (!isDraft) {
@@ -169,8 +170,10 @@ export default function TripsScreen() {
       });
     }
 
-    if (!isDraft || !isSupervisor) {
-      // Non-draft: everyone with access can edit. Draft: only admin can edit.
+    // Edit rules:
+    // - Admin/Super: any trip
+    // - Supervisor: only their own draft
+    if (!isSupervisor || isOwnDraft) {
       actions.push({
         key: "edit",
         label: isDraft ? "Edit Draft" : "Edit Trip",
@@ -181,8 +184,10 @@ export default function TripsScreen() {
       });
     }
 
-    if (!isSupervisor) {
-      // Only Admin/Super can delete (choice 2c)
+    // Delete rules:
+    // - Admin/Super: any trip
+    // - Supervisor: only their own draft
+    if (!isSupervisor || isOwnDraft) {
       actions.push({
         key: "delete",
         label: isDraft ? "Delete Draft" : "Delete Trip",
@@ -194,7 +199,7 @@ export default function TripsScreen() {
     }
 
     if (actions.length === 0) {
-      // Supervisor viewing their own draft — read-only note
+      // Supervisor viewing a draft that isn't theirs (very rare)
       actions.push({
         key: "readonly",
         label: "Pending Admin approval",
@@ -211,13 +216,27 @@ export default function TripsScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.title}>All Trips</Text>
-        <Pressable
-          testID="trips-add-btn"
-          onPress={() => router.push("/add-trip")}
-          style={styles.addBtn}
-        >
-          <Text style={styles.addBtnText}>+ Add</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {isSupervisor ? (
+            <Pressable
+              testID="trips-add-expense-btn"
+              onPress={() => router.push("/add-expense")}
+              style={[styles.addBtn, { backgroundColor: colors.brandTertiary }]}
+              hitSlop={4}
+            >
+              <Text style={[styles.addBtnText, { color: colors.brand }]}>
+                💸 Expense
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            testID="trips-add-btn"
+            onPress={() => router.push("/add-trip")}
+            style={styles.addBtn}
+          >
+            <Text style={styles.addBtnText}>+ Add</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.searchWrap}>
         <TextInput
