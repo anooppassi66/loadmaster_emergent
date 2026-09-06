@@ -208,7 +208,7 @@ export default function HomeScreen() {
             label="Driver Performance"
             hint="See trips, revenue & profit per driver"
             testID="home-manage-driver-performance"
-            onPress={() => router.push("/(tabs)/pnl")}
+            onPress={() => router.push("/driver-performance")}
           />
           <ManageRow
             icon="💸"

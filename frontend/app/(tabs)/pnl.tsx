@@ -12,9 +12,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   formatCurrency,
   getDailyPnL,
-  getDriverSummaries,
 } from "../../src/store";
-import type { DayPnL, DriverSummary } from "../../src/store";
+import type { DayPnL } from "../../src/store";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 
@@ -29,13 +28,11 @@ export default function PnLScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [days, setDays] = useState<DayPnL[]>([]);
-  const [driverStats, setDriverStats] = useState<DriverSummary[]>([]);
   const [range, setRange] = useState<Range>("30d");
 
   const load = useCallback(async () => {
-    const [d, ds] = await Promise.all([getDailyPnL(), getDriverSummaries()]);
+    const d = await getDailyPnL();
     setDays(d);
-    setDriverStats(ds.sort((a, b) => b.tripCount - a.tripCount));
   }, []);
 
   useFocusEffect(
@@ -201,145 +198,8 @@ export default function PnLScreen() {
           )}
         </View>
 
-        {/* Driver Performance */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Driver Performance</Text>
-            <Pressable
-              testID="pnl-manage-drivers"
-              onPress={() => router.push("/add-driver")}
-            >
-              <Text style={styles.link}>Manage →</Text>
-            </Pressable>
-          </View>
-          {driverStats.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No drivers yet</Text>
-              <Text style={styles.emptyText}>
-                Add drivers to track their trip count and expenses side by side.
-              </Text>
-              <Pressable
-                testID="pnl-empty-add-driver"
-                onPress={() => router.push("/add-driver")}
-                style={[styles.emptyCta, { backgroundColor: colors.brand }]}
-              >
-                <Text style={styles.emptyCtaText}>+ Add Driver</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <DriverGrid data={driverStats} />
-          )}
-        </View>
+        {/* Driver Performance section moved to /driver-performance */}
       </ScrollView>
-    </View>
-  );
-}
-
-function DriverGrid({ data }: { data: DriverSummary[] }) {
-  const router = useRouter();
-  const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
-  return (
-    <View>
-      {data.map((d, idx) => {
-        const net = d.revenue - d.expenses;
-        const positive = net >= 0;
-        const revenuePct = Math.min(100, (d.revenue / maxRevenue) * 100);
-        return (
-          <Pressable
-            key={d.driver.id}
-            testID={`pnl-driver-${d.driver.id}`}
-            onPress={() => router.push(`/driver/${d.driver.id}`)}
-            style={({ pressed }) => [styles.driverCard, pressed && { opacity: 0.9 }]}
-          >
-            {/* Rank badge */}
-            <View style={styles.driverHead}>
-              <View style={styles.driverAvatar}>
-                <Text style={styles.driverAvatarText}>
-                  {d.driver.name.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.driverNameRow}>
-                  <Text style={styles.driverName}>{d.driver.name}</Text>
-                  {idx === 0 && d.tripCount > 0 ? (
-                    <View style={styles.topBadge}>
-                      <Text style={styles.topBadgeText}>★ TOP</Text>
-                    </View>
-                  ) : null}
-                </View>
-                {d.driver.phone ? (
-                  <Text style={styles.driverSub}>📞 {d.driver.phone}</Text>
-                ) : null}
-              </View>
-              <View style={styles.tripCountBadge}>
-                <Text style={styles.tripCountValue}>{d.tripCount}</Text>
-                <Text style={styles.tripCountLabel}>
-                  {d.tripCount === 1 ? "trip" : "trips"}
-                </Text>
-              </View>
-            </View>
-
-            {/* Revenue bar */}
-            <View style={styles.driverBarTrack}>
-              <View
-                style={[
-                  styles.barFillBig,
-                  { width: `${revenuePct}%`, backgroundColor: colors.success },
-                ]}
-              />
-            </View>
-
-            {/* Stats grid */}
-            <View style={styles.driverStatsGrid}>
-              <StatCell
-                label="Revenue"
-                value={formatCurrency(d.revenue)}
-                tint={colors.success}
-              />
-              <View style={styles.hDiv} />
-              <StatCell
-                label="Expenses"
-                value={formatCurrency(d.expenses)}
-                tint={colors.error}
-              />
-              <View style={styles.hDiv} />
-              <StatCell
-                label={positive ? "Profit" : "Loss"}
-                value={formatCurrency(Math.abs(net))}
-                tint={positive ? colors.success : colors.error}
-                bold
-              />
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function StatCell({
-  label,
-  value,
-  tint,
-  bold,
-}: {
-  label: string;
-  value: string;
-  tint: string;
-  bold?: boolean;
-}) {
-  return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text
-        style={[
-          styles.statValue,
-          { color: tint, fontSize: bold ? 14 : 12 },
-        ]}
-        numberOfLines={1}
-      >
-        {value}
-      </Text>
     </View>
   );
 }
