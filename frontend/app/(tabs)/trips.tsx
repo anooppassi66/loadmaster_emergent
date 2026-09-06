@@ -20,7 +20,7 @@ import {
   listVehicles,
   signOut,
 } from "../../src/store";
-import type { Customer, Driver, Material, Trip, Vehicle } from "../../src/types";
+import type { Customer, Driver, Material, Trip, UserRole, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -42,6 +42,12 @@ const MONTHS = [
   "November",
   "December",
 ];
+
+function roleLabelFor(r: UserRole): string {
+  if (r === "super_admin") return "Super Admin";
+  if (r === "admin") return "Admin";
+  return "Supervisor";
+}
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -217,8 +223,10 @@ export default function TripsScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
-          <Text style={styles.title}>All Trips</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.title} numberOfLines={1}>
+            All Trips
+          </Text>
           {me ? (
             <View style={styles.userChip}>
               <Ionicons
@@ -232,21 +240,24 @@ export default function TripsScreen() {
                 size={11}
                 color={colors.brand}
               />
-              <Text style={styles.userChipText}>{me.name.split(" ")[0]}</Text>
+              <Text style={styles.userChipText} numberOfLines={1}>
+                {me.name} · {roleLabelFor(me.role)}
+              </Text>
             </View>
           ) : null}
         </View>
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        <View style={styles.headerActions}>
           {isSupervisor ? (
             <Pressable
               testID="trips-add-expense-btn"
               onPress={() => router.push("/add-expense")}
-              style={[styles.addBtn, { backgroundColor: colors.brandTertiary }]}
-              hitSlop={4}
+              style={({ pressed }) => [
+                styles.iconAction,
+                pressed && { opacity: 0.75 },
+              ]}
+              hitSlop={6}
             >
-              <Text style={[styles.addBtnText, { color: colors.brand }]}>
-                💸 Expense
-              </Text>
+              <Ionicons name="cash-outline" size={20} color={colors.success} />
             </Pressable>
           ) : null}
           <Pressable
@@ -265,11 +276,11 @@ export default function TripsScreen() {
             }}
             hitSlop={6}
             style={({ pressed }) => [
-              styles.iconBtn,
+              styles.iconAction,
               pressed && { opacity: 0.75 },
             ]}
           >
-            <Ionicons name="log-out-outline" size={22} color={colors.brand} />
+            <Ionicons name="log-out-outline" size={20} color={colors.brand} />
           </Pressable>
         </View>
       </View>
@@ -482,20 +493,39 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
+    gap: spacing.sm,
   },
-  title: { fontSize: 22, fontWeight: "800", color: colors.onSurface },
+  title: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.3,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
   addBtn: {
     backgroundColor: colors.brand,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderRadius: radius.md,
   },
-  addBtnText: { color: "#fff", fontWeight: "700" },
+  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  iconAction: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   search: {
     backgroundColor: colors.surface,
@@ -554,7 +584,7 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     fontWeight: "600",
   },
-  iconBtn: {
+  iconBtnLegacy: {
     width: 40,
     height: 40,
     borderRadius: radius.md,
@@ -565,17 +595,21 @@ const styles = StyleSheet.create({
   userChip: {
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "flex-start",
     gap: 4,
+    marginTop: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
+    maxWidth: "100%",
   },
   userChipText: {
     color: colors.brand,
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.2,
+    flexShrink: 1,
   },
   sectionHeader: {
     flexDirection: "row",
