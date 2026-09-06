@@ -157,7 +157,7 @@ export default function LoginScreen() {
               <View style={styles.iconLeft}>
                 <Ionicons
                   name={roleIconFor(selectedRole || "supervisor")}
-                  size={26}
+                  size={20}
                   color="#0F172A"
                 />
               </View>
@@ -170,7 +170,7 @@ export default function LoginScreen() {
                   <Text style={styles.placeholder}>Select Role</Text>
                 )}
               </View>
-              <Ionicons name="chevron-down" size={22} color="#0F172A" />
+              <Ionicons name="chevron-down" size={18} color="#0F172A" />
             </Pressable>
             {errors.role ? (
               <Text style={styles.errText}>{errors.role}</Text>
@@ -185,7 +185,7 @@ export default function LoginScreen() {
               ]}
             >
               <View style={styles.iconLeft}>
-                <Ionicons name="lock-closed-outline" size={24} color="#0F172A" />
+                <Ionicons name="lock-closed-outline" size={20} color="#0F172A" />
               </View>
               <TextInput
                 testID="login-password"
@@ -209,7 +209,7 @@ export default function LoginScreen() {
               >
                 <Ionicons
                   name={showPwd ? "eye-outline" : "eye-off-outline"}
-                  size={22}
+                  size={18}
                   color="#64748B"
                 />
               </Pressable>
@@ -293,20 +293,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
   leftLabel: { alignSelf: "flex-start" },
   leftLabelText: {
     color: "#0F172A",
     fontWeight: "900",
-    fontSize: 14,
+    fontSize: 11,
     letterSpacing: 0.4,
-    lineHeight: 18,
+    lineHeight: 14,
   },
   leftUnderline: {
-    marginTop: 6,
-    width: 44,
-    height: 3,
+    marginTop: 4,
+    width: 32,
+    height: 2,
     backgroundColor: "#DC2626",
     borderRadius: 2,
   },
@@ -314,192 +314,193 @@ const styles = StyleSheet.create({
   rightLine1: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 22,
+    fontSize: 15,
     fontWeight: "900",
-    letterSpacing: -0.5,
-    lineHeight: 26,
+    letterSpacing: -0.2,
+    lineHeight: 19,
   },
   rightLine2: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 22,
+    fontSize: 15,
     fontWeight: "900",
-    letterSpacing: -0.5,
-    lineHeight: 26,
+    letterSpacing: -0.2,
+    lineHeight: 19,
   },
   rightLine3: {
     color: "#0F172A",
     fontStyle: "italic",
-    fontSize: 22,
+    fontSize: 15,
     fontWeight: "900",
-    letterSpacing: -0.5,
-    lineHeight: 26,
+    letterSpacing: -0.2,
+    lineHeight: 19,
   },
   rightUnderline: {
-    marginTop: 6,
-    width: 78,
-    height: 3,
+    marginTop: 4,
+    width: 54,
+    height: 2,
     backgroundColor: "#DC2626",
     borderRadius: 2,
   },
   logoWrap: {
     alignItems: "center",
-    marginTop: spacing.xl,
-    marginBottom: spacing.xl,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
   gsmText: {
     color: "#DC2626",
-    fontSize: 96,
+    fontSize: 60,
     fontWeight: "900",
-    letterSpacing: 2,
-    lineHeight: 96,
+    letterSpacing: 1.2,
+    lineHeight: 62,
   },
   suppliersText: {
     color: "#0F172A",
-    fontSize: 42,
+    fontSize: 26,
     fontWeight: "900",
-    letterSpacing: 4,
+    letterSpacing: 3,
     marginTop: 2,
   },
   tagWrap: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 10,
+    marginTop: 8,
   },
-  tagLine: { width: 40, height: 1.5, backgroundColor: "#0F172A" },
+  tagLine: { width: 28, height: 1, backgroundColor: "#0F172A" },
   tagText: {
     color: "#0F172A",
-    fontSize: 13,
+    fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 2,
-    marginHorizontal: 10,
+    letterSpacing: 1.6,
+    marginHorizontal: 8,
   },
   card: {
     marginHorizontal: spacing.lg,
     backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    borderRadius: 20,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
     shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   welcome: {
-    fontSize: 34,
+    fontSize: 22,
     fontWeight: "900",
     color: "#0F172A",
     textAlign: "center",
-    letterSpacing: -0.6,
+    letterSpacing: -0.3,
   },
   subtitle: {
-    marginTop: 6,
-    fontSize: 14,
+    marginTop: 4,
+    fontSize: 12,
     color: "#475569",
     textAlign: "center",
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   roleRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 60,
-    paddingHorizontal: spacing.md,
-    borderRadius: 16,
+    minHeight: 50,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     backgroundColor: "#FFFFFF",
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: "#0F172A",
   },
   pwdRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 60,
-    paddingHorizontal: spacing.md,
-    borderRadius: 14,
+    minHeight: 50,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     backgroundColor: "#F1F5F9",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
   iconLeft: {
-    width: 36,
-    height: 36,
+    width: 30,
+    height: 30,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 6,
+    marginRight: 4,
   },
   placeholder: {
     color: "#0F172A",
-    fontSize: 17,
+    fontSize: 14,
     fontWeight: "800",
   },
   selectedTitle: {
     color: "#0F172A",
-    fontSize: 17,
+    fontSize: 14,
     fontWeight: "900",
   },
   selectedSub: {
     color: "#64748B",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.2,
     marginTop: 2,
   },
   pwdInput: {
     flex: 1,
-    fontSize: 17,
+    fontSize: 14,
     color: "#0F172A",
     fontWeight: "700",
-    paddingVertical: Platform.OS === "ios" ? 14 : 8,
+    paddingVertical: Platform.OS === "ios" ? 12 : 6,
   },
   eyeBtn: { padding: 6 },
   errText: {
-    marginTop: 6,
-    marginLeft: 8,
+    marginTop: 4,
+    marginLeft: 6,
     color: colors.error,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
   },
   loginBtn: {
-    marginTop: spacing.lg,
-    height: 60,
-    borderRadius: 14,
+    marginTop: spacing.md,
+    height: 48,
+    borderRadius: 12,
     backgroundColor: "#DC2626",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#DC2626",
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   loginBtnText: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: "900",
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   taglineWrap: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
   },
   taglineLine: {
     flex: 1,
-    maxWidth: 30,
+    maxWidth: 24,
     height: 1,
     backgroundColor: "#CBD5E1",
   },
   tagline: {
-    marginHorizontal: 10,
+    marginHorizontal: 8,
     color: "#334155",
-    fontSize: 13,
+    fontSize: 11,
     fontStyle: "italic",
     fontWeight: "700",
   },
   linkText: {
     color: colors.brandPrimary,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
   },
 });
