@@ -44,21 +44,32 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         return;
       }
-      // Signed in: kick out of auth screens
-      if (isAuthScreen) router.replace("/(tabs)");
-      // Supervisors: keep them in trips only
+      // Signed in
       if (user.role === "supervisor") {
-        const allowed = new Set([
-          "(tabs)",
+        // Supervisors only ever see the Trips tab
+        const second = segments[1] as string | undefined;
+        if (isAuthScreen) {
+          router.replace("/(tabs)/trips");
+          return;
+        }
+        if (first === "(tabs)") {
+          if (!second || second !== "trips") {
+            router.replace("/(tabs)/trips");
+          }
+          return;
+        }
+        const allowedTop = new Set([
           "add-trip",
-          "trips",
           "add-customer",
           "add-vehicle",
         ]);
-        if (first && !allowed.has(first)) {
+        if (first && !allowedTop.has(first)) {
           router.replace("/(tabs)/trips");
         }
+        return;
       }
+      // Admin / Super Admin
+      if (isAuthScreen) router.replace("/(tabs)");
     })();
   }, [ready, user, segments, router]);
 
