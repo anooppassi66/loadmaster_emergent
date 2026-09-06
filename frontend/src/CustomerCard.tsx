@@ -1,6 +1,7 @@
 import React from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { formatCurrency } from "./store";
 
@@ -105,7 +106,7 @@ export function CustomerCard({
 
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
-          <Ionicons name="car" size={16} color={colors.brand} />
+          <MaterialCommunityIcons name="truck" size={16} color={colors.brand} />
           <Text style={styles.tripPillText}>
             {tripCount} {tripCount === 1 ? "trip" : "trips"}
           </Text>
@@ -145,25 +146,25 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: "900",
-    letterSpacing: -0.5,
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: colors.onSurface,
     letterSpacing: -0.3,
   },
+  name: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
   phone: {
-    fontSize: 15,
+    fontSize: 13,
     color: colors.brandPrimary,
     fontWeight: "700",
     marginTop: 2,
@@ -193,12 +194,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
   tripPillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.brand,
     letterSpacing: 0.2,
@@ -208,18 +209,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
     borderRadius: radius.pill,
   },
   balanceLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "900",
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   balanceValue: {
     fontFamily: monoFont,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "900",
   },
 });

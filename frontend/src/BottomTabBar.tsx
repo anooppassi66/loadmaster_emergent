@@ -1,16 +1,21 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 
-type IconName = React.ComponentProps<typeof Ionicons>["name"];
+type IonName = React.ComponentProps<typeof Ionicons>["name"];
+type MdiName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+type IconEntry =
+  | { set: "ion"; active: IonName; inactive: IonName }
+  | { set: "mdi"; active: MdiName; inactive: MdiName };
 
-const ICONS: Record<string, { active: IconName; inactive: IconName }> = {
-  index: { active: "home", inactive: "home-outline" },
-  trips: { active: "car", inactive: "car-outline" },
-  customers: { active: "people", inactive: "people-outline" },
-  pnl: { active: "cash", inactive: "cash-outline" },
+const ICONS: Record<string, IconEntry> = {
+  index: { set: "ion", active: "home", inactive: "home-outline" },
+  trips: { set: "mdi", active: "truck", inactive: "truck-outline" },
+  customers: { set: "ion", active: "people", inactive: "people-outline" },
+  pnl: { set: "ion", active: "cash", inactive: "cash-outline" },
 };
 
 const LABELS: Record<string, string> = {
@@ -67,11 +72,19 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
                     },
                   ]}
                 >
-                  <Ionicons
-                    name={focused ? iconCfg.active : iconCfg.inactive}
-                    size={22}
-                    color={focused ? colors.brandPrimary : colors.muted}
-                  />
+                  {iconCfg.set === "mdi" ? (
+                    <MaterialCommunityIcons
+                      name={focused ? iconCfg.active : iconCfg.inactive}
+                      size={22}
+                      color={focused ? colors.brandPrimary : colors.muted}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={focused ? iconCfg.active : iconCfg.inactive}
+                      size={22}
+                      color={focused ? colors.brandPrimary : colors.muted}
+                    />
+                  )}
                 </View>
                 <Text
                   style={[
