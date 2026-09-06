@@ -537,10 +537,15 @@ export async function addUser(input: {
   role: UserRole;
 }): Promise<User> {
   const list = await listUsers();
-  // Prevent duplicate phones
   const p = normalizePhone(input.phone);
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
+  }
+  // Enforce unique PIN within the same role so login-by-role can identify the user
+  if (list.some((u) => u.role === input.role && u.pin === input.pin.trim())) {
+    throw new Error(
+      `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+    );
   }
   const u: User = {
     id: uid(),
@@ -560,6 +565,20 @@ export async function updateUser(
   patch: Partial<Omit<User, "id" | "createdAt">>,
 ): Promise<void> {
   const list = await listUsers();
+  const target = list.find((u) => u.id === id);
+  if (!target) return;
+  const nextRole = patch.role ?? target.role;
+  const nextPin = (patch.pin ?? target.pin).trim();
+  // Enforce unique PIN within the same role on update as well
+  if (
+    list.some(
+      (u) => u.id !== id && u.role === nextRole && u.pin === nextPin,
+    )
+  ) {
+    throw new Error(
+      `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+    );
+  }
   const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
   await writeList(K.users, next);
 }
@@ -593,6 +612,18 @@ export async function signIn(
   if (u.pin !== pin.trim()) throw new Error("Incorrect PIN");
   await AsyncStorage.setItem(K.session, u.id);
   return u;
+}
+export async function signInByRole(
+  role: UserRole,
+  pin: string,
+): Promise<User> {
+  const list = await listUsers();
+  const match = list.find((u) => u.role === role && u.pin === pin.trim());
+  if (!match) {
+    throw new Error("Incorrect password for the selected role");
+  }
+  await AsyncStorage.setItem(K.session, match.id);
+  return match;
 }
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);

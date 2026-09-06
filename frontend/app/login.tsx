@@ -15,23 +15,23 @@ import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { listUsers, signIn } from "../src/store";
-import type { User, UserRole } from "../src/types";
+import { listUsers, signInByRole } from "../src/store";
+import type { UserRole } from "../src/types";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
 
-const RANK: Record<UserRole, number> = {
-  super_admin: 0,
-  admin: 1,
-  supervisor: 2,
-};
+const ROLES: { value: UserRole; label: string; hint: string }[] = [
+  { value: "super_admin", label: "Super Admin", hint: "Full access & user management" },
+  { value: "admin", label: "Admin", hint: "Manage trips, customers, payments" },
+  { value: "supervisor", label: "Supervisor", hint: "Add trips (as drafts) for approval" },
+];
 
-function roleLabel(r: UserRole): string {
-  if (r === "super_admin") return "Super Admin";
-  if (r === "admin") return "Admin";
-  return "Supervisor";
+function roleIconFor(r: UserRole): any {
+  if (r === "super_admin") return "star-outline";
+  if (r === "admin") return "shield-outline";
+  return "person-outline";
 }
 
 export default function LoginScreen() {
@@ -40,45 +40,45 @@ export default function LoginScreen() {
   const toast = useToast();
   const { refresh } = useAuth();
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [availableRoles, setAvailableRoles] = useState<Set<UserRole>>(new Set());
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{ role?: string; pwd?: string }>({});
   const [busy, setBusy] = useState(false);
+  const [anyUser, setAnyUser] = useState(true);
 
   const load = useCallback(async () => {
     const list = await listUsers();
-    list.sort(
-      (a, b) => RANK[a.role] - RANK[b.role] || a.name.localeCompare(b.name),
-    );
-    setUsers(list);
-    // Preselect last-used user
-    const last = await AsyncStorage.getItem("gsm:last_login_user");
-    if (last && list.some((u) => u.id === last)) setSelectedId(last);
+    setAvailableRoles(new Set(list.map((u) => u.role)));
+    setAnyUser(list.length > 0);
+    const last = (await AsyncStorage.getItem(
+      "gsm:last_login_role",
+    )) as UserRole | null;
+    if (last && list.some((u) => u.role === last)) setSelectedRole(last);
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const selected = useMemo(
-    () => users.find((u) => u.id === selectedId) || null,
-    [users, selectedId],
+  const selectedRoleMeta = useMemo(
+    () => ROLES.find((r) => r.value === selectedRole) || null,
+    [selectedRole],
   );
 
   const onLogin = async () => {
     const errs: typeof errors = {};
-    if (!selected) errs.role = "Please select your role";
+    if (!selectedRole) errs.role = "Please select your role";
     if (!/^\d{4}$/.test(password)) errs.pwd = "Enter your 4-digit password";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
     setBusy(true);
     try {
-      const u = await signIn(selected!.phone, password);
-      await AsyncStorage.setItem("gsm:last_login_user", u.id);
+      const u = await signInByRole(selectedRole!, password);
+      await AsyncStorage.setItem("gsm:last_login_role", u.role);
       await refresh();
       toast.show(`Welcome, ${u.name} 👋`);
       if (u.role === "supervisor") router.replace("/(tabs)/trips");
@@ -89,8 +89,6 @@ export default function LoginScreen() {
       setBusy(false);
     }
   };
-
-  const roleIcon = selected ? roleIconFor(selected.role) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: "#EAF2FA" }}>
@@ -131,9 +129,7 @@ export default function LoginScreen() {
 
           {/* Brand logo */}
           <View style={styles.logoWrap}>
-            <View style={styles.gsmRow}>
-              <Text style={styles.gsmText}>GSM</Text>
-            </View>
+            <Text style={styles.gsmText}>GSM</Text>
             <Text style={styles.suppliersText}>SUPPLIERS</Text>
             <View style={styles.tagWrap}>
               <View style={styles.tagLine} />
@@ -161,19 +157,19 @@ export default function LoginScreen() {
             >
               <View style={styles.iconLeft}>
                 <Ionicons
-                  name={(roleIcon as any) || "people-outline"}
+                  name={roleIconFor(selectedRole || "supervisor")}
                   size={22}
                   color="#0F172A"
                 />
               </View>
               <View style={{ flex: 1 }}>
-                {selected ? (
+                {selectedRoleMeta ? (
                   <>
                     <Text style={styles.selectedTitle} numberOfLines={1}>
-                      {selected.name}
+                      {selectedRoleMeta.label}
                     </Text>
                     <Text style={styles.selectedSub}>
-                      {roleLabel(selected.role)}
+                      {selectedRoleMeta.hint}
                     </Text>
                   </>
                 ) : (
@@ -251,7 +247,7 @@ export default function LoginScreen() {
               <View style={styles.taglineLine} />
             </View>
 
-            {users.length === 0 ? (
+            {!anyUser ? (
               <Pressable
                 testID="login-open-onboarding"
                 onPress={() => router.replace("/onboarding")}
@@ -292,18 +288,25 @@ export default function LoginScreen() {
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title="Select Role"
-        subtitle="Pick your account"
-        actions={users.map((u) => ({
-          key: u.id,
-          label: `${roleLabel(u.role)} — ${u.name}`,
-          icon: u.role === "super_admin" ? "★" : u.role === "admin" ? "◆" : "●",
-          tone: "brand",
-          testID: `login-role-${u.id}`,
-          onPress: () => {
-            setSelectedId(u.id);
-            setErrors((e) => ({ ...e, role: undefined }));
-          },
-        }))}
+        subtitle="Pick your role, then enter your password"
+        actions={ROLES.filter((r) => availableRoles.has(r.value) || !anyUser).map(
+          (r) => ({
+            key: r.value,
+            label: `${r.label} — ${r.hint}`,
+            icon:
+              r.value === "super_admin"
+                ? "★"
+                : r.value === "admin"
+                  ? "◆"
+                  : "●",
+            tone: "brand",
+            testID: `login-role-${r.value}`,
+            onPress: () => {
+              setSelectedRole(r.value);
+              setErrors((e) => ({ ...e, role: undefined }));
+            },
+          }),
+        )}
       />
     </View>
   );
@@ -316,12 +319,6 @@ function FeatureCell({ icon, label }: { icon: React.ReactNode; label: string }) 
       <Text style={styles.featLabel}>{label}</Text>
     </View>
   );
-}
-
-function roleIconFor(r: UserRole): string {
-  if (r === "super_admin") return "star-outline";
-  if (r === "admin") return "shield-outline";
-  return "person-outline";
 }
 
 const styles = StyleSheet.create({
@@ -378,7 +375,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.lg,
   },
-  gsmRow: { flexDirection: "row", alignItems: "center" },
   gsmText: {
     color: "#DC2626",
     fontSize: 64,
@@ -463,9 +459,8 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     marginTop: 2,
-    textTransform: "uppercase",
   },
   pwdInput: {
     flex: 1,

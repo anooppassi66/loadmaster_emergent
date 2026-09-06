@@ -160,7 +160,7 @@ export default function UsersScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Manage Users"
-        subtitle="Add Admins and Supervisors"
+        subtitle="Passwords must be unique within a role"
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
