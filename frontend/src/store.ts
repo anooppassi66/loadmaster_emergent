@@ -140,13 +140,27 @@ export async function deleteDriver(id: string): Promise<void> {
 export async function listTrips(): Promise<Trip[]> {
   return readList<Trip>(K.trips);
 }
+export function isPublishedTrip(t: Trip): boolean {
+  return t.status !== "draft";
+}
+export async function listPublishedTrips(): Promise<Trip[]> {
+  return (await listTrips()).filter(isPublishedTrip);
+}
+export async function listDraftTrips(): Promise<Trip[]> {
+  return (await listTrips()).filter((t) => t.status === "draft");
+}
 export async function listTripsForCustomer(customerId: string): Promise<Trip[]> {
   const list = await listTrips();
-  return list.filter((t) => t.customerId === customerId);
+  return list.filter((t) => t.customerId === customerId && isPublishedTrip(t));
 }
 export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Trip> {
   const list = await listTrips();
-  const t: Trip = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  const t: Trip = {
+    ...input,
+    id: uid(),
+    createdAt: new Date().toISOString(),
+    status: input.status || "published",
+  };
   list.push(t);
   await writeList(K.trips, list);
   return t;
@@ -299,7 +313,7 @@ export async function getCustomerBalance(
 export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
   const [customers, trips, payments] = await Promise.all([
     listCustomers(),
-    listTrips(),
+    listPublishedTrips(),
     listPayments(),
   ]);
   return customers.map((c) => {
@@ -328,7 +342,7 @@ export async function getDashboardTotals(): Promise<{
 }> {
   const [customers, trips, payments] = await Promise.all([
     listCustomers(),
-    listTrips(),
+    listPublishedTrips(),
     listPayments(),
   ]);
   const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -361,7 +375,7 @@ function toDayKey(iso: string): string {
 }
 
 export async function getDailyPnL(): Promise<DayPnL[]> {
-  const [trips, expenses] = await Promise.all([listTrips(), listExpenses()]);
+  const [trips, expenses] = await Promise.all([listPublishedTrips(), listExpenses()]);
   const map = new Map<string, DayPnL>();
   const ensure = (key: string) => {
     if (!map.has(key)) {
@@ -429,7 +443,7 @@ export type DriverSummary = {
 export async function getDriverSummaries(): Promise<DriverSummary[]> {
   const [drivers, trips, expenses] = await Promise.all([
     listDrivers(),
-    listTrips(),
+    listPublishedTrips(),
     listExpenses(),
   ]);
   return drivers.map((d) => {

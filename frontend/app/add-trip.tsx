@@ -27,6 +27,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { useToast } from "../src/Toast";
+import { useAuth } from "../src/auth";
 
 type Errors = Partial<Record<
   | "customer"
@@ -45,6 +46,8 @@ export default function AddTripScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
 
@@ -52,6 +55,12 @@ export default function AddTripScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  // Track existing status for edit mode (used for approve flow)
+  const [existingStatus, setExistingStatus] = useState<"draft" | "published" | undefined>(undefined);
+  // "approve mode" = admin opens a draft to approve it
+  const isApproveMode = editing && existingStatus === "draft" && !isSupervisor;
+  // For supervisors editing their own draft, keep sale hidden
+  const hideSale = isSupervisor;
 
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
@@ -104,6 +113,7 @@ export default function AddTripScreen() {
     (async () => {
       const t = await getTrip(params.editId!);
       if (!t) return;
+      setExistingStatus(t.status === "draft" ? "draft" : "published");
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
@@ -152,10 +162,13 @@ export default function AddTripScreen() {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
     if (!materialId) e.material = "Please select a material";
-    const q = parseFloat(qty);
-    const r = parseFloat(rate);
-    if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
-    if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
+    // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
+    if (!hideSale) {
+      const q = parseFloat(qty);
+      const r = parseFloat(rate);
+      if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
+      if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
+    }
     if (purchaseQty && purchaseRate) {
       const pq = parseFloat(purchaseQty);
       const pr = parseFloat(purchaseRate);
@@ -165,6 +178,11 @@ export default function AddTripScreen() {
       e.purchaseRate = "Enter rate";
     } else if (!purchaseQty && purchaseRate) {
       e.purchaseQuantity = "Enter quantity";
+    }
+    // Supervisor must at least enter purchase qty (so admin has quantity context)
+    if (isSupervisor) {
+      if (!purchaseQty || parseFloat(purchaseQty) <= 0)
+        e.purchaseQuantity = "Enter purchase quantity";
     }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
@@ -179,7 +197,18 @@ export default function AddTripScreen() {
     if (Object.keys(e).length > 0) return;
 
     const iso = parseDate(dateText)!;
-    const payload = {
+    // For supervisors: sale side is 0; status draft. For admin approving: status becomes published.
+    const status = isSupervisor
+      ? "draft"
+      : isApproveMode
+        ? "published"
+        : editing
+          ? existingStatus || "published"
+          : "published";
+    const saleQty = hideSale ? 0 : parseFloat(qty);
+    const saleRate = hideSale ? 0 : parseFloat(rate);
+    const amount = hideSale ? 0 : saleAmount;
+    const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
       vehicleId: vehicleId || null,
@@ -187,22 +216,34 @@ export default function AddTripScreen() {
       dcNo,
       billPhoto,
       siteLandmark,
-      quantity: parseFloat(qty),
-      rate: parseFloat(rate),
-      amount: saleAmount,
+      quantity: saleQty,
+      rate: saleRate,
+      amount,
       purchaseQuantity: purchaseQty ? parseFloat(purchaseQty) : undefined,
       purchaseRate: purchaseRate ? parseFloat(purchaseRate) : undefined,
       costPerUnit: undefined,
       date: iso,
+      status,
+      createdByUserId: editing ? undefined : me?.id || null,
     };
+    if (isApproveMode) {
+      payload.approvedByUserId = me?.id || null;
+      payload.approvedAt = new Date().toISOString();
+    }
     setSaving(true);
     try {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
-        toast.success("Trip updated successfully");
+        toast.success(
+          isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully",
+        );
       } else {
         await addTrip(payload);
-        toast.success("Trip added successfully");
+        toast.success(
+          isSupervisor
+            ? "Trip saved as DRAFT — pending admin approval"
+            : "Trip added successfully",
+        );
       }
       router.back();
     } finally {
@@ -213,8 +254,24 @@ export default function AddTripScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title={editing ? "Edit Trip" : "Add Trip"}
-        subtitle={editing ? "Update delivery details" : "Log a new delivery"}
+        title={
+          isApproveMode
+            ? "Approve Trip"
+            : editing
+              ? "Edit Trip"
+              : isSupervisor
+                ? "Add Trip (Draft)"
+                : "Add Trip"
+        }
+        subtitle={
+          isApproveMode
+            ? "Enter Sale Qty & Rate to publish"
+            : isSupervisor
+              ? "Sale details will be added by Admin"
+              : editing
+                ? "Update delivery details"
+                : "Log a new delivery"
+        }
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -323,7 +380,8 @@ export default function AddTripScreen() {
             </View>
           </View>
 
-          {/* Sale section */}
+          {/* Sale section — hidden for supervisors */}
+          {hideSale ? null : (
           <View style={styles.groupCard}>
             <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
               <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
@@ -374,6 +432,7 @@ export default function AddTripScreen() {
               </Text>
             </View>
           </View>
+          )}
 
           <SelectRow
             testID="add-trip-vehicle"
@@ -395,7 +454,17 @@ export default function AddTripScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-trip-save"
-            label={saving ? "Saving..." : editing ? "Update Trip" : "Save Trip"}
+            label={
+              saving
+                ? "Saving..."
+                : isApproveMode
+                  ? "Approve & Publish"
+                  : editing
+                    ? "Update Trip"
+                    : isSupervisor
+                      ? "Save as Draft"
+                      : "Save Trip"
+            }
             onPress={onSave}
             disabled={saving}
             fullWidth

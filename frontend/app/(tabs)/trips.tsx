@@ -24,6 +24,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+import { useAuth } from "../../src/auth";
 
 const MONTHS = [
   "January",
@@ -43,6 +44,8 @@ const MONTHS = [
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const [trips, setTrips] = useState<Trip[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -123,14 +126,86 @@ export default function TripsScreen() {
     const keys = Array.from(byMonth.keys()).sort((a, b) => (a < b ? 1 : -1));
     return keys.map((k) => {
       const items = byMonth.get(k)!;
-      const total = items.reduce((s, t) => s + t.amount, 0);
+      // Only sum published trips into the monthly total
+      const total = items.reduce(
+        (s, t) => s + (t.status === "draft" ? 0 : t.amount),
+        0,
+      );
+      const draftCount = items.filter((t) => t.status === "draft").length;
       const [yr, mo] = k.split("-");
       const label = k
         ? `${MONTHS[Math.max(0, Math.min(11, Number(mo) - 1))]} ${yr}`
         : "Unscheduled";
-      return { key: k, title: label, total, data: items };
+      return { key: k, title: label, total, data: items, draftCount };
     });
   }, [filtered]);
+
+  const buildRowActions = () => {
+    const trip = rowSheet.trip;
+    if (!trip) return [];
+    const isDraft = trip.status === "draft";
+    const actions: any[] = [];
+
+    if (!isDraft) {
+      actions.push({
+        key: "open",
+        label: "Open Customer Ledger",
+        icon: "▤",
+        tone: "brand",
+        testID: "trip-open-ledger",
+        onPress: () => router.push(`/customer/${trip.customerId}`),
+      });
+    }
+
+    if (isDraft && !isSupervisor) {
+      // Admin/Super: Approve & Publish
+      actions.push({
+        key: "approve",
+        label: "Approve & Publish",
+        icon: "✓",
+        tone: "brand",
+        testID: "trip-approve",
+        onPress: () => router.push(`/add-trip?editId=${trip.id}`),
+      });
+    }
+
+    if (!isDraft || !isSupervisor) {
+      // Non-draft: everyone with access can edit. Draft: only admin can edit.
+      actions.push({
+        key: "edit",
+        label: isDraft ? "Edit Draft" : "Edit Trip",
+        icon: "✎",
+        tone: "brand",
+        testID: "trip-edit",
+        onPress: () => router.push(`/add-trip?editId=${trip.id}`),
+      });
+    }
+
+    if (!isSupervisor) {
+      // Only Admin/Super can delete (choice 2c)
+      actions.push({
+        key: "delete",
+        label: isDraft ? "Delete Draft" : "Delete Trip",
+        icon: "🗑",
+        tone: "danger",
+        testID: "trip-delete",
+        onPress: () => setConfirmDel({ open: true, trip }),
+      });
+    }
+
+    if (actions.length === 0) {
+      // Supervisor viewing their own draft — read-only note
+      actions.push({
+        key: "readonly",
+        label: "Pending Admin approval",
+        icon: "⏳",
+        tone: "brand",
+        testID: "trip-readonly",
+        onPress: () => {},
+      });
+    }
+    return actions;
+  };
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -181,12 +256,15 @@ export default function TripsScreen() {
         renderSectionHeader={({ section }) => {
           const s = section as any;
           const loads = s.data?.length || 0;
+          const drafts = s.draftCount || 0;
+          const published = loads - drafts;
           return (
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>{s.title}</Text>
                 <Text style={styles.sectionSub}>
-                  {loads} {loads === 1 ? "load" : "loads"}
+                  {published} {published === 1 ? "load" : "loads"}
+                  {drafts > 0 ? ` · ${drafts} pending` : ""}
                 </Text>
               </View>
               <Text style={styles.sectionTotal}>
@@ -200,15 +278,43 @@ export default function TripsScreen() {
           const mat = materials.find((m) => m.id === item.materialId);
           const veh = vehicles.find((v) => v.id === item.vehicleId);
           const drv = drivers.find((d) => d.id === item.driverId);
+          const isDraft = item.status === "draft";
           return (
             <Pressable
               testID={`trip-row-${item.id}`}
               onPress={() => setRowSheet({ open: true, trip: item })}
-              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [
+                styles.card,
+                isDraft && styles.cardDraft,
+                pressed && { opacity: 0.85 },
+              ]}
             >
+              {isDraft ? (
+                <View style={styles.draftPillRow}>
+                  <View
+                    style={[
+                      styles.draftPill,
+                      isSupervisor
+                        ? { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }
+                        : { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" },
+                    ]}
+                  >
+                    <Text style={[styles.draftPillText, { color: "#92400E" }]}>
+                      {isSupervisor ? "⏳ PENDING APPROVAL" : "⏳ DRAFT — needs sale details"}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.rowTop}>
                 <Text style={styles.custName}>{cust?.name || "Unknown"}</Text>
-                <Text style={styles.amount}>{formatCurrency(item.amount)}</Text>
+                <Text
+                  style={[
+                    styles.amount,
+                    isDraft && { color: colors.muted, fontStyle: "italic" },
+                  ]}
+                >
+                  {isDraft ? "—" : formatCurrency(item.amount)}
+                </Text>
               </View>
               <View style={styles.rowMid}>
                 <Text style={styles.meta}>{formatDate(item.date)}</Text>
@@ -218,8 +324,15 @@ export default function TripsScreen() {
               </View>
               <View style={styles.rowBottom}>
                 <Chip label={mat?.name || "Material"} tone="brand" />
-                <Chip label={`Qty ${item.quantity}`} tone="neutral" />
-                <Chip label={`₹${item.rate}`} tone="neutral" />
+                <Chip
+                  label={
+                    isDraft && item.purchaseQuantity != null
+                      ? `Qty ${item.purchaseQuantity}`
+                      : `Qty ${item.quantity}`
+                  }
+                  tone="neutral"
+                />
+                {!isDraft ? <Chip label={`₹${item.rate}`} tone="neutral" /> : null}
                 {veh ? <Chip label={veh.number} tone="info" /> : null}
                 {drv ? <Chip label={`👤 ${drv.name}`} tone="success" /> : null}
               </View>
@@ -246,42 +359,19 @@ export default function TripsScreen() {
         testID="trip-row-sheet"
         visible={rowSheet.open}
         onClose={() => setRowSheet({ open: false })}
-        title={rowSheet.trip ? formatCurrency(rowSheet.trip.amount) : "Trip"}
+        title={
+          rowSheet.trip
+            ? rowSheet.trip.status === "draft"
+              ? "Draft Trip"
+              : formatCurrency(rowSheet.trip.amount)
+            : "Trip"
+        }
         subtitle={
           rowSheet.trip
             ? `${customers.find((c) => c.id === rowSheet.trip!.customerId)?.name || "Customer"} · ${formatDate(rowSheet.trip.date)}`
             : undefined
         }
-        actions={[
-          {
-            key: "open",
-            label: "Open Customer Ledger",
-            icon: "▤",
-            tone: "brand",
-            testID: "trip-open-ledger",
-            onPress: () =>
-              rowSheet.trip &&
-              router.push(`/customer/${rowSheet.trip.customerId}`),
-          },
-          {
-            key: "edit",
-            label: "Edit Trip",
-            icon: "✎",
-            tone: "brand",
-            testID: "trip-edit",
-            onPress: () =>
-              rowSheet.trip && router.push(`/add-trip?editId=${rowSheet.trip.id}`),
-          },
-          {
-            key: "delete",
-            label: "Delete Trip",
-            icon: "🗑",
-            tone: "danger",
-            testID: "trip-delete",
-            onPress: () =>
-              rowSheet.trip && setConfirmDel({ open: true, trip: rowSheet.trip }),
-          },
-        ]}
+        actions={buildRowActions()}
       />
 
       <ActionSheet
@@ -352,6 +442,26 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  cardDraft: {
+    borderColor: "#FDE68A",
+    backgroundColor: "#FFFBEB",
+  },
+  draftPillRow: {
+    marginBottom: spacing.sm,
+    flexDirection: "row",
+  },
+  draftPill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  draftPillText: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.4,
   },
   sectionHeader: {
     flexDirection: "row",
