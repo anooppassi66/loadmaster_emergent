@@ -18,6 +18,7 @@ import {
   listMaterials,
   listTrips,
   listVehicles,
+  signOut,
 } from "../../src/store";
 import type { Customer, Driver, Material, Trip, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
@@ -25,6 +26,7 @@ import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
+import Ionicons from "@react-native-vector-icons/ionicons";
 
 const MONTHS = [
   "January",
@@ -44,7 +46,7 @@ const MONTHS = [
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: me } = useAuth();
+  const { user: me, refresh: refreshAuth } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const [trips, setTrips] = useState<Trip[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -215,8 +217,26 @@ export default function TripsScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Text style={styles.title}>All Trips</Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
+          <Text style={styles.title}>All Trips</Text>
+          {me ? (
+            <View style={styles.userChip}>
+              <Ionicons
+                name={
+                  me.role === "supervisor"
+                    ? "person-outline"
+                    : me.role === "admin"
+                      ? "shield-outline"
+                      : "star-outline"
+                }
+                size={11}
+                color={colors.brand}
+              />
+              <Text style={styles.userChipText}>{me.name.split(" ")[0]}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           {isSupervisor ? (
             <Pressable
               testID="trips-add-expense-btn"
@@ -235,6 +255,21 @@ export default function TripsScreen() {
             style={styles.addBtn}
           >
             <Text style={styles.addBtnText}>+ Add</Text>
+          </Pressable>
+          <Pressable
+            testID="trips-logout-btn"
+            onPress={async () => {
+              await signOut();
+              await refreshAuth();
+              router.replace("/login");
+            }}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <Ionicons name="log-out-outline" size={22} color={colors.brand} />
           </Pressable>
         </View>
       </View>
@@ -298,6 +333,18 @@ export default function TripsScreen() {
           const veh = vehicles.find((v) => v.id === item.vehicleId);
           const drv = drivers.find((d) => d.id === item.driverId);
           const isDraft = item.status === "draft";
+          // For drafts, admin needs to see purchase rate & the calculated amount
+          const displayQty =
+            isDraft && item.purchaseQuantity != null
+              ? item.purchaseQuantity
+              : item.quantity;
+          const displayRate =
+            isDraft && item.purchaseRate != null
+              ? item.purchaseRate
+              : item.rate;
+          const displayAmount = isDraft
+            ? (item.purchaseQuantity || 0) * (item.purchaseRate || 0)
+            : item.amount;
           return (
             <Pressable
               testID={`trip-row-${item.id}`}
@@ -313,13 +360,13 @@ export default function TripsScreen() {
                   <View
                     style={[
                       styles.draftPill,
-                      isSupervisor
-                        ? { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }
-                        : { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" },
+                      { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" },
                     ]}
                   >
                     <Text style={[styles.draftPillText, { color: "#92400E" }]}>
-                      {isSupervisor ? "⏳ PENDING APPROVAL" : "⏳ DRAFT — needs sale details"}
+                      {isSupervisor
+                        ? "⏳ PENDING APPROVAL"
+                        : "⏳ DRAFT — needs sale details"}
                     </Text>
                   </View>
                 </View>
@@ -329,10 +376,10 @@ export default function TripsScreen() {
                 <Text
                   style={[
                     styles.amount,
-                    isDraft && { color: colors.muted, fontStyle: "italic" },
+                    isDraft && { color: "#92400E" },
                   ]}
                 >
-                  {isDraft ? "—" : formatCurrency(item.amount)}
+                  {formatCurrency(displayAmount)}
                 </Text>
               </View>
               <View style={styles.rowMid}>
@@ -340,18 +387,24 @@ export default function TripsScreen() {
                 {item.dcNo ? (
                   <Text style={styles.metaPill}>DC {item.dcNo}</Text>
                 ) : null}
+                {isDraft ? (
+                  <Text style={[styles.metaPill, styles.metaPillMuted]}>
+                    Purchase
+                  </Text>
+                ) : null}
               </View>
+              {item.siteLandmark ? (
+                <View style={styles.siteRow}>
+                  <Text style={styles.siteIcon}>📍</Text>
+                  <Text style={styles.siteText} numberOfLines={1}>
+                    {item.siteLandmark}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.rowBottom}>
                 <Chip label={mat?.name || "Material"} tone="brand" />
-                <Chip
-                  label={
-                    isDraft && item.purchaseQuantity != null
-                      ? `Qty ${item.purchaseQuantity}`
-                      : `Qty ${item.quantity}`
-                  }
-                  tone="neutral"
-                />
-                {!isDraft ? <Chip label={`₹${item.rate}`} tone="neutral" /> : null}
+                <Chip label={`Qty ${displayQty}`} tone="neutral" />
+                <Chip label={`₹${displayRate}`} tone="neutral" />
                 {veh ? <Chip label={veh.number} tone="info" /> : null}
                 {drv ? <Chip label={`👤 ${drv.name}`} tone="success" /> : null}
               </View>
@@ -481,6 +534,48 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
+  },
+  metaPillMuted: {
+    backgroundColor: "#FEF3C7",
+    color: "#92400E",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+  },
+  siteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+    gap: 4,
+  },
+  siteIcon: { fontSize: 12 },
+  siteText: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "600",
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
+  userChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  userChipText: {
+    color: colors.brand,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   sectionHeader: {
     flexDirection: "row",
