@@ -33,10 +33,26 @@ export const api = {
 
 // Auth / bootstrap
 export const apiBootstrapStatus = () => api.get<{ hasUsers: boolean }>("/bootstrap");
-export const apiBootstrap = (name: string, phone: string, pin: string) =>
-  api.post<any>("/bootstrap", { name, phone, pin });
+export const apiBootstrap = (
+  name: string,
+  phone: string,
+  pin: string,
+  securityQuestion?: string,
+  securityAnswer?: string,
+) => api.post<any>("/bootstrap", { name, phone, pin, securityQuestion, securityAnswer });
 export const apiSignIn = (role: string, pin: string) =>
   api.post<any>("/signin", { role, pin });
+
+// Forgot PIN
+export const apiForgotStart = (role: string, phone: string) =>
+  api.post<{ question: string }>("/forgot-pin/start", { role, phone });
+export const apiForgotVerify = (role: string, phone: string, answer: string) =>
+  api.post<{ resetToken: string; expiresInSeconds: number }>(
+    "/forgot-pin/verify",
+    { role, phone, answer },
+  );
+export const apiForgotReset = (resetToken: string, newPin: string) =>
+  api.post<{ ok: boolean }>("/forgot-pin/reset", { resetToken, newPin });
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");

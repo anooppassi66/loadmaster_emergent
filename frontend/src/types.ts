@@ -78,7 +78,18 @@ export type User = {
   createdAt: string;
   disabled?: boolean;
   permissions?: UserPermissions;
+  securityQuestion?: string;
+  // securityAnswerHash is server-side only; not exposed on the client
 };
+
+export const SECURITY_QUESTIONS = [
+  "What is your mother's name?",
+  "What was the name of your first school?",
+  "What is your favourite food?",
+  "What is your birth city?",
+  "What is your pet's name?",
+  "Who is your best friend?",
+] as const;
 
 export const PAYMENT_METHODS = [
   "Cash",

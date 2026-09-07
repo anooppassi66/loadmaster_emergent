@@ -5,8 +5,11 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import re
 import uuid
+import secrets
 import logging
-from datetime import datetime, timezone
+import unicodedata
+import bcrypt
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -63,6 +66,8 @@ class User(BaseModel):
     phone: str
     pin: str
     role: str  # "super_admin" | "admin" | "supervisor"
+    securityQuestion: Optional[str] = None
+    securityAnswerHash: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     disabled: bool = False
     permissions: Optional[UserPermissions] = None
@@ -74,6 +79,8 @@ class UserCreate(BaseModel):
     phone: str
     pin: str
     role: str
+    securityQuestion: Optional[str] = None
+    securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
 
 
@@ -82,6 +89,8 @@ class UserPatch(BaseModel):
     phone: Optional[str] = None
     pin: Optional[str] = None
     role: Optional[str] = None
+    securityQuestion: Optional[str] = None
+    securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
     disabled: Optional[bool] = None
 
@@ -190,6 +199,68 @@ class BootstrapIn(BaseModel):
     name: str
     phone: str
     pin: str
+    securityQuestion: Optional[str] = None
+    securityAnswer: Optional[str] = None
+
+
+# ---------- Security helpers ----------
+
+def _normalize_answer(value: str) -> str:
+    if not value:
+        return ""
+    value = unicodedata.normalize("NFKC", value)
+    value = " ".join(value.strip().split())
+    return value.casefold()
+
+
+def hash_answer(answer: str) -> str:
+    material = _normalize_answer(answer).encode("utf-8")
+    return bcrypt.hashpw(material, bcrypt.gensalt(rounds=10)).decode("ascii")
+
+
+def verify_answer(answer: str, stored_hash: str) -> bool:
+    try:
+        material = _normalize_answer(answer).encode("utf-8")
+        return bcrypt.checkpw(material, stored_hash.encode("ascii"))
+    except Exception:
+        return False
+
+
+# Simple in-memory rate limiter (per-process, MVP)
+_reset_attempts: Dict[str, Dict[str, Any]] = {}
+_reset_tokens: Dict[str, Dict[str, Any]] = {}
+RESET_MAX_FAILS = 5
+RESET_LOCKOUT = timedelta(minutes=15)
+RESET_TOKEN_TTL = timedelta(minutes=10)
+
+
+def _rate_key(role: str, phone: str) -> str:
+    return f"{role}:{norm_phone(phone)}"
+
+
+def _is_locked(key: str) -> Optional[str]:
+    entry = _reset_attempts.get(key)
+    if not entry:
+        return None
+    until = entry.get("locked_until")
+    if until and until > datetime.now(timezone.utc):
+        remaining = int((until - datetime.now(timezone.utc)).total_seconds() / 60) + 1
+        return f"Too many failed attempts. Try again in ~{remaining} min."
+    return None
+
+
+def _record_fail(key: str) -> None:
+    now = datetime.now(timezone.utc)
+    entry = _reset_attempts.get(key) or {"fails": 0, "locked_until": None}
+    entry["fails"] += 1
+    if entry["fails"] >= RESET_MAX_FAILS:
+        entry["locked_until"] = now + RESET_LOCKOUT
+        entry["fails"] = 0
+    _reset_attempts[key] = entry
+
+
+def _clear_fails(key: str) -> None:
+    _reset_attempts.pop(key, None)
 
 
 @api.get("/")
@@ -214,9 +285,22 @@ async def bootstrap(body: BootstrapIn):
     """First-time setup: create the very first Super Admin."""
     if await db.users.count_documents({}) > 0:
         raise HTTPException(400, "Users already exist. Use /users to add more.")
-    u = User(name=body.name, phone=body.phone, pin=body.pin, role="super_admin", permissions=None)
-    await db.users.insert_one(u.model_dump())
-    return u.model_dump()
+    q = (body.securityQuestion or "").strip() or None
+    a = (body.securityAnswer or "").strip()
+    ah = hash_answer(a) if q and a else None
+    u = User(
+        name=body.name,
+        phone=body.phone,
+        pin=body.pin,
+        role="super_admin",
+        securityQuestion=q,
+        securityAnswerHash=ah,
+        permissions=None,
+    )
+    doc = u.model_dump()
+    doc["phoneNorm"] = norm_phone(body.phone)
+    await db.users.insert_one(doc)
+    return strip_mongo_id(doc)
 
 
 @api.post("/signin")
@@ -227,6 +311,98 @@ async def signin(body: SignInIn):
     if match.get("disabled"):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
     return strip_mongo_id(match)
+
+
+# ---------- Forgot PIN ----------
+
+class ForgotStartIn(BaseModel):
+    role: str
+    phone: str
+
+
+class ForgotVerifyIn(BaseModel):
+    role: str
+    phone: str
+    answer: str
+
+
+class ForgotResetIn(BaseModel):
+    resetToken: str
+    newPin: str
+
+
+@api.post("/forgot-pin/start")
+async def forgot_start(body: ForgotStartIn):
+    key = _rate_key(body.role, body.phone)
+    locked = _is_locked(key)
+    if locked:
+        raise HTTPException(429, locked)
+    p = norm_phone(body.phone)
+    user = await db.users.find_one({"role": body.role, "phoneNorm": p})
+    if not user or not user.get("securityQuestion"):
+        raise HTTPException(
+            404,
+            "No recovery question set. Ask your admin to reset your PIN.",
+        )
+    return {"question": user["securityQuestion"]}
+
+
+@api.post("/forgot-pin/verify")
+async def forgot_verify(body: ForgotVerifyIn):
+    key = _rate_key(body.role, body.phone)
+    locked = _is_locked(key)
+    if locked:
+        raise HTTPException(429, locked)
+    p = norm_phone(body.phone)
+    user = await db.users.find_one({"role": body.role, "phoneNorm": p})
+    if not user or not user.get("securityAnswerHash"):
+        _record_fail(key)
+        raise HTTPException(400, "Unable to verify recovery details")
+    ok = verify_answer(body.answer, user["securityAnswerHash"])
+    if not ok:
+        _record_fail(key)
+        raise HTTPException(400, "Incorrect answer. Please try again.")
+    _clear_fails(key)
+    token = secrets.token_urlsafe(32)
+    _reset_tokens[token] = {
+        "userId": user["id"],
+        "expiresAt": datetime.now(timezone.utc) + RESET_TOKEN_TTL,
+        "used": False,
+    }
+    return {"resetToken": token, "expiresInSeconds": int(RESET_TOKEN_TTL.total_seconds())}
+
+
+@api.post("/forgot-pin/reset")
+async def forgot_reset(body: ForgotResetIn):
+    entry = _reset_tokens.get(body.resetToken)
+    if (
+        not entry
+        or entry.get("used")
+        or entry["expiresAt"] <= datetime.now(timezone.utc)
+    ):
+        raise HTTPException(400, "Invalid or expired recovery session")
+    new_pin = (body.newPin or "").strip()
+    if not re.fullmatch(r"\d{4}", new_pin):
+        raise HTTPException(400, "PIN must be exactly 4 digits")
+    user = await db.users.find_one({"id": entry["userId"]})
+    if not user:
+        raise HTTPException(404, "User not found")
+    # Prevent duplicate PIN within role
+    dup = await db.users.find_one(
+        {"role": user["role"], "pin": new_pin, "id": {"$ne": user["id"]}},
+    )
+    if dup:
+        raise HTTPException(
+            400,
+            f"Another {user['role'].replace('_', ' ')} already uses this password. Pick a different PIN.",
+        )
+    await db.users.update_one(
+        {"id": user["id"]},
+        {"$set": {"pin": new_pin, "updatedAt": now_iso()}},
+    )
+    entry["used"] = True
+    _reset_tokens[body.resetToken] = entry
+    return {"ok": True}
 
 
 # ---------- Users ----------
@@ -248,7 +424,12 @@ async def create_user(body: UserCreate):
     dup_pin = await db.users.find_one({"role": body.role, "pin": body.pin.strip()})
     if dup_pin:
         raise HTTPException(400, f"Another {body.role.replace('_', ' ')} already uses this password.")
-    u = User(**body.model_dump())
+    payload = body.model_dump()
+    q = (payload.pop("securityQuestion", None) or "").strip() or None
+    a = (payload.pop("securityAnswer", None) or "").strip()
+    payload["securityQuestion"] = q
+    payload["securityAnswerHash"] = hash_answer(a) if q and a else None
+    u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
     await db.users.insert_one(doc)
@@ -260,7 +441,14 @@ async def update_user(uid: str, body: UserPatch):
     target = await db.users.find_one({"id": uid})
     if not target:
         raise HTTPException(404, "User not found")
-    patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    raw = body.model_dump(exclude_unset=True)
+    # Convert securityAnswer -> securityAnswerHash if present
+    if "securityAnswer" in raw:
+        a = (raw.pop("securityAnswer") or "").strip()
+        q = raw.get("securityQuestion") or target.get("securityQuestion")
+        if q and a:
+            raw["securityAnswerHash"] = hash_answer(a)
+    patch = {k: v for k, v in raw.items() if v is not None}
     if "phone" in patch:
         patch["phoneNorm"] = norm_phone(patch["phone"])
     if "pin" in patch or "role" in patch:

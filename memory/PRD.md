@@ -94,6 +94,18 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Supervisor**: only when `permissions.canMarkAttendance === true`. Otherwise the routes render a "Access restricted — ask your admin" panel.
 - Added a calendar-icon action button in the Trips header (visible to admins and to supervisors with the permission) that routes to `/attendance`. Supervisors, who only have the Trips tab, can therefore mark attendance without needing extra navigation surfaces.
 
+## Update (Sep 2026) — Forgot PIN via Security Question
+- Every account (Super Admin, Admin, Supervisor) now stores a `securityQuestion` + bcrypt-hashed `securityAnswerHash`.
+- Onboarding and the Users editor both capture a recovery question from a fixed allow-list and an answer that is hashed server-side before storage; the plain answer is never persisted on the client.
+- New 3-step **Forgot PIN** wizard at `/forgot-pin` (linked from the Login screen):
+  1. **Identify** — pick role + enter phone.
+  2. **Verify** — show the account's recovery question, user enters the answer.
+  3. **Reset** — pick a new 4-digit PIN, confirm, save.
+- Answers are normalised (Unicode NFKC + trim + collapse whitespace + casefold) so users don't get locked out by capitalisation or accidental spaces.
+- Server enforces **5 failed attempts → 15-minute lockout** per (role + phone), and reset tokens are single-use with a 10-minute TTL.
+- New endpoints: `POST /api/forgot-pin/start`, `POST /api/forgot-pin/verify`, `POST /api/forgot-pin/reset`.
+- AuthGate now attempts a `pullFromServer()` when the local store is empty, so a re-installed / fresh device correctly falls through to the Login (and Forgot PIN) flow instead of forcing onboarding.
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.

@@ -19,7 +19,7 @@ import {
   updateUser,
 } from "../src/store";
 import type { User, UserPermissions, UserRole } from "../src/types";
-import { DEFAULT_SUPERVISOR_PERMISSIONS } from "../src/types";
+import { DEFAULT_SUPERVISOR_PERMISSIONS, SECURITY_QUESTIONS } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
@@ -58,10 +58,14 @@ export default function UsersScreen() {
     ...DEFAULT_SUPERVISOR_PERMISSIONS,
   });
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
+  const [secA, setSecA] = useState("");
+  const [secPickerOpen, setSecPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
     pin?: string;
+    secA?: string;
   }>({});
   const [busy, setBusy] = useState(false);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; user?: User }>({
@@ -93,6 +97,8 @@ export default function UsersScreen() {
         setPermissions(
           editing.permissions || { ...DEFAULT_SUPERVISOR_PERMISSIONS },
         );
+        if (editing.securityQuestion) setSecQ(editing.securityQuestion);
+        setSecA("");
       }
     }
   }, [editId]);
@@ -109,6 +115,8 @@ export default function UsersScreen() {
     setPin("");
     setRole("admin");
     setPermissions({ ...DEFAULT_SUPERVISOR_PERMISSIONS });
+    setSecQ(SECURITY_QUESTIONS[0]);
+    setSecA("");
     setErrors({});
     if (editId) router.setParams({ editId: undefined as any });
   };
@@ -119,6 +127,9 @@ export default function UsersScreen() {
     if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
       errs.phone = "Enter a 10-digit phone";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
+    // Answer required only on create; on edit it's optional (only to change it)
+    if (!editId && !secA.trim())
+      errs.secA = "Recovery answer required so they can reset their PIN";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -131,6 +142,13 @@ export default function UsersScreen() {
           pin: pin.trim(),
           role,
           permissions: role === "supervisor" ? permissions : undefined,
+          // Only update security answer if user typed a new one
+          ...(secA.trim()
+            ? {
+                securityQuestion: secQ,
+                securityAnswer: secA.trim(),
+              }
+            : { securityQuestion: secQ }),
         } as any);
         toast.show("User updated");
       } else {
@@ -140,6 +158,8 @@ export default function UsersScreen() {
           pin: pin.trim(),
           role,
           permissions: role === "supervisor" ? permissions : undefined,
+          securityQuestion: secQ,
+          securityAnswer: secA.trim(),
         });
         toast.show(`${role === "admin" ? "Admin" : "Supervisor"} added`);
       }
@@ -279,6 +299,47 @@ export default function UsersScreen() {
               </View>
             ) : null}
 
+            {/* Recovery question */}
+            <View style={styles.recoveryBox}>
+              <View style={styles.recoveryHeader}>
+                <Ionicons
+                  name="shield-checkmark-outline"
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.recoveryTitle}>Recovery question</Text>
+              </View>
+              <Text style={styles.recoveryHint}>
+                Used if the user forgets their PIN. Share the question with
+                them so they remember the answer.
+              </Text>
+
+              <Text style={styles.qLabel}>Question</Text>
+              <Pressable
+                testID="user-secq"
+                onPress={() => setSecPickerOpen(true)}
+                style={styles.qPicker}
+              >
+                <Text style={styles.qPickerText} numberOfLines={2}>
+                  {secQ}
+                </Text>
+                <Ionicons name="chevron-down" size={16} color={colors.muted} />
+              </Pressable>
+
+              <Field
+                testID="user-seca"
+                label={editId ? "New answer (leave blank to keep)" : "Answer"}
+                placeholder="Something the user will remember"
+                value={secA}
+                onChangeText={(t) => {
+                  setSecA(t);
+                  setErrors((e) => ({ ...e, secA: undefined }));
+                }}
+                error={errors.secA}
+                autoCapitalize="none"
+              />
+            </View>
+
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
                 <Button
@@ -361,6 +422,21 @@ export default function UsersScreen() {
           tone: "brand",
           testID: `role-${o.value}`,
           onPress: () => setRole(o.value),
+        }))}
+      />
+
+      <ActionSheet
+        testID="user-secq-sheet"
+        visible={secPickerOpen}
+        onClose={() => setSecPickerOpen(false)}
+        title="Pick a recovery question"
+        actions={SECURITY_QUESTIONS.map((q) => ({
+          key: q,
+          label: q,
+          onPress: () => {
+            setSecQ(q);
+            setSecPickerOpen(false);
+          },
         }))}
       />
 
@@ -606,5 +682,56 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     backgroundColor: "#fff",
+  },
+  recoveryBox: {
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.brandTertiary,
+  },
+  recoveryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  recoveryTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    letterSpacing: 0.2,
+  },
+  recoveryHint: {
+    marginTop: 4,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  qLabel: {
+    marginTop: spacing.sm,
+    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  qPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  qPickerText: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

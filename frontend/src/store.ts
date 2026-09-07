@@ -657,6 +657,8 @@ export async function addUser(input: {
   pin: string;
   role: UserRole;
   permissions?: UserPermissions;
+  securityQuestion?: string;
+  securityAnswer?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -668,6 +670,8 @@ export async function addUser(input: {
       `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
     );
   }
+  const q = (input.securityQuestion || "").trim() || undefined;
+  const a = (input.securityAnswer || "").trim();
   const u: User = {
     id: uid(),
     name: input.name.trim(),
@@ -681,10 +685,13 @@ export async function addUser(input: {
       (input.role === "supervisor"
         ? { ...DEFAULT_SUPERVISOR_PERMISSIONS }
         : undefined),
+    securityQuestion: q,
   };
   list.push(u);
   await writeList(K.users, list);
-  pushEntity("users", u);
+  // Push to backend with the plaintext answer (server hashes it).
+  // Locally we only keep the question.
+  pushEntity("users", { ...u, securityAnswer: q && a ? a : undefined });
   return u;
 }
 

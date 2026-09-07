@@ -247,6 +247,15 @@ export default function LoginScreen() {
               </Text>
             </Pressable>
 
+            <Pressable
+              testID="login-forgot"
+              onPress={() => router.push("/forgot-pin")}
+              hitSlop={8}
+              style={{ alignSelf: "center", marginTop: 12 }}
+            >
+              <Text style={styles.forgotText}>Forgot password?</Text>
+            </Pressable>
+
             <View style={styles.taglineWrap}>
               <View style={styles.taglineLine} />
               <Text style={styles.tagline}>
@@ -538,6 +547,12 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     fontSize: 12,
     fontWeight: "700",
+  },
+  forgotText: {
+    color: colors.brandPrimary,
+    fontSize: 13,
+    fontWeight: "800",
+    textDecorationLine: "underline",
   },
   features: {
     marginTop: spacing.md,

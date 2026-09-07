@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { colors } from "../src/theme";
 import { hasAnyUser, seedIfEmpty } from "../src/store";
+import { pullFromServer } from "../src/sync";
 import { ToastProvider } from "../src/Toast";
 import { AuthProvider, useAuth } from "../src/auth";
 
@@ -32,11 +33,23 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const first = segments[0] as string | undefined;
-    const isAuthScreen = first === "onboarding" || first === "login";
+    const isAuthScreen =
+      first === "onboarding" || first === "login" || first === "forgot-pin";
 
     (async () => {
       if (!user) {
-        const anyUser = await hasAnyUser();
+        let anyUser = await hasAnyUser();
+        // If local store is empty, try syncing from server before deciding
+        // whether to onboard or take the user to login. Handles the
+        // fresh-device / re-installed-app case.
+        if (!anyUser) {
+          try {
+            await pullFromServer();
+          } catch {
+            // offline / server down — fall back to onboarding
+          }
+          anyUser = await hasAnyUser();
+        }
         if (!anyUser) {
           if (first !== "onboarding") router.replace("/onboarding");
         } else if (!isAuthScreen) {
@@ -112,6 +125,9 @@ export default function RootLayout() {
                 <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-performance" options={{ presentation: "card" }} />
+                <Stack.Screen name="attendance" options={{ presentation: "card" }} />
+                <Stack.Screen name="attendance/[id]" options={{ presentation: "card" }} />
+                <Stack.Screen name="forgot-pin" options={{ presentation: "card" }} />
               </Stack>
             </AuthGate>
           </AuthProvider>
