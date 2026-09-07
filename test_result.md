@@ -3,50 +3,26 @@
 #====================================================================================================
 
 user_problem_statement: |
-  Follow-up to the previous QA pass. The user asked us to:
-    1. REMOVE the "One-Super-Admin rule". Multiple Super Admins are now allowed.
-    2. Allow multiple users registration (i.e. onboarding on a second device / creating
-       a second super_admin via Manage Users should succeed).
-  Phone uniqueness across users remains in place. Per-role PIN uniqueness remains in place.
+  User asked:
+    1) Supervisors need a Delete option for draft trips.
+    2) When a Supervisor deletes a draft, the deletion should propagate to Admin and Super Admin
+       devices too (so the draft disappears everywhere, not just on the supervisor's device).
 
-backend:
-  - task: "Multiple Super Admins allowed (rule removed)"
-    implemented: true
-    working: "NA"
-    file: "backend/server.py"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: true
-    status_history:
-      - working: "NA"
-        agent: "main"
-        comment: |
-          POST /api/users and PATCH /api/users no longer reject a second super_admin.
-          Verify: creating two super_admins with DIFFERENT phones + different PINs succeeds;
-          creating a super_admin with a phone that already exists still returns 400 "A user
-          with this phone already exists"; creating a super_admin with a PIN already used
-          by another super_admin still returns 400 "Another super admin already uses this password."
-
-  - task: "Cleanup endpoint no longer trims super_admins"
-    implemented: true
-    working: "NA"
-    file: "backend/server.py"
-    stuck_count: 0
-    priority: "medium"
-    needs_retesting: true
-    status_history:
-      - working: "NA"
-        agent: "main"
-        comment: |
-          POST /api/users/cleanup-duplicates now only de-duplicates by phoneNorm and does
-          NOT enforce a single super_admin. Verify: seeding 3 super_admins with distinct
-          phones and calling cleanup should return {removed:[], kept:3} (nothing removed).
+  What changed (implementation):
+    - Trips.tsx: Supervisor can now delete ANY draft trip (previously restricted to their own draft).
+      Non-drafts still remain admin/super_admin-only.
+    - Backend `make_crud`: DELETE now soft-deletes (sets deleted:true + updatedAt bumped) instead
+      of hard-deleting. LIST endpoint filters out `deleted:true`. SYNC endpoint still returns
+      soft-deleted rows so other devices can prune their local caches.
+    - Frontend sync.ts mergeIntoCache: incoming rows with `deleted:true` are used to drop the
+      matching id from the local cache, so a supervisor's delete visibly disappears on other
+      logged-in devices within the next 15-second poll.
 
 frontend:
-  - task: "Onboarding allows registration on a second device"
+  - task: "Supervisor can delete any draft trip"
     implemented: true
     working: "NA"
-    file: "frontend/app/onboarding.tsx"
+    file: "frontend/app/(tabs)/trips.tsx"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
@@ -54,34 +30,14 @@ frontend:
       - working: "NA"
         agent: "main"
         comment: |
-          Copy updated to "Create Super Admin" / "Register your account here. Once done, you
-          can add Admins and Supervisors from Manage Users on the Home screen." (no more
-          "one-time" wording). Onboarding submits successfully when server already has a
-          super_admin. If the phone is already used, the onboarding shows a toast and gently
-          redirects to /login after ~1.6s. Verify by seeding a super_admin with phone A on
-          the backend, then onboarding a new super_admin with phone B — should succeed and
-          land on Home.
+          Sign in as a supervisor whose permissions include `canAddDriver`. Long-press a draft trip
+          card (or tap the row) — the action sheet should show "Delete Draft" for ANY draft (not just
+          own). Non-draft (published) trips should still NOT show delete for supervisors.
 
-  - task: "Manage Users can now create a Super Admin"
+  - task: "Supervisor cannot delete published trips"
     implemented: true
     working: "NA"
-    file: "frontend/app/users.tsx"
-    stuck_count: 0
-    priority: "high"
-    needs_retesting: true
-    status_history:
-      - working: "NA"
-        agent: "main"
-        comment: |
-          Added "Super Admin" back to ROLE_OPTIONS (before Admin and Supervisor). The role
-          picker in Add User now shows three roles. Verify by signing in as an existing super
-          admin, opening Manage Users → Add User form → picking Super Admin → submitting
-          — the new super_admin should be created and appear in the list.
-
-  - task: "AuthGate always sends fresh installs to onboarding"
-    implemented: true
-    working: "NA"
-    file: "frontend/app/_layout.tsx"
+    file: "frontend/app/(tabs)/trips.tsx"
     stuck_count: 0
     priority: "medium"
     needs_retesting: true
@@ -89,38 +45,56 @@ frontend:
       - working: "NA"
         agent: "main"
         comment: |
-          On an empty local cache, users are always sent to /onboarding (previous version
-          would pull from server and forward to /login if the server had any users). The
-          onboarding screen retains its "Already have an account? Sign in" link that switches
-          to /login on tap. Verify by clearing the local cache (fresh browser session or
-          incognito) and confirming the app opens on /onboarding.
+          On a published trip, the sheet must not include a Delete option for supervisors. Admins
+          and super_admins still see it.
 
-  - task: "Sync no longer reconciles super_admins across devices"
+  - task: "Deletion propagates across devices"
     implemented: true
     working: "NA"
-    file: "frontend/src/sync.ts"
+    file: "frontend/src/sync.ts, backend/server.py"
     stuck_count: 0
-    priority: "low"
+    priority: "high"
     needs_retesting: true
     status_history:
       - working: "NA"
         agent: "main"
         comment: |
-          mergeIntoCache no longer trims duplicate super_admins during pull-sync. Phone
-          collision reconciliation remains (server wins).
+          Verified via curl: DELETE /api/trips/{id} soft-deletes, GET /api/trips filters deleted:true out,
+          GET /api/sync?since=... returns the row with deleted:true so other devices can drop it.
+          Please verify the delta-sync path by:
+            1) Creating a trip as super admin
+            2) Deleting it via DELETE /api/trips/{id}
+            3) Confirming it does NOT come back in GET /api/trips
+            4) Confirming it IS present in GET /api/sync?since=<before-delete-timestamp> with deleted:true
+
+backend:
+  - task: "Soft-delete + sync propagation"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: |
+          Also verify: create + delete + create-same-name-again (with new id) does not conflict with
+          any prior soft-deleted row (they're independent by id). Regression: users cleanup-duplicates,
+          forgot-pin endpoints, attendance CRUD, trip backfill-denorm, business-settings GET/PATCH
+          should all continue to work.
 
 metadata:
   created_by: "main_agent"
-  version: "2.0"
-  test_sequence: 2
+  version: "3.0"
+  test_sequence: 3
   run_ui: true
 
 test_plan:
   current_focus:
-    - "Multiple Super Admins allowed (rule removed)"
-    - "Onboarding allows registration on a second device"
-    - "Manage Users can now create a Super Admin"
-    - "Cleanup endpoint no longer trims super_admins"
+    - "Supervisor can delete any draft trip"
+    - "Deletion propagates across devices"
+    - "Soft-delete + sync propagation"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
@@ -128,14 +102,15 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: |
-      Please verify the "Users De-duplication + One-Super-Admin Rule" has been REMOVED.
       Focus tests:
-        1) POST /api/users allows creating a second super_admin with a distinct phone/PIN.
-        2) POST /api/users still rejects duplicate phone across ALL roles.
-        3) POST /api/users still rejects duplicate PIN within the same role.
-        4) POST /api/users/cleanup-duplicates keeps all super_admins now — only dedupes phone.
-        5) UI: fresh install (empty local cache) opens on /onboarding.
-        6) UI: Manage Users role picker now shows Super Admin, Admin, Supervisor. Creating a Super Admin succeeds.
-        7) Regression: Forgot PIN, attendance, driver monthly salary, and trip denormalization still work.
-      Use existing test credentials from /app/memory/test_credentials.md (Sandeep, super_admin,
-      phone 9666888937, PIN 1111). If MongoDB is empty, hit POST /api/bootstrap first.
+        1) Backend: DELETE /api/trips/{id} soft-deletes; GET /api/trips excludes deleted rows;
+           GET /api/sync?since=... includes deleted rows with deleted:true.
+        2) Frontend UI: Supervisor with canAddDriver=true, sign in, tap a draft trip → action
+           sheet shows "Delete Draft". Confirm dialog → trip removed from list.
+        3) Regression: previous QA passes still green (Site Location required, Forgot PIN wizard,
+           Business Settings, Attendance CRUD, Trip denormalization, Multiple super_admins,
+           duplicate phone rejection).
+      Existing test credentials: Sandeep super_admin phone 9666888937 PIN 1111.
+      To create a supervisor: sign in as Sandeep → Manage Users → Add User with role Supervisor,
+      unique phone, PIN 1234, all permission toggles ON. Then log out & log in as the supervisor
+      to test the delete flow.

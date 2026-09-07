@@ -575,7 +575,12 @@ def make_crud(name: str, collection: str, ModelCls):
 
     @api.get(f"/{name}", name=f"list_{name}")
     async def _list():
-        rows = await db[collection].find({}).sort("createdAt", 1).to_list(5000)
+        rows = (
+            await db[collection]
+            .find({"deleted": {"$ne": True}})
+            .sort("createdAt", 1)
+            .to_list(5000)
+        )
         return [strip_mongo_id(r) for r in rows]
 
     @api.post(f"/{name}", name=f"create_{name}")
@@ -600,7 +605,12 @@ def make_crud(name: str, collection: str, ModelCls):
 
     @api.delete(f"/{name}/{{oid}}", name=f"delete_{name}")
     async def _delete(oid: str):
-        await db[collection].delete_one({"id": oid})
+        # Soft-delete so the deletion propagates to other devices through
+        # the /sync delta (which returns rows updated after `since`).
+        await db[collection].update_one(
+            {"id": oid},
+            {"$set": {"deleted": True, "updatedAt": now_iso()}},
+        )
         return {"ok": True}
 
     return _list, _create, _update, _delete

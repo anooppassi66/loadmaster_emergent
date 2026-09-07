@@ -211,8 +211,10 @@ export default function TripsScreen() {
 
     // Delete rules:
     // - Admin/Super: any trip
-    // - Supervisor: only their own draft
-    if (!isSupervisor || isOwnDraft) {
+    // - Supervisor: any draft (own OR another supervisor's) so they can
+    //   clean up before an Admin approves it. Deletion propagates to Admin
+    //   & Super Admin devices through the sync layer.
+    if (!isSupervisor || isDraft) {
       actions.push({
         key: "delete",
         label: isDraft ? "Delete Draft" : "Delete Trip",
@@ -525,12 +527,19 @@ export default function TripsScreen() {
         testID="trip-confirm-delete"
         visible={confirmDel.open}
         onClose={() => setConfirmDel({ open: false })}
-        title="Delete this trip?"
+        title={
+          confirmDel.trip?.status === "draft"
+            ? "Delete this draft?"
+            : "Delete this trip?"
+        }
         subtitle="This cannot be undone."
         actions={[
           {
             key: "confirm",
-            label: "Delete Trip",
+            label:
+              confirmDel.trip?.status === "draft"
+                ? "Delete Draft"
+                : "Delete Trip",
             icon: "🗑",
             tone: "danger",
             testID: "trip-confirm-delete-btn",

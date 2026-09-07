@@ -43,7 +43,8 @@ async function readCache(entity: string): Promise<any[]> {
 
 /** Merges incoming rows into local cache by id. Called by pull-sync.
  *  When `isFullSync` is true, the `users` cache is REPLACED with the server
- *  list (drops orphaned local rows). */
+ *  list (drops orphaned local rows). Rows carrying `deleted: true` are
+ *  removed from the local cache so soft-deletes propagate across devices. */
 async function mergeIntoCache(
   entity: string,
   incoming: any[],
@@ -54,18 +55,25 @@ async function mergeIntoCache(
     // local cache silently (that would nuke a still-signing-in user).
     return 0;
   }
+  // Split incoming into upserts and deletions.
+  const deletedIds = new Set(
+    incoming.filter((r) => r?.deleted === true).map((r) => r.id),
+  );
+  const alive = incoming.filter((r) => r?.deleted !== true);
   // Hard replace for users on full sync — this cleans up stale local dupes.
   if (entity === "users" && isFullSync) {
-    await writeCache(entity, incoming);
-    return incoming.length;
+    await writeCache(entity, alive);
+    return alive.length;
   }
   const current = await readCache(entity);
   const byId = new Map<string, any>(current.map((r: any) => [r.id, r]));
   let added = 0;
-  for (const r of incoming) {
+  for (const r of alive) {
     if (!byId.has(r.id)) added++;
     byId.set(r.id, r);
   }
+  // Drop soft-deleted rows.
+  for (const id of deletedIds) byId.delete(id);
   let merged = Array.from(byId.values());
   // Reconciliation for users: drop any local user whose phoneNorm collides
   // with another user whose id was returned by the server (server wins).
