@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import React, { useState } from "react";
 import {
   Image,
@@ -21,6 +22,29 @@ async function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+/**
+ * Compress + resize an image on device so the resulting base64 is small
+ * enough to persist to AsyncStorage AND POST to the backend without
+ * hitting size limits. Returns a data:image/jpeg;base64 URI.
+ */
+async function toCompressedDataUri(uri: string): Promise<string | null> {
+  try {
+    const result = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: 1024 } }],
+      {
+        compress: 0.6,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      },
+    );
+    if (result.base64) return `data:image/jpeg;base64,${result.base64}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function BillPhotoField({
   label,
   value,
@@ -34,9 +58,15 @@ export function BillPhotoField({
 }) {
   const [preview, setPreview] = useState(false);
   const [permBlocked, setPermBlocked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  // Reset failure flag when value changes.
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [value]);
 
   const pickFromWeb = async () => {
-    // eslint-disable-next-line no-undef
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
@@ -59,15 +89,20 @@ export function BillPhotoField({
       if (!perm.canAskAgain) setPermBlocked(true);
       return;
     }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.5,
-      base64: true,
-    });
-    if (res.canceled) return;
-    const asset = res.assets?.[0];
-    if (!asset) return;
-    onChange(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+    setBusy(true);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+      });
+      if (res.canceled) return;
+      const asset = res.assets?.[0];
+      if (!asset?.uri) return;
+      const compressed = await toCompressedDataUri(asset.uri);
+      onChange(compressed || asset.uri);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const pickFromCamera = async () => {
@@ -80,14 +115,17 @@ export function BillPhotoField({
       if (!perm.canAskAgain) setPermBlocked(true);
       return;
     }
-    const res = await ImagePicker.launchCameraAsync({
-      quality: 0.5,
-      base64: true,
-    });
-    if (res.canceled) return;
-    const asset = res.assets?.[0];
-    if (!asset) return;
-    onChange(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+    setBusy(true);
+    try {
+      const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+      if (res.canceled) return;
+      const asset = res.assets?.[0];
+      if (!asset?.uri) return;
+      const compressed = await toCompressedDataUri(asset.uri);
+      onChange(compressed || asset.uri);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -100,18 +138,41 @@ export function BillPhotoField({
             onPress={() => setPreview(true)}
             style={s.thumbWrap}
           >
-            <Image source={{ uri: value }} style={s.thumb} />
+            {imgFailed ? (
+              <View style={s.thumbFallback}>
+                <Text style={s.thumbFallbackIcon}>🧾</Text>
+              </View>
+            ) : (
+              <Image
+                source={{ uri: value }}
+                style={s.thumb}
+                onError={() => setImgFailed(true)}
+              />
+            )}
           </Pressable>
           <View style={{ flex: 1, marginLeft: spacing.md }}>
-            <Text style={s.attachedText}>Bill photo attached</Text>
-            <Text style={s.hint}>Tap thumbnail to preview</Text>
+            <Text style={s.attachedText}>
+              {imgFailed ? "Bill photo unreadable" : "Bill photo attached"}
+            </Text>
+            <Text style={s.hint}>
+              {imgFailed
+                ? "The old photo can't be shown. Replace it to fix."
+                : "Tap thumbnail to preview"}
+            </Text>
             <View style={s.actionRow}>
               <Pressable
                 testID={`${testID}-replace`}
                 onPress={pickFromLibrary}
-                style={[s.miniBtn, { backgroundColor: colors.brandTertiary }]}
+                disabled={busy}
+                style={[
+                  s.miniBtn,
+                  { backgroundColor: colors.brandTertiary },
+                  busy && { opacity: 0.6 },
+                ]}
               >
-                <Text style={[s.miniBtnText, { color: colors.brand }]}>Replace</Text>
+                <Text style={[s.miniBtnText, { color: colors.brand }]}>
+                  {busy ? "Working…" : "Replace"}
+                </Text>
               </Pressable>
               <Pressable
                 testID={`${testID}-remove`}
@@ -128,21 +189,37 @@ export function BillPhotoField({
           <Pressable
             testID={`${testID}-camera`}
             onPress={pickFromCamera}
-            style={({ pressed }) => [s.btn, pressed && { opacity: 0.85 }]}
+            disabled={busy}
+            style={({ pressed }) => [
+              s.btn,
+              pressed && { opacity: 0.85 },
+              busy && { opacity: 0.6 },
+            ]}
           >
             <Text style={s.btnIcon}>📷</Text>
             <Text style={s.btnText}>
-              {Platform.OS === "web" ? "Choose Photo" : "Take Photo"}
+              {busy
+                ? "Compressing…"
+                : Platform.OS === "web"
+                  ? "Choose Photo"
+                  : "Take Photo"}
             </Text>
           </Pressable>
           {Platform.OS !== "web" ? (
             <Pressable
               testID={`${testID}-gallery`}
               onPress={pickFromLibrary}
-              style={({ pressed }) => [s.btn, pressed && { opacity: 0.85 }]}
+              disabled={busy}
+              style={({ pressed }) => [
+                s.btn,
+                pressed && { opacity: 0.85 },
+                busy && { opacity: 0.6 },
+              ]}
             >
               <Text style={s.btnIcon}>🖼</Text>
-              <Text style={s.btnText}>From Gallery</Text>
+              <Text style={s.btnText}>
+                {busy ? "Compressing…" : "From Gallery"}
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -226,6 +303,14 @@ const s = StyleSheet.create({
     backgroundColor: colors.surfaceTertiary,
   },
   thumb: { width: "100%", height: "100%" },
+  thumbFallback: {
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  thumbFallbackIcon: { fontSize: 26 },
   attachedText: { fontWeight: "800", color: colors.onSurface, fontSize: 14 },
   hint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   actionRow: { flexDirection: "row", gap: spacing.xs + 2, marginTop: spacing.sm },

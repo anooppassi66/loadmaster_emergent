@@ -117,6 +117,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Fix**: Rewrote the supervisor route guard in `_layout.tsx` to a permission-aware allow-list. A supervisor may now access `add-driver` (iff `canAddDriver === true`), `attendance` (iff `canMarkAttendance !== false`), `add-customer`, `add-vehicle`, `add-expense`, and `add-trip` per their existing permission toggles. Everything else still bounces to `/(tabs)/trips`.
 - Verified end-to-end for Ranji (supervisor with all permissions ON): open `/add-driver` → add Test Driver at ₹15k/mo → open `/attendance` → tap Test Driver → Mark Today → stats + calendar update correctly.
 
+## Update (Sep 2026) — Bill Photo Fix on Native (APK)
+- **Bug**: On the APK/native build, opening an already-saved trip would show "Bill photo attached" with a **blank/gray thumbnail**. Cause: the previous flow stored full-resolution base64 images (often 3–6 MB) directly to AsyncStorage and posted them to `/api/trips`. Android's AsyncStorage silently truncates large values, and the persisted string ended up unusable on next load. Selected `file://` URIs also become invalid after the OS clears the picker cache.
+- **Fix**: Every picked image now goes through **`expo-image-manipulator`** — resized to **max 1024px** wide and compressed at **60% JPEG**, producing base64 blobs of ~100-300 KB (small enough to persist and to POST). Selection is followed by a **"Compressing…"** busy state so the user knows something is happening.
+- **Broken-image fallback**: If the stored blob can't render, the thumbnail shows a 🧾 receipt icon with copy "Bill photo unreadable — Replace it to fix" instead of a silent blank square, giving the user a clear next action.
+- **Android 13 permissions**: added `READ_MEDIA_IMAGES` to `app.json` so the picker works on modern Android builds.
+- Added `expo-image-manipulator` as a dependency via `yarn expo install`.
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.
