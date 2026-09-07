@@ -33,6 +33,18 @@ export type Trip = {
   billPhoto?: string; // data URL or file URI
   siteLandmark?: string;
   materialId: string;
+  /**
+   * Denormalized material name at the time of writing. Falls back to this
+   * when the referenced material is missing (e.g. was deleted or not yet
+   * synced from another device).
+   */
+  materialName?: string;
+  /** Denormalized customer name (same reasoning). */
+  customerName?: string;
+  /** Denormalized vehicle number (same reasoning). */
+  vehicleNumber?: string;
+  /** Denormalized driver name (same reasoning). */
+  driverName?: string;
   // Sale side
   quantity: number;
   rate: number;

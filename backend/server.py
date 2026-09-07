@@ -139,6 +139,10 @@ class Trip(BaseModel):
     billPhoto: Optional[str] = None
     siteLandmark: Optional[str] = ""
     materialId: str
+    materialName: Optional[str] = None
+    customerName: Optional[str] = None
+    vehicleNumber: Optional[str] = None
+    driverName: Optional[str] = None
     quantity: float = 0
     rate: float = 0
     amount: float = 0
@@ -301,6 +305,34 @@ async def bootstrap(body: BootstrapIn):
     doc["phoneNorm"] = norm_phone(body.phone)
     await db.users.insert_one(doc)
     return strip_mongo_id(doc)
+
+
+@api.post("/trips/backfill-denorm")
+async def backfill_trip_denorm():
+    """Fill in materialName / customerName / vehicleNumber / driverName on
+    trips that reference existing records but were saved before we started
+    denormalizing display names. Returns the number of trips updated."""
+    trips = await db.trips.find({}).to_list(length=100000)
+    customers = {c["id"]: c.get("name") for c in await db.customers.find({}).to_list(length=100000)}
+    materials = {m["id"]: m.get("name") for m in await db.materials.find({}).to_list(length=100000)}
+    vehicles = {v["id"]: v.get("number") for v in await db.vehicles.find({}).to_list(length=100000)}
+    drivers = {d["id"]: d.get("name") for d in await db.drivers.find({}).to_list(length=100000)}
+    updated = 0
+    for t in trips:
+        patch: Dict[str, Any] = {}
+        if not t.get("customerName") and customers.get(t.get("customerId")):
+            patch["customerName"] = customers[t["customerId"]]
+        if not t.get("materialName") and materials.get(t.get("materialId")):
+            patch["materialName"] = materials[t["materialId"]]
+        if not t.get("vehicleNumber") and t.get("vehicleId") and vehicles.get(t["vehicleId"]):
+            patch["vehicleNumber"] = vehicles[t["vehicleId"]]
+        if not t.get("driverName") and t.get("driverId") and drivers.get(t["driverId"]):
+            patch["driverName"] = drivers[t["driverId"]]
+        if patch:
+            patch["updatedAt"] = now_iso()
+            await db.trips.update_one({"id": t["id"]}, {"$set": patch})
+            updated += 1
+    return {"updated": updated, "total": len(trips)}
 
 
 @api.post("/users/cleanup-duplicates")

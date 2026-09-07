@@ -124,6 +124,14 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Android 13 permissions**: added `READ_MEDIA_IMAGES` to `app.json` so the picker works on modern Android builds.
 - Added `expo-image-manipulator` as a dependency via `yarn expo install`.
 
+## Update (Sep 2026) — Trip Card Material / Names Denormalization
+- **Bug**: A trip could render "Material" (empty fallback chip) when its `materialId` referenced a material that no longer existed on the current device (deleted material, or a supervisor-side material that never synced to the server). Same risk existed for `customerId`, `vehicleId`, and `driverId`.
+- **Fix**:
+  - Added `materialName`, `customerName`, `vehicleNumber`, `driverName` to the `Trip` schema (frontend + backend) as denormalized display fields.
+  - `addTrip` and `updateTrip` in the store now populate these names at write time by looking up the referenced records, so trips remain readable even after a referenced record is later deleted or fails to sync.
+  - The Trips list and the Customer Ledger table both fall back to the denormalized name when the live lookup fails, and show a **"⚠ Fix material"** chip if neither is available so the user can immediately tap-to-edit.
+  - New one-shot backend endpoint **`POST /api/trips/backfill-denorm`** walks every trip and populates whichever names can still be resolved. Ran this once to backfill customer names on the two broken trips (materialIds were truly stale so they still need manual re-selection).
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.

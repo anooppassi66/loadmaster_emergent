@@ -111,10 +111,12 @@ export default function CustomerLedgerScreen() {
     return `${formatDate(first)} → ${formatDate(last)}`;
   }, [rows]);
 
-  const materialName = (mid: string) =>
-    materials.find((m) => m.id === mid)?.name || "—";
-  const vehicleNum = (vid?: string | null) =>
-    vid ? vehicles.find((v) => v.id === vid)?.number || "" : "";
+  const materialName = (mid: string, denorm?: string) =>
+    materials.find((m) => m.id === mid)?.name || denorm || "—";
+  const vehicleNum = (vid?: string | null, denorm?: string) =>
+    vid
+      ? vehicles.find((v) => v.id === vid)?.number || denorm || ""
+      : denorm || "";
 
   const onSharePdf = async () => {
     if (!customer) return;
@@ -399,7 +401,7 @@ export default function CustomerLedgerScreen() {
                     {row.kind === "trip" ? (
                       <>
                         <TD w={64} text={row.dcNo || "—"} mono />
-                        <TD w={130} text={materialName(row.materialId)} />
+                        <TD w={130} text={materialName(row.materialId, row.materialName)} />
                         <TD w={120} text={row.siteLandmark || "—"} />
                         <TD w={62} align="right" mono text={String(row.quantity)} />
                         <TD w={80} align="right" mono text={formatCurrency(row.rate)} />

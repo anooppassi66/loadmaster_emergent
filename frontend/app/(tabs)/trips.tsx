@@ -419,7 +419,9 @@ export default function TripsScreen() {
                 </View>
               ) : null}
               <View style={styles.rowTop}>
-                <Text style={styles.custName}>{cust?.name || "Unknown"}</Text>
+                <Text style={styles.custName}>
+                  {cust?.name || item.customerName || "Unknown"}
+                </Text>
                 <Text
                   style={[
                     styles.amount,
@@ -449,11 +451,26 @@ export default function TripsScreen() {
                 </View>
               ) : null}
               <View style={styles.rowBottom}>
-                <Chip label={mat?.name || "Material"} tone="brand" />
+                <Chip
+                  label={
+                    mat?.name ||
+                    item.materialName ||
+                    "⚠ Fix material"
+                  }
+                  tone="brand"
+                />
                 <Chip label={`Qty ${displayQty}`} tone="neutral" />
                 <Chip label={`₹${displayRate}`} tone="neutral" />
-                {veh ? <Chip label={veh.number} tone="info" /> : null}
-                {drv ? <Chip label={`👤 ${drv.name}`} tone="success" /> : null}
+                {veh ? (
+                  <Chip label={veh.number} tone="info" />
+                ) : item.vehicleNumber ? (
+                  <Chip label={item.vehicleNumber} tone="info" />
+                ) : null}
+                {drv ? (
+                  <Chip label={`👤 ${drv.name}`} tone="success" />
+                ) : item.driverName ? (
+                  <Chip label={`👤 ${item.driverName}`} tone="success" />
+                ) : null}
               </View>
               {item.billPhoto ? (
                 <Pressable

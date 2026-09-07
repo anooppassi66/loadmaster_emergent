@@ -267,8 +267,40 @@ export async function listTripsForCustomer(customerId: string): Promise<Trip[]> 
 }
 export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Trip> {
   const list = await listTrips();
+  // Denormalize display names so trips remain readable even if the
+  // referenced material / vehicle / customer is later deleted or hasn't
+  // synced from another device yet.
+  const [customers, materials, vehicles, drivers] = await Promise.all([
+    listCustomers(),
+    listMaterials(),
+    listVehicles(),
+    listDrivers(),
+  ]);
+  const denorm = {
+    customerName:
+      input.customerName ||
+      customers.find((c) => c.id === input.customerId)?.name ||
+      undefined,
+    materialName:
+      input.materialName ||
+      materials.find((m) => m.id === input.materialId)?.name ||
+      undefined,
+    vehicleNumber:
+      input.vehicleNumber ||
+      (input.vehicleId
+        ? vehicles.find((v) => v.id === input.vehicleId)?.number
+        : undefined) ||
+      undefined,
+    driverName:
+      input.driverName ||
+      (input.driverId
+        ? drivers.find((d) => d.id === input.driverId)?.name
+        : undefined) ||
+      undefined,
+  };
   const t: Trip = {
     ...input,
+    ...denorm,
     id: uid(),
     createdAt: new Date().toISOString(),
     status: input.status || "published",
@@ -287,9 +319,41 @@ export async function updateTrip(
   patch: Partial<Omit<Trip, "id" | "createdAt">>,
 ): Promise<void> {
   const list = await listTrips();
-  const next = list.map((t) => (t.id === id ? { ...t, ...patch } : t));
+  // Also refresh denormalized names if the underlying id changed.
+  let extra: Partial<Trip> = {};
+  const hasIdChange =
+    "materialId" in patch ||
+    "customerId" in patch ||
+    "vehicleId" in patch ||
+    "driverId" in patch;
+  if (hasIdChange) {
+    const cur = list.find((t) => t.id === id);
+    if (cur) {
+      const merged = { ...cur, ...patch } as Trip;
+      const [customers, materials, vehicles, drivers] = await Promise.all([
+        listCustomers(),
+        listMaterials(),
+        listVehicles(),
+        listDrivers(),
+      ]);
+      extra = {
+        customerName:
+          customers.find((c) => c.id === merged.customerId)?.name || undefined,
+        materialName:
+          materials.find((m) => m.id === merged.materialId)?.name || undefined,
+        vehicleNumber: merged.vehicleId
+          ? vehicles.find((v) => v.id === merged.vehicleId)?.number
+          : undefined,
+        driverName: merged.driverId
+          ? drivers.find((d) => d.id === merged.driverId)?.name
+          : undefined,
+      };
+    }
+  }
+  const finalPatch = { ...patch, ...extra };
+  const next = list.map((t) => (t.id === id ? { ...t, ...finalPatch } : t));
   await writeList(K.trips, next);
-  pushUpdate("trips", id, patch);
+  pushUpdate("trips", id, finalPatch);
 }
 export async function deleteTrip(id: string): Promise<void> {
   const list = await listTrips();
