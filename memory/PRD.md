@@ -154,3 +154,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Tap any day to cycle status: none → Present → Half → Absent → cleared.
   - Legend row explaining the colour scheme.
 
+
+
+## Update (Sep 2026) — Login refactored to Phone + PIN only
+- Role picker removed from `/login`. The screen now shows only **Phone Number** and **4-digit PIN**.
+- Backend `/api/signin` accepts `{ phone, pin }`. It looks up by `phoneNorm` and validates the PIN in a single query, returning the same generic HTTP 401 **"Phone number and PIN do not match"** whether the phone is wrong, the PIN is wrong, or both — never reveals which one is incorrect.
+- Disabled account → HTTP 403 "This account is disabled. Contact your admin."
+- Frontend `signIn(phone, pin)` in `store.ts` mirrors the same behaviour locally, and login screen paints both fields red + shows an inline error on failure.
+- `Forgot PIN?` link is preserved (it still uses role + phone for the recovery wizard, unchanged).
+- Verified end-to-end via screenshot: wrong creds → red state + error, correct creds → home dashboard.

@@ -828,9 +828,18 @@ export async function signIn(
   phone: string,
   pin: string,
 ): Promise<User> {
+  const normalizedPhone = normalizePhone(phone);
+  const trimmedPin = pin.trim();
   const u = await getUserByPhone(phone);
-  if (!u) throw new Error("No account found for this phone number");
-  if (u.pin !== pin.trim()) throw new Error("Incorrect PIN");
+  // Deny if phone unknown OR pin doesn't match — do NOT reveal which one is wrong.
+  if (!u || u.pin !== trimmedPin) {
+    throw new Error("Phone number and PIN do not match");
+  }
+  if (u.disabled) {
+    throw new Error("This account is disabled. Contact your admin.");
+  }
+  // Suppress unused var warning
+  void normalizedPhone;
   await AsyncStorage.setItem(K.session, u.id);
   return u;
 }

@@ -195,8 +195,9 @@ class Attendance(BaseModel):
 # ---------- Auth ----------
 
 class SignInIn(BaseModel):
-    role: str
+    phone: str
     pin: str
+    role: Optional[str] = None  # kept for backwards compat, ignored
 
 
 class BootstrapIn(BaseModel):
@@ -397,9 +398,12 @@ async def cleanup_user_duplicates():
 
 @api.post("/signin")
 async def signin(body: SignInIn):
-    match = await db.users.find_one({"role": body.role, "pin": body.pin.strip()})
+    p = norm_phone(body.phone)
+    if not p or not re.fullmatch(r"\d{4}", (body.pin or "").strip()):
+        raise HTTPException(401, "Phone and 4-digit PIN are required")
+    match = await db.users.find_one({"phoneNorm": p, "pin": body.pin.strip()})
     if not match:
-        raise HTTPException(401, "Incorrect password for the selected role")
+        raise HTTPException(401, "Phone number and PIN do not match")
     if match.get("disabled"):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
     return strip_mongo_id(match)

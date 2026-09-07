@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -16,26 +16,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { listUsers, signInByRole } from "../src/store";
+import { hasAnyUser, signIn } from "../src/store";
 import { pullFromServer } from "../src/sync";
 import { apiGetBusinessSettings } from "../src/api";
-import type { UserRole } from "../src/types";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
-import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
-
-const ROLES: { value: UserRole; label: string; hint: string }[] = [
-  { value: "super_admin", label: "Super Admin", hint: "Full access & user management" },
-  { value: "admin", label: "Admin", hint: "Manage trips, customers, payments" },
-  { value: "supervisor", label: "Supervisor", hint: "Add trips (as drafts) for approval" },
-];
-
-function roleIconFor(r: UserRole): any {
-  if (r === "super_admin") return "star-outline";
-  if (r === "admin") return "shield-outline";
-  return "person-outline";
-}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -43,12 +29,10 @@ export default function LoginScreen() {
   const toast = useToast();
   const { refresh } = useAuth();
 
-  const [availableRoles, setAvailableRoles] = useState<Set<UserRole>>(new Set());
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
-  const [password, setPassword] = useState("");
-  const [showPwd, setShowPwd] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [errors, setErrors] = useState<{ role?: string; pwd?: string }>({});
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
+  const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [anyUser, setAnyUser] = useState(true);
   const [brand, setBrand] = useState<{
@@ -64,13 +48,10 @@ export default function LoginScreen() {
     } catch {
       // offline — fall back to local cache
     }
-    const list = await listUsers();
-    setAvailableRoles(new Set(list.map((u) => u.role)));
-    setAnyUser(list.length > 0);
-    const last = (await AsyncStorage.getItem(
-      "gsm:last_login_role",
-    )) as UserRole | null;
-    if (last && list.some((u) => u.role === last)) setSelectedRole(last);
+    const has = await hasAnyUser();
+    setAnyUser(has);
+    const lastPhone = await AsyncStorage.getItem("gsm:last_login_phone");
+    if (lastPhone) setPhone(lastPhone);
     try {
       const s = await apiGetBusinessSettings();
       setBrand({
@@ -87,22 +68,18 @@ export default function LoginScreen() {
     load();
   }, [load]);
 
-  const selectedRoleMeta = useMemo(
-    () => ROLES.find((r) => r.value === selectedRole) || null,
-    [selectedRole],
-  );
-
   const onLogin = async () => {
     const errs: typeof errors = {};
-    if (!selectedRole) errs.role = "Please select your role";
-    if (!/^\d{4}$/.test(password)) errs.pwd = "Enter your 4-digit password";
+    const p = phone.replace(/\D/g, "");
+    if (p.length < 10) errs.phone = "Enter a valid phone number";
+    if (!/^\d{4}$/.test(pin)) errs.pin = "Enter your 4-digit PIN";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
     setBusy(true);
     try {
-      const u = await signInByRole(selectedRole!, password);
-      await AsyncStorage.setItem("gsm:last_login_role", u.role);
+      const u = await signIn(p, pin);
+      await AsyncStorage.setItem("gsm:last_login_phone", p);
       // Full data pull after login so local cache mirrors the cloud
       try {
         await pullFromServer();
@@ -114,7 +91,10 @@ export default function LoginScreen() {
       if (u.role === "supervisor") router.replace("/(tabs)/trips");
       else router.replace("/(tabs)");
     } catch (e: any) {
-      toast.show(e?.message || "Incorrect password", "error");
+      const msg = e?.message || "Phone number and PIN do not match";
+      // Show generic error under form + red borders on both fields
+      setErrors({ form: msg });
+      toast.show(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -185,81 +165,84 @@ export default function LoginScreen() {
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
             <Text style={styles.subtitle}>
-              Login to your {brand.name} account
+              Sign in with your phone number and 4-digit PIN
             </Text>
 
-            {/* Role selector — thick outlined pill */}
-            <Pressable
-              testID="login-role-btn"
-              onPress={() => setPickerOpen(true)}
-              style={[
-                styles.roleRow,
-                errors.role ? { borderColor: colors.error } : null,
-              ]}
-              hitSlop={4}
-            >
-              <View style={styles.iconLeft}>
-                <Ionicons
-                  name={roleIconFor(selectedRole || "supervisor")}
-                  size={20}
-                  color="#0F172A"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                {selectedRoleMeta ? (
-                  <Text style={styles.selectedTitle} numberOfLines={1}>
-                    {selectedRoleMeta.label}
-                  </Text>
-                ) : (
-                  <Text style={styles.placeholder}>Select Role</Text>
-                )}
-              </View>
-              <Ionicons name="chevron-down" size={18} color="#0F172A" />
-            </Pressable>
-            {errors.role ? (
-              <Text style={styles.errText}>{errors.role}</Text>
-            ) : null}
-
-            {/* Password */}
+            {/* Phone */}
             <View
               style={[
-                styles.pwdRow,
-                { marginTop: spacing.md },
-                errors.pwd ? { borderColor: colors.error } : null,
+                styles.inputRow,
+                { marginTop: 4 },
+                errors.phone || errors.form ? { borderColor: colors.error } : null,
+              ]}
+            >
+              <View style={styles.iconLeft}>
+                <Ionicons name="call-outline" size={20} color="#0F172A" />
+              </View>
+              <TextInput
+                testID="login-phone"
+                value={phone}
+                onChangeText={(t) => {
+                  setPhone(t.replace(/[^\d]/g, "").slice(0, 15));
+                  if (errors.phone || errors.form)
+                    setErrors((e) => ({ ...e, phone: undefined, form: undefined }));
+                }}
+                placeholder="Phone number"
+                placeholderTextColor="#94A3B8"
+                keyboardType="phone-pad"
+                maxLength={15}
+                style={styles.textInput}
+                autoComplete="tel"
+              />
+            </View>
+            {errors.phone ? (
+              <Text style={styles.errText}>{errors.phone}</Text>
+            ) : null}
+
+            {/* PIN */}
+            <View
+              style={[
+                styles.inputRow,
+                { marginTop: spacing.md, backgroundColor: "#F1F5F9", borderColor: "#E2E8F0" },
+                errors.pin || errors.form ? { borderColor: colors.error } : null,
               ]}
             >
               <View style={styles.iconLeft}>
                 <Ionicons name="lock-closed-outline" size={20} color="#0F172A" />
               </View>
               <TextInput
-                testID="login-password"
-                value={password}
+                testID="login-pin"
+                value={pin}
                 onChangeText={(t) => {
-                  setPassword(t.replace(/[^\d]/g, "").slice(0, 4));
-                  if (errors.pwd) setErrors((e) => ({ ...e, pwd: undefined }));
+                  setPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                  if (errors.pin || errors.form)
+                    setErrors((e) => ({ ...e, pin: undefined, form: undefined }));
                 }}
-                placeholder="Password"
+                placeholder="4-digit PIN"
                 placeholderTextColor="#94A3B8"
                 keyboardType="number-pad"
-                secureTextEntry={!showPwd}
+                secureTextEntry={!showPin}
                 maxLength={4}
-                style={styles.pwdInput}
+                style={styles.textInput}
               />
               <Pressable
-                onPress={() => setShowPwd((v) => !v)}
+                onPress={() => setShowPin((v) => !v)}
                 hitSlop={8}
                 style={styles.eyeBtn}
-                testID="login-toggle-pwd"
+                testID="login-toggle-pin"
               >
                 <Ionicons
-                  name={showPwd ? "eye-outline" : "eye-off-outline"}
+                  name={showPin ? "eye-outline" : "eye-off-outline"}
                   size={18}
                   color="#64748B"
                 />
               </Pressable>
             </View>
-            {errors.pwd ? (
-              <Text style={styles.errText}>{errors.pwd}</Text>
+            {errors.pin ? (
+              <Text style={styles.errText}>{errors.pin}</Text>
+            ) : null}
+            {errors.form ? (
+              <Text style={[styles.errText, { marginTop: 6 }]}>{errors.form}</Text>
             ) : null}
 
             <Pressable
@@ -283,7 +266,7 @@ export default function LoginScreen() {
               hitSlop={8}
               style={{ alignSelf: "center", marginTop: 12 }}
             >
-              <Text style={styles.forgotText}>Forgot password?</Text>
+              <Text style={styles.forgotText}>Forgot PIN?</Text>
             </Pressable>
 
             <Pressable
@@ -345,32 +328,6 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <ActionSheet
-        testID="login-role-picker"
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Select Role"
-        subtitle="Pick your role, then enter your password"
-        actions={ROLES.filter((r) => availableRoles.has(r.value) || !anyUser).map(
-          (r) => ({
-            key: r.value,
-            label: r.label,
-            icon:
-              r.value === "super_admin"
-                ? "★"
-                : r.value === "admin"
-                  ? "◆"
-                  : "●",
-            tone: "brand",
-            testID: `login-role-${r.value}`,
-            onPress: () => {
-              setSelectedRole(r.value);
-              setErrors((e) => ({ ...e, role: undefined }));
-            },
-          }),
-        )}
-      />
     </View>
   );
 }
@@ -501,7 +458,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: spacing.md,
   },
-  roleRow: {
+  inputRow: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: 50,
@@ -511,16 +468,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#0F172A",
   },
-  pwdRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 50,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: "#F1F5F9",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
   iconLeft: {
     width: 30,
     height: 30,
@@ -528,24 +475,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 4,
   },
-  placeholder: {
-    color: "#0F172A",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  selectedTitle: {
-    color: "#0F172A",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  selectedSub: {
-    color: "#64748B",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-    marginTop: 2,
-  },
-  pwdInput: {
+  textInput: {
     flex: 1,
     fontSize: 14,
     color: "#0F172A",

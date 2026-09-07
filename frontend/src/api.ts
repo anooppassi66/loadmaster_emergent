@@ -40,8 +40,8 @@ export const apiBootstrap = (
   securityQuestion?: string,
   securityAnswer?: string,
 ) => api.post<any>("/bootstrap", { name, phone, pin, securityQuestion, securityAnswer });
-export const apiSignIn = (role: string, pin: string) =>
-  api.post<any>("/signin", { role, pin });
+export const apiSignIn = (phone: string, pin: string) =>
+  api.post<any>("/signin", { phone, pin });
 
 // Forgot PIN
 export const apiForgotStart = (role: string, phone: string) =>
