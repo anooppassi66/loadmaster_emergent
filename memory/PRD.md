@@ -253,3 +253,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Backend: added `invoiceCounter` field to `business_settings` and a new endpoint `POST /api/business-settings/next-invoice` using atomic `find_one_and_update($inc)`.
 - Frontend: `buildQuoteHTML` now accepts `documentType: "quote" | "invoice"` to render "Tax Invoice" title + "Invoice Date :" label instead of quote labels. The Quote screen reuses the same form + line items to build either doc type.
 - Verified live: Same form values → **INV-000001** with "Tax Invoice" heading, Total ₹1,26,000, "POWERED BY GSM SUPPLIERS" footer preserved.
+
+
+## Update (Sep 2026) — Editable GST Details in Business Settings
+- Added **"GST DETAILS (used on Quotes & Invoices)"** section on the Business Settings screen with 4 new fields:
+  - **Address** (multiline)
+  - **GSTIN** — auto-uppercased, capped to 15 chars, mono font
+  - **Phone (shown on quotes)** — phone-pad, digits only, max 15
+  - **Email** — email keyboard, lowercased
+- Values flow into `business_settings` document and are picked up automatically by the Quote and Tax Invoice PDF generators (business header block).
+- Verified live: typed `36cbwpa2030b1z6` → saved as `36CBWPA2030B1Z6`; address / phone / email persist to backend.

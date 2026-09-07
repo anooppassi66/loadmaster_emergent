@@ -74,6 +74,10 @@ export default function BusinessSettingsScreen() {
   const [businessName, setBusinessName] = useState("");
   const [tagline, setTagline] = useState("");
   const [logo, setLogo] = useState<string | undefined>();
+  const [address, setAddress] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -83,6 +87,10 @@ export default function BusinessSettingsScreen() {
       setBusinessName(s.businessName || "");
       setTagline(s.tagline || "");
       setLogo(s.logo || undefined);
+      setAddress(s.address || "");
+      setGstin(s.gstin || "");
+      setPhone(s.phone || "");
+      setEmail(s.email || "");
     } catch (e: any) {
       toast.show(e?.message || "Failed to load settings", "error");
     }
@@ -99,6 +107,10 @@ export default function BusinessSettingsScreen() {
         businessName: businessName.trim() || "GSM Suppliers",
         tagline: tagline.trim() || "Good Service & Materials",
         logo,
+        address: address.trim(),
+        gstin: gstin.trim().toUpperCase(),
+        phone: phone.trim(),
+        email: email.trim(),
       });
       toast.success("Business settings saved");
       router.back();
@@ -238,6 +250,49 @@ export default function BusinessSettingsScreen() {
             onChangeText={setTagline}
           />
 
+          <Text style={styles.sectionHead}>
+            GST DETAILS (used on Quotes & Invoices)
+          </Text>
+          <Field
+            testID="business-address"
+            label="Address"
+            placeholder="Full postal address"
+            value={address}
+            onChangeText={setAddress}
+            multiline
+          />
+          <Field
+            testID="business-gstin"
+            label="GSTIN"
+            placeholder="e.g. 36CBWPA2030B1Z6"
+            value={gstin}
+            onChangeText={(t) =>
+              setGstin(t.replace(/\s+/g, "").toUpperCase().slice(0, 15))
+            }
+            autoCapitalize="characters"
+            maxLength={15}
+            mono
+          />
+          <Field
+            testID="business-phone"
+            label="Phone (shown on quotes)"
+            placeholder="10-digit mobile number"
+            value={phone}
+            onChangeText={(t) => setPhone(t.replace(/[^\d]/g, "").slice(0, 15))}
+            keyboardType="phone-pad"
+            maxLength={15}
+            mono
+          />
+          <Field
+            testID="business-email"
+            label="Email"
+            placeholder="business@example.com"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+
           <Button
             testID="business-save"
             label={saving ? "Saving…" : "Save Changes"}
@@ -308,5 +363,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textAlign: "center",
     paddingHorizontal: spacing.sm,
+  },
+  sectionHead: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
 });
