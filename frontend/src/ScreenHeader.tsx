@@ -9,20 +9,30 @@ export function ScreenHeader({
   subtitle,
   right,
   testID,
+  fallbackHref = "/(tabs)",
 }: {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
   testID?: string;
+  /** Where to go if there's no back stack (e.g. deep link / refresh). */
+  fallbackHref?: string;
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const onBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace(fallbackHref as any);
+    }
+  };
   return (
     <View style={[styles.wrap, { paddingTop: insets.top }]} testID={testID}>
       <View style={styles.row}>
         <Pressable
           testID="header-back-btn"
-          onPress={() => router.back()}
+          onPress={onBack}
           style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}
         >
           <Text style={styles.backText}>‹</Text>

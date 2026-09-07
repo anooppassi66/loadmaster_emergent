@@ -202,3 +202,9 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - WhatsApp text summary condenses the same numbers for a quick share.
 - Both flows reuse the existing `sharePdf` (native `Print.printToFileAsync` + `Sharing`, browser new-tab on web) and `shareToWhatsApp` helpers.
 - Verified live: Kittu ₹25,000/mo → slip shows 4 present × ₹833 = ₹3,333 earned; business report shows all Sept trips, salary expenses & net loss.
+
+
+## Update (Sep 2026) — Back button crash fix
+- Fixed the "The action 'GO_BACK' was not handled by any navigator" error that appeared on screens opened via a deep link / refresh (most reported on `/driver-performance`, but happened on any screen with no back stack).
+- `ScreenHeader` back button now checks `router.canGoBack()` and falls back to the Home tab (`/(tabs)`) when there is no history. This fixes back navigation for every screen that uses `ScreenHeader` (Trips, Customers, P&L, Driver Details, Add Trip, Add Driver, Business Settings, etc).
+- Header also accepts an optional `fallbackHref` prop if a screen wants to override the default fallback destination.
