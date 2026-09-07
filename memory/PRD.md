@@ -112,6 +112,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Duplicate-safe reconciliation** — `pullFromServer` on a full sync (fresh device / after logout) HARD-REPLACES the local `users` cache with the server list, dropping any orphan / stale local duplicates. Delta syncs still merge, but a second reconciliation pass drops rows whose phone collides with a server-supplied user.
 - **One-shot cleanup endpoint** `POST /api/users/cleanup-duplicates` collapses existing duplicates (keeps the oldest per phone, keeps only the oldest super_admin). Exposed on the Manage Users screen behind a "Refresh" chip that first runs the cleanup and then does a full resync, showing a toast like "Cleaned 4 duplicates" when applicable.
 
+## Update (Sep 2026) — Supervisor Route Allow-list Fix
+- **Bug**: When a supervisor with `canAddDriver` / `canMarkAttendance` permission tapped "Add new driver" (from the driver picker on Add Trip) or the Attendance calendar icon in the Trips header, the AuthGate was silently redirecting them back to Trips because `/add-driver` and `/attendance` were not in the supervisor allow-list.
+- **Fix**: Rewrote the supervisor route guard in `_layout.tsx` to a permission-aware allow-list. A supervisor may now access `add-driver` (iff `canAddDriver === true`), `attendance` (iff `canMarkAttendance !== false`), `add-customer`, `add-vehicle`, `add-expense`, and `add-trip` per their existing permission toggles. Everything else still bounces to `/(tabs)/trips`.
+- Verified end-to-end for Ranji (supervisor with all permissions ON): open `/add-driver` → add Test Driver at ₹15k/mo → open `/attendance` → tap Test Driver → Mark Today → stats + calendar update correctly.
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.

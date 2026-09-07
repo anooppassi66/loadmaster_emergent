@@ -59,7 +59,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
       // Signed in
       if (user.role === "supervisor") {
-        // Supervisors only ever see the Trips tab
+        // Supervisors only ever see the Trips tab, plus a few permission-gated
+        // side routes.
         const second = segments[1] as string | undefined;
         if (isAuthScreen) {
           router.replace("/(tabs)/trips");
@@ -71,15 +72,18 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           }
           return;
         }
-        const allowedTop = new Set([
-          "add-trip",
-          "add-customer",
-          "add-vehicle",
-          "add-expense",
-        ]);
-        if (first && !allowedTop.has(first)) {
-          router.replace("/(tabs)/trips");
-        }
+        const perms = user.permissions;
+        // Base allow-list (always available inside the add-trip flow).
+        const allowedTop: Record<string, boolean> = {
+          "add-trip": true,
+          "add-customer": perms?.canAddCustomer !== false,
+          "add-vehicle": perms?.canAddVehicle !== false,
+          "add-driver": perms?.canAddDriver === true,
+          "add-expense": perms?.canAddExpense !== false,
+          attendance: perms?.canMarkAttendance !== false,
+        };
+        if (first && allowedTop[first] === true) return;
+        router.replace("/(tabs)/trips");
         return;
       }
       // Admin / Super Admin
