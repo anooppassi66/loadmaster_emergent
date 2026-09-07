@@ -1,0 +1,427 @@
+import { useMemo, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { colors, monoFont, radius, spacing } from "./theme";
+import { setAttendance } from "./store";
+import type { Attendance, AttendanceStatus } from "./types";
+
+type Props = {
+  driverId: string;
+  attendance: Attendance[];
+  onChange?: () => void | Promise<void>;
+};
+
+export function AttendanceCard({ driverId, attendance, onChange }: Props) {
+  const now = new Date();
+  const [attMonth, setAttMonth] = useState(
+    () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+  );
+
+  // Build last 6 months
+  const monthOptions = useMemo(() => {
+    const arr: { key: string; label: string }[] = [];
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-IN", {
+        month: "short",
+        year: "numeric",
+      });
+      arr.push({ key, label });
+    }
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const attByDate = useMemo(() => {
+    const map = new Map<string, AttendanceStatus>();
+    for (const a of attendance) map.set(a.date, a.status);
+    return map;
+  }, [attendance]);
+
+  const calendar = useMemo(() => {
+    const [yStr, mStr] = attMonth.split("-");
+    const y = Number(yStr);
+    const mm = Number(mStr) - 1;
+    const first = new Date(y, mm, 1);
+    const daysInMonth = new Date(y, mm + 1, 0).getDate();
+    const startPad = first.getDay();
+    const cells: (null | {
+      date: string;
+      day: number;
+      status?: AttendanceStatus;
+      isToday: boolean;
+      isFuture: boolean;
+    })[] = [];
+    for (let i = 0; i < startPad; i++) cells.push(null);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${y}-${String(mm + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells.push({
+        date: iso,
+        day: d,
+        status: attByDate.get(iso),
+        isToday: iso === todayIso,
+        isFuture: iso > todayIso,
+      });
+    }
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  }, [attMonth, attByDate]);
+
+  const attStats = useMemo(() => {
+    let present = 0;
+    let absent = 0;
+    let half = 0;
+    for (const a of attendance) {
+      if (!a.date.startsWith(attMonth)) continue;
+      if (a.status === "present") present++;
+      else if (a.status === "absent") absent++;
+      else if (a.status === "half") half++;
+    }
+    const payableDays = present + half * 0.5;
+    return { present, absent, half, payableDays };
+  }, [attendance, attMonth]);
+
+  const cycle = async (date: string) => {
+    const cur = attByDate.get(date);
+    let next: AttendanceStatus | null;
+    if (!cur) next = "present";
+    else if (cur === "present") next = "half";
+    else if (cur === "half") next = "absent";
+    else next = null;
+    await setAttendance(driverId, date, next);
+    if (onChange) await onChange();
+  };
+
+  const markToday = async () => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    await setAttendance(driverId, todayIso, "present");
+    if (onChange) await onChange();
+  };
+
+  return (
+    <View style={styles.attCard}>
+      <View style={styles.salaryHeader}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.salaryTitle}>Attendance</Text>
+          <Text style={styles.salarySubtitle}>
+            Tap a date to cycle Present → Half → Absent
+          </Text>
+        </View>
+        <Pressable
+          testID="driver-mark-today-btn"
+          onPress={markToday}
+          style={styles.markTodayBtn}
+          hitSlop={6}
+        >
+          <Ionicons name="checkmark" size={14} color={colors.onBrand} />
+          <Text style={styles.markTodayText}>Mark Today</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.monthChipsRow}
+      >
+        {monthOptions.map((m) => {
+          const active = m.key === attMonth;
+          return (
+            <Pressable
+              key={m.key}
+              testID={`driver-att-month-${m.key}`}
+              onPress={() => setAttMonth(m.key)}
+              style={[
+                styles.monthChip,
+                active && {
+                  backgroundColor: colors.brand,
+                  borderColor: colors.brand,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.monthChipText,
+                  active && { color: colors.onBrand },
+                ]}
+              >
+                {m.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.attStatsRow}>
+        <Stat
+          label="PRESENT"
+          value={String(attStats.present)}
+          color={colors.success}
+          testID="driver-att-present"
+        />
+        <View style={styles.vDiv} />
+        <Stat
+          label="HALF"
+          value={String(attStats.half)}
+          color={colors.warning || "#f59e0b"}
+          testID="driver-att-half"
+        />
+        <View style={styles.vDiv} />
+        <Stat
+          label="ABSENT"
+          value={String(attStats.absent)}
+          color={colors.error}
+          testID="driver-att-absent"
+        />
+        <View style={styles.vDiv} />
+        <Stat
+          label="DAYS"
+          value={attStats.payableDays.toString()}
+          color={colors.brandPrimary}
+          testID="driver-att-days"
+        />
+      </View>
+
+      <View style={styles.calWeekdays}>
+        {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
+          <Text key={i} style={styles.calWeekday}>
+            {w}
+          </Text>
+        ))}
+      </View>
+
+      <View style={styles.calGrid}>
+        {calendar.map((cell, idx) => {
+          if (!cell) {
+            return <View key={`e-${idx}`} style={styles.calCell} />;
+          }
+          const bg =
+            cell.status === "present"
+              ? colors.success
+              : cell.status === "half"
+                ? colors.warning || "#f59e0b"
+                : cell.status === "absent"
+                  ? colors.error
+                  : "transparent";
+          const fg = cell.status
+            ? colors.onBrand
+            : cell.isFuture
+              ? colors.muted
+              : colors.onSurface;
+          return (
+            <Pressable
+              key={cell.date}
+              testID={`driver-att-day-${cell.date}`}
+              onPress={() => !cell.isFuture && cycle(cell.date)}
+              disabled={cell.isFuture}
+              style={styles.calCell}
+            >
+              <View
+                style={[
+                  styles.calDay,
+                  { backgroundColor: bg },
+                  cell.isToday &&
+                    !cell.status && {
+                      borderWidth: 1.5,
+                      borderColor: colors.brandPrimary,
+                    },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.calDayText,
+                    { color: fg },
+                    cell.isFuture && { opacity: 0.4 },
+                  ]}
+                >
+                  {cell.day}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={styles.attLegend}>
+        <Legend color={colors.success} label="Present" />
+        <Legend color={colors.warning || "#f59e0b"} label="Half day" />
+        <Legend color={colors.error} label="Absent" />
+      </View>
+    </View>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  color,
+  testID,
+}: {
+  label: string;
+  value: string;
+  color: string;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.attStatCell}>
+      <Text style={styles.attStatLabel}>{label}</Text>
+      <Text testID={testID} style={[styles.attStatValue, { color }]}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <Text style={styles.legendText}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  attCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    borderRadius: radius.lg,
+    borderColor: colors.border,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  salaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: spacing.md,
+  },
+  salaryTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  salarySubtitle: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "600",
+  },
+  markTodayBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brand,
+  },
+  markTodayText: {
+    color: colors.onBrand,
+    fontWeight: "800",
+    fontSize: 12,
+  },
+  monthChipsRow: {
+    gap: 6,
+    paddingBottom: spacing.md,
+  },
+  monthChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  monthChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  attStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.md,
+  },
+  attStatCell: {
+    flex: 1,
+    alignItems: "center",
+  },
+  vDiv: {
+    width: 1,
+    height: 32,
+    backgroundColor: colors.divider,
+  },
+  attStatLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.5,
+  },
+  attStatValue: {
+    fontFamily: monoFont,
+    fontSize: 18,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  calWeekdays: {
+    flexDirection: "row",
+    marginBottom: 4,
+  },
+  calWeekday: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  calGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  calCell: {
+    width: `${100 / 7}%`,
+    aspectRatio: 1,
+    padding: 2,
+  },
+  calDay: {
+    flex: 1,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  calDayText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  attLegend: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 16,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendText: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+  },
+});

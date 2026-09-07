@@ -277,6 +277,25 @@ export default function TripsScreen() {
               <Ionicons name="cash-outline" size={20} color={colors.success} />
             </Pressable>
           ) : null}
+          {(!isSupervisor ||
+            me?.permissions?.canMarkAttendance !== false) &&
+          me ? (
+            <Pressable
+              testID="trips-attendance-btn"
+              onPress={() => router.push("/attendance")}
+              style={({ pressed }) => [
+                styles.iconAction,
+                pressed && { opacity: 0.75 },
+              ]}
+              hitSlop={6}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={20}
+                color={colors.brandPrimary}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             testID="trips-add-btn"
             onPress={() => router.push("/add-trip")}

@@ -268,6 +268,14 @@ export default function UsersScreen() {
                     setPermissions((p) => ({ ...p, canAddExpense: v }))
                   }
                 />
+                <PermToggle
+                  testID="perm-canMarkAttendance"
+                  label="Mark driver attendance"
+                  value={permissions.canMarkAttendance}
+                  onChange={(v) =>
+                    setPermissions((p) => ({ ...p, canMarkAttendance: v }))
+                  }
+                />
               </View>
             ) : null}
 

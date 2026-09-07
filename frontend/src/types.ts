@@ -58,6 +58,7 @@ export type UserPermissions = {
   canAddVehicle: boolean;
   canAddDriver: boolean;
   canAddExpense: boolean;
+  canMarkAttendance: boolean;
 };
 
 export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
@@ -65,6 +66,7 @@ export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
   canAddVehicle: true,
   canAddDriver: false,
   canAddExpense: true,
+  canMarkAttendance: true,
 };
 
 export type User = {

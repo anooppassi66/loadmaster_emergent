@@ -83,6 +83,18 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - "Last 6 months" list with per-month status dot (green=paid, amber=partial, gray=due) and paid amount.
 - Salary payments reuse the existing `Expense` collection filtered by `category="Driver Salary"` and `driverId=<this driver>` — no new collection required, and P&L already accounts for them.
 
+## Update (Sep 2026) — Driver Attendance + Supervisor Permission
+- Added new `canMarkAttendance` permission (default ON for supervisors) and rendered a toggle in `Users → Add / Edit User → Supervisor Permissions`.
+- Extracted the attendance UI into a reusable `<AttendanceCard driverId attendance onChange />` component (`src/AttendanceCard.tsx`), used from Driver Details and the new Attendance route.
+- New routes:
+  - `/attendance` — driver picker for supervisors and admins. Search + per-driver monthly P/H/A stats + `Today` / `Due today` chips.
+  - `/attendance/[id]` — dedicated screen for one driver showing summary card + full attendance calendar.
+- Access model:
+  - **Super Admin / Admin**: always allowed.
+  - **Supervisor**: only when `permissions.canMarkAttendance === true`. Otherwise the routes render a "Access restricted — ask your admin" panel.
+- Added a calendar-icon action button in the Trips header (visible to admins and to supervisors with the permission) that routes to `/attendance`. Supervisors, who only have the Trips tab, can therefore mark attendance without needing extra navigation surfaces.
+
+
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.
 - Store helpers: `listAttendance`, `listDriverAttendance`, `setAttendance(driverId, date, status | null)` (idempotent upsert; passing `null` clears the day).

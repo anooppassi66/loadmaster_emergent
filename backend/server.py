@@ -54,6 +54,7 @@ class UserPermissions(BaseModel):
     canAddVehicle: bool = True
     canAddDriver: bool = False
     canAddExpense: bool = True
+    canMarkAttendance: bool = True
 
 
 class User(BaseModel):
