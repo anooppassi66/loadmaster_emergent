@@ -122,20 +122,57 @@ export async function deleteVehicle(id: string): Promise<void> {
 export async function listDrivers(): Promise<Driver[]> {
   return readList<Driver>(K.drivers);
 }
+export async function getDriver(id: string): Promise<Driver | null> {
+  const list = await listDrivers();
+  return list.find((d) => d.id === id) || null;
+}
 export async function addDriver(input: {
   name: string;
   phone?: string;
+  monthlySalary?: number;
 }): Promise<Driver> {
   const list = await listDrivers();
   const d: Driver = {
     id: uid(),
     name: input.name.trim(),
     phone: input.phone?.trim() || undefined,
+    monthlySalary:
+      typeof input.monthlySalary === "number" && !isNaN(input.monthlySalary)
+        ? input.monthlySalary
+        : undefined,
   };
   list.push(d);
   await writeList(K.drivers, list);
   pushEntity("drivers", d);
   return d;
+}
+export async function updateDriver(
+  id: string,
+  patch: { name?: string; phone?: string; monthlySalary?: number },
+): Promise<Driver | null> {
+  const list = await listDrivers();
+  const idx = list.findIndex((d) => d.id === id);
+  if (idx === -1) return null;
+  const cur = list[idx];
+  const next: Driver = {
+    ...cur,
+    name: patch.name !== undefined ? patch.name.trim() : cur.name,
+    phone:
+      patch.phone !== undefined
+        ? patch.phone.trim() || undefined
+        : cur.phone,
+    monthlySalary:
+      patch.monthlySalary !== undefined
+        ? typeof patch.monthlySalary === "number" &&
+          !isNaN(patch.monthlySalary)
+          ? patch.monthlySalary
+          : undefined
+        : cur.monthlySalary,
+  };
+  list[idx] = next;
+  await writeList(K.drivers, list);
+  pushUpdate("drivers", id, next);
+  return next;
 }
 export async function deleteDriver(id: string): Promise<void> {
   const list = await listDrivers();

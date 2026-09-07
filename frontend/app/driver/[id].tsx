@@ -87,6 +87,59 @@ export default function DriverDetailsScreen() {
     return { revenue, expenses: exp, profit: revenue - exp, tripCount: trips.length };
   }, [trips, expenses]);
 
+  // Salary tracking (uses expenses with category "Driver Salary" for this driver)
+  const salaryExpenses = useMemo(
+    () =>
+      expenses.filter(
+        (e) => (e.category || "").toLowerCase() === "driver salary",
+      ),
+    [expenses],
+  );
+
+  const now = new Date();
+  const [salaryMonth, setSalaryMonth] = useState(
+    () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+  );
+
+  const salaryMonthly = driver?.monthlySalary || 0;
+
+  const paidThisMonth = useMemo(() => {
+    return salaryExpenses
+      .filter((e) => (e.date || "").startsWith(salaryMonth))
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  }, [salaryExpenses, salaryMonth]);
+
+  const salaryBalance = Math.max(salaryMonthly - paidThisMonth, 0);
+  const salaryPercent =
+    salaryMonthly > 0
+      ? Math.min(100, Math.round((paidThisMonth / salaryMonthly) * 100))
+      : 0;
+
+  // Build last 6 months breakdown
+  const monthOptions = useMemo(() => {
+    const arr: { key: string; label: string }[] = [];
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-IN", {
+        month: "short",
+        year: "numeric",
+      });
+      arr.push({ key, label });
+    }
+    return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const salaryHistory = useMemo(() => {
+    return monthOptions.map((m) => {
+      const paid = salaryExpenses
+        .filter((e) => (e.date || "").startsWith(m.key))
+        .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      return { ...m, paid };
+    });
+  }, [monthOptions, salaryExpenses]);
+
   const custName = (cid?: string) =>
     customers.find((c) => c.id === cid)?.name || "Customer";
   const matName = (mid?: string) =>
@@ -197,6 +250,197 @@ export default function DriverDetailsScreen() {
             >
               {formatCurrency(Math.abs(stats.profit))}
             </Text>
+          </View>
+        </View>
+
+        {/* Monthly Salary Card */}
+        <View style={styles.salaryCard}>
+          <View style={styles.salaryHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.salaryTitle}>Monthly Salary</Text>
+              <Text style={styles.salarySubtitle}>
+                {salaryMonthly > 0
+                  ? `₹${salaryMonthly.toLocaleString("en-IN")} per month`
+                  : "No monthly salary set"}
+              </Text>
+            </View>
+            {salaryMonthly === 0 ? (
+              <Pressable
+                testID="driver-set-salary-btn"
+                onPress={() => id && router.push(`/add-driver?editId=${id}`)}
+                style={styles.setSalaryBtn}
+              >
+                <Ionicons name="add" size={14} color={colors.brandPrimary} />
+                <Text style={styles.setSalaryText}>Set</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                testID="driver-edit-salary-btn"
+                onPress={() => id && router.push(`/add-driver?editId=${id}`)}
+                style={styles.editSalaryBtn}
+                hitSlop={8}
+              >
+                <Ionicons
+                  name="pencil"
+                  size={14}
+                  color={colors.brandPrimary}
+                />
+              </Pressable>
+            )}
+          </View>
+
+          {/* Month chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.monthChipsRow}
+          >
+            {monthOptions.map((m) => {
+              const active = m.key === salaryMonth;
+              return (
+                <Pressable
+                  key={m.key}
+                  testID={`driver-salary-month-${m.key}`}
+                  onPress={() => setSalaryMonth(m.key)}
+                  style={[
+                    styles.monthChip,
+                    active && {
+                      backgroundColor: colors.brand,
+                      borderColor: colors.brand,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.monthChipText,
+                      active && { color: colors.onBrand },
+                    ]}
+                  >
+                    {m.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Paid / Balance breakdown */}
+          <View style={styles.salaryRow}>
+            <View style={styles.salaryCell}>
+              <Text style={styles.salaryCellLabel}>PAID</Text>
+              <Text
+                testID="driver-salary-paid"
+                style={[styles.salaryCellValue, { color: colors.success }]}
+              >
+                {formatCurrency(paidThisMonth)}
+              </Text>
+            </View>
+            <View style={styles.vDivSalary} />
+            <View style={styles.salaryCell}>
+              <Text style={styles.salaryCellLabel}>BALANCE</Text>
+              <Text
+                testID="driver-salary-balance"
+                style={[
+                  styles.salaryCellValue,
+                  {
+                    color:
+                      salaryBalance > 0 ? colors.error : colors.success,
+                  },
+                ]}
+              >
+                {salaryMonthly > 0 ? formatCurrency(salaryBalance) : "—"}
+              </Text>
+            </View>
+          </View>
+
+          {/* Progress bar */}
+          {salaryMonthly > 0 ? (
+            <View style={styles.progressWrap}>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${salaryPercent}%`,
+                      backgroundColor:
+                        salaryPercent >= 100
+                          ? colors.success
+                          : colors.brandPrimary,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={styles.progressText}>
+                {salaryPercent}% of monthly salary paid
+              </Text>
+            </View>
+          ) : null}
+
+          <Pressable
+            testID="driver-pay-salary-btn"
+            onPress={() =>
+              router.push(
+                `/add-expense?category=${encodeURIComponent(
+                  "Driver Salary",
+                )}&driverId=${id}`,
+              )
+            }
+            style={({ pressed }) => [
+              styles.paySalaryBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="cash" size={16} color={colors.onBrand} />
+            <Text style={styles.paySalaryText}>
+              {salaryMonthly > 0 && salaryBalance > 0
+                ? `Pay ${formatCurrency(salaryBalance)}`
+                : "Pay Salary"}
+            </Text>
+          </Pressable>
+
+          {/* Recent history */}
+          <View style={styles.historyWrap}>
+            <Text style={styles.historyTitle}>Last 6 months</Text>
+            {salaryHistory.map((h) => {
+              const isTarget = salaryMonthly > 0;
+              const status = isTarget
+                ? h.paid >= salaryMonthly
+                  ? "paid"
+                  : h.paid > 0
+                    ? "partial"
+                    : "due"
+                : h.paid > 0
+                  ? "paid"
+                  : "due";
+              const dotColor =
+                status === "paid"
+                  ? colors.success
+                  : status === "partial"
+                    ? colors.warning || "#f59e0b"
+                    : colors.divider;
+              return (
+                <View
+                  key={h.key}
+                  style={styles.historyRow}
+                  testID={`driver-salary-history-${h.key}`}
+                >
+                  <View
+                    style={[styles.statusDot, { backgroundColor: dotColor }]}
+                  />
+                  <Text style={styles.historyMonth}>{h.label}</Text>
+                  <Text
+                    style={[
+                      styles.historyAmt,
+                      {
+                        color:
+                          h.paid > 0 ? colors.onSurface : colors.muted,
+                      },
+                    ]}
+                  >
+                    {h.paid > 0 ? formatCurrency(h.paid) : "—"}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
@@ -460,4 +704,169 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   emptyText: { color: colors.muted, fontSize: 13, textAlign: "center" },
+  // Salary Card
+  salaryCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    borderRadius: radius.lg,
+    borderColor: colors.border,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  salaryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: spacing.md,
+  },
+  salaryTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  salarySubtitle: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "600",
+  },
+  setSalaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  setSalaryText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 12,
+  },
+  editSalaryBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
+  monthChipsRow: {
+    gap: 6,
+    paddingBottom: spacing.md,
+  },
+  monthChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  monthChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  salaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.md,
+  },
+  salaryCell: {
+    flex: 1,
+    alignItems: "center",
+  },
+  vDivSalary: {
+    width: 1,
+    height: 32,
+    backgroundColor: colors.divider,
+  },
+  salaryCellLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.6,
+  },
+  salaryCellValue: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "900",
+    marginTop: 4,
+  },
+  progressWrap: {
+    marginBottom: spacing.md,
+  },
+  progressTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.surfaceSecondary,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  progressText: {
+    marginTop: 6,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  paySalaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.brand,
+    paddingVertical: 12,
+    borderRadius: radius.pill,
+  },
+  paySalaryText: {
+    color: colors.onBrand,
+    fontWeight: "900",
+    fontSize: 14,
+    letterSpacing: 0.2,
+  },
+  historyWrap: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  historyTitle: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.6,
+    marginBottom: spacing.sm,
+  },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 10,
+  },
+  historyMonth: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  historyAmt: {
+    fontFamily: monoFont,
+    fontSize: 13,
+    fontWeight: "800",
+  },
 });

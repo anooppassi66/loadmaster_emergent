@@ -286,7 +286,7 @@ export default function CustomerLedgerScreen() {
             onPress={onSharePdf}
             style={styles.shareCta}
           >
-            <Text style={styles.shareCtaIcon}>⇪</Text>
+            <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
             <Text style={styles.shareCtaText}>Share Statement PDF</Text>
           </Pressable>
         </View>

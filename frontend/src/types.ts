@@ -22,6 +22,7 @@ export type Driver = {
   id: string;
   name: string;
   phone?: string;
+  monthlySalary?: number;
 };
 
 export type Trip = {

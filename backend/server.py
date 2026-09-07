@@ -116,6 +116,7 @@ class Driver(BaseModel):
     id: str = Field(default_factory=new_id)
     name: str
     phone: Optional[str] = ""
+    monthlySalary: Optional[float] = 0
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

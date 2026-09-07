@@ -67,7 +67,11 @@ export default function AddExpenseScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  const params = useLocalSearchParams<{
+    editId?: string;
+    category?: string;
+    driverId?: string;
+  }>();
   const editing = !!params.editId;
 
   const [category, setCategory] = useState("Fuel");
@@ -96,7 +100,12 @@ export default function AddExpenseScreen() {
   );
 
   useEffect(() => {
-    if (!params.editId) return;
+    if (!params.editId) {
+      // Preset defaults from query params (e.g., "Pay Salary" quick action)
+      if (params.category) setCategory(params.category);
+      if (params.driverId) setDriverId(params.driverId);
+      return;
+    }
     (async () => {
       const e = await getExpense(params.editId!);
       if (!e) return;
@@ -106,7 +115,7 @@ export default function AddExpenseScreen() {
       setDateText(isoToDateText(e.date));
       setDriverId(e.driverId ?? null);
     })();
-  }, [params.editId]);
+  }, [params.editId, params.category, params.driverId]);
 
   const onSave = async () => {
     const e: { amount?: string; date?: string } = {};

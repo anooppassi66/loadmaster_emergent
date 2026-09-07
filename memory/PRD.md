@@ -70,3 +70,16 @@ Full FastAPI + MongoDB backend at `/app/backend/server.py` exposing:
 Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, sync).
 
 **Next: Phase B2** — swap `/app/frontend/src/store.ts` from AsyncStorage-first to API-first, keep a local cache for offline UX, add poll-based sync every 15s on the Trips tab.
+
+## Update (Sep 2026) — Driver Monthly Salary Card
+- Added `monthlySalary` field to `Driver` type (frontend + backend Pydantic model).
+- `add-driver.tsx` now supports edit mode via `?editId=` and exposes a "Monthly Salary (₹, optional)" input, so admins can set / update a driver's salary. Saved rows show the `₹X/mo` chip.
+- Driver Details page (`app/driver/[id].tsx`) shows a new **Monthly Salary Card** just under the profit pill:
+  - Header with title, `₹15,000 per month` subtitle, and inline pencil-edit icon (or "Set" chip if unset).
+  - Horizontal month chip strip (last 6 months) to switch context.
+  - Paid / Balance breakdown for the selected month (Balance turns green when fully paid).
+  - Progress bar with `% of monthly salary paid`.
+  - Big "Pay ₹<balance>" quick-action button → routes to `/add-expense?category=Driver%20Salary&driverId=<id>` with the category and driver pre-selected.
+  - "Last 6 months" list with per-month status dot (green=paid, amber=partial, gray=due) and paid amount.
+- Salary payments reuse the existing `Expense` collection filtered by `category="Driver Salary"` and `driverId=<this driver>` — no new collection required, and P&L already accounts for them.
+
