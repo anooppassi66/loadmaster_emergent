@@ -78,6 +78,9 @@ export const apiPatchBusinessSettings = (patch: BusinessSettings) =>
 // Increments quoteCounter server-side and returns new counter
 export const apiNextQuoteNumber = () =>
   api.post<{ quoteCounter: number }>("/business-settings/next-quote", {});
+// Increments invoiceCounter server-side and returns new counter
+export const apiNextInvoiceNumber = () =>
+  api.post<{ invoiceCounter: number }>("/business-settings/next-invoice", {});
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");

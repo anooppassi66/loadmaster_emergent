@@ -245,3 +245,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **PDF matches the shared reference** exactly — header logo/name/address, quote title, Bill To section, item table with per-line CGST/SGST %, totals block, "Total In Words" (Indian rupee format with lakh/crore), Notes and Authorized Signature line.
 - **Two share buttons**: "Share on WhatsApp" (opens chat with customer phone if picked) and "Save Quote PDF" (native share sheet / web new tab with Save as PDF).
 - Verified live: Bill To "MR SATISH KUMAR" · 100 units × ₹1,200 → grand Total ₹1,26,000 (words auto-computed).
+
+
+## Update (Sep 2026) — Convert Quote → Tax Invoice
+- Added **"Convert to Invoice"** green button on the Quote screen (next to "Save Quote PDF").
+- Generates a Tax Invoice PDF with the **exact same layout** as the quote but titled **"Tax Invoice"** and numbered **INV-000001, INV-000002…** — an independent sequential counter from the quote's QT- counter.
+- Backend: added `invoiceCounter` field to `business_settings` and a new endpoint `POST /api/business-settings/next-invoice` using atomic `find_one_and_update($inc)`.
+- Frontend: `buildQuoteHTML` now accepts `documentType: "quote" | "invoice"` to render "Tax Invoice" title + "Invoice Date :" label instead of quote labels. The Quote screen reuses the same form + line items to build either doc type.
+- Verified live: Same form values → **INV-000001** with "Tax Invoice" heading, Total ₹1,26,000, "POWERED BY GSM SUPPLIERS" footer preserved.

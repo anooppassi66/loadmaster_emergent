@@ -220,6 +220,7 @@ class BusinessSettings(BaseModel):
     phone: Optional[str] = "9666888937"
     email: Optional[str] = "gsmsuppliers18@gmail.com"
     quoteCounter: Optional[int] = 0  # increments per generated quote
+    invoiceCounter: Optional[int] = 0  # increments per generated tax invoice
     updatedAt: str = Field(default_factory=now_iso)
 
 
@@ -232,6 +233,7 @@ class BusinessPatch(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     quoteCounter: Optional[int] = None
+    invoiceCounter: Optional[int] = None
 
 
 # ---------- Security helpers ----------
@@ -372,6 +374,20 @@ async def next_quote_number():
     if not doc:
         doc = await db.business_settings.find_one({"_id": "singleton"})
     return {"quoteCounter": int(doc.get("quoteCounter") or 1)}
+
+
+@api.post("/business-settings/next-invoice")
+async def next_invoice_number():
+    """Atomically increments the invoice counter and returns the new value."""
+    doc = await db.business_settings.find_one_and_update(
+        {"_id": "singleton"},
+        {"$inc": {"invoiceCounter": 1}, "$set": {"updatedAt": now_iso()}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    if not doc:
+        doc = await db.business_settings.find_one({"_id": "singleton"})
+    return {"invoiceCounter": int(doc.get("invoiceCounter") or 1)}
 
 
 @api.post("/trips/backfill-denorm")

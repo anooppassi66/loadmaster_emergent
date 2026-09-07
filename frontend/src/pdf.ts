@@ -767,7 +767,8 @@ export type QuoteItem = {
 };
 
 export type QuoteInput = {
-  quoteNumber: string; // e.g. "QT-000006"
+  documentType?: "quote" | "invoice"; // defaults to "quote"
+  quoteNumber: string; // e.g. "QT-000006" or "INV-000006"
   quoteDate: string; // "YYYY-MM-DD"
   business: {
     name: string;
@@ -835,6 +836,8 @@ function numberToWordsIndian(num: number): string {
 
 export function buildQuoteHTML(input: QuoteInput): string {
   const { business, billTo, items, notes, quoteNumber, quoteDate } = input;
+  const isInvoice = input.documentType === "invoice";
+  const docTitle = isInvoice ? "Tax Invoice" : "Quote";
   let subTotal = 0;
   let totalCgst = 0;
   let totalSgst = 0;
@@ -878,7 +881,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Quote ${esc(quoteNumber)}</title>
+<title>${esc(docTitle)} ${esc(quoteNumber)}</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
   body { margin: 0; color: #0F172A; background: #fff; font-size: 12px; }
@@ -963,7 +966,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         </div>
       </div>
       <div class="quote-title">
-        <h1>Quote</h1>
+        <h1>${esc(docTitle)}</h1>
         <div class="quote-no"># ${esc(quoteNumber)}</div>
       </div>
     </div>
@@ -976,7 +979,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         ${billTo.address ? `<div class="bill-to-addr">${esc(billTo.address)}</div>` : ""}
       </div>
       <div class="quote-meta">
-        <div><span class="label">Quote Date :</span> &nbsp;&nbsp; <span class="val">${esc(dateFmt)}</span></div>
+        <div><span class="label">${isInvoice ? "Invoice" : "Quote"} Date :</span> &nbsp;&nbsp; <span class="val">${esc(dateFmt)}</span></div>
       </div>
     </div>
 

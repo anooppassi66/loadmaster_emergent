@@ -19,6 +19,7 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import {
   apiGetBusinessSettings,
+  apiNextInvoiceNumber,
   apiNextQuoteNumber,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
@@ -137,7 +138,9 @@ export default function QuoteScreen() {
     return null;
   };
 
-  const buildPayload = async (): Promise<
+  const buildPayload = async (
+    docType: "quote" | "invoice" = "quote",
+  ): Promise<
     | { number: string; html: string; summary: string }
     | null
   > => {
@@ -155,14 +158,21 @@ export default function QuoteScreen() {
       cgstPct: parseFloat(l.cgstPct) || 0,
       sgstPct: parseFloat(l.sgstPct) || 0,
     }));
-    let number = "QT-000001";
+    let number = docType === "invoice" ? "INV-000001" : "QT-000001";
     try {
-      const r = await apiNextQuoteNumber();
-      number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
+      if (docType === "invoice") {
+        const r = await apiNextInvoiceNumber();
+        number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
+      } else {
+        const r = await apiNextQuoteNumber();
+        number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
+      }
     } catch {
-      number = `QT-${String(Date.now()).slice(-6)}`;
+      const prefix = docType === "invoice" ? "INV" : "QT";
+      number = `${prefix}-${String(Date.now()).slice(-6)}`;
     }
     const input = {
+      documentType: docType,
       quoteNumber: number,
       quoteDate: todayIso(),
       business: biz,
@@ -181,7 +191,7 @@ export default function QuoteScreen() {
   const onSharePdf = async () => {
     setBusy(true);
     try {
-      const p = await buildPayload();
+      const p = await buildPayload("quote");
       if (!p) return;
       await sharePdf(p.html, `${p.number}.pdf`);
     } catch (e: any) {
@@ -194,7 +204,7 @@ export default function QuoteScreen() {
   const onShareWa = async () => {
     setBusy(true);
     try {
-      const p = await buildPayload();
+      const p = await buildPayload("quote");
       if (!p) return;
       const cust = customers.find((c) => c.id === customerId);
       await shareToWhatsApp({
@@ -205,6 +215,20 @@ export default function QuoteScreen() {
       });
     } catch (e: any) {
       toast.show(e?.message || "Failed to share quote", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onConvertToInvoice = async () => {
+    setBusy(true);
+    try {
+      const p = await buildPayload("invoice");
+      if (!p) return;
+      await sharePdf(p.html, `${p.number}.pdf`);
+      toast.success(`Tax Invoice ${p.number} generated`);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to generate invoice", "error");
     } finally {
       setBusy(false);
     }
@@ -413,12 +437,30 @@ export default function QuoteScreen() {
             />
           </View>
           <View style={{ height: spacing.sm }} />
-          <Button
-            testID="quote-share-pdf"
-            label={busy ? "Generating…" : "Save Quote PDF"}
-            onPress={onSharePdf}
-            fullWidth
-          />
+          <View style={styles.twoBtnRow}>
+            <View style={{ flex: 1 }}>
+              <Button
+                testID="quote-share-pdf"
+                label={busy ? "…" : "Save Quote PDF"}
+                onPress={onSharePdf}
+                fullWidth
+              />
+            </View>
+            <View style={{ width: spacing.sm }} />
+            <Pressable
+              testID="quote-convert-invoice"
+              onPress={onConvertToInvoice}
+              disabled={busy}
+              style={({ pressed }) => [
+                styles.invoiceBtn,
+                pressed && { opacity: 0.85 },
+                busy && { opacity: 0.6 },
+              ]}
+            >
+              <Ionicons name="receipt-outline" size={16} color="#fff" />
+              <Text style={styles.invoiceBtnText}>Convert to Invoice</Text>
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -594,4 +636,24 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   footerRow: {},
+  twoBtnRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  invoiceBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#059669",
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+  },
+  invoiceBtnText: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 12.5,
+    letterSpacing: 0.3,
+  },
 });
