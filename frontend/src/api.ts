@@ -60,6 +60,17 @@ export const apiCleanupUsers = () =>
     {},
   );
 
+// Business settings (singleton)
+export type BusinessSettings = {
+  businessName?: string;
+  tagline?: string;
+  logo?: string;
+};
+export const apiGetBusinessSettings = () =>
+  api.get<BusinessSettings>("/business-settings");
+export const apiPatchBusinessSettings = (patch: BusinessSettings) =>
+  api.patch<BusinessSettings>("/business-settings", patch);
+
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");
 export const apiCreateUser = (u: any) => api.post<any>("/users", u);

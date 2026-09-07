@@ -207,6 +207,19 @@ class BootstrapIn(BaseModel):
     securityAnswer: Optional[str] = None
 
 
+class BusinessSettings(BaseModel):
+    businessName: Optional[str] = "GSM Suppliers"
+    tagline: Optional[str] = "Good Service & Materials"
+    logo: Optional[str] = None  # data URI or URL
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+class BusinessPatch(BaseModel):
+    businessName: Optional[str] = None
+    tagline: Optional[str] = None
+    logo: Optional[str] = None
+
+
 # ---------- Security helpers ----------
 
 def _normalize_answer(value: str) -> str:
@@ -304,6 +317,31 @@ async def bootstrap(body: BootstrapIn):
     doc = u.model_dump()
     doc["phoneNorm"] = norm_phone(body.phone)
     await db.users.insert_one(doc)
+    return strip_mongo_id(doc)
+
+
+@api.get("/business-settings")
+async def get_business_settings():
+    doc = await db.business_settings.find_one({"_id": "singleton"})
+    if not doc:
+        # Seed defaults
+        seed = BusinessSettings().model_dump()
+        seed["_id"] = "singleton"
+        await db.business_settings.insert_one(seed)
+        return strip_mongo_id(seed)
+    return strip_mongo_id(doc)
+
+
+@api.patch("/business-settings")
+async def update_business_settings(body: BusinessPatch):
+    patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+    patch["updatedAt"] = now_iso()
+    await db.business_settings.update_one(
+        {"_id": "singleton"},
+        {"$set": patch},
+        upsert=True,
+    )
+    doc = await db.business_settings.find_one({"_id": "singleton"})
     return strip_mongo_id(doc)
 
 

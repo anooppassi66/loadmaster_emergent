@@ -128,6 +128,7 @@ export default function RootLayout() {
                 <Stack.Screen name="attendance" options={{ presentation: "card" }} />
                 <Stack.Screen name="attendance/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="forgot-pin" options={{ presentation: "card" }} />
+                <Stack.Screen name="business-settings" options={{ presentation: "card" }} />
               </Stack>
             </AuthGate>
           </AuthProvider>

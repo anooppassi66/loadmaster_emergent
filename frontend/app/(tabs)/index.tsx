@@ -20,6 +20,7 @@ import {
 import type { CustomerBalance } from "../../src/store";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
+import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { useAuth } from "../../src/auth";
 
@@ -36,6 +37,8 @@ export default function HomeScreen() {
   });
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [businessName, setBusinessName] = useState("GSM Suppliers");
+  const [logo, setLogo] = useState<string | undefined>();
 
   const load = useCallback(async () => {
     const [t, c] = await Promise.all([getDashboardTotals(), getAllCustomerBalances()]);
@@ -43,6 +46,13 @@ export default function HomeScreen() {
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
+    try {
+      const s = await apiGetBusinessSettings();
+      setBusinessName(s.businessName || "GSM Suppliers");
+      setLogo(s.logo || undefined);
+    } catch {
+      // ignore — keep defaults
+    }
   }, []);
 
   useFocusEffect(
@@ -72,12 +82,16 @@ export default function HomeScreen() {
         >
           <View style={styles.heroBrandRow}>
             <Image
-              source={require("../../assets/images/logo.png")}
+              source={
+                logo
+                  ? { uri: logo }
+                  : require("../../assets/images/logo.png")
+              }
               style={styles.heroLogo}
               resizeMode="contain"
             />
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroBrand}>GSM Suppliers</Text>
+              <Text style={styles.heroBrand}>{businessName}</Text>
               <Text style={styles.heroSub}>Business Ledger</Text>
             </View>
           </View>
@@ -227,6 +241,15 @@ export default function HomeScreen() {
               hint="Add Admins & Supervisors"
               testID="home-manage-users"
               onPress={() => router.push("/users")}
+            />
+          ) : null}
+          {me?.role !== "supervisor" ? (
+            <ManageRow
+              icon="🏢"
+              label="Business Settings"
+              hint="Business name & logo"
+              testID="home-manage-business"
+              onPress={() => router.push("/business-settings")}
             />
           ) : null}
           <ManageRow

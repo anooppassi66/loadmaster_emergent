@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,6 +18,7 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { listUsers, signInByRole } from "../src/store";
 import { pullFromServer } from "../src/sync";
+import { apiGetBusinessSettings } from "../src/api";
 import type { UserRole } from "../src/types";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
@@ -49,6 +51,11 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<{ role?: string; pwd?: string }>({});
   const [busy, setBusy] = useState(false);
   const [anyUser, setAnyUser] = useState(true);
+  const [brand, setBrand] = useState<{
+    name: string;
+    tagline: string;
+    logo?: string;
+  }>({ name: "GSM Suppliers", tagline: "GOOD SERVICE & MATERIALS" });
 
   const load = useCallback(async () => {
     // Pull latest users from server so multi-device login works.
@@ -64,6 +71,16 @@ export default function LoginScreen() {
       "gsm:last_login_role",
     )) as UserRole | null;
     if (last && list.some((u) => u.role === last)) setSelectedRole(last);
+    try {
+      const s = await apiGetBusinessSettings();
+      setBrand({
+        name: s.businessName || "GSM Suppliers",
+        tagline: (s.tagline || "Good Service & Materials").toUpperCase(),
+        logo: s.logo,
+      });
+    } catch {
+      // keep defaults
+    }
   }, []);
 
   useEffect(() => {
@@ -142,11 +159,24 @@ export default function LoginScreen() {
 
           {/* Brand logo */}
           <View style={styles.logoWrap}>
-            <Text style={styles.gsmText}>GSM</Text>
-            <Text style={styles.suppliersText}>SUPPLIERS</Text>
+            {brand.logo ? (
+              <Image
+                source={{ uri: brand.logo }}
+                style={styles.brandLogoImg}
+                resizeMode="contain"
+              />
+            ) : (
+              <>
+                <Text style={styles.gsmText}>GSM</Text>
+                <Text style={styles.suppliersText}>SUPPLIERS</Text>
+              </>
+            )}
+            {brand.logo ? (
+              <Text style={styles.brandNameText}>{brand.name}</Text>
+            ) : null}
             <View style={styles.tagWrap}>
               <View style={styles.tagLine} />
-              <Text style={styles.tagText}>GOOD SERVICE & MATERIALS</Text>
+              <Text style={styles.tagText}>{brand.tagline}</Text>
               <View style={styles.tagLine} />
             </View>
           </View>
@@ -155,7 +185,7 @@ export default function LoginScreen() {
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
             <Text style={styles.subtitle}>
-              Login to your GSM Suppliers account
+              Login to your {brand.name} account
             </Text>
 
             {/* Role selector — thick outlined pill */}
@@ -416,6 +446,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
     letterSpacing: 2.5,
+    marginTop: 2,
+  },
+  brandLogoImg: {
+    width: 96,
+    height: 96,
+    borderRadius: 16,
+    marginBottom: 6,
+  },
+  brandNameText: {
+    color: "#0F172A",
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: 0.5,
     marginTop: 2,
   },
   tagWrap: {

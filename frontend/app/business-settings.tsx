@@ -1,0 +1,312 @@
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { Button, Field } from "../src/ui";
+import { colors, radius, spacing } from "../src/theme";
+import { useToast } from "../src/Toast";
+import {
+  apiGetBusinessSettings,
+  apiPatchBusinessSettings,
+} from "../src/api";
+
+async function pickAndCompress(
+  fromCamera = false,
+): Promise<string | undefined> {
+  if (Platform.OS === "web") {
+    return await new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.onchange = async (e: any) => {
+        const file: File | undefined = e.target.files?.[0];
+        if (!file) return resolve(undefined);
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => resolve(undefined);
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    });
+  }
+  const perm = fromCamera
+    ? await ImagePicker.requestCameraPermissionsAsync()
+    : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) return undefined;
+  const res = fromCamera
+    ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
+    : await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+      });
+  if (res.canceled) return undefined;
+  const asset = res.assets?.[0];
+  if (!asset?.uri) return undefined;
+  const out = await ImageManipulator.manipulateAsync(
+    asset.uri,
+    [{ resize: { width: 512 } }],
+    {
+      compress: 0.6,
+      format: ImageManipulator.SaveFormat.PNG,
+      base64: true,
+    },
+  );
+  return out.base64 ? `data:image/png;base64,${out.base64}` : undefined;
+}
+
+export default function BusinessSettingsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const [businessName, setBusinessName] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [logo, setLogo] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const s = await apiGetBusinessSettings();
+      setBusinessName(s.businessName || "");
+      setTagline(s.tagline || "");
+      setLogo(s.logo || undefined);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to load settings", "error");
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onSave = async () => {
+    setSaving(true);
+    try {
+      await apiPatchBusinessSettings({
+        businessName: businessName.trim() || "GSM Suppliers",
+        tagline: tagline.trim() || "Good Service & Materials",
+        logo,
+      });
+      toast.success("Business settings saved");
+      router.back();
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to save", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pickLogo = async (fromCamera = false) => {
+    setBusy(true);
+    try {
+      const b64 = await pickAndCompress(fromCamera);
+      if (b64) setLogo(b64);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="Business Settings"
+        subtitle="Name your business & upload a logo"
+      />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.lg,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Logo preview */}
+          <View style={styles.logoCard}>
+            <View style={styles.logoWrap}>
+              {logo ? (
+                <Image source={{ uri: logo }} style={styles.logoImg} />
+              ) : (
+                <View style={styles.logoPlaceholder}>
+                  <Ionicons
+                    name="image-outline"
+                    size={32}
+                    color={colors.muted}
+                  />
+                  <Text style={styles.placeholderText}>No logo yet</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.logoActions}>
+              <Pressable
+                testID="business-pick-gallery"
+                onPress={() => pickLogo(false)}
+                disabled={busy}
+                style={({ pressed }) => [
+                  styles.logoBtn,
+                  { backgroundColor: colors.brandTertiary },
+                  pressed && { opacity: 0.85 },
+                  busy && { opacity: 0.6 },
+                ]}
+              >
+                <Ionicons
+                  name="images-outline"
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+                <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>
+                  {busy ? "Working…" : logo ? "Change" : "Upload"}
+                </Text>
+              </Pressable>
+              {Platform.OS !== "web" ? (
+                <Pressable
+                  testID="business-pick-camera"
+                  onPress={() => pickLogo(true)}
+                  disabled={busy}
+                  style={({ pressed }) => [
+                    styles.logoBtn,
+                    { backgroundColor: colors.brandTertiary },
+                    pressed && { opacity: 0.85 },
+                    busy && { opacity: 0.6 },
+                  ]}
+                >
+                  <Ionicons
+                    name="camera-outline"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                  <Text
+                    style={[styles.logoBtnText, { color: colors.brandPrimary }]}
+                  >
+                    Camera
+                  </Text>
+                </Pressable>
+              ) : null}
+              {logo ? (
+                <Pressable
+                  testID="business-remove-logo"
+                  onPress={() => setLogo(undefined)}
+                  style={[
+                    styles.logoBtn,
+                    { backgroundColor: colors.errorBg },
+                  ]}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={16}
+                    color={colors.error}
+                  />
+                  <Text style={[styles.logoBtnText, { color: colors.error }]}>
+                    Remove
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.hint}>
+              Recommended: square PNG at least 256×256. Displayed on the login
+              screen, home header, and printed PDF statements.
+            </Text>
+          </View>
+
+          <Field
+            testID="business-name"
+            label="Business Name"
+            placeholder="e.g. Ramesh Suppliers"
+            value={businessName}
+            onChangeText={setBusinessName}
+          />
+          <Field
+            testID="business-tagline"
+            label="Tagline"
+            placeholder="e.g. Trusted materials, fair prices"
+            value={tagline}
+            onChangeText={setTagline}
+          />
+
+          <Button
+            testID="business-save"
+            label={saving ? "Saving…" : "Save Changes"}
+            onPress={onSave}
+            disabled={saving}
+            fullWidth
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  logoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    alignItems: "center",
+  },
+  logoWrap: {
+    width: 128,
+    height: 128,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    overflow: "hidden",
+    marginBottom: spacing.md,
+  },
+  logoImg: { width: "100%", height: "100%", resizeMode: "contain" },
+  logoPlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  placeholderText: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+  },
+  logoActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "center",
+  },
+  logoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  logoBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  hint: {
+    marginTop: spacing.md,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+    textAlign: "center",
+    paddingHorizontal: spacing.sm,
+  },
+});
