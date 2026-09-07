@@ -137,7 +137,7 @@ export function buildLedgerHTML(input: {
           <th>Date</th>
           <th>DC No</th>
           <th>Item</th>
-          <th>Site / Landmark</th>
+          <th>Site Location</th>
           <th style="text-align:right">Qty</th>
           <th style="text-align:right">Rate</th>
           <th style="text-align:right">Debit(-)</th>

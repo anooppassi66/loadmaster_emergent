@@ -38,7 +38,8 @@ type Errors = Partial<Record<
   | "purchaseRate"
   | "date"
   | "vehicle"
-  | "driver",
+  | "driver"
+  | "siteLocation",
   string
 >>;
 
@@ -188,6 +189,7 @@ export default function AddTripScreen() {
     if (!iso) e.date = "Enter a valid date";
     if (!vehicleId) e.vehicle = "Please select a vehicle";
     if (!driverId) e.driver = "Please select a driver";
+    if (!siteLandmark.trim()) e.siteLocation = "Please enter the site location";
     return e;
   };
 
@@ -312,11 +314,16 @@ export default function AddTripScreen() {
             error={errors.material}
           />
           <Field
-            testID="add-trip-sitelandmark"
-            label="Site / Landmark (optional)"
-            placeholder="Delivery site or landmark"
+            testID="add-trip-sitelocation"
+            label="Site Location"
+            placeholder="Where is the delivery going?"
             value={siteLandmark}
-            onChangeText={setSiteLandmark}
+            onChangeText={(t) => {
+              setSiteLandmark(t);
+              if (errors.siteLocation)
+                setErrors((p) => ({ ...p, siteLocation: undefined }));
+            }}
+            error={errors.siteLocation}
           />
           <BillPhotoField
             testID="add-trip-bill-photo"
