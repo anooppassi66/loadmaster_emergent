@@ -927,6 +927,17 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .notes-body { color: #334155; font-size: 12px; }
   .sig { margin-top: 60px; }
   .sig-line { border-top: 1px solid #0F172A; width: 240px; margin-top: 40px; }
+  .powered {
+    margin-top: 60px;
+    padding-top: 16px;
+    border-top: 1px solid #E2E8F0;
+    text-align: center;
+    color: #94A3B8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
   .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10; }
   @media print { .save-btn { display: none; } }
 </style>
@@ -1007,6 +1018,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div>Authorized Signature</div>
       <div class="sig-line"></div>
     </div>
+
+    <div class="powered">Powered by GSM Suppliers</div>
   </div>
 </body>
 </html>`;
