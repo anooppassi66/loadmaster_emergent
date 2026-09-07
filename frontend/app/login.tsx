@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { listUsers, signInByRole } from "../src/store";
 import { pullFromServer } from "../src/sync";
@@ -105,7 +106,7 @@ export default function LoginScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: "#EAF2FA" }}>
       <LinearGradient
-        colors={["#DCEBFA", "#F5F0E6", "#F1EFEA"]}
+        colors={["#E8F1FB", "#F3F7FC", "#FFFFFF"]}
         start={{ x: 0.2, y: 0 }}
         end={{ x: 0.8, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -269,6 +270,28 @@ export default function LoginScreen() {
           </View>
 
           <View style={{ height: spacing.xl }} />
+
+          {/* Illuminated bottom feature strip */}
+          <View style={[styles.features, { paddingBottom: insets.bottom + 8 }]}>
+            <View style={styles.featCell}>
+              <View style={styles.featIcon}>
+                <MaterialCommunityIcons name="office-building" size={16} color="#0F172A" />
+              </View>
+              <Text style={styles.featLabel}>Quality{"\n"}Materials</Text>
+            </View>
+            <View style={styles.featCell}>
+              <View style={styles.featIcon}>
+                <MaterialCommunityIcons name="truck-fast-outline" size={16} color="#0F172A" />
+              </View>
+              <Text style={styles.featLabel}>On-Time{"\n"}Delivery</Text>
+            </View>
+            <View style={styles.featCell}>
+              <View style={styles.featIcon}>
+                <Ionicons name="people-outline" size={16} color="#0F172A" />
+              </View>
+              <Text style={styles.featLabel}>Trusted{"\n"}Partner</Text>
+            </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -362,16 +385,16 @@ const styles = StyleSheet.create({
   },
   gsmText: {
     color: "#DC2626",
-    fontSize: 60,
+    fontSize: 46,
     fontWeight: "900",
-    letterSpacing: 1.2,
-    lineHeight: 62,
+    letterSpacing: 1,
+    lineHeight: 48,
   },
   suppliersText: {
     color: "#0F172A",
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: "900",
-    letterSpacing: 3,
+    letterSpacing: 2.5,
     marginTop: 2,
   },
   tagWrap: {
@@ -401,15 +424,15 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   welcome: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: "900",
     color: "#0F172A",
     textAlign: "center",
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    marginTop: 4,
-    fontSize: 12,
+    marginTop: 2,
+    fontSize: 11,
     color: "#475569",
     textAlign: "center",
     marginBottom: spacing.md,
@@ -515,5 +538,47 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     fontSize: 12,
     fontWeight: "700",
+  },
+  features: {
+    marginTop: spacing.md,
+    marginHorizontal: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#DC2626",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  featCell: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  featIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  featLabel: {
+    color: "#0F172A",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.2,
+    textAlign: "center",
+    lineHeight: 11,
   },
 });
