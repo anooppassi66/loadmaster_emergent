@@ -77,10 +77,10 @@ export default function OnboardingScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
         <Text style={styles.eyebrow}>Welcome to GSM Suppliers</Text>
-        <Text style={styles.title}>Set up your account</Text>
+        <Text style={styles.title}>Register as Super Admin</Text>
         <Text style={styles.sub}>
-          The first account becomes the Super Admin. You can add Admins and
-          Supervisors later.
+          This is a one-time setup. After registering, you can add Admins and
+          Supervisors from Manage Users on the Home screen.
         </Text>
       </View>
       <KeyboardAvoidingView
