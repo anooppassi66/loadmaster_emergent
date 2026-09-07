@@ -180,3 +180,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Pay button label shows the exact due amount (e.g. "Pay ₹3,333.00").
   - "Last 6 months" history shows per-month "Xd present · earned ₹Y" beside paid amount.
 - Verified live: seeded Kittu (₹25,000/mo → ₹833/day) marked 4 present + 1 absent in Sept → EARNED = ₹3,333, DAYS = 4, no HALF anywhere.
+
+
+## Update (Sep 2026) — Approve Trip: Sale QTY auto-prefill
+- When an Admin/Super-admin opens a supervisor's draft trip via "Approve & Publish", the **Sale Quantity is now auto-prefilled from the Purchase Quantity** (previously it defaulted to 0, forcing the admin to retype it).
+- The Sale Rate stays blank so the admin only needs to enter the rate. Total Amount recomputes instantly.
+- Auto-mirror stays active until the admin manually changes Sale QTY.
+
+## Update (Sep 2026) — Login screen branding locked
+- The Login page is now hardcoded to show **"GSM Suppliers · GOOD SERVICE & MATERIALS"** and no longer reads from `business-settings`.
+- Even if the Home screen / PDF header uses a customised business name, the Login screen always shows the original GSM identity so end users see a consistent app.

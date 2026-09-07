@@ -114,7 +114,10 @@ export default function AddTripScreen() {
     (async () => {
       const t = await getTrip(params.editId!);
       if (!t) return;
-      setExistingStatus(t.status === "draft" ? "draft" : "published");
+      const isDraft = t.status === "draft";
+      // Admin is approving a draft when they are NOT the supervisor and trip is draft.
+      const approvingNow = isDraft && !isSupervisor;
+      setExistingStatus(isDraft ? "draft" : "published");
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
@@ -122,23 +125,41 @@ export default function AddTripScreen() {
       setDcNo(t.dcNo);
       setBillPhoto(t.billPhoto);
       setSiteLandmark(t.siteLandmark || "");
-      setQty(String(t.quantity));
-      setRate(String(t.rate));
-      // Backfill from legacy costPerUnit if present
-      if (t.purchaseQuantity != null) setPurchaseQty(String(t.purchaseQuantity));
-      else if (t.costPerUnit != null && t.quantity) setPurchaseQty(String(t.quantity));
-      if (t.purchaseRate != null) setPurchaseRate(String(t.purchaseRate));
-      else if (t.costPerUnit != null) setPurchaseRate(String(t.costPerUnit));
-      // If existing trip has different purchase & sale qty, keep them independent
-      if (
-        t.purchaseQuantity != null &&
-        Number(t.purchaseQuantity) !== Number(t.quantity)
-      ) {
-        setSaleQtyManual(true);
+      // Backfill purchase from legacy costPerUnit if present
+      const pQty =
+        t.purchaseQuantity != null
+          ? String(t.purchaseQuantity)
+          : t.costPerUnit != null && t.quantity
+            ? String(t.quantity)
+            : "";
+      const pRate =
+        t.purchaseRate != null
+          ? String(t.purchaseRate)
+          : t.costPerUnit != null
+            ? String(t.costPerUnit)
+            : "";
+      setPurchaseQty(pQty);
+      setPurchaseRate(pRate);
+      if (approvingNow) {
+        // Draft trips are saved with sale qty/rate = 0 by the supervisor.
+        // Pre-fill sale QTY from purchase QTY so admin only enters the RATE.
+        setQty(pQty);
+        setRate(""); // admin will fill this
+        setSaleQtyManual(false); // keep the mirror live
+      } else {
+        setQty(String(t.quantity));
+        setRate(String(t.rate));
+        // If existing trip has different purchase & sale qty, keep them independent
+        if (
+          t.purchaseQuantity != null &&
+          Number(t.purchaseQuantity) !== Number(t.quantity)
+        ) {
+          setSaleQtyManual(true);
+        }
       }
       setDateText(isoToDateText(t.date));
     })();
-  }, [params.editId]);
+  }, [params.editId, isSupervisor]);
 
   const saleAmount = useMemo(() => {
     const q = parseFloat(qty);

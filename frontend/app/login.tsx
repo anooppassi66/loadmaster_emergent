@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,10 +17,14 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { hasAnyUser, signIn } from "../src/store";
 import { pullFromServer } from "../src/sync";
-import { apiGetBusinessSettings } from "../src/api";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
+
+// Login screen branding is intentionally FIXED to "GSM Suppliers".
+// It does NOT read from Business Settings, so the app's identity screen
+// always shows the same logo/name to users regardless of admin changes.
+const BRAND_TAGLINE = "GOOD SERVICE & MATERIALS";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -35,11 +38,6 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [anyUser, setAnyUser] = useState(true);
-  const [brand, setBrand] = useState<{
-    name: string;
-    tagline: string;
-    logo?: string;
-  }>({ name: "GSM Suppliers", tagline: "GOOD SERVICE & MATERIALS" });
 
   const load = useCallback(async () => {
     // Pull latest users from server so multi-device login works.
@@ -52,16 +50,6 @@ export default function LoginScreen() {
     setAnyUser(has);
     const lastPhone = await AsyncStorage.getItem("gsm:last_login_phone");
     if (lastPhone) setPhone(lastPhone);
-    try {
-      const s = await apiGetBusinessSettings();
-      setBrand({
-        name: s.businessName || "GSM Suppliers",
-        tagline: (s.tagline || "Good Service & Materials").toUpperCase(),
-        logo: s.logo,
-      });
-    } catch {
-      // keep defaults
-    }
   }, []);
 
   useEffect(() => {
@@ -137,26 +125,13 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* Brand logo */}
+          {/* Brand logo — always fixed GSM Suppliers, never from business settings */}
           <View style={styles.logoWrap}>
-            {brand.logo ? (
-              <Image
-                source={{ uri: brand.logo }}
-                style={styles.brandLogoImg}
-                resizeMode="contain"
-              />
-            ) : (
-              <>
-                <Text style={styles.gsmText}>GSM</Text>
-                <Text style={styles.suppliersText}>SUPPLIERS</Text>
-              </>
-            )}
-            {brand.logo ? (
-              <Text style={styles.brandNameText}>{brand.name}</Text>
-            ) : null}
+            <Text style={styles.gsmText}>GSM</Text>
+            <Text style={styles.suppliersText}>SUPPLIERS</Text>
             <View style={styles.tagWrap}>
               <View style={styles.tagLine} />
-              <Text style={styles.tagText}>{brand.tagline}</Text>
+              <Text style={styles.tagText}>{BRAND_TAGLINE}</Text>
               <View style={styles.tagLine} />
             </View>
           </View>
