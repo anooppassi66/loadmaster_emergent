@@ -132,6 +132,16 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - The Trips list and the Customer Ledger table both fall back to the denormalized name when the live lookup fails, and show a **"⚠ Fix material"** chip if neither is available so the user can immediately tap-to-edit.
   - New one-shot backend endpoint **`POST /api/trips/backfill-denorm`** walks every trip and populates whichever names can still be resolved. Ran this once to backfill customer names on the two broken trips (materialIds were truly stale so they still need manual re-selection).
 
+## Update (Sep 2026) — Super Admin can now change their own Name / PIN
+- **Bug/UX**: The Manage Users list rendered the Super Admin row as non-tappable, so there was no in-app way for a Super Admin to change their own name, PIN, or recovery question. Users had to reach into mongosh.
+- **Fix**:
+  - Super Admin row is now tappable and shows a **row sheet with a single "Change Name / PIN"** entry (Disable + Delete remain hidden for the sole Super Admin so you can't lock yourself out or delete the last admin).
+  - The edit form no longer silently downgrades the role — it opens with **Role = "Super Admin"** (locked; the picker doesn't open).
+  - Supervisor-permissions panel is hidden when editing the Super Admin.
+  - Recovery-question field on edit is now labelled **"NEW ANSWER (LEAVE BLANK TO KEEP)"** so nothing is lost by mistake.
+  - Backend PATCH `/api/users/{id}` already excludes the same user from the phone/PIN uniqueness check, so the Super Admin can keep or change either.
+- Verified visually: sign in as Super Admin → Manage Users → tap own row → row sheet shows only "Change Name / PIN" → tap it → edit form shows Role = Super Admin, "NEW ANSWER (LEAVE BLANK TO KEEP)", Update / Cancel buttons.
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.

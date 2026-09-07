@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -56,6 +56,10 @@ export default function UsersScreen() {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [role, setRole] = useState<UserRole>("admin");
+  const editingSuper = useMemo(
+    () => (editId ? items.find((u) => u.id === editId)?.role === "super_admin" : false),
+    [editId, items],
+  );
   const [permissions, setPermissions] = useState<UserPermissions>({
     ...DEFAULT_SUPERVISOR_PERMISSIONS,
   });
@@ -95,7 +99,9 @@ export default function UsersScreen() {
         setName(editing.name);
         setPhone(editing.phone);
         setPin(editing.pin);
-        setRole(editing.role === "super_admin" ? "admin" : editing.role);
+        // Keep the real role — including super_admin — so the edit doesn't
+        // silently downgrade the Super Admin.
+        setRole(editing.role === "supervisor" ? "supervisor" : "admin");
         setPermissions(
           editing.permissions || { ...DEFAULT_SUPERVISOR_PERMISSIONS },
         );
@@ -138,12 +144,15 @@ export default function UsersScreen() {
     setBusy(true);
     try {
       if (editId) {
+        // Preserve super_admin role when editing the Super Admin.
+        const effectiveRole: UserRole = editingSuper ? "super_admin" : role;
         await updateUser(editId, {
           name: name.trim(),
           phone: phone.trim(),
           pin: pin.trim(),
-          role,
-          permissions: role === "supervisor" ? permissions : undefined,
+          role: effectiveRole,
+          permissions:
+            effectiveRole === "supervisor" ? permissions : undefined,
           // Only update security answer if user typed a new one
           ...(secA.trim()
             ? {
@@ -152,7 +161,7 @@ export default function UsersScreen() {
               }
             : { securityQuestion: secQ }),
         } as any);
-        toast.show("User updated");
+        toast.show(editingSuper ? "Super Admin updated" : "User updated");
       } else {
         await addUser({
           name: name.trim(),
@@ -251,11 +260,14 @@ export default function UsersScreen() {
             <SelectRow
               testID="user-role"
               label="Role"
-              value={roleLabel}
-              onPress={() => setRolePickerOpen(true)}
+              value={editingSuper ? "Super Admin" : roleLabel}
+              onPress={() => {
+                if (editingSuper) return;
+                setRolePickerOpen(true);
+              }}
             />
 
-            {role === "supervisor" ? (
+            {editingSuper ? null : role === "supervisor" ? (
               <View style={styles.permBox}>
                 <Text style={styles.permHeader}>Supervisor Permissions</Text>
                 <PermToggle
@@ -403,10 +415,7 @@ export default function UsersScreen() {
               <Pressable
                 key={u.id}
                 testID={`user-row-${u.id}`}
-                onPress={() =>
-                  u.role !== "super_admin" &&
-                  setRowSheet({ open: true, user: u })
-                }
+                onPress={() => setRowSheet({ open: true, user: u })}
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
               >
                 <View style={[styles.avatar, { backgroundColor: av.bg }]}>
@@ -478,45 +487,51 @@ export default function UsersScreen() {
         onClose={() => setRowSheet({ open: false })}
         title={rowSheet.user?.name}
         subtitle={rowSheet.user ? roleLabelFor(rowSheet.user.role) : undefined}
-        actions={[
-          {
-            key: "edit",
-            label: "Edit User",
-            icon: "✎",
-            tone: "brand",
-            testID: "user-row-edit",
-            onPress: () =>
-              rowSheet.user &&
-              router.setParams({ editId: rowSheet.user.id as any }),
-          },
-          {
-            key: "toggle",
-            label: rowSheet.user?.disabled ? "Enable User" : "Disable User",
-            icon: rowSheet.user?.disabled ? "✓" : "⏸",
-            tone: rowSheet.user?.disabled ? "brand" : "danger",
-            testID: "user-row-toggle-disabled",
-            onPress: async () => {
-              if (!rowSheet.user) return;
-              await setUserDisabled(
-                rowSheet.user.id,
-                !rowSheet.user.disabled,
-              );
-              await load();
-              toast.show(
-                rowSheet.user.disabled ? "User enabled" : "User disabled",
-              );
+        actions={(
+          [
+            {
+              key: "edit",
+              label:
+                rowSheet.user?.role === "super_admin"
+                  ? "Change Name / PIN"
+                  : "Edit User",
+              icon: "✎",
+              tone: "brand",
+              testID: "user-row-edit",
+              onPress: () =>
+                rowSheet.user &&
+                router.setParams({ editId: rowSheet.user.id as any }),
             },
-          },
-          {
-            key: "delete",
-            label: "Delete User",
-            icon: "🗑",
-            tone: "danger",
-            testID: "user-row-delete",
-            onPress: () =>
-              rowSheet.user && setConfirmDel({ open: true, user: rowSheet.user }),
-          },
-        ]}
+            rowSheet.user?.role !== "super_admin" && {
+              key: "toggle",
+              label: rowSheet.user?.disabled ? "Enable User" : "Disable User",
+              icon: rowSheet.user?.disabled ? "✓" : "⏸",
+              tone: rowSheet.user?.disabled ? "brand" : "danger",
+              testID: "user-row-toggle-disabled",
+              onPress: async () => {
+                if (!rowSheet.user) return;
+                await setUserDisabled(
+                  rowSheet.user.id,
+                  !rowSheet.user.disabled,
+                );
+                await load();
+                toast.show(
+                  rowSheet.user.disabled ? "User enabled" : "User disabled",
+                );
+              },
+            },
+            rowSheet.user?.role !== "super_admin" && {
+              key: "delete",
+              label: "Delete User",
+              icon: "🗑",
+              tone: "danger",
+              testID: "user-row-delete",
+              onPress: () =>
+                rowSheet.user &&
+                setConfirmDel({ open: true, user: rowSheet.user }),
+            },
+          ] as any[]
+        ).filter(Boolean)}
       />
 
       <ActionSheet
