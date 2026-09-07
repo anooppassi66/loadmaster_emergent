@@ -18,6 +18,8 @@ import {
   setUserDisabled,
   updateUser,
 } from "../src/store";
+import { fullResync } from "../src/sync";
+import { apiCleanupUsers } from "../src/api";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS, SECURITY_QUESTIONS } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -364,7 +366,37 @@ export default function UsersScreen() {
             </View>
           </View>
 
-          <Text style={styles.sectionTitle}>All Users</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>All Users</Text>
+            <Pressable
+              testID="users-refresh"
+              onPress={async () => {
+                try {
+                  const res = await apiCleanupUsers();
+                  await fullResync();
+                  await load();
+                  if (res.removed.length > 0) {
+                    toast.success(
+                      `Cleaned ${res.removed.length} duplicate${res.removed.length === 1 ? "" : "s"}`,
+                    );
+                  } else {
+                    toast.success("Refreshed from server");
+                  }
+                } catch (e: any) {
+                  toast.show(e?.message || "Unable to refresh", "error");
+                }
+              }}
+              style={styles.refreshBtn}
+              hitSlop={8}
+            >
+              <Ionicons
+                name="refresh"
+                size={14}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.refreshText}>Refresh</Text>
+            </Pressable>
+          </View>
           {items.map((u) => {
             const av = pickAvatarColor(u.name);
             return (
@@ -597,6 +629,26 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: colors.muted,
     marginBottom: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  refreshBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  refreshText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 11,
   },
   row: {
     flexDirection: "row",

@@ -303,6 +303,36 @@ async def bootstrap(body: BootstrapIn):
     return strip_mongo_id(doc)
 
 
+@api.post("/users/cleanup-duplicates")
+async def cleanup_user_duplicates():
+    """One-shot admin utility: keep the OLDEST record for each (phoneNorm) and
+    ensure only ONE super_admin remains (the oldest). Returns the removed IDs.
+    """
+    all_users = await db.users.find({}).to_list(length=10000)
+    # Sort by createdAt (fallback to id) ascending — oldest first.
+    all_users.sort(key=lambda u: (u.get("createdAt") or "", u.get("id") or ""))
+    keep_by_phone: Dict[str, str] = {}
+    removed: List[str] = []
+    for u in all_users:
+        p = u.get("phoneNorm") or norm_phone(u.get("phone") or "")
+        if not p:
+            continue
+        if p in keep_by_phone:
+            removed.append(u["id"])
+        else:
+            keep_by_phone[p] = u["id"]
+    # Enforce single super_admin: keep the oldest super_admin only.
+    supers = [u for u in all_users if u.get("role") == "super_admin"]
+    if len(supers) > 1:
+        keeper = supers[0]["id"]
+        for s in supers[1:]:
+            if s["id"] != keeper and s["id"] not in removed:
+                removed.append(s["id"])
+    if removed:
+        await db.users.delete_many({"id": {"$in": removed}})
+    return {"removed": removed, "kept": len(all_users) - len(removed)}
+
+
 @api.post("/signin")
 async def signin(body: SignInIn):
     match = await db.users.find_one({"role": body.role, "pin": body.pin.strip()})
@@ -415,6 +445,14 @@ async def list_users():
 
 @api.post("/users")
 async def create_user(body: UserCreate):
+    # Only ONE Super Admin allowed
+    if body.role == "super_admin":
+        existing_super = await db.users.find_one({"role": "super_admin"})
+        if existing_super:
+            raise HTTPException(
+                400,
+                "A Super Admin already exists. There can only be one Super Admin.",
+            )
     # Prevent duplicate phone
     p = norm_phone(body.phone)
     dup_phone = await db.users.find_one({"phoneNorm": p})
@@ -442,6 +480,16 @@ async def update_user(uid: str, body: UserPatch):
     if not target:
         raise HTTPException(404, "User not found")
     raw = body.model_dump(exclude_unset=True)
+    # Only ONE Super Admin allowed (when role changes into it)
+    if raw.get("role") == "super_admin" and target.get("role") != "super_admin":
+        existing_super = await db.users.find_one(
+            {"role": "super_admin", "id": {"$ne": uid}},
+        )
+        if existing_super:
+            raise HTTPException(
+                400,
+                "A Super Admin already exists. There can only be one Super Admin.",
+            )
     # Convert securityAnswer -> securityAnswerHash if present
     if "securityAnswer" in raw:
         a = (raw.pop("securityAnswer") or "").strip()
@@ -449,8 +497,15 @@ async def update_user(uid: str, body: UserPatch):
         if q and a:
             raw["securityAnswerHash"] = hash_answer(a)
     patch = {k: v for k, v in raw.items() if v is not None}
+    # Prevent duplicate phone
     if "phone" in patch:
-        patch["phoneNorm"] = norm_phone(patch["phone"])
+        new_norm = norm_phone(patch["phone"])
+        dup = await db.users.find_one(
+            {"phoneNorm": new_norm, "id": {"$ne": uid}},
+        )
+        if dup:
+            raise HTTPException(400, "A user with this phone already exists")
+        patch["phoneNorm"] = new_norm
     if "pin" in patch or "role" in patch:
         new_pin = patch.get("pin", target["pin"]).strip()
         new_role = patch.get("role", target["role"])

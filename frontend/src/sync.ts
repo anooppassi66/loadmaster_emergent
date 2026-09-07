@@ -41,9 +41,24 @@ async function readCache(entity: string): Promise<any[]> {
   }
 }
 
-/** Merges incoming rows into local cache by id. Called by pull-sync. */
-async function mergeIntoCache(entity: string, incoming: any[]) {
-  if (!incoming || incoming.length === 0) return 0;
+/** Merges incoming rows into local cache by id. Called by pull-sync.
+ *  When `isFullSync` is true, the `users` cache is REPLACED with the server
+ *  list (drops orphaned local rows). */
+async function mergeIntoCache(
+  entity: string,
+  incoming: any[],
+  isFullSync = false,
+) {
+  if (!incoming || incoming.length === 0) {
+    // On full sync, an empty users list means server has none — don't wipe
+    // local cache silently (that would nuke a still-signing-in user).
+    return 0;
+  }
+  // Hard replace for users on full sync — this cleans up stale local dupes.
+  if (entity === "users" && isFullSync) {
+    await writeCache(entity, incoming);
+    return incoming.length;
+  }
   const current = await readCache(entity);
   const byId = new Map<string, any>(current.map((r: any) => [r.id, r]));
   let added = 0;
@@ -51,7 +66,36 @@ async function mergeIntoCache(entity: string, incoming: any[]) {
     if (!byId.has(r.id)) added++;
     byId.set(r.id, r);
   }
-  await writeCache(entity, Array.from(byId.values()));
+  let merged = Array.from(byId.values());
+  // Reconciliation for users: drop any local user whose phoneNorm collides
+  // with another user whose id was returned by the server (server wins).
+  if (entity === "users") {
+    const norm = (p: string) => (p || "").replace(/\D/g, "").slice(-10);
+    const serverIds = new Set(incoming.map((r) => r.id));
+    const seenPhones = new Map<string, string>(); // phoneNorm -> keeper id
+    // First pass: server-supplied rows claim their phone.
+    for (const r of merged) {
+      if (serverIds.has(r.id)) {
+        const p = norm(r.phone);
+        if (p) seenPhones.set(p, r.id);
+      }
+    }
+    // Also, only ONE super_admin is allowed. Keep the server-supplied one.
+    const serverSuperId = incoming.find((r) => r.role === "super_admin")?.id;
+    merged = merged.filter((r) => {
+      const p = norm(r.phone);
+      if (p && seenPhones.has(p) && seenPhones.get(p) !== r.id) return false;
+      if (
+        serverSuperId &&
+        r.role === "super_admin" &&
+        r.id !== serverSuperId
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }
+  await writeCache(entity, merged);
   return added;
 }
 
@@ -66,6 +110,7 @@ export async function pullFromServer(): Promise<SyncStats> {
   const since = (await AsyncStorage.getItem(LAST_SYNC)) || undefined;
   const data = await apiSync(since);
   const totals: Record<string, number> = {};
+  const isFullSync = !since;
   for (const key of [
     "users",
     "customers",
@@ -77,7 +122,11 @@ export async function pullFromServer(): Promise<SyncStats> {
     "expenses",
     "attendances",
   ]) {
-    totals[key] = await mergeIntoCache(key, (data as any)[key]);
+    totals[key] = await mergeIntoCache(
+      key,
+      (data as any)[key],
+      isFullSync,
+    );
   }
   await AsyncStorage.setItem(LAST_SYNC, data.serverTime);
   const newTrips = (data.trips || []).filter((t: any) => totals.trips > 0);
@@ -104,6 +153,19 @@ export async function pushEntity(entity: string, obj: any) {
     // TODO: enqueue for retry in a future iteration.
     console.log("[sync] pushEntity failed", entity, (e as any)?.message);
   }
+}
+
+/**
+ * Push and RE-THROW on failure. Call this when the caller wants to abort
+ * the local write on a semantic error (e.g. duplicate phone, duplicate
+ * Super Admin).
+ */
+export async function pushEntitySync(entity: string, obj: any) {
+  if (entity === "users") {
+    await apiCreateUser(obj);
+    return;
+  }
+  await apiCreate(entity, obj);
 }
 
 export async function pushUpdate(entity: string, id: string, patch: any) {

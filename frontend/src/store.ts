@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
-import { pushDelete, pushEntity, pushUpdate } from "./sync";
+import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
 const K = {
   customers: "gsm:customers",
@@ -662,8 +662,17 @@ export async function addUser(input: {
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
+  // Cross-role phone uniqueness
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
+  }
+  // Only one Super Admin allowed
+  if (input.role === "super_admin") {
+    if (list.some((u) => u.role === "super_admin")) {
+      throw new Error(
+        "A Super Admin already exists. There can only be one Super Admin.",
+      );
+    }
   }
   if (list.some((u) => u.role === input.role && u.pin === input.pin.trim())) {
     throw new Error(
@@ -687,11 +696,30 @@ export async function addUser(input: {
         : undefined),
     securityQuestion: q,
   };
+  // Push to backend FIRST — if it rejects (dup phone / another Super Admin
+  // exists on the server that this device hasn't pulled yet), surface the
+  // error and DO NOT persist locally.
+  try {
+    await pushEntitySync("users", {
+      ...u,
+      securityAnswer: q && a ? a : undefined,
+    });
+  } catch (err: any) {
+    // If it's a network / offline error, fall through and store locally.
+    // If it's a semantic 400 from the server, propagate it.
+    const msg = String(err?.message || "");
+    if (
+      msg.includes("already exists") ||
+      msg.includes("Super Admin") ||
+      msg.includes("uses this password")
+    ) {
+      throw new Error(msg);
+    }
+    // Otherwise (offline), just log & keep local.
+    console.log("[store] addUser server sync failed (offline?)", msg);
+  }
   list.push(u);
   await writeList(K.users, list);
-  // Push to backend with the plaintext answer (server hashes it).
-  // Locally we only keep the question.
-  pushEntity("users", { ...u, securityAnswer: q && a ? a : undefined });
   return u;
 }
 

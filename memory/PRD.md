@@ -106,6 +106,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - New endpoints: `POST /api/forgot-pin/start`, `POST /api/forgot-pin/verify`, `POST /api/forgot-pin/reset`.
 - AuthGate now attempts a `pullFromServer()` when the local store is empty, so a re-installed / fresh device correctly falls through to the Login (and Forgot PIN) flow instead of forcing onboarding.
 
+## Update (Sep 2026) — Uniqueness Hardening for Users
+- **Only ONE Super Admin allowed** — enforced on POST /users and PATCH /users on the backend, and mirrored on the frontend so onboarding on a second device (or a stale form) fails fast with a clear message.
+- **Duplicate phone rejected** across all roles — backend now runs the check on both POST and PATCH; the frontend `addUser` propagates the backend error and DOES NOT commit the local write when the server rejects.
+- **Duplicate-safe reconciliation** — `pullFromServer` on a full sync (fresh device / after logout) HARD-REPLACES the local `users` cache with the server list, dropping any orphan / stale local duplicates. Delta syncs still merge, but a second reconciliation pass drops rows whose phone collides with a server-supplied user.
+- **One-shot cleanup endpoint** `POST /api/users/cleanup-duplicates` collapses existing duplicates (keeps the oldest per phone, keeps only the oldest super_admin). Exposed on the Manage Users screen behind a "Refresh" chip that first runs the cleanup and then does a full resync, showing a toast like "Cleaned 4 duplicates" when applicable.
+
 
 ## Update (Sep 2026) — Driver Attendance Card
 - New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.

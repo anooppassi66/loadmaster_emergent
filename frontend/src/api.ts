@@ -54,6 +54,12 @@ export const apiForgotVerify = (role: string, phone: string, answer: string) =>
 export const apiForgotReset = (resetToken: string, newPin: string) =>
   api.post<{ ok: boolean }>("/forgot-pin/reset", { resetToken, newPin });
 
+export const apiCleanupUsers = () =>
+  api.post<{ removed: string[]; kept: number }>(
+    "/users/cleanup-duplicates",
+    {},
+  );
+
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");
 export const apiCreateUser = (u: any) => api.post<any>("/users", u);
