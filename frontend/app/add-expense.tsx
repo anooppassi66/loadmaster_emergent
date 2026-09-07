@@ -31,6 +31,7 @@ const CATEGORIES = [
   "Fuel",
   "Vehicle Service",
   "Driver Salary",
+  "Driver Advance",
   "Toll",
   "Labour",
   "Office",

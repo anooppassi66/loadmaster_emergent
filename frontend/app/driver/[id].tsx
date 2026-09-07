@@ -114,6 +114,14 @@ export default function DriverDetailsScreen() {
       ),
     [expenses],
   );
+  // Advances (category "Driver Advance") — also counted as money given to driver
+  const advanceExpenses = useMemo(
+    () =>
+      expenses.filter(
+        (e) => (e.category || "").toLowerCase() === "driver advance",
+      ),
+    [expenses],
+  );
 
   const now = new Date();
   const [salaryMonth, setSalaryMonth] = useState(
@@ -148,10 +156,53 @@ export default function DriverDetailsScreen() {
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
   }, [salaryExpenses, salaryMonth]);
 
-  const salaryBalance = Math.max(earnedThisMonth - paidThisMonth, 0);
+  // Advance given this month (separate from regular salary)
+  const advanceThisMonth = useMemo(() => {
+    return advanceExpenses
+      .filter((e) => (e.date || "").startsWith(salaryMonth))
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  }, [advanceExpenses, salaryMonth]);
+
+  // Lifetime totals — used to auto-adjust advances against future earnings
+  const lifetimePaid = useMemo(() => {
+    const salary = salaryExpenses.reduce(
+      (s, e) => s + (Number(e.amount) || 0),
+      0,
+    );
+    const advance = advanceExpenses.reduce(
+      (s, e) => s + (Number(e.amount) || 0),
+      0,
+    );
+    return salary + advance;
+  }, [salaryExpenses, advanceExpenses]);
+
+  // Lifetime earned = sum of (present days × dailyRate) across every month
+  // that has attendance for this driver (current rate applies uniformly).
+  const lifetimeEarned = useMemo(() => {
+    const totalPresent = attendance.filter((a) => a.status === "present")
+      .length;
+    return Math.round(totalPresent * dailyRate);
+  }, [attendance, dailyRate]);
+
+  // Positive → we still owe the driver. Negative → driver owes us
+  // (i.e. outstanding advance that hasn't been worked off yet).
+  const netOwedToDriver = lifetimeEarned - lifetimePaid;
+  const outstandingAdvance = Math.max(0, -netOwedToDriver);
+  const netPayableNow = Math.max(0, netOwedToDriver);
+
+  // Kept for the "% paid" progress bar within the current month
+  const salaryBalance = Math.max(
+    earnedThisMonth - paidThisMonth - advanceThisMonth,
+    0,
+  );
   const salaryPercent =
     earnedThisMonth > 0
-      ? Math.min(100, Math.round((paidThisMonth / earnedThisMonth) * 100))
+      ? Math.min(
+          100,
+          Math.round(
+            ((paidThisMonth + advanceThisMonth) / earnedThisMonth) * 100,
+          ),
+        )
       : 0;
 
   // Build last 6 months breakdown
@@ -372,7 +423,7 @@ export default function DriverDetailsScreen() {
             })}
           </ScrollView>
 
-          {/* Earned (auto from attendance) / Paid / Balance breakdown */}
+          {/* Earned (auto from attendance) / Paid / Advance / Balance breakdown */}
           <View style={styles.salaryRow}>
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>EARNED</Text>
@@ -399,6 +450,19 @@ export default function DriverDetailsScreen() {
             </View>
             <View style={styles.vDivSalary} />
             <View style={styles.salaryCell}>
+              <Text style={styles.salaryCellLabel}>ADVANCE</Text>
+              <Text
+                testID="driver-salary-advance"
+                style={[
+                  styles.salaryCellValue,
+                  { color: "#B45309" },
+                ]}
+              >
+                {formatCurrency(advanceThisMonth)}
+              </Text>
+            </View>
+            <View style={styles.vDivSalary} />
+            <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>BALANCE</Text>
               <Text
                 testID="driver-salary-balance"
@@ -414,6 +478,33 @@ export default function DriverDetailsScreen() {
               </Text>
             </View>
           </View>
+
+          {/* Lifetime carry-over — auto-adjusts advances against future earnings */}
+          {outstandingAdvance > 0 ? (
+            <View style={styles.carryPill} testID="driver-advance-carry">
+              <Ionicons name="wallet-outline" size={14} color="#B45309" />
+              <Text style={styles.carryText}>
+                Outstanding advance to recover:{" "}
+                <Text style={styles.carryAmt}>
+                  {formatCurrency(outstandingAdvance)}
+                </Text>
+                {"  "}(auto-adjusts from next earnings)
+              </Text>
+            </View>
+          ) : netPayableNow > 0 ? (
+            <View
+              style={[styles.carryPill, { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" }]}
+              testID="driver-net-payable"
+            >
+              <Ionicons name="cash-outline" size={14} color="#16A34A" />
+              <Text style={[styles.carryText, { color: "#166534" }]}>
+                Net payable now (after all past advances):{" "}
+                <Text style={[styles.carryAmt, { color: "#16A34A" }]}>
+                  {formatCurrency(netPayableNow)}
+                </Text>
+              </Text>
+            </View>
+          ) : null}
 
           {/* Progress bar */}
           {dailyRate > 0 && earnedThisMonth > 0 ? (
@@ -438,27 +529,52 @@ export default function DriverDetailsScreen() {
             </View>
           ) : null}
 
-          <Pressable
-            testID="driver-pay-salary-btn"
-            onPress={() =>
-              router.push(
-                `/add-expense?category=${encodeURIComponent(
-                  "Driver Salary",
-                )}&driverId=${id}`,
-              )
-            }
-            style={({ pressed }) => [
-              styles.paySalaryBtn,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="cash" size={16} color={colors.onBrand} />
-            <Text style={styles.paySalaryText}>
-              {dailyRate > 0 && salaryBalance > 0
-                ? `Pay ${formatCurrency(salaryBalance)}`
-                : "Pay Salary"}
-            </Text>
-          </Pressable>
+          <View style={styles.paySalaryRow}>
+            <Pressable
+              testID="driver-pay-salary-btn"
+              onPress={() =>
+                router.push(
+                  `/add-expense?category=${encodeURIComponent(
+                    "Driver Salary",
+                  )}&driverId=${id}`,
+                )
+              }
+              style={({ pressed }) => [
+                styles.paySalaryBtn,
+                { flex: 1 },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="cash" size={16} color={colors.onBrand} />
+              <Text style={styles.paySalaryText}>
+                {netPayableNow > 0
+                  ? `Pay ${formatCurrency(netPayableNow)}`
+                  : "Pay Salary"}
+              </Text>
+            </Pressable>
+            <View style={{ width: spacing.sm }} />
+            <Pressable
+              testID="driver-give-advance-btn"
+              onPress={() =>
+                router.push(
+                  `/add-expense?category=${encodeURIComponent(
+                    "Driver Advance",
+                  )}&driverId=${id}`,
+                )
+              }
+              style={({ pressed }) => [
+                styles.paySalaryBtn,
+                {
+                  flex: 1,
+                  backgroundColor: "#F59E0B",
+                },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="wallet" size={16} color="#fff" />
+              <Text style={styles.paySalaryText}>Give Advance</Text>
+            </Pressable>
+          </View>
 
           <View style={styles.slipRow}>
             <Pressable
@@ -980,6 +1096,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
     paddingVertical: 12,
     borderRadius: radius.pill,
+  },
+  paySalaryRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  carryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.md,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  carryText: {
+    flex: 1,
+    color: "#92400E",
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
+  carryAmt: {
+    fontFamily: monoFont,
+    fontWeight: "900",
+    color: "#B45309",
   },
   paySalaryText: {
     color: colors.onBrand,

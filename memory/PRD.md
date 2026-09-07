@@ -216,3 +216,20 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Results are grouped: **CUSTOMERS (N)** cards → tap opens customer ledger. **TRIPS (N)** rows show customer · date · DC · material · vehicle · amount → tap jumps to the customer's ledger page.
 - Empty query → the normal Home layout (Quick Actions / Customers / Manage) is preserved. As soon as the user types anything, that content is replaced with the results view + a "No results" empty state if nothing matches.
 - Clear button (X icon) resets the search instantly.
+
+
+## Update (Sep 2026) — Recent Trips on Home
+- New **"Recent Trips" section** on the Home tab, between Quick Actions and Customers.
+- Shows the last 3 published trips (sorted by date desc) with customer name, date, DC number, material, vehicle, and amount.
+- Each card is tappable → jumps to that customer's ledger page.
+- "View all →" link opens the Trips tab. Empty state shows an "+ Add Trip" CTA.
+
+## Update (Sep 2026) — Advance to Driver (auto-adjusts against earnings)
+- New expense category **"Driver Advance"** added alongside "Driver Salary".
+- Driver Details salary card now has **4 stat cells** (EARNED / PAID / ADVANCE / BALANCE) and a new orange **"Give Advance"** button next to Pay Salary. Tapping it opens Add Expense with Driver Advance pre-selected + driver pre-linked.
+- Advance amounts are tracked lifetime and **auto-adjust against future earnings**:
+  - `lifetimeEarned = sum(presentDays × dailyRate)` across all months.
+  - `lifetimePaid = sum(Driver Salary) + sum(Driver Advance)` across all months.
+  - If `lifetimePaid > lifetimeEarned` (driver has been overpaid via advance) → amber pill: "Outstanding advance to recover: ₹X (auto-adjusts from next earnings)". Pay button drops back to just "Pay Salary".
+  - If `lifetimeEarned > lifetimePaid` → green pill: "Net payable now (after all past advances): ₹X". Pay button shows the exact adjusted amount.
+- Verified live with Kittu: earned ₹3,333 · advance ₹5,000 → "Outstanding advance to recover ₹1,667" appears and Pay button no longer shows an amount.
