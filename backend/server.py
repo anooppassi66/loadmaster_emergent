@@ -168,6 +168,16 @@ class Expense(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class Attendance(BaseModel):
+    id: str = Field(default_factory=new_id)
+    driverId: str
+    date: str  # YYYY-MM-DD
+    status: str  # "present" | "absent" | "half"
+    note: Optional[str] = ""
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 # ---------- Auth ----------
 
 class SignInIn(BaseModel):
@@ -315,6 +325,7 @@ make_crud("drivers", "drivers", Driver)
 make_crud("trips", "trips", Trip)
 make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)
+make_crud("attendances", "attendances", Attendance)
 
 
 # ---------- Delta sync ----------
@@ -341,6 +352,7 @@ async def sync(since: Optional[str] = None):
         "trips": await _fetch("trips"),
         "payments": await _fetch("payments"),
         "expenses": await _fetch("expenses"),
+        "attendances": await _fetch("attendances"),
     }
 
 

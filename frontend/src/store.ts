@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { pushDelete, pushEntity, pushUpdate } from "./sync";
 
@@ -11,6 +11,7 @@ const K = {
   trips: "gsm:trips",
   payments: "gsm:payments",
   expenses: "gsm:expenses",
+  attendances: "gsm:attendances",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -181,6 +182,70 @@ export async function deleteDriver(id: string): Promise<void> {
     list.filter((d) => d.id !== id),
   );
   pushDelete("drivers", id);
+}
+
+// ------------------ Attendance ------------------
+export async function listAttendance(): Promise<Attendance[]> {
+  return readList<Attendance>(K.attendances);
+}
+
+export async function listDriverAttendance(
+  driverId: string,
+): Promise<Attendance[]> {
+  const list = await listAttendance();
+  return list.filter((a) => a.driverId === driverId);
+}
+
+/**
+ * Set (upsert) attendance for a driver on a specific date.
+ * Passing status=null clears the record for that day.
+ */
+export async function setAttendance(
+  driverId: string,
+  date: string,
+  status: AttendanceStatus | null,
+  note?: string,
+): Promise<Attendance | null> {
+  const list = await listAttendance();
+  const idx = list.findIndex(
+    (a) => a.driverId === driverId && a.date === date,
+  );
+  // Clear case
+  if (status === null) {
+    if (idx === -1) return null;
+    const removed = list[idx];
+    list.splice(idx, 1);
+    await writeList(K.attendances, list);
+    pushDelete("attendances", removed.id);
+    return null;
+  }
+  if (idx !== -1) {
+    const cur = list[idx];
+    const next: Attendance = {
+      ...cur,
+      status,
+      note: note !== undefined ? note : cur.note,
+    };
+    list[idx] = next;
+    await writeList(K.attendances, list);
+    pushUpdate("attendances", cur.id, {
+      status: next.status,
+      note: next.note,
+    });
+    return next;
+  }
+  const rec: Attendance = {
+    id: uid(),
+    driverId,
+    date,
+    status,
+    note,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(rec);
+  await writeList(K.attendances, list);
+  pushEntity("attendances", rec);
+  return rec;
 }
 
 // ------------------ Trips ------------------

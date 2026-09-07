@@ -108,6 +108,17 @@ export type Expense = {
   createdAt: string;
 };
 
+export type AttendanceStatus = "present" | "absent" | "half";
+
+export type Attendance = {
+  id: string;
+  driverId: string;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  note?: string;
+  createdAt: string;
+};
+
 export type LedgerRow =
   | ({ type: "trip" } & Trip & { materialName?: string; vehicleNumber?: string })
   | ({ type: "payment" } & Payment);

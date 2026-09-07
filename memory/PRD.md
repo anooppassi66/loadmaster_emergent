@@ -83,3 +83,14 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - "Last 6 months" list with per-month status dot (green=paid, amber=partial, gray=due) and paid amount.
 - Salary payments reuse the existing `Expense` collection filtered by `category="Driver Salary"` and `driverId=<this driver>` — no new collection required, and P&L already accounts for them.
 
+## Update (Sep 2026) — Driver Attendance Card
+- New `Attendance` collection: `{ id, driverId, date (YYYY-MM-DD), status: 'present' | 'half' | 'absent', note?, createdAt }`. Backend model + CRUD (`/api/attendances`) + delta-sync wired end-to-end.
+- Store helpers: `listAttendance`, `listDriverAttendance`, `setAttendance(driverId, date, status | null)` (idempotent upsert; passing `null` clears the day).
+- Driver Details page now shows an **Attendance Card** under the Monthly Salary Card:
+  - Header + "Mark Today" quick action (marks the day as Present in one tap).
+  - Month chip strip (last 6 months, syncs with salary card visually).
+  - Stats row: **Present / Half / Absent / Days** (Days = Present + 0.5 × Half).
+  - Full calendar grid for the month (S–S weekday headers, today ring, future days disabled).
+  - Tap any day to cycle status: none → Present → Half → Absent → cleared.
+  - Legend row explaining the colour scheme.
+
