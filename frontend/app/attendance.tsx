@@ -51,13 +51,12 @@ export default function AttendanceListScreen() {
       string,
       {
         present: number;
-        half: number;
         absent: number;
         markedToday: boolean;
       }
     >();
     for (const d of drivers) {
-      m.set(d.id, { present: 0, half: 0, absent: 0, markedToday: false });
+      m.set(d.id, { present: 0, absent: 0, markedToday: false });
     }
     for (const a of attendance) {
       const rec = m.get(a.driverId);
@@ -65,7 +64,6 @@ export default function AttendanceListScreen() {
       if (a.date === todayIso) rec.markedToday = true;
       if (!a.date.startsWith(thisMonth)) continue;
       if (a.status === "present") rec.present++;
-      else if (a.status === "half") rec.half++;
       else if (a.status === "absent") rec.absent++;
     }
     return m;
@@ -177,14 +175,6 @@ export default function AttendanceListScreen() {
                   <View style={styles.mini}>
                     <Text style={[styles.miniPill, { color: colors.success }]}>
                       P {s?.present || 0}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.miniPill,
-                        { color: colors.warning || "#f59e0b" },
-                      ]}
-                    >
-                      H {s?.half || 0}
                     </Text>
                     <Text style={[styles.miniPill, { color: colors.error }]}>
                       A {s?.absent || 0}

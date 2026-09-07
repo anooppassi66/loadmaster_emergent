@@ -72,23 +72,20 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
   const attStats = useMemo(() => {
     let present = 0;
     let absent = 0;
-    let half = 0;
     for (const a of attendance) {
       if (!a.date.startsWith(attMonth)) continue;
       if (a.status === "present") present++;
       else if (a.status === "absent") absent++;
-      else if (a.status === "half") half++;
     }
-    const payableDays = present + half * 0.5;
-    return { present, absent, half, payableDays };
+    const payableDays = present;
+    return { present, absent, payableDays };
   }, [attendance, attMonth]);
 
   const cycle = async (date: string) => {
     const cur = attByDate.get(date);
     let next: AttendanceStatus | null;
     if (!cur) next = "present";
-    else if (cur === "present") next = "half";
-    else if (cur === "half") next = "absent";
+    else if (cur === "present") next = "absent";
     else next = null;
     await setAttendance(driverId, date, next);
     if (onChange) await onChange();
@@ -106,7 +103,7 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
         <View style={{ flex: 1 }}>
           <Text style={styles.salaryTitle}>Attendance</Text>
           <Text style={styles.salarySubtitle}>
-            Tap a date to cycle Present → Half → Absent
+            Tap a date to cycle Present → Absent
           </Text>
         </View>
         <Pressable
@@ -162,13 +159,6 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
         />
         <View style={styles.vDiv} />
         <Stat
-          label="HALF"
-          value={String(attStats.half)}
-          color={colors.warning || "#f59e0b"}
-          testID="driver-att-half"
-        />
-        <View style={styles.vDiv} />
-        <Stat
           label="ABSENT"
           value={String(attStats.absent)}
           color={colors.error}
@@ -199,11 +189,9 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
           const bg =
             cell.status === "present"
               ? colors.success
-              : cell.status === "half"
-                ? colors.warning || "#f59e0b"
-                : cell.status === "absent"
-                  ? colors.error
-                  : "transparent";
+              : cell.status === "absent"
+                ? colors.error
+                : "transparent";
           const fg = cell.status
             ? colors.onBrand
             : cell.isFuture
@@ -245,7 +233,6 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
 
       <View style={styles.attLegend}>
         <Legend color={colors.success} label="Present" />
-        <Legend color={colors.warning || "#f59e0b"} label="Half day" />
         <Legend color={colors.error} label="Absent" />
       </View>
     </View>

@@ -114,7 +114,27 @@ export default function DriverDetailsScreen() {
     () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
   );
 
+  const driverType: "salaried" | "rent" =
+    (driver?.driverType as "salaried" | "rent") || "salaried";
   const salaryMonthly = driver?.monthlySalary || 0;
+  const dailyRent = driver?.dailyRent || 0;
+
+  // Days present in the selected month → drives auto-earning calculation
+  const presentDaysThisMonth = useMemo(() => {
+    return attendance.filter(
+      (a) => a.date.startsWith(salaryMonth) && a.status === "present",
+    ).length;
+  }, [attendance, salaryMonth]);
+
+  const dailyRate =
+    driverType === "salaried"
+      ? salaryMonthly > 0
+        ? salaryMonthly / 30
+        : 0
+      : dailyRent;
+
+  // Auto-earned this month = present days × daily rate
+  const earnedThisMonth = Math.round(presentDaysThisMonth * dailyRate);
 
   const paidThisMonth = useMemo(() => {
     return salaryExpenses
@@ -122,10 +142,10 @@ export default function DriverDetailsScreen() {
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
   }, [salaryExpenses, salaryMonth]);
 
-  const salaryBalance = Math.max(salaryMonthly - paidThisMonth, 0);
+  const salaryBalance = Math.max(earnedThisMonth - paidThisMonth, 0);
   const salaryPercent =
-    salaryMonthly > 0
-      ? Math.min(100, Math.round((paidThisMonth / salaryMonthly) * 100))
+    earnedThisMonth > 0
+      ? Math.min(100, Math.round((paidThisMonth / earnedThisMonth) * 100))
       : 0;
 
   // Build last 6 months breakdown
@@ -149,9 +169,13 @@ export default function DriverDetailsScreen() {
       const paid = salaryExpenses
         .filter((e) => (e.date || "").startsWith(m.key))
         .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      return { ...m, paid };
+      const presentDays = attendance.filter(
+        (a) => a.date.startsWith(m.key) && a.status === "present",
+      ).length;
+      const earned = Math.round(presentDays * dailyRate);
+      return { ...m, paid, earned, presentDays };
     });
-  }, [monthOptions, salaryExpenses]);
+  }, [monthOptions, salaryExpenses, attendance, dailyRate]);
 
   const custName = (cid?: string) =>
     customers.find((c) => c.id === cid)?.name || "Customer";
@@ -270,14 +294,20 @@ export default function DriverDetailsScreen() {
         <View style={styles.salaryCard}>
           <View style={styles.salaryHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.salaryTitle}>Monthly Salary</Text>
+              <Text style={styles.salaryTitle}>
+                {driverType === "rent" ? "Rent Earnings" : "Monthly Salary"}
+              </Text>
               <Text style={styles.salarySubtitle}>
-                {salaryMonthly > 0
-                  ? `₹${salaryMonthly.toLocaleString("en-IN")} per month`
-                  : "No monthly salary set"}
+                {driverType === "salaried"
+                  ? salaryMonthly > 0
+                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(salaryMonthly / 30).toLocaleString("en-IN")} per Present day`
+                    : "No monthly salary set"
+                  : dailyRent > 0
+                    ? `₹${dailyRent.toLocaleString("en-IN")} per Present day`
+                    : "No daily rent set"}
               </Text>
             </View>
-            {salaryMonthly === 0 ? (
+            {(driverType === "salaried" ? salaryMonthly : dailyRent) === 0 ? (
               <Pressable
                 testID="driver-set-salary-btn"
                 onPress={() => id && router.push(`/add-driver?editId=${id}`)}
@@ -336,8 +366,22 @@ export default function DriverDetailsScreen() {
             })}
           </ScrollView>
 
-          {/* Paid / Balance breakdown */}
+          {/* Earned (auto from attendance) / Paid / Balance breakdown */}
           <View style={styles.salaryRow}>
+            <View style={styles.salaryCell}>
+              <Text style={styles.salaryCellLabel}>EARNED</Text>
+              <Text
+                testID="driver-salary-earned"
+                style={[styles.salaryCellValue, { color: colors.brandPrimary }]}
+              >
+                {dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
+              </Text>
+              <Text style={styles.salaryCellSub}>
+                {presentDaysThisMonth} present day
+                {presentDaysThisMonth === 1 ? "" : "s"}
+              </Text>
+            </View>
+            <View style={styles.vDivSalary} />
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>PAID</Text>
               <Text
@@ -360,13 +404,13 @@ export default function DriverDetailsScreen() {
                   },
                 ]}
               >
-                {salaryMonthly > 0 ? formatCurrency(salaryBalance) : "—"}
+                {dailyRate > 0 ? formatCurrency(salaryBalance) : "—"}
               </Text>
             </View>
           </View>
 
           {/* Progress bar */}
-          {salaryMonthly > 0 ? (
+          {dailyRate > 0 && earnedThisMonth > 0 ? (
             <View style={styles.progressWrap}>
               <View style={styles.progressTrack}>
                 <View
@@ -383,7 +427,7 @@ export default function DriverDetailsScreen() {
                 />
               </View>
               <Text style={styles.progressText}>
-                {salaryPercent}% of monthly salary paid
+                {salaryPercent}% of earned amount paid
               </Text>
             </View>
           ) : null}
@@ -404,7 +448,7 @@ export default function DriverDetailsScreen() {
           >
             <Ionicons name="cash" size={16} color={colors.onBrand} />
             <Text style={styles.paySalaryText}>
-              {salaryMonthly > 0 && salaryBalance > 0
+              {dailyRate > 0 && salaryBalance > 0
                 ? `Pay ${formatCurrency(salaryBalance)}`
                 : "Pay Salary"}
             </Text>
@@ -414,9 +458,9 @@ export default function DriverDetailsScreen() {
           <View style={styles.historyWrap}>
             <Text style={styles.historyTitle}>Last 6 months</Text>
             {salaryHistory.map((h) => {
-              const isTarget = salaryMonthly > 0;
-              const status = isTarget
-                ? h.paid >= salaryMonthly
+              const hasTarget = h.earned > 0;
+              const status = hasTarget
+                ? h.paid >= h.earned
                   ? "paid"
                   : h.paid > 0
                     ? "partial"
@@ -439,7 +483,15 @@ export default function DriverDetailsScreen() {
                   <View
                     style={[styles.statusDot, { backgroundColor: dotColor }]}
                   />
-                  <Text style={styles.historyMonth}>{h.label}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.historyMonth}>{h.label}</Text>
+                    {hasTarget ? (
+                      <Text style={styles.historySub}>
+                        {h.presentDays}d present · earned{" "}
+                        {formatCurrency(h.earned)}
+                      </Text>
+                    ) : null}
+                  </View>
                   <Text
                     style={[
                       styles.historyAmt,
@@ -821,6 +873,13 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     marginTop: 4,
   },
+  salaryCellSub: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: 2,
+    textAlign: "center",
+  },
   progressWrap: {
     marginBottom: spacing.md,
   },
@@ -881,10 +940,15 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   historyMonth: {
-    flex: 1,
     fontSize: 13,
     fontWeight: "700",
     color: colors.onSurface,
+  },
+  historySub: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: 1,
   },
   historyAmt: {
     fontFamily: monoFont,

@@ -130,16 +130,28 @@ export async function getDriver(id: string): Promise<Driver | null> {
 export async function addDriver(input: {
   name: string;
   phone?: string;
+  driverType?: "salaried" | "rent";
   monthlySalary?: number;
+  dailyRent?: number;
 }): Promise<Driver> {
   const list = await listDrivers();
+  const type: "salaried" | "rent" = input.driverType || "salaried";
   const d: Driver = {
     id: uid(),
     name: input.name.trim(),
     phone: input.phone?.trim() || undefined,
+    driverType: type,
     monthlySalary:
-      typeof input.monthlySalary === "number" && !isNaN(input.monthlySalary)
+      type === "salaried" &&
+      typeof input.monthlySalary === "number" &&
+      !isNaN(input.monthlySalary)
         ? input.monthlySalary
+        : undefined,
+    dailyRent:
+      type === "rent" &&
+      typeof input.dailyRent === "number" &&
+      !isNaN(input.dailyRent)
+        ? input.dailyRent
         : undefined,
   };
   list.push(d);
@@ -149,12 +161,20 @@ export async function addDriver(input: {
 }
 export async function updateDriver(
   id: string,
-  patch: { name?: string; phone?: string; monthlySalary?: number },
+  patch: {
+    name?: string;
+    phone?: string;
+    driverType?: "salaried" | "rent";
+    monthlySalary?: number;
+    dailyRent?: number;
+  },
 ): Promise<Driver | null> {
   const list = await listDrivers();
   const idx = list.findIndex((d) => d.id === id);
   if (idx === -1) return null;
   const cur = list[idx];
+  const nextType: "salaried" | "rent" =
+    patch.driverType ?? cur.driverType ?? "salaried";
   const next: Driver = {
     ...cur,
     name: patch.name !== undefined ? patch.name.trim() : cur.name,
@@ -162,13 +182,24 @@ export async function updateDriver(
       patch.phone !== undefined
         ? patch.phone.trim() || undefined
         : cur.phone,
+    driverType: nextType,
     monthlySalary:
-      patch.monthlySalary !== undefined
-        ? typeof patch.monthlySalary === "number" &&
-          !isNaN(patch.monthlySalary)
-          ? patch.monthlySalary
-          : undefined
-        : cur.monthlySalary,
+      nextType === "salaried"
+        ? patch.monthlySalary !== undefined
+          ? typeof patch.monthlySalary === "number" &&
+            !isNaN(patch.monthlySalary)
+            ? patch.monthlySalary
+            : undefined
+          : cur.monthlySalary
+        : undefined,
+    dailyRent:
+      nextType === "rent"
+        ? patch.dailyRent !== undefined
+          ? typeof patch.dailyRent === "number" && !isNaN(patch.dailyRent)
+            ? patch.dailyRent
+            : undefined
+          : cur.dailyRent
+        : undefined,
   };
   list[idx] = next;
   await writeList(K.drivers, list);

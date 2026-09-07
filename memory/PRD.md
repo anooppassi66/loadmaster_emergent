@@ -163,3 +163,20 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Frontend `signIn(phone, pin)` in `store.ts` mirrors the same behaviour locally, and login screen paints both fields red + shows an inline error on failure.
 - `Forgot PIN?` link is preserved (it still uses role + phone for the recovery wizard, unchanged).
 - Verified end-to-end via screenshot: wrong creds → red state + error, correct creds → home dashboard.
+
+
+## Update (Sep 2026) — Attendance-driven Salary & Rent Drivers
+- **Driver type toggle** on Add / Edit Driver: `Salaried` (default) or `Rent Driver`
+  - Salaried: keeps `monthlySalary` field. Daily rate = `monthlySalary ÷ 30`.
+  - Rent Driver: new `dailyRent` field. Paid only for Present days.
+  - Backend `Driver` model now stores `driverType` + `dailyRent`.
+- **Half-day attendance removed** everywhere:
+  - `AttendanceStatus` shrunk to `"present" | "absent"`; calendar cycles Present → Absent → cleared.
+  - Attendance stat row and legend show only PRESENT / ABSENT / DAYS (no HALF).
+  - Attendance list page (`/attendance`) driver mini-stats show only P/A.
+- **Auto-calculated salary card** on Driver Details:
+  - New **EARNED** cell = `presentDays × dailyRate` for the selected month.
+  - BALANCE = EARNED − PAID (progress bar tracks paid % of earned).
+  - Pay button label shows the exact due amount (e.g. "Pay ₹3,333.00").
+  - "Last 6 months" history shows per-month "Xd present · earned ₹Y" beside paid amount.
+- Verified live: seeded Kittu (₹25,000/mo → ₹833/day) marked 4 present + 1 absent in Sept → EARNED = ₹3,333, DAYS = 4, no HALF anywhere.

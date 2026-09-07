@@ -18,11 +18,15 @@ export type Vehicle = {
   number: string;
 };
 
+export type DriverType = "salaried" | "rent";
+
 export type Driver = {
   id: string;
   name: string;
   phone?: string;
-  monthlySalary?: number;
+  driverType?: DriverType; // defaults to "salaried"
+  monthlySalary?: number; // used when driverType === "salaried"
+  dailyRent?: number; // used when driverType === "rent"
 };
 
 export type Trip = {
@@ -133,7 +137,7 @@ export type Expense = {
   createdAt: string;
 };
 
-export type AttendanceStatus = "present" | "absent" | "half";
+export type AttendanceStatus = "present" | "absent";
 
 export type Attendance = {
   id: string;

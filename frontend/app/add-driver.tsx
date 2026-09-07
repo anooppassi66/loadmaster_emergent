@@ -23,6 +23,8 @@ import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 
+type DType = "salaried" | "rent";
+
 export default function AddDriverScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -31,12 +33,15 @@ export default function AddDriverScreen() {
   const editing = !!params.editId;
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [driverType, setDriverType] = useState<DType>("salaried");
   const [salary, setSalary] = useState("");
+  const [rent, setRent] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
     salary?: string;
+    rent?: string;
   }>({});
 
   const load = useCallback(async () => {
@@ -57,9 +62,16 @@ export default function AddDriverScreen() {
       if (d) {
         setName(d.name || "");
         setPhone(d.phone || "");
+        const dt = (d.driverType as DType) || "salaried";
+        setDriverType(dt);
         setSalary(
           typeof d.monthlySalary === "number" && d.monthlySalary > 0
             ? String(d.monthlySalary)
+            : "",
+        );
+        setRent(
+          typeof d.dailyRent === "number" && d.dailyRent > 0
+            ? String(d.dailyRent)
             : "",
         );
       }
@@ -67,30 +79,45 @@ export default function AddDriverScreen() {
   }, [params.editId]);
 
   const onSave = async () => {
-    const e: { name?: string; phone?: string; salary?: string } = {};
+    const e: { name?: string; phone?: string; salary?: string; rent?: string } =
+      {};
     if (!name.trim()) e.name = "Driver name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
-    if (salary && isNaN(Number(salary)))
+    if (driverType === "salaried" && salary && isNaN(Number(salary)))
       e.salary = "Salary must be a number";
+    if (driverType === "rent" && rent && isNaN(Number(rent)))
+      e.rent = "Daily rent must be a number";
     setErrors(e);
     if (Object.keys(e).length > 0) return;
-    const salaryNum = salary ? Number(salary) : undefined;
+    const salaryNum =
+      driverType === "salaried" && salary ? Number(salary) : undefined;
+    const rentNum = driverType === "rent" && rent ? Number(rent) : undefined;
     if (editing && params.editId) {
       await updateDriver(params.editId, {
         name,
         phone,
+        driverType,
         monthlySalary: salaryNum,
+        dailyRent: rentNum,
       });
       toast.success("Driver updated");
       router.back();
       return;
     }
-    await addDriver({ name, phone, monthlySalary: salaryNum });
+    await addDriver({
+      name,
+      phone,
+      driverType,
+      monthlySalary: salaryNum,
+      dailyRent: rentNum,
+    });
     toast.success("Driver added successfully");
     setName("");
     setPhone("");
+    setDriverType("salaried");
     setSalary("");
+    setRent("");
     load();
   };
 
@@ -139,20 +166,103 @@ export default function AddDriverScreen() {
             mono
             error={errors.phone}
           />
-          <Field
-            testID="add-driver-salary"
-            label="Monthly Salary (₹, optional)"
-            placeholder="e.g. 15000"
-            value={salary}
-            onChangeText={(t) => {
-              setSalary(t.replace(/[^\d]/g, ""));
-              if (errors.salary)
-                setErrors((p) => ({ ...p, salary: undefined }));
-            }}
-            keyboardType="numeric"
-            mono
-            error={errors.salary}
-          />
+
+          {/* Driver Type toggle */}
+          <Text style={styles.fieldLabel}>DRIVER TYPE</Text>
+          <View style={styles.typeRow}>
+            <Pressable
+              testID="add-driver-type-salaried"
+              onPress={() => setDriverType("salaried")}
+              style={[
+                styles.typeChip,
+                driverType === "salaried" && styles.typeChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.typeChipText,
+                  driverType === "salaried" && styles.typeChipTextActive,
+                ]}
+              >
+                Salaried
+              </Text>
+              <Text
+                style={[
+                  styles.typeChipHint,
+                  driverType === "salaried" && { color: colors.onBrand },
+                ]}
+              >
+                Monthly salary
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="add-driver-type-rent"
+              onPress={() => setDriverType("rent")}
+              style={[
+                styles.typeChip,
+                driverType === "rent" && styles.typeChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.typeChipText,
+                  driverType === "rent" && styles.typeChipTextActive,
+                ]}
+              >
+                Rent Driver
+              </Text>
+              <Text
+                style={[
+                  styles.typeChipHint,
+                  driverType === "rent" && { color: colors.onBrand },
+                ]}
+              >
+                Per-day rent
+              </Text>
+            </Pressable>
+          </View>
+
+          {driverType === "salaried" ? (
+            <>
+              <Field
+                testID="add-driver-salary"
+                label="Monthly Salary (₹, optional)"
+                placeholder="e.g. 20000"
+                value={salary}
+                onChangeText={(t) => {
+                  setSalary(t.replace(/[^\d]/g, ""));
+                  if (errors.salary)
+                    setErrors((p) => ({ ...p, salary: undefined }));
+                }}
+                keyboardType="numeric"
+                mono
+                error={errors.salary}
+              />
+              <Text style={styles.hintText}>
+                {salary && Number(salary) > 0
+                  ? `≈ ₹${Math.round(Number(salary) / 30).toLocaleString("en-IN")} per Present day (₹${Number(salary).toLocaleString("en-IN")} ÷ 30)`
+                  : "Divided by 30 → earned only on Present days"}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Field
+                testID="add-driver-rent"
+                label="Daily Rent (₹)"
+                placeholder="e.g. 800"
+                value={rent}
+                onChangeText={(t) => {
+                  setRent(t.replace(/[^\d]/g, ""));
+                  if (errors.rent) setErrors((p) => ({ ...p, rent: undefined }));
+                }}
+                keyboardType="numeric"
+                mono
+                error={errors.rent}
+              />
+              <Text style={styles.hintText}>Paid only for Present days</Text>
+            </>
+          )}
+
           <Button
             testID="add-driver-save"
             label={editing ? "Save Changes" : "+ Add Driver"}
@@ -167,40 +277,75 @@ export default function AddDriverScreen() {
               {items.length === 0 ? (
                 <Text style={styles.emptyText}>No drivers yet</Text>
               ) : (
-                items.map((d) => (
-                  <View
-                    key={d.id}
-                    style={styles.row}
-                    testID={`driver-row-${d.id}`}
-                  >
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {d.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowName}>{d.name}</Text>
-                      <View style={styles.metaRow}>
-                        {d.phone ? (
-                          <Text style={styles.rowPhone}>📞 {d.phone}</Text>
-                        ) : null}
-                        {typeof d.monthlySalary === "number" &&
-                        d.monthlySalary > 0 ? (
-                          <Text style={styles.rowSalary}>
-                            ₹{d.monthlySalary.toLocaleString("en-IN")}/mo
-                          </Text>
-                        ) : null}
-                      </View>
-                    </View>
-                    <Pressable
-                      testID={`driver-delete-${d.id}`}
-                      onPress={() => onDelete(d.id)}
-                      style={styles.delBtn}
+                items.map((d) => {
+                  const type: DType = (d.driverType as DType) || "salaried";
+                  return (
+                    <View
+                      key={d.id}
+                      style={styles.row}
+                      testID={`driver-row-${d.id}`}
                     >
-                      <Text style={styles.delBtnText}>Remove</Text>
-                    </Pressable>
-                  </View>
-                ))
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>
+                          {d.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.nameRow}>
+                          <Text style={styles.rowName}>{d.name}</Text>
+                          <View
+                            style={[
+                              styles.typeBadge,
+                              type === "rent"
+                                ? { backgroundColor: "#FEF3C7" }
+                                : { backgroundColor: colors.brandSecondary },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.typeBadgeText,
+                                {
+                                  color:
+                                    type === "rent"
+                                      ? "#B45309"
+                                      : colors.onBrandSecondary,
+                                },
+                              ]}
+                            >
+                              {type === "rent" ? "RENT" : "SALARIED"}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.metaRow}>
+                          {d.phone ? (
+                            <Text style={styles.rowPhone}>📞 {d.phone}</Text>
+                          ) : null}
+                          {type === "salaried" &&
+                          typeof d.monthlySalary === "number" &&
+                          d.monthlySalary > 0 ? (
+                            <Text style={styles.rowSalary}>
+                              ₹{d.monthlySalary.toLocaleString("en-IN")}/mo
+                            </Text>
+                          ) : null}
+                          {type === "rent" &&
+                          typeof d.dailyRent === "number" &&
+                          d.dailyRent > 0 ? (
+                            <Text style={styles.rowSalary}>
+                              ₹{d.dailyRent.toLocaleString("en-IN")}/day
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      <Pressable
+                        testID={`driver-delete-${d.id}`}
+                        onPress={() => onDelete(d.id)}
+                        style={styles.delBtn}
+                      >
+                        <Text style={styles.delBtnText}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })
               )}
             </>
           )}
@@ -240,6 +385,53 @@ const styles = StyleSheet.create({
     textAlign: "center",
     padding: spacing.lg,
   },
+  fieldLabel: {
+    color: colors.muted,
+    fontWeight: "800",
+    fontSize: 11,
+    letterSpacing: 0.8,
+    marginBottom: 6,
+    marginTop: spacing.sm,
+  },
+  typeRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  typeChip: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+  },
+  typeChipActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  typeChipText: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  typeChipTextActive: { color: colors.onBrand },
+  typeChipHint: {
+    fontSize: 10,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "700",
+  },
+  hintText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: -8,
+    marginBottom: spacing.md,
+    marginLeft: 4,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -250,6 +442,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     marginBottom: spacing.sm,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  typeBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  typeBadgeText: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.5,
   },
   avatar: {
     width: 36,
