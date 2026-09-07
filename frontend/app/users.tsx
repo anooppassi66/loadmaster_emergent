@@ -15,9 +15,11 @@ import {
   addUser,
   deleteUser,
   listUsers,
+  setUserDisabled,
   updateUser,
 } from "../src/store";
-import type { User, UserRole } from "../src/types";
+import type { User, UserPermissions, UserRole } from "../src/types";
+import { DEFAULT_SUPERVISOR_PERMISSIONS } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
@@ -52,6 +54,9 @@ export default function UsersScreen() {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [role, setRole] = useState<UserRole>("admin");
+  const [permissions, setPermissions] = useState<UserPermissions>({
+    ...DEFAULT_SUPERVISOR_PERMISSIONS,
+  });
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
@@ -85,6 +90,9 @@ export default function UsersScreen() {
         setPhone(editing.phone);
         setPin(editing.pin);
         setRole(editing.role === "super_admin" ? "admin" : editing.role);
+        setPermissions(
+          editing.permissions || { ...DEFAULT_SUPERVISOR_PERMISSIONS },
+        );
       }
     }
   }, [editId]);
@@ -100,6 +108,7 @@ export default function UsersScreen() {
     setPhone("");
     setPin("");
     setRole("admin");
+    setPermissions({ ...DEFAULT_SUPERVISOR_PERMISSIONS });
     setErrors({});
     if (editId) router.setParams({ editId: undefined as any });
   };
@@ -121,7 +130,8 @@ export default function UsersScreen() {
           phone: phone.trim(),
           pin: pin.trim(),
           role,
-        });
+          permissions: role === "supervisor" ? permissions : undefined,
+        } as any);
         toast.show("User updated");
       } else {
         await addUser({
@@ -129,6 +139,7 @@ export default function UsersScreen() {
           phone: phone.trim(),
           pin: pin.trim(),
           role,
+          permissions: role === "supervisor" ? permissions : undefined,
         });
         toast.show(`${role === "admin" ? "Admin" : "Supervisor"} added`);
       }
@@ -221,6 +232,45 @@ export default function UsersScreen() {
               value={roleLabel}
               onPress={() => setRolePickerOpen(true)}
             />
+
+            {role === "supervisor" ? (
+              <View style={styles.permBox}>
+                <Text style={styles.permHeader}>Supervisor Permissions</Text>
+                <PermToggle
+                  testID="perm-canAddCustomer"
+                  label="Add new customers"
+                  value={permissions.canAddCustomer}
+                  onChange={(v) =>
+                    setPermissions((p) => ({ ...p, canAddCustomer: v }))
+                  }
+                />
+                <PermToggle
+                  testID="perm-canAddVehicle"
+                  label="Add new vehicles"
+                  value={permissions.canAddVehicle}
+                  onChange={(v) =>
+                    setPermissions((p) => ({ ...p, canAddVehicle: v }))
+                  }
+                />
+                <PermToggle
+                  testID="perm-canAddDriver"
+                  label="Add new drivers"
+                  value={permissions.canAddDriver}
+                  onChange={(v) =>
+                    setPermissions((p) => ({ ...p, canAddDriver: v }))
+                  }
+                />
+                <PermToggle
+                  testID="perm-canAddExpense"
+                  label="Add expenses"
+                  value={permissions.canAddExpense}
+                  onChange={(v) =>
+                    setPermissions((p) => ({ ...p, canAddExpense: v }))
+                  }
+                />
+              </View>
+            ) : null}
+
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
                 <Button
@@ -264,7 +314,14 @@ export default function UsersScreen() {
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>{u.name}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={styles.rowName}>{u.name}</Text>
+                    {u.disabled ? (
+                      <View style={styles.disabledPill}>
+                        <Text style={styles.disabledPillText}>DISABLED</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.rowPhone}>{u.phone}</Text>
                 </View>
                 <View
@@ -315,6 +372,24 @@ export default function UsersScreen() {
             onPress: () =>
               rowSheet.user &&
               router.setParams({ editId: rowSheet.user.id as any }),
+          },
+          {
+            key: "toggle",
+            label: rowSheet.user?.disabled ? "Enable User" : "Disable User",
+            icon: rowSheet.user?.disabled ? "✓" : "⏸",
+            tone: rowSheet.user?.disabled ? "brand" : "danger",
+            testID: "user-row-toggle-disabled",
+            onPress: async () => {
+              if (!rowSheet.user) return;
+              await setUserDisabled(
+                rowSheet.user.id,
+                !rowSheet.user.disabled,
+              );
+              await load();
+              toast.show(
+                rowSheet.user.disabled ? "User enabled" : "User disabled",
+              );
+            },
           },
           {
             key: "delete",
@@ -375,6 +450,45 @@ function rolePillFg(r: UserRole): string {
   return colors.success;
 }
 
+function PermToggle({
+  testID,
+  label,
+  value,
+  onChange,
+}: {
+  testID?: string;
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [
+        styles.permRow,
+        pressed && { opacity: 0.85 },
+      ]}
+      hitSlop={4}
+    >
+      <Text style={styles.permLabel}>{label}</Text>
+      <View
+        style={[
+          styles.permSwitch,
+          { backgroundColor: value ? colors.brand : "#CBD5E1" },
+        ]}
+      >
+        <View
+          style={[
+            styles.permKnob,
+            value ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" },
+          ]}
+        />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },
@@ -430,5 +544,59 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.6,
+  },
+  disabledPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+  },
+  disabledPillText: {
+    color: "#991B1B",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  permBox: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  permHeader: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: spacing.sm,
+  },
+  permRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+  },
+  permLabel: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.onSurface,
+    fontWeight: "700",
+  },
+  permSwitch: {
+    width: 42,
+    height: 24,
+    borderRadius: 12,
+    padding: 2,
+  },
+  permKnob: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#fff",
   },
 });

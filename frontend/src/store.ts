@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Customer, Driver, Expense, Material, Payment, Trip, User, UserRole, Vehicle } from "./types";
+import type { Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 
 const K = {
   customers: "gsm:customers",
@@ -535,13 +536,13 @@ export async function addUser(input: {
   phone: string;
   pin: string;
   role: UserRole;
+  permissions?: UserPermissions;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
   }
-  // Enforce unique PIN within the same role so login-by-role can identify the user
   if (list.some((u) => u.role === input.role && u.pin === input.pin.trim())) {
     throw new Error(
       `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
@@ -554,6 +555,12 @@ export async function addUser(input: {
     pin: input.pin.trim(),
     role: input.role,
     createdAt: new Date().toISOString(),
+    disabled: false,
+    permissions:
+      input.permissions ||
+      (input.role === "supervisor"
+        ? { ...DEFAULT_SUPERVISOR_PERMISSIONS }
+        : undefined),
   };
   list.push(u);
   await writeList(K.users, list);
@@ -618,12 +625,29 @@ export async function signInByRole(
   pin: string,
 ): Promise<User> {
   const list = await listUsers();
-  const match = list.find((u) => u.role === role && u.pin === pin.trim());
+  const match = list.find(
+    (u) => u.role === role && u.pin === pin.trim() && !u.disabled,
+  );
   if (!match) {
+    // Distinguish disabled vs wrong pin for better UX
+    const disabled = list.find(
+      (u) => u.role === role && u.pin === pin.trim() && u.disabled,
+    );
+    if (disabled) {
+      throw new Error("This account is disabled. Contact your admin.");
+    }
     throw new Error("Incorrect password for the selected role");
   }
   await AsyncStorage.setItem(K.session, match.id);
   return match;
+}
+
+export async function setUserDisabled(id: string, disabled: boolean): Promise<void> {
+  await updateUser(id, { disabled } as any);
+  if (disabled) {
+    const sess = await getSessionUserId();
+    if (sess === id) await signOut();
+  }
 }
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);

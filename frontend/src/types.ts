@@ -52,6 +52,20 @@ export type Trip = {
 
 export type UserRole = "super_admin" | "admin" | "supervisor";
 
+export type UserPermissions = {
+  canAddCustomer: boolean;
+  canAddVehicle: boolean;
+  canAddDriver: boolean;
+  canAddExpense: boolean;
+};
+
+export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
+  canAddCustomer: true,
+  canAddVehicle: true,
+  canAddDriver: false,
+  canAddExpense: true,
+};
+
 export type User = {
   id: string;
   name: string;
@@ -59,6 +73,8 @@ export type User = {
   pin: string; // 4-digit
   role: UserRole;
   createdAt: string;
+  disabled?: boolean;
+  permissions?: UserPermissions;
 };
 
 export const PAYMENT_METHODS = [

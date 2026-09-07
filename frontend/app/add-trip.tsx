@@ -482,7 +482,11 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, customer: undefined }));
         }}
         emptyText="No customers yet"
-        onAddNew={() => router.push("/add-customer")}
+        onAddNew={
+          !isSupervisor || me?.permissions?.canAddCustomer !== false
+            ? () => router.push("/add-customer")
+            : undefined
+        }
       />
       <PickerModal
         visible={showMat}
@@ -494,7 +498,7 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, material: undefined }));
         }}
         emptyText="No materials yet"
-        onAddNew={() => router.push("/add-material")}
+        onAddNew={!isSupervisor ? () => router.push("/add-material") : undefined}
       />
       <PickerModal
         visible={showVeh}
@@ -506,7 +510,11 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, vehicle: undefined }));
         }}
         emptyText="No vehicles yet"
-        onAddNew={() => router.push("/add-vehicle")}
+        onAddNew={
+          !isSupervisor || me?.permissions?.canAddVehicle !== false
+            ? () => router.push("/add-vehicle")
+            : undefined
+        }
       />
       <PickerModal
         visible={showDriver}
@@ -522,7 +530,11 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, driver: undefined }));
         }}
         emptyText="No drivers yet"
-        onAddNew={() => router.push("/add-driver")}
+        onAddNew={
+          !isSupervisor || me?.permissions?.canAddDriver === true
+            ? () => router.push("/add-driver")
+            : undefined
+        }
       />
     </View>
   );

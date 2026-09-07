@@ -17,10 +17,11 @@ import {
   listDrivers,
   listMaterials,
   listTrips,
+  listUsers,
   listVehicles,
   signOut,
 } from "../../src/store";
-import type { Customer, Driver, Material, Trip, UserRole, Vehicle } from "../../src/types";
+import type { Customer, Driver, Material, Trip, User, UserRole, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -59,24 +60,27 @@ export default function TripsScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [query, setQuery] = useState("");
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
 
   const load = useCallback(async () => {
-    const [t, c, m, v, dr] = await Promise.all([
+    const [t, c, m, v, dr, us] = await Promise.all([
       listTrips(),
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
+      listUsers(),
     ]);
     setTrips(t.sort((a, b) => (a.date < b.date ? 1 : -1)));
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    setUsers(us);
   }, []);
 
   useFocusEffect(
@@ -247,7 +251,7 @@ export default function TripsScreen() {
           ) : null}
         </View>
         <View style={styles.headerActions}>
-          {isSupervisor ? (
+          {isSupervisor && me?.permissions?.canAddExpense !== false ? (
             <Pressable
               testID="trips-add-expense-btn"
               onPress={() => router.push("/add-expense")}
@@ -433,6 +437,17 @@ export default function TripsScreen() {
                   <Text style={styles.viewBillText}>View Bill</Text>
                 </Pressable>
               ) : null}
+              {(() => {
+                const creator = users.find((u) => u.id === item.createdByUserId);
+                if (!creator) return null;
+                const dt = new Date(item.createdAt);
+                const dtStr = `${dt.getDate().toString().padStart(2, "0")} ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+                return (
+                  <Text style={styles.createdBy}>
+                    Created by: {creator.name} — {dtStr}
+                  </Text>
+                );
+              })()}
             </Pressable>
           );
         }}
@@ -583,6 +598,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.onSurfaceSecondary,
     fontWeight: "600",
+  },
+  createdBy: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    fontSize: 11,
+    color: colors.muted,
+    fontStyle: "italic",
   },
   iconBtnLegacy: {
     width: 40,
