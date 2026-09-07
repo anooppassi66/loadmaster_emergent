@@ -36,6 +36,12 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { AttendanceCard } from "../../src/AttendanceCard";
+import {
+  buildSalarySlipHTML,
+  buildSalarySlipSummary,
+  sharePdf,
+  shareToWhatsApp,
+} from "../../src/pdf";
 
 export default function DriverDetailsScreen() {
   const insets = useSafeAreaInsets();
@@ -453,6 +459,72 @@ export default function DriverDetailsScreen() {
                 : "Pay Salary"}
             </Text>
           </Pressable>
+
+          <View style={styles.slipRow}>
+            <Pressable
+              testID="driver-slip-share-btn"
+              onPress={async () => {
+                if (!driver) return;
+                const html = buildSalarySlipHTML({
+                  driver,
+                  monthKey: salaryMonth,
+                  attendance,
+                  paidThisMonth,
+                });
+                const summary = buildSalarySlipSummary({
+                  driver,
+                  monthKey: salaryMonth,
+                  attendance,
+                  paidThisMonth,
+                });
+                await shareToWhatsApp({
+                  html,
+                  summary,
+                  phone: driver.phone,
+                  filename: `Salary-Slip-${driver.name.replace(/\s+/g, "_")}-${salaryMonth}.pdf`,
+                });
+              }}
+              style={({ pressed }) => [
+                styles.slipBtn,
+                { backgroundColor: "#25D366" },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
+              <Text style={styles.slipBtnText}>Share Slip</Text>
+            </Pressable>
+            <View style={{ width: spacing.sm }} />
+            <Pressable
+              testID="driver-slip-pdf-btn"
+              onPress={async () => {
+                if (!driver) return;
+                const html = buildSalarySlipHTML({
+                  driver,
+                  monthKey: salaryMonth,
+                  attendance,
+                  paidThisMonth,
+                });
+                await sharePdf(
+                  html,
+                  `Salary-Slip-${driver.name.replace(/\s+/g, "_")}-${salaryMonth}.pdf`,
+                );
+              }}
+              style={({ pressed }) => [
+                styles.slipBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="document-text" size={16} color={colors.onSurface} />
+              <Text style={[styles.slipBtnText, { color: colors.onSurface }]}>
+                Salary PDF
+              </Text>
+            </Pressable>
+          </View>
 
           {/* Recent history */}
           <View style={styles.historyWrap}>
@@ -913,6 +985,25 @@ const styles = StyleSheet.create({
     color: colors.onBrand,
     fontWeight: "900",
     fontSize: 14,
+    letterSpacing: 0.2,
+  },
+  slipRow: {
+    flexDirection: "row",
+    marginTop: spacing.sm,
+  },
+  slipBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+  },
+  slipBtnText: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 12.5,
     letterSpacing: 0.2,
   },
   historyWrap: {

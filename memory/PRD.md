@@ -190,3 +190,15 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 ## Update (Sep 2026) — Login screen branding locked
 - The Login page is now hardcoded to show **"GSM Suppliers · GOOD SERVICE & MATERIALS"** and no longer reads from `business-settings`.
 - Even if the Home screen / PDF header uses a customised business name, the Login screen always shows the original GSM identity so end users see a consistent app.
+
+
+## Update (Sep 2026) — Salary Slip PDF & Monthly Business Report PDF
+- **Salary Slip (per driver, per month)** — Two buttons on the Driver Details page (Share Slip / Salary PDF):
+  - PDF shows brand bar, driver name + Salaried/Rent badge, phone, month title, salary formula, 5-cell summary (Present · Absent · Earned · Paid · Balance) and a full daily table (date · status · day-pay).
+  - WhatsApp text summary uses `buildSalarySlipSummary` — driver name, month, salary type, per-day rate, present/absent counts, earned/paid/balance. Auto-opens WhatsApp chat with the driver's phone (91 prefix for 10-digit numbers).
+- **Monthly Business Report (whole business)** — New card on the P&L tab, right below the hero, two buttons (Share / PDF):
+  - PDF header + hero (Revenue / COGS / Expenses / Net Profit/Loss) + Gross Profit + Payments Collected.
+  - Three tables — Trips (date, customer, material, vehicle+driver, qty, amount), Payments (date, customer, method, amount), Expenses (date, category, note, amount).
+  - WhatsApp text summary condenses the same numbers for a quick share.
+- Both flows reuse the existing `sharePdf` (native `Print.printToFileAsync` + `Sharing`, browser new-tab on web) and `shareToWhatsApp` helpers.
+- Verified live: Kittu ₹25,000/mo → slip shows 4 present × ₹833 = ₹3,333 earned; business report shows all Sept trips, salary expenses & net loss.

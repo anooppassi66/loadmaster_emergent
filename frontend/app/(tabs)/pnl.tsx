@@ -9,13 +9,28 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatCurrency,
   getDailyPnL,
+  listCustomers,
+  listDrivers,
+  listExpenses,
+  listMaterials,
+  listPayments,
+  listPublishedTrips,
+  listVehicles,
 } from "../../src/store";
 import type { DayPnL } from "../../src/store";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
+import {
+  buildBusinessReportHTML,
+  buildBusinessReportSummary,
+  sharePdf,
+  shareToWhatsApp,
+} from "../../src/pdf";
+import { useToast } from "../../src/Toast";
 
 type Range = "7d" | "30d" | "all";
 
@@ -27,8 +42,10 @@ function formatDayLabel(key: string): string {
 export default function PnLScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const toast = useToast();
   const [days, setDays] = useState<DayPnL[]>([]);
   const [range, setRange] = useState<Range>("30d");
+  const [busyReport, setBusyReport] = useState(false);
 
   const load = useCallback(async () => {
     const d = await getDailyPnL();
@@ -40,6 +57,70 @@ export default function PnLScreen() {
       load();
     }, [load]),
   );
+
+  const currentMonthKey = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  }, []);
+
+  const currentMonthLabel = useMemo(() => {
+    const d = new Date();
+    return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  }, []);
+
+  const buildReportInputs = useCallback(async () => {
+    const [trips, payments, expenses, customers, materials, vehicles, drivers] =
+      await Promise.all([
+        listPublishedTrips(),
+        listPayments(),
+        listExpenses(),
+        listCustomers(),
+        listMaterials(),
+        listVehicles(),
+        listDrivers(),
+      ]);
+    return {
+      monthKey: currentMonthKey,
+      trips,
+      payments,
+      expenses,
+      customers,
+      materials,
+      vehicles,
+      drivers,
+    };
+  }, [currentMonthKey]);
+
+  const shareReportWhatsApp = useCallback(async () => {
+    setBusyReport(true);
+    try {
+      const inputs = await buildReportInputs();
+      const html = buildBusinessReportHTML(inputs);
+      const summary = buildBusinessReportSummary(inputs);
+      await shareToWhatsApp({
+        html,
+        summary,
+        filename: `Business-Report-${currentMonthKey}.pdf`,
+      });
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to share report", "error");
+    } finally {
+      setBusyReport(false);
+    }
+  }, [buildReportInputs, currentMonthKey, toast]);
+
+  const openReportPdf = useCallback(async () => {
+    setBusyReport(true);
+    try {
+      const inputs = await buildReportInputs();
+      const html = buildBusinessReportHTML(inputs);
+      await sharePdf(html, `Business-Report-${currentMonthKey}.pdf`);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to open report", "error");
+    } finally {
+      setBusyReport(false);
+    }
+  }, [buildReportInputs, currentMonthKey, toast]);
 
   const filtered = useMemo(() => {
     if (range === "all") return days;
@@ -131,6 +212,54 @@ export default function PnLScreen() {
             />
           </View>
         </LinearGradient>
+
+        {/* Monthly Business Report card */}
+        <View style={styles.reportCard}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.reportTitle}>Monthly Report</Text>
+            <Text style={styles.reportSubtitle}>{currentMonthLabel}</Text>
+            <Text style={styles.reportHint}>
+              Trips · Payments · Profit — one-tap PDF
+            </Text>
+          </View>
+          <View style={styles.reportBtnCol}>
+            <Pressable
+              testID="pnl-report-whatsapp"
+              onPress={shareReportWhatsApp}
+              disabled={busyReport}
+              style={({ pressed }) => [
+                styles.reportBtn,
+                { backgroundColor: "#25D366" },
+                pressed && { opacity: 0.85 },
+                busyReport && { opacity: 0.6 },
+              ]}
+            >
+              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
+              <Text style={styles.reportBtnText}>Share</Text>
+            </Pressable>
+            <View style={{ height: 6 }} />
+            <Pressable
+              testID="pnl-report-pdf"
+              onPress={openReportPdf}
+              disabled={busyReport}
+              style={({ pressed }) => [
+                styles.reportBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                },
+                pressed && { opacity: 0.85 },
+                busyReport && { opacity: 0.6 },
+              ]}
+            >
+              <Ionicons name="document-text" size={16} color={colors.onSurface} />
+              <Text style={[styles.reportBtnText, { color: colors.onSurface }]}>
+                PDF
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
         {/* Range chips */}
         <ScrollView
@@ -571,4 +700,56 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontWeight: "800",
   },
+  reportCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.lg,
+    marginTop: -spacing.md,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+    gap: spacing.md,
+  },
+  reportTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  reportSubtitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    marginTop: 1,
+  },
+  reportHint: {
+    fontSize: 10.5,
+    color: colors.muted,
+    marginTop: 3,
+    fontWeight: "600",
+  },
+  reportBtnCol: { width: 108 },
+  reportBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
+  reportBtnText: {
+    color: "#fff",
+    fontWeight: "800",
+    fontSize: 12,
+    letterSpacing: 0.2,
+  },
+
 });

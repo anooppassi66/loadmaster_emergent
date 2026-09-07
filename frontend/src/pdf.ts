@@ -1,7 +1,16 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { Platform } from "react-native";
-import type { Customer, Material, Payment, Trip, Vehicle } from "./types";
+import { Linking, Platform } from "react-native";
+import type {
+  Attendance,
+  Customer,
+  Driver,
+  Expense,
+  Material,
+  Payment,
+  Trip,
+  Vehicle,
+} from "./types";
 import { formatCurrency, formatDate } from "./store";
 
 type Row =
@@ -309,3 +318,438 @@ export async function sharePdf(html: string, filename: string): Promise<void> {
     });
   }
 }
+
+// ---------------- Salary Slip (per driver, per month) ----------------
+
+export type SalarySlipInput = {
+  driver: Driver;
+  monthKey: string; // "YYYY-MM"
+  attendance: Attendance[]; // filtered to driver
+  paidThisMonth: number;
+  brandName?: string;
+};
+
+function monthLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(y, (m || 1) - 1, 1);
+  return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
+
+function computeSalary(input: SalarySlipInput) {
+  const type: "salaried" | "rent" =
+    (input.driver.driverType as "salaried" | "rent") || "salaried";
+  const monthlySalary = Number(input.driver.monthlySalary || 0);
+  const dailyRent = Number(input.driver.dailyRent || 0);
+  const dailyRate = type === "salaried" ? monthlySalary / 30 : dailyRent;
+  const monthAtt = input.attendance.filter((a) =>
+    a.date.startsWith(input.monthKey),
+  );
+  const presentDays = monthAtt.filter((a) => a.status === "present").length;
+  const absentDays = monthAtt.filter((a) => a.status === "absent").length;
+  const earned = Math.round(presentDays * dailyRate);
+  const balance = Math.max(earned - input.paidThisMonth, 0);
+  return {
+    type,
+    monthlySalary,
+    dailyRent,
+    dailyRate,
+    presentDays,
+    absentDays,
+    earned,
+    balance,
+    monthAtt,
+  };
+}
+
+export function buildSalarySlipHTML(input: SalarySlipInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const c = computeSalary(input);
+  const label = monthLabel(input.monthKey);
+  // Attendance table: one row per attendance record (sorted)
+  const sorted = [...c.monthAtt].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const rows =
+    sorted.length === 0
+      ? `<tr><td colspan="3" style="text-align:center;color:#94A3B8;padding:16px;">No attendance recorded for this month</td></tr>`
+      : sorted
+          .map((a) => {
+            const pay =
+              a.status === "present"
+                ? formatCurrency(Math.round(c.dailyRate))
+                : "—";
+            const tone =
+              a.status === "present"
+                ? "color:#16A34A;font-weight:700;"
+                : "color:#DC2626;font-weight:700;";
+            return `<tr>
+              <td>${esc(formatDate(a.date + "T00:00:00"))}</td>
+              <td style="${tone}">${a.status === "present" ? "Present" : "Absent"}</td>
+              <td class="num">${pay}</td>
+            </tr>`;
+          })
+          .join("");
+
+  const rateLine =
+    c.type === "salaried"
+      ? `Monthly Salary: <b>${formatCurrency(c.monthlySalary)}</b> · Per Present Day: <b>${formatCurrency(Math.round(c.dailyRate))}</b> (÷30)`
+      : `Daily Rent: <b>${formatCurrency(c.dailyRent)}</b> per Present Day`;
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>${esc(input.driver.name)} — Salary Slip ${esc(label)}</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; }
+  .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
+  .container { padding: 20px 24px; }
+  h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
+  .sub { text-align: center; color: #475569; font-size: 12px; }
+  .month { text-align: center; color: #1A365D; font-weight: 800; margin-top: 6px; margin-bottom: 14px; font-size: 15px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; margin-left: 6px; }
+  .badge.salaried { background: #DBEAFE; color: #1E40AF; }
+  .badge.rent { background: #FEF3C7; color: #92400E; }
+  .rate { text-align: center; color: #64748B; font-size: 11.5px; margin-bottom: 14px; }
+  .summary { display: table; width: 100%; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 16px; }
+  .summary .cell { display: table-cell; padding: 12px 8px; text-align: center; border-right: 1px solid #F1F5F9; vertical-align: middle; }
+  .summary .cell:last-child { border-right: 0; }
+  .summary .label { font-size: 10px; color: #64748B; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
+  .summary .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 14px; font-weight: 800; margin-top: 4px; }
+  .val.earn { color: #1A365D; }
+  .val.paid { color: #16A34A; }
+  .val.bal-pos { color: #DC2626; }
+  .val.bal-zero { color: #16A34A; }
+  .val.presence { color: #16A34A; }
+  .val.absent { color: #DC2626; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 12px; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 8px; font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 8px; border-bottom: 1px solid #F1F5F9; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; font-weight: 700; }
+  .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
+  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  @media print { .save-btn { display: none; } }
+</style>
+</head>
+<body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  <div class="brand-bar">🏗 ${esc(brand)}</div>
+  <div class="container">
+    <h1>Salary Slip</h1>
+    <div class="sub">
+      <b>${esc(input.driver.name)}</b>
+      <span class="badge ${c.type}">${c.type === "salaried" ? "SALARIED" : "RENT DRIVER"}</span>
+    </div>
+    ${input.driver.phone ? `<div class="sub">📞 ${esc(input.driver.phone)}</div>` : ""}
+    <div class="month">${esc(label)}</div>
+    <div class="rate">${rateLine}</div>
+
+    <div class="summary">
+      <div class="cell">
+        <div class="label">Present</div>
+        <div class="val presence">${c.presentDays}</div>
+      </div>
+      <div class="cell">
+        <div class="label">Absent</div>
+        <div class="val absent">${c.absentDays}</div>
+      </div>
+      <div class="cell">
+        <div class="label">Earned</div>
+        <div class="val earn">${esc(formatCurrency(c.earned))}</div>
+      </div>
+      <div class="cell">
+        <div class="label">Paid</div>
+        <div class="val paid">${esc(formatCurrency(input.paidThisMonth))}</div>
+      </div>
+      <div class="cell">
+        <div class="label">Balance</div>
+        <div class="val ${c.balance > 0 ? "bal-pos" : "bal-zero"}">${esc(formatCurrency(c.balance))}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Status</th>
+          <th style="text-align:right">Day Pay</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+
+    <div class="footer">Generated by GSM Suppliers · Good Service &amp; Materials · ${esc(formatDate(new Date().toISOString()))}</div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildSalarySlipSummary(input: SalarySlipInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const c = computeSalary(input);
+  const label = monthLabel(input.monthKey);
+  const line = "-------------------";
+  const money = (n: number) =>
+    `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return [
+    `*${brand} — Salary Slip*`,
+    `Driver: ${input.driver.name}`,
+    `Type: ${c.type === "salaried" ? "Salaried" : "Rent Driver"}`,
+    `Month: ${label}`,
+    line,
+    c.type === "salaried"
+      ? `Monthly Salary: ${money(c.monthlySalary)}`
+      : `Daily Rent: ${money(c.dailyRent)}`,
+    `Per Present Day: ${money(Math.round(c.dailyRate))}`,
+    line,
+    `Present: ${c.presentDays} day${c.presentDays === 1 ? "" : "s"}`,
+    `Absent: ${c.absentDays} day${c.absentDays === 1 ? "" : "s"}`,
+    `Earned: ${money(c.earned)}`,
+    `Paid: ${money(input.paidThisMonth)}`,
+    `*Balance: ${money(c.balance)}*`,
+    "",
+    `— Sent from ${brand} Ledger`,
+  ].join("\n");
+}
+
+// ---------------- Monthly Business Report ----------------
+
+export type BusinessReportInput = {
+  monthKey: string; // "YYYY-MM"
+  trips: Trip[]; // published trips only, in that month
+  payments: Payment[];
+  expenses: Expense[];
+  customers: Customer[];
+  materials: Material[];
+  vehicles: Vehicle[];
+  drivers: Driver[];
+  brandName?: string;
+};
+
+export function buildBusinessReportHTML(input: BusinessReportInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const label = monthLabel(input.monthKey);
+  const trips = input.trips.filter((t) => (t.date || "").startsWith(input.monthKey));
+  const payments = input.payments.filter((p) =>
+    (p.date || "").startsWith(input.monthKey),
+  );
+  const expenses = input.expenses.filter((e) =>
+    (e.date || "").startsWith(input.monthKey),
+  );
+
+  const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const cogs = trips.reduce((s, t) => {
+    if (t.purchaseQuantity != null && t.purchaseRate != null) {
+      return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+    }
+    if (t.costPerUnit != null && t.quantity != null) {
+      return s + Number(t.costPerUnit) * Number(t.quantity);
+    }
+    return s;
+  }, 0);
+  const totalExp = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const grossProfit = revenue - cogs;
+  const netProfit = grossProfit - totalExp;
+  const totalCollected = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+  const custName = (id: string) =>
+    input.customers.find((c) => c.id === id)?.name || "—";
+  const matName = (id: string) =>
+    input.materials.find((m) => m.id === id)?.name || "—";
+  const vehNum = (id?: string | null) =>
+    id ? input.vehicles.find((v) => v.id === id)?.number || "" : "";
+  const drvName = (id?: string | null) =>
+    id ? input.drivers.find((d) => d.id === id)?.name || "" : "";
+
+  const tripsSorted = [...trips].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const tripRows =
+    tripsSorted.length === 0
+      ? `<tr><td colspan="6" style="text-align:center;color:#94A3B8;padding:16px;">No trips this month</td></tr>`
+      : tripsSorted
+          .map(
+            (t) => `<tr>
+              <td>${esc(formatDate(t.date))}</td>
+              <td>${esc(custName(t.customerId))}</td>
+              <td>${esc(matName(t.materialId))}</td>
+              <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? " · " + drvName(t.driverId) : ""))}</td>
+              <td class="num">${t.quantity}</td>
+              <td class="num">${esc(formatCurrency(t.amount))}</td>
+            </tr>`,
+          )
+          .join("");
+
+  const paymentsSorted = [...payments].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const payRows =
+    paymentsSorted.length === 0
+      ? `<tr><td colspan="4" style="text-align:center;color:#94A3B8;padding:16px;">No payments this month</td></tr>`
+      : paymentsSorted
+          .map(
+            (p) => `<tr>
+              <td>${esc(formatDate(p.date))}</td>
+              <td>${esc(custName(p.customerId))}</td>
+              <td>${esc(p.method || "Cash")}</td>
+              <td class="num credit">${esc(formatCurrency(p.amount))}</td>
+            </tr>`,
+          )
+          .join("");
+
+  const expSorted = [...expenses].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const expRows =
+    expSorted.length === 0
+      ? `<tr><td colspan="4" style="text-align:center;color:#94A3B8;padding:16px;">No expenses this month</td></tr>`
+      : expSorted
+          .map(
+            (e) => `<tr>
+              <td>${esc(formatDate(e.date))}</td>
+              <td>${esc(e.category || "Other")}</td>
+              <td>${esc(e.note || "")}</td>
+              <td class="num debit">${esc(formatCurrency(e.amount))}</td>
+            </tr>`,
+          )
+          .join("");
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Business Report — ${esc(label)}</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; }
+  .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
+  .container { padding: 20px 24px; }
+  h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
+  .month { text-align: center; color: #1A365D; font-weight: 800; margin-bottom: 14px; font-size: 14px; }
+  .hero { display: table; width: 100%; border-radius: 10px; margin-bottom: 18px; background: ${netProfit >= 0 ? "#F0FDF4" : "#FEF2F2"}; border: 1px solid ${netProfit >= 0 ? "#BBF7D0" : "#FECACA"}; }
+  .hero .cell { display: table-cell; padding: 14px 8px; text-align: center; border-right: 1px solid rgba(255,255,255,0.4); vertical-align: middle; }
+  .hero .cell:last-child { border-right: 0; }
+  .hero .label { font-size: 10px; color: #475569; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
+  .hero .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .val.revenue { color: #16A34A; }
+  .val.cogs { color: #B45309; }
+  .val.exp { color: #DC2626; }
+  .val.net { color: ${netProfit >= 0 ? "#16A34A" : "#DC2626"}; font-size: 18px; }
+  h2 { font-size: 14px; margin: 18px 0 6px; color: #1A365D; letter-spacing: 0.4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11.5px; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 8px; font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 7px 8px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; font-weight: 700; }
+  td.debit { color: #DC2626; }
+  td.credit { color: #16A34A; }
+  .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
+  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  @media print { .save-btn { display: none; } }
+</style>
+</head>
+<body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  <div class="brand-bar">🏗 ${esc(brand)}</div>
+  <div class="container">
+    <h1>Monthly Business Report</h1>
+    <div class="month">${esc(label)}</div>
+
+    <div class="hero">
+      <div class="cell"><div class="label">Revenue</div><div class="val revenue">${esc(formatCurrency(revenue))}</div></div>
+      <div class="cell"><div class="label">Cost of Goods</div><div class="val cogs">${esc(formatCurrency(cogs))}</div></div>
+      <div class="cell"><div class="label">Expenses</div><div class="val exp">${esc(formatCurrency(totalExp))}</div></div>
+      <div class="cell"><div class="label">${netProfit >= 0 ? "Net Profit" : "Net Loss"}</div><div class="val net">${esc(formatCurrency(Math.abs(netProfit)))}</div></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:#475569;margin-bottom:6px;">
+      <div>📦 Trips: <b>${trips.length}</b> · 💰 Payments Collected: <b>${esc(formatCurrency(totalCollected))}</b></div>
+      <div>Gross Profit: <b>${esc(formatCurrency(grossProfit))}</b></div>
+    </div>
+
+    <h2>Trips (${trips.length})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Customer</th>
+          <th>Material</th>
+          <th>Vehicle / Driver</th>
+          <th style="text-align:right">Qty</th>
+          <th style="text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${tripRows}</tbody>
+    </table>
+
+    <h2>Payments (${payments.length})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Customer</th>
+          <th>Method</th>
+          <th style="text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${payRows}</tbody>
+    </table>
+
+    <h2>Expenses (${expenses.length})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Category</th>
+          <th>Note</th>
+          <th style="text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${expRows}</tbody>
+    </table>
+
+    <div class="footer">Generated by GSM Suppliers · Good Service &amp; Materials · ${esc(formatDate(new Date().toISOString()))}</div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildBusinessReportSummary(input: BusinessReportInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const label = monthLabel(input.monthKey);
+  const trips = input.trips.filter((t) => (t.date || "").startsWith(input.monthKey));
+  const payments = input.payments.filter((p) =>
+    (p.date || "").startsWith(input.monthKey),
+  );
+  const expenses = input.expenses.filter((e) =>
+    (e.date || "").startsWith(input.monthKey),
+  );
+  const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const cogs = trips.reduce((s, t) => {
+    if (t.purchaseQuantity != null && t.purchaseRate != null) {
+      return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+    }
+    if (t.costPerUnit != null && t.quantity != null) {
+      return s + Number(t.costPerUnit) * Number(t.quantity);
+    }
+    return s;
+  }, 0);
+  const totalExp = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const grossProfit = revenue - cogs;
+  const netProfit = grossProfit - totalExp;
+  const totalCollected = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const money = (n: number) =>
+    `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const line = "-------------------";
+  return [
+    `*${brand} — Monthly Report*`,
+    `Month: ${label}`,
+    line,
+    `Revenue: ${money(revenue)}`,
+    `Cost of Goods: ${money(cogs)}`,
+    `Expenses: ${money(totalExp)}`,
+    line,
+    `Gross Profit: ${money(grossProfit)}`,
+    `*Net ${netProfit >= 0 ? "Profit" : "Loss"}: ${money(Math.abs(netProfit))}*`,
+    line,
+    `Trips: ${trips.length}`,
+    `Payments Collected: ${money(totalCollected)}`,
+    "",
+    `— Sent from ${brand} Ledger`,
+  ].join("\n");
+}
+
