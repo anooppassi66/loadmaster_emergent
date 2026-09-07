@@ -730,14 +730,6 @@ export async function addUser(input: {
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
   }
-  // Only one Super Admin allowed
-  if (input.role === "super_admin") {
-    if (list.some((u) => u.role === "super_admin")) {
-      throw new Error(
-        "A Super Admin already exists. There can only be one Super Admin.",
-      );
-    }
-  }
   if (list.some((u) => u.role === input.role && u.pin === input.pin.trim())) {
     throw new Error(
       `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,

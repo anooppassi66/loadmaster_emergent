@@ -256,6 +256,18 @@ export default function LoginScreen() {
               <Text style={styles.forgotText}>Forgot password?</Text>
             </Pressable>
 
+            <Pressable
+              testID="login-open-register"
+              onPress={() => router.push("/onboarding")}
+              hitSlop={8}
+              style={{ alignSelf: "center", marginTop: 10 }}
+            >
+              <Text style={styles.registerText}>
+                New user?{" "}
+                <Text style={{ textDecorationLine: "underline" }}>Register</Text>
+              </Text>
+            </Pressable>
+
             <View style={styles.taglineWrap}>
               <View style={styles.taglineLine} />
               <Text style={styles.tagline}>
@@ -553,6 +565,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     textDecorationLine: "underline",
+  },
+  registerText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
   },
   features: {
     marginTop: spacing.md,

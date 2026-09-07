@@ -32,6 +32,11 @@ import { pickAvatarColor } from "../src/CustomerCard";
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {
+    value: "super_admin",
+    label: "Super Admin",
+    hint: "Full access + manages all users",
+  },
+  {
     value: "admin",
     label: "Admin",
     hint: "Full access, except managing users",

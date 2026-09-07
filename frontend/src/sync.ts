@@ -80,18 +80,9 @@ async function mergeIntoCache(
         if (p) seenPhones.set(p, r.id);
       }
     }
-    // Also, only ONE super_admin is allowed. Keep the server-supplied one.
-    const serverSuperId = incoming.find((r) => r.role === "super_admin")?.id;
     merged = merged.filter((r) => {
       const p = norm(r.phone);
       if (p && seenPhones.has(p) && seenPhones.get(p) !== r.id) return false;
-      if (
-        serverSuperId &&
-        r.role === "super_admin" &&
-        r.id !== serverSuperId
-      ) {
-        return false;
-      }
       return true;
     });
   }

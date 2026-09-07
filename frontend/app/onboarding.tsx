@@ -67,7 +67,13 @@ export default function OnboardingScreen() {
       toast.show("Welcome! You are the Super Admin ✨");
       router.replace("/(tabs)");
     } catch (e: any) {
-      toast.show(e?.message || "Failed to create account", "error");
+      const msg: string = e?.message || "Failed to create account";
+      toast.show(msg, "error");
+      // If the phone is already in use (someone else's account on this
+      // shared server), gently route to Login.
+      if (/user with this phone/i.test(msg)) {
+        setTimeout(() => router.replace("/login"), 1600);
+      }
     } finally {
       setBusy(false);
     }
@@ -77,9 +83,9 @@ export default function OnboardingScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
         <Text style={styles.eyebrow}>Welcome to GSM Suppliers</Text>
-        <Text style={styles.title}>Register as Super Admin</Text>
+        <Text style={styles.title}>Create Super Admin</Text>
         <Text style={styles.sub}>
-          This is a one-time setup. After registering, you can add Admins and
+          Register your account here. Once done, you can add Admins and
           Supervisors from Manage Users on the Home screen.
         </Text>
       </View>
