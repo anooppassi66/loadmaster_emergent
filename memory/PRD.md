@@ -208,3 +208,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Fixed the "The action 'GO_BACK' was not handled by any navigator" error that appeared on screens opened via a deep link / refresh (most reported on `/driver-performance`, but happened on any screen with no back stack).
 - `ScreenHeader` back button now checks `router.canGoBack()` and falls back to the Home tab (`/(tabs)`) when there is no history. This fixes back navigation for every screen that uses `ScreenHeader` (Trips, Customers, P&L, Driver Details, Add Trip, Add Driver, Business Settings, etc).
 - Header also accepts an optional `fallbackHref` prop if a screen wants to override the default fallback destination.
+
+
+## Update (Sep 2026) — Home Search Bar
+- Added a **quick search bar** to the Home tab (below the hero, above Quick Actions).
+- Searches across **customers** (name, phone, address) and **trips** (customer name, DC number, material, vehicle number, site location) simultaneously — all client-side, works offline.
+- Results are grouped: **CUSTOMERS (N)** cards → tap opens customer ledger. **TRIPS (N)** rows show customer · date · DC · material · vehicle · amount → tap jumps to the customer's ledger page.
+- Empty query → the normal Home layout (Quick Actions / Customers / Manage) is preserved. As soon as the user types anything, that content is replaced with the results view + a "No results" empty state if nothing matches.
+- Clear button (X icon) resets the search instantly.

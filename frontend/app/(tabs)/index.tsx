@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -7,17 +7,24 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatCurrency,
+  formatDate,
   getAllCustomerBalances,
   getDashboardTotals,
+  listMaterials,
+  listPublishedTrips,
+  listVehicles,
   signOut,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
+import type { Material, Trip, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
@@ -36,13 +43,28 @@ export default function HomeScreen() {
     customerCount: 0,
   });
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
+  const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [businessName, setBusinessName] = useState("GSM Suppliers");
   const [logo, setLogo] = useState<string | undefined>();
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
-    const [t, c] = await Promise.all([getDashboardTotals(), getAllCustomerBalances()]);
+    const [t, c, trips, mats, vehs] = await Promise.all([
+      getDashboardTotals(),
+      getAllCustomerBalances(),
+      listPublishedTrips(),
+      listMaterials(),
+      listVehicles(),
+    ]);
     setTotals(t);
+    setAllCustomers(c);
+    setAllTrips(trips);
+    setMaterials(mats);
+    setVehicles(vehs);
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -66,6 +88,59 @@ export default function HomeScreen() {
     await load();
     setRefreshing(false);
   };
+
+  const q = query.trim().toLowerCase();
+  const isSearching = q.length > 0;
+
+  const custName = useCallback(
+    (cid: string) =>
+      allCustomers.find((cb) => cb.customer.id === cid)?.customer.name || "—",
+    [allCustomers],
+  );
+  const matName = useCallback(
+    (mid: string) => materials.find((m) => m.id === mid)?.name || "—",
+    [materials],
+  );
+  const vehNum = useCallback(
+    (vid?: string | null) =>
+      vid ? vehicles.find((v) => v.id === vid)?.number || "" : "",
+    [vehicles],
+  );
+
+  const matchedCustomers = useMemo(() => {
+    if (!isSearching) return [];
+    return allCustomers
+      .filter((cb) => {
+        const c = cb.customer;
+        return (
+          c.name.toLowerCase().includes(q) ||
+          (c.phone || "").toLowerCase().includes(q) ||
+          (c.address || "").toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 20);
+  }, [isSearching, allCustomers, q]);
+
+  const matchedTrips = useMemo(() => {
+    if (!isSearching) return [];
+    return allTrips
+      .filter((t) => {
+        const cn = (t.customerName || custName(t.customerId)).toLowerCase();
+        const mn = (t.materialName || matName(t.materialId)).toLowerCase();
+        const vn = (t.vehicleNumber || vehNum(t.vehicleId)).toLowerCase();
+        const dc = (t.dcNo || "").toLowerCase();
+        const site = (t.siteLandmark || "").toLowerCase();
+        return (
+          cn.includes(q) ||
+          mn.includes(q) ||
+          vn.includes(q) ||
+          dc.includes(q) ||
+          site.includes(q)
+        );
+      })
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 30);
+  }, [isSearching, allTrips, q, custName, matName, vehNum]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -121,6 +196,121 @@ export default function HomeScreen() {
           </View>
         </LinearGradient>
 
+        {/* Search bar */}
+        <View style={styles.searchWrap}>
+          <View style={styles.searchRow}>
+            <Ionicons
+              name="search"
+              size={18}
+              color={colors.muted}
+              style={{ marginRight: 8 }}
+            />
+            <TextInput
+              testID="home-search-input"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search customer, phone, DC no, material…"
+              placeholderTextColor={colors.muted}
+              style={styles.searchInput}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            {isSearching ? (
+              <Pressable
+                testID="home-search-clear"
+                onPress={() => setQuery("")}
+                hitSlop={10}
+                style={styles.searchClear}
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={colors.muted}
+                />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
+        {isSearching ? (
+          <View style={styles.section}>
+            {matchedCustomers.length === 0 && matchedTrips.length === 0 ? (
+              <Card>
+                <Text style={styles.emptyTitle}>No results for “{query}”</Text>
+                <Text style={styles.emptyText}>
+                  Try a customer name, phone, DC number, or material.
+                </Text>
+              </Card>
+            ) : null}
+
+            {matchedCustomers.length > 0 ? (
+              <>
+                <Text style={styles.searchGroup}>
+                  CUSTOMERS ({matchedCustomers.length})
+                </Text>
+                {matchedCustomers.map((c) => (
+                  <CustomerCard
+                    key={c.customer.id}
+                    testID={`home-search-cust-${c.customer.id}`}
+                    name={c.customer.name}
+                    phone={c.customer.phone}
+                    tripCount={c.tripCount}
+                    net={c.net}
+                    onPress={() => router.push(`/customer/${c.customer.id}`)}
+                  />
+                ))}
+              </>
+            ) : null}
+
+            {matchedTrips.length > 0 ? (
+              <>
+                <Text style={styles.searchGroup}>
+                  TRIPS ({matchedTrips.length})
+                </Text>
+                {matchedTrips.map((t) => (
+                  <Pressable
+                    key={t.id}
+                    testID={`home-search-trip-${t.id}`}
+                    onPress={() => router.push(`/customer/${t.customerId}`)}
+                    style={({ pressed }) => [
+                      styles.tripRow,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.tripTopRow}>
+                        <Text style={styles.tripCust} numberOfLines={1}>
+                          {t.customerName || custName(t.customerId)}
+                        </Text>
+                        <Text style={styles.tripAmt}>
+                          {formatCurrency(t.amount)}
+                        </Text>
+                      </View>
+                      <Text style={styles.tripMeta} numberOfLines={1}>
+                        {formatDate(t.date)}
+                        {t.dcNo ? ` · DC ${t.dcNo}` : ""}
+                        {" · "}
+                        {t.materialName || matName(t.materialId)}
+                        {t.vehicleNumber || vehNum(t.vehicleId)
+                          ? ` · ${t.vehicleNumber || vehNum(t.vehicleId)}`
+                          : ""}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={colors.muted}
+                    />
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
+        {isSearching ? null : (
+          <>
         {/* Quick actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -264,6 +454,8 @@ export default function HomeScreen() {
             }}
           />
         </View>
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -616,4 +808,79 @@ const styles = StyleSheet.create({
   manageIconText: { color: colors.brand, fontSize: 18, fontWeight: "800" },
   manageLabel: { fontSize: 14, fontWeight: "700", color: colors.onSurface },
   manageHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  searchWrap: {
+    marginHorizontal: spacing.lg,
+    marginTop: -spacing.md,
+    marginBottom: spacing.sm,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.onSurface,
+    fontWeight: "600",
+    paddingVertical: 2,
+  },
+  searchClear: {
+    padding: 2,
+    marginLeft: 4,
+  },
+  searchGroup: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  tripRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  tripTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  tripCust: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  tripAmt: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontFamily: monoFont,
+  },
+  tripMeta: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+    marginTop: 3,
+  },
+
 });
