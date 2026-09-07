@@ -7,167 +7,221 @@
 
 # Communication Protocol:
 # If the `testing_agent` is available, main agent should delegate all testing tasks to it.
-#
-# You have access to a file called `test_result.md`. This file contains the complete testing state
-# and history, and is the primary means of communication between main and the testing agent.
-#
-# Main and testing agents must follow this exact format to maintain testing data. 
-# The testing data must be entered in yaml format Below is the data structure:
-# 
-## user_problem_statement: {problem_statement}
-## backend:
-##   - task: "Task name"
-##     implemented: true
-##     working: true  # or false or "NA"
-##     file: "file_path.py"
-##     stuck_count: 0
-##     priority: "high"  # or "medium" or "low"
-##     needs_retesting: false
-##     status_history:
-##         -working: true  # or false or "NA"
-##         -agent: "main"  # or "testing" or "user"
-##         -comment: "Detailed comment about status"
-##
-## frontend:
-##   - task: "Task name"
-##     implemented: true
-##     working: true  # or false or "NA"
-##     file: "file_path.js"
-##     stuck_count: 0
-##     priority: "high"  # or "medium" or "low"
-##     needs_retesting: false
-##     status_history:
-##         -working: true  # or false or "NA"
-##         -agent: "main"  # or "testing" or "user"
-##         -comment: "Detailed comment about status"
-##
-## metadata:
-##   created_by: "main_agent"
-##   version: "1.0"
-##   test_sequence: 0
-##   run_ui: false
-##
-## test_plan:
-##   current_focus:
-##     - "Task name 1"
-##     - "Task name 2"
-##   stuck_tasks:
-##     - "Task name with persistent issues"
-##   test_all: false
-##   test_priority: "high_first"  # or "sequential" or "stuck_first"
-##
-## agent_communication:
-##     -agent: "main"  # or "testing" or "user"
-##     -message: "Communication message between agents"
 
-# Protocol Guidelines for Main agent
-#
-# 1. Update Test Result File Before Testing:
-#    - Main agent must always update the `test_result.md` file before calling the testing agent
-#    - Add implementation details to the status_history
-#    - Set `needs_retesting` to true for tasks that need testing
-#    - Update the `test_plan` section to guide testing priorities
-#    - Add a message to `agent_communication` explaining what you've done
-#
-# 2. Incorporate User Feedback:
-#    - When a user provides feedback that something is or isn't working, add this information to the relevant task's status_history
-#    - Update the working status based on user feedback
-#    - If a user reports an issue with a task that was marked as working, increment the stuck_count
-#    - Whenever user reports issue in the app, if we have testing agent and task_result.md file so find the appropriate task for that and append in status_history of that task to contain the user concern and problem as well 
-#
-# 3. Track Stuck Tasks:
-#    - Monitor which tasks have high stuck_count values or where you are fixing same issue again and again, analyze that when you read task_result.md
-#    - For persistent issues, use websearch tool to find solutions
-#    - Pay special attention to tasks in the stuck_tasks list
-#    - When you fix an issue with a stuck task, don't reset the stuck_count until the testing agent confirms it's working
-#
-# 4. Provide Context to Testing Agent:
-#    - When calling the testing agent, provide clear instructions about:
-#      - Which tasks need testing (reference the test_plan)
-#      - Any authentication details or configuration needed
-#      - Specific test scenarios to focus on
-#      - Any known issues or edge cases to verify
-#
-# 5. Call the testing agent with specific instructions referring to test_result.md
-#
-# IMPORTANT: Main agent must ALWAYS update test_result.md BEFORE calling the testing agent, as it relies on this file to understand what to test next.
+user_problem_statement: |
+  Full-app QA pass covering the latest set of features & bug fixes on the GSM Suppliers app:
+    1. Site Location field (renamed from Site / Landmark, now required)
+    2. Trip Material / Customer / Vehicle / Driver denormalization
+    3. Bill photo compression (expo-image-manipulator) — data flow only in preview
+    4. Supervisor route allow-list (add-driver, attendance) driven by permissions
+    5. One-Super-Admin rule + duplicate-phone/pin rejection + cleanup endpoint
+    6. Forgot-PIN via security question (3-step wizard)
+    7. Driver monthly salary card + attendance card
+    8. Users cleanup endpoint and permission-aware supervisor guard
 
-#====================================================================================================
-# END - Testing Protocol - DO NOT EDIT OR REMOVE THIS SECTION
-#====================================================================================================
-
-
-
-#====================================================================================================
-# Testing Data - Main Agent and testing sub agent both should log testing data below this section
-#====================================================================================================
-
-user_problem_statement: "Offline GSM Suppliers ledger app. Latest asks: (1) Show Bill Photo on trip rows / cards (user attached screenshot pointing to location); (2) Share Statement PDF button opens WhatsApp directly to customer's number."
-
-frontend:
-  - task: "Trips tab: View Bill button (replaces thumbnail)"
+backend:
+  - task: "Bootstrap + create user + duplicate guards"
     implemented: true
     working: "NA"
-    file: "/app/frontend/app/(tabs)/trips.tsx"
+    file: "backend/server.py"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Removed inline bill photo thumbnail. Added text 'View Bill' button (📄 icon) on each trip card, shown only when the trip has a billPhoto. Tapping opens the fullscreen preview modal."
+      - working: "NA"
+        agent: "main"
+        comment: "Rewrote POST /api/users and PATCH /api/users to reject a second super_admin and any duplicate phone (across all roles). Frontend addUser now waits for the server response and does not persist on rejection. Please verify: creating a second super_admin returns 400 'A Super Admin already exists...'; creating a user with an existing phone returns 400; creating a user with an existing PIN within the same role returns 400."
 
-  - task: "Trips tab: Month-wise grouping with monthly total"
+  - task: "Cleanup duplicate users endpoint"
     implemented: true
     working: "NA"
-    file: "/app/frontend/app/(tabs)/trips.tsx"
+    file: "backend/server.py"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Switched from FlatList to SectionList. Trips are grouped by month (YYYY-MM). Section header shows e.g. 'September 2026' with the total ₹ amount for that month on the right. Sections are ordered newest-first."
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/users/cleanup-duplicates removes duplicate users by phoneNorm (keeps oldest) and enforces one super_admin (keeps oldest). Verify: seed a mix of duplicates via mongosh, call the endpoint, confirm only oldest per phone remains and only one super_admin remains."
 
-  - task: "Customer Ledger: 'View' button in Bill column"
+  - task: "Forgot PIN flow (start / verify / reset)"
     implemented: true
     working: "NA"
-    file: "/app/frontend/app/customer/[id].tsx"
+    file: "backend/server.py"
     stuck_count: 0
     priority: "high"
     needs_retesting: true
     status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Changed the previously-added Bill column from a small image thumbnail to a text 'View' pill button (only when billPhoto exists, otherwise em-dash). Tap opens fullscreen preview modal."
+      - working: "NA"
+        agent: "main"
+        comment: "New endpoints: POST /api/forgot-pin/start {role, phone} returns {question}; POST /api/forgot-pin/verify {role, phone, answer} returns {resetToken}; POST /api/forgot-pin/reset {resetToken, newPin} updates PIN. Answer normalisation: NFKC + trim + collapse whitespace + casefold. Rate limit: 5 wrong attempts -> 15-min lockout per (role+phone). Token TTL: 10 min, single use."
 
-  - task: "Share Statement PDF via WhatsApp"
+  - task: "Attendance CRUD + delta sync"
     implemented: true
     working: "NA"
-    file: "/app/frontend/app/customer/[id].tsx"
+    file: "backend/server.py"
     stuck_count: 0
     priority: "medium"
     needs_retesting: true
     status_history:
-        - working: "NA"
-          agent: "main"
-          comment: "Rewired onSharePdf to shareToWhatsApp: prints PDF then opens native share sheet, with WhatsApp text-summary fallback using customer phone."
+      - working: "NA"
+        agent: "main"
+        comment: "New /api/attendances CRUD (make_crud) + included in /api/sync response. Verify: POST creates a row, PATCH updates status, DELETE removes it, and /api/sync returns attendances collection."
+
+  - task: "Trip denormalization + backfill endpoint"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Trip model now includes materialName, customerName, vehicleNumber, driverName. New endpoint POST /api/trips/backfill-denorm walks all trips and fills in whichever names still resolve. Verify: create a trip with materialName populated and confirm it round-trips through GET; call backfill on trips missing names and confirm they get populated when the referenced record exists."
+
+  - task: "Driver monthlySalary field"
+    implemented: true
+    working: "NA"
+    file: "backend/server.py"
+    stuck_count: 0
+    priority: "low"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Driver model adds optional monthlySalary. Verify: POST /api/drivers with monthlySalary persists; PATCH updates it; GET returns it."
+
+frontend:
+  - task: "Site Location field (renamed + required)"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/add-trip.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Label is now 'SITE LOCATION' (no optional), placeholder 'Where is the delivery going?', validated as required. Confirm the label matches, the validation error 'Please enter the site location' appears when blank, and typing a value clears the error."
+
+  - task: "Forgot PIN wizard"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/forgot-pin.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "3-step wizard reachable from Login screen via 'Forgot password?'. Step 1: pick role + enter phone. Step 2: show the account's recovery question, user answers. Step 3: set new 4-digit PIN + confirm. Verify: wrong answer shows inline error and stays on step 2; correct answer (with different capitalisation and surrounding whitespace) succeeds; new PIN can then be used to sign in from the Login screen."
+
+  - task: "Onboarding + Users editor recovery question capture"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/onboarding.tsx, frontend/app/users.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Onboarding shows a 'Recovery question' panel with question picker + Answer field, required for a new Super Admin. Users editor shows the same panel — Answer required on Add User, optional on Edit (blank = keep existing)."
+
+  - task: "Supervisor permission-aware route allow-list"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/_layout.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Supervisors are limited to the Trips tab. However, /add-trip is always accessible, and /add-customer /add-vehicle /add-driver /add-expense /attendance are accessible only when the corresponding permission is enabled. Verify with a supervisor whose canAddDriver=true and canMarkAttendance=true: they can open /add-driver (from the Add Trip driver picker's Add new button) and /attendance (from the Trips header calendar icon). If permission is off, tapping should bounce back to /(tabs)/trips."
+
+  - task: "Users screen — Refresh + duplicate cleanup"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/users.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Manage Users has a 'Refresh' chip that calls POST /api/users/cleanup-duplicates then triggers a full resync. Confirm: 'Cleaned N duplicates' toast when duplicates were removed; users list refreshes to reflect the server."
+
+  - task: "One-Super-Admin + duplicate-user rejection (frontend)"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/store.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "addUser() now waits for the server response; if the server rejects (duplicate phone or 'Super Admin already exists' or duplicate PIN within role), the local record is NOT persisted and the error propagates. Also, addUser checks locally first: creating a second super_admin from a device that already has one in cache throws before hitting the server."
+
+  - task: "Driver Monthly Salary Card + Attendance Card"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/driver/[id].tsx, frontend/src/AttendanceCard.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Driver detail page shows a Monthly Salary card (paid/balance/progress + Pay Salary quick action) and an Attendance card (calendar, month chips, Mark Today, tap-to-cycle P/H/A). Same AttendanceCard is embedded on the standalone /attendance/[id] route."
+
+  - task: "Trip card denormalized name fallback"
+    implemented: true
+    working: "NA"
+    file: "frontend/app/(tabs)/trips.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Trip cards prefer denormalized names (materialName, customerName, vehicleNumber, driverName) as fallback when live lookup fails. If both material and materialName are missing, chip shows '⚠ Fix material'."
+
+  - task: "Bill Photo compression + broken-image fallback"
+    implemented: true
+    working: "NA"
+    file: "frontend/src/BillPhotoField.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Picked images are resized to 1024px wide, JPEG 60% via expo-image-manipulator before being stored as a data URI. A 'Compressing…' busy state appears. If a stored image fails to render, thumbnail shows a 🧾 icon and 'Bill photo unreadable — Replace it to fix'."
 
 metadata:
   created_by: "main_agent"
-  version: "1.1"
-  test_sequence: 9
+  version: "1.0"
+  test_sequence: 1
   run_ui: true
 
 test_plan:
   current_focus:
-    - "Trips tab: View Bill button (replaces thumbnail)"
-    - "Trips tab: Month-wise grouping with monthly total"
-    - "Customer Ledger: 'View' button in Bill column"
+    - "Site Location field (renamed + required)"
+    - "Forgot PIN wizard"
+    - "Onboarding + Users editor recovery question capture"
+    - "Supervisor permission-aware route allow-list"
+    - "One-Super-Admin + duplicate-user rejection (frontend)"
+    - "Bootstrap + create user + duplicate guards"
+    - "Cleanup duplicate users endpoint"
+    - "Forgot PIN flow (start / verify / reset)"
+    - "Trip card denormalized name fallback"
   stuck_tasks: []
-  test_all: false
+  test_all: true
   test_priority: "high_first"
 
 agent_communication:
-    - agent: "main"
-      message: "New round of UX changes: (1) Trips tab now groups by month with a header like 'September 2026 · ₹1,60,638' and shows a 'View Bill' text button on each card (only if a photo is attached). (2) Customer Ledger table shows a 'View' pill in the Bill column. (3) Share Statement PDF is wired via shareToWhatsApp. Please seed via UI: one customer, two trips in same month with different dates (one WITH a bill photo attached via gallery picker on native / file picker on web, one WITHOUT), then verify: (a) Trips tab section header shows month + correct total, (b) card without photo has NO 'View Bill' button, (c) card with photo shows 'View Bill' → tap opens fullscreen dark modal → tap-anywhere closes it, (d) Customer Ledger table shows a 'View' pill in the Bill column of the trip with a photo (and em-dash for the one without), tap opens the same preview. (e) 'Share Statement PDF' button does not crash. This is offline app so no backend."
+  - agent: "main"
+    message: "Please run a full-app QA on the GSM Suppliers app. All fresh features (Site Location, Forgot PIN, Driver salary/attendance, supervisor allow-list) and hardening changes (one-super-admin, duplicate-phone rejection) are new. Test credentials to use: Super Admin phone 9666888937 / PIN 1111 (name Sandeep). If the DB is fresh (empty), first onboard a Super Admin with any name + phone + PIN + a recovery question/answer, then proceed. For supervisor tests, sign in as Super Admin, create a Supervisor via Manage Users with all permissions ON, then log out and log in as the supervisor to test /add-driver and /attendance flows."

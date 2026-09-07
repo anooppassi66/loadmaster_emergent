@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 8 — Full backend + frontend QA of GSM Suppliers Expo app covering all High/Medium/Low items from the review request. Backend: 17/17 pytest cases pass (tests/test_iteration_8.py) — one-super-admin enforcement, duplicate phone rejection (POST + PATCH), duplicate PIN within role, /api/users/cleanup-duplicates keeps oldest / removes newer (verified via direct mongo insert of 2 same-phone users then GET), /api/forgot-pin start→verify→reset happy path with NFKC/trim/collapse/casefold normalisation ('  BIRYANI  ' matches stored 'Biryani'), 5-strike 429 lockout, reset-token single-use enforcement (2nd use → 400), Attendance CRUD + inclusion in /api/sync, Driver monthlySalary persisted (float, round-trip), trip denorm names (materialName/customerName/vehicleNumber/driverName) present in mongo doc after POST, and /api/trips/backfill-denorm fills missing names and returns {updated,total}. Frontend (Playwright, mobile 390x844): app boots, login screen renders with Forgot password? link, Forgot-PIN wizard step 1→2 works (returns 'What is your mother\\'s name?'), wrong answer stays on step 2 with inline 'Incorrect answer. Please try again.' error, Super Admin login (Sandeep/1111) succeeds and lands on Home. Add-Trip screen: Site Location field renders with placeholder 'Where is the delivery going?', label is uppercase via CSS textTransform (visually 'SITE LOCATION'), 'no optional' text; saving with empty site shows inline error 'Please enter the site location' scoped to the field (verified in body text and screenshot). Manage Users → Refresh chip is wired to apiCleanupUsers() → fullResync() → toast 'Cleaned N duplicates' / 'Refreshed from server' (code path verified). addUser in store.ts pushes to server FIRST and re-throws 400 messages ('already exists' / 'Super Admin' / 'uses this password') without persisting locally. No React Native red screens; only pre-existing shadow* / useNativeDriver web warnings.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_8.py",
+    "/app/backend/tests/conftest.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py forgot-pin rate limiter is in-memory (module-level dicts). Restarting backend clears lockouts and tokens — acceptable for MVP but documented behaviour must remain (verify_reset does not survive worker restart).",
+    "server.py update_user allows PATCHing pin without changing role; the dup check uses target['role'] as fallback which is correct, but a supervisor promoted to admin whose new PIN collides with an existing admin PIN is caught only because 'pin' or 'role' triggers the block — good.",
+    "store.ts addUser awaits pushEntitySync BEFORE local persist (lines 766-786). Non-semantic errors are swallowed as offline — this is by design but means a genuine backend 500 will silently create a local-only user; consider surfacing unknown errors too.",
+    "add-trip.tsx passes label 'Site Location' (Field applies textTransform:uppercase via fieldLabel style). No functional issue but relying on CSS uppercase means text remains 'Site Location' in the DOM — accessibility readers will still say 'Site Location'.",
+    "Non-blocking: 'shadow*' style props deprecation warning and 'useNativeDriver missing on web' warning appear on every screen — pre-existing on RN Web.",
+    "_layout.tsx supervisor allow-list uses `perms?.canAddDriver === true` (opt-in) but `canAddExpense !== false` / `canMarkAttendance !== false` (opt-out). Matches the requirement, but the inconsistency (driver default OFF vs expense/attendance default ON) is easy to miss — worth a comment in code."
+  ],
+  "updated_files": [
+    "/app/backend/tests/conftest.py",
+    "/app/backend/tests/test_iteration_8.py"
+  ],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "100% of smoke flows tested"},
+  "seed_data_creation": "No permanent seed data. All test fixtures create records prefixed with TEST_ and delete them in teardown_class. Live users seen in DB: Sandeep (super_admin/9666888937/1111 no security question), Ravi (admin/9666888923/2222, Q='What is your mother\\'s name?'), Ranji (supervisor/9666505054/1234).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend base URL for direct tests: http://localhost:8001 (EXPO_PUBLIC_BACKEND_URL). MongoDB is at mongodb://localhost:27017 db=test_database. Sandeep super_admin has NO securityQuestion set — cannot be used for forgot-pin wizard end-to-end via UI. Use admin Ravi (9666888923) whose Q='What is your mother\\'s name?' — answer unknown, so only wrong-path is testable via UI. Backend tests create their own users with known Q/A. Field testIDs render on <input>, SelectRow testIDs render on the pressable row. Site Location label 'SITE LOCATION' is achieved via CSS textTransform:uppercase — DOM text is 'Site Location'. Playwright verify with screenshot or getComputedStyle, NOT text-content match.",
+  "rca_of_issue": "N/A — no bugs found in this iteration; all items in the review request work as specified."
+}
