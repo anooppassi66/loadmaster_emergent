@@ -9,6 +9,7 @@ import secrets
 import logging
 import unicodedata
 import bcrypt
+from pymongo import ReturnDocument
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -214,6 +215,11 @@ class BusinessSettings(BaseModel):
     businessName: Optional[str] = "GSM Suppliers"
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
+    address: Optional[str] = "KPHB Colony Kukatpally Hyderabad Telangana 500072 India"
+    gstin: Optional[str] = "36CBWPA2030B1Z6"
+    phone: Optional[str] = "9666888937"
+    email: Optional[str] = "gsmsuppliers18@gmail.com"
+    quoteCounter: Optional[int] = 0  # increments per generated quote
     updatedAt: str = Field(default_factory=now_iso)
 
 
@@ -221,6 +227,11 @@ class BusinessPatch(BaseModel):
     businessName: Optional[str] = None
     tagline: Optional[str] = None
     logo: Optional[str] = None
+    address: Optional[str] = None
+    gstin: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    quoteCounter: Optional[int] = None
 
 
 # ---------- Security helpers ----------
@@ -346,6 +357,21 @@ async def update_business_settings(body: BusinessPatch):
     )
     doc = await db.business_settings.find_one({"_id": "singleton"})
     return strip_mongo_id(doc)
+
+
+@api.post("/business-settings/next-quote")
+async def next_quote_number():
+    """Atomically increments the quote counter and returns the new value.
+    Used by the Quote generator to produce sequential QT-XXXXXX numbers."""
+    doc = await db.business_settings.find_one_and_update(
+        {"_id": "singleton"},
+        {"$inc": {"quoteCounter": 1}, "$set": {"updatedAt": now_iso()}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    if not doc:
+        doc = await db.business_settings.find_one({"_id": "singleton"})
+    return {"quoteCounter": int(doc.get("quoteCounter") or 1)}
 
 
 @api.post("/trips/backfill-denorm")

@@ -753,3 +753,293 @@ export function buildBusinessReportSummary(input: BusinessReportInput): string {
   ].join("\n");
 }
 
+
+// ---------------- GST Quote ----------------
+
+export type QuoteItem = {
+  name: string;
+  description?: string;
+  hsn: string;
+  qty: number;
+  rate: number;
+  cgstPct: number;
+  sgstPct: number;
+};
+
+export type QuoteInput = {
+  quoteNumber: string; // e.g. "QT-000006"
+  quoteDate: string; // "YYYY-MM-DD"
+  business: {
+    name: string;
+    address: string;
+    gstin: string;
+    phone: string;
+    email: string;
+    logo?: string;
+  };
+  billTo: {
+    name: string;
+    gstin?: string;
+    address?: string;
+  };
+  placeOfSupply?: string;
+  items: QuoteItem[];
+  notes?: string;
+};
+
+function numberToWordsIndian(num: number): string {
+  const rupees = Math.floor(num);
+  const paise = Math.round((num - rupees) * 100);
+  const ones = [
+    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
+    "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen",
+    "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen",
+  ];
+  const tens = [
+    "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy",
+    "Eighty", "Ninety",
+  ];
+  const twoDigits = (n: number): string => {
+    if (n < 20) return ones[n];
+    return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+  };
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const r = n % 100;
+    let s = "";
+    if (h) s += ones[h] + " Hundred";
+    if (r) s += (s ? " " : "") + twoDigits(r);
+    return s;
+  };
+  const inWords = (n: number): string => {
+    if (n === 0) return "Zero";
+    let s = "";
+    const crore = Math.floor(n / 10000000);
+    n = n % 10000000;
+    const lakh = Math.floor(n / 100000);
+    n = n % 100000;
+    const thousand = Math.floor(n / 1000);
+    n = n % 1000;
+    if (crore) s += twoDigits(crore) + " Crore";
+    if (lakh) s += (s ? " " : "") + twoDigits(lakh) + " Lakh";
+    if (thousand) s += (s ? " " : "") + twoDigits(thousand) + " Thousand";
+    if (n) s += (s ? " " : "") + threeDigits(n);
+    return s.trim();
+  };
+  let result = `Indian Rupee ${inWords(rupees)}`;
+  if (paise > 0) {
+    result += ` and ${inWords(paise)} Paise`;
+  }
+  return `${result} Only`;
+}
+
+export function buildQuoteHTML(input: QuoteInput): string {
+  const { business, billTo, items, notes, quoteNumber, quoteDate } = input;
+  let subTotal = 0;
+  let totalCgst = 0;
+  let totalSgst = 0;
+  const rows = items
+    .map((it, i) => {
+      const amount = +(it.qty * it.rate).toFixed(2);
+      const cgst = +((amount * it.cgstPct) / 100).toFixed(2);
+      const sgst = +((amount * it.sgstPct) / 100).toFixed(2);
+      subTotal += amount;
+      totalCgst += cgst;
+      totalSgst += sgst;
+      return `<tr>
+        <td class="c">${i + 1}</td>
+        <td>
+          <div class="item-name">${esc(it.name)}</div>
+          ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ""}
+        </td>
+        <td class="c">${esc(it.hsn)}</td>
+        <td class="r">${it.qty.toFixed(2)}</td>
+        <td class="r">${it.rate.toFixed(2)}</td>
+        <td class="r">
+          <div>${cgst.toFixed(2)}</div>
+          <div class="pct">${it.cgstPct}%</div>
+        </td>
+        <td class="r">
+          <div>${sgst.toFixed(2)}</div>
+          <div class="pct">${it.sgstPct}%</div>
+        </td>
+        <td class="r"><b>${amount.toFixed(2)}</b></td>
+      </tr>`;
+    })
+    .join("");
+  const total = +(subTotal + totalCgst + totalSgst).toFixed(2);
+  const words = numberToWordsIndian(total);
+  const cgstRate = items.length > 0 ? items[0].cgstPct : 2.5;
+  const sgstRate = items.length > 0 ? items[0].sgstPct : 2.5;
+  const dateFmt = formatDate(quoteDate + "T00:00:00");
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Quote ${esc(quoteNumber)}</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; font-size: 12px; }
+  .container { padding: 32px 40px; max-width: 900px; margin: 0 auto; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }
+  .brand-block { display: flex; align-items: flex-start; gap: 14px; }
+  .brand-logo { width: 90px; height: 90px; object-fit: contain; }
+  .brand-fallback { width: 90px; height: 90px; display:flex; flex-direction: column; align-items:center; justify-content:center; border: 2px solid #DC2626; border-radius: 4px; }
+  .brand-fallback .gsm { color: #DC2626; font-weight: 900; font-size: 28px; line-height: 1; letter-spacing: 1px; }
+  .brand-fallback .sup { color: #0F172A; font-weight: 900; font-size: 11px; letter-spacing: 2px; margin-top: 3px; }
+  .brand-fallback .tag { color: #0F172A; font-size: 6px; font-weight: 900; letter-spacing: 1.2px; margin-top: 4px; }
+  .biz-info { font-size: 11.5px; line-height: 1.5; }
+  .biz-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+  .quote-title { text-align: right; }
+  .quote-title h1 { font-size: 36px; font-weight: 300; margin: 0; color: #0F172A; }
+  .quote-no { font-weight: 800; margin-top: 6px; font-size: 14px; }
+  .bill-row { display: flex; justify-content: space-between; margin-bottom: 16px; }
+  .bill-to-label { color: #64748B; font-size: 12px; margin-bottom: 2px; }
+  .bill-to-name { font-weight: 800; font-size: 13px; }
+  .bill-to-gstin, .bill-to-addr { font-size: 11.5px; color: #334155; margin-top: 2px; }
+  .quote-meta { text-align: right; }
+  .quote-meta .label { color: #64748B; font-size: 12px; }
+  .quote-meta .val { font-weight: 700; }
+  .place { font-size: 12px; color: #334155; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  th { background: #F8FAFC; text-align: left; padding: 10px 8px; font-size: 11.5px; font-weight: 700; color: #0F172A; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; }
+  th.c, th.r { text-align: center; }
+  th.r { text-align: right; }
+  td { padding: 12px 8px; border-bottom: 1px solid #F1F5F9; vertical-align: top; font-size: 12px; }
+  td.c { text-align: center; }
+  td.r { text-align: right; white-space: nowrap; }
+  .item-name { font-weight: 700; }
+  .item-desc { font-size: 11px; color: #64748B; margin-top: 3px; }
+  .pct { font-size: 10px; color: #64748B; margin-top: 2px; }
+  .totals { margin-top: 14px; display: flex; justify-content: flex-end; }
+  .totals table { width: 60%; }
+  .totals td { border: 0; padding: 6px 8px; font-size: 12px; }
+  .totals .label { text-align: right; color: #334155; }
+  .totals .val { text-align: right; font-weight: 700; width: 120px; }
+  .totals .grand td { background: #F8FAFC; font-weight: 800; font-size: 14px; padding: 10px 8px; }
+  .in-words { display: flex; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0; }
+  .in-words .label { color: #334155; margin-right: 12px; }
+  .in-words .val { font-style: italic; font-weight: 800; }
+  .notes { margin-top: 40px; }
+  .notes-label { font-weight: 700; margin-bottom: 4px; }
+  .notes-body { color: #334155; font-size: 12px; }
+  .sig { margin-top: 60px; }
+  .sig-line { border-top: 1px solid #0F172A; width: 240px; margin-top: 40px; }
+  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10; }
+  @media print { .save-btn { display: none; } }
+</style>
+</head>
+<body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  <div class="container">
+    <div class="head">
+      <div class="brand-block">
+        ${business.logo
+          ? `<img class="brand-logo" src="${esc(business.logo)}" />`
+          : `<div class="brand-fallback">
+               <div class="gsm">GSM</div>
+               <div class="sup">SUPPLIERS</div>
+               <div class="tag">GOOD SERVICE &amp; MATERIALS</div>
+             </div>`}
+        <div class="biz-info">
+          <div class="biz-name">${esc(business.name)}</div>
+          ${business.address ? esc(business.address).replace(/\n/g, "<br/>") : ""}
+          ${business.gstin ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
+          ${business.phone ? `<div>${esc(business.phone)}</div>` : ""}
+          ${business.email ? `<div>${esc(business.email)}</div>` : ""}
+        </div>
+      </div>
+      <div class="quote-title">
+        <h1>Quote</h1>
+        <div class="quote-no"># ${esc(quoteNumber)}</div>
+      </div>
+    </div>
+
+    <div class="bill-row">
+      <div>
+        <div class="bill-to-label">Bill To</div>
+        <div class="bill-to-name">${esc(billTo.name.toUpperCase())}</div>
+        ${billTo.gstin ? `<div class="bill-to-gstin">GSTIN ${esc(billTo.gstin)}</div>` : ""}
+        ${billTo.address ? `<div class="bill-to-addr">${esc(billTo.address)}</div>` : ""}
+      </div>
+      <div class="quote-meta">
+        <div><span class="label">Quote Date :</span> &nbsp;&nbsp; <span class="val">${esc(dateFmt)}</span></div>
+      </div>
+    </div>
+
+    ${input.placeOfSupply ? `<div class="place">Place Of Supply: ${esc(input.placeOfSupply)}</div>` : ""}
+
+    <table>
+      <thead>
+        <tr>
+          <th class="c" style="width:36px;">#</th>
+          <th>Item &amp; Description</th>
+          <th class="c" style="width:80px;">HSN/SAC</th>
+          <th class="r" style="width:60px;">Qty</th>
+          <th class="r" style="width:80px;">Rate</th>
+          <th class="r" style="width:70px;">CGST</th>
+          <th class="r" style="width:70px;">SGST</th>
+          <th class="r" style="width:90px;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+
+    <div class="totals">
+      <table>
+        <tr><td class="label">Sub Total</td><td class="val">${subTotal.toFixed(2)}</td></tr>
+        <tr><td class="label">CGST${cgstRate} (${cgstRate}%)</td><td class="val">${totalCgst.toFixed(2)}</td></tr>
+        <tr><td class="label">SGST${sgstRate} (${sgstRate}%)</td><td class="val">${totalSgst.toFixed(2)}</td></tr>
+        <tr class="grand"><td class="label">Total</td><td class="val">₹${total.toFixed(2)}</td></tr>
+      </table>
+    </div>
+
+    <div class="in-words">
+      <div class="label">Total In Words:</div>
+      <div class="val">${esc(words)}</div>
+    </div>
+
+    ${notes ? `<div class="notes"><div class="notes-label">Notes</div><div class="notes-body">${esc(notes)}</div></div>` : ""}
+
+    <div class="sig">
+      <div>Authorized Signature</div>
+      <div class="sig-line"></div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildQuoteSummary(input: QuoteInput): string {
+  let total = 0;
+  input.items.forEach((it) => {
+    const amt = it.qty * it.rate;
+    total += amt * (1 + (it.cgstPct + it.sgstPct) / 100);
+  });
+  const money = (n: number) =>
+    `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return [
+    `*${input.business.name} — Quote*`,
+    `Quote #: ${input.quoteNumber}`,
+    `Date: ${formatDate(input.quoteDate + "T00:00:00")}`,
+    "-------------------",
+    `Bill To: ${input.billTo.name}`,
+    input.billTo.gstin ? `GSTIN: ${input.billTo.gstin}` : "",
+    "-------------------",
+    ...input.items.map(
+      (it, i) =>
+        `${i + 1}. ${it.name} — ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`,
+    ),
+    "-------------------",
+    `*Total (incl. GST): ${money(total)}*`,
+    "",
+    input.notes ? input.notes : "Looking forward for your business.",
+    "",
+    `— Sent from ${input.business.name}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+

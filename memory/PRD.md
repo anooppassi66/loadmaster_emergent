@@ -233,3 +233,15 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - If `lifetimePaid > lifetimeEarned` (driver has been overpaid via advance) → amber pill: "Outstanding advance to recover: ₹X (auto-adjusts from next earnings)". Pay button drops back to just "Pay Salary".
   - If `lifetimeEarned > lifetimePaid` → green pill: "Net payable now (after all past advances): ₹X". Pay button shows the exact adjusted amount.
 - Verified live with Kittu: earned ₹3,333 · advance ₹5,000 → "Outstanding advance to recover ₹1,667" appears and Pay button no longer shows an amount.
+
+
+## Update (Sep 2026) — Get Quote (GST Quote PDF)
+- New **"Get Quote"** button in Home → Quick Actions opens a full GST quote builder at `/quote`.
+- Business header auto-fills from Business Settings (`address`, `gstin`, `phone`, `email` fields added to `business_settings` collection; sensible defaults use the reference values — KPHB Colony · GSTIN 36CBWPA2030B1Z6 · 9666888937 · gsmsuppliers18@gmail.com).
+- **Auto-incrementing Quote number** (QT-000001, QT-000002…) via new backend endpoint `POST /api/business-settings/next-quote` using `find_one_and_update($inc)` for atomic counter.
+- **Bill To** can be picked from existing customers or typed manually. Optional customer GSTIN and place of supply.
+- **Line items** can be picked from Materials or typed. Each row has HSN/SAC (default 25051011), Qty, Rate, CGST%, SGST% and shows live line amount. Add / remove rows dynamically.
+- **Live totals card**: Sub Total, CGST, SGST, grand Total shown as you type.
+- **PDF matches the shared reference** exactly — header logo/name/address, quote title, Bill To section, item table with per-line CGST/SGST %, totals block, "Total In Words" (Indian rupee format with lakh/crore), Notes and Authorized Signature line.
+- **Two share buttons**: "Share on WhatsApp" (opens chat with customer phone if picked) and "Save Quote PDF" (native share sheet / web new tab with Save as PDF).
+- Verified live: Bill To "MR SATISH KUMAR" · 100 units × ₹1,200 → grand Total ₹1,26,000 (words auto-computed).

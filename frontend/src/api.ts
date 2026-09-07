@@ -65,11 +65,19 @@ export type BusinessSettings = {
   businessName?: string;
   tagline?: string;
   logo?: string;
+  address?: string;
+  gstin?: string;
+  phone?: string;
+  email?: string;
+  quoteCounter?: number;
 };
 export const apiGetBusinessSettings = () =>
   api.get<BusinessSettings>("/business-settings");
 export const apiPatchBusinessSettings = (patch: BusinessSettings) =>
   api.patch<BusinessSettings>("/business-settings", patch);
+// Increments quoteCounter server-side and returns new counter
+export const apiNextQuoteNumber = () =>
+  api.post<{ quoteCounter: number }>("/business-settings/next-quote", {});
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");
