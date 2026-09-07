@@ -28,6 +28,8 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { usePoll } from "../../src/sync";
+import { useToast } from "../../src/Toast";
 
 const MONTHS = [
   "January",
@@ -55,6 +57,17 @@ export default function TripsScreen() {
   const router = useRouter();
   const { user: me, refresh: refreshAuth } = useAuth();
   const isSupervisor = me?.role === "supervisor";
+  const toast = useToast();
+
+  // 15-second delta sync: pulls fresh trips from the backend and shows a toast
+  usePoll(15000, (stats) => {
+    if (stats.totals.trips > 0 || stats.totals.customers > 0) {
+      load();
+      if (stats.totals.trips > 0 && !isSupervisor) {
+        toast.show(`📥 ${stats.totals.trips} new trip${stats.totals.trips > 1 ? "s" : ""} synced`);
+      }
+    }
+  });
   const [trips, setTrips] = useState<Trip[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);

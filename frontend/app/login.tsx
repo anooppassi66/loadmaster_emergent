@@ -15,6 +15,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { listUsers, signInByRole } from "../src/store";
+import { pullFromServer } from "../src/sync";
 import type { UserRole } from "../src/types";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
@@ -49,6 +50,12 @@ export default function LoginScreen() {
   const [anyUser, setAnyUser] = useState(true);
 
   const load = useCallback(async () => {
+    // Pull latest users from server so multi-device login works.
+    try {
+      await pullFromServer();
+    } catch {
+      // offline — fall back to local cache
+    }
     const list = await listUsers();
     setAvailableRoles(new Set(list.map((u) => u.role)));
     setAnyUser(list.length > 0);
@@ -78,6 +85,12 @@ export default function LoginScreen() {
     try {
       const u = await signInByRole(selectedRole!, password);
       await AsyncStorage.setItem("gsm:last_login_role", u.role);
+      // Full data pull after login so local cache mirrors the cloud
+      try {
+        await pullFromServer();
+      } catch {
+        /* offline is ok */
+      }
       await refresh();
       toast.show(`Welcome, ${u.name} 👋`);
       if (u.role === "supervisor") router.replace("/(tabs)/trips");

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
+import { pushDelete, pushEntity, pushUpdate } from "./sync";
 
 const K = {
   customers: "gsm:customers",
@@ -57,6 +58,7 @@ export async function addCustomer(input: {
   };
   list.push(c);
   await writeList(K.customers, list);
+  pushEntity("customers", c);
   return c;
 }
 
@@ -71,6 +73,7 @@ export async function updateCustomer(
   const list = await listCustomers();
   const next = list.map((c) => (c.id === id ? { ...c, ...patch } : c));
   await writeList(K.customers, next);
+  pushUpdate("customers", id, patch);
 }
 
 // ------------------ Materials ------------------
@@ -82,6 +85,7 @@ export async function addMaterial(name: string): Promise<Material> {
   const m: Material = { id: uid(), name: name.trim() };
   list.push(m);
   await writeList(K.materials, list);
+  pushEntity("materials", m);
   return m;
 }
 export async function deleteMaterial(id: string): Promise<void> {
@@ -90,6 +94,7 @@ export async function deleteMaterial(id: string): Promise<void> {
     K.materials,
     list.filter((m) => m.id !== id),
   );
+  pushDelete("materials", id);
 }
 
 // ------------------ Vehicles ------------------
@@ -101,6 +106,7 @@ export async function addVehicle(number: string): Promise<Vehicle> {
   const v: Vehicle = { id: uid(), number: number.trim().toUpperCase() };
   list.push(v);
   await writeList(K.vehicles, list);
+  pushEntity("vehicles", v);
   return v;
 }
 export async function deleteVehicle(id: string): Promise<void> {
@@ -109,6 +115,7 @@ export async function deleteVehicle(id: string): Promise<void> {
     K.vehicles,
     list.filter((v) => v.id !== id),
   );
+  pushDelete("vehicles", id);
 }
 
 // ------------------ Drivers ------------------
@@ -127,6 +134,7 @@ export async function addDriver(input: {
   };
   list.push(d);
   await writeList(K.drivers, list);
+  pushEntity("drivers", d);
   return d;
 }
 export async function deleteDriver(id: string): Promise<void> {
@@ -135,6 +143,7 @@ export async function deleteDriver(id: string): Promise<void> {
     K.drivers,
     list.filter((d) => d.id !== id),
   );
+  pushDelete("drivers", id);
 }
 
 // ------------------ Trips ------------------
@@ -164,6 +173,7 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   };
   list.push(t);
   await writeList(K.trips, list);
+  pushEntity("trips", t);
   return t;
 }
 export async function getTrip(id: string): Promise<Trip | undefined> {
@@ -177,6 +187,7 @@ export async function updateTrip(
   const list = await listTrips();
   const next = list.map((t) => (t.id === id ? { ...t, ...patch } : t));
   await writeList(K.trips, next);
+  pushUpdate("trips", id, patch);
 }
 export async function deleteTrip(id: string): Promise<void> {
   const list = await listTrips();
@@ -184,6 +195,7 @@ export async function deleteTrip(id: string): Promise<void> {
     K.trips,
     list.filter((t) => t.id !== id),
   );
+  pushDelete("trips", id);
 }
 
 // ------------------ Payments ------------------
@@ -203,6 +215,7 @@ export async function addPayment(
   const p: Payment = { ...input, id: uid(), createdAt: new Date().toISOString() };
   list.push(p);
   await writeList(K.payments, list);
+  pushEntity("payments", p);
   return p;
 }
 export async function getPayment(id: string): Promise<Payment | undefined> {
@@ -216,6 +229,7 @@ export async function updatePayment(
   const list = await listPayments();
   const next = list.map((p) => (p.id === id ? { ...p, ...patch } : p));
   await writeList(K.payments, next);
+  pushUpdate("payments", id, patch);
 }
 export async function deletePayment(id: string): Promise<void> {
   const list = await listPayments();
@@ -223,6 +237,7 @@ export async function deletePayment(id: string): Promise<void> {
     K.payments,
     list.filter((p) => p.id !== id),
   );
+  pushDelete("payments", id);
 }
 
 // ------------------ Expenses ------------------
@@ -236,6 +251,7 @@ export async function addExpense(
   const e: Expense = { ...input, id: uid(), createdAt: new Date().toISOString() };
   list.push(e);
   await writeList(K.expenses, list);
+  pushEntity("expenses", e);
   return e;
 }
 export async function getExpense(id: string): Promise<Expense | undefined> {
@@ -249,6 +265,7 @@ export async function updateExpense(
   const list = await listExpenses();
   const next = list.map((e) => (e.id === id ? { ...e, ...patch } : e));
   await writeList(K.expenses, next);
+  pushUpdate("expenses", id, patch);
 }
 export async function deleteExpense(id: string): Promise<void> {
   const list = await listExpenses();
@@ -256,6 +273,7 @@ export async function deleteExpense(id: string): Promise<void> {
     K.expenses,
     list.filter((e) => e.id !== id),
   );
+  pushDelete("expenses", id);
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
@@ -564,6 +582,7 @@ export async function addUser(input: {
   };
   list.push(u);
   await writeList(K.users, list);
+  pushEntity("users", u);
   return u;
 }
 
@@ -588,6 +607,7 @@ export async function updateUser(
   }
   const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
   await writeList(K.users, next);
+  pushUpdate("users", id, patch);
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -596,6 +616,7 @@ export async function deleteUser(id: string): Promise<void> {
     K.users,
     list.filter((u) => u.id !== id),
   );
+  pushDelete("users", id);
   // if the deleted user was signed in, clear session
   const sess = await getSessionUserId();
   if (sess === id) await signOut();
