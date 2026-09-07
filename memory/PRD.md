@@ -58,3 +58,15 @@ A phone-friendly, offline-first mobile ledger app for Indian construction materi
   - Reached by tapping a driver row on the P&L Driver Performance section.
   - Shows big avatar, tap-to-call phone chip, trips/revenue/expenses stats, profit pill, list of trips (tap goes to that customer ledger), list of expenses.
   - Header ⋯ menu to Edit / Delete driver.
+
+## Phase B1 — Backend built (Sep 2026)
+Full FastAPI + MongoDB backend at `/app/backend/server.py` exposing:
+- `GET /api/health`, `GET/POST /api/bootstrap` (create first Super Admin)
+- `POST /api/signin` (role + pin → user)
+- `/api/users` (list/create/patch/delete)
+- `/api/customers`, `/api/materials`, `/api/vehicles`, `/api/drivers`, `/api/trips`, `/api/payments`, `/api/expenses` (full CRUD)
+- `GET /api/sync?since=<iso>` — delta sync used by all clients to poll for updates
+
+Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, sync).
+
+**Next: Phase B2** — swap `/app/frontend/src/store.ts` from AsyncStorage-first to API-first, keep a local cache for offline UX, add poll-based sync every 15s on the Trips tab.

@@ -1,0 +1,70 @@
+// Thin HTTP client wrapping the /api backend. Frontend screens keep
+// their existing shape by using this in the store layer (see store.ts).
+
+const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
+
+async function req<T>(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: any,
+): Promise<T> {
+  const res = await fetch(`${BASE}/api${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      const j = await res.json();
+      msg = j.detail || msg;
+    } catch {}
+    throw new Error(msg);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  get: <T>(path: string) => req<T>("GET", path),
+  post: <T>(path: string, body: any) => req<T>("POST", path, body),
+  patch: <T>(path: string, body: any) => req<T>("PATCH", path, body),
+  del: <T>(path: string) => req<T>("DELETE", path),
+};
+
+// Auth / bootstrap
+export const apiBootstrapStatus = () => api.get<{ hasUsers: boolean }>("/bootstrap");
+export const apiBootstrap = (name: string, phone: string, pin: string) =>
+  api.post<any>("/bootstrap", { name, phone, pin });
+export const apiSignIn = (role: string, pin: string) =>
+  api.post<any>("/signin", { role, pin });
+
+// Users
+export const apiListUsers = () => api.get<any[]>("/users");
+export const apiCreateUser = (u: any) => api.post<any>("/users", u);
+export const apiUpdateUser = (id: string, patch: any) =>
+  api.patch<any>(`/users/${id}`, patch);
+export const apiDeleteUser = (id: string) => api.del<any>(`/users/${id}`);
+
+// Generic entity CRUD
+export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);
+export const apiCreate = <T>(entity: string, body: any) =>
+  api.post<T>(`/${entity}`, body);
+export const apiUpdate = <T>(entity: string, id: string, body: any) =>
+  api.patch<T>(`/${entity}/${id}`, body);
+export const apiDelete = (entity: string, id: string) =>
+  api.del<any>(`/${entity}/${id}`);
+
+// Delta sync — returns everything updated since given ISO timestamp
+export type SyncResponse = {
+  serverTime: string;
+  users: any[];
+  customers: any[];
+  materials: any[];
+  vehicles: any[];
+  drivers: any[];
+  trips: any[];
+  payments: any[];
+  expenses: any[];
+};
+export const apiSync = (since?: string) =>
+  api.get<SyncResponse>(`/sync${since ? `?since=${encodeURIComponent(since)}` : ""}`);
