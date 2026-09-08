@@ -121,6 +121,8 @@ export default function QuotesHistoryScreen() {
       toast.show(e?.message || "Failed to open PDF", "error");
     }
   };
+  // Kept for future re-use; currently not shown in the row actions
+  void openPdf;
 
   const shareWa = async (rec: QuoteRecord) => {
     try {
@@ -393,27 +395,11 @@ export default function QuotesHistoryScreen() {
 
                 <View style={styles.actionsRow}>
                   <Action
-                    testID={`qh-open-${rec.id}`}
-                    icon="document-text-outline"
-                    label="PDF"
-                    color={colors.brandPrimary}
-                    onPress={() => openPdf(rec)}
-                  />
-                  <Action
                     testID={`qh-wa-${rec.id}`}
                     icon="logo-whatsapp"
                     label="WhatsApp"
                     color="#25D366"
                     onPress={() => shareWa(rec)}
-                  />
-                  <Action
-                    testID={`qh-copy-${rec.id}`}
-                    icon="copy-outline"
-                    label="Copy"
-                    color="#B45309"
-                    onPress={() =>
-                      router.push(`/quote?copyId=${rec.id}`)
-                    }
                   />
                   <Action
                     testID={`qh-edit-${rec.id}`}

@@ -464,7 +464,38 @@ export async function addPayment(
   list.push(p);
   await writeList(K.payments, list);
   pushEntity("payments", p);
+  // Auto-match: if there's an unpaid invoice for this customer with the exact
+  // same total, flip it to "paid" automatically so the user never chases twice.
+  try {
+    await autoMatchInvoice(p);
+  } catch {
+    /* swallow — auto-match is best-effort */
+  }
   return p;
+}
+
+// --- Payment auto-match against invoices ---
+async function autoMatchInvoice(payment: Payment): Promise<void> {
+  const amount = Number(payment.amount) || 0;
+  if (amount <= 0 || !payment.customerId) return;
+  const quotes = await readList<QuoteRecord>(K.quotes);
+  // Look for INVOICE (not quote) with same customer, unpaid, matching total
+  const match = quotes.find(
+    (q) =>
+      q.documentType === "invoice" &&
+      q.customerId === payment.customerId &&
+      (q.status || "draft") !== "paid" &&
+      Math.round((q.total || 0) * 100) === Math.round(amount * 100),
+  );
+  if (!match) return;
+  const updated: QuoteRecord = {
+    ...match,
+    status: "paid",
+    updatedAt: new Date().toISOString(),
+  };
+  const next = quotes.map((q) => (q.id === match.id ? updated : q));
+  await writeList(K.quotes, next);
+  pushUpdate("quotes", match.id, updated);
 }
 export async function getPayment(id: string): Promise<Payment | undefined> {
   const list = await listPayments();

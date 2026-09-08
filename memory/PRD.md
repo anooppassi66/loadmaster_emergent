@@ -326,3 +326,9 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Tap the pill** to cycle statuses: Draft → Sent → Paid → Draft. Toast confirms the change (e.g., "INV-000006 → Paid"). Store `saveQuote` handles the persistence + sync automatically.
   - New **status filter chips** below the tab bar (All / Draft / Sent / Paid — label switches to "Accepted" for quote tab). Combines with search + type tabs for narrow filtering.
 - Verified live: created QT & INV → both saved as SENT · pill tap on INV-000006 (legacy without status) cycled Draft → Sent · Paid filter correctly hides sent records.
+
+
+## Update (Sep 2026) — Payment Auto-Match + slimmer History actions
+- **Payment auto-match**: `addPayment` in `store.ts` now runs a best-effort `autoMatchInvoice` after saving. If the payment amount **exactly matches** an unpaid **Invoice** (not quote) for the **same customer**, the invoice's status is flipped from Draft/Sent → **Paid** and the change is pushed via the sync layer (`pushUpdate("quotes", ...)`). All comparisons use `Math.round(amount * 100)` to avoid floating-point drift.
+- **Slimmer history row actions**: removed the **PDF** and **Copy** buttons; each row now shows only **WhatsApp · Edit · Delete** for a much cleaner mobile UX.
+- Verified live: Created customer "AutoMatch Test" + INV-TEST ₹5,250 (Sent) → recorded a ₹5,250 payment for that customer → invoice **automatically became Paid** with green pill on the row (no manual tap).
