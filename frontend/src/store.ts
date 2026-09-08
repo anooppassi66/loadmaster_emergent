@@ -622,12 +622,22 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const opening = Number(c.openingBalance || 0);
     const advance = Number(c.advancePayment || 0);
-    // Latest activity = max(trip.date, payment.date)
+    // Latest activity = most recent record creation time (createdAt),
+    // so that when the user *adds* a trip/payment right now the card
+    // reflects "just now" even if the trip date is backdated. Falls
+    // back to the record `date` for legacy rows without createdAt.
     let lastActivity: string | undefined;
-    for (const t of cTrips)
-      if (t.date && (!lastActivity || t.date > lastActivity)) lastActivity = t.date;
-    for (const p of cPay)
-      if (p.date && (!lastActivity || p.date > lastActivity)) lastActivity = p.date;
+    for (const t of cTrips) {
+      const ts = t.createdAt || t.date;
+      if (ts && (!lastActivity || ts > lastActivity)) lastActivity = ts;
+    }
+    for (const p of cPay) {
+      const ts = p.createdAt || p.date;
+      if (ts && (!lastActivity || ts > lastActivity)) lastActivity = ts;
+    }
+    // If still nothing (no trips/payments yet), fall back to the customer's
+    // createdAt so newly-added customers still show a fresh time.
+    if (!lastActivity && c.createdAt) lastActivity = c.createdAt;
     return {
       customer: c,
       totalDebit,
