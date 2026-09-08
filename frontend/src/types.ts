@@ -5,6 +5,12 @@ export type Customer = {
   address?: string;
   openingBalance?: number; // amount customer already owes (Dr)
   advancePayment?: number; // amount customer has paid in advance (Cr)
+  /** Flag to remind you to follow up with this customer (highlighted on Home). */
+  followUp?: boolean;
+  /** ISO timestamp of when the follow-up flag was set. */
+  followUpAt?: string | null;
+  /** Optional note attached to the follow-up (e.g. "Called Mon", "Promised Fri"). */
+  followUpNote?: string;
   createdAt: string;
 };
 

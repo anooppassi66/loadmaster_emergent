@@ -348,6 +348,71 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* Follow-ups (flagged customers) */}
+        {allCustomers.filter((cb) => cb.customer.followUp).length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.followTitleWrap}>
+                <Ionicons name="notifications" size={16} color="#B45309" />
+                <Text style={styles.sectionTitle}>Follow-ups</Text>
+                <View style={styles.followCount}>
+                  <Text style={styles.followCountText}>
+                    {allCustomers.filter((cb) => cb.customer.followUp).length}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {allCustomers
+              .filter((cb) => cb.customer.followUp)
+              .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
+              .slice(0, 5)
+              .map((cb) => (
+                <Pressable
+                  key={cb.customer.id}
+                  testID={`home-followup-${cb.customer.id}`}
+                  onPress={() => router.push(`/customer/${cb.customer.id}`)}
+                  style={({ pressed }) => [
+                    styles.followRow,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={styles.followBell}>
+                    <Ionicons name="notifications" size={16} color="#B45309" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.tripCust} numberOfLines={1}>
+                      {cb.customer.name}
+                    </Text>
+                    <Text style={styles.tripMeta} numberOfLines={1}>
+                      {cb.customer.phone || "No phone"}
+                      {cb.customer.followUpAt
+                        ? ` · flagged ${formatDate(
+                            cb.customer.followUpAt.slice(0, 10),
+                          )}`
+                        : ""}
+                    </Text>
+                  </View>
+                  <View style={styles.followBalanceCol}>
+                    <Text
+                      style={[
+                        styles.followBalance,
+                        {
+                          color:
+                            cb.net >= 0 ? colors.error : colors.success,
+                        },
+                      ]}
+                    >
+                      {formatCurrency(Math.abs(cb.net))}
+                    </Text>
+                    <Text style={styles.followBalanceLabel}>
+                      {cb.net >= 0 ? "will give" : "advance"}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+          </View>
+        ) : null}
+
         {/* Recent trips (last 3) */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
@@ -966,6 +1031,60 @@ const styles = StyleSheet.create({
     backgroundColor: colors.successBg,
     alignItems: "center",
     justifyContent: "center",
+  },
+  followTitleWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  followCount: {
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    marginLeft: 2,
+  },
+  followCountText: {
+    color: "#92400E",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  followRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  followBell: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  followBalanceCol: {
+    alignItems: "flex-end",
+  },
+  followBalance: {
+    fontFamily: monoFont,
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  followBalanceLabel: {
+    fontSize: 10,
+    color: colors.muted,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginTop: 2,
   },
 
 });

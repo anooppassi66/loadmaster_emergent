@@ -22,6 +22,7 @@ import {
   listPaymentsForCustomer,
   listTripsForCustomer,
   listVehicles,
+  updateCustomer,
 } from "../../src/store";
 import type {
   Customer,
@@ -165,6 +166,16 @@ export default function CustomerLedgerScreen() {
     router.back();
   };
 
+  const onToggleFollowUp = async () => {
+    if (!id || !customer) return;
+    const next = !customer.followUp;
+    await updateCustomer(id, {
+      followUp: next,
+      followUpAt: next ? new Date().toISOString() : null,
+    });
+    await load();
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
@@ -216,6 +227,23 @@ export default function CustomerLedgerScreen() {
               <Ionicons name="location" size={14} color={colors.brand} />
               <Text style={styles.addressLine}>{customer.address}</Text>
             </View>
+          ) : null}
+
+          {customer?.followUp ? (
+            <Pressable
+              testID="ledger-followup-pill"
+              onPress={onToggleFollowUp}
+              style={styles.followUpPill}
+              hitSlop={6}
+            >
+              <Ionicons name="notifications" size={13} color="#B45309" />
+              <Text style={styles.followUpText}>
+                Follow-up flagged{customer.followUpAt
+                  ? ` · ${formatDate(customer.followUpAt.slice(0, 10))}`
+                  : ""}
+              </Text>
+              <Text style={styles.followUpClear}>Clear</Text>
+            </Pressable>
           ) : null}
 
           <View style={styles.netHeroCard}>
@@ -513,6 +541,16 @@ export default function CustomerLedgerScreen() {
             tone: "brand",
             testID: "menu-share-pdf",
             onPress: onSharePdf,
+          },
+          {
+            key: "followup",
+            label: customer?.followUp
+              ? "Clear Follow-up Flag"
+              : "Mark for Follow-up",
+            icon: customer?.followUp ? "☆" : "★",
+            tone: customer?.followUp ? "default" : "brand",
+            testID: "menu-toggle-followup",
+            onPress: onToggleFollowUp,
           },
           {
             key: "edit",
@@ -947,5 +985,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  followUpPill: {
+    marginBottom: spacing.md,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+  },
+  followUpText: {
+    color: "#92400E",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  followUpClear: {
+    color: "#92400E",
+    fontSize: 11,
+    fontWeight: "900",
+    textDecorationLine: "underline",
+    marginLeft: 4,
   },
 });

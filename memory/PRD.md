@@ -379,3 +379,15 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Empty state renders inside a Card with an `+ Add Payment` primary CTA.
 - Header row includes a `+ Add →` link that jumps to `/add-payment` so users can capture cash-in without hunting.
 - Data source: existing `listPayments()` from `store.ts` (offline-first, syncs via `sync.ts`), so no backend changes were required.
+
+
+## Update (Sep 2026) — Payment Reminders / Follow-up flag
+- Added `followUp: boolean`, `followUpAt: ISO date`, `followUpNote: string` to the `Customer` type (frontend `types.ts`) and mirrored on the backend `Customer` model.
+- New action **"★ Mark for Follow-up"** / **"☆ Clear Follow-up Flag"** in the Customer Ledger 3-dot menu. Toggling calls `updateCustomer(id, { followUp, followUpAt })` which syncs to backend via `pushUpdate`.
+- Ledger summary card shows an amber pill (**🔔 Follow-up flagged · <date>** with an inline **Clear** link) when the flag is on.
+- **Home now has a dedicated "Follow-ups" section** (above Recent Trips) that only renders when at least one customer is flagged. Shows:
+  - 🔔 bell + section title + amber count pill.
+  - Amber-tinted rows: bell icon, customer name, `phone · flagged <date>`, and the running net balance (red **WILL GIVE** / green **advance**).
+  - Tap any row to jump straight to that customer's ledger.
+  - Sorted by absolute balance (biggest overdue first), capped at 5 rows so Home stays scannable.
+- Verified live: Marked "Prasad" for follow-up → amber pill visible in the ledger + row visible in the Home Follow-ups section with ₹24,411.00 WILL GIVE.

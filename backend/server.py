@@ -103,6 +103,9 @@ class Customer(BaseModel):
     address: Optional[str] = ""
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
+    followUp: Optional[bool] = False
+    followUpAt: Optional[str] = None
+    followUpNote: Optional[str] = ""
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
