@@ -85,6 +85,11 @@ export default function QuoteScreen() {
     phone: "9666888937",
     email: "gsmsuppliers18@gmail.com",
     logo: undefined as string | undefined,
+    bankName: "",
+    bankAccountHolder: "",
+    bankAccountNumber: "",
+    bankIfsc: "",
+    bankBranch: "",
   });
   const [busy, setBusy] = useState(false);
 
@@ -101,6 +106,11 @@ export default function QuoteScreen() {
         phone: s.phone || b.phone,
         email: s.email || b.email,
         logo: s.logo || undefined,
+        bankName: s.bankName || "",
+        bankAccountHolder: s.bankAccountHolder || "",
+        bankAccountNumber: s.bankAccountNumber || "",
+        bankIfsc: s.bankIfsc || "",
+        bankBranch: s.bankBranch || "",
       }));
     } catch {
       /* offline — keep defaults */

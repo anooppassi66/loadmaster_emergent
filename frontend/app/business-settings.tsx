@@ -110,6 +110,11 @@ export default function BusinessSettingsScreen() {
   const [gstin, setGstin] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [bankHolder, setBankHolder] = useState("");
+  const [bankAcc, setBankAcc] = useState("");
+  const [bankIfsc, setBankIfsc] = useState("");
+  const [bankBranch, setBankBranch] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -123,6 +128,11 @@ export default function BusinessSettingsScreen() {
       setGstin(s.gstin || "");
       setPhone(s.phone || "");
       setEmail(s.email || "");
+      setBankName(s.bankName || "");
+      setBankHolder(s.bankAccountHolder || "");
+      setBankAcc(s.bankAccountNumber || "");
+      setBankIfsc(s.bankIfsc || "");
+      setBankBranch(s.bankBranch || "");
     } catch (e: any) {
       toast.show(e?.message || "Failed to load settings", "error");
     }
@@ -143,6 +153,11 @@ export default function BusinessSettingsScreen() {
         gstin: gstin.trim().toUpperCase(),
         phone: phone.trim(),
         email: email.trim(),
+        bankName: bankName.trim(),
+        bankAccountHolder: bankHolder.trim(),
+        bankAccountNumber: bankAcc.trim(),
+        bankIfsc: bankIfsc.trim().toUpperCase(),
+        bankBranch: bankBranch.trim(),
       });
       toast.success("Business settings saved");
       router.back();
@@ -338,6 +353,52 @@ export default function BusinessSettingsScreen() {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+          />
+
+          <Text style={styles.sectionHead}>
+            BANK DETAILS (shown on invoices)
+          </Text>
+          <Field
+            testID="business-bank-name"
+            label="Bank Name"
+            placeholder="e.g. HDFC Bank"
+            value={bankName}
+            onChangeText={setBankName}
+          />
+          <Field
+            testID="business-bank-holder"
+            label="Account Holder Name"
+            placeholder="e.g. GSM Suppliers"
+            value={bankHolder}
+            onChangeText={setBankHolder}
+          />
+          <Field
+            testID="business-bank-acc"
+            label="A/C Number"
+            placeholder="e.g. 50100123456789"
+            value={bankAcc}
+            onChangeText={(t) => setBankAcc(t.replace(/[^\d]/g, "").slice(0, 20))}
+            keyboardType="number-pad"
+            mono
+          />
+          <Field
+            testID="business-bank-ifsc"
+            label="IFSC Code"
+            placeholder="e.g. HDFC0001234"
+            value={bankIfsc}
+            onChangeText={(t) =>
+              setBankIfsc(t.replace(/\s+/g, "").toUpperCase().slice(0, 11))
+            }
+            autoCapitalize="characters"
+            maxLength={11}
+            mono
+          />
+          <Field
+            testID="business-bank-branch"
+            label="Branch (optional)"
+            placeholder="e.g. Kukatpally, Hyderabad"
+            value={bankBranch}
+            onChangeText={setBankBranch}
           />
 
           <Button

@@ -777,6 +777,11 @@ export type QuoteInput = {
     phone: string;
     email: string;
     logo?: string;
+    bankName?: string;
+    bankAccountHolder?: string;
+    bankAccountNumber?: string;
+    bankIfsc?: string;
+    bankBranch?: string;
   };
   billTo: {
     name: string;
@@ -921,6 +926,41 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .notes { margin-top: 40px; }
   .notes-label { font-weight: 700; margin-bottom: 4px; }
   .notes-body { color: #334155; font-size: 12px; }
+  .bank-block {
+    margin-top: 22px;
+    padding: 14px 16px;
+    background: #F0F7FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 8px;
+  }
+  .bank-title {
+    font-size: 12px;
+    font-weight: 900;
+    color: #1E3A8A;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .bank-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 20px;
+  }
+  .bank-row {
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .bank-k {
+    color: #64748B;
+    min-width: 90px;
+    font-weight: 700;
+  }
+  .bank-v { color: #0F172A; font-weight: 700; word-break: break-all; }
+  .bank-v.mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.3px; }
+  @media (max-width: 640px) {
+    .bank-grid { grid-template-columns: 1fr; gap: 4px; }
+  }
   .sig { margin-top: 60px; }
   .sig-line { border-top: 1px solid #0F172A; width: 240px; max-width: 60%; margin-top: 40px; }
   .powered {
@@ -1023,6 +1063,24 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div class="label">Total In Words:</div>
       <div class="val">${esc(words)}</div>
     </div>
+
+    ${
+      isInvoice &&
+      (business.bankName ||
+        business.bankAccountNumber ||
+        business.bankIfsc)
+        ? `<div class="bank-block">
+             <div class="bank-title">Bank Details</div>
+             <div class="bank-grid">
+               ${business.bankName ? `<div class="bank-row"><div class="bank-k">Bank</div><div class="bank-v">${esc(business.bankName)}</div></div>` : ""}
+               ${business.bankAccountHolder ? `<div class="bank-row"><div class="bank-k">A/C Holder</div><div class="bank-v">${esc(business.bankAccountHolder)}</div></div>` : ""}
+               ${business.bankAccountNumber ? `<div class="bank-row"><div class="bank-k">A/C No.</div><div class="bank-v mono">${esc(business.bankAccountNumber)}</div></div>` : ""}
+               ${business.bankIfsc ? `<div class="bank-row"><div class="bank-k">IFSC</div><div class="bank-v mono">${esc(business.bankIfsc)}</div></div>` : ""}
+               ${business.bankBranch ? `<div class="bank-row"><div class="bank-k">Branch</div><div class="bank-v">${esc(business.bankBranch)}</div></div>` : ""}
+             </div>
+           </div>`
+        : ""
+    }
 
     ${notes ? `<div class="notes"><div class="notes-label">Notes</div><div class="notes-body">${esc(notes)}</div></div>` : ""}
 

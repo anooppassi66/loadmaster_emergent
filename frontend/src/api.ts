@@ -70,6 +70,12 @@ export type BusinessSettings = {
   phone?: string;
   email?: string;
   quoteCounter?: number;
+  invoiceCounter?: number;
+  bankName?: string;
+  bankAccountHolder?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  bankBranch?: string;
 };
 export const apiGetBusinessSettings = () =>
   api.get<BusinessSettings>("/business-settings");

@@ -307,3 +307,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - A prominent floating **"+ Get Quote" FAB** anchored bottom-right (always in reach while scrolling the list).
 - Both open `/quote` for a fresh new quote (auto-increments QT number on save).
 - ScrollView bottom padding lifted so the FAB never covers the last row.
+
+
+## Update (Sep 2026) — Bank Details on Invoice
+- Added **5 new bank fields** to `BusinessSettings` (backend + frontend types): `bankName`, `bankAccountHolder`, `bankAccountNumber`, `bankIfsc`, `bankBranch`.
+- Business Settings screen has a new **"BANK DETAILS (shown on invoices)"** section with:
+  - Bank Name · Account Holder Name · A/C Number (digits-only, mono, max 20) · IFSC (uppercase, 11 chars, mono) · Branch (optional).
+- Invoice PDF renders a distinct **blue-tinted "Bank Details" block** between "Total In Words" and Notes, showing whatever fields are populated. Rendered **only for Tax Invoices** (not for Quotes) — customers see clear payment info.
+- Mobile PDF layout: the bank grid switches to single-column on <640 px viewports so it always fits.
+- Verified live: HDFC Bank / GSM Suppliers / 50100123456789 / HDFC0001234 / Kukatpally seeded → INV-000006 preview shows the bank block correctly.

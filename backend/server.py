@@ -241,6 +241,11 @@ class BusinessSettings(BaseModel):
     email: Optional[str] = "gsmsuppliers18@gmail.com"
     quoteCounter: Optional[int] = 0  # increments per generated quote
     invoiceCounter: Optional[int] = 0  # increments per generated tax invoice
+    bankName: Optional[str] = ""
+    bankAccountHolder: Optional[str] = ""
+    bankAccountNumber: Optional[str] = ""
+    bankIfsc: Optional[str] = ""
+    bankBranch: Optional[str] = ""
     updatedAt: str = Field(default_factory=now_iso)
 
 
@@ -254,6 +259,11 @@ class BusinessPatch(BaseModel):
     email: Optional[str] = None
     quoteCounter: Optional[int] = None
     invoiceCounter: Optional[int] = None
+    bankName: Optional[str] = None
+    bankAccountHolder: Optional[str] = None
+    bankAccountNumber: Optional[str] = None
+    bankIfsc: Optional[str] = None
+    bankBranch: Optional[str] = None
 
 
 # ---------- Security helpers ----------
