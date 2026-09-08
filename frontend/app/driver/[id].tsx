@@ -713,63 +713,71 @@ export default function DriverDetailsScreen() {
           />
         ) : null}
 
-        {/* Trips list */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Trips ({trips.length})</Text>
-        </View>
-        {trips.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>
-              No trips assigned to this driver yet.
-            </Text>
-          </View>
-        ) : (
-          trips.map((t) => (
-            <Pressable
-              key={t.id}
-              testID={`driver-trip-${t.id}`}
-              onPress={() => router.push(`/customer/${t.customerId}`)}
-              style={({ pressed }) => [
-                styles.tripCard,
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <View style={styles.tripTop}>
-                <Text style={styles.tripCust}>{custName(t.customerId)}</Text>
-                <Text style={styles.tripAmt}>{formatCurrency(t.amount)}</Text>
-              </View>
-              <Text style={styles.tripMeta}>
-                {formatDate(t.date)} · {matName(t.materialId)}
-                {vehNum(t.vehicleId) ? ` · ${vehNum(t.vehicleId)}` : ""}
-              </Text>
-            </Pressable>
-          ))
-        )}
-
-        {/* Expenses list */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Expenses ({expenses.length})</Text>
-        </View>
-        {expenses.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>No expenses logged for this driver.</Text>
-          </View>
-        ) : (
-          expenses.map((e) => (
-            <View key={e.id} style={styles.tripCard}>
-              <View style={styles.tripTop}>
-                <Text style={styles.tripCust}>{e.category || "Expense"}</Text>
-                <Text style={[styles.tripAmt, { color: colors.error }]}>
-                  {formatCurrency(e.amount)}
+        {/* Trips list — hidden for supervisors (performance data) */}
+        {!isSupervisor ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Trips ({trips.length})</Text>
+            </View>
+            {trips.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyText}>
+                  No trips assigned to this driver yet.
                 </Text>
               </View>
-              <Text style={styles.tripMeta}>
-                {formatDate(e.date)}
-                {e.note ? ` · ${e.note}` : ""}
+            ) : (
+              trips.map((t) => (
+                <Pressable
+                  key={t.id}
+                  testID={`driver-trip-${t.id}`}
+                  onPress={() => router.push(`/customer/${t.customerId}`)}
+                  style={({ pressed }) => [
+                    styles.tripCard,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <View style={styles.tripTop}>
+                    <Text style={styles.tripCust}>{custName(t.customerId)}</Text>
+                    <Text style={styles.tripAmt}>{formatCurrency(t.amount)}</Text>
+                  </View>
+                  <Text style={styles.tripMeta}>
+                    {formatDate(t.date)} · {matName(t.materialId)}
+                    {vehNum(t.vehicleId) ? ` · ${vehNum(t.vehicleId)}` : ""}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+
+            {/* Expenses list — hidden for supervisors */}
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>
+                Expenses ({expenses.length})
               </Text>
             </View>
-          ))
-        )}
+            {expenses.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyText}>
+                  No expenses logged for this driver.
+                </Text>
+              </View>
+            ) : (
+              expenses.map((e) => (
+                <View key={e.id} style={styles.tripCard}>
+                  <View style={styles.tripTop}>
+                    <Text style={styles.tripCust}>{e.category || "Expense"}</Text>
+                    <Text style={[styles.tripAmt, { color: colors.error }]}>
+                      {formatCurrency(e.amount)}
+                    </Text>
+                  </View>
+                  <Text style={styles.tripMeta}>
+                    {formatDate(e.date)}
+                    {e.note ? ` · ${e.note}` : ""}
+                  </Text>
+                </View>
+              ))
+            )}
+          </>
+        ) : null}
       </ScrollView>
 
       <ActionSheet

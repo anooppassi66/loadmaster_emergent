@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend regression on 14 UI changes for GSM Suppliers offline ledger app. Logged in with both Super Admin (9666888937/1111) and Supervisor (9666888900/3333) on a 390x844 viewport. 13/14 verified end-to-end via Playwright; 1 minor deviation on the supervisor Driver-detail page. Verified: (a) Quotes & Invoices history exposes all 4 CTAs — qh-new-quote, qh-new-invoice, qh-fab-new, qh-fab-invoice (both header + floating). (b) qh-new-invoice opens /quote?type=invoice with header 'Create Invoice' + subtitle 'Create a GST tax invoice PDF' + footer buttons quote-share-wa ('Share Invoice on WhatsApp') and quote-save-invoice-pdf ('Save Invoice PDF'); quote-convert-invoice and quote-share-pdf are absent (as required). (c) Tapping 'Edit' on an existing history row opens /quote?editId=... with ONLY quote-save-update; quote-share-wa/quote-share-pdf/quote-save-invoice-pdf/quote-convert-invoice all absent (as required). (d) Customer-card 3-dot → 'Mark for Follow-up' navigates to /customer/{id}?openFollowUp=1 and auto-opens the Set Follow-up modal (followup-date/followup-note/followup-mark/followup-cancel all present); saving flags the customer (visible 'Follow-up on 08-09-2026 · TEST_reminder from tester' banner on the ledger). (e) Supervisor bottom tabs — ONLY tab-trips + tab-drivers (no tab-index/tab-customers/tab-pnl). (f) Trips tab (supervisor) header reads 'Hi 👋 Supervisor', no 'All Trips'; trips-followups-bell visible with badge count 2 matching the two customers with followUp=true. (g) Bell → /notifications; tapping a followup-row-* opens the inline Edit Follow-up modal with notif-edit-date/notif-edit-note/notif-edit-save/notif-edit-cancel — stays on /notifications, does NOT navigate to /customer/[id]. (h) Drivers tab (supervisor): 'Mark Attendance' quick-action present, 'Performance' quick-action absent; driver rows show only the attendance chip (no trip count · revenue). (i) Home totals (super admin) render three glass-card tiles: TOTAL DEBIT (-), TOTAL CREDIT (+), TOTAL TRIPS. (j) Customer-ledger totals show the same three tiles. (k) Customer card phone is a plain Text (non-tappable); only the green Call icon dials. (l) 'last activity' uses createdAt — a card just marked follow-up on shows '7 hours ago' consistent with the trip record's real createdAt. (m) Home Recent Trips row shows siteLandmark ('Java', 'Jabs', 'Ajah' visible) instead of vehicle number and is sorted newest first. (n) Home Recent Payments section shows recent payments with green cash icon, customer name, +₹amount and 'date · method · note' (e.g. 'AutoMatch Test · +₹5,250.00 · 08-09-2026 · Cash · Cash'). Minor deviation on (g/drivers detail): the top stat CHIPS (Trips/Revenue/Expenses/Profit) are correctly gated behind !isSupervisor in /app/frontend/app/driver/[id].tsx L297-350, BUT the 'Trips (N)' and 'Expenses (N)' LIST sections at L716-770 are NOT gated — a supervisor still sees these two sections at the bottom of the Driver detail page. If the requirement's intent was 'the supervisor view should show only salary/attendance, no trip/expense info', these two sections should also be hidden. No red screen, no crashes, no console errors during the run.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "app/driver/[id].tsx",
+        "issue": "Supervisor viewing driver detail sees 'Trips (N)' and 'Expenses (N)' list sections at the bottom. The top stat chips are correctly hidden via !isSupervisor guard (L297-350), but the two lower list blocks at L716-770 (Trips list) and L749-770 (Expenses list) are not gated. Requirement said supervisor driver-detail should only show Monthly Salary card / attendance — not trip/expense info.",
+        "testID": "driver-trip-*, and Trips (N) / Expenses (N) section headers",
+        "priority": "MINOR"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In /app/frontend/app/driver/[id].tsx wrap both the 'Trips ({trips.length})' section (L716-747) and the 'Expenses ({expenses.length})' section (L749-770) in the same `!isSupervisor ? (...) : null` guard as the stats grid at L297. This will make the supervisor driver-detail view show only the salary/attendance blocks, matching the requirement."
+  ],
+  "critical_code_review_comments": [
+    "auth.tsx canAccessTab() correctly restricts supervisor to trips+drivers only — verified in UI.",
+    "quote.tsx renders three mutually-exclusive footer modes (editingId → single Save & Update, startAsInvoice → Share Invoice on WhatsApp + Save Invoice PDF, else Share on WhatsApp + Save Quote PDF + Convert to Invoice). Clean.",
+    "notifications.tsx L275-286 correctly branches on isSupervisor to open the inline edit modal, admin/super-admin navigate to /customer/[id]. Verified both paths on supervisor + super admin.",
+    "quotes-history.tsx exposes both header (qh-new-quote/qh-new-invoice) and FAB (qh-fab-new/qh-fab-invoice) CTAs — both routes push /quote and /quote?type=invoice respectively.",
+    "customer/[id].tsx auto-opens the follow-up modal when the URL contains ?openFollowUp=1 — verified via 3-dot menu → Mark for Follow-up path.",
+    "index.tsx recent-trip row uses `t.siteLandmark` (L445), and recent payment rows use the 3-most-recent selection with formatted 'date · method · note' subtitle.",
+    "CustomerCard.tsx phone label is a plain <Text> without onPress; Call button is a separate Pressable with stopPropagation() so the card body still opens the ledger."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (frontend-only run per request)",
+    "frontend": "93% (13/14 UI requirements verified; 1 minor deviation on supervisor driver-detail extra sections)"
+  },
+  "seed_data_creation": "None. Used existing customers/drivers from previous iteration. Added a follow-up to 'AutoMatch Test' with note 'TEST_reminder from tester' (dated 08-09-2026) via the UI; also marked 'Laxman' automatically had one from the fixture. No DB reset.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Super Admin 9666888937/1111, Supervisor 9666888900/3333. Both accounts already exist locally (AsyncStorage) and in Mongo. Follow-up state has been left on: AutoMatch Test (08-09-2026, note='TEST_reminder from tester') and Laxman (07-09-2026). Supervisor bell shows badge=2 as a result. Any retest of the fix for the driver-detail issue only needs to log in as the supervisor, tap Drivers → Ty (or Kittu) and scroll to the bottom of the page: the 'Trips (N)' + 'Expenses (N)' sections should no longer render for role='supervisor'. No backend changes required.",
+  "rca_of_issue": "Driver-detail supervisor bleed-through: only the stats grid + profit pill at /app/frontend/app/driver/[id].tsx L297-350 was wrapped in `!isSupervisor ? ... : null`. The trip list (L716-747) and expense list (L749-770) render unconditionally. Fix: extend the same conditional to both sections (and their section headers)."
+}

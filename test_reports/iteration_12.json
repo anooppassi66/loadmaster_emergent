@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only regression re-verification of the supervisor gating on /driver/[id]. Ran a single Playwright flow on 390x844 that (a) logs in as Supervisor One (9666888900/3333), opens Drivers → Kittu (drivers-row-mtr2cp48-fd1q9fb) and inspects the driver-detail page, then (b) clears storage, logs in as Super Admin Sandeep (9666888937/1111) and opens the same driver. Both cases behave as required. SUPERVISOR view of /driver/mtr2cp48-fd1q9fb renders ONLY the header card (avatar + name + phone chip) + Monthly Salary card (Pay Salary / Give Advance / Share Slip / Salary PDF) + Attendance card. Confirmed absent: driver-trip-count, driver-revenue, driver-expenses, driver-profit stat chips; 'Trips (N)' & 'Expenses (N)' section headers; every driver-trip-* row (0 found). SUPER ADMIN view of the same driver DOES render TRIPS/REVENUE/EXPENSES/PROFIT stat chips (values 4 / ₹23,46,779 / ₹5,000 / ₹23,41,779), plus 'Trips (4)' and 'Expenses (1)' section headers with 4 driver-trip-* rows and the expense card at the bottom. No red screen, no console errors. The fix (wrapping both list blocks + section headers in `!isSupervisor ? (...) : null` at /app/frontend/app/driver/[id].tsx L717-780) is verified end-to-end.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "/app/frontend/app/driver/[id].tsx: `const isSupervisor = me?.role === 'supervisor'` is used to gate BOTH (1) the top stat grid + profit pill (L297-354) and (2) the Trips (N) / Expenses (N) sections at the bottom (L717-780). Both gates now share the same conditional so a role change immediately reflects on both areas.",
+    "The Monthly Salary card, Attendance card, and the Pay Salary / Give Advance / Share Slip / Salary PDF actions correctly render for BOTH roles — matches the requirement 'Only the Monthly Salary card + Give Advance / Pay Salary / Share PDF actions should remain below the header for supervisors'."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "N/A (frontend-only per request)", "frontend": "100% (2/2 driver-detail role scenarios)" },
+  "seed_data_creation": "None. Reused existing users (Sandeep super-admin, Supervisor One) and drivers (Kittu, Ty) already present in Mongo test_database.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Supervisor login (9666888900/3333) and Super Admin login (9666888937/1111) both work. Driver rows on /drivers use testID 'drivers-row-<id>' (note: plural 'drivers-', not 'driver-'). Driver-detail stat chips use testIDs driver-trip-count / driver-revenue / driver-expenses / driver-profit; trip list items use driver-trip-<tripId>. To recheck the supervisor gating, log in as Supervisor One, go to /drivers → tap Kittu, scroll to bottom, and confirm the last thing rendered is the Attendance card (no 'Trips (N)' or 'Expenses (N)' sections).",
+  "rca_of_issue": "Previously (iter_11) only the top stats grid was gated behind !isSupervisor; the two list sections at the bottom (Trips (N) and Expenses (N)) were rendered unconditionally, so supervisors could still see performance data. Iteration_12 confirms both list blocks + their section headers are now inside the same `!isSupervisor ? (...) : null` guard (L717-780 of /app/frontend/app/driver/[id].tsx), while the admin path is unaffected."
+}

@@ -520,3 +520,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 ## Update (Sep 2026) — Cleaner greeting scoping
 - **Greeting "Hi 👋 <firstName>" now shows only for supervisors** on the Trips tab. Admin & Super Admin land on Home which has its own hero — no duplicate greeting on Trips.
 - Full first name now fits on the row: `iconAction` shrunk 34 → 32, `headerActions` gap 8 → 6, `+ Add` button padding tightened, and greeting text gets `adjustsFontSizeToFit` so long names shrink gracefully instead of truncating.
+
+
+## Update (Sep 2026) — Testing & final supervisor gating
+- Ran the testing agent on all recent UI/UX work (Create Invoice button, Save & Update on Edit, Supervisor UX, Follow-up modal from card, Home totals redesign, ledger totals redesign, non-tappable phone text, weeks unit, Recent Trips site landmark, Recent Payments section, headers with bell/calendar/logout).
+- **13/14 verified on iteration_11** — only deviation: supervisor's `/driver/[id]` was still showing the bottom "Trips (N)" and "Expenses (N)" sections.
+- Wrapped both blocks in `!isSupervisor ? (...) : null` so supervisor sees only the header + Monthly Salary card + Attendance card. Admin/Super Admin still see the full trip + expense lists.
+- **Iteration_12 re-verification passed** — supervisor view is clean, admin view unaffected. Reports at `/app/test_reports/iteration_11.json` and `iteration_12.json`.
