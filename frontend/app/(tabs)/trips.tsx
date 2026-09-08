@@ -266,6 +266,30 @@ export default function TripsScreen() {
           ) : null}
         </View>
         <View style={styles.headerActions}>
+          {me ? (
+            <Pressable
+              testID="trips-followups-bell"
+              onPress={() => router.push("/notifications")}
+              style={({ pressed }) => [
+                styles.iconAction,
+                pressed && { opacity: 0.75 },
+              ]}
+              hitSlop={6}
+            >
+              <Ionicons
+                name="notifications"
+                size={20}
+                color={colors.brandPrimary}
+              />
+              {customers.filter((c) => c.followUp).length > 0 ? (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>
+                    {customers.filter((c) => c.followUp).length}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
           {isSupervisor && me?.permissions?.canAddExpense !== false ? (
             <Pressable
               testID="trips-add-expense-btn"
@@ -598,6 +622,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
+    position: "relative",
+  },
+  bellBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  bellBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "900",
+    lineHeight: 10,
   },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   search: {

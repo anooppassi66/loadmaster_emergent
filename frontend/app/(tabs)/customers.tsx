@@ -18,10 +18,13 @@ import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { CustomerCard } from "../../src/CustomerCard";
+import { useAuth } from "../../src/auth";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
@@ -52,13 +55,15 @@ export default function CustomersScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.title}>Customers</Text>
-        <Pressable
-          testID="customers-add-btn"
-          onPress={() => router.push("/add-customer")}
-          style={styles.addBtn}
-        >
-          <Text style={styles.addBtnText}>+ Add</Text>
-        </Pressable>
+        {!isSupervisor ? (
+          <Pressable
+            testID="customers-add-btn"
+            onPress={() => router.push("/add-customer")}
+            style={styles.addBtn}
+          >
+            <Text style={styles.addBtnText}>+ Add</Text>
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.searchWrap}>
         <TextInput
@@ -148,24 +153,29 @@ export default function CustomersScreen() {
               }
             },
           },
-          {
-            key: "edit",
-            label: "Edit Customer",
-            icon: "✎",
-            tone: "brand",
-            testID: "customer-edit",
-            onPress: () =>
-              sheet.row && router.push(`/add-customer?editId=${sheet.row.customer.id}`),
-          },
-          {
-            key: "delete",
-            label: "Remove Customer",
-            icon: "🗑",
-            tone: "danger",
-            testID: "customer-remove",
-            onPress: () =>
-              sheet.row && setConfirmDel({ open: true, row: sheet.row }),
-          },
+          ...(!isSupervisor
+            ? [
+                {
+                  key: "edit",
+                  label: "Edit Customer",
+                  icon: "✎",
+                  tone: "brand" as const,
+                  testID: "customer-edit",
+                  onPress: () =>
+                    sheet.row &&
+                    router.push(`/add-customer?editId=${sheet.row.customer.id}`),
+                },
+                {
+                  key: "delete",
+                  label: "Remove Customer",
+                  icon: "🗑",
+                  tone: "danger" as const,
+                  testID: "customer-remove",
+                  onPress: () =>
+                    sheet.row && setConfirmDel({ open: true, row: sheet.row }),
+                },
+              ]
+            : []),
         ]}
       />
 

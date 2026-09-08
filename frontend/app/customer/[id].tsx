@@ -38,6 +38,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
+import { useAuth } from "../../src/auth";
 import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 
@@ -48,6 +49,8 @@ type Row =
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const { id, openFollowUp } = useLocalSearchParams<{
     id: string;
     openFollowUp?: string;
@@ -590,24 +593,27 @@ export default function CustomerLedgerScreen() {
         </View>
       </ScrollView>
 
-      {/* Sticky footer actions */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <Pressable
-          testID="ledger-add-trip"
-          onPress={() => router.push(`/add-trip?customerId=${id}`)}
-          style={[styles.footerBtn, { backgroundColor: colors.error }]}
-        >
-          <Text style={styles.footerBtnText}>+ Trip</Text>
-        </Pressable>
-        <View style={{ width: spacing.sm }} />
-        <Pressable
-          testID="ledger-add-payment"
-          onPress={() => router.push(`/add-payment?customerId=${id}`)}
-          style={[styles.footerBtn, { backgroundColor: colors.success }]}
-        >
-          <Text style={styles.footerBtnText}>+ Payment</Text>
-        </Pressable>
-      </View>
+      {/* Sticky footer actions — hidden for supervisors (view-only ledger,
+          they can only manage follow-ups via the header menu). */}
+      {!isSupervisor ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+          <Pressable
+            testID="ledger-add-trip"
+            onPress={() => router.push(`/add-trip?customerId=${id}`)}
+            style={[styles.footerBtn, { backgroundColor: colors.error }]}
+          >
+            <Text style={styles.footerBtnText}>+ Trip</Text>
+          </Pressable>
+          <View style={{ width: spacing.sm }} />
+          <Pressable
+            testID="ledger-add-payment"
+            onPress={() => router.push(`/add-payment?customerId=${id}`)}
+            style={[styles.footerBtn, { backgroundColor: colors.success }]}
+          >
+            <Text style={styles.footerBtnText}>+ Payment</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
 
       {/* Follow-up modal (custom date + optional note) */}
@@ -715,22 +721,27 @@ export default function CustomerLedgerScreen() {
             testID: "menu-toggle-followup",
             onPress: onToggleFollowUp,
           },
-          {
-            key: "edit",
-            label: "Edit Customer",
-            icon: "✎",
-            tone: "brand",
-            testID: "menu-edit-customer",
-            onPress: () => id && router.push(`/add-customer?editId=${id}`),
-          },
-          {
-            key: "delete",
-            label: "Delete Customer",
-            icon: "🗑",
-            tone: "danger",
-            testID: "menu-delete-customer",
-            onPress: () => setConfirmDelCustomer(true),
-          },
+          ...(!isSupervisor
+            ? [
+                {
+                  key: "edit",
+                  label: "Edit Customer",
+                  icon: "✎",
+                  tone: "brand" as const,
+                  testID: "menu-edit-customer",
+                  onPress: () =>
+                    id && router.push(`/add-customer?editId=${id}`),
+                },
+                {
+                  key: "delete",
+                  label: "Delete Customer",
+                  icon: "🗑",
+                  tone: "danger" as const,
+                  testID: "menu-delete-customer",
+                  onPress: () => setConfirmDelCustomer(true),
+                },
+              ]
+            : []),
         ]}
       />
 

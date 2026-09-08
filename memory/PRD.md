@@ -489,3 +489,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Now: it navigates to the customer's ledger with `?openFollowUp=1` and **auto-opens the same Set Follow-up modal** used from the ledger (native date picker + note input + Mark button).
 - Clearing an existing flag still happens silently from the card menu (no modal needed).
 - Added an `openFollowUp` query param to `/customer/[id]` and a one-shot `useEffect` that opens the modal when it's `"1"` and the customer isn't already flagged.
+
+
+## Update (Sep 2026) — Supervisor can mark follow-ups (Customers tab + Notifications)
+- **Customers tab now visible in the bottom navigation for supervisors** (via `canAccessTab` and `AuthGate` allow-lists).
+- Added `customer` and `notifications` to the supervisor allow-list in `AuthGate` so the ledger and follow-up hub open normally.
+- On **Trips tab** (supervisor's landing screen), added a **🔔 bell action** at the top-right beside the calendar/expenses icons with a red **follow-up count badge**. Tap → `/notifications`.
+- **Customer Ledger** now hides the sticky `+ Trip` / `+ Payment` footer AND the Edit/Delete Customer menu items when the viewer is a supervisor (view-only ledger, follow-up marking still available).
+- **Customers tab** hides the `+ Add` button AND the Edit/Remove menu items for supervisors — they can only browse and mark follow-ups.
+- Fixed a bug: `isSupervisor` was used but `useAuth` was not imported into `customer/[id].tsx` — added the import.
+- Verified end-to-end as `Supervisor One` (`9666888900` / `3333`): sees Trips + Drivers + Customers tabs, bell shows badge=1 when a customer is flagged, tapping bell opens Notifications, tapping any follow-up row opens the customer ledger without the +Trip/+Payment footer.

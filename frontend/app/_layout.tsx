@@ -55,7 +55,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
       // Signed in
       if (user.role === "supervisor") {
-        // Supervisors see Trips + Drivers tabs, plus a few permission-gated
+        // Supervisors see Trips + Drivers + Customers tabs (Customers is
+        // read-only aside from follow-ups), plus a few permission-gated
         // side routes.
         const second = segments[1] as string | undefined;
         if (isAuthScreen) {
@@ -63,7 +64,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           return;
         }
         if (first === "(tabs)") {
-          if (!second || (second !== "trips" && second !== "drivers")) {
+          if (
+            !second ||
+            (second !== "trips" &&
+              second !== "drivers" &&
+              second !== "customers")
+          ) {
             router.replace("/(tabs)/trips");
           }
           return;
@@ -81,6 +87,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "add-driver": perms?.canAddDriver === true,
           "add-expense": perms?.canAddExpense !== false,
           driver: true,
+          customer: true, // read-only ledger + follow-up marking
+          notifications: true,
           attendance: perms?.canMarkAttendance !== false,
         };
         if (first && allowedTop[first] === true) return;
