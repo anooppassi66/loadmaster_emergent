@@ -499,6 +499,13 @@ export default function HomeScreen() {
             testID="home-manage-expenses"
             onPress={() => router.push("/add-expense")}
           />
+          <ManageRow
+            icon="📄"
+            label="Quotes & Invoices"
+            hint="History · Re-open · Edit · Delete"
+            testID="home-manage-quotes"
+            onPress={() => router.push("/quotes-history")}
+          />
           {me?.role === "super_admin" ? (
             <ManageRow
               icon="👥"

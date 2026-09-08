@@ -139,6 +139,38 @@ export type Expense = {
 
 export type AttendanceStatus = "present" | "absent";
 
+export type QuoteItemDTO = {
+  name: string;
+  description?: string;
+  hsn: string;
+  qty: number;
+  rate: number;
+  cgstPct: number;
+  sgstPct: number;
+};
+
+export type QuoteDocType = "quote" | "invoice";
+
+export type QuoteRecord = {
+  id: string;
+  number: string; // QT-000001 or INV-000001
+  documentType: QuoteDocType;
+  date: string; // YYYY-MM-DD
+  customerId?: string | null;
+  billToName: string;
+  billToGstin?: string;
+  billToAddress?: string;
+  placeOfSupply?: string;
+  items: QuoteItemDTO[];
+  subTotal: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  total: number;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
 export type Attendance = {
   id: string;
   driverId: string;

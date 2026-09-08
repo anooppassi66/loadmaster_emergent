@@ -1,3 +1,4 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -10,8 +11,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { listCustomers, listMaterials } from "../src/store";
-import type { Customer, Material } from "../src/types";
+import { getQuote, listCustomers, listMaterials, saveQuote } from "../src/store";
+import type { Customer, Material, QuoteRecord } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -56,6 +57,8 @@ function todayIso(): string {
 
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ editId?: string; copyId?: string }>();
   const toast = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -67,6 +70,13 @@ export default function QuoteScreen() {
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const [showCust, setShowCust] = useState(false);
   const [pickerLineIdx, setPickerLineIdx] = useState<number | null>(null);
+  // If editing, keep the existing record id + number so we can persist updates
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [existingNumber, setExistingNumber] = useState<string | null>(null);
+  const [existingDocType, setExistingDocType] = useState<
+    "quote" | "invoice" | null
+  >(null);
+  const [existingDate, setExistingDate] = useState<string | null>(null);
   const [biz, setBiz] = useState({
     name: "GSM Suppliers",
     address:
@@ -100,6 +110,39 @@ export default function QuoteScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Load an existing quote for edit or copy
+  useEffect(() => {
+    const id = params.editId || params.copyId;
+    if (!id) return;
+    (async () => {
+      const q = await getQuote(id);
+      if (!q) return;
+      const isEdit = !!params.editId;
+      if (isEdit) {
+        setEditingId(q.id);
+        setExistingNumber(q.number);
+        setExistingDocType(q.documentType);
+        setExistingDate(q.date);
+      }
+      setCustomerId(q.customerId || null);
+      setBillToName(q.billToName || "");
+      setBillToGstin(q.billToGstin || "");
+      setPlaceOfSupply(q.placeOfSupply || "Telangana (36)");
+      setNotes(q.notes || "");
+      setLines(
+        (q.items || []).map((it) => ({
+          name: it.name || "",
+          description: it.description || "",
+          hsn: it.hsn || DEFAULT_HSN,
+          qty: String(it.qty ?? ""),
+          rate: String(it.rate ?? ""),
+          cgstPct: String(it.cgstPct ?? "2.5"),
+          sgstPct: String(it.sgstPct ?? "2.5"),
+        })),
+      );
+    })();
+  }, [params.editId, params.copyId]);
 
   const totals = useMemo(() => {
     let sub = 0;
@@ -141,7 +184,7 @@ export default function QuoteScreen() {
   const buildPayload = async (
     docType: "quote" | "invoice" = "quote",
   ): Promise<
-    | { number: string; html: string; summary: string }
+    | { number: string; html: string; summary: string; record: QuoteRecord }
     | null
   > => {
     const err = validate();
@@ -158,23 +201,83 @@ export default function QuoteScreen() {
       cgstPct: parseFloat(l.cgstPct) || 0,
       sgstPct: parseFloat(l.sgstPct) || 0,
     }));
-    let number = docType === "invoice" ? "INV-000001" : "QT-000001";
-    try {
-      if (docType === "invoice") {
-        const r = await apiNextInvoiceNumber();
-        number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
-      } else {
-        const r = await apiNextQuoteNumber();
-        number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
+
+    let number: string;
+    let date: string;
+    const isReissuingSameDoc =
+      editingId && existingDocType === docType && existingNumber;
+    if (isReissuingSameDoc) {
+      // Keep same number when re-saving an existing quote/invoice as the same doc type
+      number = existingNumber!;
+      date = existingDate || todayIso();
+    } else {
+      // New number required (fresh doc OR converting quote → invoice)
+      try {
+        if (docType === "invoice") {
+          const r = await apiNextInvoiceNumber();
+          number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
+        } else {
+          const r = await apiNextQuoteNumber();
+          number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
+        }
+      } catch {
+        const prefix = docType === "invoice" ? "INV" : "QT";
+        number = `${prefix}-${String(Date.now()).slice(-6)}`;
       }
-    } catch {
-      const prefix = docType === "invoice" ? "INV" : "QT";
-      number = `${prefix}-${String(Date.now()).slice(-6)}`;
+      date = todayIso();
     }
+
+    // Sums
+    let subTotal = 0;
+    let cgstAmount = 0;
+    let sgstAmount = 0;
+    for (const it of items) {
+      const amt = it.qty * it.rate;
+      subTotal += amt;
+      cgstAmount += (amt * it.cgstPct) / 100;
+      sgstAmount += (amt * it.sgstPct) / 100;
+    }
+    const total = +(subTotal + cgstAmount + sgstAmount).toFixed(2);
+
+    // Persist to store
+    const record = await saveQuote({
+      id: isReissuingSameDoc ? editingId! : undefined,
+      number,
+      documentType: docType,
+      date,
+      customerId,
+      billToName: billToName.trim(),
+      billToGstin: billToGstin.trim() || "",
+      billToAddress: "",
+      placeOfSupply,
+      items: items.map((it) => ({
+        name: it.name,
+        description: it.description,
+        hsn: it.hsn,
+        qty: it.qty,
+        rate: it.rate,
+        cgstPct: it.cgstPct,
+        sgstPct: it.sgstPct,
+      })),
+      subTotal: +subTotal.toFixed(2),
+      cgstAmount: +cgstAmount.toFixed(2),
+      sgstAmount: +sgstAmount.toFixed(2),
+      total,
+      notes: notes.trim() || undefined,
+    });
+
+    // Sync in-memory edit state with newly saved record
+    if (!isReissuingSameDoc) {
+      setEditingId(record.id);
+      setExistingNumber(number);
+      setExistingDocType(docType);
+      setExistingDate(date);
+    }
+
     const input = {
       documentType: docType,
       quoteNumber: number,
-      quoteDate: todayIso(),
+      quoteDate: date,
       business: biz,
       billTo: { name: billToName.trim(), gstin: billToGstin.trim() || undefined },
       placeOfSupply,
@@ -185,6 +288,7 @@ export default function QuoteScreen() {
       number,
       html: buildQuoteHTML(input),
       summary: buildQuoteSummary(input),
+      record,
     };
   };
 
@@ -237,8 +341,28 @@ export default function QuoteScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title="Get Quote"
-        subtitle="Create a GST quote PDF"
+        title={
+          editingId
+            ? existingDocType === "invoice"
+              ? `Edit Invoice ${existingNumber || ""}`
+              : `Edit Quote ${existingNumber || ""}`
+            : "Get Quote"
+        }
+        subtitle={
+          editingId
+            ? "Update details and re-save"
+            : "Create a GST quote PDF"
+        }
+        right={
+          <Pressable
+            testID="quote-open-history"
+            onPress={() => router.push("/quotes-history")}
+            hitSlop={8}
+            style={{ paddingHorizontal: 4, paddingVertical: 6 }}
+          >
+            <Ionicons name="time-outline" size={22} color="#fff" />
+          </Pressable>
+        }
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

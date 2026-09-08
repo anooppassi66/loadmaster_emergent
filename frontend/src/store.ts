@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, QuoteRecord, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
@@ -12,6 +12,7 @@ const K = {
   payments: "gsm:payments",
   expenses: "gsm:expenses",
   attendances: "gsm:attendances",
+  quotes: "gsm:quotes",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -278,6 +279,56 @@ export async function setAttendance(
   pushEntity("attendances", rec);
   return rec;
 }
+
+// ------------------ Quotes / Invoices ------------------
+export async function listQuotes(): Promise<QuoteRecord[]> {
+  const list = await readList<QuoteRecord>(K.quotes);
+  return list.sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+export async function getQuote(id: string): Promise<QuoteRecord | null> {
+  const list = await listQuotes();
+  return list.find((q) => q.id === id) || null;
+}
+export async function saveQuote(
+  input: Omit<QuoteRecord, "id" | "createdAt" | "updatedAt"> & {
+    id?: string;
+  },
+): Promise<QuoteRecord> {
+  const list = await readList<QuoteRecord>(K.quotes);
+  const nowIso = new Date().toISOString();
+  if (input.id) {
+    const idx = list.findIndex((q) => q.id === input.id);
+    if (idx >= 0) {
+      const updated: QuoteRecord = {
+        ...list[idx],
+        ...input,
+        id: input.id,
+        updatedAt: nowIso,
+      };
+      list[idx] = updated;
+      await writeList(K.quotes, list);
+      pushUpdate("quotes", input.id, updated);
+      return updated;
+    }
+  }
+  const rec: QuoteRecord = {
+    ...input,
+    id: input.id || uid(),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  list.push(rec);
+  await writeList(K.quotes, list);
+  pushEntity("quotes", rec);
+  return rec;
+}
+export async function deleteQuote(id: string): Promise<void> {
+  const list = await readList<QuoteRecord>(K.quotes);
+  const next = list.filter((q) => q.id !== id);
+  await writeList(K.quotes, next);
+  pushDelete("quotes", id);
+}
+
 
 // ------------------ Trips ------------------
 export async function listTrips(): Promise<Trip[]> {

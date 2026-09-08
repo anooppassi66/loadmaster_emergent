@@ -263,3 +263,22 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Email** — email keyboard, lowercased
 - Values flow into `business_settings` document and are picked up automatically by the Quote and Tax Invoice PDF generators (business header block).
 - Verified live: typed `36cbwpa2030b1z6` → saved as `36CBWPA2030B1Z6`; address / phone / email persist to backend.
+
+
+## Update (Sep 2026) — Quote & Invoice History (Save · Edit · Delete · Copy)
+- Every generated quote/invoice is now persisted to a new **`quotes` MongoDB collection** and mirrored to local cache via the sync layer (added `quotes` to `sync.ts` ENTITY_KEYS + backend `/api/sync` payload).
+- New `QuoteRecord` type (types.ts) + store helpers `listQuotes / getQuote / saveQuote / deleteQuote` following the same pattern as trips/payments.
+- Backend: `Quote` model + `make_crud("quotes")` registered with full REST support (GET / POST / PATCH / DELETE) and generic sync.
+- **Quote screen (`/quote`) enhancements**:
+  - Reads `?editId=...` and `?copyId=...` route params.
+    - `editId` → preloads the record + shows header **"Edit Quote QT-000006"**; saving keeps the same number (no counter increment).
+    - `copyId` → duplicates the data into a fresh quote (new number on save).
+  - Header now has a **clock icon** (→ jumps to History).
+  - `buildPayload` writes the record to the store on every generation, computes `subTotal/cgstAmount/sgstAmount/total`, and updates in-memory edit state so the next save reuses the same id/number if the doc type is unchanged.
+- **New `/quotes-history` screen**:
+  - Header: "Quotes & Invoices · N saved records" · search bar (number / customer / GSTIN) · tab filter (All / Quotes / Invoices).
+  - Card per record: number + type badge (INVOICE green / QUOTE blue), customer + date + GSTIN, total + item count.
+  - 5 per-row actions: **PDF, WhatsApp, Copy, Edit, Delete** (delete uses native confirm alert).
+  - Empty state guides you to **Home → Get Quote** for the first record.
+- Home Manage section adds **"📄 Quotes & Invoices"** row (`home-manage-quotes`) that opens the history screen.
+- Verified live: QT-000006 + INV-000003 generated → both appear in history · Edit prefills all fields · Copy opens as new quote · Delete removes with confirm.

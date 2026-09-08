@@ -195,6 +195,26 @@ class Attendance(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class Quote(BaseModel):
+    id: str = Field(default_factory=new_id)
+    number: str  # QT-000001 or INV-000001
+    documentType: str = "quote"  # "quote" | "invoice"
+    date: str  # YYYY-MM-DD
+    customerId: Optional[str] = None
+    billToName: str
+    billToGstin: Optional[str] = ""
+    billToAddress: Optional[str] = ""
+    placeOfSupply: Optional[str] = ""
+    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct}]
+    subTotal: float = 0
+    cgstAmount: float = 0
+    sgstAmount: float = 0
+    total: float = 0
+    notes: Optional[str] = ""
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 # ---------- Auth ----------
 
 class SignInIn(BaseModel):
@@ -672,6 +692,7 @@ make_crud("trips", "trips", Trip)
 make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)
 make_crud("attendances", "attendances", Attendance)
+make_crud("quotes", "quotes", Quote)
 
 
 # ---------- Delta sync ----------
@@ -699,6 +720,7 @@ async def sync(since: Optional[str] = None):
         "payments": await _fetch("payments"),
         "expenses": await _fetch("expenses"),
         "attendances": await _fetch("attendances"),
+        "quotes": await _fetch("quotes"),
     }
 
 

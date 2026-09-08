@@ -1,0 +1,534 @@
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { deleteQuote, formatCurrency, formatDate, listQuotes } from "../src/store";
+import type { QuoteRecord } from "../src/types";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { apiGetBusinessSettings } from "../src/api";
+import {
+  buildQuoteHTML,
+  buildQuoteSummary,
+  sharePdf,
+  shareToWhatsApp,
+} from "../src/pdf";
+import { colors, monoFont, radius, spacing } from "../src/theme";
+import { useToast } from "../src/Toast";
+
+type Tab = "all" | "quote" | "invoice";
+
+export default function QuotesHistoryScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const [items, setItems] = useState<QuoteRecord[]>([]);
+  const [tab, setTab] = useState<Tab>("all");
+  const [query, setQuery] = useState("");
+  const [biz, setBiz] = useState({
+    name: "GSM Suppliers",
+    address:
+      "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
+    gstin: "36CBWPA2030B1Z6",
+    phone: "9666888937",
+    email: "gsmsuppliers18@gmail.com",
+    logo: undefined as string | undefined,
+  });
+
+  const load = useCallback(async () => {
+    const list = await listQuotes();
+    setItems(list);
+    try {
+      const s = await apiGetBusinessSettings();
+      setBiz((b) => ({
+        name: s.businessName || b.name,
+        address: s.address || b.address,
+        gstin: s.gstin || b.gstin,
+        phone: s.phone || b.phone,
+        email: s.email || b.email,
+        logo: s.logo || undefined,
+      }));
+    } catch {
+      /* offline */
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((it) => {
+      if (tab !== "all" && it.documentType !== tab) return false;
+      if (!q) return true;
+      return (
+        it.number.toLowerCase().includes(q) ||
+        it.billToName.toLowerCase().includes(q) ||
+        (it.billToGstin || "").toLowerCase().includes(q)
+      );
+    });
+  }, [items, tab, query]);
+
+  const buildInput = (rec: QuoteRecord) => ({
+    documentType: rec.documentType,
+    quoteNumber: rec.number,
+    quoteDate: rec.date,
+    business: biz,
+    billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
+    placeOfSupply: rec.placeOfSupply,
+    items: rec.items.map((it) => ({
+      name: it.name,
+      description: it.description,
+      hsn: it.hsn,
+      qty: it.qty,
+      rate: it.rate,
+      cgstPct: it.cgstPct,
+      sgstPct: it.sgstPct,
+    })),
+    notes: rec.notes,
+  });
+
+  const openPdf = async (rec: QuoteRecord) => {
+    try {
+      const html = buildQuoteHTML(buildInput(rec));
+      await sharePdf(html, `${rec.number}.pdf`);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to open PDF", "error");
+    }
+  };
+
+  const shareWa = async (rec: QuoteRecord) => {
+    try {
+      const inp = buildInput(rec);
+      const html = buildQuoteHTML(inp);
+      const summary = buildQuoteSummary(inp);
+      await shareToWhatsApp({
+        html,
+        summary,
+        filename: `${rec.number}.pdf`,
+      });
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to share", "error");
+    }
+  };
+
+  const confirmDelete = (rec: QuoteRecord) => {
+    const doAction = async () => {
+      await deleteQuote(rec.id);
+      toast.success(`${rec.number} deleted`);
+      load();
+    };
+    Alert.alert(
+      "Delete this record?",
+      `${rec.number} · ${rec.billToName}\nThis cannot be undone.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: doAction },
+      ],
+    );
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="Quotes & Invoices"
+        subtitle={`${items.length} saved records`}
+      />
+      <View style={styles.filters}>
+        <View style={styles.searchRow}>
+          <Ionicons name="search" size={16} color={colors.muted} />
+          <TextInput
+            testID="qh-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search number, customer, GSTIN"
+            placeholderTextColor={colors.muted}
+            style={styles.searchInput}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+          {query ? (
+            <Pressable
+              onPress={() => setQuery("")}
+              hitSlop={10}
+              testID="qh-clear"
+            >
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.tabsRow}>
+          {(["all", "quote", "invoice"] as Tab[]).map((t) => (
+            <Pressable
+              key={t}
+              testID={`qh-tab-${t}`}
+              onPress={() => setTab(t)}
+              style={[styles.tab, tab === t && styles.tabActive]}
+            >
+              <Text
+                style={[styles.tabText, tab === t && styles.tabTextActive]}
+              >
+                {t === "all"
+                  ? "All"
+                  : t === "quote"
+                    ? "Quotes"
+                    : "Invoices"}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: insets.bottom + spacing.xl,
+        }}
+      >
+        {filtered.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons
+              name="receipt-outline"
+              size={40}
+              color={colors.muted}
+            />
+            <Text style={styles.emptyTitle}>
+              {items.length === 0
+                ? "No quotes yet"
+                : "No records match your filters"}
+            </Text>
+            <Text style={styles.emptyText}>
+              {items.length === 0
+                ? "Generate your first quote or invoice from Home → Get Quote."
+                : "Try adjusting the search or tabs above."}
+            </Text>
+            {items.length === 0 ? (
+              <Pressable
+                testID="qh-create-first"
+                onPress={() => router.push("/quote")}
+                style={styles.emptyCta}
+              >
+                <Ionicons name="add" size={16} color="#fff" />
+                <Text style={styles.emptyCtaText}>Create Quote</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : (
+          filtered.map((rec) => {
+            const isInvoice = rec.documentType === "invoice";
+            return (
+              <View
+                key={rec.id}
+                style={styles.card}
+                testID={`qh-row-${rec.id}`}
+              >
+                <View style={styles.cardHeader}>
+                  <View>
+                    <View style={styles.rowNoWrap}>
+                      <Text style={styles.rowNumber}>{rec.number}</Text>
+                      <View
+                        style={[
+                          styles.badge,
+                          isInvoice
+                            ? { backgroundColor: "#DCFCE7" }
+                            : { backgroundColor: "#DBEAFE" },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.badgeText,
+                            {
+                              color: isInvoice ? "#166534" : "#1E40AF",
+                            },
+                          ]}
+                        >
+                          {isInvoice ? "INVOICE" : "QUOTE"}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.rowCust} numberOfLines={1}>
+                      {rec.billToName}
+                    </Text>
+                    <Text style={styles.rowMeta}>
+                      {formatDate(rec.date + "T00:00:00")}
+                      {rec.billToGstin ? ` · ${rec.billToGstin}` : ""}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={styles.rowTotalLabel}>TOTAL</Text>
+                    <Text style={styles.rowTotal}>
+                      {formatCurrency(rec.total)}
+                    </Text>
+                    <Text style={styles.rowItems}>
+                      {rec.items.length} item
+                      {rec.items.length === 1 ? "" : "s"}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.actionsRow}>
+                  <Action
+                    testID={`qh-open-${rec.id}`}
+                    icon="document-text-outline"
+                    label="PDF"
+                    color={colors.brandPrimary}
+                    onPress={() => openPdf(rec)}
+                  />
+                  <Action
+                    testID={`qh-wa-${rec.id}`}
+                    icon="logo-whatsapp"
+                    label="WhatsApp"
+                    color="#25D366"
+                    onPress={() => shareWa(rec)}
+                  />
+                  <Action
+                    testID={`qh-copy-${rec.id}`}
+                    icon="copy-outline"
+                    label="Copy"
+                    color="#B45309"
+                    onPress={() =>
+                      router.push(`/quote?copyId=${rec.id}`)
+                    }
+                  />
+                  <Action
+                    testID={`qh-edit-${rec.id}`}
+                    icon="create-outline"
+                    label="Edit"
+                    color={colors.info}
+                    onPress={() =>
+                      router.push(`/quote?editId=${rec.id}`)
+                    }
+                  />
+                  <Action
+                    testID={`qh-delete-${rec.id}`}
+                    icon="trash-outline"
+                    label="Delete"
+                    color={colors.error}
+                    onPress={() => confirmDelete(rec)}
+                  />
+                </View>
+              </View>
+            );
+          })
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Action({
+  testID,
+  icon,
+  label,
+  color,
+  onPress,
+}: {
+  testID: string;
+  icon: any;
+  label: string;
+  color: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.actionBtn,
+        pressed && { opacity: 0.7 },
+      ]}
+      hitSlop={4}
+    >
+      <Ionicons name={icon} size={18} color={color} />
+      <Text style={[styles.actionLabel, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  filters: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.onSurface,
+    fontWeight: "600",
+  },
+  tabsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  tabActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  tabText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.4,
+  },
+  tabTextActive: { color: colors.onBrand },
+
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: spacing.md,
+    padding: spacing.md,
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  rowNoWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  rowNumber: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+    letterSpacing: 0.4,
+  },
+  badge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  badgeText: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+  },
+  rowCust: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+    marginTop: 3,
+  },
+  rowMeta: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "600",
+  },
+  rowTotalLabel: {
+    fontSize: 9,
+    color: colors.muted,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  rowTotal: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontFamily: monoFont,
+    marginTop: 2,
+  },
+  rowItems: {
+    fontSize: 10,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "700",
+  },
+  actionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  actionBtn: {
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    minWidth: 48,
+  },
+  actionLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: spacing.xl,
+    padding: spacing.xl,
+    alignItems: "center",
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginTop: spacing.md,
+  },
+  emptyText: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 6,
+    textAlign: "center",
+  },
+  emptyCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    marginTop: spacing.md,
+  },
+  emptyCtaText: {
+    color: colors.onBrand,
+    fontWeight: "900",
+    fontSize: 13,
+  },
+});
