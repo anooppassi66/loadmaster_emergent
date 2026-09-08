@@ -21,7 +21,7 @@ import {
   listVehicles,
   signOut,
 } from "../../src/store";
-import type { Customer, Driver, Material, Trip, User, UserRole, Vehicle } from "../../src/types";
+import type { Customer, Driver, Material, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -45,12 +45,6 @@ const MONTHS = [
   "November",
   "December",
 ];
-
-function roleLabelFor(r: UserRole): string {
-  if (r === "super_admin") return "Super Admin";
-  if (r === "admin") return "Admin";
-  return "Supervisor";
-}
 
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
@@ -247,22 +241,9 @@ export default function TripsScreen() {
             All Trips
           </Text>
           {me ? (
-            <View style={styles.userChip}>
-              <Ionicons
-                name={
-                  me.role === "supervisor"
-                    ? "person-outline"
-                    : me.role === "admin"
-                      ? "shield-outline"
-                      : "star-outline"
-                }
-                size={11}
-                color={colors.brand}
-              />
-              <Text style={styles.userChipText} numberOfLines={1}>
-                {me.name} · {roleLabelFor(me.role)}
-              </Text>
-            </View>
+            <Text style={styles.greetText} numberOfLines={1}>
+              Hi 👋 {me.name.split(" ")[0]}
+            </Text>
           ) : null}
         </View>
         <View style={styles.headerActions}>
@@ -598,10 +579,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.3,
+  },
+  greetText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: 3,
+    letterSpacing: 0.1,
   },
   headerActions: {
     flexDirection: "row",
@@ -610,14 +598,14 @@ const styles = StyleSheet.create({
   },
   addBtn: {
     backgroundColor: colors.brand,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: radius.md,
   },
-  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   iconAction: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",

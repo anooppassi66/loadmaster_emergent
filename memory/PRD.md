@@ -499,3 +499,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Customers tab** hides the `+ Add` button AND the Edit/Remove menu items for supervisors — they can only browse and mark follow-ups.
 - Fixed a bug: `isSupervisor` was used but `useAuth` was not imported into `customer/[id].tsx` — added the import.
 - Verified end-to-end as `Supervisor One` (`9666888900` / `3333`): sees Trips + Drivers + Customers tabs, bell shows badge=1 when a customer is flagged, tapping bell opens Notifications, tapping any follow-up row opens the customer ledger without the +Trip/+Payment footer.
+
+
+## Update (Sep 2026) — Cleaner Trips tab header
+- Replaced the truncated "All ..." title + role chip with:
+  - **Full "All Trips" title** (fontSize 22 → 20 to give room to the actions row).
+  - Friendly greeting line **"Hi 👋 <firstName>"** under the title in muted colour, applied uniformly for supervisor / admin / super admin.
+- Shrunk `iconAction` size 38 → 34 and the `+ Add` button padding so all header actions (bell, cash, calendar, +Add, sign-out) fit in one row without truncation.
+- Removed the now-unused `roleLabelFor` helper, `UserRole` import, and `userChip` / `userChipText` styles (kept the styles constant in case other screens still reference them — they don't, but harmless).
