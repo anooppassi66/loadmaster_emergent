@@ -134,12 +134,18 @@ export default function CustomersScreen() {
             onPress: async () => {
               if (!sheet.row) return;
               const c = sheet.row.customer;
-              await updateCustomer(c.id, {
-                followUp: !c.followUp,
-                followUpAt: !c.followUp ? new Date().toISOString() : null,
-                followUpNote: !c.followUp ? undefined : "",
-              });
-              await load();
+              if (c.followUp) {
+                // Already flagged → clear silently
+                await updateCustomer(c.id, {
+                  followUp: false,
+                  followUpAt: null,
+                  followUpNote: "",
+                });
+                await load();
+              } else {
+                // Not flagged → open ledger with the follow-up modal auto-opened
+                router.push(`/customer/${c.id}?openFollowUp=1`);
+              }
             },
           },
           {

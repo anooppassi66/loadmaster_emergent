@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
   Modal,
@@ -48,7 +48,10 @@ type Row =
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, openFollowUp } = useLocalSearchParams<{
+    id: string;
+    openFollowUp?: string;
+  }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -195,6 +198,25 @@ export default function CustomerLedgerScreen() {
       });
     }
   };
+
+  // Auto-open the follow-up modal when the caller passed `?openFollowUp=1`
+  // (e.g. from the Customers-tab 3-dot menu). Fires once per navigation.
+  useEffect(() => {
+    if (openFollowUp !== "1") return;
+    if (!customer) return;
+    if (customer.followUp) return; // already flagged, nothing to do
+    if (followUpModal.open) return; // already open
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, "0");
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const yyyy = today.getFullYear();
+    setFollowUpModal({
+      open: true,
+      date: `${dd}-${mm}-${yyyy}`,
+      note: "",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openFollowUp, customer?.id]);
 
   const onSaveFollowUp = async () => {
     if (!id || !customer) return;

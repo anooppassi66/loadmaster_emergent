@@ -482,3 +482,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Added Ionicons (`arrow-down-circle`, `arrow-up-circle`, `cube`) tinted with `colors.error`, `colors.success`, `colors.brand` on the ledger surface. Suffix `(-) / (+)` inherits the tint.
 - Standardised `Metric` component in `/customer/[id].tsx` to accept `icon` + `suffix` + `tint` props, mirroring the Home `MetricCell`.
 - The old `vDiv` style is now unused on this row but kept in the stylesheet in case future card-style rows need vertical dividers.
+
+
+## Update (Sep 2026) — Customer card follow-up now opens date modal
+- Fixed: from the Customers tab, tapping the 3-dot menu → **Mark for Follow-up** was silently flagging with today's date and no note.
+- Now: it navigates to the customer's ledger with `?openFollowUp=1` and **auto-opens the same Set Follow-up modal** used from the ledger (native date picker + note input + Mark button).
+- Clearing an existing flag still happens silently from the card menu (no modal needed).
+- Added an `openFollowUp` query param to `/customer/[id]` and a one-shot `useEffect` that opens the modal when it's `"1"` and the customer isn't already flagged.
