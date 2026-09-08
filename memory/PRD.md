@@ -474,3 +474,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Tinted **(-)** / **(+)** suffixes right after the label in the matching red/green colour.
   - Value below in bold monospace, auto-shrinks to fit long amounts (`adjustsFontSizeToFit`).
 - `MetricCell` component signature updated with `icon` and `suffix` props; `heroRow` uses `gap: 8` + `alignItems: stretch` for evenly-spaced tiles.
+
+
+## Update (Sep 2026) — Customer Ledger totals redesigned to icon cards
+- Applied the same three-tile icon card design to the Customer Ledger totals row (previously a single background pill with two dividers).
+- Renamed **"No. of Trips" → "Total Trips"** on the ledger too.
+- Added Ionicons (`arrow-down-circle`, `arrow-up-circle`, `cube`) tinted with `colors.error`, `colors.success`, `colors.brand` on the ledger surface. Suffix `(-) / (+)` inherits the tint.
+- Standardised `Metric` component in `/customer/[id].tsx` to accept `icon` + `suffix` + `tint` props, mirroring the Home `MetricCell`.
+- The old `vDiv` style is now unused on this row but kept in the stylesheet in case future card-style rows need vertical dividers.

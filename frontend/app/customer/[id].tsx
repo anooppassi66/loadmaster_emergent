@@ -323,21 +323,24 @@ export default function CustomerLedgerScreen() {
 
           <View style={styles.metricsRow}>
             <Metric
-              label="Total Debit(-)"
+              icon="arrow-down-circle"
+              label="Total Debit"
+              suffix="(-)"
               value={formatCurrency(totals.totalDebit)}
               tint={colors.error}
               testID="ledger-total-debit"
             />
-            <View style={styles.vDiv} />
             <Metric
-              label="Total Credit(+)"
+              icon="arrow-up-circle"
+              label="Total Credit"
+              suffix="(+)"
               value={formatCurrency(totals.totalCredit)}
               tint={colors.success}
               testID="ledger-total-credit"
             />
-            <View style={styles.vDiv} />
             <Metric
-              label="No. of Trips"
+              icon="cube"
+              label="Total Trips"
               value={String(totals.tripCount)}
               tint={colors.brand}
               testID="ledger-trip-count"
@@ -797,22 +800,41 @@ export default function CustomerLedgerScreen() {
 }
 
 function Metric({
+  icon,
   label,
+  suffix,
   value,
   testID,
   tint,
 }: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
+  suffix?: string;
   value: string;
   testID?: string;
   tint?: string;
 }) {
+  const iconBg = tint
+    ? `${tint}22` // 13% alpha via hex — works for hex tints
+    : colors.surfaceSecondary;
   return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.metricLabel}>{label}</Text>
+    <View style={styles.metricCard}>
+      <View style={[styles.metricIconWrap, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={16} color={tint || colors.brand} />
+      </View>
+      <Text style={styles.metricLabel} numberOfLines={2}>
+        {label}
+        {suffix ? (
+          <Text style={[styles.metricLabel, tint ? { color: tint } : null]}>
+            {" "}{suffix}
+          </Text>
+        ) : null}
+      </Text>
       <Text
         testID={testID}
         style={[styles.metricValue, tint ? { color: tint } : null]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
       >
         {value}
       </Text>
@@ -951,10 +973,9 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
+    alignItems: "stretch",
     borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    gap: 8,
   },
   vDiv: {
     width: 1,
@@ -962,21 +983,38 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
     marginHorizontal: spacing.sm,
   },
+  metricCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 10,
+    minHeight: 84,
+  },
+  metricIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
   metricLabel: {
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 9.5,
+    fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
-    textAlign: "center",
+    marginBottom: 6,
+    lineHeight: 12,
   },
   metricValue: {
     fontFamily: monoFont,
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "900",
     color: colors.onSurface,
-    marginTop: 4,
-    textAlign: "center",
+    letterSpacing: -0.2,
   },
   netValue: {
     fontFamily: monoFont,
