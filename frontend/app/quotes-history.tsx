@@ -12,8 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { deleteQuote, formatCurrency, formatDate, listQuotes } from "../src/store";
-import type { QuoteRecord } from "../src/types";
+import { deleteQuote, formatCurrency, formatDate, listQuotes, saveQuote } from "../src/store";
+import type { QuoteRecord, QuoteStatus } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { apiGetBusinessSettings } from "../src/api";
 import {
@@ -33,6 +33,7 @@ export default function QuotesHistoryScreen() {
   const toast = useToast();
   const [items, setItems] = useState<QuoteRecord[]>([]);
   const [tab, setTab] = useState<Tab>("all");
+  const [statusFilter, setStatusFilter] = useState<QuoteStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [biz, setBiz] = useState({
     name: "GSM Suppliers",
@@ -82,6 +83,8 @@ export default function QuotesHistoryScreen() {
     const q = query.trim().toLowerCase();
     return items.filter((it) => {
       if (tab !== "all" && it.documentType !== tab) return false;
+      const st = (it.status as QuoteStatus) || "draft";
+      if (statusFilter !== "all" && st !== statusFilter) return false;
       if (!q) return true;
       return (
         it.number.toLowerCase().includes(q) ||
@@ -89,7 +92,7 @@ export default function QuotesHistoryScreen() {
         (it.billToGstin || "").toLowerCase().includes(q)
       );
     });
-  }, [items, tab, query]);
+  }, [items, tab, statusFilter, query]);
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
@@ -132,6 +135,23 @@ export default function QuotesHistoryScreen() {
     } catch (e: any) {
       toast.show(e?.message || "Failed to share", "error");
     }
+  };
+
+  const cycleStatus = async (rec: QuoteRecord) => {
+    // Cycle: draft → sent → paid → draft
+    const order: QuoteStatus[] = ["draft", "sent", "paid"];
+    const cur = (rec.status as QuoteStatus) || "draft";
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    await saveQuote({ ...rec, status: next });
+    // update in-place without full reload
+    setItems((prev) =>
+      prev.map((r) => (r.id === rec.id ? { ...r, status: next } : r)),
+    );
+    const label =
+      rec.documentType === "invoice" && next === "paid" ? "Paid" :
+      rec.documentType === "quote" && next === "paid" ? "Accepted" :
+      next === "sent" ? "Sent" : "Draft";
+    toast.show(`${rec.number} → ${label}`, "success");
   };
 
   const confirmDelete = (rec: QuoteRecord) => {
@@ -220,6 +240,34 @@ export default function QuotesHistoryScreen() {
             </Pressable>
           ))}
         </View>
+        <View style={styles.statusFilterRow}>
+          {(["all", "draft", "sent", "paid"] as const).map((s) => (
+            <Pressable
+              key={s}
+              testID={`qh-status-filter-${s}`}
+              onPress={() => setStatusFilter(s)}
+              style={[
+                styles.statusChip,
+                statusFilter === s && styles.statusChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusChipText,
+                  statusFilter === s && styles.statusChipTextActive,
+                ]}
+              >
+                {s === "all"
+                  ? "All"
+                  : s === "paid"
+                    ? tab === "quote"
+                      ? "Accepted"
+                      : "Paid"
+                    : s.charAt(0).toUpperCase() + s.slice(1)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
 
       <ScrollView
@@ -259,6 +307,22 @@ export default function QuotesHistoryScreen() {
         ) : (
           filtered.map((rec) => {
             const isInvoice = rec.documentType === "invoice";
+            const status = (rec.status as QuoteStatus) || "draft";
+            // Label & colors per status (label differs for quote vs invoice on "paid")
+            const statusLabel =
+              status === "paid"
+                ? isInvoice
+                  ? "PAID"
+                  : "ACCEPTED"
+                : status === "sent"
+                  ? "SENT"
+                  : "DRAFT";
+            const statusColors =
+              status === "paid"
+                ? { bg: "#DCFCE7", fg: "#166534" }
+                : status === "sent"
+                  ? { bg: "#FEF3C7", fg: "#92400E" }
+                  : { bg: "#E2E8F0", fg: "#475569" };
             return (
               <View
                 key={rec.id}
@@ -266,14 +330,14 @@ export default function QuotesHistoryScreen() {
                 testID={`qh-row-${rec.id}`}
               >
                 <View style={styles.cardHeader}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <View style={styles.rowNoWrap}>
                       <Text style={styles.rowNumber}>{rec.number}</Text>
                       <View
                         style={[
                           styles.badge,
                           isInvoice
-                            ? { backgroundColor: "#DCFCE7" }
+                            ? { backgroundColor: "#DBEAFE" }
                             : { backgroundColor: "#DBEAFE" },
                         ]}
                       >
@@ -281,13 +345,31 @@ export default function QuotesHistoryScreen() {
                           style={[
                             styles.badgeText,
                             {
-                              color: isInvoice ? "#166534" : "#1E40AF",
+                              color: isInvoice ? "#1E40AF" : "#1E40AF",
                             },
                           ]}
                         >
                           {isInvoice ? "INVOICE" : "QUOTE"}
                         </Text>
                       </View>
+                      <Pressable
+                        testID={`qh-status-${rec.id}`}
+                        onPress={() => cycleStatus(rec)}
+                        hitSlop={4}
+                        style={[
+                          styles.statusPill,
+                          { backgroundColor: statusColors.bg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusText,
+                            { color: statusColors.fg },
+                          ]}
+                        >
+                          {statusLabel}
+                        </Text>
+                      </Pressable>
                     </View>
                     <Text style={styles.rowCust} numberOfLines={1}>
                       {rec.billToName}
@@ -453,6 +535,33 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   tabTextActive: { color: colors.onBrand },
+  statusFilterRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: 8,
+  },
+  statusChip: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: "center",
+    borderRadius: 999,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statusChipActive: {
+    backgroundColor: colors.brandSecondary,
+    borderColor: colors.brandSecondary,
+  },
+  statusChipText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  statusChipTextActive: {
+    color: colors.onBrandSecondary,
+  },
 
   card: {
     backgroundColor: colors.surface,
@@ -486,6 +595,16 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeText: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  statusText: {
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.6,

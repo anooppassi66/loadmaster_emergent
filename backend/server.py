@@ -199,6 +199,7 @@ class Quote(BaseModel):
     id: str = Field(default_factory=new_id)
     number: str  # QT-000001 or INV-000001
     documentType: str = "quote"  # "quote" | "invoice"
+    status: str = "draft"  # "draft" | "sent" | "paid"
     date: str  # YYYY-MM-DD
     customerId: Optional[str] = None
     billToName: str

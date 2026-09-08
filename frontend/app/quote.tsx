@@ -254,6 +254,7 @@ export default function QuoteScreen() {
       id: isReissuingSameDoc ? editingId! : undefined,
       number,
       documentType: docType,
+      status: "sent", // generating & sharing = sent
       date,
       customerId,
       billToName: billToName.trim(),

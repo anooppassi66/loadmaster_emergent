@@ -150,11 +150,13 @@ export type QuoteItemDTO = {
 };
 
 export type QuoteDocType = "quote" | "invoice";
+export type QuoteStatus = "draft" | "sent" | "paid";
 
 export type QuoteRecord = {
   id: string;
   number: string; // QT-000001 or INV-000001
   documentType: QuoteDocType;
+  status?: QuoteStatus;
   date: string; // YYYY-MM-DD
   customerId?: string | null;
   billToName: string;

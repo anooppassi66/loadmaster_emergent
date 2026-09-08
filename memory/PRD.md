@@ -316,3 +316,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Invoice PDF renders a distinct **blue-tinted "Bank Details" block** between "Total In Words" and Notes, showing whatever fields are populated. Rendered **only for Tax Invoices** (not for Quotes) — customers see clear payment info.
 - Mobile PDF layout: the bank grid switches to single-column on <640 px viewports so it always fits.
 - Verified live: HDFC Bank / GSM Suppliers / 50100123456789 / HDFC0001234 / Kukatpally seeded → INV-000006 preview shows the bank block correctly.
+
+
+## Update (Sep 2026) — Quote & Invoice Status (Draft / Sent / Paid)
+- Added `status` field to `Quote` model (backend + `QuoteRecord` frontend type). Values: `"draft" | "sent" | "paid"`, default `"draft"`.
+- Every quote/invoice generated via the Quote screen is saved with `status: "sent"` (since generating usually means sending).
+- **Quotes & Invoices** screen updates:
+  - Each row shows a **status pill** next to the type badge (grey Draft, amber Sent, green Paid). For quotes the "PAID" state is labelled **"ACCEPTED"** (customer accepted the quote), for invoices it stays **"PAID"**.
+  - **Tap the pill** to cycle statuses: Draft → Sent → Paid → Draft. Toast confirms the change (e.g., "INV-000006 → Paid"). Store `saveQuote` handles the persistence + sync automatically.
+  - New **status filter chips** below the tab bar (All / Draft / Sent / Paid — label switches to "Accepted" for quote tab). Combines with search + type tabs for narrow filtering.
+- Verified live: created QT & INV → both saved as SENT · pill tap on INV-000006 (legacy without status) cycled Draft → Sent · Paid filter correctly hides sent records.
