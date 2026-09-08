@@ -188,15 +188,26 @@ export default function QuotesHistoryScreen() {
         title="Quotes & Invoices"
         subtitle={`${items.length} saved records`}
         right={
-          <Pressable
-            testID="qh-new-quote"
-            onPress={() => router.push("/quote")}
-            hitSlop={8}
-            style={styles.headerNewBtn}
-          >
-            <Ionicons name="add" size={16} color="#fff" />
-            <Text style={styles.headerNewBtnText}>Get Quote</Text>
-          </Pressable>
+          <View style={styles.headerBtnRow}>
+            <Pressable
+              testID="qh-new-quote"
+              onPress={() => router.push("/quote")}
+              hitSlop={8}
+              style={styles.headerNewBtn}
+            >
+              <Ionicons name="add" size={16} color="#fff" />
+              <Text style={styles.headerNewBtnText}>Quote</Text>
+            </Pressable>
+            <Pressable
+              testID="qh-new-invoice"
+              onPress={() => router.push("/quote?type=invoice")}
+              hitSlop={8}
+              style={styles.headerInvBtn}
+            >
+              <Ionicons name="receipt-outline" size={16} color="#fff" />
+              <Text style={styles.headerNewBtnText}>Invoice</Text>
+            </Pressable>
+          </View>
         }
       />
       <View style={styles.filters}>
@@ -424,19 +435,37 @@ export default function QuotesHistoryScreen() {
         )}
       </ScrollView>
 
-      {/* Floating "Get Quote" button (visible always, easy thumb reach) */}
-      <Pressable
-        testID="qh-fab-new"
-        onPress={() => router.push("/quote")}
-        style={({ pressed }) => [
-          styles.fab,
+      {/* Floating action buttons — Quote (brand) + Invoice (success) */}
+      <View
+        style={[
+          styles.fabRow,
           { bottom: insets.bottom + spacing.md },
-          pressed && { opacity: 0.85 },
         ]}
       >
-        <Ionicons name="add" size={20} color="#fff" />
-        <Text style={styles.fabText}>Get Quote</Text>
-      </Pressable>
+        <Pressable
+          testID="qh-fab-invoice"
+          onPress={() => router.push("/quote?type=invoice")}
+          style={({ pressed }) => [
+            styles.fabInv,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="receipt-outline" size={18} color="#fff" />
+          <Text style={styles.fabText}>Create Invoice</Text>
+        </Pressable>
+        <Pressable
+          testID="qh-fab-new"
+          onPress={() => router.push("/quote")}
+          style={({ pressed }) => [
+            styles.fab,
+            styles.fabInline,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="add" size={18} color="#fff" />
+          <Text style={styles.fabText}>Get Quote</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -682,14 +711,30 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     fontSize: 13,
   },
+  headerBtnRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
   headerNewBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+  },
+  headerInvBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "#16A34A",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.35)",
   },
@@ -699,13 +744,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 0.3,
   },
-  fab: {
+  fabRow: {
     position: "absolute",
     right: spacing.lg,
+    left: spacing.lg,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: spacing.sm,
+  },
+  fab: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     backgroundColor: colors.brand,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 999,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  fabInline: {
+    position: "relative",
+    right: 0,
+  },
+  fabInv: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#16A34A",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 999,

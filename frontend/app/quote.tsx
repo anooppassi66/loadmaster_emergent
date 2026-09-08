@@ -58,7 +58,8 @@ function todayIso(): string {
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ editId?: string; copyId?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; copyId?: string; type?: string }>();
+  const startAsInvoice = params.type === "invoice";
   const toast = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -373,12 +374,16 @@ export default function QuoteScreen() {
             ? existingDocType === "invoice"
               ? `Edit Invoice ${existingNumber || ""}`
               : `Edit Quote ${existingNumber || ""}`
-            : "Get Quote"
+            : startAsInvoice
+              ? "Create Invoice"
+              : "Get Quote"
         }
         subtitle={
           editingId
             ? "Update details and re-save"
-            : "Create a GST quote PDF"
+            : startAsInvoice
+              ? "Create a GST tax invoice PDF"
+              : "Create a GST quote PDF"
         }
         right={
           <Pressable
@@ -586,6 +591,53 @@ export default function QuoteScreen() {
               onPress={onSaveOnly}
               fullWidth
             />
+          ) : startAsInvoice ? (
+            <>
+              <View style={styles.footerRow}>
+                <Button
+                  testID="quote-share-wa"
+                  label={busy ? "…" : "Share Invoice on WhatsApp"}
+                  onPress={async () => {
+                    setBusy(true);
+                    try {
+                      const p = await buildPayload("invoice");
+                      if (!p) return;
+                      const cust = customers.find((c) => c.id === customerId);
+                      await shareToWhatsApp({
+                        html: p.html,
+                        summary: p.summary,
+                        phone: cust?.phone,
+                        filename: `${p.number}.pdf`,
+                      });
+                    } catch (e: any) {
+                      toast.show(e?.message || "Failed", "error");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  variant="secondary"
+                  fullWidth
+                />
+              </View>
+              <View style={{ height: spacing.sm }} />
+              <Button
+                testID="quote-save-invoice-pdf"
+                label={busy ? "…" : "Save Invoice PDF"}
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    const p = await buildPayload("invoice");
+                    if (!p) return;
+                    await sharePdf(p.html, `${p.number}.pdf`);
+                  } catch (e: any) {
+                    toast.show(e?.message || "Failed", "error");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                fullWidth
+              />
+            </>
           ) : (
             <>
               <View style={styles.footerRow}>
