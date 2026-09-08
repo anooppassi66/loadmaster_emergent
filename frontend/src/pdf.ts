@@ -858,14 +858,6 @@ export function buildQuoteHTML(input: QuoteInput): string {
         <td class="c">${esc(it.hsn)}</td>
         <td class="r">${it.qty.toFixed(2)}</td>
         <td class="r">${it.rate.toFixed(2)}</td>
-        <td class="r">
-          <div>${cgst.toFixed(2)}</div>
-          <div class="pct">${it.cgstPct}%</div>
-        </td>
-        <td class="r">
-          <div>${sgst.toFixed(2)}</div>
-          <div class="pct">${it.sgstPct}%</div>
-        </td>
         <td class="r"><b>${amount.toFixed(2)}</b></td>
       </tr>`;
     })
@@ -884,29 +876,30 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <title>${esc(docTitle)} ${esc(quoteNumber)}</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; font-size: 12px; }
+  body { margin: 0; color: #0F172A; background: #fff; font-size: 12px; -webkit-text-size-adjust: 100%; }
   .container { padding: 32px 40px; max-width: 900px; margin: 0 auto; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }
-  .brand-block { display: flex; align-items: flex-start; gap: 14px; }
-  .brand-logo { width: 90px; height: 90px; object-fit: contain; }
-  .brand-fallback { width: 90px; height: 90px; display:flex; flex-direction: column; align-items:center; justify-content:center; border: 2px solid #DC2626; border-radius: 4px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; gap: 16px; }
+  .brand-block { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; }
+  .brand-logo { width: 90px; height: 90px; object-fit: contain; flex-shrink: 0; }
+  .brand-fallback { width: 90px; height: 90px; display:flex; flex-direction: column; align-items:center; justify-content:center; border: 2px solid #DC2626; border-radius: 4px; flex-shrink: 0; }
   .brand-fallback .gsm { color: #DC2626; font-weight: 900; font-size: 28px; line-height: 1; letter-spacing: 1px; }
   .brand-fallback .sup { color: #0F172A; font-weight: 900; font-size: 11px; letter-spacing: 2px; margin-top: 3px; }
   .brand-fallback .tag { color: #0F172A; font-size: 6px; font-weight: 900; letter-spacing: 1.2px; margin-top: 4px; }
-  .biz-info { font-size: 11.5px; line-height: 1.5; }
+  .biz-info { font-size: 11.5px; line-height: 1.5; min-width: 0; word-break: break-word; }
   .biz-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
-  .quote-title { text-align: right; }
-  .quote-title h1 { font-size: 36px; font-weight: 300; margin: 0; color: #0F172A; }
+  .quote-title { text-align: right; flex-shrink: 0; }
+  .quote-title h1 { font-size: 36px; font-weight: 300; margin: 0; color: #0F172A; line-height: 1; }
   .quote-no { font-weight: 800; margin-top: 6px; font-size: 14px; }
-  .bill-row { display: flex; justify-content: space-between; margin-bottom: 16px; }
+  .bill-row { display: flex; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
   .bill-to-label { color: #64748B; font-size: 12px; margin-bottom: 2px; }
   .bill-to-name { font-weight: 800; font-size: 13px; }
-  .bill-to-gstin, .bill-to-addr { font-size: 11.5px; color: #334155; margin-top: 2px; }
+  .bill-to-gstin, .bill-to-addr { font-size: 11.5px; color: #334155; margin-top: 2px; word-break: break-word; }
   .quote-meta { text-align: right; }
   .quote-meta .label { color: #64748B; font-size: 12px; }
   .quote-meta .val { font-weight: 700; }
   .place { font-size: 12px; color: #334155; margin-bottom: 14px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; min-width: 380px; }
   th { background: #F8FAFC; text-align: left; padding: 10px 8px; font-size: 11.5px; font-weight: 700; color: #0F172A; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; }
   th.c, th.r { text-align: center; }
   th.r { text-align: right; }
@@ -917,19 +910,19 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .item-desc { font-size: 11px; color: #64748B; margin-top: 3px; }
   .pct { font-size: 10px; color: #64748B; margin-top: 2px; }
   .totals { margin-top: 14px; display: flex; justify-content: flex-end; }
-  .totals table { width: 60%; }
+  .totals table { width: 320px; min-width: 240px; }
   .totals td { border: 0; padding: 6px 8px; font-size: 12px; }
   .totals .label { text-align: right; color: #334155; }
   .totals .val { text-align: right; font-weight: 700; width: 120px; }
   .totals .grand td { background: #F8FAFC; font-weight: 800; font-size: 14px; padding: 10px 8px; }
-  .in-words { display: flex; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0; }
+  .in-words { display: flex; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0; flex-wrap: wrap; gap: 4px; }
   .in-words .label { color: #334155; margin-right: 12px; }
-  .in-words .val { font-style: italic; font-weight: 800; }
+  .in-words .val { font-style: italic; font-weight: 800; word-break: break-word; flex: 1; min-width: 0; }
   .notes { margin-top: 40px; }
   .notes-label { font-weight: 700; margin-bottom: 4px; }
   .notes-body { color: #334155; font-size: 12px; }
   .sig { margin-top: 60px; }
-  .sig-line { border-top: 1px solid #0F172A; width: 240px; margin-top: 40px; }
+  .sig-line { border-top: 1px solid #0F172A; width: 240px; max-width: 60%; margin-top: 40px; }
   .powered {
     margin-top: 60px;
     padding-top: 16px;
@@ -941,8 +934,24 @@ export function buildQuoteHTML(input: QuoteInput): string {
     letter-spacing: 1.2px;
     text-transform: uppercase;
   }
-  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10; }
-  @media print { .save-btn { display: none; } }
+  .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 12px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 10; }
+  @media (max-width: 640px) {
+    .container { padding: 16px 14px; }
+    .head { flex-wrap: wrap; margin-bottom: 18px; }
+    .brand-block { width: 100%; }
+    .quote-title { text-align: left; width: 100%; margin-top: 10px; }
+    .quote-title h1 { font-size: 30px; }
+    .bill-row { flex-direction: column; }
+    .quote-meta { text-align: left; }
+    .totals { justify-content: stretch; }
+    .totals table { width: 100%; }
+    .sig { margin-top: 32px; }
+    .sig-line { max-width: 100%; }
+  }
+  @media print {
+    .save-btn { display: none; }
+    body { font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -985,21 +994,21 @@ export function buildQuoteHTML(input: QuoteInput): string {
 
     ${input.placeOfSupply ? `<div class="place">Place Of Supply: ${esc(input.placeOfSupply)}</div>` : ""}
 
+    <div class="table-wrap">
     <table>
       <thead>
         <tr>
           <th class="c" style="width:36px;">#</th>
           <th>Item &amp; Description</th>
-          <th class="c" style="width:80px;">HSN/SAC</th>
-          <th class="r" style="width:60px;">Qty</th>
-          <th class="r" style="width:80px;">Rate</th>
-          <th class="r" style="width:70px;">CGST</th>
-          <th class="r" style="width:70px;">SGST</th>
-          <th class="r" style="width:90px;">Amount</th>
+          <th class="c" style="width:90px;">HSN/SAC</th>
+          <th class="r" style="width:70px;">Qty</th>
+          <th class="r" style="width:90px;">Rate</th>
+          <th class="r" style="width:100px;">Amount</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>
+    </div>
 
     <div class="totals">
       <table>

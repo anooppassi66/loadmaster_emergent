@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -129,6 +130,16 @@ export default function QuotesHistoryScreen() {
       toast.success(`${rec.number} deleted`);
       load();
     };
+    // React Native's Alert.alert is a no-op on web — use window.confirm there
+    if (Platform.OS === "web") {
+      const ok =
+        typeof window !== "undefined" &&
+        window.confirm(
+          `Delete ${rec.number} · ${rec.billToName}?\n\nThis cannot be undone.`,
+        );
+      if (ok) doAction();
+      return;
+    }
     Alert.alert(
       "Delete this record?",
       `${rec.number} · ${rec.billToName}\nThis cannot be undone.`,

@@ -291,3 +291,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Native**: `manipulateAsync` now forces `{ width: 256, height: 256 }` with JPEG @ 60% compression (was 512-px PNG).
 - `pickLogo` now shows an explicit "Logo too large" toast if the compressed image is still >800 KB, and catches/toasts any thrown error instead of failing silently.
 - Verified live: 600×400 rectangle logo → letterboxed square preview + saved logo shrunk from 209 KB → **2 KB** with no error.
+
+
+## Update (Sep 2026) — Mobile-friendly PDF + Delete fix + Simpler GST columns
+- **Responsive PDF layout**: added mobile media query (< 640 px) that stacks the header, makes the table horizontally scrollable, moves the totals block to full width, and floats "Save as PDF" as a rounded bottom-right pill. `min-width` on the item table dropped from 520 → 380 px so the table now fits phone widths.
+- **Delete confirmation on web**: `Alert.alert` doesn't fire in web browsers. History screen now falls back to `window.confirm()` on web so the Delete action reliably prompts and removes the record.
+- **Removed per-row CGST/SGST columns** from the item table (only the totals block shows the CGST + SGST breakdown now). Table shrinks from 8 → 6 columns → much cleaner on mobile PDFs.
+- Verified live: PDF preview fits a 390-px screen without truncation; delete button removed QT-000006 successfully (4 → 3 records).
