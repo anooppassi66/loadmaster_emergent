@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Image,
   Pressable,
@@ -33,6 +33,8 @@ import { CustomerCard } from "../../src/CustomerCard";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const scrollRef = useRef<ScrollView>(null);
+  const followSectionY = useRef<number>(0);
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -146,6 +148,7 @@ export default function HomeScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={{ paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       >
@@ -170,6 +173,25 @@ export default function HomeScreen() {
               <Text style={styles.heroBrand}>{businessName}</Text>
               <Text style={styles.heroSub}>Business Ledger</Text>
             </View>
+            <Pressable
+              testID="home-followups-bell"
+              onPress={() => {
+                const count = allCustomers.filter((cb) => cb.customer.followUp).length;
+                if (count === 0) return;
+                scrollRef.current?.scrollTo({ y: Math.max(0, followSectionY.current - 8), animated: true });
+              }}
+              hitSlop={8}
+              style={styles.bellBtn}
+            >
+              <Ionicons name="notifications" size={20} color="#FFFFFF" />
+              {allCustomers.filter((cb) => cb.customer.followUp).length > 0 ? (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>
+                    {allCustomers.filter((cb) => cb.customer.followUp).length}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
           </View>
 
           <View style={styles.netCard}>
@@ -350,7 +372,12 @@ export default function HomeScreen() {
 
         {/* Follow-ups (flagged customers) */}
         {allCustomers.filter((cb) => cb.customer.followUp).length > 0 ? (
-          <View style={styles.section}>
+          <View
+            style={styles.section}
+            onLayout={(e) => {
+              followSectionY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <View style={styles.sectionHeaderRow}>
               <View style={styles.followTitleWrap}>
                 <Ionicons name="notifications" size={16} color="#B45309" />
@@ -384,11 +411,11 @@ export default function HomeScreen() {
                       {cb.customer.name}
                     </Text>
                     <Text style={styles.tripMeta} numberOfLines={1}>
-                      {cb.customer.phone || "No phone"}
                       {cb.customer.followUpAt
-                        ? ` · flagged ${formatDate(
-                            cb.customer.followUpAt.slice(0, 10),
-                          )}`
+                        ? `Follow-up ${formatDate(cb.customer.followUpAt.slice(0, 10))}`
+                        : cb.customer.phone || "No phone"}
+                      {cb.customer.followUpNote
+                        ? ` · ${cb.customer.followUpNote}`
                         : ""}
                     </Text>
                   </View>
@@ -714,6 +741,35 @@ const styles = StyleSheet.create({
     color: "#CBD5E1",
     fontSize: 13,
     marginTop: 2,
+  },
+  bellBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
+    position: "relative",
+  },
+  bellBadge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.brand,
+  },
+  bellBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900",
+    lineHeight: 12,
   },
   netCard: {
     marginTop: spacing.lg,

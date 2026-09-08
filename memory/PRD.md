@@ -391,3 +391,16 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Tap any row to jump straight to that customer's ledger.
   - Sorted by absolute balance (biggest overdue first), capped at 5 rows so Home stays scannable.
 - Verified live: Marked "Prasad" for follow-up → amber pill visible in the ledger + row visible in the Home Follow-ups section with ₹24,411.00 WILL GIVE.
+
+
+## Update (Sep 2026) — Follow-up bell in header + custom reminder date & note
+- **Bell icon in Home hero header (top-right)** with a red count badge showing total customers flagged for follow-up. Tapping smoothly scrolls the page down to the Follow-ups section (uses `ScrollView.scrollTo` + captured `onLayout` Y of the section).
+- **Follow-up marking now opens a modal** (replaces instant toggle-on) with:
+  - `DateField` prefilled to today's date, user can pick any future date via native date picker.
+  - Optional `Note` input for context (e.g. "Promised Friday").
+  - **Orange "🔔 Mark"** button saves the follow-up; **Cancel** dismisses.
+  - Clearing the flag from the ledger still works via 3-dot menu (`Clear Follow-up Flag`) or the inline `Clear` link on the pill.
+- **New field** `followUpNote` on `Customer` (already added to backend model earlier); the modal writes date+note atomically via `updateCustomer`.
+- **Ledger pill** now reads `Follow-up on <date> · <note>` instead of a generic "flagged".
+- **Home Follow-ups row** meta line now reads `Follow-up <date> · <note>` — much clearer than the old "flagged <date>".
+- Verified live: marked Kathalu (custom note "Promised Friday") + Gopal → bell shows **2** with a red badge; Follow-ups section on Home shows both rows with dates and note; ledger pill matches.

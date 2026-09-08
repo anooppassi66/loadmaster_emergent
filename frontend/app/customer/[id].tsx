@@ -2,10 +2,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +37,7 @@ import type {
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
+import { DateField } from "../../src/DateField";
 import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 
@@ -58,6 +61,9 @@ export default function CustomerLedgerScreen() {
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  const [followUpModal, setFollowUpModal] = useState<{ open: boolean; date: string; note: string }>(
+    { open: false, date: "", note: "" },
+  );
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -168,11 +174,47 @@ export default function CustomerLedgerScreen() {
 
   const onToggleFollowUp = async () => {
     if (!id || !customer) return;
-    const next = !customer.followUp;
+    if (customer.followUp) {
+      // Already flagged → clear it
+      await updateCustomer(id, {
+        followUp: false,
+        followUpAt: null,
+        followUpNote: "",
+      });
+      await load();
+    } else {
+      // Not flagged → open modal to pick date + note
+      const today = new Date();
+      const dd = String(today.getDate()).padStart(2, "0");
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const yyyy = today.getFullYear();
+      setFollowUpModal({
+        open: true,
+        date: `${dd}-${mm}-${yyyy}`,
+        note: "",
+      });
+    }
+  };
+
+  const onSaveFollowUp = async () => {
+    if (!id || !customer) return;
+    // Parse DD-MM-YYYY → ISO
+    const m = followUpModal.date.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    let iso = new Date().toISOString();
+    if (m) {
+      const d = new Date(
+        parseInt(m[3], 10),
+        parseInt(m[2], 10) - 1,
+        parseInt(m[1], 10),
+      );
+      if (!isNaN(d.getTime())) iso = d.toISOString();
+    }
     await updateCustomer(id, {
-      followUp: next,
-      followUpAt: next ? new Date().toISOString() : null,
+      followUp: true,
+      followUpAt: iso,
+      followUpNote: followUpModal.note.trim() || undefined,
     });
+    setFollowUpModal({ open: false, date: "", note: "" });
     await load();
   };
 
@@ -238,9 +280,10 @@ export default function CustomerLedgerScreen() {
             >
               <Ionicons name="notifications" size={13} color="#B45309" />
               <Text style={styles.followUpText}>
-                Follow-up flagged{customer.followUpAt
-                  ? ` · ${formatDate(customer.followUpAt.slice(0, 10))}`
+                Follow-up on{customer.followUpAt
+                  ? ` ${formatDate(customer.followUpAt.slice(0, 10))}`
                   : ""}
+                {customer.followUpNote ? ` · ${customer.followUpNote}` : ""}
               </Text>
               <Text style={styles.followUpClear}>Clear</Text>
             </Pressable>
@@ -525,6 +568,86 @@ export default function CustomerLedgerScreen() {
           <Text style={styles.footerBtnText}>+ Payment</Text>
         </Pressable>
       </View>
+
+
+      {/* Follow-up modal (custom date + optional note) */}
+      <Modal
+        visible={followUpModal.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          setFollowUpModal({ open: false, date: "", note: "" })
+        }
+      >
+        <Pressable
+          testID="followup-backdrop"
+          onPress={() =>
+            setFollowUpModal({ open: false, date: "", note: "" })
+          }
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={styles.modalCard}
+          >
+            <View style={styles.modalHeader}>
+              <View style={styles.modalIconWrap}>
+                <Ionicons name="notifications" size={20} color="#B45309" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Set Follow-up</Text>
+                <Text style={styles.modalSub}>
+                  {customer?.name || "Customer"} · pick a reminder date
+                </Text>
+              </View>
+            </View>
+
+            <DateField
+              testID="followup-date"
+              label="Follow-up on"
+              value={followUpModal.date}
+              onChange={(v) =>
+                setFollowUpModal((prev) => ({ ...prev, date: v }))
+              }
+            />
+
+            <View style={{ marginBottom: spacing.md }}>
+              <Text style={styles.modalLabel}>Note (optional)</Text>
+              <TextInput
+                testID="followup-note"
+                value={followUpModal.note}
+                onChangeText={(v) =>
+                  setFollowUpModal((prev) => ({ ...prev, note: v }))
+                }
+                placeholder='e.g. "Promised Friday", "Called Mon"'
+                placeholderTextColor={colors.muted}
+                style={styles.modalInput}
+              />
+            </View>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                testID="followup-cancel"
+                onPress={() =>
+                  setFollowUpModal({ open: false, date: "", note: "" })
+                }
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="followup-mark"
+                onPress={onSaveFollowUp}
+                style={[styles.modalBtn, styles.modalBtnPrimary]}
+              >
+                <Ionicons name="notifications" size={14} color="#FFFFFF" />
+                <Text style={styles.modalBtnPrimaryText}>Mark</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
 
       {/* Header menu */}
       <ActionSheet
@@ -1011,5 +1134,100 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     textDecorationLine: "underline",
     marginLeft: 4,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  modalIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  modalSub: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginBottom: spacing.xs + 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    minHeight: 46,
+    fontSize: 15,
+    color: colors.onSurface,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  modalBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  modalBtnGhost: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalBtnGhostText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  modalBtnPrimary: {
+    backgroundColor: "#B45309",
+  },
+  modalBtnPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
   },
 });
