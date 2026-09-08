@@ -117,7 +117,7 @@ export function CustomerCard({
           )}
           {rel ? (
             <View style={styles.timePill}>
-              <Ionicons name="time-outline" size={12} color={colors.muted} />
+              <Ionicons name="time-outline" size={10} color={colors.muted} />
               <Text style={styles.timeText}>{rel}</Text>
             </View>
           ) : null}
@@ -135,7 +135,7 @@ export function CustomerCard({
             style={styles.callWrap}
           >
             <View style={styles.callBtn}>
-              <Ionicons name="call" size={22} color="#16A34A" />
+              <Ionicons name="call" size={18} color="#16A34A" />
             </View>
             <Text style={styles.callLabel}>Call</Text>
           </Pressable>
@@ -146,7 +146,7 @@ export function CustomerCard({
 
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
-          <MaterialCommunityIcons name="truck" size={16} color={colors.brand} />
+          <MaterialCommunityIcons name="truck" size={13} color={colors.brand} />
           <Text style={styles.tripPillText}>
             {tripCount} {tripCount === 1 ? "trip" : "trips"}
           </Text>
@@ -195,57 +195,57 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: "900",
     letterSpacing: -0.3,
   },
   name: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
   phone: {
-    fontSize: 14,
+    fontSize: 12,
     color: colors.brandPrimary,
     fontWeight: "800",
     marginTop: 2,
   },
-  phoneMuted: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  phoneMuted: { fontSize: 11, color: colors.muted, marginTop: 2 },
   timePill: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    gap: 3,
+    marginTop: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 999,
     backgroundColor: colors.surfaceSecondary,
   },
   timeText: {
-    fontSize: 11,
+    fontSize: 10,
     color: colors.muted,
     fontWeight: "700",
   },
-  callWrap: { alignItems: "center", gap: 2, marginLeft: 6 },
+  callWrap: { alignItems: "center", gap: 2, marginLeft: 4 },
   callBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#DCFCE7",
   },
   callLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: "#16A34A",
     fontWeight: "800",
     letterSpacing: 0.3,
@@ -253,25 +253,25 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: colors.divider,
-    marginVertical: spacing.sm,
+    marginVertical: spacing.xs,
   },
   bottom: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingTop: spacing.xs,
+    paddingTop: 2,
   },
   tripPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    gap: 5,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
   tripPillText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.brand,
     letterSpacing: 0.2,
@@ -281,13 +281,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
     borderRadius: radius.pill,
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   balanceLabel: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.6,
   },
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   },
   balanceValue: {
     fontFamily: monoFont,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "900",
   },
 });

@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -170,14 +171,26 @@ export default function CustomerLedgerScreen() {
         title={customer?.name || "Customer"}
         subtitle={customer?.phone || "Statement"}
         right={
-          <Pressable
-            testID="ledger-menu-btn"
-            onPress={() => setMenuOpen(true)}
-            style={styles.menuBtn}
-            hitSlop={8}
-          >
-            <Text style={styles.menuBtnText}>⋯</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {customer?.phone ? (
+              <Pressable
+                testID="ledger-call-btn"
+                onPress={() => Linking.openURL(`tel:${customer.phone}`)}
+                style={styles.menuBtn}
+                hitSlop={8}
+              >
+                <Ionicons name="call" size={18} color="#fff" />
+              </Pressable>
+            ) : null}
+            <Pressable
+              testID="ledger-menu-btn"
+              onPress={() => setMenuOpen(true)}
+              style={styles.menuBtn}
+              hitSlop={8}
+            >
+              <Text style={styles.menuBtnText}>⋯</Text>
+            </Pressable>
+          </View>
         }
       />
 
@@ -929,5 +942,10 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "800",
     marginTop: -8,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
 });

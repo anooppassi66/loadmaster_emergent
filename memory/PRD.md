@@ -360,3 +360,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Trip pill** (light blue, truck icon) + **balance pill** with a subtle vertical divider between the label (**WILL GIVE** in red / **ADVANCE** in green) and the amount.
 - `CustomerBalance` now includes `lastActivity` (max of the customer's trip & payment dates) computed in `getAllCustomerBalances`. All 3 call-sites (Home Recent Customers, Home Search results, Customers tab) pass it through.
 - Verified live: cards render with the correct avatars/colors, "12 hours ago" style pill, green Call button, red "WILL GIVE" pill (₹19,425.00 · ₹18,130.00) and green "ADVANCE" pill (₹5,250.00 for the AutoMatch Test customer).
+
+
+## Update (Sep 2026) — Card font/icon size polish + Call icon in Customer Ledger header
+- **Customer Card compaction**: avatar shrunk 56→46, name 17→15, phone 14→12, trip/balance pills padding trimmed and font sizes dropped to 11/10. Call button reduced 44→36 (icon 22→18). Time pill icon 12→10.
+- **Trip Card compaction**: customer name & amount reduced 15→13, meta text 12→11, meta pill font 11→10.
+- **Customer Ledger header**: added a **Call icon** (Ionicons `call`) button next to the existing 3-dot menu (right side of the header). Tapping opens the native phone dialer via `Linking.openURL('tel:<phone>')`. Icon hidden if the customer has no phone on file.
+- Verified visually via screenshot on `/login → Customers` and on customer detail page.
