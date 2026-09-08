@@ -116,10 +116,9 @@ export function CustomerCard({
             <Text style={styles.phoneMuted}>No phone on file</Text>
           )}
           {rel ? (
-            <View style={styles.timePill}>
-              <Ionicons name="time-outline" size={10} color={colors.muted} />
-              <Text style={styles.timeText}>{rel}</Text>
-            </View>
+            <Text style={styles.updatedText} numberOfLines={1}>
+              Last updated: {rel}
+            </Text>
           ) : null}
         </View>
 
@@ -233,21 +232,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   phoneMuted: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  timePill: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    marginTop: 5,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  timeText: {
-    fontSize: 10,
+  updatedText: {
+    fontSize: 11,
     color: colors.muted,
-    fontWeight: "700",
+    fontWeight: "600",
+    marginTop: 3,
   },
   callWrap: { alignItems: "center", gap: 2, marginLeft: 4 },
   callBtn: {
