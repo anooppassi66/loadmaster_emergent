@@ -117,7 +117,7 @@ export function CustomerCard({
           )}
           {rel ? (
             <Text style={styles.updatedText} numberOfLines={1}>
-              Last updated: {rel}
+              {rel}
             </Text>
           ) : null}
         </View>
