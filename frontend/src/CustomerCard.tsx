@@ -100,18 +100,13 @@ export function CustomerCard({
             {name}
           </Text>
           {phone ? (
-            <Pressable
+            <Text
               testID={testID ? `${testID}-phone` : undefined}
-              onPress={(e) => {
-                e.stopPropagation?.();
-                Linking.openURL(`tel:${phone}`);
-              }}
-              hitSlop={6}
+              style={styles.phone}
+              numberOfLines={1}
             >
-              <Text style={styles.phone} numberOfLines={1}>
-                {phone}
-              </Text>
-            </Pressable>
+              {phone}
+            </Text>
           ) : (
             <Text style={styles.phoneMuted}>No phone on file</Text>
           )}
