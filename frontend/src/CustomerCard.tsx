@@ -42,13 +42,17 @@ function timeAgo(iso?: string): string | null {
     const h = Math.floor(diff / 3600);
     return `${h} hour${h === 1 ? "" : "s"} ago`;
   }
-  if (diff < 86400 * 30) {
+  if (diff < 86400 * 7) {
     const d = Math.floor(diff / 86400);
     return `${d} day${d === 1 ? "" : "s"} ago`;
   }
+  if (diff < 86400 * 30) {
+    const w = Math.floor(diff / (86400 * 7));
+    return `${w} week${w === 1 ? "" : "s"} ago`;
+  }
   if (diff < 86400 * 365) {
-    const m = Math.floor(diff / (86400 * 30));
-    return `${m} month${m === 1 ? "" : "s"} ago`;
+    const mo = Math.floor(diff / (86400 * 30));
+    return `${mo} month${mo === 1 ? "" : "s"} ago`;
   }
   const y = Math.floor(diff / (86400 * 365));
   return `${y} year${y === 1 ? "" : "s"} ago`;
