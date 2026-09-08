@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deleteCustomer,
   getAllCustomerBalances,
+  updateCustomer,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
@@ -121,6 +122,25 @@ export default function CustomersScreen() {
             testID: "customer-open-ledger",
             onPress: () =>
               sheet.row && router.push(`/customer/${sheet.row.customer.id}`),
+          },
+          {
+            key: "followup",
+            label: sheet.row?.customer.followUp
+              ? "Clear Follow-up Flag"
+              : "Mark for Follow-up",
+            icon: sheet.row?.customer.followUp ? "☆" : "★",
+            tone: sheet.row?.customer.followUp ? "default" : "brand",
+            testID: "customer-toggle-followup",
+            onPress: async () => {
+              if (!sheet.row) return;
+              const c = sheet.row.customer;
+              await updateCustomer(c.id, {
+                followUp: !c.followUp,
+                followUpAt: !c.followUp ? new Date().toISOString() : null,
+                followUpNote: !c.followUp ? undefined : "",
+              });
+              await load();
+            },
           },
           {
             key: "edit",

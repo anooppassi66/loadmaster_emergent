@@ -424,3 +424,21 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Tapping opens `https://wa.me/<number>` via `Linking.openURL` — auto-prefixes `91` when the phone number is a 10-digit Indian mobile so users don't need to worry about country code.
 - Only renders when the customer has a phone number on file (same guard as Call icon).
 - Distinct green background (`#25D366` — official WhatsApp brand green) so it's instantly recognisable next to the blue Call button.
+
+
+## Update (Sep 2026) — 3-dot menu on Customer Card + Call label removed
+- **New 3-dot vertical ellipsis button** on every `CustomerCard`, sitting right next to the Call icon. Only rendered when the caller passes `onMore` (backward-compatible).
+- **Removed the "Call" text label** beneath the phone icon on cards for a cleaner look — the icon itself is universally recognisable.
+- **Home & Customers tab both wire up `onMore`** to open an ActionSheet with:
+  - Open Ledger
+  - Mark for Follow-up / Clear Follow-up Flag (toggles the flag with today's timestamp; no modal — simple toggle from card menu)
+  - Edit Customer
+  - (Customers tab only) Remove Customer
+- Uses existing `updateCustomer` and `ActionSheet` — no new store/API surface.
+
+
+## Update (Sep 2026) — 3-dot menu limited to Customers tab (removed from Home)
+- Home `CustomerCard` usages (Recent Customers + Search results) no longer pass `onMore`, so **only the Call icon** shows on Home cards for a cleaner glance-view.
+- The 3-dot menu **remains on the Customers tab** where users manage customers in detail.
+- Cleaned up unused `ActionSheet`, `updateCustomer` import, and `custSheet` state from `app/(tabs)/index.tsx`.
+- "Call" text label under the phone icon was also removed globally (previous change) — cards now show a naked green phone icon.

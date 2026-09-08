@@ -61,6 +61,7 @@ export function CustomerCard({
   net,
   lastActivity,
   onPress,
+  onMore,
   testID,
 }: {
   name: string;
@@ -69,7 +70,7 @@ export function CustomerCard({
   net: number; // positive => will give (customer owes us), negative => advance
   lastActivity?: string;
   onPress: () => void;
-  onMore?: () => void; // kept for API compat; not shown in this design
+  onMore?: () => void;
   testID?: string;
 }) {
   const seed = name || "?";
@@ -132,7 +133,21 @@ export function CustomerCard({
             <View style={styles.callBtn}>
               <Ionicons name="call" size={18} color="#16A34A" />
             </View>
-            <Text style={styles.callLabel}>Call</Text>
+          </Pressable>
+        ) : null}
+
+        {/* More menu button */}
+        {onMore ? (
+          <Pressable
+            testID={testID ? `${testID}-more` : undefined}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onMore();
+            }}
+            hitSlop={8}
+            style={styles.moreBtn}
+          >
+            <Ionicons name="ellipsis-vertical" size={16} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>
@@ -244,6 +259,15 @@ const styles = StyleSheet.create({
     color: "#16A34A",
     fontWeight: "800",
     letterSpacing: 0.3,
+  },
+  moreBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    marginLeft: 4,
   },
   divider: {
     height: 1,
