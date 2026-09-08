@@ -70,13 +70,16 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         const perms = user.permissions;
         // Base allow-list (always available inside the add-trip flow).
+        // NOTE: Supervisors are NOT allowed on driver-performance
+        // (revenue/profit aggregates), but keep /driver/[id] so they can
+        // give advances and edit salaries. The driver detail hides the
+        // performance stats internally when the viewer is a supervisor.
         const allowedTop: Record<string, boolean> = {
           "add-trip": true,
           "add-customer": perms?.canAddCustomer !== false,
           "add-vehicle": perms?.canAddVehicle !== false,
           "add-driver": perms?.canAddDriver === true,
           "add-expense": perms?.canAddExpense !== false,
-          "driver-performance": true,
           driver: true,
           attendance: perms?.canMarkAttendance !== false,
         };

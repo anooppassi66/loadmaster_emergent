@@ -457,3 +457,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Empty state with a "+ Add Driver" CTA.
 - Updated `BottomTabBar.tsx` with a `drivers` icon (`account-hard-hat` / `account-hard-hat-outline`) and label.
 - Verified end-to-end: created `Supervisor One` (phone `9666888900`, PIN `3333`), logged in → Trips + Drivers tabs visible → tapped Drivers → hub loaded with 2 drivers → tapped Kittu → driver detail with Advance/Pay/Edit-salary buttons accessible.
+
+
+## Update (Sep 2026) — Supervisor performance access removed
+- Removed the **Performance quick action** from the Drivers hub for supervisors (still visible to admin/super_admin roles for future use).
+- Removed the **trip count · revenue** meta line from the driver rows in the hub when viewed by a supervisor — only attendance chip shows.
+- Removed **`driver-performance`** from the supervisor allow-list in the root `AuthGate` (kept `/driver/[id]` since supervisors need it for salary/advance).
+- On `/driver/[id]`, when the viewer is a supervisor the **Trips / Revenue / Expenses stats grid + Profit pill** are hidden. Monthly Salary card (with Edit, Pay Salary, Give Advance, Share Slip, Salary PDF) remains fully accessible.

@@ -36,6 +36,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { AttendanceCard } from "../../src/AttendanceCard";
+import { useAuth } from "../../src/auth";
 import {
   buildSalarySlipHTML,
   buildSalarySlipSummary,
@@ -47,6 +48,8 @@ export default function DriverDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const [driver, setDriver] = useState<Driver | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -291,60 +294,64 @@ export default function DriverDetailsScreen() {
             </View>
           </View>
 
-          <View style={styles.statsGrid}>
-            <StatCell
-              label="Trips"
-              value={String(stats.tripCount)}
-              tint={colors.brand}
-              testID="driver-trip-count"
-            />
-            <View style={styles.vDiv} />
-            <StatCell
-              label="Revenue"
-              value={formatCurrency(stats.revenue)}
-              tint={colors.success}
-              testID="driver-revenue"
-            />
-            <View style={styles.vDiv} />
-            <StatCell
-              label="Expenses"
-              value={formatCurrency(stats.expenses)}
-              tint={colors.error}
-              testID="driver-expenses"
-            />
-          </View>
+          {!isSupervisor ? (
+            <>
+              <View style={styles.statsGrid}>
+                <StatCell
+                  label="Trips"
+                  value={String(stats.tripCount)}
+                  tint={colors.brand}
+                  testID="driver-trip-count"
+                />
+                <View style={styles.vDiv} />
+                <StatCell
+                  label="Revenue"
+                  value={formatCurrency(stats.revenue)}
+                  tint={colors.success}
+                  testID="driver-revenue"
+                />
+                <View style={styles.vDiv} />
+                <StatCell
+                  label="Expenses"
+                  value={formatCurrency(stats.expenses)}
+                  tint={colors.error}
+                  testID="driver-expenses"
+                />
+              </View>
 
-          <View
-            style={[
-              styles.profitPill,
-              {
-                backgroundColor:
-                  stats.profit >= 0 ? colors.successBg : colors.errorBg,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.profitLabel,
-                {
-                  color: stats.profit >= 0 ? colors.success : colors.error,
-                },
-              ]}
-            >
-              {stats.profit >= 0 ? "PROFIT" : "LOSS"}
-            </Text>
-            <Text
-              testID="driver-profit"
-              style={[
-                styles.profitValue,
-                {
-                  color: stats.profit >= 0 ? colors.success : colors.error,
-                },
-              ]}
-            >
-              {formatCurrency(Math.abs(stats.profit))}
-            </Text>
-          </View>
+              <View
+                style={[
+                  styles.profitPill,
+                  {
+                    backgroundColor:
+                      stats.profit >= 0 ? colors.successBg : colors.errorBg,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.profitLabel,
+                    {
+                      color: stats.profit >= 0 ? colors.success : colors.error,
+                    },
+                  ]}
+                >
+                  {stats.profit >= 0 ? "PROFIT" : "LOSS"}
+                </Text>
+                <Text
+                  testID="driver-profit"
+                  style={[
+                    styles.profitValue,
+                    {
+                      color: stats.profit >= 0 ? colors.success : colors.error,
+                    },
+                  ]}
+                >
+                  {formatCurrency(Math.abs(stats.profit))}
+                </Text>
+              </View>
+            </>
+          ) : null}
         </View>
 
         {/* Monthly Salary Card */}

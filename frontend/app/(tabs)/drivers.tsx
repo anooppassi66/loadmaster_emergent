@@ -20,6 +20,7 @@ import {
 import type { Attendance, Driver, Trip } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { useAuth } from "../../src/auth";
 
 function todayKey(): string {
   const d = new Date();
@@ -32,6 +33,8 @@ function todayKey(): string {
 export default function DriversScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
@@ -129,14 +132,16 @@ export default function DriversScreen() {
             color={colors.brand}
             onPress={() => router.push("/attendance")}
           />
-          <ActionCard
-            testID="drivers-performance"
-            icon="trending-up"
-            label="Performance"
-            hint="Trips & revenue"
-            color={colors.info}
-            onPress={() => router.push("/driver-performance")}
-          />
+          {!isSupervisor ? (
+            <ActionCard
+              testID="drivers-performance"
+              icon="trending-up"
+              label="Performance"
+              hint="Trips & revenue"
+              color={colors.info}
+              onPress={() => router.push("/driver-performance")}
+            />
+          ) : null}
         </View>
 
         {/* Driver list */}
@@ -222,10 +227,12 @@ export default function DriversScreen() {
                             : "Not marked"}
                         </Text>
                       </View>
-                      <Text style={styles.tripCount}>
-                        {dcCount} trip{dcCount === 1 ? "" : "s"} ·{" "}
-                        {formatCurrency(revenue)}
-                      </Text>
+                      {!isSupervisor ? (
+                        <Text style={styles.tripCount}>
+                          {dcCount} trip{dcCount === 1 ? "" : "s"} ·{" "}
+                          {formatCurrency(revenue)}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
                   <Ionicons
