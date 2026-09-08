@@ -392,7 +392,13 @@ export default function HomeScreen() {
             </Card>
           ) : (
             [...allTrips]
-              .sort((a, b) => (a.date < b.date ? 1 : -1))
+              .sort((a, b) => {
+                // Newest recorded first — use createdAt (record time),
+                // fall back to business date for legacy rows.
+                const at = a.createdAt || a.date || "";
+                const bt = b.createdAt || b.date || "";
+                return at < bt ? 1 : -1;
+              })
               .slice(0, 3)
               .map((t) => (
                 <Pressable
@@ -418,9 +424,7 @@ export default function HomeScreen() {
                       {t.dcNo ? ` · DC ${t.dcNo}` : ""}
                       {" · "}
                       {t.materialName || matName(t.materialId)}
-                      {t.vehicleNumber || vehNum(t.vehicleId)
-                        ? ` · ${t.vehicleNumber || vehNum(t.vehicleId)}`
-                        : ""}
+                      {t.siteLandmark ? ` · ${t.siteLandmark}` : ""}
                     </Text>
                   </View>
                   <Ionicons
