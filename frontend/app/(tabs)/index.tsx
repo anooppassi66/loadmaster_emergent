@@ -21,7 +21,6 @@ import {
   listMaterials,
   listPublishedTrips,
   listVehicles,
-  signOut,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import type { Material, Trip, Vehicle } from "../../src/types";
@@ -29,12 +28,10 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
-import { useAuth } from "../../src/auth";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: me, refresh: refreshAuth } = useAuth();
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -337,10 +334,10 @@ export default function HomeScreen() {
               tone={colors.brandPrimary}
             />
             <ActionTile
-              testID="home-action-add-material"
-              icon="▤"
-              label="New Material"
-              onPress={() => router.push("/add-material")}
+              testID="home-action-manage"
+              icon="☰"
+              label="Manage"
+              onPress={() => router.push("/manage")}
               tone={colors.info}
             />
           </View>
@@ -454,88 +451,7 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Manage */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Manage</Text>
-          <ManageRow
-            icon="▤"
-            label="Materials"
-            hint="Add/manage material types"
-            testID="home-manage-materials"
-            onPress={() => router.push("/add-material")}
-          />
-          <ManageRow
-            icon="⛟"
-            label="Vehicles"
-            hint="Add/manage vehicle numbers"
-            testID="home-manage-vehicles"
-            onPress={() => router.push("/add-vehicle")}
-          />
-          <ManageRow
-            icon="🚚"
-            label="Drivers"
-            hint="Add/manage driver names"
-            testID="home-manage-drivers"
-            onPress={() => router.push("/add-driver")}
-          />
-          <ManageRow
-            icon="📈"
-            label="Driver Performance"
-            hint="See trips, revenue & profit per driver"
-            testID="home-manage-driver-performance"
-            onPress={() => router.push("/driver-performance")}
-          />
-          <ManageRow
-            icon="💸"
-            label="Expenses"
-            hint="Track daily overheads"
-            testID="home-manage-expenses"
-            onPress={() => router.push("/add-expense")}
-          />
-          <ManageRow
-            icon="📄"
-            label="Quotes & Invoices"
-            hint="History · Re-open · Edit · Delete"
-            testID="home-manage-quotes"
-            onPress={() => router.push("/quotes-history")}
-          />
-          <ManageRow
-            icon="☁︎"
-            label="Data Backup"
-            hint="Export all data to a JSON file"
-            testID="home-manage-backup"
-            onPress={() => router.push("/backup")}
-          />
-          {me?.role === "super_admin" ? (
-            <ManageRow
-              icon="👥"
-              label="Users"
-              hint="Add Admins & Supervisors"
-              testID="home-manage-users"
-              onPress={() => router.push("/users")}
-            />
-          ) : null}
-          {me?.role !== "supervisor" ? (
-            <ManageRow
-              icon="🏢"
-              label="Business Settings"
-              hint="Business name & logo"
-              testID="home-manage-business"
-              onPress={() => router.push("/business-settings")}
-            />
-          ) : null}
-          <ManageRow
-            icon="⎋"
-            label={me ? `Sign out (${me.name})` : "Sign out"}
-            hint="Switch to another account"
-            testID="home-signout"
-            onPress={async () => {
-              await signOut();
-              await refreshAuth();
-              router.replace("/login");
-            }}
-          />
-        </View>
+        {/* Manage rows moved to /manage screen (Quick Actions → Manage) */}
           </>
         )}
       </ScrollView>
@@ -556,6 +472,7 @@ function ManageRow({
   onPress: () => void;
   testID?: string;
 }) {
+  // Kept for future use; Manage rows now live in /manage
   return (
     <Pressable
       testID={testID}
@@ -573,6 +490,8 @@ function ManageRow({
     </Pressable>
   );
 }
+// Suppress unused-var warning while keeping the helper for future reuse
+void ManageRow;
 
 function MetricCell({
   label,

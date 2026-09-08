@@ -341,3 +341,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Native (iOS/Android)**: writes the JSON to `FileSystem.cacheDirectory` (via `expo-file-system/legacy` — SDK 57 kept the classic API here) and opens the OS share sheet through `expo-sharing`, so users can send to Google Drive / WhatsApp Yourself / Files.
 - UI includes a **records-ready summary grid** (per collection counts), export button, last-file confirmation row, and a "Best Practices" tips card (weekly cadence, Drive sync, privacy).
 - Verified live: 87 records exported → 1.3 MB JSON with valid structure (meta + customers + trips + …).
+
+
+## Update (Sep 2026) — Quick Actions "Manage" tile + dedicated Manage screen
+- Removed the "New Material" tile from Home → Quick Actions.
+- Added a new **"Manage"** tile in its place (blue, hamburger icon).
+- Created a dedicated `/manage` screen containing every admin/utility row that previously lived at the bottom of Home: Materials · Vehicles · Drivers · **Driver Performance** · **Attendance** · Expenses · Quotes & Invoices · Data Backup · Users · Business Settings · Sign out. Same row visuals but consolidated for a cleaner Home.
+- Removed the entire "Manage" section from Home so the tab is faster to scroll — Recent Trips + Recent Customers are now the last two sections.
+- Role-based visibility carried over: Users appears only for super-admin; Business Settings hidden for supervisors.
