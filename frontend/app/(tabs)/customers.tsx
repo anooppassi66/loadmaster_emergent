@@ -99,6 +99,7 @@ export default function CustomersScreen() {
             phone={item.customer.phone}
             tripCount={item.tripCount}
             net={item.net}
+            lastActivity={item.lastActivity}
             onPress={() => router.push(`/customer/${item.customer.id}`)}
             onMore={() => setSheet({ open: true, row: item })}
           />

@@ -254,6 +254,7 @@ export default function HomeScreen() {
                     phone={c.customer.phone}
                     tripCount={c.tripCount}
                     net={c.net}
+                    lastActivity={c.lastActivity}
                     onPress={() => router.push(`/customer/${c.customer.id}`)}
                   />
                 ))}
@@ -445,6 +446,7 @@ export default function HomeScreen() {
                 phone={c.customer.phone}
                 tripCount={c.tripCount}
                 net={c.net}
+                lastActivity={c.lastActivity}
                 onPress={() => router.push(`/customer/${c.customer.id}`)}
               />
             ))

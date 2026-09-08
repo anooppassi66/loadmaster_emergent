@@ -349,3 +349,14 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Created a dedicated `/manage` screen containing every admin/utility row that previously lived at the bottom of Home: Materials · Vehicles · Drivers · **Driver Performance** · **Attendance** · Expenses · Quotes & Invoices · Data Backup · Users · Business Settings · Sign out. Same row visuals but consolidated for a cleaner Home.
 - Removed the entire "Manage" section from Home so the tab is faster to scroll — Recent Trips + Recent Customers are now the last two sections.
 - Role-based visibility carried over: Users appears only for super-admin; Business Settings hidden for supervisors.
+
+
+## Update (Sep 2026) — Customer Card redesigned to match reference
+- Rebuilt `CustomerCard` component to the reference design:
+  - **Colored circular avatar** with a per-name palette (`pickAvatarColor(seed)` hash-picks from 8 tone pairs — blue/green/amber/pink/purple/cyan/rose/emerald) so each customer has a stable, distinctive letter.
+  - **Name bold** + **phone in blue** (tap-to-dial) + a small **"n hours ago" time pill** with clock icon showing the customer's most recent activity.
+  - **Prominent green circular Call button** on the right side with a "Call" caption.
+  - **Divider line** below the top row.
+  - **Trip pill** (light blue, truck icon) + **balance pill** with a subtle vertical divider between the label (**WILL GIVE** in red / **ADVANCE** in green) and the amount.
+- `CustomerBalance` now includes `lastActivity` (max of the customer's trip & payment dates) computed in `getAllCustomerBalances`. All 3 call-sites (Home Recent Customers, Home Search results, Customers tab) pass it through.
+- Verified live: cards render with the correct avatars/colors, "12 hours ago" style pill, green Call button, red "WILL GIVE" pill (₹19,425.00 · ₹18,130.00) and green "ADVANCE" pill (₹5,250.00 for the AutoMatch Test customer).

@@ -584,6 +584,7 @@ export type CustomerBalance = {
   totalCredit: number;
   net: number; // debit - credit; positive => customer owes us
   tripCount: number;
+  lastActivity?: string; // ISO date of the most recent trip / payment (undefined if none)
 };
 
 export async function getCustomerBalance(
@@ -621,12 +622,19 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const opening = Number(c.openingBalance || 0);
     const advance = Number(c.advancePayment || 0);
+    // Latest activity = max(trip.date, payment.date)
+    let lastActivity: string | undefined;
+    for (const t of cTrips)
+      if (t.date && (!lastActivity || t.date > lastActivity)) lastActivity = t.date;
+    for (const p of cPay)
+      if (p.date && (!lastActivity || p.date > lastActivity)) lastActivity = p.date;
     return {
       customer: c,
       totalDebit,
       totalCredit,
       net: opening + totalDebit - advance - totalCredit,
       tripCount: cTrips.length,
+      lastActivity,
     };
   });
 }
