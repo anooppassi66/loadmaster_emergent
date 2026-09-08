@@ -237,8 +237,8 @@ export default function TripsScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          {me ? (
-            <Text style={styles.greetText} numberOfLines={1}>
+          {me && isSupervisor ? (
+            <Text style={styles.greetText} numberOfLines={1} adjustsFontSizeToFit>
               Hi 👋 {me.name.split(" ")[0]}
             </Text>
           ) : null}
@@ -590,18 +590,18 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
   },
   addBtn: {
     backgroundColor: colors.brand,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: radius.md,
   },
   addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   iconAction: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",

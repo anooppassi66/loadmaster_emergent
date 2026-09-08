@@ -515,3 +515,8 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Blocked `/customer/[id]` for supervisor** (removed from AuthGate allow-list). Supervisors can only manage follow-ups via the Notifications page.
 - **Notifications page**: tapping a row while supervisor now opens an **inline "Edit Follow-up" modal** (date picker + note + Save button) instead of navigating to the customer ledger. Admins/Super admins continue to navigate to the ledger as before.
 - Follow-up management for supervisors is fully contained in `/notifications`: view all flagged customers, edit date/note in a modal, clear the flag via the check button, or call the customer directly.
+
+
+## Update (Sep 2026) — Cleaner greeting scoping
+- **Greeting "Hi 👋 <firstName>" now shows only for supervisors** on the Trips tab. Admin & Super Admin land on Home which has its own hero — no duplicate greeting on Trips.
+- Full first name now fits on the row: `iconAction` shrunk 34 → 32, `headerActions` gap 8 → 6, `+ Add` button padding tightened, and greeting text gets `adjustsFontSizeToFit` so long names shrink gracefully instead of truncating.
