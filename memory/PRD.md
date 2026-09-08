@@ -417,3 +417,10 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - **Rows** per flagged customer with bell avatar, name, phone, a right-side date chip (`3d overdue` / `Today` / `Tomorrow` / `in Xd`), calendar row (`follow-up date · note`), balance pill (**WILL GIVE** red / **ADVANCE** green), and inline **Call** + **Clear** action buttons.
   - **Empty state** with icon and "Back to Home" CTA when nothing is flagged.
 - Uses existing `getAllCustomerBalances` + `updateCustomer` (no new store/API surface). Data source is offline-first via AsyncStorage; syncs to backend through existing `pushUpdate`.
+
+
+## Update (Sep 2026) — WhatsApp Quick Chat in Customer Ledger header
+- Added a **green WhatsApp icon button** (`logo-whatsapp`) between the Call icon and the 3-dot menu in the Customer Ledger header.
+- Tapping opens `https://wa.me/<number>` via `Linking.openURL` — auto-prefixes `91` when the phone number is a 10-digit Indian mobile so users don't need to worry about country code.
+- Only renders when the customer has a phone number on file (same guard as Call icon).
+- Distinct green background (`#25D366` — official WhatsApp brand green) so it's instantly recognisable next to the blue Call button.

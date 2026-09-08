@@ -226,14 +226,29 @@ export default function CustomerLedgerScreen() {
         right={
           <View style={styles.headerActions}>
             {customer?.phone ? (
-              <Pressable
-                testID="ledger-call-btn"
-                onPress={() => Linking.openURL(`tel:${customer.phone}`)}
-                style={styles.menuBtn}
-                hitSlop={8}
-              >
-                <Ionicons name="call" size={18} color="#fff" />
-              </Pressable>
+              <>
+                <Pressable
+                  testID="ledger-call-btn"
+                  onPress={() => Linking.openURL(`tel:${customer.phone}`)}
+                  style={styles.menuBtn}
+                  hitSlop={8}
+                >
+                  <Ionicons name="call" size={18} color="#fff" />
+                </Pressable>
+                <Pressable
+                  testID="ledger-whatsapp-btn"
+                  onPress={() => {
+                    const digits = (customer.phone || "").replace(/\D/g, "");
+                    if (!digits) return;
+                    const withCc = digits.length === 10 ? `91${digits}` : digits;
+                    Linking.openURL(`https://wa.me/${withCc}`);
+                  }}
+                  style={[styles.menuBtn, styles.waBtn]}
+                  hitSlop={8}
+                >
+                  <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                </Pressable>
+              </>
             ) : null}
             <Pressable
               testID="ledger-menu-btn"
@@ -1103,6 +1118,9 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "800",
     marginTop: -8,
+  },
+  waBtn: {
+    backgroundColor: "#25D366",
   },
   headerActions: {
     flexDirection: "row",
