@@ -507,3 +507,11 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Friendly greeting line **"Hi 👋 <firstName>"** under the title in muted colour, applied uniformly for supervisor / admin / super admin.
 - Shrunk `iconAction` size 38 → 34 and the `+ Add` button padding so all header actions (bell, cash, calendar, +Add, sign-out) fit in one row without truncation.
 - Removed the now-unused `roleLabelFor` helper, `UserRole` import, and `userChip` / `userChipText` styles (kept the styles constant in case other screens still reference them — they don't, but harmless).
+
+
+## Update (Sep 2026) — Supervisor UX tightened
+- **Removed "All Trips" header title** — Trips tab now shows just the "Hi 👋 <firstName>" greeting (font bumped to 16, dark colour). Cleaner.
+- **Removed Customers tab from supervisor's bottom navigation** — `canAccessTab` now returns true only for `trips` and `drivers` when role is supervisor.
+- **Blocked `/customer/[id]` for supervisor** (removed from AuthGate allow-list). Supervisors can only manage follow-ups via the Notifications page.
+- **Notifications page**: tapping a row while supervisor now opens an **inline "Edit Follow-up" modal** (date picker + note + Save button) instead of navigating to the customer ledger. Admins/Super admins continue to navigate to the ledger as before.
+- Follow-up management for supervisors is fully contained in `/notifications`: view all flagged customers, edit date/note in a modal, clear the flag via the check button, or call the customer directly.

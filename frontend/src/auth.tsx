@@ -60,7 +60,7 @@ export function hasRoleAtLeast(role: UserRole | undefined, min: UserRole): boole
 export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
   if (!role) return false;
   if (role === "supervisor") {
-    return tab === "trips" || tab === "drivers" || tab === "customers";
+    return tab === "trips" || tab === "drivers";
   }
   // Admin & super_admin: everything except the supervisor-only drivers tab
   // (they use the Manage screen for driver management).

@@ -237,9 +237,6 @@ export default function TripsScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.title} numberOfLines={1}>
-            All Trips
-          </Text>
           {me ? (
             <Text style={styles.greetText} numberOfLines={1}>
               Hi 👋 {me.name.split(" ")[0]}
@@ -585,11 +582,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   greetText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
-    marginTop: 3,
-    letterSpacing: 0.1,
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.1,
   },
   headerActions: {
     flexDirection: "row",

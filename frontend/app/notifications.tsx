@@ -2,10 +2,12 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,6 +20,8 @@ import {
 } from "../src/store";
 import type { CustomerBalance } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { DateField } from "../src/DateField";
+import { useAuth } from "../src/auth";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 
 type SortKey = "date" | "amount";
@@ -43,8 +47,16 @@ function relLabel(days: number): { text: string; tone: "overdue" | "today" | "so
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const [all, setAll] = useState<CustomerBalance[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>("date");
+  const [editModal, setEditModal] = useState<{
+    open: boolean;
+    row?: CustomerBalance;
+    date: string;
+    note: string;
+  }>({ open: false, date: "", note: "" });
 
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
@@ -89,6 +101,41 @@ export default function NotificationsScreen() {
       followUpAt: null,
       followUpNote: "",
     });
+    await load();
+  };
+
+  const openEditModal = (row: CustomerBalance) => {
+    let d = row.customer.followUpAt || new Date().toISOString();
+    const dt = new Date(d);
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const yyyy = dt.getFullYear();
+    setEditModal({
+      open: true,
+      row,
+      date: `${dd}-${mm}-${yyyy}`,
+      note: row.customer.followUpNote || "",
+    });
+  };
+
+  const onSaveEdit = async () => {
+    if (!editModal.row) return;
+    const m = editModal.date.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    let iso = new Date().toISOString();
+    if (m) {
+      const d = new Date(
+        parseInt(m[3], 10),
+        parseInt(m[2], 10) - 1,
+        parseInt(m[1], 10),
+      );
+      if (!isNaN(d.getTime())) iso = d.toISOString();
+    }
+    await updateCustomer(editModal.row.customer.id, {
+      followUp: true,
+      followUpAt: iso,
+      followUpNote: editModal.note.trim() || undefined,
+    });
+    setEditModal({ open: false, date: "", note: "" });
     await load();
   };
 
@@ -228,7 +275,11 @@ export default function NotificationsScreen() {
                 <Pressable
                   key={cb.customer.id}
                   testID={`followup-row-${cb.customer.id}`}
-                  onPress={() => router.push(`/customer/${cb.customer.id}`)}
+                  onPress={() =>
+                    isSupervisor
+                      ? openEditModal(cb)
+                      : router.push(`/customer/${cb.customer.id}`)
+                  }
                   style={({ pressed }) => [
                     styles.row,
                     pressed && { opacity: 0.9 },
@@ -339,6 +390,84 @@ export default function NotificationsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Edit follow-up modal (for supervisor use) */}
+      <Modal
+        visible={editModal.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          setEditModal({ open: false, date: "", note: "" })
+        }
+      >
+        <Pressable
+          testID="notif-edit-backdrop"
+          onPress={() =>
+            setEditModal({ open: false, date: "", note: "" })
+          }
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={styles.modalCard}
+          >
+            <View style={styles.modalHeader}>
+              <View style={styles.modalIconWrap}>
+                <Ionicons name="notifications" size={20} color="#B45309" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Edit Follow-up</Text>
+                <Text style={styles.modalSub}>
+                  {editModal.row?.customer.name || "Customer"}
+                </Text>
+              </View>
+            </View>
+
+            <DateField
+              testID="notif-edit-date"
+              label="Follow-up on"
+              value={editModal.date}
+              onChange={(v) =>
+                setEditModal((prev) => ({ ...prev, date: v }))
+              }
+            />
+
+            <View style={{ marginBottom: spacing.md }}>
+              <Text style={styles.modalLabel}>Note (optional)</Text>
+              <TextInput
+                testID="notif-edit-note"
+                value={editModal.note}
+                onChangeText={(v) =>
+                  setEditModal((prev) => ({ ...prev, note: v }))
+                }
+                placeholder='e.g. "Promised Friday"'
+                placeholderTextColor={colors.muted}
+                style={styles.modalInput}
+              />
+            </View>
+
+            <View style={styles.modalActions}>
+              <Pressable
+                testID="notif-edit-cancel"
+                onPress={() =>
+                  setEditModal({ open: false, date: "", note: "" })
+                }
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="notif-edit-save"
+                onPress={onSaveEdit}
+                style={[styles.modalBtn, styles.modalBtnPrimary]}
+              >
+                <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                <Text style={styles.modalBtnPrimaryText}>Save</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -581,4 +710,99 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   emptyCtaText: { color: "#fff", fontWeight: "800" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  modalIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  modalSub: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginBottom: spacing.xs + 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    minHeight: 46,
+    fontSize: 15,
+    color: colors.onSurface,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  modalBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  modalBtnGhost: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  modalBtnGhostText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  modalBtnPrimary: {
+    backgroundColor: "#B45309",
+  },
+  modalBtnPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
 });

@@ -55,21 +55,16 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
       // Signed in
       if (user.role === "supervisor") {
-        // Supervisors see Trips + Drivers + Customers tabs (Customers is
-        // read-only aside from follow-ups), plus a few permission-gated
-        // side routes.
+        // Supervisors see Trips + Drivers tabs, plus a few permission-gated
+        // side routes. Customers tab and per-customer ledger are hidden;
+        // follow-ups are managed via the Notifications page directly.
         const second = segments[1] as string | undefined;
         if (isAuthScreen) {
           router.replace("/(tabs)/trips");
           return;
         }
         if (first === "(tabs)") {
-          if (
-            !second ||
-            (second !== "trips" &&
-              second !== "drivers" &&
-              second !== "customers")
-          ) {
+          if (!second || (second !== "trips" && second !== "drivers")) {
             router.replace("/(tabs)/trips");
           }
           return;
@@ -80,6 +75,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         // (revenue/profit aggregates), but keep /driver/[id] so they can
         // give advances and edit salaries. The driver detail hides the
         // performance stats internally when the viewer is a supervisor.
+        // Customer ledger is blocked; only /notifications is allowed for
+        // follow-up management.
         const allowedTop: Record<string, boolean> = {
           "add-trip": true,
           "add-customer": perms?.canAddCustomer !== false,
@@ -87,7 +84,6 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "add-driver": perms?.canAddDriver === true,
           "add-expense": perms?.canAddExpense !== false,
           driver: true,
-          customer: true, // read-only ledger + follow-up marking
           notifications: true,
           attendance: perms?.canMarkAttendance !== false,
         };
