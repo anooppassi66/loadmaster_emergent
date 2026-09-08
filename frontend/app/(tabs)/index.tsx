@@ -19,11 +19,12 @@ import {
   getAllCustomerBalances,
   getDashboardTotals,
   listMaterials,
+  listPayments,
   listPublishedTrips,
   listVehicles,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Material, Trip, Vehicle } from "../../src/types";
+import type { Material, Payment, Trip, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
@@ -42,6 +43,7 @@ export default function HomeScreen() {
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
+  const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,16 +52,18 @@ export default function HomeScreen() {
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
-    const [t, c, trips, mats, vehs] = await Promise.all([
+    const [t, c, trips, pays, mats, vehs] = await Promise.all([
       getDashboardTotals(),
       getAllCustomerBalances(),
       listPublishedTrips(),
+      listPayments(),
       listMaterials(),
       listVehicles(),
     ]);
     setTotals(t);
     setAllCustomers(c);
     setAllTrips(trips);
+    setAllPayments(pays);
     setMaterials(mats);
     setVehicles(vehs);
     setCustomers(
@@ -400,6 +404,76 @@ export default function HomeScreen() {
                       {t.vehicleNumber || vehNum(t.vehicleId)
                         ? ` · ${t.vehicleNumber || vehNum(t.vehicleId)}`
                         : ""}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={colors.muted}
+                  />
+                </Pressable>
+              ))
+          )}
+        </View>
+
+        {/* Recent payments (last 3) */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Recent Payments</Text>
+            <Pressable
+              testID="home-view-all-payments"
+              onPress={() => router.push("/add-payment")}
+            >
+              <Text style={styles.link}>+ Add →</Text>
+            </Pressable>
+          </View>
+          {allPayments.length === 0 ? (
+            <Card>
+              <Text style={styles.emptyTitle}>No payments yet</Text>
+              <Text style={styles.emptyText}>
+                Record your first payment to see cash-in at a glance.
+              </Text>
+              <Pressable
+                testID="home-empty-add-payment"
+                onPress={() => router.push("/add-payment")}
+                style={styles.emptyCta}
+              >
+                <Text style={styles.emptyCtaText}>+ Add Payment</Text>
+              </Pressable>
+            </Card>
+          ) : (
+            [...allPayments]
+              .sort((a, b) => {
+                if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+                return a.createdAt < b.createdAt ? 1 : -1;
+              })
+              .slice(0, 3)
+              .map((p) => (
+                <Pressable
+                  key={p.id}
+                  testID={`home-recent-payment-${p.id}`}
+                  onPress={() => router.push(`/customer/${p.customerId}`)}
+                  style={({ pressed }) => [
+                    styles.tripRow,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={styles.payIcon}>
+                    <Ionicons name="cash" size={16} color={colors.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.tripTopRow}>
+                      <Text style={styles.tripCust} numberOfLines={1}>
+                        {custName(p.customerId)}
+                      </Text>
+                      <Text style={[styles.tripAmt, { color: colors.success }]}>
+                        +{formatCurrency(p.amount)}
+                      </Text>
+                    </View>
+                    <Text style={styles.tripMeta} numberOfLines={1}>
+                      {formatDate(p.date)}
+                      {p.method ? ` · ${p.method}` : ""}
+                      {p.note ? ` · ${p.note}` : ""}
                     </Text>
                   </View>
                   <Ionicons
@@ -884,6 +958,14 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontWeight: "600",
     marginTop: 3,
+  },
+  payIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.successBg,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
 });

@@ -367,3 +367,15 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Trip Card compaction**: customer name & amount reduced 15→13, meta text 12→11, meta pill font 11→10.
 - **Customer Ledger header**: added a **Call icon** (Ionicons `call`) button next to the existing 3-dot menu (right side of the header). Tapping opens the native phone dialer via `Linking.openURL('tel:<phone>')`. Icon hidden if the customer has no phone on file.
 - Verified visually via screenshot on `/login → Customers` and on customer detail page.
+
+
+## Update (Sep 2026) — Recent Payments on Home
+- Added a new **Recent Payments** section on Home, placed between **Recent Trips** and **Customers**.
+- Shows the 3 most recent payments (sorted by `date` then `createdAt`, newest first) with:
+  - Small green cash-circle icon (Ionicons `cash` on `colors.successBg`).
+  - Customer name (bold) + green `+₹amount`.
+  - Meta line `date · method · note` (whichever fields are present).
+  - Row tap navigates straight to the customer ledger.
+- Empty state renders inside a Card with an `+ Add Payment` primary CTA.
+- Header row includes a `+ Add →` link that jumps to `/add-payment` so users can capture cash-in without hunting.
+- Data source: existing `listPayments()` from `store.ts` (offline-first, syncs via `sync.ts`), so no backend changes were required.
