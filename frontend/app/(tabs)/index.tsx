@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -33,8 +33,6 @@ import { CustomerCard } from "../../src/CustomerCard";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const scrollRef = useRef<ScrollView>(null);
-  const followSectionY = useRef<number>(0);
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -148,7 +146,6 @@ export default function HomeScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScrollView
-        ref={scrollRef}
         contentContainerStyle={{ paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       >
@@ -175,11 +172,7 @@ export default function HomeScreen() {
             </View>
             <Pressable
               testID="home-followups-bell"
-              onPress={() => {
-                const count = allCustomers.filter((cb) => cb.customer.followUp).length;
-                if (count === 0) return;
-                scrollRef.current?.scrollTo({ y: Math.max(0, followSectionY.current - 8), animated: true });
-              }}
+              onPress={() => router.push("/notifications")}
               hitSlop={8}
               style={styles.bellBtn}
             >
@@ -370,75 +363,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Follow-ups (flagged customers) */}
-        {allCustomers.filter((cb) => cb.customer.followUp).length > 0 ? (
-          <View
-            style={styles.section}
-            onLayout={(e) => {
-              followSectionY.current = e.nativeEvent.layout.y;
-            }}
-          >
-            <View style={styles.sectionHeaderRow}>
-              <View style={styles.followTitleWrap}>
-                <Ionicons name="notifications" size={16} color="#B45309" />
-                <Text style={styles.sectionTitle}>Follow-ups</Text>
-                <View style={styles.followCount}>
-                  <Text style={styles.followCountText}>
-                    {allCustomers.filter((cb) => cb.customer.followUp).length}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            {allCustomers
-              .filter((cb) => cb.customer.followUp)
-              .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))
-              .slice(0, 5)
-              .map((cb) => (
-                <Pressable
-                  key={cb.customer.id}
-                  testID={`home-followup-${cb.customer.id}`}
-                  onPress={() => router.push(`/customer/${cb.customer.id}`)}
-                  style={({ pressed }) => [
-                    styles.followRow,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={styles.followBell}>
-                    <Ionicons name="notifications" size={16} color="#B45309" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.tripCust} numberOfLines={1}>
-                      {cb.customer.name}
-                    </Text>
-                    <Text style={styles.tripMeta} numberOfLines={1}>
-                      {cb.customer.followUpAt
-                        ? `Follow-up ${formatDate(cb.customer.followUpAt.slice(0, 10))}`
-                        : cb.customer.phone || "No phone"}
-                      {cb.customer.followUpNote
-                        ? ` · ${cb.customer.followUpNote}`
-                        : ""}
-                    </Text>
-                  </View>
-                  <View style={styles.followBalanceCol}>
-                    <Text
-                      style={[
-                        styles.followBalance,
-                        {
-                          color:
-                            cb.net >= 0 ? colors.error : colors.success,
-                        },
-                      ]}
-                    >
-                      {formatCurrency(Math.abs(cb.net))}
-                    </Text>
-                    <Text style={styles.followBalanceLabel}>
-                      {cb.net >= 0 ? "will give" : "advance"}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-          </View>
-        ) : null}
+        {/* Follow-ups moved to dedicated /notifications screen */}
 
         {/* Recent trips (last 3) */}
         <View style={styles.section}>

@@ -404,3 +404,16 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Ledger pill** now reads `Follow-up on <date> · <note>` instead of a generic "flagged".
 - **Home Follow-ups row** meta line now reads `Follow-up <date> · <note>` — much clearer than the old "flagged <date>".
 - Verified live: marked Kathalu (custom note "Promised Friday") + Gopal → bell shows **2** with a red badge; Follow-ups section on Home shows both rows with dates and note; ledger pill matches.
+
+
+## Update (Sep 2026) — Dedicated Notifications / Follow-ups page (moved off Home)
+- Removed the inline "Follow-ups" section from the Home tab (both the block and its supporting styles/refs).
+- Bell icon in the Home hero now navigates to a new **`/notifications`** screen (`app/notifications.tsx`).
+- New page shows:
+  - **Header**: "Follow-ups · N customers flagged"
+  - **Stats grid** with three counts — **Overdue** (red), **Today** (amber), **Upcoming** (blue) — calculated from each customer's `followUpAt`.
+  - **Total Pending** card: sum of positive net balances across all flagged customers (money that is expected in from these customers).
+  - **Sort toggle**: `Nearest date` (default; overdue first) or `Biggest balance`.
+  - **Rows** per flagged customer with bell avatar, name, phone, a right-side date chip (`3d overdue` / `Today` / `Tomorrow` / `in Xd`), calendar row (`follow-up date · note`), balance pill (**WILL GIVE** red / **ADVANCE** green), and inline **Call** + **Clear** action buttons.
+  - **Empty state** with icon and "Back to Home" CTA when nothing is flagged.
+- Uses existing `getAllCustomerBalances` + `updateCustomer` (no new store/API surface). Data source is offline-first via AsyncStorage; syncs to backend through existing `pushUpdate`.
