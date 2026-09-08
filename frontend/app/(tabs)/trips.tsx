@@ -241,7 +241,11 @@ export default function TripsScreen() {
             <Text style={styles.greetText} numberOfLines={1} adjustsFontSizeToFit>
               Hi 👋 {me.name.split(" ")[0]}
             </Text>
-          ) : null}
+          ) : (
+            <Text style={styles.title} numberOfLines={1}>
+              All Trips
+            </Text>
+          )}
         </View>
         <View style={styles.headerActions}>
           {me ? (
