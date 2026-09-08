@@ -9,9 +9,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   deleteCustomer,
   getAllCustomerBalances,
+  signOut,
   updateCustomer,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
@@ -23,7 +25,7 @@ import { useAuth } from "../../src/auth";
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user: me } = useAuth();
+  const { user: me, refresh: refreshAuth } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
@@ -55,15 +57,73 @@ export default function CustomersScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.title}>Customers</Text>
-        {!isSupervisor ? (
+        <View style={styles.headerActions}>
+          {me ? (
+            <Pressable
+              testID="customers-followups-bell"
+              onPress={() => router.push("/notifications")}
+              style={({ pressed }) => [
+                styles.iconAction,
+                pressed && { opacity: 0.75 },
+              ]}
+              hitSlop={6}
+            >
+              <Ionicons
+                name="notifications"
+                size={20}
+                color={colors.brandPrimary}
+              />
+              {rows.filter((c) => c.customer.followUp).length > 0 ? (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>
+                    {rows.filter((c) => c.customer.followUp).length}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+          {me ? (
+            <Pressable
+              testID="customers-attendance-btn"
+              onPress={() => router.push("/attendance")}
+              style={({ pressed }) => [
+                styles.iconAction,
+                pressed && { opacity: 0.75 },
+              ]}
+              hitSlop={6}
+            >
+              <Ionicons
+                name="calendar-outline"
+                size={20}
+                color={colors.brandPrimary}
+              />
+            </Pressable>
+          ) : null}
+          {!isSupervisor ? (
+            <Pressable
+              testID="customers-add-btn"
+              onPress={() => router.push("/add-customer")}
+              style={styles.addBtn}
+            >
+              <Text style={styles.addBtnText}>+ Add</Text>
+            </Pressable>
+          ) : null}
           <Pressable
-            testID="customers-add-btn"
-            onPress={() => router.push("/add-customer")}
-            style={styles.addBtn}
+            testID="customers-logout-btn"
+            onPress={async () => {
+              await signOut();
+              await refreshAuth();
+              router.replace("/login");
+            }}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.iconAction,
+              pressed && { opacity: 0.75 },
+            ]}
           >
-            <Text style={styles.addBtnText}>+ Add</Text>
+            <Ionicons name="log-out-outline" size={20} color={colors.brand} />
           </Pressable>
-        ) : null}
+        </View>
       </View>
       <View style={styles.searchWrap}>
         <TextInput
@@ -214,14 +274,48 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
-  title: { fontSize: 22, fontWeight: "800", color: colors.onSurface },
+  title: { fontSize: 20, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.3 },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  iconAction: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+    position: "relative",
+  },
+  bellBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  bellBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "900",
+    lineHeight: 10,
+  },
   addBtn: {
     backgroundColor: colors.brand,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderRadius: radius.md,
   },
-  addBtnText: { color: "#fff", fontWeight: "700" },
+  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   search: {
     backgroundColor: colors.surface,
