@@ -17,6 +17,7 @@ const ICONS: Record<string, IconEntry> = {
   trips: { set: "mdi", active: "truck", inactive: "truck-outline" },
   customers: { set: "ion", active: "people", inactive: "people-outline" },
   pnl: { set: "ion", active: "cash", inactive: "cash-outline" },
+  drivers: { set: "mdi", active: "account-hard-hat", inactive: "account-hard-hat-outline" },
 };
 
 const LABELS: Record<string, string> = {
@@ -24,6 +25,7 @@ const LABELS: Record<string, string> = {
   trips: "Trips",
   customers: "Customers",
   pnl: "P&L",
+  drivers: "Drivers",
 };
 
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {

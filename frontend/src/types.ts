@@ -86,7 +86,7 @@ export type UserPermissions = {
 export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
   canAddCustomer: true,
   canAddVehicle: true,
-  canAddDriver: false,
+  canAddDriver: true,
   canAddExpense: true,
   canMarkAttendance: true,
 };

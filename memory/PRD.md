@@ -442,3 +442,18 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - The 3-dot menu **remains on the Customers tab** where users manage customers in detail.
 - Cleaned up unused `ActionSheet`, `updateCustomer` import, and `custSheet` state from `app/(tabs)/index.tsx`.
 - "Call" text label under the phone icon was also removed globally (previous change) — cards now show a naked green phone icon.
+
+
+## Update (Sep 2026) — Supervisor now manages drivers
+- Enabled a **Drivers tab in the bottom navigation** for supervisors (hidden for admins & super_admins, who continue using Manage).
+- Updated `DEFAULT_SUPERVISOR_PERMISSIONS.canAddDriver` → **true** so newly-created supervisor accounts can add drivers out of the box.
+- Widened `canAccessTab` to allow `supervisor` → `trips` and `drivers`.
+- Widened the root `AuthGate` supervisor allow-list to include `driver`, `driver-performance`, and the `drivers` sub-route inside `(tabs)`. Also permits attendance & add-driver top routes (permission-gated).
+- **New `/app/(tabs)/drivers.tsx` hub screen** (visible to any role that has drivers access — supervisor by default):
+  - Header with `+` icon (opens `/add-driver`).
+  - **Today's attendance stats grid** — Present / Absent / Leave counts calculated from `listAttendance()` for today.
+  - **Two quick action cards** — Mark Attendance (`/attendance`) · Performance (`/driver-performance`).
+  - **All Drivers list** — avatar (worker icon), name, phone + salary or `₹X/day`, an attendance chip showing today's status ("Not marked" / "Present" / "Absent" / "Leave"), and a `N trips · ₹revenue` count. Tap opens the existing `/driver/[id]` detail (which gives Advance / Pay Salary / Edit monthly salary / Share salary slip PDF).
+  - Empty state with a "+ Add Driver" CTA.
+- Updated `BottomTabBar.tsx` with a `drivers` icon (`account-hard-hat` / `account-hard-hat-outline`) and label.
+- Verified end-to-end: created `Supervisor One` (phone `9666888900`, PIN `3333`), logged in → Trips + Drivers tabs visible → tapped Drivers → hub loaded with 2 drivers → tapped Kittu → driver detail with Advance/Pay/Edit-salary buttons accessible.

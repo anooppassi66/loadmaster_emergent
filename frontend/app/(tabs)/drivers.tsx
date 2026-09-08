@@ -1,0 +1,431 @@
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
+import {
+  formatCurrency,
+  listAttendance,
+  listDrivers,
+  listPublishedTrips,
+} from "../../src/store";
+import type { Attendance, Driver, Trip } from "../../src/types";
+import { colors, monoFont, radius, spacing } from "../../src/theme";
+import { ScreenHeader } from "../../src/ScreenHeader";
+
+function todayKey(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export default function DriversScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [attendance, setAttendance] = useState<Attendance[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    const [d, t, a] = await Promise.all([
+      listDrivers(),
+      listPublishedTrips(),
+      listAttendance(),
+    ]);
+    setDrivers(d);
+    setTrips(t);
+    setAttendance(a);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const today = todayKey();
+  const todayAttendance = useMemo(
+    () => attendance.filter((a) => a.date === today),
+    [attendance, today],
+  );
+
+  const present = todayAttendance.filter((a) => a.status === "present").length;
+  const absent = todayAttendance.filter((a) => a.status === "absent").length;
+  const leave = todayAttendance.filter((a) => a.status === "leave").length;
+
+  const driverStats = useMemo(() => {
+    return drivers.map((d) => {
+      const drTrips = trips.filter((t) => t.driverId === d.id);
+      const dcCount = drTrips.length;
+      const revenue = drTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const todayStatus = todayAttendance.find((a) => a.driverId === d.id)?.status;
+      return { driver: d, dcCount, revenue, todayStatus };
+    });
+  }, [drivers, trips, todayAttendance]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="Drivers"
+        subtitle={`${drivers.length} on your team`}
+        right={
+          <Pressable
+            testID="drivers-add-btn"
+            onPress={() => router.push("/add-driver")}
+            style={styles.addBtn}
+            hitSlop={8}
+          >
+            <Ionicons name="add" size={22} color="#FFFFFF" />
+          </Pressable>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* Today attendance summary */}
+        <View style={styles.statsRow}>
+          <View style={[styles.statCard, { backgroundColor: "#DCFCE7" }]}>
+            <Text style={[styles.statValue, { color: "#166534" }]}>{present}</Text>
+            <Text style={[styles.statLabel, { color: "#166534" }]}>Present</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: "#FEE2E2" }]}>
+            <Text style={[styles.statValue, { color: "#991B1B" }]}>{absent}</Text>
+            <Text style={[styles.statLabel, { color: "#991B1B" }]}>Absent</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: "#FEF3C7" }]}>
+            <Text style={[styles.statValue, { color: "#92400E" }]}>{leave}</Text>
+            <Text style={[styles.statLabel, { color: "#92400E" }]}>Leave</Text>
+          </View>
+        </View>
+
+        {/* Quick actions */}
+        <View style={styles.actionsRow}>
+          <ActionCard
+            testID="drivers-mark-attendance"
+            icon="calendar"
+            label="Mark Attendance"
+            hint="Today's status"
+            color={colors.brand}
+            onPress={() => router.push("/attendance")}
+          />
+          <ActionCard
+            testID="drivers-performance"
+            icon="trending-up"
+            label="Performance"
+            hint="Trips & revenue"
+            color={colors.info}
+            onPress={() => router.push("/driver-performance")}
+          />
+        </View>
+
+        {/* Driver list */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>All Drivers</Text>
+        </View>
+
+        {drivers.length === 0 ? (
+          <View style={styles.empty}>
+            <MaterialCommunityIcons
+              name="account-hard-hat-outline"
+              size={44}
+              color={colors.muted}
+            />
+            <Text style={styles.emptyTitle}>No drivers added yet</Text>
+            <Text style={styles.emptyText}>
+              Add your first driver to start tracking attendance and trips.
+            </Text>
+            <Pressable
+              testID="drivers-empty-add"
+              onPress={() => router.push("/add-driver")}
+              style={styles.emptyCta}
+            >
+              <Text style={styles.emptyCtaText}>+ Add Driver</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.listWrap}>
+            {driverStats.map(({ driver, dcCount, revenue, todayStatus }) => {
+              const chipBg =
+                todayStatus === "present"
+                  ? "#DCFCE7"
+                  : todayStatus === "absent"
+                    ? "#FEE2E2"
+                    : todayStatus === "leave"
+                      ? "#FEF3C7"
+                      : colors.surfaceSecondary;
+              const chipFg =
+                todayStatus === "present"
+                  ? "#166534"
+                  : todayStatus === "absent"
+                    ? "#991B1B"
+                    : todayStatus === "leave"
+                      ? "#92400E"
+                      : colors.muted;
+              return (
+                <Pressable
+                  key={driver.id}
+                  testID={`drivers-row-${driver.id}`}
+                  onPress={() => router.push(`/driver/${driver.id}`)}
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <View style={styles.avatar}>
+                    <MaterialCommunityIcons
+                      name="account-tie"
+                      size={20}
+                      color={colors.brandPrimary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {driver.name}
+                    </Text>
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {driver.phone || "No phone"}
+                      {driver.driverType === "rent"
+                        ? ` · ₹${driver.dailyRent || 0}/day`
+                        : driver.monthlySalary
+                          ? ` · ${formatCurrency(driver.monthlySalary)}/mo`
+                          : ""}
+                    </Text>
+                    <View style={styles.pillsRow}>
+                      <View
+                        style={[styles.attChip, { backgroundColor: chipBg }]}
+                      >
+                        <Text style={[styles.attChipText, { color: chipFg }]}>
+                          {todayStatus
+                            ? todayStatus.charAt(0).toUpperCase() +
+                              todayStatus.slice(1)
+                            : "Not marked"}
+                        </Text>
+                      </View>
+                      <Text style={styles.tripCount}>
+                        {dcCount} trip{dcCount === 1 ? "" : "s"} ·{" "}
+                        {formatCurrency(revenue)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.muted}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function ActionCard({
+  icon,
+  label,
+  hint,
+  color,
+  onPress,
+  testID,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  label: string;
+  hint: string;
+  color: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.actionCard,
+        pressed && { opacity: 0.9 },
+      ]}
+    >
+      <View style={[styles.actionIcon, { backgroundColor: color }]}>
+        <Ionicons name={icon} size={20} color="#FFFFFF" />
+      </View>
+      <Text style={styles.actionLabel}>{label}</Text>
+      <Text style={styles.actionHint}>{hint}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  addBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  statsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  statCard: {
+    flex: 1,
+    alignItems: "center",
+    padding: spacing.md,
+    borderRadius: radius.md,
+  },
+  statValue: {
+    fontFamily: monoFont,
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  statLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  actionCard: {
+    flex: 1,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  actionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.sm,
+  },
+  actionLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  actionHint: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+    fontWeight: "600",
+  },
+  sectionHeader: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  listWrap: { paddingHorizontal: spacing.lg },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  name: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  meta: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: "600" },
+  pillsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 6,
+  },
+  attChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  attChipText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  tripCount: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+    flex: 1,
+  },
+  empty: {
+    padding: spacing.xl,
+    alignItems: "center",
+    marginTop: spacing.md,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginTop: spacing.md,
+  },
+  emptyText: {
+    color: colors.muted,
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: spacing.lg,
+    lineHeight: 20,
+  },
+  emptyCta: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  emptyCtaText: { color: "#fff", fontWeight: "800" },
+});
