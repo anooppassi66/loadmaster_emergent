@@ -204,11 +204,29 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.heroRow}>
-            <MetricCell label="Total Debit" value={formatCurrency(totals.totalDebit)} tone="danger" testID="home-total-debit" />
-            <View style={styles.vDivider} />
-            <MetricCell label="Total Credit" value={formatCurrency(totals.totalCredit)} tone="success" testID="home-total-credit" />
-            <View style={styles.vDivider} />
-            <MetricCell label="No. of Trips" value={String(totals.tripCount)} tone="light" testID="home-trip-count" />
+            <MetricCell
+              icon="arrow-down-circle"
+              label="Total Debit"
+              suffix="(-)"
+              value={formatCurrency(totals.totalDebit)}
+              tone="danger"
+              testID="home-total-debit"
+            />
+            <MetricCell
+              icon="arrow-up-circle"
+              label="Total Credit"
+              suffix="(+)"
+              value={formatCurrency(totals.totalCredit)}
+              tone="success"
+              testID="home-total-credit"
+            />
+            <MetricCell
+              icon="cube"
+              label="Total Trips"
+              value={String(totals.tripCount)}
+              tone="light"
+              testID="home-trip-count"
+            />
           </View>
         </LinearGradient>
 
@@ -591,22 +609,49 @@ function ManageRow({
 void ManageRow;
 
 function MetricCell({
+  icon,
   label,
+  suffix,
   value,
   tone,
   testID,
 }: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
+  suffix?: string;
   value: string;
   tone: "danger" | "success" | "light";
   testID?: string;
 }) {
-  const color =
+  const valueColor =
+    tone === "danger" ? "#FCA5A5" : tone === "success" ? "#86EFAC" : "#FFFFFF";
+  const iconBg =
+    tone === "danger"
+      ? "rgba(252,165,165,0.18)"
+      : tone === "success"
+        ? "rgba(134,239,172,0.18)"
+        : "rgba(255,255,255,0.18)";
+  const iconColor =
     tone === "danger" ? "#FCA5A5" : tone === "success" ? "#86EFAC" : "#FFFFFF";
   return (
-    <View style={{ flex: 1, alignItems: "center" }}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text testID={testID} style={[styles.metricValue, { color }]} numberOfLines={1}>
+    <View style={styles.metricCard}>
+      <View style={[styles.metricIconWrap, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={16} color={iconColor} />
+      </View>
+      <Text style={styles.metricLabel} numberOfLines={2}>
+        {label}
+        {suffix ? (
+          <Text style={[styles.metricLabel, { color: valueColor }]}>
+            {" "}{suffix}
+          </Text>
+        ) : null}
+      </Text>
+      <Text
+        testID={testID}
+        style={[styles.metricValue, { color: valueColor }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
     </View>
@@ -728,27 +773,41 @@ const styles = StyleSheet.create({
   },
   heroRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "stretch",
     marginTop: spacing.lg,
+    gap: 8,
   },
-  vDivider: {
-    width: 1,
-    height: 34,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    marginHorizontal: spacing.sm,
+  metricCard: {
+    flex: 1,
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 10,
+    minHeight: 84,
+  },
+  metricIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
   },
   metricLabel: {
     color: "#CBD5E1",
-    fontSize: 10.5,
-    letterSpacing: 0.5,
+    fontSize: 9.5,
+    letterSpacing: 0.4,
     textTransform: "uppercase",
-    fontWeight: "700",
-    marginBottom: 4,
+    fontWeight: "800",
+    marginBottom: 6,
+    lineHeight: 12,
   },
   metricValue: {
     fontFamily: monoFont,
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: -0.2,
   },
   section: {
     paddingHorizontal: spacing.lg,

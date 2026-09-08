@@ -464,3 +464,13 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - Removed the **trip count · revenue** meta line from the driver rows in the hub when viewed by a supervisor — only attendance chip shows.
 - Removed **`driver-performance`** from the supervisor allow-list in the root `AuthGate` (kept `/driver/[id]` since supervisors need it for salary/advance).
 - On `/driver/[id]`, when the viewer is a supervisor the **Trips / Revenue / Expenses stats grid + Profit pill** are hidden. Monthly Salary card (with Edit, Pay Salary, Give Advance, Share Slip, Salary PDF) remains fully accessible.
+
+
+## Update (Sep 2026) — Home totals redesigned as icon cards
+- Renamed **"No. of Trips" → "Total Trips"** across Home.
+- Replaced the flat "TOTAL DEBIT | TOTAL CREDIT | NO. OF TRIPS" row (with thin dividers) with **three card-style tiles** on the blue hero:
+  - Glass-morphism translucent background (`rgba(255,255,255,0.08)`) + subtle border.
+  - Each tile has a **coloured icon chip** on top (Ionicons `arrow-down-circle` for debit red, `arrow-up-circle` for credit green, `cube` for trips white).
+  - Tinted **(-)** / **(+)** suffixes right after the label in the matching red/green colour.
+  - Value below in bold monospace, auto-shrinks to fit long amounts (`adjustsFontSizeToFit`).
+- `MetricCell` component signature updated with `icon` and `suffix` props; `heroRow` uses `gap: 8` + `alignItems: stretch` for evenly-spaced tiles.
