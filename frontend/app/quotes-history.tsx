@@ -155,6 +155,17 @@ export default function QuotesHistoryScreen() {
       <ScreenHeader
         title="Quotes & Invoices"
         subtitle={`${items.length} saved records`}
+        right={
+          <Pressable
+            testID="qh-new-quote"
+            onPress={() => router.push("/quote")}
+            hitSlop={8}
+            style={styles.headerNewBtn}
+          >
+            <Ionicons name="add" size={16} color="#fff" />
+            <Text style={styles.headerNewBtnText}>Get Quote</Text>
+          </Pressable>
+        }
       />
       <View style={styles.filters}>
         <View style={styles.searchRow}>
@@ -204,7 +215,7 @@ export default function QuotesHistoryScreen() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
-          paddingBottom: insets.bottom + spacing.xl,
+          paddingBottom: insets.bottom + 100,
         }}
       >
         {filtered.length === 0 ? (
@@ -334,6 +345,20 @@ export default function QuotesHistoryScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Floating "Get Quote" button (visible always, easy thumb reach) */}
+      <Pressable
+        testID="qh-fab-new"
+        onPress={() => router.push("/quote")}
+        style={({ pressed }) => [
+          styles.fab,
+          { bottom: insets.bottom + spacing.md },
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Ionicons name="add" size={20} color="#fff" />
+        <Text style={styles.fabText}>Get Quote</Text>
+      </Pressable>
     </View>
   );
 }
@@ -541,5 +566,44 @@ const styles = StyleSheet.create({
     color: colors.onBrand,
     fontWeight: "900",
     fontSize: 13,
+  },
+  headerNewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+  },
+  headerNewBtnText: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 12,
+    letterSpacing: 0.3,
+  },
+  fab: {
+    position: "absolute",
+    right: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 999,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+  fabText: {
+    color: colors.onBrand,
+    fontWeight: "900",
+    fontSize: 14,
+    letterSpacing: 0.3,
   },
 });

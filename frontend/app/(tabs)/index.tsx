@@ -343,13 +343,6 @@ export default function HomeScreen() {
               onPress={() => router.push("/add-material")}
               tone={colors.info}
             />
-            <ActionTile
-              testID="home-action-get-quote"
-              icon="📄"
-              label="Get Quote"
-              onPress={() => router.push("/quote")}
-              tone="#B45309"
-            />
           </View>
         </View>
 

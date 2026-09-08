@@ -298,3 +298,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Delete confirmation on web**: `Alert.alert` doesn't fire in web browsers. History screen now falls back to `window.confirm()` on web so the Delete action reliably prompts and removes the record.
 - **Removed per-row CGST/SGST columns** from the item table (only the totals block shows the CGST + SGST breakdown now). Table shrinks from 8 → 6 columns → much cleaner on mobile PDFs.
 - Verified live: PDF preview fits a 390-px screen without truncation; delete button removed QT-000006 successfully (4 → 3 records).
+
+
+## Update (Sep 2026) — Get Quote moved from Home → Quotes & Invoices
+- Removed the "Get Quote" tile from Home → Quick Actions (that grid now has 4 tiles: Add Trip · Add Payment · New Customer · New Material).
+- Added two entry points on the Quotes & Invoices screen:
+  - A small **"+ Get Quote" pill** in the header (top-right).
+  - A prominent floating **"+ Get Quote" FAB** anchored bottom-right (always in reach while scrolling the list).
+- Both open `/quote` for a fresh new quote (auto-increments QT number on save).
+- ScrollView bottom padding lifted so the FAB never covers the last row.
