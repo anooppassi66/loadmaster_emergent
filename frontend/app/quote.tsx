@@ -316,6 +316,22 @@ export default function QuoteScreen() {
     }
   };
 
+  const onSaveOnly = async () => {
+    setBusy(true);
+    try {
+      // Save updates against whichever doc type this record already is
+      // (defaults to quote for brand-new drafts, but existing invoices stay as invoices).
+      const p = await buildPayload(existingDocType || "quote");
+      if (!p) return;
+      toast.show("Saved", "success");
+      router.back();
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to save", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onShareWa = async () => {
     setBusy(true);
     try {
@@ -562,40 +578,52 @@ export default function QuoteScreen() {
             { paddingBottom: insets.bottom + spacing.sm },
           ]}
         >
-          <View style={styles.footerRow}>
+          {editingId ? (
+            // Editing an existing quote/invoice — offer a single Save & Update button.
             <Button
-              testID="quote-share-wa"
-              label={busy ? "…" : "Share on WhatsApp"}
-              onPress={onShareWa}
-              variant="secondary"
+              testID="quote-save-update"
+              label={busy ? "Saving…" : "Save & Update"}
+              onPress={onSaveOnly}
               fullWidth
             />
-          </View>
-          <View style={{ height: spacing.sm }} />
-          <View style={styles.twoBtnRow}>
-            <View style={{ flex: 1 }}>
-              <Button
-                testID="quote-share-pdf"
-                label={busy ? "…" : "Save Quote PDF"}
-                onPress={onSharePdf}
-                fullWidth
-              />
-            </View>
-            <View style={{ width: spacing.sm }} />
-            <Pressable
-              testID="quote-convert-invoice"
-              onPress={onConvertToInvoice}
-              disabled={busy}
-              style={({ pressed }) => [
-                styles.invoiceBtn,
-                pressed && { opacity: 0.85 },
-                busy && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="receipt-outline" size={16} color="#fff" />
-              <Text style={styles.invoiceBtnText}>Convert to Invoice</Text>
-            </Pressable>
-          </View>
+          ) : (
+            <>
+              <View style={styles.footerRow}>
+                <Button
+                  testID="quote-share-wa"
+                  label={busy ? "…" : "Share on WhatsApp"}
+                  onPress={onShareWa}
+                  variant="secondary"
+                  fullWidth
+                />
+              </View>
+              <View style={{ height: spacing.sm }} />
+              <View style={styles.twoBtnRow}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    testID="quote-share-pdf"
+                    label={busy ? "…" : "Save Quote PDF"}
+                    onPress={onSharePdf}
+                    fullWidth
+                  />
+                </View>
+                <View style={{ width: spacing.sm }} />
+                <Pressable
+                  testID="quote-convert-invoice"
+                  onPress={onConvertToInvoice}
+                  disabled={busy}
+                  style={({ pressed }) => [
+                    styles.invoiceBtn,
+                    pressed && { opacity: 0.85 },
+                    busy && { opacity: 0.6 },
+                  ]}
+                >
+                  <Ionicons name="receipt-outline" size={16} color="#fff" />
+                  <Text style={styles.invoiceBtnText}>Convert to Invoice</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
 
