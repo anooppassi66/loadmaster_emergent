@@ -26,6 +26,7 @@ import {
 async function pickAndCompress(
   fromCamera = false,
 ): Promise<string | undefined> {
+  const WEB_MAX_KB = 400;
   if (Platform.OS === "web") {
     return await new Promise((resolve) => {
       const input = document.createElement("input");
@@ -34,10 +35,40 @@ async function pickAndCompress(
       input.onchange = async (e: any) => {
         const file: File | undefined = e.target.files?.[0];
         if (!file) return resolve(undefined);
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => resolve(undefined);
-        reader.readAsDataURL(file);
+        // Compress on the web too via a canvas
+        const url = URL.createObjectURL(file);
+        const img = new (window as any).Image();
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d")!;
+          // Fit-contain, letterbox on white
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+          const ratio = Math.min(size / img.width, size / img.height);
+          const w = img.width * ratio;
+          const h = img.height * ratio;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          let quality = 0.7;
+          let dataUri = canvas.toDataURL("image/jpeg", quality);
+          // Progressively lower quality until under threshold
+          while (
+            dataUri.length / 1024 > WEB_MAX_KB &&
+            quality > 0.35
+          ) {
+            quality -= 0.1;
+            dataUri = canvas.toDataURL("image/jpeg", quality);
+          }
+          URL.revokeObjectURL(url);
+          resolve(dataUri);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(undefined);
+        };
+        img.src = url;
       };
       input.click();
     });
@@ -55,16 +86,17 @@ async function pickAndCompress(
   if (res.canceled) return undefined;
   const asset = res.assets?.[0];
   if (!asset?.uri) return undefined;
+  // Resize to 256×256 and compress as JPEG (much smaller than PNG for photos)
   const out = await ImageManipulator.manipulateAsync(
     asset.uri,
-    [{ resize: { width: 512 } }],
+    [{ resize: { width: 256, height: 256 } }],
     {
       compress: 0.6,
-      format: ImageManipulator.SaveFormat.PNG,
+      format: ImageManipulator.SaveFormat.JPEG,
       base64: true,
     },
   );
-  return out.base64 ? `data:image/png;base64,${out.base64}` : undefined;
+  return out.base64 ? `data:image/jpeg;base64,${out.base64}` : undefined;
 }
 
 export default function BusinessSettingsScreen() {
@@ -125,7 +157,22 @@ export default function BusinessSettingsScreen() {
     setBusy(true);
     try {
       const b64 = await pickAndCompress(fromCamera);
-      if (b64) setLogo(b64);
+      if (!b64) {
+        // user cancelled or permission denied — stay silent
+        return;
+      }
+      // Guard against extremely large images that would break the save
+      const kb = Math.round(b64.length / 1024);
+      if (kb > 800) {
+        toast.show(
+          `Logo too large (${kb} KB). Please pick a smaller image.`,
+          "error",
+        );
+        return;
+      }
+      setLogo(b64);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to pick logo", "error");
     } finally {
       setBusy(false);
     }

@@ -282,3 +282,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
   - Empty state guides you to **Home → Get Quote** for the first record.
 - Home Manage section adds **"📄 Quotes & Invoices"** row (`home-manage-quotes`) that opens the history screen.
 - Verified live: QT-000006 + INV-000003 generated → both appear in history · Edit prefills all fields · Copy opens as new quote · Delete removes with confirm.
+
+
+## Update (Sep 2026) — Logo picker crash / bloat fix
+- Root cause of the "logo change error": the previous compressor kept 512-px PNGs (~200-500 KB base64) which sometimes exceeded ingress body limits and lacked user-facing error toasts.
+- Business Settings' `pickAndCompress` rewritten:
+  - **Web**: Uses an HTML canvas letterbox to force 256×256 output, encodes as JPEG at 70% quality with progressive quality reduction until under 400 KB.
+  - **Native**: `manipulateAsync` now forces `{ width: 256, height: 256 }` with JPEG @ 60% compression (was 512-px PNG).
+- `pickLogo` now shows an explicit "Logo too large" toast if the compressed image is still >800 KB, and catches/toasts any thrown error instead of failing silently.
+- Verified live: 600×400 rectangle logo → letterboxed square preview + saved logo shrunk from 209 KB → **2 KB** with no error.
