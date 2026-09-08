@@ -499,6 +499,13 @@ export default function HomeScreen() {
             testID="home-manage-quotes"
             onPress={() => router.push("/quotes-history")}
           />
+          <ManageRow
+            icon="☁︎"
+            label="Data Backup"
+            hint="Export all data to a JSON file"
+            testID="home-manage-backup"
+            onPress={() => router.push("/backup")}
+          />
           {me?.role === "super_admin" ? (
             <ManageRow
               icon="👥"

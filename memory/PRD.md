@@ -332,3 +332,12 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **Payment auto-match**: `addPayment` in `store.ts` now runs a best-effort `autoMatchInvoice` after saving. If the payment amount **exactly matches** an unpaid **Invoice** (not quote) for the **same customer**, the invoice's status is flipped from Draft/Sent → **Paid** and the change is pushed via the sync layer (`pushUpdate("quotes", ...)`). All comparisons use `Math.round(amount * 100)` to avoid floating-point drift.
 - **Slimmer history row actions**: removed the **PDF** and **Copy** buttons; each row now shows only **WhatsApp · Edit · Delete** for a much cleaner mobile UX.
 - Verified live: Created customer "AutoMatch Test" + INV-TEST ₹5,250 (Sent) → recorded a ₹5,250 payment for that customer → invoice **automatically became Paid** with green pill on the row (no manual tap).
+
+
+## Update (Sep 2026) — Data Backup (JSON export)
+- Added new **Data Backup** screen (`/backup`) accessible via Home → Manage → "☁︎ Data Backup".
+- `exportAllData()` helper in `store.ts` reads AsyncStorage collections and returns a versioned JSON envelope containing `customers, materials, vehicles, drivers, trips, payments, expenses, attendances, quotes` + meta (`version`, `exportedAt`, `app`).
+- **Web**: uses a Blob + `<a download>` trick → browser downloads `GSM-Backup-YYYYMMDD-HHMM.json` immediately.
+- **Native (iOS/Android)**: writes the JSON to `FileSystem.cacheDirectory` (via `expo-file-system/legacy` — SDK 57 kept the classic API here) and opens the OS share sheet through `expo-sharing`, so users can send to Google Drive / WhatsApp Yourself / Files.
+- UI includes a **records-ready summary grid** (per collection counts), export button, last-file confirmation row, and a "Best Practices" tips card (weekly cadence, Drive sync, privacy).
+- Verified live: 87 records exported → 1.3 MB JSON with valid structure (meta + customers + trips + …).

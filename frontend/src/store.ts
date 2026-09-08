@@ -802,6 +802,59 @@ export function formatDate(iso: string): string {
 }
 
 export const _uid = uid;
+// ------------------ Data Backup (JSON export) ------------------
+export async function exportAllData(): Promise<{
+  meta: { version: number; exportedAt: string; app: string };
+  customers: Customer[];
+  materials: Material[];
+  vehicles: Vehicle[];
+  drivers: Driver[];
+  trips: Trip[];
+  payments: Payment[];
+  expenses: Expense[];
+  attendances: Attendance[];
+  quotes: QuoteRecord[];
+}> {
+  const [
+    customers,
+    materials,
+    vehicles,
+    drivers,
+    trips,
+    payments,
+    expenses,
+    attendances,
+    quotes,
+  ] = await Promise.all([
+    readList<Customer>(K.customers),
+    readList<Material>(K.materials),
+    readList<Vehicle>(K.vehicles),
+    readList<Driver>(K.drivers),
+    readList<Trip>(K.trips),
+    readList<Payment>(K.payments),
+    readList<Expense>(K.expenses),
+    readList<Attendance>(K.attendances),
+    readList<QuoteRecord>(K.quotes),
+  ]);
+  return {
+    meta: {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      app: "GSM Suppliers Ledger",
+    },
+    customers,
+    materials,
+    vehicles,
+    drivers,
+    trips,
+    payments,
+    expenses,
+    attendances,
+    quotes,
+  };
+}
+
+
 
 // ------------------ Users & Session ------------------
 function normalizePhone(p: string): string {
