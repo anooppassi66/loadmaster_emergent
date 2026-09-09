@@ -16,6 +16,7 @@ import {
   formatCurrency,
   formatDate,
   getAllCustomerBalances,
+  getMyAdminScope,
   updateCustomer,
 } from "../src/store";
 import type { CustomerBalance } from "../src/store";
@@ -23,6 +24,11 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { DateField } from "../src/DateField";
 import { useAuth } from "../src/auth";
 import { colors, monoFont, radius, spacing } from "../src/theme";
+import {
+  currentGstMonth,
+  dismissGstReminder,
+  shouldShowGstReminder,
+} from "../src/gstReminder";
 
 type SortKey = "date" | "amount";
 
@@ -51,6 +57,8 @@ export default function NotificationsScreen() {
   const isSupervisor = me?.role === "supervisor";
   const [all, setAll] = useState<CustomerBalance[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>("date");
+  const [gstDue, setGstDue] = useState(false);
+  const [gstScope, setGstScope] = useState<string | null>(null);
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -61,7 +69,15 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
     setAll(list);
-  }, []);
+    // Show GST reminder only to Admin / Super Admin (not supervisors)
+    if (!isSupervisor) {
+      const scope = await getMyAdminScope();
+      setGstScope(scope);
+      setGstDue(await shouldShowGstReminder(scope));
+    } else {
+      setGstDue(false);
+    }
+  }, [isSupervisor]);
 
   useFocusEffect(
     useCallback(() => {
@@ -148,6 +164,43 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {gstDue ? (
+          <Pressable
+            testID="gst-reminder-card"
+            onPress={() => router.push("/gst-pending")}
+            style={({ pressed }) => [
+              styles.gstCard,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <View style={styles.gstIcon}>
+              <Ionicons name="calendar" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.gstTitle}>GST Reminder</Text>
+              <Text style={styles.gstSub}>
+                Please check pending purchase invoices in GSTR-2B and verify
+                GST credit.
+              </Text>
+              <Text style={styles.gstMeta}>
+                For {currentGstMonth()} · Tap to open
+              </Text>
+            </View>
+            <Pressable
+              testID="gst-dismiss"
+              onPress={async (e) => {
+                e.stopPropagation?.();
+                await dismissGstReminder(gstScope);
+                setGstDue(false);
+              }}
+              hitSlop={12}
+              style={styles.gstClose}
+            >
+              <Ionicons name="close" size={16} color="#FFFFFF" />
+            </Pressable>
+          </Pressable>
+        ) : null}
+
         {/* Summary stats */}
         <View style={styles.statsGrid}>
           <View style={[styles.statCard, { backgroundColor: "#FEE2E2" }]}>
@@ -473,6 +526,55 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  gstCard: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    padding: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: "#0F172A",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  gstIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#0EA5E9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gstTitle: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 2,
+  },
+  gstSub: {
+    color: "rgba(255,255,255,0.86)",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  gstMeta: {
+    color: "rgba(255,255,255,0.65)",
+    fontSize: 11,
+    marginTop: 6,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  gstClose: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   statsGrid: {
     flexDirection: "row",
     gap: spacing.sm,

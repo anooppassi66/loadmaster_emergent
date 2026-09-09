@@ -680,3 +680,20 @@ Enforcement wired at:
 - Modal is a local-draft: cancel discards; save merges draft back into the parent's `permissions` state. The parent form's existing "Add User / Update" button still commits everything to the tenant's user record (adminId scoped).
 - Same 12 Admin-scope keys enforced across the app via `hasAccess()` (BottomTabBar, Home Quick Actions, Manage screen, branding edit affordance).
 - Verified: Super Admin → Users → tapping "Add Permission" opens the modal → Deselect All + Customers + Trips → Save → summary card updates to `2 / 12 on` with Customers & Trips chips.
+
+## Update (Jun 2026) — GST Monthly Reminder (14th of every month)
+
+- New helper module `/app/frontend/src/gstReminder.ts` with `currentGstMonth`, `isGstReminderDueToday`, `shouldShowGstReminder`, and `dismissGstReminder`. Trigger day is any date `>= 14` of the current month; dismissal is stored per-admin per-month in AsyncStorage (`gst:dismissed:<adminId>:YYYY-MM`).
+- New screen `/app/frontend/app/gst-pending.tsx` — "GST Pending Verification" page with:
+  - Hero: "Check GSTR-2B" summary
+  - 6-step checklist: Download GSTR-2B → Match invoices → Follow up vendors → Verify ITC → Reconcile credit notes → File GSTR-3B by 20th
+  - "Open the GST Portal" deep link (`https://www.gst.gov.in/`)
+  - "Mark as Done for this month" + "Back to Notifications" buttons
+  - Route registered in `_layout.tsx` and permitted for supervisors under the `allowedTop` gate.
+- Notifications page (`/notifications`) now renders a **dark GST Reminder card** at the top for Admin / Super Admin whenever `shouldShowGstReminder` is true, with:
+  - Message: "GST Reminder — Please check pending purchase invoices in GSTR-2B and verify GST credit."
+  - Small ✕ dismiss chip
+  - Tap anywhere else → routes to `/gst-pending`
+- Home bell badge count now includes the GST reminder (`followUpCount + gstReminderActive`), so Admins see a "1" nudge as soon as the 14th rolls around.
+- Supervisors do not receive this reminder (business owner's ITC task, not the delivery supervisor's).
+- Verified end-to-end via Playwright (with an artificially triggered day) — the badge, card, and destination page all render as intended.

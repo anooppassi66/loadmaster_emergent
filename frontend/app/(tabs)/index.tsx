@@ -35,6 +35,7 @@ import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
 import { useAuth, hasAccess } from "../../src/auth";
+import { shouldShowGstReminder } from "../../src/gstReminder";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -61,6 +62,7 @@ export default function HomeScreen() {
   const [admins, setAdmins] = useState<User[]>([]);
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
+  const [gstReminderActive, setGstReminderActive] = useState(false);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -81,6 +83,12 @@ export default function HomeScreen() {
     setVehicles(vehs);
     setAdmins(ads);
     setActiveTenantState(active);
+    // Admin / Super Admin see the GST monthly reminder from the 14th onward
+    if (me?.role !== "supervisor") {
+      setGstReminderActive(await shouldShowGstReminder(active));
+    } else {
+      setGstReminderActive(false);
+    }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -94,7 +102,7 @@ export default function HomeScreen() {
     } catch {
       // ignore — keep defaults
     }
-  }, []);
+  }, [me?.role]);
 
   useFocusEffect(
     useCallback(() => {
@@ -243,13 +251,17 @@ export default function HomeScreen() {
               style={styles.bellBtn}
             >
               <Ionicons name="notifications" size={20} color="#FFFFFF" />
-              {allCustomers.filter((cb) => cb.customer.followUp).length > 0 ? (
-                <View style={styles.bellBadge}>
-                  <Text style={styles.bellBadgeText}>
-                    {allCustomers.filter((cb) => cb.customer.followUp).length}
-                  </Text>
-                </View>
-              ) : null}
+              {(() => {
+                const followUps = allCustomers.filter(
+                  (cb) => cb.customer.followUp,
+                ).length;
+                const total = followUps + (gstReminderActive ? 1 : 0);
+                return total > 0 ? (
+                  <View style={styles.bellBadge}>
+                    <Text style={styles.bellBadgeText}>{total}</Text>
+                  </View>
+                ) : null;
+              })()}
             </Pressable>
           </View>
 
