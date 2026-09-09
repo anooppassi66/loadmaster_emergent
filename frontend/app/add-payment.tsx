@@ -16,6 +16,7 @@ import {
   listCustomers,
   updatePayment,
 } from "../src/store";
+import { consumeLastAdded } from "../src/pickerHints";
 import { PAYMENT_METHODS } from "../src/types";
 import type { Customer, PaymentMethod } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -56,7 +57,13 @@ export default function AddPaymentScreen() {
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setCustomers(await listCustomers());
+    const cs = await listCustomers();
+    setCustomers(cs);
+    const newCust = consumeLastAdded("customer");
+    if (newCust && cs.some((x) => x.id === newCust)) {
+      setCustomerId(newCust);
+      setErrors((e) => ({ ...e, customer: undefined }));
+    }
   }, []);
   useFocusEffect(
     useCallback(() => {
@@ -235,7 +242,12 @@ export default function AddPaymentScreen() {
           setErrors((e) => ({ ...e, customer: undefined }));
         }}
         emptyText="No customers yet"
-        onAddNew={() => router.push("/add-customer")}
+        onAddNew={() =>
+          router.push({
+            pathname: "/add-customer",
+            params: { pickerReturn: "1" },
+          })
+        }
       />
     </View>
   );

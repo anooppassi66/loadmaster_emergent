@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addCustomer, getCustomer, updateCustomer } from "../src/store";
+import { setLastAdded } from "../src/pickerHints";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
@@ -72,7 +73,8 @@ export default function AddCustomerScreen() {
         await updateCustomer(params.editId, payload);
         toast.success("Customer updated successfully");
       } else {
-        await addCustomer(payload);
+        const created = await addCustomer(payload);
+        setLastAdded("customer", created.id);
         toast.success("Customer added successfully");
       }
       router.back();

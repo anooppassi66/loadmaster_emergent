@@ -17,6 +17,7 @@ import {
   listDrivers,
   updateDriver,
 } from "../src/store";
+import { setLastAdded } from "../src/pickerHints";
 import type { Driver } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -29,8 +30,9 @@ export default function AddDriverScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; pickerReturn?: string }>();
   const editing = !!params.editId;
+  const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [driverType, setDriverType] = useState<DType>("salaried");
@@ -105,7 +107,7 @@ export default function AddDriverScreen() {
       router.back();
       return;
     }
-    await addDriver({
+    const created = await addDriver({
       name,
       phone,
       driverType,
@@ -113,6 +115,11 @@ export default function AddDriverScreen() {
       dailyRent: rentNum,
     });
     toast.success("Driver added successfully");
+    if (pickerReturn) {
+      setLastAdded("driver", created.id);
+      router.back();
+      return;
+    }
     setName("");
     setPhone("");
     setDriverType("salaried");

@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addMaterial, deleteMaterial, listMaterials } from "../src/store";
+import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
@@ -21,6 +22,8 @@ export default function AddMaterialScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const params = useLocalSearchParams<{ pickerReturn?: string }>();
+  const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -40,8 +43,15 @@ export default function AddMaterialScreen() {
       return;
     }
     setError(null);
-    await addMaterial(name);
+    const created = await addMaterial(name);
     toast.success("Material added successfully");
+    if (pickerReturn) {
+      // Called from a picker (e.g., Add Trip → "+ Add New"). Return the fresh
+      // material to the parent form so its SelectRow auto-selects it.
+      setLastAdded("material", created.id);
+      router.back();
+      return;
+    }
     setName("");
     load();
   };

@@ -28,6 +28,7 @@ import { DateField } from "../src/DateField";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
+import { consumeLastAdded } from "../src/pickerHints";
 
 type Errors = Partial<Record<
   | "customer"
@@ -101,6 +102,29 @@ export default function AddTripScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    // If we just returned from an inline "+ Add New" picker flow, auto-select
+    // the newly-created record so the user doesn't have to re-open the picker
+    // and hunt for it. Clears the hints so a subsequent visit is clean.
+    const newCust = consumeLastAdded("customer");
+    if (newCust && c.some((x) => x.id === newCust)) {
+      setCustomerId(newCust);
+      setErrors((e) => ({ ...e, customer: undefined }));
+    }
+    const newMat = consumeLastAdded("material");
+    if (newMat && m.some((x) => x.id === newMat)) {
+      setMaterialId(newMat);
+      setErrors((e) => ({ ...e, material: undefined }));
+    }
+    const newVeh = consumeLastAdded("vehicle");
+    if (newVeh && v.some((x) => x.id === newVeh)) {
+      setVehicleId(newVeh);
+      setErrors((e) => ({ ...e, vehicle: undefined }));
+    }
+    const newDrv = consumeLastAdded("driver");
+    if (newDrv && dr.some((x) => x.id === newDrv)) {
+      setDriverId(newDrv);
+      setErrors((e) => ({ ...e, driver: undefined }));
+    }
   }, []);
 
   useFocusEffect(
@@ -512,7 +536,11 @@ export default function AddTripScreen() {
         emptyText="No customers yet"
         onAddNew={
           !isSupervisor || me?.permissions?.canAddCustomer !== false
-            ? () => router.push("/add-customer")
+            ? () =>
+                router.push({
+                  pathname: "/add-customer",
+                  params: { pickerReturn: "1" },
+                })
             : undefined
         }
       />
@@ -526,7 +554,15 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, material: undefined }));
         }}
         emptyText="No materials yet"
-        onAddNew={!isSupervisor ? () => router.push("/add-material") : undefined}
+        onAddNew={
+          !isSupervisor
+            ? () =>
+                router.push({
+                  pathname: "/add-material",
+                  params: { pickerReturn: "1" },
+                })
+            : undefined
+        }
       />
       <PickerModal
         visible={showVeh}
@@ -540,7 +576,11 @@ export default function AddTripScreen() {
         emptyText="No vehicles yet"
         onAddNew={
           !isSupervisor || me?.permissions?.canAddVehicle !== false
-            ? () => router.push("/add-vehicle")
+            ? () =>
+                router.push({
+                  pathname: "/add-vehicle",
+                  params: { pickerReturn: "1" },
+                })
             : undefined
         }
       />
@@ -560,7 +600,11 @@ export default function AddTripScreen() {
         emptyText="No drivers yet"
         onAddNew={
           !isSupervisor || me?.permissions?.canAddDriver === true
-            ? () => router.push("/add-driver")
+            ? () =>
+                router.push({
+                  pathname: "/add-driver",
+                  params: { pickerReturn: "1" },
+                })
             : undefined
         }
       />

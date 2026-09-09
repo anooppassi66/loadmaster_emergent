@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addVehicle, deleteVehicle, listVehicles } from "../src/store";
+import { setLastAdded } from "../src/pickerHints";
 import type { Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -21,6 +22,8 @@ export default function AddVehicleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const params = useLocalSearchParams<{ pickerReturn?: string }>();
+  const pickerReturn = params.pickerReturn === "1";
   const [num, setNum] = useState("");
   const [items, setItems] = useState<Vehicle[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +44,13 @@ export default function AddVehicleScreen() {
       return;
     }
     setError(null);
-    await addVehicle(num);
+    const created = await addVehicle(num);
     toast.success("Vehicle added successfully");
+    if (pickerReturn) {
+      setLastAdded("vehicle", created.id);
+      router.back();
+      return;
+    }
     setNum("");
     load();
   };

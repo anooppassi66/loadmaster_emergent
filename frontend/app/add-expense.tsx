@@ -18,6 +18,7 @@ import {
   listExpenses,
   updateExpense,
 } from "../src/store";
+import { consumeLastAdded } from "../src/pickerHints";
 import type { Driver, Expense } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -92,6 +93,10 @@ export default function AddExpenseScreen() {
     const [list, dr] = await Promise.all([listExpenses(), listDrivers()]);
     setItems(list.sort((a, b) => (a.date < b.date ? 1 : -1)));
     setDrivers(dr);
+    const newDrv = consumeLastAdded("driver");
+    if (newDrv && dr.some((x) => x.id === newDrv)) {
+      setDriverId(newDrv);
+    }
   }, []);
 
   useFocusEffect(
@@ -340,7 +345,12 @@ export default function AddExpenseScreen() {
         options={drivers.map((d) => ({ id: d.id, label: d.name, hint: d.phone }))}
         onSelect={setDriverId}
         emptyText="No drivers yet"
-        onAddNew={() => router.push("/add-driver")}
+        onAddNew={() =>
+          router.push({
+            pathname: "/add-driver",
+            params: { pickerReturn: "1" },
+          })
+        }
       />
     </View>
   );
