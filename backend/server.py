@@ -67,6 +67,7 @@ class User(BaseModel):
     phone: str
     pin: str
     role: str  # "super_admin" | "admin" | "supervisor"
+    createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
     securityAnswerHash: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
@@ -80,6 +81,7 @@ class UserCreate(BaseModel):
     phone: str
     pin: str
     role: str
+    createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
     securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
@@ -90,6 +92,7 @@ class UserPatch(BaseModel):
     phone: Optional[str] = None
     pin: Optional[str] = None
     role: Optional[str] = None
+    createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
     securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
@@ -589,6 +592,14 @@ async def list_users():
 
 @api.post("/users")
 async def create_user(body: UserCreate):
+    # Enforce single Super Admin: only one super_admin can ever exist.
+    if body.role == "super_admin":
+        existing = await db.users.find_one({"role": "super_admin"})
+        if existing:
+            raise HTTPException(
+                400,
+                "A Super Admin already exists. Only one Super Admin is allowed.",
+            )
     # Prevent duplicate phone (data hygiene: one phone → one account)
     p = norm_phone(body.phone)
     dup_phone = await db.users.find_one({"phoneNorm": p})

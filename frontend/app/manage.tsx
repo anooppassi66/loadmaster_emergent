@@ -77,11 +77,15 @@ export default function ManageScreen() {
           testID="manage-backup"
           onPress={() => router.push("/backup")}
         />
-        {me?.role === "super_admin" ? (
+        {me?.role === "super_admin" || me?.role === "admin" ? (
           <Row
             icon="👥"
             label="Users"
-            hint="Add Admins & Supervisors"
+            hint={
+              me?.role === "super_admin"
+                ? "Add Admins & Supervisors"
+                : "Manage your Supervisors"
+            }
             testID="manage-users"
             onPress={() => router.push("/users")}
           />

@@ -38,6 +38,13 @@ async function writeList<T>(key: string, list: T[]): Promise<void> {
 
 // ------------------ Customers ------------------
 export async function listCustomers(): Promise<Customer[]> {
+  const list = await readList<Customer>(K.customers);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+
+/** Internal: returns ALL customers regardless of tenant (used for name lookups). */
+async function listAllCustomersRaw(): Promise<Customer[]> {
   return readList<Customer>(K.customers);
 }
 
@@ -48,9 +55,11 @@ export async function addCustomer(input: {
   openingBalance?: number;
   advancePayment?: number;
 }): Promise<Customer> {
-  const list = await listCustomers();
+  const list = await listAllCustomersRaw();
+  const scope = await getMyAdminScope();
   const c: Customer = {
     id: uid(),
+    adminId: scope,
     name: input.name.trim(),
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
@@ -65,14 +74,14 @@ export async function addCustomer(input: {
 }
 
 export async function getCustomer(id: string): Promise<Customer | undefined> {
-  const list = await listCustomers();
+  const list = await listAllCustomersRaw();
   return list.find((c) => c.id === id);
 }
 export async function updateCustomer(
   id: string,
   patch: Partial<Omit<Customer, "id" | "createdAt">>,
 ): Promise<void> {
-  const list = await listCustomers();
+  const list = await listAllCustomersRaw();
   const next = list.map((c) => (c.id === id ? { ...c, ...patch } : c));
   await writeList(K.customers, next);
   pushUpdate("customers", id, patch);
@@ -80,18 +89,24 @@ export async function updateCustomer(
 
 // ------------------ Materials ------------------
 export async function listMaterials(): Promise<Material[]> {
+  const list = await readList<Material>(K.materials);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllMaterialsRaw(): Promise<Material[]> {
   return readList<Material>(K.materials);
 }
 export async function addMaterial(name: string): Promise<Material> {
-  const list = await listMaterials();
-  const m: Material = { id: uid(), name: name.trim() };
+  const list = await listAllMaterialsRaw();
+  const scope = await getMyAdminScope();
+  const m: Material = { id: uid(), adminId: scope, name: name.trim() };
   list.push(m);
   await writeList(K.materials, list);
   pushEntity("materials", m);
   return m;
 }
 export async function deleteMaterial(id: string): Promise<void> {
-  const list = await listMaterials();
+  const list = await listAllMaterialsRaw();
   await writeList(
     K.materials,
     list.filter((m) => m.id !== id),
@@ -101,18 +116,28 @@ export async function deleteMaterial(id: string): Promise<void> {
 
 // ------------------ Vehicles ------------------
 export async function listVehicles(): Promise<Vehicle[]> {
+  const list = await readList<Vehicle>(K.vehicles);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllVehiclesRaw(): Promise<Vehicle[]> {
   return readList<Vehicle>(K.vehicles);
 }
 export async function addVehicle(number: string): Promise<Vehicle> {
-  const list = await listVehicles();
-  const v: Vehicle = { id: uid(), number: number.trim().toUpperCase() };
+  const list = await listAllVehiclesRaw();
+  const scope = await getMyAdminScope();
+  const v: Vehicle = {
+    id: uid(),
+    adminId: scope,
+    number: number.trim().toUpperCase(),
+  };
   list.push(v);
   await writeList(K.vehicles, list);
   pushEntity("vehicles", v);
   return v;
 }
 export async function deleteVehicle(id: string): Promise<void> {
-  const list = await listVehicles();
+  const list = await listAllVehiclesRaw();
   await writeList(
     K.vehicles,
     list.filter((v) => v.id !== id),
@@ -122,10 +147,15 @@ export async function deleteVehicle(id: string): Promise<void> {
 
 // ------------------ Drivers ------------------
 export async function listDrivers(): Promise<Driver[]> {
+  const list = await readList<Driver>(K.drivers);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllDriversRaw(): Promise<Driver[]> {
   return readList<Driver>(K.drivers);
 }
 export async function getDriver(id: string): Promise<Driver | null> {
-  const list = await listDrivers();
+  const list = await listAllDriversRaw();
   return list.find((d) => d.id === id) || null;
 }
 export async function addDriver(input: {
@@ -135,10 +165,12 @@ export async function addDriver(input: {
   monthlySalary?: number;
   dailyRent?: number;
 }): Promise<Driver> {
-  const list = await listDrivers();
+  const list = await listAllDriversRaw();
+  const scope = await getMyAdminScope();
   const type: "salaried" | "rent" = input.driverType || "salaried";
   const d: Driver = {
     id: uid(),
+    adminId: scope,
     name: input.name.trim(),
     phone: input.phone?.trim() || undefined,
     driverType: type,
@@ -218,6 +250,11 @@ export async function deleteDriver(id: string): Promise<void> {
 
 // ------------------ Attendance ------------------
 export async function listAttendance(): Promise<Attendance[]> {
+  const list = await readList<Attendance>(K.attendances);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllAttendanceRaw(): Promise<Attendance[]> {
   return readList<Attendance>(K.attendances);
 }
 
@@ -238,7 +275,8 @@ export async function setAttendance(
   status: AttendanceStatus | null,
   note?: string,
 ): Promise<Attendance | null> {
-  const list = await listAttendance();
+  const list = await listAllAttendanceRaw();
+  const scope = await getMyAdminScope();
   const idx = list.findIndex(
     (a) => a.driverId === driverId && a.date === date,
   );
@@ -268,6 +306,7 @@ export async function setAttendance(
   }
   const rec: Attendance = {
     id: uid(),
+    adminId: scope,
     driverId,
     date,
     status,
@@ -283,10 +322,13 @@ export async function setAttendance(
 // ------------------ Quotes / Invoices ------------------
 export async function listQuotes(): Promise<QuoteRecord[]> {
   const list = await readList<QuoteRecord>(K.quotes);
-  return list.sort((a, b) => (a.date < b.date ? 1 : -1));
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope).sort((a, b) =>
+    a.date < b.date ? 1 : -1,
+  );
 }
 export async function getQuote(id: string): Promise<QuoteRecord | null> {
-  const list = await listQuotes();
+  const list = await readList<QuoteRecord>(K.quotes);
   return list.find((q) => q.id === id) || null;
 }
 export async function saveQuote(
@@ -295,6 +337,7 @@ export async function saveQuote(
   },
 ): Promise<QuoteRecord> {
   const list = await readList<QuoteRecord>(K.quotes);
+  const scope = await getMyAdminScope();
   const nowIso = new Date().toISOString();
   if (input.id) {
     const idx = list.findIndex((q) => q.id === input.id);
@@ -314,6 +357,7 @@ export async function saveQuote(
   const rec: QuoteRecord = {
     ...input,
     id: input.id || uid(),
+    adminId: scope,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -332,6 +376,11 @@ export async function deleteQuote(id: string): Promise<void> {
 
 // ------------------ Trips ------------------
 export async function listTrips(): Promise<Trip[]> {
+  const list = await readList<Trip>(K.trips);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllTripsRaw(): Promise<Trip[]> {
   return readList<Trip>(K.trips);
 }
 export function isPublishedTrip(t: Trip): boolean {
@@ -348,7 +397,8 @@ export async function listTripsForCustomer(customerId: string): Promise<Trip[]> 
   return list.filter((t) => t.customerId === customerId && isPublishedTrip(t));
 }
 export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Trip> {
-  const list = await listTrips();
+  const list = await listAllTripsRaw();
+  const scope = await getMyAdminScope();
   // Denormalize display names so trips remain readable even if the
   // referenced material / vehicle / customer is later deleted or hasn't
   // synced from another device yet.
@@ -384,6 +434,7 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
     ...input,
     ...denorm,
     id: uid(),
+    adminId: scope,
     createdAt: new Date().toISOString(),
     status: input.status || "published",
   };
@@ -448,6 +499,11 @@ export async function deleteTrip(id: string): Promise<void> {
 
 // ------------------ Payments ------------------
 export async function listPayments(): Promise<Payment[]> {
+  const list = await readList<Payment>(K.payments);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllPaymentsRaw(): Promise<Payment[]> {
   return readList<Payment>(K.payments);
 }
 export async function listPaymentsForCustomer(
@@ -459,8 +515,14 @@ export async function listPaymentsForCustomer(
 export async function addPayment(
   input: Omit<Payment, "id" | "createdAt">,
 ): Promise<Payment> {
-  const list = await listPayments();
-  const p: Payment = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  const list = await listAllPaymentsRaw();
+  const scope = await getMyAdminScope();
+  const p: Payment = {
+    ...input,
+    id: uid(),
+    adminId: scope,
+    createdAt: new Date().toISOString(),
+  };
   list.push(p);
   await writeList(K.payments, list);
   pushEntity("payments", p);
@@ -521,33 +583,44 @@ export async function deletePayment(id: string): Promise<void> {
 
 // ------------------ Expenses ------------------
 export async function listExpenses(): Promise<Expense[]> {
+  const list = await readList<Expense>(K.expenses);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllExpensesRaw(): Promise<Expense[]> {
   return readList<Expense>(K.expenses);
 }
 export async function addExpense(
   input: Omit<Expense, "id" | "createdAt">,
 ): Promise<Expense> {
-  const list = await listExpenses();
-  const e: Expense = { ...input, id: uid(), createdAt: new Date().toISOString() };
+  const list = await listAllExpensesRaw();
+  const scope = await getMyAdminScope();
+  const e: Expense = {
+    ...input,
+    id: uid(),
+    adminId: scope,
+    createdAt: new Date().toISOString(),
+  };
   list.push(e);
   await writeList(K.expenses, list);
   pushEntity("expenses", e);
   return e;
 }
 export async function getExpense(id: string): Promise<Expense | undefined> {
-  const list = await listExpenses();
+  const list = await listAllExpensesRaw();
   return list.find((e) => e.id === id);
 }
 export async function updateExpense(
   id: string,
   patch: Partial<Omit<Expense, "id" | "createdAt">>,
 ): Promise<void> {
-  const list = await listExpenses();
+  const list = await listAllExpensesRaw();
   const next = list.map((e) => (e.id === id ? { ...e, ...patch } : e));
   await writeList(K.expenses, next);
   pushUpdate("expenses", id, patch);
 }
 export async function deleteExpense(id: string): Promise<void> {
-  const list = await listExpenses();
+  const list = await listAllExpensesRaw();
   await writeList(
     K.expenses,
     list.filter((e) => e.id !== id),
@@ -1007,6 +1080,31 @@ export async function getCurrentUser(): Promise<User | null> {
   const id = await getSessionUserId();
   if (!id) return null;
   return (await getUserById(id)) || null;
+}
+
+/**
+ * Returns the "admin scope" for the currently signed-in user. All business
+ * entities (customers, trips, payments, drivers, expenses, attendance,
+ * materials, vehicles, quotes) are namespaced by this value:
+ *   - super_admin → null (sees & writes without a namespace filter — sees everything)
+ *   - admin       → their own user id (owns their tenant)
+ *   - supervisor  → their creator's admin id (writes into that admin's tenant)
+ */
+export async function getMyAdminScope(): Promise<string | null> {
+  const u = await getCurrentUser();
+  if (!u) return null;
+  if (u.role === "super_admin") return null;
+  if (u.role === "admin") return u.id;
+  // supervisor
+  return u.createdBy || null;
+}
+
+function filterByAdminScope<T extends { adminId?: string | null }>(
+  list: T[],
+  scope: string | null,
+): T[] {
+  if (scope === null) return list; // super admin sees everything (incl. legacy)
+  return list.filter((row) => row.adminId === scope);
 }
 export async function signIn(
   phone: string,

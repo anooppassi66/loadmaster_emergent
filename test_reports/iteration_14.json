@@ -1,0 +1,42 @@
+{
+  "summary": "Verified multi-tenant scoping bug fix on frontend only. Admin can Add Customer and Add Material with NO error / no red screen — the previous 'select input error on admin users page' is resolved. Tenant isolation verified: Admin1 does NOT see Admin2's customer; Super Admin sees ALL customers (both tenants + legacy). Super Admin dashboard totals still render correctly (Total Debit / Total Credit / Total Trips). Supervisor 'Sup A1' logs in and lands on Trips tab as expected. IMPORTANT: The actual admin credentials in the DB do NOT match those documented in the review request (see 'test_credentials_mismatch' below).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Supervisor tenant scope (Sup A1)",
+        "issue": "Sup A1 (phone 9000000004) has createdBy = '7e40de62-2077-4321-8215-8e37bd834457' in Mongo, but no admin user with that id exists in the DB. Actual admins in DB are Admin1 id='e1424e9e-...' (9000000001) and Admin2 id='6327c4a6-...' (9000000002). Result: Sup A1's scope resolves to a non-existent admin id, so they will never see Admin One's customers/trips/notifications. Same for Sup A2 (createdBy = 'f967d877-...' — also non-existent).",
+        "affected_testIDs": ["login-submit"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "shadow* style props", "issue": "React Native Web console warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Appears repeatedly across screens (e.g., login card & buttons). Reference: /app/frontend/app/login.tsx:416-419, 475-478."},
+      {"component": "Animated / useNativeDriver", "issue": "Console warning: 'Animated: `useNativeDriver` is not supported because the native animated module is missing. Falling back to JS-based animation.' Not fatal on web but indicates code passes useNativeDriver:true on web preview."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix data seed: create the users described in review (Admin One 9000000002/PIN 2222, Admin Two 9000000003/PIN 2223) OR update /app/memory/test_credentials.md to match actual DB (Admin1 9000000001/0001, Admin2 9000000002/0002 — no admin 9000000003 exists).",
+    "Re-link supervisors: Sup A1 (9000000004) and Sup A2 (9000000005) have createdBy pointing to non-existent admin ids. Update createdBy so Sup A1 → Admin1.id ('e1424e9e-2fd9-4123-a3b0-9dc935c8a1fa') and Sup A2 → Admin2.id ('6327c4a6-f011-465e-b85c-ef2eda465f75'). Otherwise the supervisor scope test in the review cannot succeed.",
+    "Migrate shadow* → boxShadow in shared styles (login card, Manage rows, footer buttons) to remove RN-Web deprecation warnings.",
+    "Guard useNativeDriver on web (Platform.OS !== 'web') for Toast / gradient animations to remove noisy console warnings."
+  ],
+  "critical_code_review_comments": [
+    "getMyAdminScope() correctly handles super_admin (null → sees all incl. legacy adminId=undefined), admin (user.id), supervisor (user.createdBy). filterByAdminScope keeps legacy rows visible ONLY to super admin, which matches the spec.",
+    "add-material.tsx & add-customer.tsx no longer reference removed 'admin scope' select; both screens render and submit cleanly. Save path in add-customer swallows errors in try/finally without surfacing to user — consider a toast.error on catch."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not tested per request)", "frontend": "100% for the P0 flows (Admin Add Customer / Add Material / tenant isolation / super admin dashboard). Supervisor scope test blocked by dangling createdBy in DB."},
+  "seed_data_creation": "Created 1 test customer ('Cust Admin2 One' phone 9812345678, under Admin2) and 1 test material ('Test Material A1', under Admin2) via the app UI to verify persistence & isolation.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login is Phone+PIN (no role select). Login screen at /login. Actual admin creds in Mongo: 9000000001/0001 (Admin1) and 9000000002/0002 (Admin2). Super admin: 9666888937/1111. Frontend uses AsyncStorage; login runs pullFromServer() to sync users from Mongo. On first paint the root layout may redirect to /onboarding when the local store is empty — navigate directly to /login. Add Customer route: /add-customer. Materials route: /add-material. testIDs used: login-phone, login-pin, login-submit, add-customer-name, add-customer-phone, add-customer-save, add-material-name, add-material-save, manage-materials, manage-signout.",
+  "rca_of_issue": "Root cause was solved by main agent BEFORE this run: scope-aware helpers listCustomers/addCustomer/listMaterials/addMaterial now use getMyAdminScope() + filterByAdminScope() and tag every new row with adminId. UI screens (/add-customer, /add-material) render for admin users with no crash. Confirmed with live UI test that Admin2 saves a customer & material, sees only own data; Admin1 does not see Admin2's data; Super admin sees everything.",
+  "test_credentials_mismatch": {
+    "expected_in_review": ["Admin One 9000000002 PIN 2222", "Admin Two 9000000003 PIN 2223"],
+    "actual_in_mongo": ["Admin1 9000000001 PIN 0001", "Admin2 9000000002 PIN 0002 (no admin at 9000000003)"],
+    "impact": "Substituted with actual creds to validate the fix. Sup A1 & Sup A2 createdBy fields also point to non-existent admin ids, so supervisor→admin-tenant inheritance could not be end-to-end verified against real data."
+  }
+}

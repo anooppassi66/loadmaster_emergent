@@ -527,3 +527,23 @@ Frontend HTTP client: `/app/frontend/src/api.ts` (auth, users, generic CRUD, syn
 - **13/14 verified on iteration_11** — only deviation: supervisor's `/driver/[id]` was still showing the bottom "Trips (N)" and "Expenses (N)" sections.
 - Wrapped both blocks in `!isSupervisor ? (...) : null` so supervisor sees only the header + Monthly Salary card + Attendance card. Admin/Super Admin still see the full trip + expense lists.
 - **Iteration_12 re-verification passed** — supervisor view is clean, admin view unaffected. Reports at `/app/test_reports/iteration_11.json` and `iteration_12.json`.
+
+
+## Update (Sep 2026) — Multi-tenant data scoping + Role hierarchy dashboards
+- **Role hierarchy enforced**:
+  - Single **Super Admin** — backend returns 400 if a second super_admin creation is attempted.
+  - **Admins** can add / see only supervisors they created (`user.createdBy` tag).
+  - **Supervisors** cannot create anyone.
+- **New `adminId` field** on `Customer`, `Trip`, `Payment`, `Material`, `Vehicle`, `Driver`, `Expense`, `Attendance`, `QuoteRecord`. Mirrored on the backend `Customer` model (Pydantic ignores unknown fields for the other collections since they're dict-based CRUD).
+- **New `getMyAdminScope()` helper** in `store.ts`:
+  - super_admin → `null` (sees everything, no filter).
+  - admin → their own user id.
+  - supervisor → their creator admin id (`user.createdBy`).
+- All `add*` functions auto-tag `adminId = scope` on write; all `list*` functions filter by scope. Legacy rows (no `adminId`) remain visible only to super admin (safe default).
+- **Users page (`/users`)**:
+  - Now open to **Admin + Super Admin** roles (was super-admin only).
+  - Admins see a **"My Supers / Active / Disabled"** stat-card row and a filtered list of just their supervisors. Role picker is locked to "Supervisor" for admins.
+  - Super Admin sees a **"Admins / Supervisors / Total"** stat-card row and every user. Each supervisor row now shows the creator admin name.
+- `UserPatch` backend model now accepts `createdBy` so seed-repair PATCH calls work.
+- Manage page: "Users" tile now visible to both admin & super admin.
+- **Testing agent verified**: Admin add Customer + Add Material both succeed with no error; tenant isolation is enforced (Admin1 cannot see Admin2's data); Super Admin still sees everything; Home dashboard totals still render.

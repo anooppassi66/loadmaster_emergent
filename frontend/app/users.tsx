@@ -60,7 +60,10 @@ export default function UsersScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
-  const [role, setRole] = useState<UserRole>("admin");
+  const [role, setRole] = useState<UserRole>(
+    // Admins can only create supervisors; Super Admin defaults to admin.
+    "admin",
+  );
   const editingSuper = useMemo(
     () => (editId ? items.find((u) => u.id === editId)?.role === "super_admin" : false),
     [editId, items],
@@ -172,12 +175,18 @@ export default function UsersScreen() {
           name: name.trim(),
           phone: phone.trim(),
           pin: pin.trim(),
-          role,
-          permissions: role === "supervisor" ? permissions : undefined,
+          role: isAdmin ? "supervisor" : role,
+          permissions:
+            (isAdmin ? "supervisor" : role) === "supervisor"
+              ? permissions
+              : undefined,
+          createdBy: me?.id,
           securityQuestion: secQ,
           securityAnswer: secA.trim(),
-        });
-        toast.show(`${role === "admin" ? "Admin" : "Supervisor"} added`);
+        } as any);
+        toast.show(
+          `${(isAdmin ? "Supervisor" : role === "admin" ? "Admin" : "Supervisor")} added`,
+        );
       }
       reset();
       await refresh();
@@ -189,13 +198,36 @@ export default function UsersScreen() {
     }
   };
 
-  if (me?.role !== "super_admin") {
+  const isSuperAdmin = me?.role === "super_admin";
+  const isAdmin = me?.role === "admin";
+  const isAdminOrSuper = isSuperAdmin || isAdmin;
+
+  // Admins only see supervisors they created; Super Admin sees everyone.
+  const visibleItems = useMemo(() => {
+    if (isSuperAdmin) return items;
+    if (isAdmin) return items.filter((u) => u.createdBy === me?.id);
+    return [];
+  }, [items, isSuperAdmin, isAdmin, me?.id]);
+
+  // Dashboard stats
+  const adminCount = items.filter((u) => u.role === "admin").length;
+  const supervisorCount = items.filter((u) => u.role === "supervisor").length;
+  const totalUsers = items.length;
+
+  // For admin dashboard: only their supervisors
+  const mySupervisors = items.filter(
+    (u) => u.role === "supervisor" && u.createdBy === me?.id,
+  );
+  const activeSupers = mySupervisors.filter((u) => !u.disabled).length;
+  const disabledSupers = mySupervisors.filter((u) => u.disabled).length;
+
+  if (!isAdminOrSuper) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
         <ScreenHeader title="Users" subtitle="Access restricted" />
         <View style={styles.forbid}>
           <Ionicons name="lock-closed" size={40} color={colors.muted} />
-          <Text style={styles.forbidTitle}>Only the Super Admin can manage users.</Text>
+          <Text style={styles.forbidTitle}>Only Admins can manage users.</Text>
         </View>
       </View>
     );
@@ -220,6 +252,57 @@ export default function UsersScreen() {
           }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Dashboard stat cards */}
+          {isSuperAdmin ? (
+            <View style={styles.statsRow}>
+              <StatCard
+                label="Admins"
+                value={adminCount}
+                icon="shield-checkmark"
+                tint={colors.brand}
+                testID="stats-admins"
+              />
+              <StatCard
+                label="Supervisors"
+                value={supervisorCount}
+                icon="people"
+                tint={colors.success}
+                testID="stats-supervisors"
+              />
+              <StatCard
+                label="Total"
+                value={totalUsers}
+                icon="person"
+                tint={colors.info}
+                testID="stats-total"
+              />
+            </View>
+          ) : (
+            <View style={styles.statsRow}>
+              <StatCard
+                label="My Supers"
+                value={mySupervisors.length}
+                icon="people"
+                tint={colors.brand}
+                testID="stats-my-supers"
+              />
+              <StatCard
+                label="Active"
+                value={activeSupers}
+                icon="checkmark-circle"
+                tint={colors.success}
+                testID="stats-active"
+              />
+              <StatCard
+                label="Disabled"
+                value={disabledSupers}
+                icon="pause-circle"
+                tint={colors.error}
+                testID="stats-disabled"
+              />
+            </View>
+          )}
+
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
               {editId ? "Edit User" : "Add New User"}
@@ -265,14 +348,28 @@ export default function UsersScreen() {
             <SelectRow
               testID="user-role"
               label="Role"
-              value={editingSuper ? "Super Admin" : roleLabel}
+              value={
+                editingSuper
+                  ? "Super Admin"
+                  : isAdmin
+                    ? "Supervisor"
+                    : roleLabel
+              }
               onPress={() => {
                 if (editingSuper) return;
+                if (isAdmin) return; // Admins can only create supervisors
                 setRolePickerOpen(true);
               }}
             />
 
-            {editingSuper ? null : role === "supervisor" ? (
+            {isAdmin && !editingSuper && !editId ? (
+              <Text style={styles.roleLockHint}>
+                Admins can only add Supervisors. Contact the Super Admin to
+                create another Admin.
+              </Text>
+            ) : null}
+
+            {(editingSuper ? null : (isAdmin ? true : role === "supervisor")) ? (
               <View style={styles.permBox}>
                 <Text style={styles.permHeader}>Supervisor Permissions</Text>
                 <PermToggle
@@ -414,8 +511,12 @@ export default function UsersScreen() {
               <Text style={styles.refreshText}>Refresh</Text>
             </Pressable>
           </View>
-          {items.map((u) => {
+          {visibleItems.map((u) => {
             const av = pickAvatarColor(u.name);
+            const creator =
+              u.role === "supervisor" && u.createdBy
+                ? items.find((x) => x.id === u.createdBy)
+                : null;
             return (
               <Pressable
                 key={u.id}
@@ -437,7 +538,10 @@ export default function UsersScreen() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.rowPhone}>{u.phone}</Text>
+                  <Text style={styles.rowPhone}>
+                    {u.phone}
+                    {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
+                  </Text>
                 </View>
                 <View
                   style={[
@@ -625,7 +729,75 @@ function PermToggle({
   );
 }
 
+function StatCard({
+  label,
+  value,
+  icon,
+  tint,
+  testID,
+}: {
+  label: string;
+  value: number;
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  tint: string;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.statCard} testID={testID}>
+      <View style={[styles.statIcon, { backgroundColor: `${tint}22` }]}>
+        <Ionicons name={icon} size={16} color={tint} />
+      </View>
+      <Text style={[styles.statValue, { color: tint }]}>{value}</Text>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  statsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: spacing.md,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: 10,
+    minHeight: 78,
+  },
+  statIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  statValue: {
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  statLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    marginTop: 2,
+  },
+  roleLockHint: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 6,
+    marginBottom: 4,
+    fontStyle: "italic",
+  },
   forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },
   card: {

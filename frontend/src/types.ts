@@ -1,5 +1,7 @@
 export type Customer = {
   id: string;
+  /** Tenant scope — which Admin owns this customer (null = legacy / super-admin). */
+  adminId?: string | null;
   name: string;
   phone: string;
   address?: string;
@@ -16,11 +18,13 @@ export type Customer = {
 
 export type Material = {
   id: string;
+  adminId?: string | null;
   name: string;
 };
 
 export type Vehicle = {
   id: string;
+  adminId?: string | null;
   number: string;
 };
 
@@ -28,6 +32,7 @@ export type DriverType = "salaried" | "rent";
 
 export type Driver = {
   id: string;
+  adminId?: string | null;
   name: string;
   phone?: string;
   driverType?: DriverType; // defaults to "salaried"
@@ -37,6 +42,7 @@ export type Driver = {
 
 export type Trip = {
   id: string;
+  adminId?: string | null;
   customerId: string;
   date: string; // ISO string
   dcNo: string;
@@ -97,6 +103,8 @@ export type User = {
   phone: string;
   pin: string; // 4-digit
   role: UserRole;
+  /** ID of the user who created this user (usually an admin creating a supervisor). */
+  createdBy?: string | null;
   createdAt: string;
   disabled?: boolean;
   permissions?: UserPermissions;
@@ -125,6 +133,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type Payment = {
   id: string;
+  adminId?: string | null;
   customerId: string;
   date: string;
   amount: number;
@@ -135,6 +144,7 @@ export type Payment = {
 
 export type Expense = {
   id: string;
+  adminId?: string | null;
   date: string;
   category: string;
   amount: number;
@@ -160,6 +170,7 @@ export type QuoteStatus = "draft" | "sent" | "paid";
 
 export type QuoteRecord = {
   id: string;
+  adminId?: string | null;
   number: string; // QT-000001 or INV-000001
   documentType: QuoteDocType;
   status?: QuoteStatus;
@@ -181,6 +192,7 @@ export type QuoteRecord = {
 
 export type Attendance = {
   id: string;
+  adminId?: string | null;
   driverId: string;
   date: string; // YYYY-MM-DD
   status: AttendanceStatus;
