@@ -16,20 +16,25 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatCurrency,
   formatDate,
+  getActiveTenantId,
   getAllCustomerBalances,
   getDashboardTotals,
   getMyAdminScope,
+  listAdmins,
   listMaterials,
   listPayments,
   listPublishedTrips,
   listVehicles,
+  setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Material, Payment, Trip, Vehicle } from "../../src/types";
+import type { Material, Payment, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
+import { PickerModal } from "../../src/Picker";
+import { useAuth } from "../../src/auth";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -51,15 +56,22 @@ export default function HomeScreen() {
   const [businessName, setBusinessName] = useState("GSM Suppliers");
   const [logo, setLogo] = useState<string | undefined>();
   const [query, setQuery] = useState("");
+  const { user: me } = useAuth();
+  const isSuperAdmin = me?.role === "super_admin";
+  const [admins, setAdmins] = useState<User[]>([]);
+  const [activeTenant, setActiveTenantState] = useState<string | null>(null);
+  const [showTenantPicker, setShowTenantPicker] = useState(false);
 
   const load = useCallback(async () => {
-    const [t, c, trips, pays, mats, vehs] = await Promise.all([
+    const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
       getDashboardTotals(),
       getAllCustomerBalances(),
       listPublishedTrips(),
       listPayments(),
       listMaterials(),
       listVehicles(),
+      listAdmins(),
+      getActiveTenantId(),
     ]);
     setTotals(t);
     setAllCustomers(c);
@@ -67,6 +79,8 @@ export default function HomeScreen() {
     setAllPayments(pays);
     setMaterials(mats);
     setVehicles(vehs);
+    setAdmins(ads);
+    setActiveTenantState(active);
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -188,6 +202,24 @@ export default function HomeScreen() {
               ) : null}
             </Pressable>
           </View>
+
+          {isSuperAdmin ? (
+            <Pressable
+              testID="home-tenant-switcher"
+              onPress={() => setShowTenantPicker(true)}
+              style={styles.tenantPill}
+            >
+              <Ionicons name="swap-horizontal" size={14} color="#FFFFFF" />
+              <Text style={styles.tenantPillLabel}>Managing:</Text>
+              <Text style={styles.tenantPillValue} numberOfLines={1}>
+                {activeTenant
+                  ? admins.find((a) => a.id === activeTenant)?.name ||
+                    "Unknown admin"
+                  : "All Tenants"}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
 
           <View style={styles.netCard}>
             <Text style={styles.netLabel}>Net Balance</Text>
@@ -572,6 +604,24 @@ export default function HomeScreen() {
           </>
         )}
       </ScrollView>
+      {isSuperAdmin ? (
+        <PickerModal
+          visible={showTenantPicker}
+          onClose={() => setShowTenantPicker(false)}
+          title="Switch Tenant"
+          emptyText="No Admin users yet. Create one from Manage → Users."
+          options={[
+            { id: "__all__", label: "All Tenants (Super Admin view)" },
+            ...admins.map((a) => ({ id: a.id, label: a.name, hint: a.phone })),
+          ]}
+          onSelect={async (id) => {
+            const next = id === "__all__" ? null : id;
+            await setActiveTenantId(next);
+            setActiveTenantState(next);
+            await load();
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -726,6 +776,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.14)",
     position: "relative",
+  },
+  tenantPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    borderRadius: 999,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    maxWidth: "100%",
+  },
+  tenantPillLabel: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  tenantPillValue: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+    flexShrink: 1,
   },
   bellBadge: {
     position: "absolute",

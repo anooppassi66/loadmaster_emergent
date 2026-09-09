@@ -575,3 +575,25 @@ Previously, when a user tapped **"+ Add New"** inside a picker (e.g., Customer p
 - The "+ Add New" links in these pickers now push with `?pickerReturn=1`.
 
 Result: the user's data is preserved, the just-created customer/material/vehicle/driver auto-fills the SelectRow, and the "Card removed / error shown / data lost" behaviour is gone.
+
+## Update (Jun 2026) — Super-Admin Tenant Switcher + backend adminId persistence
+
+Root cause of "customer added by Super Admin doesn't show on Admin1's dashboard":
+1. The FastAPI Pydantic models (`Customer`, `Trip`, `Material`, `Vehicle`, `Driver`, `Payment`, `Expense`, `Attendance`, `Quote`) did **not** declare `adminId`. Since Pydantic v2 defaults to `extra="ignore"`, any `adminId` sent from the frontend was silently stripped before writing to Mongo.
+2. Even after fixing that, Super Admin's write path always set `adminId = null` (global scope), so records were invisible to any Admin.
+
+**Fixes:**
+- Added `adminId: Optional[str] = None` to every business model in `/app/backend/server.py`. Existing rows without `adminId` remain visible to Super Admin (null scope).
+- Added `K.activeTenant` key + `getActiveTenantId()` / `setActiveTenantId()` in `/app/frontend/src/store.ts`. `getMyAdminScope()` for super_admin now returns the active tenant id if set.
+- Added `listAdmins()` helper (Admin users only, non-disabled).
+- Added a "**Managing:**" pill in the Super Admin Home header (`/app/frontend/app/(tabs)/index.tsx`). Tapping it opens a `PickerModal` with `All Tenants (Super Admin view)` + every Admin. Selection persists to AsyncStorage and immediately reloads the dashboard.
+- Extended `addCustomer` in store.ts to accept `adminIdOverride` (super_admin only). `updateCustomer` gates any `adminId` change to super_admin only (defense in depth).
+- Add Customer form (`/app/frontend/app/add-customer.tsx`) now shows an "Owner Admin" SelectRow when the caller is super_admin, backed by a Picker of Admins. Pre-selects the existing owner when editing.
+
+**How it works end-to-end (verified via Playwright):**
+- Super Admin → tap "Managing: All Tenants" → switch to "Admin1"
+- Add customer "Ravi Traders" → saved with `adminId = Admin1.id`
+- Sign out → log in as Admin1 → **Ravi Traders appears** on Admin1's Customers tab
+- Super Admin can flip back to "All Tenants" to see everything, or into any Admin to work inside their sandbox
+
+Same scoping mechanism applies to Trips, Payments, Materials, Vehicles, Drivers, Expenses, Attendances, Quotes — because they all flow through `getMyAdminScope()`.

@@ -8,12 +8,20 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addCustomer, getCustomer, updateCustomer } from "../src/store";
+import {
+  addCustomer,
+  getCustomer,
+  listAdmins,
+  updateCustomer,
+} from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, spacing } from "../src/theme";
-import { Button, Field } from "../src/ui";
+import { Button, Field, SelectRow } from "../src/ui";
+import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useAuth } from "../src/auth";
+import type { User } from "../src/types";
 
 type Errors = Partial<Record<"name" | "phone", string>>;
 
@@ -31,6 +39,18 @@ export default function AddCustomerScreen() {
   const [advance, setAdvance] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const { user: me } = useAuth();
+  const isSuperAdmin = me?.role === "super_admin";
+  const [admins, setAdmins] = useState<User[]>([]);
+  const [ownerAdminId, setOwnerAdminId] = useState<string | null>(null);
+  const [showOwnerPicker, setShowOwnerPicker] = useState(false);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    (async () => {
+      setAdmins(await listAdmins());
+    })();
+  }, [isSuperAdmin]);
 
   useEffect(() => {
     if (!params.editId) return;
@@ -42,6 +62,7 @@ export default function AddCustomerScreen() {
       setAddress(c.address || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
+      setOwnerAdminId(c.adminId || null);
     })();
   }, [params.editId]);
 
@@ -70,10 +91,20 @@ export default function AddCustomerScreen() {
             : undefined,
       };
       if (editing && params.editId) {
-        await updateCustomer(params.editId, payload);
+        await updateCustomer(params.editId, {
+          ...payload,
+          // Only super admin may reassign a customer to a different tenant.
+          ...(isSuperAdmin ? { adminId: ownerAdminId || undefined } : {}),
+        });
         toast.success("Customer updated successfully");
       } else {
-        const created = await addCustomer(payload);
+        // Super admin may explicitly choose the owner Admin. Otherwise the
+        // caller's current tenant scope is used automatically.
+        const created = await addCustomer(
+          isSuperAdmin && ownerAdminId
+            ? { ...payload, adminIdOverride: ownerAdminId }
+            : payload,
+        );
         setLastAdded("customer", created.id);
         toast.success("Customer added successfully");
       }
@@ -97,6 +128,20 @@ export default function AddCustomerScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
+          {isSuperAdmin ? (
+            <SelectRow
+              testID="add-customer-owner"
+              label="Owner Admin"
+              placeholder="All Tenants (unassigned)"
+              value={
+                ownerAdminId
+                  ? admins.find((a) => a.id === ownerAdminId)?.name ||
+                    "Unknown admin"
+                  : ""
+              }
+              onPress={() => setShowOwnerPicker(true)}
+            />
+          ) : null}
           <Field
             testID="add-customer-name"
             label="Customer Name"
@@ -162,6 +207,19 @@ export default function AddCustomerScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+      {isSuperAdmin ? (
+        <PickerModal
+          visible={showOwnerPicker}
+          onClose={() => setShowOwnerPicker(false)}
+          title="Assign to Admin"
+          emptyText="No Admin users yet. Create one from Manage → Users."
+          options={[
+            { id: "__none__", label: "All Tenants (unassigned)" },
+            ...admins.map((a) => ({ id: a.id, label: a.name, hint: a.phone })),
+          ]}
+          onSelect={(id) => setOwnerAdminId(id === "__none__" ? null : id)}
+        />
+      ) : null}
     </View>
   );
 }

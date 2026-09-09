@@ -101,6 +101,7 @@ class UserPatch(BaseModel):
 
 class Customer(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None  # tenant owner (Admin.id); null = super-admin global
     name: str
     phone: Optional[str] = ""
     address: Optional[str] = ""
@@ -115,6 +116,7 @@ class Customer(BaseModel):
 
 class Material(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     name: str
     unit: Optional[str] = "unit"
     createdAt: str = Field(default_factory=now_iso)
@@ -123,6 +125,7 @@ class Material(BaseModel):
 
 class Vehicle(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     number: str
     label: Optional[str] = ""
     createdAt: str = Field(default_factory=now_iso)
@@ -131,6 +134,7 @@ class Vehicle(BaseModel):
 
 class Driver(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     name: str
     phone: Optional[str] = ""
     driverType: Optional[str] = "salaried"  # "salaried" | "rent"
@@ -142,6 +146,7 @@ class Driver(BaseModel):
 
 class Trip(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     customerId: str
     date: str
     dcNo: Optional[str] = ""
@@ -170,6 +175,7 @@ class Trip(BaseModel):
 
 class Payment(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     customerId: str
     date: str
     amount: float
@@ -181,6 +187,7 @@ class Payment(BaseModel):
 
 class Expense(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     date: str
     amount: float
     category: Optional[str] = ""
@@ -193,6 +200,7 @@ class Expense(BaseModel):
 
 class Attendance(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     driverId: str
     date: str  # YYYY-MM-DD
     status: str  # "present" | "absent" | "half"
@@ -203,6 +211,7 @@ class Attendance(BaseModel):
 
 class Quote(BaseModel):
     id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
     number: str  # QT-000001 or INV-000001
     documentType: str = "quote"  # "quote" | "invoice"
     status: str = "draft"  # "draft" | "sent" | "paid"

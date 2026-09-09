@@ -16,6 +16,10 @@ const K = {
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
+  // Super-admin only: id of the Admin currently being "managed". When set,
+  // reads/writes are scoped to that Admin's tenant. When null, super admin
+  // sees everything and new records go to the global (null) scope.
+  activeTenant: "gsm:active_tenant",
 };
 
 function uid(): string {
@@ -54,12 +58,23 @@ export async function addCustomer(input: {
   address?: string;
   openingBalance?: number;
   advancePayment?: number;
+  /**
+   * Super admin only: explicitly place this customer under the given Admin's
+   * tenant. Ignored for admin/supervisor callers (they always write into
+   * their own scope for security).
+   */
+  adminIdOverride?: string;
 }): Promise<Customer> {
   const list = await listAllCustomersRaw();
   const scope = await getMyAdminScope();
+  const me = await getCurrentUser();
+  const effectiveAdminId =
+    me?.role === "super_admin" && input.adminIdOverride
+      ? input.adminIdOverride
+      : scope;
   const c: Customer = {
     id: uid(),
-    adminId: scope,
+    adminId: effectiveAdminId,
     name: input.name.trim(),
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
@@ -82,9 +97,20 @@ export async function updateCustomer(
   patch: Partial<Omit<Customer, "id" | "createdAt">>,
 ): Promise<void> {
   const list = await listAllCustomersRaw();
-  const next = list.map((c) => (c.id === id ? { ...c, ...patch } : c));
+  // Only super_admin may reassign a customer to a different tenant. Guard here
+  // so a compromised admin/supervisor UI cannot mutate ownership by accident.
+  let safePatch = patch;
+  if ("adminId" in patch) {
+    const me = await getCurrentUser();
+    if (me?.role !== "super_admin") {
+      const { adminId: _drop, ...rest } = patch;
+      void _drop;
+      safePatch = rest;
+    }
+  }
+  const next = list.map((c) => (c.id === id ? { ...c, ...safePatch } : c));
   await writeList(K.customers, next);
-  pushUpdate("customers", id, patch);
+  pushUpdate("customers", id, safePatch);
 }
 
 // ------------------ Materials ------------------
@@ -956,6 +982,12 @@ export async function listUsers(): Promise<User[]> {
   return readList<User>(K.users);
 }
 
+/** Returns all Admin users (excluding super_admins & supervisors). */
+export async function listAdmins(): Promise<User[]> {
+  const list = await listUsers();
+  return list.filter((u) => u.role === "admin" && !u.disabled);
+}
+
 export async function getUserById(id: string): Promise<User | undefined> {
   const list = await listUsers();
   return list.find((u) => u.id === id);
@@ -1093,10 +1125,36 @@ export async function getCurrentUser(): Promise<User | null> {
 export async function getMyAdminScope(): Promise<string | null> {
   const u = await getCurrentUser();
   if (!u) return null;
-  if (u.role === "super_admin") return null;
+  if (u.role === "super_admin") {
+    // Super admin can switch into a specific Admin's tenant to view & manage
+    // that Admin's data. When nothing is selected, they see everything.
+    const active = await AsyncStorage.getItem(K.activeTenant);
+    return active || null;
+  }
   if (u.role === "admin") return u.id;
   // supervisor
   return u.createdBy || null;
+}
+
+/** Returns the current "managed tenant" id for the super admin (if any). */
+export async function getActiveTenantId(): Promise<string | null> {
+  const u = await getCurrentUser();
+  if (!u || u.role !== "super_admin") return null;
+  return (await AsyncStorage.getItem(K.activeTenant)) || null;
+}
+
+/**
+ * Super admin only: pick which Admin's tenant to view/write into. Pass null
+ * to go back to the "All Tenants" global view.
+ */
+export async function setActiveTenantId(id: string | null): Promise<void> {
+  const u = await getCurrentUser();
+  if (!u || u.role !== "super_admin") return;
+  if (id) {
+    await AsyncStorage.setItem(K.activeTenant, id);
+  } else {
+    await AsyncStorage.removeItem(K.activeTenant);
+  }
 }
 
 function filterByAdminScope<T extends { adminId?: string | null }>(
