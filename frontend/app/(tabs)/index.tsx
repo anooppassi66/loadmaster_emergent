@@ -87,7 +87,9 @@ export default function HomeScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
-      setBusinessName(s.businessName || "GSM Suppliers");
+      // Empty for fresh admin tenants — Home renders a "Your Business Name"
+      // placeholder + upload-logo affordance until they set their branding.
+      setBusinessName((s.businessName || "").trim());
       setLogo(s.logo || undefined);
     } catch {
       // ignore — keep defaults
@@ -177,17 +179,49 @@ export default function HomeScreen() {
           style={styles.hero}
         >
           <View style={styles.heroBrandRow}>
-            <Image
-              source={
-                logo
-                  ? { uri: logo }
-                  : require("../../assets/images/logo.png")
-              }
-              style={styles.heroLogo}
-              resizeMode="contain"
-            />
+            <Pressable
+              testID="home-logo-edit"
+              onPress={() => router.push("/business-settings")}
+              hitSlop={6}
+              style={styles.logoWrap}
+            >
+              {logo ? (
+                <Image
+                  source={{ uri: logo }}
+                  style={styles.heroLogo}
+                  resizeMode="contain"
+                />
+              ) : (
+                <View style={[styles.heroLogo, styles.logoPlaceholder]}>
+                  <Ionicons
+                    name="image-outline"
+                    size={22}
+                    color="rgba(255,255,255,0.9)"
+                  />
+                </View>
+              )}
+              <View style={styles.logoEditBadge}>
+                <Ionicons name="pencil" size={10} color="#FFFFFF" />
+              </View>
+            </Pressable>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroBrand}>{businessName}</Text>
+              {businessName ? (
+                <Text style={styles.heroBrand} numberOfLines={1}>
+                  {businessName}
+                </Text>
+              ) : (
+                <Pressable
+                  testID="home-name-edit"
+                  onPress={() => router.push("/business-settings")}
+                >
+                  <Text
+                    style={[styles.heroBrand, styles.heroBrandPlaceholder]}
+                    numberOfLines={1}
+                  >
+                    Your Business Name
+                  </Text>
+                </Pressable>
+              )}
               <Text style={styles.heroSub}>Business Ledger</Text>
             </View>
             <Pressable
@@ -764,11 +798,40 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "#FFFFFF",
   },
+  logoWrap: {
+    position: "relative",
+  },
+  logoPlaceholder: {
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoEditBadge: {
+    position: "absolute",
+    right: -4,
+    bottom: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.brand,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   heroBrand: {
     color: "#FFFFFF",
     fontSize: 22,
     fontWeight: "800",
     letterSpacing: 0.3,
+  },
+  heroBrandPlaceholder: {
+    color: "rgba(255,255,255,0.55)",
+    fontStyle: "italic",
+    fontWeight: "600",
   },
   heroSub: {
     color: "#CBD5E1",

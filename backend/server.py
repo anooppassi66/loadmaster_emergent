@@ -382,16 +382,43 @@ async def bootstrap(body: BootstrapIn):
     return strip_mongo_id(doc)
 
 
+def _empty_business_settings() -> Dict[str, Any]:
+    """Blank branding for a brand-new Admin tenant. Each Admin must fill in
+    their own business name, logo, etc. before their dashboard/PDFs
+    show any parent-tenant branding."""
+    return {
+        "businessName": "",
+        "tagline": "",
+        "logo": None,
+        "address": "",
+        "gstin": "",
+        "phone": "",
+        "email": "",
+        "quoteCounter": 0,
+        "invoiceCounter": 0,
+        "bankName": "",
+        "bankAccountHolder": "",
+        "bankAccountNumber": "",
+        "bankIfsc": "",
+        "bankBranch": "",
+        "updatedAt": now_iso(),
+    }
+
+
 @api.get("/business-settings")
 async def get_business_settings(adminId: Optional[str] = None):
     """Fetch tenant-scoped settings. `adminId` = null → super admin's global
-    settings (also used for the app-wide fallback). Each admin has their own
-    document keyed by their user id."""
+    settings (keeps the parent "GSM Suppliers" defaults). Every actual Admin
+    starts with a blank slate they must fill in themselves."""
     key = adminId or "singleton"
     doc = await db.business_settings.find_one({"_id": key})
     if not doc:
-        # Seed defaults for this tenant
-        seed = BusinessSettings().model_dump()
+        if key == "singleton":
+            # Super admin / global fallback keeps the parent brand.
+            seed = BusinessSettings().model_dump()
+        else:
+            # Fresh Admin tenant — blank branding to be filled in by them.
+            seed = _empty_business_settings()
         seed["_id"] = key
         await db.business_settings.insert_one(seed)
         return strip_mongo_id(seed)
@@ -416,7 +443,11 @@ async def update_business_settings(body: BusinessPatch, adminId: Optional[str] =
 async def next_quote_number(adminId: Optional[str] = None):
     """Atomically increments the quote counter and returns the new value."""
     key = adminId or "singleton"
-    seed = BusinessSettings().model_dump()
+    seed = (
+        BusinessSettings().model_dump()
+        if key == "singleton"
+        else _empty_business_settings()
+    )
     seed.pop("quoteCounter", None)  # let $inc own this field
     seed.pop("updatedAt", None)     # $set owns this
     doc = await db.business_settings.find_one_and_update(
@@ -438,7 +469,11 @@ async def next_quote_number(adminId: Optional[str] = None):
 async def next_invoice_number(adminId: Optional[str] = None):
     """Atomically increments the invoice counter and returns the new value."""
     key = adminId or "singleton"
-    seed = BusinessSettings().model_dump()
+    seed = (
+        BusinessSettings().model_dump()
+        if key == "singleton"
+        else _empty_business_settings()
+    )
     seed.pop("invoiceCounter", None)  # let $inc own this field
     seed.pop("updatedAt", None)       # $set owns this
     doc = await db.business_settings.find_one_and_update(
