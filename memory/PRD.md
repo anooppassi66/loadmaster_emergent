@@ -697,3 +697,15 @@ Enforcement wired at:
 - Home bell badge count now includes the GST reminder (`followUpCount + gstReminderActive`), so Admins see a "1" nudge as soon as the 14th rolls around.
 - Supervisors do not receive this reminder (business owner's ITC task, not the delivery supervisor's).
 - Verified end-to-end via Playwright (with an artificially triggered day) — the badge, card, and destination page all render as intended.
+
+## Update (Jun 2026) — Bill Photo Reminder
+
+- New helper `listTripsMissingBillPhoto()` in `/app/frontend/src/store.ts` returns every **published** trip (drafts excluded) where `billPhoto` is falsy.
+- New screen `/app/frontend/app/missing-bills.tsx` — **"Bill Photo Missing"** feed:
+  - Amber hero card summarising the count and total money value at risk
+  - Trips grouped by month (newest month + newest trip first) with per-row `customerName · materialName`, date, DC, site, and rupee amount
+  - Tapping a row routes to `/add-trip?editId=<tripId>` so the user can attach a photo & re-save
+  - "You're all caught up" empty state when nothing is pending
+- **Notifications page** shows a solid amber card *Bill Photo Missing — N saved trip(s) have no bill photo yet…* whenever the count is > 0. Tapping routes to `/missing-bills`.
+- **Home bell badge** now includes `+1` when there are any trips missing a bill photo (works for Admins **and** Supervisors — supervisors save the trips in the field, so they can attach the photo later from the reminder).
+- Verified end-to-end (Admin1): saved a trip without a bill photo → bell shows "1" → Notifications card visible → tap opens the list → row shows customer/material/DC/site/amount + "Add photo →" CTA that opens the trip in edit mode.

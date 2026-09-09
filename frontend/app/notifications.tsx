@@ -17,6 +17,7 @@ import {
   formatDate,
   getAllCustomerBalances,
   getMyAdminScope,
+  listTripsMissingBillPhoto,
   updateCustomer,
 } from "../src/store";
 import type { CustomerBalance } from "../src/store";
@@ -59,6 +60,7 @@ export default function NotificationsScreen() {
   const [sortBy, setSortBy] = useState<SortKey>("date");
   const [gstDue, setGstDue] = useState(false);
   const [gstScope, setGstScope] = useState<string | null>(null);
+  const [missingBillCount, setMissingBillCount] = useState(0);
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -69,6 +71,10 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
     setAll(list);
+    // Bill photo reminder (available to Admin + Supervisor since supervisors
+    // often forget the photo when saving trips in the field).
+    const missing = await listTripsMissingBillPhoto();
+    setMissingBillCount(missing.length);
     // Show GST reminder only to Admin / Super Admin (not supervisors)
     if (!isSupervisor) {
       const scope = await getMyAdminScope();
@@ -164,6 +170,30 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {missingBillCount > 0 ? (
+          <Pressable
+            testID="missing-bills-card"
+            onPress={() => router.push("/missing-bills")}
+            style={({ pressed }) => [
+              styles.billCard,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <View style={styles.billIcon}>
+              <Ionicons name="camera" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.billTitle}>Bill Photo Missing</Text>
+              <Text style={styles.billSub}>
+                {missingBillCount} saved trip
+                {missingBillCount === 1 ? " has" : "s have"} no bill photo yet.
+                Attach it so proof isn{"'"}t lost when it{"'"}s time to bill.
+              </Text>
+              <Text style={styles.billMeta}>Tap to review →</Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         {gstDue ? (
           <Pressable
             testID="gst-reminder-card"
@@ -540,6 +570,38 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 3,
+  },
+  billCard: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    padding: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: "#B45309",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  billIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F59E0B",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  billTitle: { color: "#FFFFFF", fontWeight: "800", fontSize: 15, marginBottom: 2 },
+  billSub: { color: "rgba(255,255,255,0.9)", fontSize: 12, lineHeight: 17 },
+  billMeta: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 11,
+    marginTop: 6,
+    fontWeight: "800",
+    letterSpacing: 0.4,
   },
   gstIcon: {
     width: 40,

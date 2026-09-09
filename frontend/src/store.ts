@@ -419,6 +419,11 @@ export function isPublishedTrip(t: Trip): boolean {
 export async function listPublishedTrips(): Promise<Trip[]> {
   return (await listTrips()).filter(isPublishedTrip);
 }
+/** Trips saved without a bill photo — used by the reminder feed. */
+export async function listTripsMissingBillPhoto(): Promise<Trip[]> {
+  const list = await listPublishedTrips();
+  return list.filter((t) => !t.billPhoto);
+}
 export async function listDraftTrips(): Promise<Trip[]> {
   return (await listTrips()).filter((t) => t.status === "draft");
 }

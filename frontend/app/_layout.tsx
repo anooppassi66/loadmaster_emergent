@@ -86,6 +86,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           driver: true,
           notifications: true,
           "gst-pending": true,
+          "missing-bills": true,
           attendance: perms?.canMarkAttendance !== false,
         };
         if (first && allowedTop[first] === true) return;
@@ -140,6 +141,7 @@ export default function RootLayout() {
                 <Stack.Screen name="forgot-pin" options={{ presentation: "card" }} />
                 <Stack.Screen name="business-settings" options={{ presentation: "card" }} />
                 <Stack.Screen name="gst-pending" options={{ presentation: "card" }} />
+                <Stack.Screen name="missing-bills" options={{ presentation: "card" }} />
                 <Stack.Screen name="quote" options={{ presentation: "card" }} />
                 <Stack.Screen name="quotes-history" options={{ presentation: "card" }} />
                 <Stack.Screen name="backup" options={{ presentation: "card" }} />

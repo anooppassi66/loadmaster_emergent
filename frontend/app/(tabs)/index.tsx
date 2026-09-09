@@ -24,6 +24,7 @@ import {
   listMaterials,
   listPayments,
   listPublishedTrips,
+  listTripsMissingBillPhoto,
   listVehicles,
   setActiveTenantId,
 } from "../../src/store";
@@ -36,7 +37,6 @@ import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
 import { useAuth, hasAccess } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
-
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -63,6 +63,7 @@ export default function HomeScreen() {
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [gstReminderActive, setGstReminderActive] = useState(false);
+  const [missingBillCount, setMissingBillCount] = useState(0);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -89,6 +90,7 @@ export default function HomeScreen() {
     } else {
       setGstReminderActive(false);
     }
+    setMissingBillCount((await listTripsMissingBillPhoto()).length);
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -255,7 +257,10 @@ export default function HomeScreen() {
                 const followUps = allCustomers.filter(
                   (cb) => cb.customer.followUp,
                 ).length;
-                const total = followUps + (gstReminderActive ? 1 : 0);
+                const total =
+                  followUps +
+                  (gstReminderActive ? 1 : 0) +
+                  (missingBillCount > 0 ? 1 : 0);
                 return total > 0 ? (
                   <View style={styles.bellBadge}>
                     <Text style={styles.bellBadgeText}>{total}</Text>
