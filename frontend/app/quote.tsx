@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { getQuote, listCustomers, listMaterials, saveQuote } from "../src/store";
+import { getQuote, getMyAdminScope, listCustomers, listMaterials, saveQuote } from "../src/store";
 import type { Customer, Material, QuoteRecord } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -99,7 +99,8 @@ export default function QuoteScreen() {
     setCustomers(cs);
     setMaterials(ms);
     try {
-      const s = await apiGetBusinessSettings();
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || b.address,
@@ -224,11 +225,12 @@ export default function QuoteScreen() {
     } else {
       // New number required (fresh doc OR converting quote → invoice)
       try {
+        const scope = await getMyAdminScope();
         if (docType === "invoice") {
-          const r = await apiNextInvoiceNumber();
+          const r = await apiNextInvoiceNumber(scope);
           number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
         } else {
-          const r = await apiNextQuoteNumber();
+          const r = await apiNextQuoteNumber(scope);
           number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
         }
       } catch {

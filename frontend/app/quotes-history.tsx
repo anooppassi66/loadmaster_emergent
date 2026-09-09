@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { deleteQuote, formatCurrency, formatDate, listQuotes, saveQuote } from "../src/store";
+import { deleteQuote, formatCurrency, formatDate, getMyAdminScope, listQuotes, saveQuote } from "../src/store";
 import type { QuoteRecord, QuoteStatus } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { apiGetBusinessSettings } from "../src/api";
@@ -54,7 +54,8 @@ export default function QuotesHistoryScreen() {
     const list = await listQuotes();
     setItems(list);
     try {
-      const s = await apiGetBusinessSettings();
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || b.address,

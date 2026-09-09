@@ -374,56 +374,76 @@ async def bootstrap(body: BootstrapIn):
 
 
 @api.get("/business-settings")
-async def get_business_settings():
-    doc = await db.business_settings.find_one({"_id": "singleton"})
+async def get_business_settings(adminId: Optional[str] = None):
+    """Fetch tenant-scoped settings. `adminId` = null → super admin's global
+    settings (also used for the app-wide fallback). Each admin has their own
+    document keyed by their user id."""
+    key = adminId or "singleton"
+    doc = await db.business_settings.find_one({"_id": key})
     if not doc:
-        # Seed defaults
+        # Seed defaults for this tenant
         seed = BusinessSettings().model_dump()
-        seed["_id"] = "singleton"
+        seed["_id"] = key
         await db.business_settings.insert_one(seed)
         return strip_mongo_id(seed)
     return strip_mongo_id(doc)
 
 
 @api.patch("/business-settings")
-async def update_business_settings(body: BusinessPatch):
+async def update_business_settings(body: BusinessPatch, adminId: Optional[str] = None):
+    key = adminId or "singleton"
     patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     patch["updatedAt"] = now_iso()
     await db.business_settings.update_one(
-        {"_id": "singleton"},
+        {"_id": key},
         {"$set": patch},
         upsert=True,
     )
-    doc = await db.business_settings.find_one({"_id": "singleton"})
+    doc = await db.business_settings.find_one({"_id": key})
     return strip_mongo_id(doc)
 
 
 @api.post("/business-settings/next-quote")
-async def next_quote_number():
-    """Atomically increments the quote counter and returns the new value.
-    Used by the Quote generator to produce sequential QT-XXXXXX numbers."""
+async def next_quote_number(adminId: Optional[str] = None):
+    """Atomically increments the quote counter and returns the new value."""
+    key = adminId or "singleton"
+    seed = BusinessSettings().model_dump()
+    seed.pop("quoteCounter", None)  # let $inc own this field
+    seed.pop("updatedAt", None)     # $set owns this
     doc = await db.business_settings.find_one_and_update(
-        {"_id": "singleton"},
-        {"$inc": {"quoteCounter": 1}, "$set": {"updatedAt": now_iso()}},
+        {"_id": key},
+        {
+            "$inc": {"quoteCounter": 1},
+            "$set": {"updatedAt": now_iso()},
+            "$setOnInsert": seed,
+        },
         upsert=True,
         return_document=ReturnDocument.AFTER,
     )
     if not doc:
-        doc = await db.business_settings.find_one({"_id": "singleton"})
+        doc = await db.business_settings.find_one({"_id": key})
     return {"quoteCounter": int(doc.get("quoteCounter") or 1)}
 
 
 @api.post("/business-settings/next-invoice")
-async def next_invoice_number():
+async def next_invoice_number(adminId: Optional[str] = None):
     """Atomically increments the invoice counter and returns the new value."""
+    key = adminId or "singleton"
+    seed = BusinessSettings().model_dump()
+    seed.pop("invoiceCounter", None)  # let $inc own this field
+    seed.pop("updatedAt", None)       # $set owns this
     doc = await db.business_settings.find_one_and_update(
-        {"_id": "singleton"},
-        {"$inc": {"invoiceCounter": 1}, "$set": {"updatedAt": now_iso()}},
+        {"_id": key},
+        {
+            "$inc": {"invoiceCounter": 1},
+            "$set": {"updatedAt": now_iso()},
+            "$setOnInsert": seed,
+        },
         upsert=True,
         return_document=ReturnDocument.AFTER,
     )
     if not doc:
-        doc = await db.business_settings.find_one({"_id": "singleton"})
+        doc = await db.business_settings.find_one({"_id": key})
     return {"invoiceCounter": int(doc.get("invoiceCounter") or 1)}
 
 

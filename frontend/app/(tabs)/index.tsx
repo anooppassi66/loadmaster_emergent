@@ -18,6 +18,7 @@ import {
   formatDate,
   getAllCustomerBalances,
   getDashboardTotals,
+  getMyAdminScope,
   listMaterials,
   listPayments,
   listPublishedTrips,
@@ -70,7 +71,8 @@ export default function HomeScreen() {
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
     try {
-      const s = await apiGetBusinessSettings();
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
       setBusinessName(s.businessName || "GSM Suppliers");
       setLogo(s.logo || undefined);
     } catch {

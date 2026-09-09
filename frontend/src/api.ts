@@ -77,16 +77,30 @@ export type BusinessSettings = {
   bankIfsc?: string;
   bankBranch?: string;
 };
-export const apiGetBusinessSettings = () =>
-  api.get<BusinessSettings>("/business-settings");
-export const apiPatchBusinessSettings = (patch: BusinessSettings) =>
-  api.patch<BusinessSettings>("/business-settings", patch);
+export const apiGetBusinessSettings = (adminId?: string | null) =>
+  api.get<BusinessSettings>(
+    `/business-settings${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+  );
+export const apiPatchBusinessSettings = (
+  patch: BusinessSettings,
+  adminId?: string | null,
+) =>
+  api.patch<BusinessSettings>(
+    `/business-settings${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    patch,
+  );
 // Increments quoteCounter server-side and returns new counter
-export const apiNextQuoteNumber = () =>
-  api.post<{ quoteCounter: number }>("/business-settings/next-quote", {});
+export const apiNextQuoteNumber = (adminId?: string | null) =>
+  api.post<{ quoteCounter: number }>(
+    `/business-settings/next-quote${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    {},
+  );
 // Increments invoiceCounter server-side and returns new counter
-export const apiNextInvoiceNumber = () =>
-  api.post<{ invoiceCounter: number }>("/business-settings/next-invoice", {});
+export const apiNextInvoiceNumber = (adminId?: string | null) =>
+  api.post<{ invoiceCounter: number }>(
+    `/business-settings/next-invoice${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    {},
+  );
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");

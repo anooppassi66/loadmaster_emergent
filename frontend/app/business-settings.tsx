@@ -22,6 +22,7 @@ import {
   apiGetBusinessSettings,
   apiPatchBusinessSettings,
 } from "../src/api";
+import { getMyAdminScope } from "../src/store";
 
 async function pickAndCompress(
   fromCamera = false,
@@ -120,7 +121,8 @@ export default function BusinessSettingsScreen() {
 
   const load = useCallback(async () => {
     try {
-      const s = await apiGetBusinessSettings();
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
       setBusinessName(s.businessName || "");
       setTagline(s.tagline || "");
       setLogo(s.logo || undefined);
@@ -145,6 +147,7 @@ export default function BusinessSettingsScreen() {
   const onSave = async () => {
     setSaving(true);
     try {
+      const scope = await getMyAdminScope();
       await apiPatchBusinessSettings({
         businessName: businessName.trim() || "GSM Suppliers",
         tagline: tagline.trim() || "Good Service & Materials",
@@ -158,7 +161,7 @@ export default function BusinessSettingsScreen() {
         bankAccountNumber: bankAcc.trim(),
         bankIfsc: bankIfsc.trim().toUpperCase(),
         bankBranch: bankBranch.trim(),
-      });
+      }, scope);
       toast.success("Business settings saved");
       router.back();
     } catch (e: any) {
