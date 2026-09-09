@@ -34,7 +34,7 @@ import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
-import { useAuth } from "../../src/auth";
+import { useAuth, hasAccess } from "../../src/auth";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -181,9 +181,14 @@ export default function HomeScreen() {
           <View style={styles.heroBrandRow}>
             <Pressable
               testID="home-logo-edit"
-              onPress={() => router.push("/business-settings")}
+              onPress={() =>
+                hasAccess(me, "canEditBranding")
+                  ? router.push("/business-settings")
+                  : undefined
+              }
               hitSlop={6}
               style={styles.logoWrap}
+              disabled={!hasAccess(me, "canEditBranding")}
             >
               {logo ? (
                 <Image
@@ -200,9 +205,11 @@ export default function HomeScreen() {
                   />
                 </View>
               )}
-              <View style={styles.logoEditBadge}>
-                <Ionicons name="pencil" size={10} color="#FFFFFF" />
-              </View>
+              {hasAccess(me, "canEditBranding") ? (
+                <View style={styles.logoEditBadge}>
+                  <Ionicons name="pencil" size={10} color="#FFFFFF" />
+                </View>
+              ) : null}
             </Pressable>
             <View style={{ flex: 1 }}>
               {businessName ? (
@@ -212,7 +219,12 @@ export default function HomeScreen() {
               ) : (
                 <Pressable
                   testID="home-name-edit"
-                  onPress={() => router.push("/business-settings")}
+                  onPress={() =>
+                    hasAccess(me, "canEditBranding")
+                      ? router.push("/business-settings")
+                      : undefined
+                  }
+                  disabled={!hasAccess(me, "canEditBranding")}
                 >
                   <Text
                     style={[styles.heroBrand, styles.heroBrandPlaceholder]}
@@ -422,27 +434,33 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
-            <ActionTile
-              testID="home-action-add-trip"
-              icon="＋"
-              label="Add Trip"
-              onPress={() => router.push("/add-trip")}
-              tone={colors.error}
-            />
-            <ActionTile
-              testID="home-action-add-payment"
-              icon="₹"
-              label="Add Payment"
-              onPress={() => router.push("/add-payment")}
-              tone={colors.success}
-            />
-            <ActionTile
-              testID="home-action-add-customer"
-              icon="♟"
-              label="New Customer"
-              onPress={() => router.push("/add-customer")}
-              tone={colors.brandPrimary}
-            />
+            {hasAccess(me, "canAccessTrips") ? (
+              <ActionTile
+                testID="home-action-add-trip"
+                icon="＋"
+                label="Add Trip"
+                onPress={() => router.push("/add-trip")}
+                tone={colors.error}
+              />
+            ) : null}
+            {hasAccess(me, "canAccessPayments") ? (
+              <ActionTile
+                testID="home-action-add-payment"
+                icon="₹"
+                label="Add Payment"
+                onPress={() => router.push("/add-payment")}
+                tone={colors.success}
+              />
+            ) : null}
+            {hasAccess(me, "canAccessCustomers") ? (
+              <ActionTile
+                testID="home-action-add-customer"
+                icon="♟"
+                label="New Customer"
+                onPress={() => router.push("/add-customer")}
+                tone={colors.brandPrimary}
+              />
+            ) : null}
             <ActionTile
               testID="home-action-manage"
               icon="☰"

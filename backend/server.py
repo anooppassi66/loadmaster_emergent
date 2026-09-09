@@ -54,11 +54,27 @@ def norm_phone(p: str) -> str:
 # ---------- Models ----------
 
 class UserPermissions(BaseModel):
+    # Supervisor-scope booleans
     canAddCustomer: bool = True
     canAddVehicle: bool = True
     canAddDriver: bool = False
     canAddExpense: bool = True
     canMarkAttendance: bool = True
+    # Admin-scope module gates (Super Admin controls these per Admin).
+    # Optional so existing rows without these fields default to full access
+    # on the frontend.
+    canAccessCustomers: Optional[bool] = None
+    canAccessTrips: Optional[bool] = None
+    canAccessDrivers: Optional[bool] = None
+    canAccessVehicles: Optional[bool] = None
+    canAccessMaterials: Optional[bool] = None
+    canAccessPayments: Optional[bool] = None
+    canAccessExpenses: Optional[bool] = None
+    canAccessReports: Optional[bool] = None
+    canAccessQuotesInvoices: Optional[bool] = None
+    canManageSupervisors: Optional[bool] = None
+    canViewDashboardAnalytics: Optional[bool] = None
+    canEditBranding: Optional[bool] = None
 
 
 class User(BaseModel):

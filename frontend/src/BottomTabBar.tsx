@@ -4,7 +4,8 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
-import { canAccessTab, useAuth } from "./auth";
+import { canAccessTab, hasAccess, useAuth } from "./auth";
+import type { UserPermissions } from "./types";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
 type MdiName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -28,6 +29,15 @@ const LABELS: Record<string, string> = {
   drivers: "Drivers",
 };
 
+// Tab → the admin permission key that must be TRUE for that tab to be visible.
+const TAB_PERMISSION: Record<string, keyof UserPermissions | undefined> = {
+  customers: "canAccessCustomers",
+  trips: "canAccessTrips",
+  drivers: "canAccessDrivers",
+  pnl: "canViewDashboardAnalytics",
+  index: undefined, // Home is always available
+};
+
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -44,6 +54,10 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         {state.routes
           .filter((r) => ICONS[r.name])
           .filter((r) => canAccessTab(user?.role, r.name))
+          .filter((r) => {
+            const permKey = TAB_PERMISSION[r.name];
+            return !permKey || hasAccess(user, permKey);
+          })
           .map((route) => {
             const routeIndex = state.routes.findIndex((x) => x.key === route.key);
             const focused = state.index === routeIndex;

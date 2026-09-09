@@ -1,7 +1,8 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -21,7 +22,12 @@ import {
 import { fullResync } from "../src/sync";
 import { apiCleanupUsers } from "../src/api";
 import type { User, UserPermissions, UserRole } from "../src/types";
-import { DEFAULT_SUPERVISOR_PERMISSIONS, SECURITY_QUESTIONS } from "../src/types";
+import {
+  ADMIN_PERMISSION_MODULES,
+  DEFAULT_ADMIN_PERMISSIONS,
+  DEFAULT_SUPERVISOR_PERMISSIONS,
+  SECURITY_QUESTIONS,
+} from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
@@ -42,6 +48,13 @@ const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
     hint: "Can only add trips (as drafts) for admin approval",
   },
 ];
+
+function countGranted(perms: UserPermissions): number {
+  return ADMIN_PERMISSION_MODULES.reduce(
+    (n, m) => n + (perms[m.key] ? 1 : 0),
+    0,
+  );
+}
 
 export default function UsersScreen() {
   const insets = useSafeAreaInsets();
@@ -64,7 +77,7 @@ export default function UsersScreen() {
     [editId, items],
   );
   const [permissions, setPermissions] = useState<UserPermissions>({
-    ...DEFAULT_SUPERVISOR_PERMISSIONS,
+    ...DEFAULT_ADMIN_PERMISSIONS,
   });
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
   const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
@@ -83,6 +96,7 @@ export default function UsersScreen() {
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; user?: User }>({
     open: false,
   });
+  const [permModalOpen, setPermModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     const list = await listUsers();
@@ -105,9 +119,14 @@ export default function UsersScreen() {
         // Keep the real role — including super_admin — so the edit doesn't
         // silently downgrade the Super Admin.
         setRole(editing.role === "supervisor" ? "supervisor" : "admin");
-        setPermissions(
-          editing.permissions || { ...DEFAULT_SUPERVISOR_PERMISSIONS },
-        );
+        // Merge whatever the user has today with the full default set so
+        // the picker always shows every toggle (missing keys stay unchecked
+        // for supervisors and checked for admins by default).
+        const base =
+          editing.role === "supervisor"
+            ? DEFAULT_SUPERVISOR_PERMISSIONS
+            : DEFAULT_ADMIN_PERMISSIONS;
+        setPermissions({ ...base, ...(editing.permissions || {}) });
         if (editing.securityQuestion) setSecQ(editing.securityQuestion);
         setSecA("");
       }
@@ -125,7 +144,7 @@ export default function UsersScreen() {
     setPhone("");
     setPin("");
     setRole("admin");
-    setPermissions({ ...DEFAULT_SUPERVISOR_PERMISSIONS });
+    setPermissions({ ...DEFAULT_ADMIN_PERMISSIONS });
     setSecQ(SECURITY_QUESTIONS[0]);
     setSecA("");
     setErrors({});
@@ -154,8 +173,11 @@ export default function UsersScreen() {
           phone: phone.trim(),
           pin: pin.trim(),
           role: effectiveRole,
+          // Persist permissions for both supervisors AND admins so Super
+          // Admin's per-Admin toggles stick. Super admin has full access
+          // implicitly, so we drop it there.
           permissions:
-            effectiveRole === "supervisor" ? permissions : undefined,
+            effectiveRole === "super_admin" ? undefined : permissions,
           // Only update security answer if user typed a new one
           ...(secA.trim()
             ? {
@@ -166,15 +188,14 @@ export default function UsersScreen() {
         } as any);
         toast.show(editingSuper ? "Super Admin updated" : "User updated");
       } else {
+        const finalRole: UserRole = isAdmin ? "supervisor" : role;
         await addUser({
           name: name.trim(),
           phone: phone.trim(),
           pin: pin.trim(),
-          role: isAdmin ? "supervisor" : role,
+          role: finalRole,
           permissions:
-            (isAdmin ? "supervisor" : role) === "supervisor"
-              ? permissions
-              : undefined,
+            finalRole === "super_admin" ? undefined : permissions,
           createdBy: me?.id,
           securityQuestion: secQ,
           securityAnswer: secA.trim(),
@@ -407,6 +428,53 @@ export default function UsersScreen() {
                     setPermissions((p) => ({ ...p, canMarkAttendance: v }))
                   }
                 />
+              </View>
+            ) : null}
+
+            {/* Admin Permissions — visible only to Super Admin creating/editing an Admin. */}
+            {isSuperAdmin && !editingSuper && role === "admin" ? (
+              <View style={styles.permBox} testID="admin-permissions-box">
+                <View style={styles.permHeaderRow}>
+                  <Text style={styles.permHeader}>Admin Permissions</Text>
+                  <Text style={styles.permCountPill}>
+                    {countGranted(permissions)} / {ADMIN_PERMISSION_MODULES.length} on
+                  </Text>
+                </View>
+                <Text style={styles.permSubHint}>
+                  Tap {"\"Add Permission\""} to choose which features this Admin can open.
+                </Text>
+                <View style={styles.permChipsRow}>
+                  {ADMIN_PERMISSION_MODULES.filter((m) =>
+                    Boolean(permissions[m.key]),
+                  )
+                    .slice(0, 6)
+                    .map((m) => (
+                      <View key={m.key} style={styles.permChip}>
+                        <Text style={styles.permChipText}>{m.label}</Text>
+                      </View>
+                    ))}
+                  {countGranted(permissions) > 6 ? (
+                    <View style={styles.permChip}>
+                      <Text style={styles.permChipText}>
+                        +{countGranted(permissions) - 6}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {countGranted(permissions) === 0 ? (
+                    <Text style={styles.permChipEmpty}>No modules enabled yet</Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  testID="open-permissions-modal"
+                  onPress={() => setPermModalOpen(true)}
+                  style={({ pressed }) => [
+                    styles.addPermBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons name="shield-checkmark" size={16} color="#FFFFFF" />
+                  <Text style={styles.addPermBtnText}>Add Permission</Text>
+                </Pressable>
               </View>
             ) : null}
 
@@ -660,6 +728,16 @@ export default function UsersScreen() {
           },
         ]}
       />
+
+      <PermissionModal
+        visible={permModalOpen}
+        initial={permissions}
+        onCancel={() => setPermModalOpen(false)}
+        onSave={(next) => {
+          setPermissions((p) => ({ ...p, ...next }));
+          setPermModalOpen(false);
+        }}
+      />
     </View>
   );
 }
@@ -688,11 +766,13 @@ function rolePillFg(r: UserRole): string {
 function PermToggle({
   testID,
   label,
+  hint,
   value,
   onChange,
 }: {
   testID?: string;
   label: string;
+  hint?: string;
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
@@ -706,7 +786,10 @@ function PermToggle({
       ]}
       hitSlop={4}
     >
-      <Text style={styles.permLabel}>{label}</Text>
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={styles.permLabel}>{label}</Text>
+        {hint ? <Text style={styles.permHint}>{hint}</Text> : null}
+      </View>
       <View
         style={[
           styles.permSwitch,
@@ -723,6 +806,221 @@ function PermToggle({
     </Pressable>
   );
 }
+
+function PermissionModal({
+  visible,
+  initial,
+  onCancel,
+  onSave,
+}: {
+  visible: boolean;
+  initial: UserPermissions;
+  onCancel: () => void;
+  onSave: (perms: UserPermissions) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [draft, setDraft] = useState<UserPermissions>(initial);
+
+  // Reset local state whenever the modal is (re)opened with a fresh snapshot.
+  useEffect(() => {
+    if (visible) setDraft({ ...initial });
+  }, [visible, initial]);
+
+  const total = ADMIN_PERMISSION_MODULES.length;
+  const granted = countGranted(draft);
+  const allOn = granted === total;
+
+  const setAll = (v: boolean) => {
+    setDraft((p) => {
+      const next: UserPermissions = { ...p };
+      for (const mod of ADMIN_PERMISSION_MODULES) {
+        (next as any)[mod.key] = v;
+      }
+      return next;
+    });
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onCancel}
+    >
+      <View style={modalStyles.backdrop}>
+        <View
+          style={[
+            modalStyles.sheet,
+            { paddingBottom: insets.bottom + spacing.md },
+          ]}
+        >
+          <View style={modalStyles.grabber} />
+          <View style={modalStyles.header}>
+            <Ionicons
+              name="shield-checkmark"
+              size={18}
+              color={colors.brandPrimary}
+            />
+            <Text style={modalStyles.title}>Set Permissions</Text>
+            <View style={modalStyles.countPill}>
+              <Text style={modalStyles.countText}>
+                {granted}/{total}
+              </Text>
+            </View>
+          </View>
+          <Text style={modalStyles.subtitle}>
+            Toggle the features this Admin can open. Tap Save to apply.
+          </Text>
+
+          <Pressable
+            testID="perm-select-all"
+            onPress={() => setAll(!allOn)}
+            style={({ pressed }) => [
+              modalStyles.selectAllRow,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View style={modalStyles.selectAllInner}>
+              <Ionicons
+                name={allOn ? "checkmark-done-circle" : "checkmark-circle-outline"}
+                size={18}
+                color={allOn ? colors.brandPrimary : colors.muted}
+              />
+              <Text style={modalStyles.selectAllText}>
+                {allOn ? "Deselect All" : "Select All"}
+              </Text>
+            </View>
+            <Text style={modalStyles.selectAllHint}>
+              {allOn ? "Turn every module off" : "Grant every module at once"}
+            </Text>
+          </Pressable>
+
+          <ScrollView
+            style={{ maxHeight: 380 }}
+            contentContainerStyle={{ paddingBottom: spacing.sm }}
+            showsVerticalScrollIndicator
+          >
+            {ADMIN_PERMISSION_MODULES.map((mod) => (
+              <PermToggle
+                key={mod.key}
+                testID={`modal-perm-${mod.key}`}
+                label={mod.label}
+                hint={mod.description}
+                value={Boolean(draft[mod.key])}
+                onChange={(v) =>
+                  setDraft((p) => ({ ...p, [mod.key]: v }))
+                }
+              />
+            ))}
+          </ScrollView>
+
+          <View style={modalStyles.footer}>
+            <View style={{ flex: 1 }}>
+              <Button
+                testID="perm-cancel"
+                label="Cancel"
+                variant="secondary"
+                onPress={onCancel}
+                fullWidth
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                testID="perm-save"
+                label="Save Permissions"
+                onPress={() => onSave(draft)}
+                fullWidth
+              />
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const modalStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: spacing.sm,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    marginBottom: 4,
+  },
+  title: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.onSurface,
+    flex: 1,
+  },
+  countPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  countText: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 12,
+    marginBottom: spacing.sm,
+    lineHeight: 16,
+  },
+  selectAllRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.xs,
+  },
+  selectAllInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  selectAllText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  selectAllHint: {
+    fontSize: 11,
+    color: colors.muted,
+  },
+  footer: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+});
 
 function StatCard({
   label,
@@ -897,6 +1195,73 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
     marginBottom: spacing.sm,
+  },
+  permHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  permCountPill: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  permChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  permChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.brandSecondary,
+  },
+  permChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onBrandSecondary,
+  },
+  permChipEmpty: {
+    fontSize: 12,
+    fontStyle: "italic",
+    color: colors.muted,
+  },
+  addPermBtn: {
+    marginTop: spacing.xs,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  addPermBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+    letterSpacing: 0.3,
+  },
+  permSubHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.sm,
+    lineHeight: 16,
+  },
+  permHint: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
   },
   permRow: {
     flexDirection: "row",

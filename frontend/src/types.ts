@@ -82,11 +82,29 @@ export type Trip = {
 export type UserRole = "super_admin" | "admin" | "supervisor";
 
 export type UserPermissions = {
+  // ---- Supervisor scope (booleans on Add flows) ----
   canAddCustomer: boolean;
   canAddVehicle: boolean;
   canAddDriver: boolean;
   canAddExpense: boolean;
   canMarkAttendance: boolean;
+  // ---- Admin scope (module access; Super Admin can toggle per Admin) ----
+  // When any of these is `false` the entire feature is hidden for that admin
+  // (bottom-tab, quick action, manage-screen entry, edit affordances).
+  // Undefined defaults to true so existing admins are not accidentally locked
+  // out on upgrade.
+  canAccessCustomers?: boolean;
+  canAccessTrips?: boolean;
+  canAccessDrivers?: boolean;
+  canAccessVehicles?: boolean;
+  canAccessMaterials?: boolean;
+  canAccessPayments?: boolean;
+  canAccessExpenses?: boolean;
+  canAccessReports?: boolean;
+  canAccessQuotesInvoices?: boolean;
+  canManageSupervisors?: boolean;
+  canViewDashboardAnalytics?: boolean;
+  canEditBranding?: boolean;
 };
 
 export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
@@ -96,6 +114,48 @@ export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
   canAddExpense: true,
   canMarkAttendance: true,
 };
+
+/** Full access — used as the default for freshly created Admins. */
+export const DEFAULT_ADMIN_PERMISSIONS: UserPermissions = {
+  canAddCustomer: true,
+  canAddVehicle: true,
+  canAddDriver: true,
+  canAddExpense: true,
+  canMarkAttendance: true,
+  canAccessCustomers: true,
+  canAccessTrips: true,
+  canAccessDrivers: true,
+  canAccessVehicles: true,
+  canAccessMaterials: true,
+  canAccessPayments: true,
+  canAccessExpenses: true,
+  canAccessReports: true,
+  canAccessQuotesInvoices: true,
+  canManageSupervisors: true,
+  canViewDashboardAnalytics: true,
+  canEditBranding: true,
+};
+
+/** Ordered list of admin-scope permission keys (used to render the toggle UI
+ * and to enumerate access checks). */
+export const ADMIN_PERMISSION_MODULES: {
+  key: keyof UserPermissions;
+  label: string;
+  description: string;
+}[] = [
+  { key: "canAccessCustomers", label: "Customers", description: "View and manage the customer ledger" },
+  { key: "canAccessTrips", label: "Trips", description: "Log deliveries and view trip history" },
+  { key: "canAccessDrivers", label: "Drivers", description: "Manage drivers, attendance & salaries" },
+  { key: "canAccessVehicles", label: "Vehicles", description: "Add and manage vehicle numbers" },
+  { key: "canAccessMaterials", label: "Materials", description: "Maintain the material list" },
+  { key: "canAccessPayments", label: "Payments", description: "Record and view customer payments" },
+  { key: "canAccessExpenses", label: "Expenses", description: "Log driver / vehicle expenses" },
+  { key: "canAccessReports", label: "Reports & PDFs", description: "Generate ledger and monthly PDFs" },
+  { key: "canAccessQuotesInvoices", label: "Quotes & Invoices", description: "Create quotes and tax invoices" },
+  { key: "canManageSupervisors", label: "Manage Supervisors", description: "Add and edit supervisor users" },
+  { key: "canViewDashboardAnalytics", label: "Dashboard Analytics", description: "See net balance, P&L widgets" },
+  { key: "canEditBranding", label: "Business Name & Logo", description: "Edit the tenant's branding" },
+];
 
 export type User = {
   id: string;

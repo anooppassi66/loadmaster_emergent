@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import type { User, UserRole } from "./types";
+import type { User, UserPermissions, UserRole } from "./types";
 import { getCurrentUser } from "./store";
 
 type AuthCtx = {
@@ -65,5 +65,39 @@ export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
   // Admin & super_admin: everything except the supervisor-only drivers tab
   // (they use the Manage screen for driver management).
   if (tab === "drivers") return false;
+  return true;
+}
+
+/**
+ * Central gate: does the current user have access to the given feature key?
+ * - Super admins always have full access.
+ * - Supervisors: currently share the tenant's Admin module access implicitly
+ *   (their fine-grained toggles live on the boolean supervisor keys).
+ * - Admins: check their own `permissions[key]`. `undefined` treated as
+ *   granted so existing accounts aren't accidentally locked after upgrade.
+ */
+export function hasAccess(
+  user: User | null | undefined,
+  key: keyof UserPermissions,
+): boolean {
+  if (!user) return false;
+  if (user.role === "super_admin") return true;
+  if (user.role === "admin") {
+    const v = user.permissions?.[key];
+    return v === undefined ? true : Boolean(v);
+  }
+  // Supervisor: rely on the boolean supervisor-scope keys only.
+  if (
+    key === "canAddCustomer" ||
+    key === "canAddVehicle" ||
+    key === "canAddDriver" ||
+    key === "canAddExpense" ||
+    key === "canMarkAttendance"
+  ) {
+    const v = user.permissions?.[key];
+    return v === undefined ? true : Boolean(v);
+  }
+  // For admin-scope keys (canAccess*), supervisors inherit their creator's
+  // access implicitly — we don't scope those any further today.
   return true;
 }

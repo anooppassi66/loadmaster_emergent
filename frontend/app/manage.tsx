@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signOut } from "../src/store";
-import { useAuth } from "../src/auth";
+import { hasAccess, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 
@@ -21,55 +21,69 @@ export default function ManageScreen() {
           paddingBottom: insets.bottom + spacing.xl,
         }}
       >
-        <Row
-          icon="▤"
-          label="Materials"
-          hint="Add/manage material types"
-          testID="manage-materials"
-          onPress={() => router.push("/add-material")}
-        />
-        <Row
-          icon="⛟"
-          label="Vehicles"
-          hint="Add/manage vehicle numbers"
-          testID="manage-vehicles"
-          onPress={() => router.push("/add-vehicle")}
-        />
-        <Row
-          icon="🚚"
-          label="Drivers"
-          hint="Add/manage driver names"
-          testID="manage-drivers"
-          onPress={() => router.push("/add-driver")}
-        />
-        <Row
-          icon="📈"
-          label="Driver Performance"
-          hint="See trips, revenue & profit per driver"
-          testID="manage-driver-performance"
-          onPress={() => router.push("/driver-performance")}
-        />
-        <Row
-          icon="🗓"
-          label="Attendance"
-          hint="Mark daily driver attendance"
-          testID="manage-attendance"
-          onPress={() => router.push("/attendance")}
-        />
-        <Row
-          icon="💸"
-          label="Expenses"
-          hint="Track daily overheads"
-          testID="manage-expenses"
-          onPress={() => router.push("/add-expense")}
-        />
-        <Row
-          icon="📄"
-          label="Quotes & Invoices"
-          hint="History · Re-open · Edit · Delete"
-          testID="manage-quotes"
-          onPress={() => router.push("/quotes-history")}
-        />
+        {hasAccess(me, "canAccessMaterials") ? (
+          <Row
+            icon="▤"
+            label="Materials"
+            hint="Add/manage material types"
+            testID="manage-materials"
+            onPress={() => router.push("/add-material")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessVehicles") ? (
+          <Row
+            icon="⛟"
+            label="Vehicles"
+            hint="Add/manage vehicle numbers"
+            testID="manage-vehicles"
+            onPress={() => router.push("/add-vehicle")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessDrivers") ? (
+          <Row
+            icon="🚚"
+            label="Drivers"
+            hint="Add/manage driver names"
+            testID="manage-drivers"
+            onPress={() => router.push("/add-driver")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessDrivers") && hasAccess(me, "canViewDashboardAnalytics") ? (
+          <Row
+            icon="📈"
+            label="Driver Performance"
+            hint="See trips, revenue & profit per driver"
+            testID="manage-driver-performance"
+            onPress={() => router.push("/driver-performance")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessDrivers") ? (
+          <Row
+            icon="🗓"
+            label="Attendance"
+            hint="Mark daily driver attendance"
+            testID="manage-attendance"
+            onPress={() => router.push("/attendance")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessExpenses") ? (
+          <Row
+            icon="💸"
+            label="Expenses"
+            hint="Track daily overheads"
+            testID="manage-expenses"
+            onPress={() => router.push("/add-expense")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessQuotesInvoices") ? (
+          <Row
+            icon="📄"
+            label="Quotes & Invoices"
+            hint="History · Re-open · Edit · Delete"
+            testID="manage-quotes"
+            onPress={() => router.push("/quotes-history")}
+          />
+        ) : null}
         <Row
           icon="☁︎"
           label="Data Backup"
@@ -77,7 +91,8 @@ export default function ManageScreen() {
           testID="manage-backup"
           onPress={() => router.push("/backup")}
         />
-        {me?.role === "super_admin" || me?.role === "admin" ? (
+        {me?.role === "super_admin" ||
+        (me?.role === "admin" && hasAccess(me, "canManageSupervisors")) ? (
           <Row
             icon="👥"
             label="Users"
@@ -90,7 +105,7 @@ export default function ManageScreen() {
             onPress={() => router.push("/users")}
           />
         ) : null}
-        {me?.role !== "supervisor" ? (
+        {me?.role !== "supervisor" && hasAccess(me, "canEditBranding") ? (
           <Row
             icon="🏢"
             label="Business Settings"
