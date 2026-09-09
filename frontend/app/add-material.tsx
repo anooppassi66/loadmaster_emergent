@@ -28,7 +28,13 @@ export default function AddMaterialScreen() {
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    setItems(await listMaterials());
+    const list = await listMaterials();
+    // Newest-added first.
+    setItems(
+      list.sort((a, b) =>
+        (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
+      ),
+    );
   }, []);
 
   useFocusEffect(

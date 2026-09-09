@@ -91,7 +91,15 @@ export default function AddExpenseScreen() {
 
   const load = useCallback(async () => {
     const [list, dr] = await Promise.all([listExpenses(), listDrivers()]);
-    setItems(list.sort((a, b) => (a.date < b.date ? 1 : -1)));
+    // Freshly recorded expense first (falls back to date for legacy entries).
+    setItems(
+      list.sort((a, b) => {
+        const ca = a.createdAt || "";
+        const cb = b.createdAt || "";
+        if (ca !== cb) return ca < cb ? 1 : -1;
+        return a.date < b.date ? 1 : -1;
+      }),
+    );
     setDrivers(dr);
     const newDrv = consumeLastAdded("driver");
     if (newDrv && dr.some((x) => x.id === newDrv)) {

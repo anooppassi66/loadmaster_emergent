@@ -29,7 +29,12 @@ export default function AddVehicleScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setItems(await listVehicles());
+    const list = await listVehicles();
+    setItems(
+      list.sort((a, b) =>
+        (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
+      ),
+    );
   }, []);
 
   useFocusEffect(

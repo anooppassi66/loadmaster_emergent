@@ -46,7 +46,12 @@ export default function DriversScreen() {
       listPublishedTrips(),
       listAttendance(),
     ]);
-    setDrivers(d);
+    // Newest driver at the top.
+    setDrivers(
+      d.sort((x, y) =>
+        (x.createdAt || "") < (y.createdAt || "") ? 1 : -1,
+      ),
+    );
     setTrips(t);
     setAttendance(a);
   }, []);

@@ -611,3 +611,17 @@ Same scoping mechanism applies to Trips, Payments, Materials, Vehicles, Drivers,
 5. **Frontend `addUser()`** (`/app/frontend/src/store.ts`): pre-checks the local user list and throws "A Super Admin already exists" before hitting the network — friendlier UX + defense in depth.
 
 Result on this environment: previously there were two super admins (Sandeep + Ravi). After the startup migration ran, Sandeep (older) remains super_admin, Ravi is now an admin.
+
+## Update (Jun 2026) — Newly-added entry always shows at the top
+
+Every primary list is now sorted by `createdAt` descending so a freshly saved record instantly lands at the top for both Super Admin and Admin/Supervisor users:
+- Customers tab (`(tabs)/customers.tsx`)
+- Trips tab (`(tabs)/trips.tsx`) — within each month bucket, newest-created appears first (the monthly bucket ordering itself stays newest-month-first)
+- Home "Recent Trips" and "Recent Payments" cards (`(tabs)/index.tsx`)
+- Home search results (trips)
+- Drivers tab (`(tabs)/drivers.tsx`)
+- Add Material / Add Vehicle / Add Driver list managers (used from Manage & from the "+ Add New" picker flow)
+- Add Expense list manager
+- Quote / Invoice history (`listQuotes()` in store.ts)
+
+Where a business date matters, it remains as the tie-breaker (e.g., two payments recorded in the same second fall back to payment date).

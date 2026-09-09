@@ -155,7 +155,11 @@ export default function HomeScreen() {
           site.includes(q)
         );
       })
-      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .sort((a, b) => {
+        const ca = a.createdAt || a.date || "";
+        const cb = b.createdAt || b.date || "";
+        return ca < cb ? 1 : -1;
+      })
       .slice(0, 30);
   }, [isSearching, allTrips, q, custName, matName, vehNum]);
 
@@ -517,8 +521,11 @@ export default function HomeScreen() {
           ) : (
             [...allPayments]
               .sort((a, b) => {
-                if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-                return a.createdAt < b.createdAt ? 1 : -1;
+                // Freshly recorded payment shows first, tie-break on date.
+                const ca = a.createdAt || "";
+                const cb = b.createdAt || "";
+                if (ca !== cb) return ca < cb ? 1 : -1;
+                return a.date < b.date ? 1 : -1;
               })
               .slice(0, 3)
               .map((p) => (

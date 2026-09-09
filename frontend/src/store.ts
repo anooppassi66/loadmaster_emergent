@@ -349,9 +349,13 @@ export async function setAttendance(
 export async function listQuotes(): Promise<QuoteRecord[]> {
   const list = await readList<QuoteRecord>(K.quotes);
   const scope = await getMyAdminScope();
-  return filterByAdminScope(list, scope).sort((a, b) =>
-    a.date < b.date ? 1 : -1,
-  );
+  // Newest-created quote first so freshly generated docs land at the top.
+  return filterByAdminScope(list, scope).sort((a, b) => {
+    const ca = a.createdAt || "";
+    const cb = b.createdAt || "";
+    if (ca !== cb) return ca < cb ? 1 : -1;
+    return a.date < b.date ? 1 : -1;
+  });
 }
 export async function getQuote(id: string): Promise<QuoteRecord | null> {
   const list = await readList<QuoteRecord>(K.quotes);

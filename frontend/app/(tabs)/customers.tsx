@@ -34,7 +34,15 @@ export default function CustomersScreen() {
 
   const load = useCallback(async () => {
     const r = await getAllCustomerBalances();
-    setRows(r.sort((a, b) => a.customer.name.localeCompare(b.customer.name)));
+    // Newest-created customer first — makes freshly added rows land at the top.
+    setRows(
+      r.sort((a, b) => {
+        const ca = a.customer.createdAt || "";
+        const cb = b.customer.createdAt || "";
+        if (ca === cb) return a.customer.name.localeCompare(b.customer.name);
+        return ca < cb ? 1 : -1;
+      }),
+    );
   }, []);
 
   useFocusEffect(

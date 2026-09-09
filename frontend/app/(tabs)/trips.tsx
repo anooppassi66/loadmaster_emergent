@@ -82,7 +82,17 @@ export default function TripsScreen() {
       listDrivers(),
       listUsers(),
     ]);
-    setTrips(t.sort((a, b) => (a.date < b.date ? 1 : -1)));
+    // Primary sort: newest-created first. If both share a createdAt (or one
+    // is missing), fall back to the trip's business date. Guarantees a fresh
+    // save lands at the top of the Trips tab regardless of trip date.
+    setTrips(
+      t.sort((a, b) => {
+        const ca = a.createdAt || "";
+        const cb = b.createdAt || "";
+        if (ca && cb && ca !== cb) return ca < cb ? 1 : -1;
+        return a.date < b.date ? 1 : -1;
+      }),
+    );
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);

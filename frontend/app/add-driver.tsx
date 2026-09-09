@@ -47,7 +47,12 @@ export default function AddDriverScreen() {
   }>({});
 
   const load = useCallback(async () => {
-    setItems(await listDrivers());
+    const list = await listDrivers();
+    setItems(
+      list.sort((a, b) =>
+        (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
+      ),
+    );
   }, []);
 
   useFocusEffect(
