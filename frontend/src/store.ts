@@ -1015,6 +1015,15 @@ export async function addUser(input: {
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
+  // Only ONE Super Admin ever. Reject early on the client.
+  if (
+    input.role === "super_admin" &&
+    list.some((u) => u.role === "super_admin")
+  ) {
+    throw new Error(
+      "A Super Admin already exists. Only one Super Admin is allowed.",
+    );
+  }
   // Cross-role phone uniqueness
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");

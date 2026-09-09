@@ -790,6 +790,31 @@ app.add_middleware(
 )
 
 
+@app.on_event("startup")
+async def _enforce_single_super_admin():
+    """Migration: keep the OLDEST super_admin and demote every other super_admin
+    to `admin`. Preserves their data, credentials, and access."""
+    supers = (
+        await db.users.find({"role": "super_admin"})
+        .sort("createdAt", 1)
+        .to_list(100)
+    )
+    if len(supers) <= 1:
+        return
+    to_demote = supers[1:]  # keep the first (oldest) super_admin
+    ids = [u["id"] for u in to_demote]
+    await db.users.update_many(
+        {"id": {"$in": ids}},
+        {"$set": {"role": "admin", "updatedAt": now_iso()}},
+    )
+    names = ", ".join(u.get("name", "?") for u in to_demote)
+    logger.info(
+        "Trimmed %d extra super_admin(s) to admin: %s",
+        len(to_demote),
+        names,
+    )
+
+
 @app.on_event("shutdown")
 async def _shutdown():
     client.close()

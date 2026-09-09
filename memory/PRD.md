@@ -597,3 +597,17 @@ Root cause of "customer added by Super Admin doesn't show on Admin1's dashboard"
 - Super Admin can flip back to "All Tenants" to see everything, or into any Admin to work inside their sandbox
 
 Same scoping mechanism applies to Trips, Payments, Materials, Vehicles, Drivers, Expenses, Attendances, Quotes — because they all flow through `getMyAdminScope()`.
+
+## Update (Jun 2026) — Only ONE Super Admin enforced everywhere
+
+1. **Backend `POST /api/users`** already rejected a second super_admin (existing check). Confirmed still works.
+2. **Backend `POST /api/bootstrap`** only runs when the users collection is empty, so it can only ever seed one super_admin.
+3. **New backend startup migration** — `_enforce_single_super_admin` — runs whenever the FastAPI process starts up:
+   - Fetches all `role="super_admin"` users sorted by `createdAt` ascending
+   - Keeps the OLDEST as super_admin
+   - **Demotes every other super_admin to `admin`** (preserving their name, phone, PIN, data)
+   - Logs the trimmed users
+4. **Frontend `users.tsx` ROLE_OPTIONS**: removed the "Super Admin" option entirely. Managers can only add Admin or Supervisor roles. Existing Super Admin still displays correctly through explicit code paths.
+5. **Frontend `addUser()`** (`/app/frontend/src/store.ts`): pre-checks the local user list and throws "A Super Admin already exists" before hitting the network — friendlier UX + defense in depth.
+
+Result on this environment: previously there were two super admins (Sandeep + Ravi). After the startup migration ran, Sandeep (older) remains super_admin, Ravi is now an admin.
