@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, QuoteRecord, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, PurchaseBill, QuoteRecord, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
@@ -13,12 +13,10 @@ const K = {
   expenses: "gsm:expenses",
   attendances: "gsm:attendances",
   quotes: "gsm:quotes",
+  purchaseBills: "gsm:purchase_bills",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
-  // Super-admin only: id of the Admin currently being "managed". When set,
-  // reads/writes are scoped to that Admin's tenant. When null, super admin
-  // sees everything and new records go to the global (null) scope.
   activeTenant: "gsm:active_tenant",
 };
 
@@ -401,6 +399,99 @@ export async function deleteQuote(id: string): Promise<void> {
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);
+}
+
+
+// ------------------ Purchase Bills ------------------
+
+export async function listPurchaseBills(): Promise<PurchaseBill[]> {
+  const list = await readList<PurchaseBill>(K.purchaseBills);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope).sort((a, b) =>
+    (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
+  );
+}
+
+async function listAllPurchaseBillsRaw(): Promise<PurchaseBill[]> {
+  return readList<PurchaseBill>(K.purchaseBills);
+}
+
+export async function getPurchaseBill(
+  id: string,
+): Promise<PurchaseBill | undefined> {
+  const list = await listAllPurchaseBillsRaw();
+  return list.find((b) => b.id === id);
+}
+
+export async function addPurchaseBill(input: {
+  sellerName: string;
+  sellerGstin?: string;
+  invoiceNo: string;
+  invoiceDate: string;
+  taxableAmount: number;
+  totalAmount: number;
+  billPhoto?: string;
+  gstr2bStatus?: "pending" | "verified";
+  note?: string;
+}): Promise<PurchaseBill> {
+  const list = await listAllPurchaseBillsRaw();
+  const scope = await getMyAdminScope();
+  const bill: PurchaseBill = {
+    id: uid(),
+    adminId: scope,
+    sellerName: input.sellerName.trim(),
+    sellerGstin: input.sellerGstin?.trim().toUpperCase() || "",
+    invoiceNo: input.invoiceNo.trim(),
+    invoiceDate: input.invoiceDate,
+    taxableAmount: input.taxableAmount || 0,
+    totalAmount: input.totalAmount || 0,
+    billPhoto: input.billPhoto,
+    gstr2bStatus: input.gstr2bStatus || "pending",
+    returnStatus: "pending",
+    note: input.note?.trim() || "",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  list.push(bill);
+  await writeList(K.purchaseBills, list);
+  pushEntity("purchase_bills", bill);
+  return bill;
+}
+
+export async function updatePurchaseBill(
+  id: string,
+  patch: Partial<Omit<PurchaseBill, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await listAllPurchaseBillsRaw();
+  const nextPatch = { ...patch, updatedAt: new Date().toISOString() };
+  const next = list.map((b) => (b.id === id ? { ...b, ...nextPatch } : b));
+  await writeList(K.purchaseBills, next);
+  pushUpdate("purchase_bills", id, nextPatch);
+}
+
+export async function markPurchaseBillReturnFiled(id: string): Promise<void> {
+  await updatePurchaseBill(id, {
+    returnStatus: "filed",
+    returnMarkedAt: new Date().toISOString(),
+  });
+}
+
+export async function markPurchaseBillPending(id: string): Promise<void> {
+  await updatePurchaseBill(id, {
+    returnStatus: "pending",
+    returnMarkedAt: undefined,
+  });
+}
+
+export async function deletePurchaseBill(id: string): Promise<void> {
+  const list = await listAllPurchaseBillsRaw();
+  await writeList(K.purchaseBills, list.filter((b) => b.id !== id));
+  pushDelete("purchase_bills", id);
+}
+
+/** Purchase bills for the current admin whose GST return is still pending. */
+export async function listPendingPurchaseBills(): Promise<PurchaseBill[]> {
+  return (await listPurchaseBills()).filter((b) => b.returnStatus !== "filed");
 }
 
 

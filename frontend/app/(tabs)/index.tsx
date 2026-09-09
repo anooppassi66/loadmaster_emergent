@@ -24,6 +24,7 @@ import {
   listMaterials,
   listPayments,
   listPublishedTrips,
+  listPendingPurchaseBills,
   listTripsMissingBillPhoto,
   listVehicles,
   setActiveTenantId,
@@ -64,6 +65,7 @@ export default function HomeScreen() {
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [missingBillCount, setMissingBillCount] = useState(0);
+  const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -91,6 +93,13 @@ export default function HomeScreen() {
       setGstReminderActive(false);
     }
     setMissingBillCount((await listTripsMissingBillPhoto()).length);
+    if (me?.role !== "supervisor") {
+      const pend = await listPendingPurchaseBills();
+      const today = new Date().getDate();
+      setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+    } else {
+      setPendingPurchaseCount(0);
+    }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -260,7 +269,8 @@ export default function HomeScreen() {
                 const total =
                   followUps +
                   (gstReminderActive ? 1 : 0) +
-                  (missingBillCount > 0 ? 1 : 0);
+                  (missingBillCount > 0 ? 1 : 0) +
+                  (pendingPurchaseCount > 0 ? 1 : 0);
                 return total > 0 ? (
                   <View style={styles.bellBadge}>
                     <Text style={styles.bellBadgeText}>{total}</Text>

@@ -709,3 +709,25 @@ Enforcement wired at:
 - **Notifications page** shows a solid amber card *Bill Photo Missing — N saved trip(s) have no bill photo yet…* whenever the count is > 0. Tapping routes to `/missing-bills`.
 - **Home bell badge** now includes `+1` when there are any trips missing a bill photo (works for Admins **and** Supervisors — supervisors save the trips in the field, so they can attach the photo later from the reminder).
 - Verified end-to-end (Admin1): saved a trip without a bill photo → bell shows "1" → Notifications card visible → tap opens the list → row shows customer/material/DC/site/amount + "Add photo →" CTA that opens the trip in edit mode.
+
+## Update (Jun 2026) — Purchase Bills tracker + GST return reminder
+
+### Data model
+- New `PurchaseBill` type (frontend `types.ts` + backend `server.py`) with adminId scoping. Fields: `sellerName`, `sellerGstin`, `invoiceNo`, `invoiceDate`, `taxableAmount`, `totalAmount`, `billPhoto`, `gstr2bStatus` (pending/verified), `returnStatus` (pending/filed), `returnMarkedAt`, `note`, `createdAt`, `updatedAt`.
+- Backend `make_crud("purchase_bills", "purchase_bills", PurchaseBill)` + `/api/sync` payload now includes `purchase_bills`.
+
+### Store (offline-first)
+- `listPurchaseBills`, `getPurchaseBill`, `addPurchaseBill`, `updatePurchaseBill`, `deletePurchaseBill`, `markPurchaseBillReturnFiled`, `markPurchaseBillPending`, `listPendingPurchaseBills` in `/app/frontend/src/store.ts`. Sorted newest-created-first, tenant-scoped by `adminId`.
+- Sync entity `purchase_bills` wired into `/app/frontend/src/sync.ts` cache map + pull loop.
+
+### UI
+- New screen `/app/frontend/app/purchase-bills.tsx` — **Pending / Filed** tab list, FAB, rich card per bill (seller, invoice + date, GSTIN, total & taxable, GSTR-2B chip, Return chip), two action buttons at the bottom: **❌ Not Filed** (deletes the bill after confirmation) and **✅ Return Filed – OK** (moves it to the Filed tab). Filed rows expose "Move to Pending" and "Delete".
+- New screen `/app/frontend/app/add-purchase-bill.tsx` — clean form for all fields with an "Upload GST Bill" image picker (JPG/PNG from gallery) and a GSTR-2B status picker (Pending/Verified).
+- Added to Manage screen under `Purchase Bills` row, gated on `canAccessReports` permission.
+
+### Reminder
+- **Notifications page** shows a solid brown "Purchase Bill Reminder" card at the top whenever the current day is >= 14 AND at least one purchase bill has `returnStatus = "pending"`. Message: *"You have purchase bills pending for return verification."* Tap → routes to `/purchase-bills`.
+- **Home bell badge** now includes `+1` when `pendingPurchaseCount > 0` on/after the 14th. Supervisors excluded (owner-level compliance task).
+
+### Verified E2E
+Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears under Pending (1) → tapped **Return Filed – OK** → moved to Filed tab (1) with the Return: Filed badge and Move to Pending / Delete actions.

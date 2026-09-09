@@ -263,3 +263,24 @@ export type Attendance = {
 export type LedgerRow =
   | ({ type: "trip" } & Trip & { materialName?: string; vehicleNumber?: string })
   | ({ type: "payment" } & Payment);
+
+export type Gstr2bStatus = "pending" | "verified";
+export type PurchaseReturnStatus = "pending" | "filed";
+
+export type PurchaseBill = {
+  id: string;
+  adminId?: string | null;
+  sellerName: string;
+  sellerGstin?: string;
+  invoiceNo: string;
+  invoiceDate: string; // YYYY-MM-DD
+  taxableAmount: number;
+  totalAmount: number;
+  billPhoto?: string; // data URL / file URI
+  gstr2bStatus: Gstr2bStatus;
+  returnStatus: PurchaseReturnStatus;
+  returnMarkedAt?: string;
+  note?: string;
+  createdAt: string;
+  updatedAt?: string;
+};

@@ -224,6 +224,25 @@ class Attendance(BaseModel):
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
+class PurchaseBill(BaseModel):
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    sellerName: str
+    sellerGstin: Optional[str] = ""
+    invoiceNo: str
+    invoiceDate: str
+    taxableAmount: float = 0
+    totalAmount: float = 0
+    billPhoto: Optional[str] = None
+    gstr2bStatus: str = "pending"
+    returnStatus: str = "pending"
+    returnMarkedAt: Optional[str] = None
+    note: Optional[str] = ""
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+
 
 class Quote(BaseModel):
     id: str = Field(default_factory=new_id)
@@ -798,6 +817,7 @@ make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)
 make_crud("attendances", "attendances", Attendance)
 make_crud("quotes", "quotes", Quote)
+make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 
 
 # ---------- Delta sync ----------
@@ -826,6 +846,7 @@ async def sync(since: Optional[str] = None):
         "expenses": await _fetch("expenses"),
         "attendances": await _fetch("attendances"),
         "quotes": await _fetch("quotes"),
+        "purchase_bills": await _fetch("purchase_bills"),
     }
 
 

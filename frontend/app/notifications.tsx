@@ -17,6 +17,7 @@ import {
   formatDate,
   getAllCustomerBalances,
   getMyAdminScope,
+  listPendingPurchaseBills,
   listTripsMissingBillPhoto,
   updateCustomer,
 } from "../src/store";
@@ -61,6 +62,7 @@ export default function NotificationsScreen() {
   const [gstDue, setGstDue] = useState(false);
   const [gstScope, setGstScope] = useState<string | null>(null);
   const [missingBillCount, setMissingBillCount] = useState(0);
+  const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -75,6 +77,15 @@ export default function NotificationsScreen() {
     // often forget the photo when saving trips in the field).
     const missing = await listTripsMissingBillPhoto();
     setMissingBillCount(missing.length);
+    // Purchase bill (GST return) reminder — admin-only.
+    if (!isSupervisor) {
+      const pend = await listPendingPurchaseBills();
+      // Only nudge from the 14th onward, matching the GST reminder cycle.
+      const today = new Date().getDate();
+      setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+    } else {
+      setPendingPurchaseCount(0);
+    }
     // Show GST reminder only to Admin / Super Admin (not supervisors)
     if (!isSupervisor) {
       const scope = await getMyAdminScope();
@@ -170,6 +181,29 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {pendingPurchaseCount > 0 ? (
+          <Pressable
+            testID="purchase-bill-reminder-card"
+            onPress={() => router.push("/purchase-bills")}
+            style={({ pressed }) => [
+              styles.pbCard,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <View style={styles.pbIcon}>
+              <Ionicons name="receipt" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pbTitle}>Purchase Bill Reminder</Text>
+              <Text style={styles.pbSub}>
+                You have purchase bills pending for return verification.
+              </Text>
+              <Text style={styles.pbMeta}>
+                {pendingPurchaseCount} pending · Tap to open →
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
         {missingBillCount > 0 ? (
           <Pressable
             testID="missing-bills-card"
@@ -556,6 +590,48 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pbCard: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    padding: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: "#7C2D12",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  pbIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#EA580C",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pbTitle: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 2,
+  },
+  pbSub: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  pbMeta: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 11,
+    marginTop: 6,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+
   gstCard: {
     flexDirection: "row",
     gap: spacing.sm,

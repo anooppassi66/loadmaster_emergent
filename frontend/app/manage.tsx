@@ -84,6 +84,15 @@ export default function ManageScreen() {
             onPress={() => router.push("/quotes-history")}
           />
         ) : null}
+        {hasAccess(me, "canAccessReports") ? (
+          <Row
+            icon="🧾"
+            label="Purchase Bills"
+            hint="Track GSTR-2B & return filing status"
+            testID="manage-purchase-bills"
+            onPress={() => router.push("/purchase-bills")}
+          />
+        ) : null}
         <Row
           icon="☁︎"
           label="Data Backup"
