@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend Playwright validation of the picker-hints auto-select flow at mobile viewport 390x844. All 7 target flows PASS: (1) direct 'Add Customer' from Customers tab saves without error and the card persists in the list; (2-5) inside Add Trip, tapping '+ Add New' inside Customer / Material / Vehicle / Driver PickerModal routes to the respective add-* screen with ?pickerReturn=1, saves the record and auto-returns to Add Trip with the fresh record auto-selected in the SelectRow (NOT stuck on manager list); (6) Save Trip succeeds and the new trip appears on the Trips tab; (7) Add Payment customer picker '+ Add New' also auto-selects the fresh customer. Bootstrap of Super Admin via /onboarding is blocked because backend already has a seeded Super Admin (Sandeep 9666888937) and POST /api/users returns 400 for a second super_admin — signed in via /login with the seeded creds instead (documented in /app/memory/test_credentials.md). One frontend UX nit: from the Home screen the bottom-tab label 'Customers' collides with a section heading 'Customers' — get_by_text('Customers').first picks the section, not the tab; not a real bug (URL routing works), but worth adding testID to the tab bar buttons.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/users (onboarding create super_admin)",
+        "issue": "Onboarding screen (used on fresh device / cleared AsyncStorage) tries to POST /api/users with role=super_admin, but backend enforces single-Super-Admin at server.py L615-617 and returns 400 when a super_admin already exists. Fresh-device UX: /onboarding then shows generic 400 error even though the correct action is 'Sign in'. Consider redirecting to /login when GET /api/bootstrap indicates super_admin already exists, or improving the error message. Not related to the picker-hints fix."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "(tabs)/_layout.tsx", "issues": ["Bottom tab pressables lack testID (only screen names). Compounded with duplicate 'Customers'/'Trips' text on the Home screen (section headings vs tab labels), tests must navigate via URL instead of tab tap. Add tabBarButtonTestID or wrap tab.Screen with testID='tab-<name>'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_16.json"
+  ],
+  "action_items": [
+    "OPTIONAL: Add testID to bottom-tab buttons in app/(tabs)/_layout.tsx so E2E can tap tabs by testID rather than by text (currently there are two 'Customers' / 'Trips' texts on Home which trips up get_by_text). Non-blocking.",
+    "OPTIONAL: On fresh device where a Super Admin already exists in backend, /onboarding should either auto-redirect to /login or show a cleaner 'This device is not signed in — please sign in' message instead of a raw 400 from POST /api/users."
+  ],
+  "critical_code_review_comments": [
+    "src/pickerHints.ts: module-level singleton is fine for RN runtime; consumeLastAdded correctly clears state so a second visit doesn't stale-select — verified in add-trip.tsx load() at L108-127.",
+    "add-material/vehicle/driver: pickerReturn branch calls setLastAdded then router.back() BEFORE the manager list load()/setName reset — correct order.",
+    "add-trip.tsx: useFocusEffect(load) runs consumeLastAdded('customer'|'material'|'vehicle'|'driver') and only sets state if the id exists in the just-fetched list — safe against a stale hint from another form.",
+    "add-payment.tsx uses the same pattern for customer only — expected because payments don't have material/vehicle/driver pickers."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100% (7/7 flows)"},
+  "seed_data_creation": "Created and cleaned up: 8 test customers (TEST_Ravi_*, TEST_SiteTwo_*, TEST_Payer_*), 4 test materials (TEST_Sand_*), 1 test vehicle (TS10AB____), 3 test drivers (TEST_Kishore_*), 1 test trip (siteLandmark=KPHB Colony, rate=1200, quantity=10). All removed from test_database via MongoClient after tests. Verified 0 residual TEST_* rows.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fresh browser localStorage always lands on /onboarding but backend refuses to create a second super_admin, so tests must sign in with seeded Sandeep 9666888937 / PIN 1111 (see /app/memory/test_credentials.md). Bottom tabs lack testID and Home page has duplicate 'Customers'/'Trips' section headings; navigate via URL (/customers, /trips) instead of get_by_text. All picker '+ Add New' testIDs are 'picker-add-new'; SelectRow testIDs are add-trip-customer/material/vehicle/driver and add-payment-customer. The picker-hints fix works end-to-end for all four entity kinds in Add Trip and for customer in Add Payment.",
+  "rca_of_issue": "N/A — original picker-hints regression is FIXED. Reproduction of the original bug (before fix) would be: open Add Trip → tap Customer → '+ Add New' → save; without the pickerHints module the Add Customer screen would either loop back to the customer manager or return to Add Trip with the SelectRow still blank. With the current implementation (src/pickerHints.ts + ?pickerReturn=1 wiring on 4 add-* screens + consumeLastAdded in add-trip.tsx and add-payment.tsx useFocusEffect), the parent form auto-selects the fresh record on router.back()."
+}
