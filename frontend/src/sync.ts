@@ -46,7 +46,9 @@ async function readCache(entity: string): Promise<any[]> {
 /** Merges incoming rows into local cache by id. Called by pull-sync.
  *  When `isFullSync` is true, the `users` cache is REPLACED with the server
  *  list (drops orphaned local rows). Rows carrying `deleted: true` are
- *  removed from the local cache so soft-deletes propagate across devices. */
+ *  removed from the local cache so soft-deletes propagate across devices.
+ *  Returns the count of rows that were added OR meaningfully changed so
+ *  the UI can refresh when an admin edits/approves a trip. */
 async function mergeIntoCache(
   entity: string,
   incoming: any[],
@@ -69,13 +71,25 @@ async function mergeIntoCache(
   }
   const current = await readCache(entity);
   const byId = new Map<string, any>(current.map((r: any) => [r.id, r]));
-  let added = 0;
+  let changed = 0;
   for (const r of alive) {
-    if (!byId.has(r.id)) added++;
+    const existing = byId.get(r.id);
+    if (!existing) {
+      changed++;
+    } else {
+      // Detect meaningful updates so live-polling clients refresh their UI
+      // (e.g. an Admin approving a Supervisor's draft trip flips status,
+      // amount, quantity, etc.).
+      const prevStamp = existing.updatedAt || existing.createdAt || "";
+      const nextStamp = r.updatedAt || r.createdAt || "";
+      if (nextStamp && nextStamp !== prevStamp) changed++;
+    }
     byId.set(r.id, r);
   }
   // Drop soft-deleted rows.
-  for (const id of deletedIds) byId.delete(id);
+  for (const id of deletedIds) {
+    if (byId.delete(id)) changed++;
+  }
   let merged = Array.from(byId.values());
   // Reconciliation for users: drop any local user whose phoneNorm collides
   // with another user whose id was returned by the server (server wins).
@@ -97,7 +111,7 @@ async function mergeIntoCache(
     });
   }
   await writeCache(entity, merged);
-  return added;
+  return changed;
 }
 
 export type SyncStats = {
