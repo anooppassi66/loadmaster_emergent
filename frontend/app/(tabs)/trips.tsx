@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   SectionList,
@@ -105,6 +105,42 @@ export default function TripsScreen() {
       load();
     }, [load]),
   );
+
+  // For supervisors: count their own pending drafts (drives the bell badge)
+  // and detect when one of their drafts flips to published (drives the
+  // celebratory toast). We track previously-seen draft IDs in a ref so we
+  // only fire the toast once per approval.
+  const seenDraftIdsRef = useRef<Set<string> | null>(null);
+  const myPendingDrafts = useMemo(
+    () =>
+      isSupervisor
+        ? trips.filter(
+            (t) => t.status === "draft" && t.createdByUserId === me?.id,
+          )
+        : [],
+    [trips, isSupervisor, me?.id],
+  );
+  const myDraftCount = myPendingDrafts.length;
+
+  useEffect(() => {
+    if (!isSupervisor || !me?.id) return;
+    const prevDraftIds = seenDraftIdsRef.current;
+    const currentDraftIds = new Set(myPendingDrafts.map((t) => t.id));
+    // Skip the first render so we don't toast for pre-existing drafts.
+    if (prevDraftIds) {
+      for (const id of prevDraftIds) {
+        if (currentDraftIds.has(id)) continue;
+        // This trip was a draft on the previous poll but isn't in the
+        // current draft list — either approved (status !== draft) or deleted.
+        const stillThere = trips.find((t) => t.id === id);
+        if (stillThere && stillThere.status !== "draft") {
+          const dc = stillThere.dcNo || "your trip";
+          toast.show(`🎉 Your DC ${dc} was approved`);
+        }
+      }
+    }
+    seenDraftIdsRef.current = currentDraftIds;
+  }, [myPendingDrafts, trips, isSupervisor, me?.id, toast]);
 
   const filtered = useMemo(() => {
     // Supervisors ONLY see draft (pending-approval) trips. Once an admin
@@ -271,7 +307,17 @@ export default function TripsScreen() {
           {me ? (
             <Pressable
               testID="trips-followups-bell"
-              onPress={() => router.push("/notifications")}
+              onPress={() => {
+                if (isSupervisor) {
+                  toast.show(
+                    myDraftCount > 0
+                      ? `⏳ ${myDraftCount} draft${myDraftCount > 1 ? "s" : ""} waiting for admin approval`
+                      : "✅ No drafts pending — you're all caught up!",
+                  );
+                } else {
+                  router.push("/notifications");
+                }
+              }}
               style={({ pressed }) => [
                 styles.iconAction,
                 pressed && { opacity: 0.75 },
@@ -283,10 +329,14 @@ export default function TripsScreen() {
                 size={20}
                 color={colors.brandPrimary}
               />
-              {customers.filter((c) => c.followUp).length > 0 ? (
+              {(isSupervisor
+                ? myDraftCount
+                : customers.filter((c) => c.followUp).length) > 0 ? (
                 <View style={styles.bellBadge}>
                   <Text style={styles.bellBadgeText}>
-                    {customers.filter((c) => c.followUp).length}
+                    {isSupervisor
+                      ? myDraftCount
+                      : customers.filter((c) => c.followUp).length}
                   </Text>
                 </View>
               ) : null}
