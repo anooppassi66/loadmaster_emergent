@@ -256,6 +256,10 @@ class Trip(BaseModel):
     createdByUserId: Optional[str] = None
     approvedByUserId: Optional[str] = None
     approvedAt: Optional[str] = None
+    # Payment source for the trip's purchase amount:
+    # - "advance" (default): deducts from the supervisor's cash advance.
+    # - "admin_paid":  admin paid the purchase directly; no ledger deduction.
+    paymentSource: Optional[str] = "advance"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

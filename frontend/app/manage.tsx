@@ -114,6 +114,15 @@ export default function ManageScreen() {
             onPress={() => router.push("/users")}
           />
         ) : null}
+        {me?.role !== "supervisor" ? (
+          <Row
+            icon="💰"
+            label="Supervisor Advances"
+            hint="Give cash advances · track daily expenses"
+            testID="manage-advances"
+            onPress={() => router.push("/supervisor-advances")}
+          />
+        ) : null}
         {me?.role !== "supervisor" && hasAccess(me, "canEditBranding") ? (
           <Row
             icon="🏢"

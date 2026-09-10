@@ -77,6 +77,14 @@ export type Trip = {
   createdByUserId?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
+  /**
+   * How the purchase-side cash for this trip was funded:
+   * - "advance": deducted from the supervisor's cash advance ledger.
+   * - "admin_paid": admin paid the seller/quarry directly, so this trip
+   *   is NOT counted against the supervisor's balance.
+   * Defaults to "advance" for backward-compatibility.
+   */
+  paymentSource?: "advance" | "admin_paid";
 };
 
 export type UserRole = "super_admin" | "admin" | "supervisor";

@@ -227,42 +227,76 @@ export default function SupervisorBalanceDetailScreen() {
             </Text>
           </View>
         ) : (
-          grouped.map((g) => (
-            <View key={g.date} style={styles.dayGroup}>
-              <Text style={styles.dayLabel}>{formatDay(g.date)}</Text>
-              {g.rows.map((r) => (
-                <View key={r.id} style={styles.row} testID={`sup-row-${r.id}`}>
-                  <View
-                    style={[
-                      styles.dot,
-                      r.kind === "advance"
-                        ? styles.dotAdvance
-                        : r.kind === "settlement"
-                          ? styles.dotSettle
-                          : r.kind === "trip"
-                            ? styles.dotTrip
-                            : styles.dotExpense,
-                    ]}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowLabel}>{r.label}</Text>
-                    {r.note ? (
-                      <Text style={styles.rowNote}>{r.note}</Text>
-                    ) : null}
-                  </View>
+          grouped.map((g) => {
+            const dayTotal = g.rows.reduce((s, r) => s + r.amount, 0);
+            const dayIn = g.rows
+              .filter((r) => r.amount > 0)
+              .reduce((s, r) => s + r.amount, 0);
+            const dayOut = -g.rows
+              .filter((r) => r.amount < 0)
+              .reduce((s, r) => s + r.amount, 0);
+            return (
+              <View key={g.date} style={styles.dayGroup}>
+                <View style={styles.dayHead}>
+                  <Text style={styles.dayLabel}>{formatDay(g.date)}</Text>
                   <Text
                     style={[
-                      styles.rowAmt,
-                      r.amount >= 0 ? styles.rowAmtPos : styles.rowAmtNeg,
+                      styles.dayTotal,
+                      dayTotal < 0 ? styles.rowAmtNeg : styles.rowAmtPos,
                     ]}
                   >
-                    {r.amount >= 0 ? "+" : "−"}
-                    {formatCurrency(Math.abs(r.amount))}
+                    {dayTotal >= 0 ? "+" : "−"}
+                    {formatCurrency(Math.abs(dayTotal))}
                   </Text>
                 </View>
-              ))}
-            </View>
-          ))
+                {dayIn > 0 || dayOut > 0 ? (
+                  <View style={styles.daySubRow}>
+                    {dayIn > 0 ? (
+                      <Text style={styles.dayInSub}>
+                        Received {formatCurrency(dayIn)}
+                      </Text>
+                    ) : null}
+                    {dayOut > 0 ? (
+                      <Text style={styles.dayOutSub}>
+                        Spent {formatCurrency(dayOut)}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+                {g.rows.map((r) => (
+                  <View key={r.id} style={styles.row} testID={`sup-row-${r.id}`}>
+                    <View
+                      style={[
+                        styles.dot,
+                        r.kind === "advance"
+                          ? styles.dotAdvance
+                          : r.kind === "settlement"
+                            ? styles.dotSettle
+                            : r.kind === "trip"
+                              ? styles.dotTrip
+                              : styles.dotExpense,
+                      ]}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowLabel}>{r.label}</Text>
+                      {r.note ? (
+                        <Text style={styles.rowNote}>{r.note}</Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.rowAmt,
+                        r.amount >= 0 ? styles.rowAmtPos : styles.rowAmtNeg,
+                      ]}
+                    >
+                      {r.amount >= 0 ? "+" : "−"}
+                      {formatCurrency(Math.abs(r.amount))}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            );
+          })
         )}
       </ScrollView>
 
@@ -513,6 +547,32 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: "uppercase",
     marginBottom: 6,
+  },
+  dayHead: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  dayTotal: {
+    fontSize: 14,
+    fontWeight: "900",
+    fontVariant: ["tabular-nums"],
+  },
+  daySubRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 6,
+  },
+  dayInSub: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.success,
+  },
+  dayOutSub: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.danger,
   },
   row: {
     flexDirection: "row",

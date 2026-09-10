@@ -1471,7 +1471,10 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
     (t) =>
       t.createdByUserId === supervisorId &&
       (t.purchaseQuantity || 0) > 0 &&
-      (t.purchaseRate || 0) > 0,
+      (t.purchaseRate || 0) > 0 &&
+      // "admin_paid" trips are paid by the admin directly, so they do
+      // NOT count against the supervisor's advance balance.
+      t.paymentSource !== "admin_paid",
   );
   const expenses = (await readList<Expense>(K.expenses)).filter(
     (e) => e.createdByUserId === supervisorId,

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -79,6 +80,12 @@ export default function AddTripScreen() {
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  // Payment source: whose cash paid the seller for this trip's purchase.
+  // Only surfaced to supervisors — admins & super admins treat all trips
+  // as "admin_paid" implicitly (no advance ledger to deduct from).
+  const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
+    "advance",
+  );
   // Auto-link: sale qty mirrors purchase qty unless user manually changes it
   const [saleQtyManual, setSaleQtyManual] = useState(false);
 
@@ -164,6 +171,11 @@ export default function AddTripScreen() {
             : "";
       setPurchaseQty(pQty);
       setPurchaseRate(pRate);
+      // Preserve the original payment source on edit; default to "advance"
+      // when the record predates this feature.
+      setPaymentSource(
+        t.paymentSource === "admin_paid" ? "admin_paid" : "advance",
+      );
       if (approvingNow) {
         // Draft trips are saved with sale qty/rate = 0 by the supervisor.
         // Pre-fill sale QTY from purchase QTY so admin only enters the RATE.
@@ -271,6 +283,11 @@ export default function AddTripScreen() {
       costPerUnit: undefined,
       date: iso,
       status,
+      // Persist payment source so the supervisor advance ledger knows
+      // whether to deduct this trip. Only supervisors see the picker;
+      // for admin/super_admin authored trips we default to "admin_paid"
+      // (they don't have an advance ledger).
+      paymentSource: isSupervisor ? paymentSource : "admin_paid",
     };
     // Only set createdByUserId on brand-new trips. On edit/approve keep the
     // existing value (writing `undefined` here overwrites the field in the
@@ -444,6 +461,58 @@ export default function AddTripScreen() {
                 {formatCurrency(purchaseAmount)}
               </Text>
             </View>
+            {isSupervisor ? (
+              <View style={styles.paymentSourceWrap} testID="payment-source">
+                <Text style={styles.paymentSourceLabel}>
+                  How was this paid?
+                </Text>
+                <View style={styles.paymentSourceRow}>
+                  <Pressable
+                    testID="payment-source-advance"
+                    onPress={() => setPaymentSource("advance")}
+                    style={[
+                      styles.paymentSourceBtn,
+                      paymentSource === "advance" &&
+                        styles.paymentSourceBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentSourceText,
+                        paymentSource === "advance" &&
+                          styles.paymentSourceTextActive,
+                      ]}
+                    >
+                      From my advance
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    testID="payment-source-admin"
+                    onPress={() => setPaymentSource("admin_paid")}
+                    style={[
+                      styles.paymentSourceBtn,
+                      paymentSource === "admin_paid" &&
+                        styles.paymentSourceBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.paymentSourceText,
+                        paymentSource === "admin_paid" &&
+                          styles.paymentSourceTextActive,
+                      ]}
+                    >
+                      Admin paid directly
+                    </Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.paymentSourceHint}>
+                  {paymentSource === "advance"
+                    ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
+                    : "This trip won't touch your advance balance — admin paid the seller directly."}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Sale section — hidden for supervisors */}
@@ -700,5 +769,49 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontWeight: "800",
     fontSize: 18,
+  },
+  paymentSourceWrap: {
+    marginTop: spacing.md,
+    gap: 8,
+  },
+  paymentSourceLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  paymentSourceRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  paymentSourceBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paymentSourceBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  paymentSourceText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  paymentSourceTextActive: {
+    color: colors.brandPrimary,
+  },
+  paymentSourceHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 15,
   },
 });
