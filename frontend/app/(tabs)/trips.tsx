@@ -69,6 +69,11 @@ export default function TripsScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [query, setQuery] = useState("");
+  // Supervisor-only view mode: toggle between their pending drafts and
+  // their recently approved trip history.
+  const [supervisorView, setSupervisorView] = useState<"drafts" | "approved">(
+    "drafts",
+  );
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
@@ -156,11 +161,22 @@ export default function TripsScreen() {
   }, [myPendingDrafts, trips, isSupervisor, me?.id, toast]);
 
   const filtered = useMemo(() => {
-    // Supervisors ONLY see draft (pending-approval) trips. Once an admin
-    // approves & publishes a trip, it disappears from the supervisor's list.
-    const scoped = isSupervisor
-      ? trips.filter((t) => t.status === "draft")
-      : trips;
+    // Supervisors have a Drafts / Approved toggle. Drafts = anyone's
+    // pending drafts in their scope (currently just theirs). Approved =
+    // published trips they authored so they can see their published
+    // contributions history.
+    let scoped: Trip[];
+    if (isSupervisor) {
+      scoped =
+        supervisorView === "drafts"
+          ? trips.filter((t) => t.status === "draft")
+          : trips.filter(
+              (t) =>
+                t.status !== "draft" && t.createdByUserId === me?.id,
+            );
+    } else {
+      scoped = trips;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return scoped;
     return scoped.filter((t) => {
@@ -196,7 +212,7 @@ export default function TripsScreen() {
         yr.includes(q)
       );
     });
-  }, [query, trips, customers, materials, vehicles, drivers, isSupervisor]);
+  }, [query, trips, customers, materials, vehicles, drivers, isSupervisor, supervisorView, me?.id]);
 
   const sections = useMemo(() => {
     // Group by YYYY-MM, sorted newest first.
@@ -307,7 +323,9 @@ export default function TripsScreen() {
                 Hi 👋 {me.name.split(" ")[0]}
               </Text>
               <Text style={styles.greetSub} numberOfLines={1}>
-                Your draft trips awaiting approval
+                {supervisorView === "drafts"
+                  ? "Your draft trips awaiting approval"
+                  : "Your recently approved trips"}
               </Text>
             </>
           ) : (
@@ -421,6 +439,90 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
+      {isSupervisor ? (
+        <View style={styles.segmentWrap}>
+          <Pressable
+            testID="sup-view-drafts"
+            onPress={() => setSupervisorView("drafts")}
+            style={[
+              styles.segmentBtn,
+              supervisorView === "drafts" && styles.segmentBtnActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                supervisorView === "drafts" && styles.segmentTextActive,
+              ]}
+            >
+              Drafts
+            </Text>
+            {(() => {
+              const n = trips.filter(
+                (t) => t.status === "draft" && t.createdByUserId === me?.id,
+              ).length;
+              return n > 0 ? (
+                <View
+                  style={[
+                    styles.segmentPill,
+                    supervisorView === "drafts" && styles.segmentPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentPillText,
+                      supervisorView === "drafts" && styles.segmentPillTextActive,
+                    ]}
+                  >
+                    {n}
+                  </Text>
+                </View>
+              ) : null;
+            })()}
+          </Pressable>
+          <Pressable
+            testID="sup-view-approved"
+            onPress={() => setSupervisorView("approved")}
+            style={[
+              styles.segmentBtn,
+              supervisorView === "approved" && styles.segmentBtnActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.segmentText,
+                supervisorView === "approved" && styles.segmentTextActive,
+              ]}
+            >
+              Approved
+            </Text>
+            {(() => {
+              const n = trips.filter(
+                (t) =>
+                  t.status !== "draft" && t.createdByUserId === me?.id,
+              ).length;
+              return n > 0 ? (
+                <View
+                  style={[
+                    styles.segmentPill,
+                    supervisorView === "approved" && styles.segmentPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.segmentPillText,
+                      supervisorView === "approved" &&
+                        styles.segmentPillTextActive,
+                    ]}
+                  >
+                    {n}
+                  </Text>
+                </View>
+              ) : null;
+            })()}
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.searchWrap}>
         <TextInput
           testID="trips-search"
@@ -443,22 +545,30 @@ export default function TripsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>
-              {isSupervisor ? "No pending drafts" : "No trips yet"}
+              {isSupervisor
+                ? supervisorView === "drafts"
+                  ? "No pending drafts"
+                  : "No approved trips yet"
+                : "No trips yet"}
             </Text>
             <Text style={styles.emptyText}>
               {isSupervisor
-                ? "Add a new draft trip — it will appear here until your admin approves it."
+                ? supervisorView === "drafts"
+                  ? "Add a new draft trip — it will appear here until your admin approves it."
+                  : "Trips your admin approves will land here so you can track your delivery history."
                 : "Log your first delivery to start building the ledger."}
             </Text>
-            <Pressable
-              testID="trips-empty-add"
-              onPress={() => router.push("/add-trip")}
-              style={styles.emptyCta}
-            >
-              <Text style={styles.emptyCtaText}>
-                {isSupervisor ? "+ Add Draft Trip" : "+ Add First Trip"}
-              </Text>
-            </Pressable>
+            {!isSupervisor || supervisorView === "drafts" ? (
+              <Pressable
+                testID="trips-empty-add"
+                onPress={() => router.push("/add-trip")}
+                style={styles.emptyCta}
+              >
+                <Text style={styles.emptyCtaText}>
+                  {isSupervisor ? "+ Add Draft Trip" : "+ Add First Trip"}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         }
         renderSectionHeader={({ section }) => {
@@ -466,17 +576,20 @@ export default function TripsScreen() {
           const loads = s.data?.length || 0;
           const drafts = s.draftCount || 0;
           const published = loads - drafts;
+          const supApproved = isSupervisor && supervisorView === "approved";
           return (
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>{s.title}</Text>
                 <Text style={styles.sectionSub}>
                   {isSupervisor
-                    ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
+                    ? supervisorView === "drafts"
+                      ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
+                      : `${published} approved ${published === 1 ? "trip" : "trips"}`
                     : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
                 </Text>
               </View>
-              {!isSupervisor ? (
+              {!isSupervisor || supApproved ? (
                 <Text style={styles.sectionTotal}>
                   {formatCurrency(s.total)}
                 </Text>
@@ -746,6 +859,62 @@ const styles = StyleSheet.create({
     lineHeight: 10,
   },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  segmentWrap: {
+    flexDirection: "row",
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: 4,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 999,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "transparent",
+  },
+  segmentBtnActive: {
+    backgroundColor: colors.surface,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.2,
+  },
+  segmentTextActive: {
+    color: colors.brandPrimary,
+  },
+  segmentPill: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentPillActive: {
+    backgroundColor: colors.brandTertiary,
+  },
+  segmentPillText: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+  },
+  segmentPillTextActive: {
+    color: colors.brandPrimary,
+  },
   search: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
