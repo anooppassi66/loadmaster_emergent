@@ -1112,6 +1112,7 @@ export async function addUser(input: {
   permissions?: UserPermissions;
   securityQuestion?: string;
   securityAnswer?: string;
+  createdBy?: string | null;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -1143,6 +1144,8 @@ export async function addUser(input: {
     role: input.role,
     createdAt: new Date().toISOString(),
     disabled: false,
+    // Track the creator so an Admin can see the supervisors they added.
+    createdBy: input.createdBy ?? null,
     permissions:
       input.permissions ||
       (input.role === "supervisor"

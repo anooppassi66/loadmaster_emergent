@@ -239,10 +239,18 @@ export default function UsersScreen() {
   const isAdmin = me?.role === "admin";
   const isAdminOrSuper = isSuperAdmin || isAdmin;
 
-  // Admins only see supervisors they created; Super Admin sees everyone.
+  // Admins only see supervisors they created (or legacy orphaned supervisors
+  // whose createdBy was never set — usually from the pre-fix era). Super
+  // Admin sees everyone.
   const visibleItems = useMemo(() => {
     if (isSuperAdmin) return items;
-    if (isAdmin) return items.filter((u) => u.createdBy === me?.id);
+    if (isAdmin) {
+      return items.filter(
+        (u) =>
+          u.role === "supervisor" &&
+          (u.createdBy === me?.id || !u.createdBy),
+      );
+    }
     return [];
   }, [items, isSuperAdmin, isAdmin, me?.id]);
 
@@ -251,9 +259,10 @@ export default function UsersScreen() {
   const supervisorCount = items.filter((u) => u.role === "supervisor").length;
   const totalUsers = items.length;
 
-  // For admin dashboard: only their supervisors
+  // For admin dashboard: their supervisors + legacy orphans they can adopt.
   const mySupervisors = items.filter(
-    (u) => u.role === "supervisor" && u.createdBy === me?.id,
+    (u) =>
+      u.role === "supervisor" && (u.createdBy === me?.id || !u.createdBy),
   );
   const activeSupers = mySupervisors.filter((u) => !u.disabled).length;
   const disabledSupers = mySupervisors.filter((u) => u.disabled).length;
