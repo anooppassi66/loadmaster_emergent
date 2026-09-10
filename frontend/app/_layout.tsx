@@ -33,7 +33,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     const first = segments[0] as string | undefined;
     const isAuthScreen =
-      first === "onboarding" || first === "login" || first === "forgot-pin";
+      first === "onboarding" ||
+      first === "login" ||
+      first === "forgot-pin" ||
+      first === "register-admin";
 
     (async () => {
       if (!user) {
@@ -44,7 +47,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           if (
             first !== "onboarding" &&
             first !== "login" &&
-            first !== "forgot-pin"
+            first !== "forgot-pin" &&
+            first !== "register-admin"
           ) {
             router.replace("/onboarding");
           }
@@ -128,6 +132,7 @@ export default function RootLayout() {
               >
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="onboarding" options={{ presentation: "card" }} />
+                <Stack.Screen name="register-admin" options={{ presentation: "card" }} />
                 <Stack.Screen name="login" options={{ presentation: "card" }} />
                 <Stack.Screen name="users" options={{ presentation: "card" }} />
                 <Stack.Screen name="add-trip" options={{ presentation: "card" }} />

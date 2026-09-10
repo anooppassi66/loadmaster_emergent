@@ -275,7 +275,18 @@ export default function LoginScreen() {
                   First time here? Create Super Admin
                 </Text>
               </Pressable>
-            ) : null}
+            ) : (
+              <Pressable
+                testID="login-open-register-admin"
+                onPress={() => router.push("/register-admin")}
+                hitSlop={8}
+                style={{ alignSelf: "center", marginTop: spacing.md }}
+              >
+                <Text style={styles.linkText}>
+                  New here? Register as Admin
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <View style={{ height: spacing.xl }} />
