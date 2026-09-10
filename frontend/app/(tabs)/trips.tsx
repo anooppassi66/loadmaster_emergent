@@ -107,9 +107,14 @@ export default function TripsScreen() {
   );
 
   const filtered = useMemo(() => {
+    // Supervisors ONLY see draft (pending-approval) trips. Once an admin
+    // approves & publishes a trip, it disappears from the supervisor's list.
+    const scoped = isSupervisor
+      ? trips.filter((t) => t.status === "draft")
+      : trips;
     const q = query.trim().toLowerCase();
-    if (!q) return trips;
-    return trips.filter((t) => {
+    if (!q) return scoped;
+    return scoped.filter((t) => {
       const cust = customers.find((c) => c.id === t.customerId);
       const mat = materials.find((m) => m.id === t.materialId);
       const veh = vehicles.find((v) => v.id === t.vehicleId);
@@ -142,7 +147,7 @@ export default function TripsScreen() {
         yr.includes(q)
       );
     });
-  }, [query, trips, customers, materials, vehicles, drivers]);
+  }, [query, trips, customers, materials, vehicles, drivers, isSupervisor]);
 
   const sections = useMemo(() => {
     // Group by YYYY-MM, sorted newest first.
@@ -248,9 +253,14 @@ export default function TripsScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 0 }}>
           {me && isSupervisor ? (
-            <Text style={styles.greetText} numberOfLines={1} adjustsFontSizeToFit>
-              Hi 👋 {me.name.split(" ")[0]}
-            </Text>
+            <>
+              <Text style={styles.greetText} numberOfLines={1} adjustsFontSizeToFit>
+                Hi 👋 {me.name.split(" ")[0]}
+              </Text>
+              <Text style={styles.greetSub} numberOfLines={1}>
+                Your draft trips awaiting approval
+              </Text>
+            </>
           ) : (
             <Text style={styles.title} numberOfLines={1}>
               All Trips
@@ -359,16 +369,22 @@ export default function TripsScreen() {
         }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No trips yet</Text>
+            <Text style={styles.emptyTitle}>
+              {isSupervisor ? "No pending drafts" : "No trips yet"}
+            </Text>
             <Text style={styles.emptyText}>
-              Log your first delivery to start building the ledger.
+              {isSupervisor
+                ? "Add a new draft trip — it will appear here until your admin approves it."
+                : "Log your first delivery to start building the ledger."}
             </Text>
             <Pressable
               testID="trips-empty-add"
               onPress={() => router.push("/add-trip")}
               style={styles.emptyCta}
             >
-              <Text style={styles.emptyCtaText}>+ Add First Trip</Text>
+              <Text style={styles.emptyCtaText}>
+                {isSupervisor ? "+ Add Draft Trip" : "+ Add First Trip"}
+              </Text>
             </Pressable>
           </View>
         }
@@ -382,13 +398,16 @@ export default function TripsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>{s.title}</Text>
                 <Text style={styles.sectionSub}>
-                  {published} {published === 1 ? "load" : "loads"}
-                  {drafts > 0 ? ` · ${drafts} pending` : ""}
+                  {isSupervisor
+                    ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
+                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
                 </Text>
               </View>
-              <Text style={styles.sectionTotal}>
-                {formatCurrency(s.total)}
-              </Text>
+              {!isSupervisor ? (
+                <Text style={styles.sectionTotal}>
+                  {formatCurrency(s.total)}
+                </Text>
+              ) : null}
             </View>
           );
         }}
@@ -600,6 +619,12 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.1,
+  },
+  greetSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: 2,
   },
   headerActions: {
     flexDirection: "row",
