@@ -48,7 +48,7 @@ export default function DriverAttendanceScreen() {
         <View style={styles.forbid}>
           <Ionicons name="lock-closed" size={40} color={colors.muted} />
           <Text style={styles.forbidTitle}>
-            Ask your admin to enable "Mark driver attendance".
+            Ask your admin to enable &quot;Mark driver attendance&quot;.
           </Text>
         </View>
       </View>

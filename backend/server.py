@@ -976,6 +976,21 @@ async def sync(since: Optional[str] = None):
 # ---------- Boot ----------
 
 app.include_router(api)
+
+
+# Kubernetes liveness/readiness probe — plain `/health` (no /api prefix)
+# so the deployment ingress can hit it directly without matching the
+# frontend rules.
+@app.get("/health")
+async def _health():
+    return {"status": "ok"}
+
+
+@api.get("/health")
+async def _api_health():
+    return {"status": "ok"}
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
