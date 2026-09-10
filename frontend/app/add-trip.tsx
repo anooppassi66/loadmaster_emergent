@@ -569,7 +569,7 @@ export default function AddTripScreen() {
         }}
         emptyText="No materials yet"
         onAddNew={
-          !isSupervisor
+          !isSupervisor || me?.permissions?.canAccessMaterials !== false
             ? () =>
                 router.push({
                   pathname: "/add-material",
@@ -613,7 +613,7 @@ export default function AddTripScreen() {
         }}
         emptyText="No drivers yet"
         onAddNew={
-          !isSupervisor || me?.permissions?.canAddDriver === true
+          !isSupervisor || me?.permissions?.canAddDriver !== false
             ? () =>
                 router.push({
                   pathname: "/add-driver",
