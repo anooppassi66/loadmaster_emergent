@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, PurchaseBill, QuoteRecord, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
@@ -14,6 +14,7 @@ const K = {
   attendances: "gsm:attendances",
   quotes: "gsm:quotes",
   purchaseBills: "gsm:purchase_bills",
+  supervisorLedger: "gsm:supervisor_ledger",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
@@ -1359,4 +1360,234 @@ export async function setUserDisabled(id: string, disabled: boolean): Promise<vo
 }
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);
+}
+
+// ------------------ Supervisor Advance & Expense Ledger ------------------
+
+/**
+ * Ledger entries (advances + settlements) live in `supervisor_ledger`.
+ * Trip purchases and expenses that consumed the advance are read from the
+ * existing `trips` and `expenses` collections so history is never rewritten
+ * and the same source powers every screen.
+ */
+export async function listSupervisorLedgerEntries(): Promise<SupervisorLedgerEntry[]> {
+  const list = await readList<SupervisorLedgerEntry>(K.supervisorLedger);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list as any, scope) as SupervisorLedgerEntry[];
+}
+
+async function listAllSupervisorLedgerRaw(): Promise<SupervisorLedgerEntry[]> {
+  return readList<SupervisorLedgerEntry>(K.supervisorLedger);
+}
+
+async function addSupervisorLedgerEntry(input: {
+  supervisorId: string;
+  type: SupervisorLedgerType;
+  amount: number;
+  date: string;
+  note?: string;
+}): Promise<SupervisorLedgerEntry> {
+  const list = await listAllSupervisorLedgerRaw();
+  const scope = await getMyAdminScope();
+  const me = await getCurrentUser();
+  const row: SupervisorLedgerEntry = {
+    id: uid(),
+    adminId: scope,
+    supervisorId: input.supervisorId,
+    type: input.type,
+    amount: input.amount,
+    date: input.date,
+    note: input.note || "",
+    createdByUserId: me?.id || null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  list.unshift(row);
+  await writeList(K.supervisorLedger, list);
+  pushEntity("supervisor_ledger", row);
+  return row;
+}
+
+export async function addSupervisorAdvance(
+  supervisorId: string,
+  amount: number,
+  note?: string,
+  date?: string,
+): Promise<SupervisorLedgerEntry> {
+  return addSupervisorLedgerEntry({
+    supervisorId,
+    type: "advance",
+    amount,
+    date: date || new Date().toISOString().slice(0, 10),
+    note,
+  });
+}
+
+export async function addSupervisorSettlement(
+  supervisorId: string,
+  amount: number,
+  note?: string,
+  date?: string,
+): Promise<SupervisorLedgerEntry> {
+  return addSupervisorLedgerEntry({
+    supervisorId,
+    type: "settlement",
+    amount,
+    date: date || new Date().toISOString().slice(0, 10),
+    note,
+  });
+}
+
+/** A single row shown in the transaction timeline. Kind is derived from the
+ *  underlying source (advance/settlement rows, trip purchases, or expenses). */
+export type SupervisorLedgerRow = {
+  id: string;
+  kind: "advance" | "trip" | "expense" | "settlement";
+  date: string; // YYYY-MM-DD
+  amount: number; // negative for debits (trip/expense/settlement)
+  label: string;
+  note?: string;
+  createdAt: string;
+};
+
+/** Compute a supervisor's advance snapshot including live totals from
+ *  trips (purchase side) and expenses. */
+export async function getSupervisorBalance(supervisorId: string): Promise<{
+  supervisorId: string;
+  totalAdvance: number;
+  totalExpenses: number;
+  totalTrips: number;
+  totalOtherExpenses: number;
+  totalDiesel: number;
+  totalSettled: number;
+  todayExpenses: number;
+  remaining: number;
+  rows: SupervisorLedgerRow[];
+}> {
+  const ledger = (await listAllSupervisorLedgerRaw()).filter(
+    (l) => l.supervisorId === supervisorId,
+  );
+  const trips = (await readList<Trip>(K.trips)).filter(
+    (t) =>
+      t.createdByUserId === supervisorId &&
+      (t.purchaseQuantity || 0) > 0 &&
+      (t.purchaseRate || 0) > 0,
+  );
+  const expenses = (await readList<Expense>(K.expenses)).filter(
+    (e) => e.createdByUserId === supervisorId,
+  );
+
+  const totalAdvance = ledger
+    .filter((l) => l.type === "advance")
+    .reduce((s, l) => s + (l.amount || 0), 0);
+  const totalSettled = ledger
+    .filter((l) => l.type === "settlement")
+    .reduce((s, l) => s + (l.amount || 0), 0);
+  const totalTrips = trips.reduce(
+    (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+    0,
+  );
+  const totalDiesel = expenses
+    .filter((e) => /diesel|fuel/i.test(e.category || ""))
+    .reduce((s, e) => s + (e.amount || 0), 0);
+  const totalOtherExpenses = expenses
+    .filter((e) => !/diesel|fuel/i.test(e.category || ""))
+    .reduce((s, e) => s + (e.amount || 0), 0);
+  const totalExpenses = totalTrips + totalDiesel + totalOtherExpenses;
+  const remaining = totalAdvance - totalExpenses - totalSettled;
+
+  // "Today" is the local YYYY-MM-DD.
+  const today = new Date().toISOString().slice(0, 10);
+  const isToday = (d: string) => (d || "").slice(0, 10) === today;
+  const todayExpenses =
+    trips
+      .filter((t) => isToday(t.date))
+      .reduce(
+        (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+        0,
+      ) +
+    expenses.filter((e) => isToday(e.date)).reduce((s, e) => s + (e.amount || 0), 0);
+
+  // Build a unified transaction feed.
+  const rows: SupervisorLedgerRow[] = [];
+  for (const l of ledger) {
+    rows.push({
+      id: `L:${l.id}`,
+      kind: l.type,
+      date: (l.date || l.createdAt || "").slice(0, 10),
+      amount: l.type === "advance" ? l.amount : -l.amount,
+      label:
+        l.type === "advance"
+          ? "Advance received"
+          : "Balance returned / settled",
+      note: l.note,
+      createdAt: l.createdAt,
+    });
+  }
+  for (const t of trips) {
+    const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+    rows.push({
+      id: `T:${t.id}`,
+      kind: "trip",
+      date: (t.date || "").slice(0, 10),
+      amount: -amt,
+      label: `Trip purchase · DC ${t.dcNo || "-"}`,
+      note: t.status === "draft" ? "Draft" : undefined,
+      createdAt: t.createdAt,
+    });
+  }
+  for (const e of expenses) {
+    rows.push({
+      id: `E:${e.id}`,
+      kind: "expense",
+      date: (e.date || "").slice(0, 10),
+      amount: -(e.amount || 0),
+      label: `${e.category || "Expense"}`,
+      note: e.note,
+      createdAt: e.createdAt,
+    });
+  }
+  rows.sort((a, b) => {
+    const d = (b.date || "").localeCompare(a.date || "");
+    if (d !== 0) return d;
+    return (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+
+  return {
+    supervisorId,
+    totalAdvance,
+    totalExpenses,
+    totalTrips,
+    totalOtherExpenses,
+    totalDiesel,
+    totalSettled,
+    todayExpenses,
+    remaining,
+    rows,
+  };
+}
+
+/** Return each supervisor's balance snapshot within the current admin scope. */
+export async function listSupervisorBalanceCards(): Promise<
+  (Awaited<ReturnType<typeof getSupervisorBalance>> & { supervisor: User })[]
+> {
+  const users = await readList<User>(K.users);
+  const scope = await getMyAdminScope();
+  const supervisors = users.filter(
+    (u) =>
+      u.role === "supervisor" &&
+      (scope ? u.createdBy === scope : true) &&
+      !u.disabled,
+  );
+  const out: (Awaited<ReturnType<typeof getSupervisorBalance>> & {
+    supervisor: User;
+  })[] = [];
+  for (const s of supervisors) {
+    const snap = await getSupervisorBalance(s.id);
+    out.push({ ...snap, supervisor: s });
+  }
+  // Sort by remaining desc (highest outstanding advance first) so cards
+  // that need attention float to the top.
+  out.sort((a, b) => b.remaining - a.remaining);
+  return out;
 }

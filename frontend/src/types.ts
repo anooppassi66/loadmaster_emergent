@@ -288,7 +288,29 @@ export type Expense = {
   amount: number;
   note?: string;
   driverId?: string | null;
+  createdByUserId?: string | null;
   createdAt: string;
+};
+
+/**
+ * Immutable row in a supervisor's cash ledger with their parent admin.
+ * `advance` = admin handed cash to supervisor; `settlement` = supervisor
+ * returned money/leftover balance to admin. Trip purchases and expenses
+ * that consume the advance are inferred from the `trips` and `expenses`
+ * collections filtered by createdByUserId, so history is never rewritten.
+ */
+export type SupervisorLedgerType = "advance" | "settlement";
+export type SupervisorLedgerEntry = {
+  id: string;
+  adminId?: string | null;
+  supervisorId: string;
+  type: SupervisorLedgerType;
+  amount: number;
+  date: string;
+  note?: string;
+  createdByUserId?: string | null;
+  createdAt: string;
+  updatedAt?: string;
 };
 
 export type AttendanceStatus = "present" | "absent";

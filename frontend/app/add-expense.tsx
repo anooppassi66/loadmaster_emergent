@@ -18,6 +18,7 @@ import {
   listExpenses,
   updateExpense,
 } from "../src/store";
+import { useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import type { Driver, Expense } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -69,6 +70,7 @@ export default function AddExpenseScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { me } = useAuth();
   const params = useLocalSearchParams<{
     editId?: string;
     category?: string;
@@ -157,6 +159,7 @@ export default function AddExpenseScreen() {
           note,
           date: iso!,
           driverId: driverId || null,
+          createdByUserId: me?.id || null,
         });
         toast.success("Expense added successfully");
       }

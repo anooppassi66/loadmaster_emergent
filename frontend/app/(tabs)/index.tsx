@@ -25,6 +25,7 @@ import {
   listPayments,
   listPublishedTrips,
   listPendingPurchaseBills,
+  listSupervisorBalanceCards,
   listTripsMissingBillPhoto,
   listVehicles,
   setActiveTenantId,
@@ -66,6 +67,9 @@ export default function HomeScreen() {
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
+  const [supervisorBalances, setSupervisorBalances] = useState<
+    Awaited<ReturnType<typeof listSupervisorBalanceCards>>
+  >([]);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -97,8 +101,11 @@ export default function HomeScreen() {
       const pend = await listPendingPurchaseBills();
       const today = new Date().getDate();
       setPendingPurchaseCount(today >= 14 ? pend.length : 0);
+      // Supervisor balance cards — only admins & super admins see them.
+      setSupervisorBalances(await listSupervisorBalanceCards());
     } else {
       setPendingPurchaseCount(0);
+      setSupervisorBalances([]);
     }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
@@ -457,6 +464,91 @@ export default function HomeScreen() {
 
         {isSearching ? null : (
           <>
+        {me?.role !== "supervisor" && supervisorBalances.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Supervisor Balances</Text>
+              <Text style={styles.sectionSubtle}>
+                {supervisorBalances.length}{" "}
+                {supervisorBalances.length === 1 ? "person" : "people"}
+              </Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.supBalRow}
+            >
+              {supervisorBalances.map((b) => (
+                <Pressable
+                  key={b.supervisorId}
+                  testID={`sup-balance-${b.supervisorId}`}
+                  onPress={() =>
+                    router.push(`/supervisor-balance/${b.supervisorId}`)
+                  }
+                  style={({ pressed }) => [
+                    styles.supBalCard,
+                    b.remaining < 0
+                      ? styles.supBalCardDanger
+                      : b.remaining === 0
+                        ? styles.supBalCardMuted
+                        : styles.supBalCardHealthy,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <View style={styles.supBalHeader}>
+                    <View style={styles.supBalAvatar}>
+                      <Text style={styles.supBalAvatarText}>
+                        {(b.supervisor.name || "?").slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.supBalName} numberOfLines={1}>
+                        {b.supervisor.name}
+                      </Text>
+                      <Text style={styles.supBalRole}>Supervisor</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.supBalBigLabel}>Remaining balance</Text>
+                  <Text
+                    style={[
+                      styles.supBalBigAmt,
+                      b.remaining < 0 && { color: colors.danger },
+                    ]}
+                  >
+                    {formatCurrency(b.remaining)}
+                  </Text>
+                  <View style={styles.supBalGrid}>
+                    <View style={styles.supBalCell}>
+                      <Text style={styles.supBalCellLbl}>Total Advance</Text>
+                      <Text style={styles.supBalCellVal}>
+                        {formatCurrency(b.totalAdvance)}
+                      </Text>
+                    </View>
+                    <View style={styles.supBalCell}>
+                      <Text style={styles.supBalCellLbl}>Today</Text>
+                      <Text style={styles.supBalCellVal}>
+                        {formatCurrency(b.todayExpenses)}
+                      </Text>
+                    </View>
+                    <View style={styles.supBalCell}>
+                      <Text style={styles.supBalCellLbl}>Total Expenses</Text>
+                      <Text style={styles.supBalCellVal}>
+                        {formatCurrency(b.totalExpenses)}
+                      </Text>
+                    </View>
+                    <View style={styles.supBalCell}>
+                      <Text style={styles.supBalCellLbl}>Settled</Text>
+                      <Text style={styles.supBalCellVal}>
+                        {formatCurrency(b.totalSettled)}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.supBalCta}>Tap for details ›</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
         {/* Quick actions */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
@@ -1022,6 +1114,110 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     fontSize: 13,
     fontWeight: "700",
+  },
+  sectionSubtle: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  supBalRow: {
+    gap: spacing.md,
+    paddingRight: spacing.lg,
+  },
+  supBalCard: {
+    width: 260,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  supBalCardHealthy: {
+    borderColor: colors.brandTertiary,
+    backgroundColor: colors.brandTertiary,
+  },
+  supBalCardMuted: {
+    backgroundColor: colors.surfaceSecondary,
+  },
+  supBalCardDanger: {
+    borderColor: colors.danger,
+    backgroundColor: "#FEE2E2",
+  },
+  supBalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  supBalAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  supBalAvatarText: {
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontSize: 15,
+  },
+  supBalName: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  supBalRole: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  supBalBigLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginTop: 4,
+  },
+  supBalBigAmt: {
+    fontSize: 24,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontVariant: ["tabular-nums"],
+  },
+  supBalGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: 8,
+  },
+  supBalCell: {
+    width: "50%",
+    paddingVertical: 4,
+  },
+  supBalCellLbl: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  supBalCellVal: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+    fontVariant: ["tabular-nums"],
+    marginTop: 2,
+  },
+  supBalCta: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
   },
   actionsGrid: {
     flexDirection: "row",

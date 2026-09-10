@@ -281,6 +281,25 @@ class Expense(BaseModel):
     note: Optional[str] = ""
     driverId: Optional[str] = None
     vehicleId: Optional[str] = None
+    createdByUserId: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+class SupervisorLedger(BaseModel):
+    """A single row in a supervisor's cash ledger with the parent admin.
+    - type="advance": admin handed cash to supervisor.
+    - type="settlement": supervisor returned cash/leftover balance to admin.
+    Expenses & trip purchases are computed live from the trips & expenses
+    collections filtered by createdByUserId. This keeps history immutable."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    supervisorId: str
+    type: str  # "advance" | "settlement"
+    amount: float
+    date: str  # YYYY-MM-DD
+    note: Optional[str] = ""
+    createdByUserId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -916,6 +935,7 @@ make_crud("expenses", "expenses", Expense)
 make_crud("attendances", "attendances", Attendance)
 make_crud("quotes", "quotes", Quote)
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
+make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 
 
 # ---------- Delta sync ----------
@@ -945,6 +965,7 @@ async def sync(since: Optional[str] = None):
         "attendances": await _fetch("attendances"),
         "quotes": await _fetch("quotes"),
         "purchase_bills": await _fetch("purchase_bills"),
+        "supervisor_ledger": await _fetch("supervisor_ledger"),
     }
 
 

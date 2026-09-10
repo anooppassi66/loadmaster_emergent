@@ -24,6 +24,7 @@ const ENTITY_KEYS: Record<string, string> = {
   attendances: "gsm:attendances",
   quotes: "gsm:quotes",
   purchase_bills: "gsm:purchase_bills",
+  supervisor_ledger: "gsm:supervisor_ledger",
   users: "gsm:users",
 };
 
@@ -138,6 +139,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     "attendances",
     "quotes",
     "purchase_bills",
+    "supervisor_ledger",
   ]) {
     totals[key] = await mergeIntoCache(
       key,
