@@ -742,3 +742,9 @@ Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears und
 ### Add Trip flow
 - After a successful `addTrip`, `add-trip.tsx` now **dismisses the stack and `router.replace("/(tabs)/trips")`** so the user always lands on the Trips list with the fresh trip at the top (sort is already newest-created-first). Previously `router.back()` sent them wherever they came from (usually Home Quick Actions), which felt like the trip was lost.
 - Edit / approve paths still use `router.back()` as before.
+
+## Update (Jun 2026) — Belt-and-braces Users/Trip nav
+
+- `users.tsx` onSubmit now explicitly `router.dismissAll()` (best-effort) + `router.replace("/users")` after Save, guaranteeing the Super Admin stays on Manage Users on every environment (some Android WebViews were popping the stack after the toast).
+- `add-trip.tsx` onSave wrapped its `dismissAll()` in try/catch so a router that lacks `canDismiss` still lands on `/(tabs)/trips` via `router.replace`. Supervisor draft trips also flow to the Trips tab now.
+- Verified: added supervisor `Admin1s (9800001111)` as Super Admin → URL stayed `/users`, stats updated to 2 Admins · 4 Supervisors · 7 Total, Admin1s row visible in the Supervisor group.

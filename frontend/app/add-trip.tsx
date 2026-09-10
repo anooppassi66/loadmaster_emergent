@@ -295,7 +295,11 @@ export default function AddTripScreen() {
         // Land on the Trips tab so the user immediately sees the fresh trip
         // at the top (Trips list is sorted newest-created first). Falling back
         // to router.back() would return them to Home Quick Actions instead.
-        if (router.canDismiss?.()) router.dismissAll();
+        try {
+          if (router.canDismiss?.()) router.dismissAll();
+        } catch {
+          /* noop */
+        }
         router.replace("/(tabs)/trips");
       }
     } finally {

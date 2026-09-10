@@ -217,6 +217,17 @@ export default function UsersScreen() {
         await refresh();
       }
       await load();
+      // Belt & braces — some Android WebViews reset the stack after Toast
+      // shows; explicitly pin the user on the Users screen so they never
+      // bounce back to the Home dashboard after "Add User".
+      if (router.canDismiss?.()) {
+        try {
+          router.dismissAll();
+        } catch {
+          /* noop */
+        }
+      }
+      router.replace("/users");
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
     } finally {
