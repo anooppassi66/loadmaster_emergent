@@ -157,6 +157,59 @@ export const ADMIN_PERMISSION_MODULES: {
   { key: "canEditBranding", label: "Business Name & Logo", description: "Edit the tenant's branding" },
 ];
 
+/**
+ * Every supervisor-scope permission requires the parent admin to have the
+ * corresponding module access. If the admin does not have the required
+ * key, the supervisor CANNOT be granted that permission — this is the
+ * cascade that guarantees a supervisor is always a strict subset of their
+ * admin's permissions.
+ *
+ *   Super Admin → Admin permissions → Supervisor permissions
+ */
+export const SUPERVISOR_KEY_REQUIRES: Partial<
+  Record<keyof UserPermissions, keyof UserPermissions>
+> = {
+  canAddCustomer: "canAccessCustomers",
+  canAddVehicle: "canAccessVehicles",
+  canAddDriver: "canAccessDrivers",
+  canAddExpense: "canAccessExpenses",
+  canMarkAttendance: "canAccessDrivers",
+};
+
+/** True if the admin's permissions allow granting the given supervisor
+ * permission. Treats missing admin-scope keys as granted (legacy admins
+ * default to full access). */
+export function adminCanGrant(
+  admin: UserPermissions | undefined | null,
+  key: keyof UserPermissions,
+): boolean {
+  const gate = SUPERVISOR_KEY_REQUIRES[key];
+  if (!gate) {
+    // Not a supervisor-scope key we manage — allow.
+    return true;
+  }
+  const val = admin?.[gate];
+  return val === undefined ? true : Boolean(val);
+}
+
+/** Clip a supervisor's permissions to the intersection of the admin's
+ * permissions. Returns a new object. */
+export function clipSupervisorPermissions(
+  supervisor: UserPermissions | undefined | null,
+  admin: UserPermissions | undefined | null,
+): UserPermissions {
+  const base: UserPermissions = {
+    ...DEFAULT_SUPERVISOR_PERMISSIONS,
+    ...(supervisor || {}),
+  };
+  for (const k of Object.keys(SUPERVISOR_KEY_REQUIRES) as (keyof UserPermissions)[]) {
+    if (!adminCanGrant(admin, k)) {
+      (base as any)[k] = false;
+    }
+  }
+  return base;
+}
+
 export type User = {
   id: string;
   name: string;

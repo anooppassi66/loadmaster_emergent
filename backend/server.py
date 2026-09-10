@@ -51,6 +51,60 @@ def norm_phone(p: str) -> str:
     return re.sub(r"\D", "", p or "")
 
 
+# Every supervisor-scope permission requires the parent admin to have the
+# corresponding module access. If the admin doesn't have the required key,
+# the supervisor is not allowed to have that permission — this enforces
+# the Super Admin → Admin → Supervisor hierarchy at the API layer so it
+# cannot be bypassed by an old client that predates the frontend cascade.
+SUPERVISOR_KEY_REQUIRES: Dict[str, str] = {
+    "canAddCustomer": "canAccessCustomers",
+    "canAddVehicle": "canAccessVehicles",
+    "canAddDriver": "canAccessDrivers",
+    "canAddExpense": "canAccessExpenses",
+    "canMarkAttendance": "canAccessDrivers",
+}
+
+
+def _admin_allows(admin_perms: Optional[Dict[str, Any]], key: str) -> bool:
+    """True when the admin's permissions grant `key` (missing/undefined
+    means granted, matching the frontend evaluator)."""
+    if not admin_perms:
+        return True
+    v = admin_perms.get(key)
+    return True if v is None else bool(v)
+
+
+def clip_supervisor_permissions(
+    supervisor: Optional[Dict[str, Any]],
+    admin: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Return a copy of the supervisor's permissions with any key the admin
+    doesn't have forced to False."""
+    base = dict(supervisor or {})
+    for sup_key, admin_key in SUPERVISOR_KEY_REQUIRES.items():
+        if not _admin_allows(admin, admin_key):
+            base[sup_key] = False
+    return base
+
+
+async def cascade_admin_permissions(admin_id: str) -> None:
+    """Called after an admin's permissions change. Re-clips every
+    supervisor under that admin so their permissions stay a strict subset."""
+    admin = await db.users.find_one({"id": admin_id})
+    if not admin or admin.get("role") != "admin":
+        return
+    admin_perms = admin.get("permissions") or {}
+    cursor = db.users.find({"role": "supervisor", "createdBy": admin_id})
+    async for sup in cursor:
+        clipped = clip_supervisor_permissions(sup.get("permissions"), admin_perms)
+        if clipped == (sup.get("permissions") or {}):
+            continue
+        await db.users.update_one(
+            {"id": sup["id"]},
+            {"$set": {"permissions": clipped, "updatedAt": now_iso()}},
+        )
+
+
 # ---------- Models ----------
 
 class UserPermissions(BaseModel):
@@ -713,6 +767,16 @@ async def create_user(body: UserCreate):
     a = (payload.pop("securityAnswer", None) or "").strip()
     payload["securityQuestion"] = q
     payload["securityAnswerHash"] = hash_answer(a) if q and a else None
+    # HIERARCHY: for supervisors, clip requested permissions to the
+    # creator admin's own permissions so a supervisor can never be
+    # created with more access than its parent admin.
+    if body.role == "supervisor" and body.createdBy:
+        parent = await db.users.find_one({"id": body.createdBy})
+        if parent and parent.get("role") == "admin":
+            payload["permissions"] = clip_supervisor_permissions(
+                payload.get("permissions"),
+                parent.get("permissions") or {},
+            )
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
@@ -748,8 +812,25 @@ async def update_user(uid: str, body: UserPatch):
         dup = await db.users.find_one({"role": new_role, "pin": new_pin, "id": {"$ne": uid}})
         if dup:
             raise HTTPException(400, f"Another {new_role.replace('_', ' ')} already uses this password.")
+    # HIERARCHY: when a supervisor's permissions are being patched, clip
+    # them to the parent admin's permissions so admins cannot ever grant a
+    # supervisor more than they have themselves.
+    target_role = patch.get("role", target["role"])
+    if "permissions" in patch and target_role == "supervisor":
+        parent_id = patch.get("createdBy") or target.get("createdBy")
+        if parent_id:
+            parent = await db.users.find_one({"id": parent_id})
+            if parent and parent.get("role") == "admin":
+                patch["permissions"] = clip_supervisor_permissions(
+                    patch["permissions"],
+                    parent.get("permissions") or {},
+                )
     patch["updatedAt"] = now_iso()
     await db.users.update_one({"id": uid}, {"$set": patch})
+    # HIERARCHY: when an admin's permissions change, cascade the clip to
+    # every supervisor under that admin so revocations propagate.
+    if "permissions" in patch and target_role == "admin":
+        await cascade_admin_permissions(uid)
     updated = await db.users.find_one({"id": uid})
     return strip_mongo_id(updated)
 

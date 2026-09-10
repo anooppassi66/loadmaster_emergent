@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { User, UserPermissions, UserRole } from "./types";
+import { SUPERVISOR_KEY_REQUIRES } from "./types";
 import { getCurrentUser } from "./store";
 
 type AuthCtx = {
@@ -71,14 +72,20 @@ export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
 /**
  * Central gate: does the current user have access to the given feature key?
  * - Super admins always have full access.
- * - Supervisors: currently share the tenant's Admin module access implicitly
- *   (their fine-grained toggles live on the boolean supervisor keys).
  * - Admins: check their own `permissions[key]`. `undefined` treated as
  *   granted so existing accounts aren't accidentally locked after upgrade.
+ * - Supervisors: strict subset of their admin's permissions. For
+ *   supervisor-scope keys (canAdd*, canMarkAttendance) we check BOTH the
+ *   supervisor's own toggle AND the parent admin's module access via
+ *   `SUPERVISOR_KEY_REQUIRES`. For admin-scope module keys (canAccess*)
+ *   we check the supervisor's own toggle — the parent admin's cascade
+ *   is applied at write time so if the admin loses access it is also
+ *   flipped off on every supervisor's record.
  */
 export function hasAccess(
   user: User | null | undefined,
   key: keyof UserPermissions,
+  parentAdmin?: User | null,
 ): boolean {
   if (!user) return false;
   if (user.role === "super_admin") return true;
@@ -86,18 +93,15 @@ export function hasAccess(
     const v = user.permissions?.[key];
     return v === undefined ? true : Boolean(v);
   }
-  // Supervisor: rely on the boolean supervisor-scope keys only.
-  if (
-    key === "canAddCustomer" ||
-    key === "canAddVehicle" ||
-    key === "canAddDriver" ||
-    key === "canAddExpense" ||
-    key === "canMarkAttendance"
-  ) {
-    const v = user.permissions?.[key];
-    return v === undefined ? true : Boolean(v);
+  // ---- Supervisor path ----
+  const ownVal = user.permissions?.[key];
+  const ownAllows = ownVal === undefined ? true : Boolean(ownVal);
+  if (!ownAllows) return false;
+  const gate = SUPERVISOR_KEY_REQUIRES[key];
+  if (gate && parentAdmin) {
+    const adminVal = parentAdmin.permissions?.[gate];
+    const adminAllows = adminVal === undefined ? true : Boolean(adminVal);
+    if (!adminAllows) return false;
   }
-  // For admin-scope keys (canAccess*), supervisors inherit their creator's
-  // access implicitly — we don't scope those any further today.
   return true;
 }

@@ -1202,6 +1202,39 @@ export async function updateUser(
   const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
   await writeList(K.users, next);
   pushUpdate("users", id, patch);
+
+  // CASCADE: if an admin's permissions changed, re-clip every supervisor
+  // under that admin so a supervisor never has more access than their
+  // parent. This enforces the hierarchy on every device that receives
+  // the update.
+  const updatedUser = next.find((u) => u.id === id);
+  if (
+    updatedUser?.role === "admin" &&
+    Object.prototype.hasOwnProperty.call(patch, "permissions")
+  ) {
+    const { clipSupervisorPermissions } = await import("./types");
+    const cascadeList = await listUsers();
+    for (const sup of cascadeList) {
+      if (sup.role !== "supervisor" || sup.createdBy !== id) continue;
+      const clipped = clipSupervisorPermissions(
+        sup.permissions,
+        updatedUser.permissions,
+      );
+      // Skip write when nothing actually changed.
+      const before = JSON.stringify(sup.permissions || {});
+      const after = JSON.stringify(clipped);
+      if (before === after) continue;
+      const cascadePatch = {
+        permissions: clipped,
+        updatedAt: new Date().toISOString(),
+      } as Partial<User>;
+      const afterList = cascadeList.map((u) =>
+        u.id === sup.id ? { ...u, ...cascadePatch } : u,
+      );
+      await writeList(K.users, afterList);
+      pushUpdate("users", sup.id, cascadePatch);
+    }
+  }
 }
 
 export async function deleteUser(id: string): Promise<void> {

@@ -27,6 +27,9 @@ import {
   DEFAULT_ADMIN_PERMISSIONS,
   DEFAULT_SUPERVISOR_PERMISSIONS,
   SECURITY_QUESTIONS,
+  SUPERVISOR_KEY_REQUIRES,
+  adminCanGrant,
+  clipSupervisorPermissions,
 } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
@@ -179,9 +182,15 @@ export default function UsersScreen() {
           role: effectiveRole,
           // Persist permissions for both supervisors AND admins so Super
           // Admin's per-Admin toggles stick. Super admin has full access
-          // implicitly, so we drop it there.
+          // implicitly, so we drop it there. For supervisors clip the
+          // requested permissions against the admin's own permissions so
+          // an admin can never grant a supervisor more than they have.
           permissions:
-            effectiveRole === "super_admin" ? undefined : permissions,
+            effectiveRole === "super_admin"
+              ? undefined
+              : effectiveRole === "supervisor"
+                ? clipSupervisorPermissions(permissions, me?.permissions)
+                : permissions,
           // Only update security answer if user typed a new one
           ...(secA.trim()
             ? {
@@ -199,7 +208,11 @@ export default function UsersScreen() {
           pin: pin.trim(),
           role: finalRole,
           permissions:
-            finalRole === "super_admin" ? undefined : permissions,
+            finalRole === "super_admin"
+              ? undefined
+              : finalRole === "supervisor"
+                ? clipSupervisorPermissions(permissions, me?.permissions)
+                : permissions,
           createdBy: me?.id,
           securityQuestion: secQ,
           securityAnswer: secA.trim(),
@@ -418,46 +431,48 @@ export default function UsersScreen() {
             {(editingSuper ? null : (isAdmin ? true : role === "supervisor")) ? (
               <View style={styles.permBox}>
                 <Text style={styles.permHeader}>Supervisor Permissions</Text>
-                <PermToggle
-                  testID="perm-canAddCustomer"
-                  label="Add new customers"
-                  value={permissions.canAddCustomer}
-                  onChange={(v) =>
-                    setPermissions((p) => ({ ...p, canAddCustomer: v }))
-                  }
-                />
-                <PermToggle
-                  testID="perm-canAddVehicle"
-                  label="Add new vehicles"
-                  value={permissions.canAddVehicle}
-                  onChange={(v) =>
-                    setPermissions((p) => ({ ...p, canAddVehicle: v }))
-                  }
-                />
-                <PermToggle
-                  testID="perm-canAddDriver"
-                  label="Add new drivers"
-                  value={permissions.canAddDriver}
-                  onChange={(v) =>
-                    setPermissions((p) => ({ ...p, canAddDriver: v }))
-                  }
-                />
-                <PermToggle
-                  testID="perm-canAddExpense"
-                  label="Add expenses"
-                  value={permissions.canAddExpense}
-                  onChange={(v) =>
-                    setPermissions((p) => ({ ...p, canAddExpense: v }))
-                  }
-                />
-                <PermToggle
-                  testID="perm-canMarkAttendance"
-                  label="Mark driver attendance"
-                  value={permissions.canMarkAttendance}
-                  onChange={(v) =>
-                    setPermissions((p) => ({ ...p, canMarkAttendance: v }))
-                  }
-                />
+                {isAdmin ? (
+                  <Text style={styles.permGateHint}>
+                    Only the permissions your Super Admin gave you are shown
+                    here — you can&apos;t grant more than you have.
+                  </Text>
+                ) : null}
+                {[
+                  { key: "canAddCustomer" as const, label: "Add new customers" },
+                  { key: "canAddVehicle" as const, label: "Add new vehicles" },
+                  { key: "canAddDriver" as const, label: "Add new drivers" },
+                  { key: "canAddExpense" as const, label: "Add expenses" },
+                  { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
+                ].map(({ key, label }) => {
+                  // When an ADMIN is editing a supervisor, hide toggles for
+                  // permissions the admin themselves does not have. Super
+                  // Admins can grant anything.
+                  const adminAllows = isSuperAdmin
+                    ? true
+                    : adminCanGrant(me?.permissions, key);
+                  if (!adminAllows) return null;
+                  return (
+                    <PermToggle
+                      key={key}
+                      testID={`perm-${key}`}
+                      label={label}
+                      value={Boolean(permissions[key])}
+                      onChange={(v) =>
+                        setPermissions((p) => ({ ...p, [key]: v }))
+                      }
+                    />
+                  );
+                })}
+                {isAdmin &&
+                Object.keys(SUPERVISOR_KEY_REQUIRES).every(
+                  (k) => !adminCanGrant(me?.permissions, k as any),
+                ) ? (
+                  <Text style={styles.permGateEmpty}>
+                    Your Super Admin hasn&apos;t given you any grantable
+                    permissions yet. Ask them to enable at least one module
+                    before adding supervisors.
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
@@ -1225,6 +1240,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
     marginBottom: spacing.sm,
+  },
+  permGateHint: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 17,
+    marginBottom: spacing.sm,
+    marginTop: -4,
+  },
+  permGateEmpty: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.danger,
+    lineHeight: 17,
+    marginTop: spacing.sm,
   },
   permHeaderRow: {
     flexDirection: "row",
