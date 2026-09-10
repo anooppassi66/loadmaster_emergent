@@ -225,11 +225,17 @@ export default function TripsScreen() {
     const keys = Array.from(byMonth.keys()).sort((a, b) => (a < b ? 1 : -1));
     return keys.map((k) => {
       const items = byMonth.get(k)!;
-      // Only sum published trips into the monthly total
-      const total = items.reduce(
-        (s, t) => s + (t.status === "draft" ? 0 : t.amount),
-        0,
-      );
+      // Supervisors always see the purchase-side total in their monthly
+      // header — matches the card body which hides sale details from them.
+      const total = isSupervisor
+        ? items.reduce(
+            (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+            0,
+          )
+        : items.reduce(
+            (s, t) => s + (t.status === "draft" ? 0 : t.amount),
+            0,
+          );
       const draftCount = items.filter((t) => t.status === "draft").length;
       const [yr, mo] = k.split("-");
       const label = k
@@ -237,7 +243,7 @@ export default function TripsScreen() {
         : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
-  }, [filtered]);
+  }, [filtered, isSupervisor]);
 
   const buildRowActions = () => {
     const trip = rowSheet.trip;
@@ -603,16 +609,24 @@ export default function TripsScreen() {
           const veh = vehicles.find((v) => v.id === item.vehicleId);
           const drv = drivers.find((d) => d.id === item.driverId);
           const isDraft = item.status === "draft";
-          // For drafts, admin needs to see purchase rate & the calculated amount
-          const displayQty =
-            isDraft && item.purchaseQuantity != null
-              ? item.purchaseQuantity
-              : item.quantity;
-          const displayRate =
-            isDraft && item.purchaseRate != null
-              ? item.purchaseRate
-              : item.rate;
-          const displayAmount = isDraft
+          // Supervisors only entered PURCHASE data; the sale side is
+          // added by the Admin during approval. To keep supervisors
+          // focused on what they logged (and to avoid exposing the
+          // customer-facing sale price), we always show purchase data
+          // for them — even after the trip has been published.
+          const showPurchaseSide =
+            isDraft ||
+            (isSupervisor &&
+              (item.purchaseQuantity != null || item.purchaseRate != null));
+          const displayQty = showPurchaseSide
+            ? (item.purchaseQuantity != null
+                ? item.purchaseQuantity
+                : item.quantity)
+            : item.quantity;
+          const displayRate = showPurchaseSide
+            ? (item.purchaseRate != null ? item.purchaseRate : item.rate)
+            : item.rate;
+          const displayAmount = showPurchaseSide
             ? (item.purchaseQuantity || 0) * (item.purchaseRate || 0)
             : item.amount;
           return (
