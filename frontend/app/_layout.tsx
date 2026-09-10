@@ -82,6 +82,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "add-customer": perms?.canAddCustomer !== false,
           "add-vehicle": perms?.canAddVehicle !== false,
           "add-driver": perms?.canAddDriver === true,
+          "add-material": perms?.canAccessMaterials !== false,
           "add-expense": perms?.canAddExpense !== false,
           driver: true,
           notifications: true,
