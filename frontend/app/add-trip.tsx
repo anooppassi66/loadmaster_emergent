@@ -271,8 +271,13 @@ export default function AddTripScreen() {
       costPerUnit: undefined,
       date: iso,
       status,
-      createdByUserId: editing ? undefined : me?.id || null,
     };
+    // Only set createdByUserId on brand-new trips. On edit/approve keep the
+    // existing value (writing `undefined` here overwrites the field in the
+    // local state via spread and hides the "Created by …" line).
+    if (!editing) {
+      payload.createdByUserId = me?.id || null;
+    }
     if (isApproveMode) {
       payload.approvedByUserId = me?.id || null;
       payload.approvedAt = new Date().toISOString();
