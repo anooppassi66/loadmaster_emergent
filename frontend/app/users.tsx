@@ -433,25 +433,75 @@ export default function UsersScreen() {
                 <Text style={styles.permHeader}>Supervisor Permissions</Text>
                 {isAdmin ? (
                   <Text style={styles.permGateHint}>
-                    Only the permissions your Super Admin gave you are shown
-                    here — you can&apos;t grant more than you have.
+                    Supervisor permissions mirror your own — anything your
+                    Super Admin gives (or removes from) you is automatically
+                    applied to every supervisor you add.
                   </Text>
-                ) : null}
-                {[
-                  { key: "canAddCustomer" as const, label: "Add new customers" },
-                  { key: "canAddVehicle" as const, label: "Add new vehicles" },
-                  { key: "canAddDriver" as const, label: "Add new drivers" },
-                  { key: "canAddExpense" as const, label: "Add expenses" },
-                  { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
-                ].map(({ key, label }) => {
-                  // When an ADMIN is editing a supervisor, hide toggles for
-                  // permissions the admin themselves does not have. Super
-                  // Admins can grant anything.
-                  const adminAllows = isSuperAdmin
-                    ? true
-                    : adminCanGrant(me?.permissions, key);
-                  if (!adminAllows) return null;
-                  return (
+                ) : (
+                  <Text style={styles.permGateHint}>
+                    These toggle the actions the supervisor can perform.
+                    Access to the underlying modules is inherited from the
+                    Admin they report to.
+                  </Text>
+                )}
+                {isAdmin ? (
+                  // Admin view — read-only mirror of what the supervisor
+                  // will inherit. We derive from the admin's own perms so
+                  // it always matches reality even before saving.
+                  <View style={styles.permMirrorList}>
+                    {[
+                      { key: "canAddCustomer" as const, label: "Add new customers" },
+                      { key: "canAddVehicle" as const, label: "Add new vehicles" },
+                      { key: "canAddDriver" as const, label: "Add new drivers" },
+                      { key: "canAddExpense" as const, label: "Add expenses" },
+                      { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
+                    ].map(({ key, label }) => {
+                      const granted = adminCanGrant(me?.permissions, key);
+                      return (
+                        <View
+                          key={key}
+                          style={styles.permMirrorRow}
+                          testID={`perm-mirror-${key}`}
+                        >
+                          <View
+                            style={[
+                              styles.permMirrorDot,
+                              granted
+                                ? styles.permMirrorDotOn
+                                : styles.permMirrorDotOff,
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.permMirrorLabel,
+                              !granted && styles.permMirrorLabelOff,
+                            ]}
+                          >
+                            {label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.permMirrorPill,
+                              granted
+                                ? styles.permMirrorPillOn
+                                : styles.permMirrorPillOff,
+                            ]}
+                          >
+                            {granted ? "Allowed" : "Blocked"}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  // Super Admin editing a supervisor directly — full control.
+                  [
+                    { key: "canAddCustomer" as const, label: "Add new customers" },
+                    { key: "canAddVehicle" as const, label: "Add new vehicles" },
+                    { key: "canAddDriver" as const, label: "Add new drivers" },
+                    { key: "canAddExpense" as const, label: "Add expenses" },
+                    { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
+                  ].map(({ key, label }) => (
                     <PermToggle
                       key={key}
                       testID={`perm-${key}`}
@@ -461,8 +511,8 @@ export default function UsersScreen() {
                         setPermissions((p) => ({ ...p, [key]: v }))
                       }
                     />
-                  );
-                })}
+                  ))
+                )}
                 {isAdmin &&
                 Object.keys(SUPERVISOR_KEY_REQUIRES).every(
                   (k) => !adminCanGrant(me?.permissions, k as any),
@@ -1255,6 +1305,52 @@ const styles = StyleSheet.create({
     color: colors.danger,
     lineHeight: 17,
     marginTop: spacing.sm,
+  },
+  permMirrorList: {
+    gap: 10,
+  },
+  permMirrorRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  permMirrorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  permMirrorDotOn: {
+    backgroundColor: colors.success,
+  },
+  permMirrorDotOff: {
+    backgroundColor: colors.border,
+  },
+  permMirrorLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  permMirrorLabelOff: {
+    color: colors.muted,
+  },
+  permMirrorPill: {
+    fontSize: 10,
+    fontWeight: "900",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: "hidden",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  permMirrorPillOn: {
+    backgroundColor: colors.brandTertiary,
+    color: colors.brandPrimary,
+  },
+  permMirrorPillOff: {
+    backgroundColor: colors.border,
+    color: colors.muted,
   },
   permHeaderRow: {
     flexDirection: "row",

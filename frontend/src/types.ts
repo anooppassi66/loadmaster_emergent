@@ -193,7 +193,15 @@ export function adminCanGrant(
 }
 
 /** Clip a supervisor's permissions to the intersection of the admin's
- * permissions. Returns a new object. */
+ * permissions. Returns a new object.
+ *
+ * NOTE: This is a strict MIRROR — every supervisor-scope key is set to
+ * match the admin's corresponding module permission. If the admin has a
+ * permission, the supervisor automatically gains it; if the admin loses
+ * it, the supervisor loses it too. Admins cannot turn a supervisor
+ * permission off independently while the admin still has module access —
+ * the hierarchy is one source of truth.
+ */
 export function clipSupervisorPermissions(
   supervisor: UserPermissions | undefined | null,
   admin: UserPermissions | undefined | null,
@@ -203,9 +211,10 @@ export function clipSupervisorPermissions(
     ...(supervisor || {}),
   };
   for (const k of Object.keys(SUPERVISOR_KEY_REQUIRES) as (keyof UserPermissions)[]) {
-    if (!adminCanGrant(admin, k)) {
-      (base as any)[k] = false;
-    }
+    // Mirror: supervisor's supervisor-scope key = whatever the admin has
+    // on the matching admin-scope key. `adminCanGrant` handles the legacy
+    // `undefined = granted` semantics.
+    (base as any)[k] = adminCanGrant(admin, k);
   }
   return base;
 }

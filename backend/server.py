@@ -78,12 +78,14 @@ def clip_supervisor_permissions(
     supervisor: Optional[Dict[str, Any]],
     admin: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Return a copy of the supervisor's permissions with any key the admin
-    doesn't have forced to False."""
+    """Return a copy of the supervisor's permissions where every
+    supervisor-scope key MIRRORS the admin's matching admin-scope key.
+    - Admin grants access → supervisor gains it.
+    - Admin loses access → supervisor loses it.
+    This is a strict one-way mirror driven by the Admin's permissions."""
     base = dict(supervisor or {})
     for sup_key, admin_key in SUPERVISOR_KEY_REQUIRES.items():
-        if not _admin_allows(admin, admin_key):
-            base[sup_key] = False
+        base[sup_key] = _admin_allows(admin, admin_key)
     return base
 
 
