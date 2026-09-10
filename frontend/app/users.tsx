@@ -27,7 +27,6 @@ import {
   DEFAULT_ADMIN_PERMISSIONS,
   DEFAULT_SUPERVISOR_PERMISSIONS,
   SECURITY_QUESTIONS,
-  SUPERVISOR_KEY_REQUIRES,
   adminCanGrant,
   clipSupervisorPermissions,
 } from "../src/types";
@@ -429,100 +428,86 @@ export default function UsersScreen() {
             ) : null}
 
             {(editingSuper ? null : (isAdmin ? true : role === "supervisor")) ? (
-              <View style={styles.permBox}>
-                <Text style={styles.permHeader}>Supervisor Permissions</Text>
-                {isAdmin ? (
-                  <Text style={styles.permGateHint}>
-                    Supervisor permissions mirror your own — anything your
-                    Super Admin gives (or removes from) you is automatically
-                    applied to every supervisor you add.
+              <View style={styles.permBox} testID="supervisor-permissions-box">
+                <View style={styles.permHeaderRow}>
+                  <Text style={styles.permHeader}>Supervisor Permissions</Text>
+                  <Text style={styles.permCountPill}>
+                    {ADMIN_PERMISSION_MODULES.filter(
+                      (m) =>
+                        Boolean(permissions[m.key]) &&
+                        (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
+                    ).length}{" "}
+                    /{" "}
+                    {isAdmin
+                      ? ADMIN_PERMISSION_MODULES.filter((m) =>
+                          adminCanGrant(me?.permissions, m.key),
+                        ).length
+                      : ADMIN_PERMISSION_MODULES.length}{" "}
+                    on
                   </Text>
-                ) : (
-                  <Text style={styles.permGateHint}>
-                    These toggle the actions the supervisor can perform.
-                    Access to the underlying modules is inherited from the
-                    Admin they report to.
-                  </Text>
-                )}
-                {isAdmin ? (
-                  // Admin view — read-only mirror of what the supervisor
-                  // will inherit. We derive from the admin's own perms so
-                  // it always matches reality even before saving.
-                  <View style={styles.permMirrorList}>
-                    {[
-                      { key: "canAddCustomer" as const, label: "Add new customers" },
-                      { key: "canAddVehicle" as const, label: "Add new vehicles" },
-                      { key: "canAddDriver" as const, label: "Add new drivers" },
-                      { key: "canAddExpense" as const, label: "Add expenses" },
-                      { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
-                    ].map(({ key, label }) => {
-                      const granted = adminCanGrant(me?.permissions, key);
-                      return (
-                        <View
-                          key={key}
-                          style={styles.permMirrorRow}
-                          testID={`perm-mirror-${key}`}
-                        >
-                          <View
-                            style={[
-                              styles.permMirrorDot,
-                              granted
-                                ? styles.permMirrorDotOn
-                                : styles.permMirrorDotOff,
-                            ]}
-                          />
-                          <Text
-                            style={[
-                              styles.permMirrorLabel,
-                              !granted && styles.permMirrorLabelOff,
-                            ]}
-                          >
-                            {label}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.permMirrorPill,
-                              granted
-                                ? styles.permMirrorPillOn
-                                : styles.permMirrorPillOff,
-                            ]}
-                          >
-                            {granted ? "Allowed" : "Blocked"}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  // Super Admin editing a supervisor directly — full control.
-                  [
-                    { key: "canAddCustomer" as const, label: "Add new customers" },
-                    { key: "canAddVehicle" as const, label: "Add new vehicles" },
-                    { key: "canAddDriver" as const, label: "Add new drivers" },
-                    { key: "canAddExpense" as const, label: "Add expenses" },
-                    { key: "canMarkAttendance" as const, label: "Mark driver attendance" },
-                  ].map(({ key, label }) => (
-                    <PermToggle
-                      key={key}
-                      testID={`perm-${key}`}
-                      label={label}
-                      value={Boolean(permissions[key])}
-                      onChange={(v) =>
-                        setPermissions((p) => ({ ...p, [key]: v }))
-                      }
-                    />
-                  ))
-                )}
+                </View>
+                <Text style={styles.permSubHint}>
+                  {isAdmin
+                    ? "Tap “Set Permissions” to choose which of your modules this supervisor can open."
+                    : "Toggle the features this supervisor can open."}
+                </Text>
+                <View style={styles.permChipsRow}>
+                  {ADMIN_PERMISSION_MODULES.filter(
+                    (m) =>
+                      Boolean(permissions[m.key]) &&
+                      (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
+                  )
+                    .slice(0, 6)
+                    .map((m) => (
+                      <View key={m.key} style={styles.permChip}>
+                        <Text style={styles.permChipText}>{m.label}</Text>
+                      </View>
+                    ))}
+                  {(() => {
+                    const allowedGranted = ADMIN_PERMISSION_MODULES.filter(
+                      (m) =>
+                        Boolean(permissions[m.key]) &&
+                        (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
+                    ).length;
+                    return allowedGranted > 6 ? (
+                      <View style={styles.permChip}>
+                        <Text style={styles.permChipText}>
+                          +{allowedGranted - 6}
+                        </Text>
+                      </View>
+                    ) : allowedGranted === 0 ? (
+                      <Text style={styles.permChipEmpty}>
+                        No modules enabled yet
+                      </Text>
+                    ) : null;
+                  })()}
+                </View>
                 {isAdmin &&
-                Object.keys(SUPERVISOR_KEY_REQUIRES).every(
-                  (k) => !adminCanGrant(me?.permissions, k as any),
+                ADMIN_PERMISSION_MODULES.every(
+                  (m) => !adminCanGrant(me?.permissions, m.key),
                 ) ? (
                   <Text style={styles.permGateEmpty}>
                     Your Super Admin hasn&apos;t given you any grantable
                     permissions yet. Ask them to enable at least one module
                     before adding supervisors.
                   </Text>
-                ) : null}
+                ) : (
+                  <Pressable
+                    testID="open-supervisor-permissions-modal"
+                    onPress={() => setPermModalOpen(true)}
+                    style={({ pressed }) => [
+                      styles.addPermBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="shield-checkmark"
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.addPermBtnText}>Set Permissions</Text>
+                  </Pressable>
+                )}
               </View>
             ) : null}
 
@@ -827,6 +812,18 @@ export default function UsersScreen() {
       <PermissionModal
         visible={permModalOpen}
         initial={permissions}
+        subject={
+          // For an admin editing a supervisor, tell the modal to filter
+          // the module list down to only what the admin themselves have.
+          isAdmin && !editingSuper ? "supervisor" : "admin"
+        }
+        allowedKeys={
+          isAdmin && !editingSuper
+            ? ADMIN_PERMISSION_MODULES.filter((m) =>
+                adminCanGrant(me?.permissions, m.key),
+              ).map((m) => m.key)
+            : undefined
+        }
         onCancel={() => setPermModalOpen(false)}
         onSave={(next) => {
           setPermissions((p) => ({ ...p, ...next }));
@@ -907,11 +904,19 @@ function PermissionModal({
   initial,
   onCancel,
   onSave,
+  subject = "admin",
+  allowedKeys,
 }: {
   visible: boolean;
   initial: UserPermissions;
   onCancel: () => void;
   onSave: (perms: UserPermissions) => void;
+  /** Whose permissions we're setting — changes copy only. */
+  subject?: "admin" | "supervisor";
+  /** When present, only the listed module keys are shown/toggle-able.
+   * Used to restrict an Admin editing a Supervisor so they cannot grant
+   * modules the Admin themselves lacks. */
+  allowedKeys?: (keyof UserPermissions)[];
 }) {
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState<UserPermissions>(initial);
@@ -921,14 +926,24 @@ function PermissionModal({
     if (visible) setDraft({ ...initial });
   }, [visible, initial]);
 
-  const total = ADMIN_PERMISSION_MODULES.length;
-  const granted = countGranted(draft);
-  const allOn = granted === total;
+  const visibleModules = useMemo(
+    () =>
+      allowedKeys
+        ? ADMIN_PERMISSION_MODULES.filter((m) => allowedKeys.includes(m.key))
+        : ADMIN_PERMISSION_MODULES,
+    [allowedKeys],
+  );
+  const total = visibleModules.length;
+  const granted = visibleModules.reduce(
+    (n, m) => n + (draft[m.key] ? 1 : 0),
+    0,
+  );
+  const allOn = total > 0 && granted === total;
 
   const setAll = (v: boolean) => {
     setDraft((p) => {
       const next: UserPermissions = { ...p };
-      for (const mod of ADMIN_PERMISSION_MODULES) {
+      for (const mod of visibleModules) {
         (next as any)[mod.key] = v;
       }
       return next;
@@ -964,7 +979,9 @@ function PermissionModal({
             </View>
           </View>
           <Text style={modalStyles.subtitle}>
-            Toggle the features this Admin can open. Tap Save to apply.
+            Toggle the features this{" "}
+            {subject === "supervisor" ? "Supervisor" : "Admin"} can open. Tap
+            Save to apply.
           </Text>
 
           <Pressable
@@ -995,7 +1012,7 @@ function PermissionModal({
             contentContainerStyle={{ paddingBottom: spacing.sm }}
             showsVerticalScrollIndicator
           >
-            {ADMIN_PERMISSION_MODULES.map((mod) => (
+            {visibleModules.map((mod) => (
               <PermToggle
                 key={mod.key}
                 testID={`modal-perm-${mod.key}`}
@@ -1007,6 +1024,12 @@ function PermissionModal({
                 }
               />
             ))}
+            {visibleModules.length === 0 ? (
+              <Text style={modalStyles.emptyHint}>
+                Your Super Admin hasn&apos;t granted you any modules yet, so
+                there&apos;s nothing to hand off to a supervisor.
+              </Text>
+            ) : null}
           </ScrollView>
 
           <View style={modalStyles.footer}>
@@ -1083,6 +1106,14 @@ const modalStyles = StyleSheet.create({
     fontSize: 12,
     marginBottom: spacing.sm,
     lineHeight: 16,
+  },
+  emptyHint: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "700",
+    padding: spacing.md,
+    textAlign: "center",
+    lineHeight: 18,
   },
   selectAllRow: {
     flexDirection: "row",

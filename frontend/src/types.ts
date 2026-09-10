@@ -177,17 +177,17 @@ export const SUPERVISOR_KEY_REQUIRES: Partial<
 };
 
 /** True if the admin's permissions allow granting the given supervisor
- * permission. Treats missing admin-scope keys as granted (legacy admins
- * default to full access). */
+ * permission. For supervisor-scope action keys (canAdd*, canMarkAttendance)
+ * we look up the gating module via `SUPERVISOR_KEY_REQUIRES`. For
+ * admin-scope module keys (canAccess*, canManageSupervisors, etc.) we
+ * check the admin's own permission for that same key. Missing keys are
+ * treated as granted so legacy admins default to full access. */
 export function adminCanGrant(
   admin: UserPermissions | undefined | null,
   key: keyof UserPermissions,
 ): boolean {
-  const gate = SUPERVISOR_KEY_REQUIRES[key];
-  if (!gate) {
-    // Not a supervisor-scope key we manage — allow.
-    return true;
-  }
+  // For a supervisor-scope key, resolve to its admin-scope gate.
+  const gate = SUPERVISOR_KEY_REQUIRES[key] ?? key;
   const val = admin?.[gate];
   return val === undefined ? true : Boolean(val);
 }
@@ -195,12 +195,15 @@ export function adminCanGrant(
 /** Clip a supervisor's permissions to the intersection of the admin's
  * permissions. Returns a new object.
  *
- * NOTE: This is a strict MIRROR — every supervisor-scope key is set to
- * match the admin's corresponding module permission. If the admin has a
- * permission, the supervisor automatically gains it; if the admin loses
- * it, the supervisor loses it too. Admins cannot turn a supervisor
- * permission off independently while the admin still has module access —
- * the hierarchy is one source of truth.
+ * Rules:
+ * 1. Every module (canAccess*) key on the supervisor must be a subset of
+ *    the admin's — if admin has canAccessTrips=false, supervisor also
+ *    loses canAccessTrips regardless of what the caller passed in.
+ * 2. Every action (canAddX / canMarkAttendance) key is derived from the
+ *    matching module gate — supervisor.canAddCustomer = supervisor's
+ *    canAccessCustomers AND admin's canAccessCustomers. This keeps the
+ *    old canAdd* gates in sync with the module-level toggles surfaced in
+ *    the "Set Permissions" modal.
  */
 export function clipSupervisorPermissions(
   supervisor: UserPermissions | undefined | null,
@@ -210,11 +213,24 @@ export function clipSupervisorPermissions(
     ...DEFAULT_SUPERVISOR_PERMISSIONS,
     ...(supervisor || {}),
   };
-  for (const k of Object.keys(SUPERVISOR_KEY_REQUIRES) as (keyof UserPermissions)[]) {
-    // Mirror: supervisor's supervisor-scope key = whatever the admin has
-    // on the matching admin-scope key. `adminCanGrant` handles the legacy
-    // `undefined = granted` semantics.
-    (base as any)[k] = adminCanGrant(admin, k);
+  // 1) Clip module (canAccess*) keys down to the admin's set. We never
+  //    grant a supervisor a module the admin lacks.
+  for (const mod of ADMIN_PERMISSION_MODULES) {
+    const adminHas = adminCanGrant(admin, mod.key);
+    if (!adminHas) {
+      (base as any)[mod.key] = false;
+    } else {
+      // preserve whatever caller supplied; default `undefined` stays
+      // undefined so the runtime evaluator treats it as granted, matching
+      // legacy behaviour.
+    }
+  }
+  // 2) Derive supervisor-scope action keys from the corresponding module.
+  for (const [sup_key, admin_gate] of Object.entries(SUPERVISOR_KEY_REQUIRES)) {
+    const supModule = (base as any)[admin_gate];
+    const supHasModule = supModule === undefined ? true : Boolean(supModule);
+    const adminHasModule = adminCanGrant(admin, admin_gate as keyof UserPermissions);
+    (base as any)[sup_key] = supHasModule && adminHasModule;
   }
   return base;
 }

@@ -78,14 +78,29 @@ def clip_supervisor_permissions(
     supervisor: Optional[Dict[str, Any]],
     admin: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    """Return a copy of the supervisor's permissions where every
-    supervisor-scope key MIRRORS the admin's matching admin-scope key.
-    - Admin grants access → supervisor gains it.
-    - Admin loses access → supervisor loses it.
-    This is a strict one-way mirror driven by the Admin's permissions."""
+    """Enforce Super Admin → Admin → Supervisor hierarchy.
+    Steps:
+      1. Every module (canAccess*) key on the supervisor is clipped to
+         the admin's — supervisor can never have a module the admin lacks.
+      2. Every action key (canAdd*, canMarkAttendance) is derived from
+         supervisor.canAccessX AND admin.canAccessX so the legacy action
+         gates stay in sync with the module toggles.
+    """
     base = dict(supervisor or {})
-    for sup_key, admin_key in SUPERVISOR_KEY_REQUIRES.items():
-        base[sup_key] = _admin_allows(admin, admin_key)
+    module_keys = [
+        "canAccessCustomers", "canAccessTrips", "canAccessDrivers",
+        "canAccessVehicles", "canAccessMaterials", "canAccessPayments",
+        "canAccessExpenses", "canAccessReports", "canAccessQuotesInvoices",
+        "canManageSupervisors", "canViewDashboardAnalytics", "canEditBranding",
+    ]
+    for mod in module_keys:
+        if not _admin_allows(admin, mod):
+            base[mod] = False
+    for sup_key, admin_gate in SUPERVISOR_KEY_REQUIRES.items():
+        sup_val = base.get(admin_gate)
+        sup_has_module = True if sup_val is None else bool(sup_val)
+        admin_has_module = _admin_allows(admin, admin_gate)
+        base[sup_key] = sup_has_module and admin_has_module
     return base
 
 
