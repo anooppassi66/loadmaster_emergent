@@ -122,6 +122,19 @@ export default function TripsScreen() {
   );
   const myDraftCount = myPendingDrafts.length;
 
+  // For Admins & Super Admins: count of supervisor-submitted drafts in
+  // their scope that are still awaiting approval. This drives the same
+  // notification bell so admins never miss a fresh submission.
+  const adminPendingDraftsCount = useMemo(() => {
+    if (isSupervisor) return 0;
+    return trips.filter((t) => t.status === "draft").length;
+  }, [trips, isSupervisor]);
+  const followUpsCount = useMemo(
+    () => customers.filter((c) => c.followUp).length,
+    [customers],
+  );
+  const adminBellCount = followUpsCount + adminPendingDraftsCount;
+
   useEffect(() => {
     if (!isSupervisor || !me?.id) return;
     const prevDraftIds = seenDraftIdsRef.current;
@@ -315,6 +328,13 @@ export default function TripsScreen() {
                       : "✅ No drafts pending — you're all caught up!",
                   );
                 } else {
+                  // Give admins a quick verbal breakdown before routing to
+                  // the full notifications list.
+                  if (adminPendingDraftsCount > 0) {
+                    toast.show(
+                      `📝 ${adminPendingDraftsCount} draft${adminPendingDraftsCount > 1 ? "s" : ""} from your supervisors awaiting your approval`,
+                    );
+                  }
                   router.push("/notifications");
                 }
               }}
@@ -329,14 +349,17 @@ export default function TripsScreen() {
                 size={20}
                 color={colors.brandPrimary}
               />
-              {(isSupervisor
-                ? myDraftCount
-                : customers.filter((c) => c.followUp).length) > 0 ? (
-                <View style={styles.bellBadge}>
+              {(isSupervisor ? myDraftCount : adminBellCount) > 0 ? (
+                <View
+                  style={[
+                    styles.bellBadge,
+                    !isSupervisor && adminPendingDraftsCount > 0
+                      ? styles.bellBadgeAmber
+                      : null,
+                  ]}
+                >
                   <Text style={styles.bellBadgeText}>
-                    {isSupervisor
-                      ? myDraftCount
-                      : customers.filter((c) => c.followUp).length}
+                    {isSupervisor ? myDraftCount : adminBellCount}
                   </Text>
                 </View>
               ) : null}
@@ -710,6 +733,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 2,
     borderColor: colors.surface,
+  },
+  // Amber badge signals a supervisor draft nudge (as opposed to plain
+  // follow-up reminders which stay red).
+  bellBadgeAmber: {
+    backgroundColor: colors.warning,
   },
   bellBadgeText: {
     color: "#FFFFFF",
