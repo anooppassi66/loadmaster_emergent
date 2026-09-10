@@ -284,6 +284,7 @@ export default function AddTripScreen() {
         toast.success(
           isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully",
         );
+        router.back();
       } else {
         await addTrip(payload);
         toast.success(
@@ -291,8 +292,12 @@ export default function AddTripScreen() {
             ? "Trip saved as DRAFT — pending admin approval"
             : "Trip added successfully",
         );
+        // Land on the Trips tab so the user immediately sees the fresh trip
+        // at the top (Trips list is sorted newest-created first). Falling back
+        // to router.back() would return them to Home Quick Actions instead.
+        if (router.canDismiss?.()) router.dismissAll();
+        router.replace("/(tabs)/trips");
       }
-      router.back();
     } finally {
       setSaving(false);
     }

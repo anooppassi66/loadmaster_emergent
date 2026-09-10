@@ -107,7 +107,11 @@ export default function UsersScreen() {
       supervisor: 2,
     };
     list.sort(
-      (a, b) => rank[a.role] - rank[b.role] || (a.createdAt < b.createdAt ? -1 : 1),
+      (a, b) =>
+        rank[a.role] - rank[b.role] ||
+        // Newest-created user first within each role — so the freshly added
+        // supervisor / admin lands right at the top of its group.
+        ((a.createdAt || "") < (b.createdAt || "") ? 1 : -1),
     );
     setItems(list);
     if (editId) {
@@ -205,7 +209,13 @@ export default function UsersScreen() {
         );
       }
       reset();
-      await refresh();
+      // Only refresh the auth context if we just edited the currently
+      // signed-in user (their PIN/permissions/security answer may have
+      // changed). For fresh sign-ups we skip it — otherwise a stale
+      // AuthGate re-run can bounce the Super Admin back to the dashboard.
+      if (editId && me?.id === editId) {
+        await refresh();
+      }
       await load();
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");

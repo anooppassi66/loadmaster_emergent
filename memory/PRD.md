@@ -731,3 +731,14 @@ Enforcement wired at:
 
 ### Verified E2E
 Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears under Pending (1) → tapped **Return Filed – OK** → moved to Filed tab (1) with the Return: Filed badge and Move to Pending / Delete actions.
+
+## Update (Jun 2026) — Users page & Trip save flow fixes
+
+### Users page (Manage → Users)
+- **Sort within each role now `createdAt` DESC** (`/app/frontend/app/users.tsx`), so a freshly-added Admin/Supervisor lands at the very top of its role group.
+- **Removed the auto-`refresh()` from the auth context after adding a NEW user.** `refresh()` re-runs `getCurrentUser`, and its state change triggers `AuthGate`'s `useEffect`, which could bounce a Super Admin back to `/(tabs)` under some races. We now only call `refresh()` when the Super Admin edits *their own* row.
+- Result: Super Admin stays on `/users`, the form resets, and the just-added user is right at the top of the visible list.
+
+### Add Trip flow
+- After a successful `addTrip`, `add-trip.tsx` now **dismisses the stack and `router.replace("/(tabs)/trips")`** so the user always lands on the Trips list with the fresh trip at the top (sort is already newest-created-first). Previously `router.back()` sent them wherever they came from (usually Home Quick Actions), which felt like the trip was lost.
+- Edit / approve paths still use `router.back()` as before.
