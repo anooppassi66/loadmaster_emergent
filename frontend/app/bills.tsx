@@ -42,14 +42,32 @@ export default function BillsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<Bill | null>(null);
   const [query, setQuery] = useState("");
+  type RangeId = "all" | "today" | "week" | "month";
+  const [range, setRange] = useState<RangeId>("all");
 
   // Case-insensitive substring match over ticket / vehicle / customer /
-  // material. Rebuilt only when the list or query changes so long lists
-  // still stay responsive.
+  // material, further narrowed by the selected date range on `createdAt`.
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return bills;
+    const now = new Date();
+    let rangeStart: Date | null = null;
+    if (range === "today") {
+      rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    } else if (range === "week") {
+      // Rolling last 7 days — simpler + matches the "This Week" label users
+      // expect on daily-book apps.
+      rangeStart = new Date(now);
+      rangeStart.setDate(rangeStart.getDate() - 6);
+      rangeStart.setHours(0, 0, 0, 0);
+    } else if (range === "month") {
+      rangeStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    }
     return bills.filter((b) => {
+      if (rangeStart) {
+        const created = new Date(b.createdAt);
+        if (isNaN(created.getTime()) || created < rangeStart) return false;
+      }
+      if (!q) return true;
       const d = b.bill2;
       if (!d) return false;
       return (
@@ -59,7 +77,7 @@ export default function BillsScreen() {
         d.material.toLowerCase().includes(q)
       );
     });
-  }, [bills, query]);
+  }, [bills, query, range]);
 
   const load = useCallback(async () => {
     const all = await listBills();
@@ -133,7 +151,7 @@ export default function BillsScreen() {
       <ScreenHeader
         title="My Bills"
         subtitle={
-          query.trim()
+          query.trim() || range !== "all"
             ? `${filtered.length} of ${bills.length} match`
             : `${bills.length} saved`
         }
@@ -151,29 +169,68 @@ export default function BillsScreen() {
         }
       >
         {bills.length > 0 ? (
-          <View style={styles.searchWrap}>
-            <Ionicons name="search" size={16} color={colors.muted} />
-            <TextInput
-              testID="bills-search"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search ticket, vehicle or customer"
-              placeholderTextColor={colors.muted}
-              style={styles.searchInput}
-              returnKeyType="search"
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-            {query.length > 0 ? (
-              <Pressable
-                testID="bills-search-clear"
-                onPress={() => setQuery("")}
-                hitSlop={8}
-              >
-                <Ionicons name="close-circle" size={16} color={colors.muted} />
-              </Pressable>
-            ) : null}
-          </View>
+          <>
+            <View style={styles.searchWrap}>
+              <Ionicons name="search" size={16} color={colors.muted} />
+              <TextInput
+                testID="bills-search"
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search ticket, vehicle or customer"
+                placeholderTextColor={colors.muted}
+                style={styles.searchInput}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+              />
+              {query.length > 0 ? (
+                <Pressable
+                  testID="bills-search-clear"
+                  onPress={() => setQuery("")}
+                  hitSlop={8}
+                >
+                  <Ionicons name="close-circle" size={16} color={colors.muted} />
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.rangeRow}
+            >
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "today", label: "Today" },
+                  { id: "week", label: "This Week" },
+                  { id: "month", label: "This Month" },
+                ] as { id: RangeId; label: string }[]
+              ).map((r) => {
+                const active = range === r.id;
+                return (
+                  <Pressable
+                    key={r.id}
+                    testID={`range-${r.id}`}
+                    onPress={() => setRange(r.id)}
+                    style={({ pressed }) => [
+                      styles.rangePill,
+                      active && styles.rangePillActive,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.rangePillText,
+                        active && styles.rangePillTextActive,
+                      ]}
+                    >
+                      {r.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
         ) : null}
 
         {bills.length === 0 ? (
@@ -199,8 +256,9 @@ export default function BillsScreen() {
             <Ionicons name="search-outline" size={22} color={colors.muted} />
             <Text style={styles.noMatchTitle}>No matches</Text>
             <Text style={styles.noMatchText}>
-              No bills match &quot;{query.trim()}&quot;. Try a shorter or
-              different query.
+              {query.trim()
+                ? `No bills match "${query.trim()}" in this range. Try a shorter query or a wider range.`
+                : "No bills in this range. Pick a wider one to see older records."}
             </Text>
           </View>
         ) : (
@@ -434,6 +492,34 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: "center",
     lineHeight: 18,
+  },
+  rangeRow: {
+    flexDirection: "row",
+    gap: 8,
+    paddingVertical: 2,
+    paddingRight: 8,
+    marginBottom: spacing.md,
+  },
+  rangePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  rangePillActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  rangePillText: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.3,
+  },
+  rangePillTextActive: {
+    color: "#FFFFFF",
   },
   empty: {
     marginTop: 40,
