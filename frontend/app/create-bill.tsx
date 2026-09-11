@@ -41,6 +41,9 @@ export default function CreateBillScreen() {
 
   const [template, setTemplate] = useState<BillTemplateId>("bill2");
   const [bill2, setBill2] = useState<Bill2Data>(() => emptyBill2());
+  // Track whether the user has manually edited the Net Weight so that
+  // subsequent edits to Gross/Tare don't clobber it with the auto value.
+  const [netManual, setNetManual] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -54,13 +57,28 @@ export default function CreateBillScreen() {
   const update = (patch: Partial<Bill2Data>) => {
     setBill2((prev) => {
       const next = { ...prev, ...patch };
-      if (!("netWeight" in patch)) {
+      // Auto-fill Net only while the user hasn't taken manual control of
+      // that field. `resetNet` from the Reset button (see below) flips the
+      // flag back to false and lets auto take over again.
+      if (!("netWeight" in patch) && !netManual) {
         const g = parseFloat(next.grossWeight);
         const t = parseFloat(next.tareWeight);
         if (!isNaN(g) && !isNaN(t)) next.netWeight = String(Math.max(0, g - t));
       }
       return next;
     });
+  };
+
+  const onEditNet = (v: string) => {
+    setNetManual(true);
+    update({ netWeight: v.replace(/[^0-9.]/g, "") });
+  };
+  const resetNetToAuto = () => {
+    setNetManual(false);
+    const g = parseFloat(bill2.grossWeight);
+    const t = parseFloat(bill2.tareWeight);
+    const auto = !isNaN(g) && !isNaN(t) ? String(Math.max(0, g - t)) : "";
+    setBill2((prev) => ({ ...prev, netWeight: auto }));
   };
 
   const previewHtml = useMemo(() => {
@@ -167,7 +185,14 @@ export default function CreateBillScreen() {
           </View>
 
           {template === "bill2" ? (
-            <Bill2Form data={bill2} update={update} autoNet={autoNet} />
+            <Bill2Form
+              data={bill2}
+              update={update}
+              autoNet={autoNet}
+              netManual={netManual}
+              onEditNet={onEditNet}
+              onResetNet={resetNetToAuto}
+            />
           ) : null}
 
           {/* Secondary actions — kept in the scroll area so the footer stays
@@ -287,10 +312,16 @@ function Bill2Form({
   data,
   update,
   autoNet,
+  netManual,
+  onEditNet,
+  onResetNet,
 }: {
   data: Bill2Data;
   update: (p: Partial<Bill2Data>) => void;
   autoNet: string;
+  netManual: boolean;
+  onEditNet: (v: string) => void;
+  onResetNet: () => void;
 }) {
   return (
     <>
@@ -428,10 +459,21 @@ function Bill2Form({
           label={`Net Weight (Kgs)${autoNet ? "  ·  auto = " + autoNet : ""}`}
           placeholder="35330"
           value={data.netWeight}
-          onChangeText={(v) => update({ netWeight: v.replace(/[^0-9.]/g, "") })}
+          onChangeText={onEditNet}
           keyboardType="decimal-pad"
           mono
         />
+        {netManual && autoNet && data.netWeight !== autoNet ? (
+          <Pressable
+            testID="bill2-net-reset"
+            onPress={onResetNet}
+            hitSlop={8}
+            style={styles.netResetWrap}
+          >
+            <Ionicons name="refresh" size={13} color={colors.brandPrimary} />
+            <Text style={styles.netResetLink}>Reset to auto ({autoNet})</Text>
+          </Pressable>
+        ) : null}
         <Field
           testID="bill2-charges"
           label="Charges (Rs.)"
@@ -696,6 +738,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginTop: 4,
+  },
+  netResetWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    marginTop: -6,
+    marginBottom: 4,
+  },
+  netResetLink: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    letterSpacing: 0.2,
   },
   totalPillLabel: { fontWeight: "800", fontSize: 13 },
   totalPillValue: {
