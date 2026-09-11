@@ -14,6 +14,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import {
   addSupervisorAdvance,
   addSupervisorSettlement,
@@ -277,6 +280,112 @@ function Cell({ label, value }: { label: string; value: string }) {
   );
 }
 
+// -------- Date input helpers --------
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+function toIso(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+function parseIso(v: string): Date {
+  const m = v?.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!m) return new Date();
+  const d = new Date(
+    parseInt(m[1], 10),
+    parseInt(m[2], 10) - 1,
+    parseInt(m[3], 10),
+  );
+  return isNaN(d.getTime()) ? new Date() : d;
+}
+function toDisplay(v: string): string {
+  const d = parseIso(v);
+  return `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`;
+}
+
+/**
+ * Compact date input designed for the Advance / Settle modals. Renders a
+ * tap-to-open native picker on Android, an inline spinner on iOS, and a
+ * native `<input type="date">` on the web preview so the same YYYY-MM-DD
+ * value flows through in every environment.
+ */
+function DateInput({
+  value,
+  onChange,
+  testID,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  testID?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = parseIso(value);
+
+  if (Platform.OS === "web") {
+    return (
+      <View style={modalStyles.dateWrap}>
+        {/* @ts-ignore React Native Web accepts native <input> */}
+        <input
+          data-testid={testID}
+          type="date"
+          value={value}
+          onChange={(e: any) => {
+            if (e?.target?.value) onChange(e.target.value);
+          }}
+          style={{
+            flex: 1,
+            fontSize: 15,
+            fontWeight: 700,
+            color: colors.onSurface,
+            border: "none",
+            outline: "none",
+            background: "transparent",
+            padding: 0,
+          }}
+        />
+        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
+      </View>
+    );
+  }
+
+  const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === "android") setOpen(false);
+    if (event.type === "dismissed") {
+      if (Platform.OS === "ios") setOpen(false);
+      return;
+    }
+    if (selected) onChange(toIso(selected));
+  };
+
+  return (
+    <View>
+      <Pressable
+        testID={testID}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [
+          modalStyles.dateWrap,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={modalStyles.dateText}>{toDisplay(value)}</Text>
+        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={current}
+          mode="date"
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={handleChange}
+        />
+      ) : null}
+      {Platform.OS === "ios" && open ? (
+        <Pressable onPress={() => setOpen(false)} style={modalStyles.iosDone}>
+          <Text style={modalStyles.iosDoneText}>Done</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function AdvanceModal({
   state,
   onClose,
@@ -350,13 +459,10 @@ function AdvanceModal({
               style={modalStyles.input}
             />
             <Text style={modalStyles.lbl}>Date</Text>
-            <TextInput
+            <DateInput
               testID="give-advance-date"
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
               value={date}
-              onChangeText={setDate}
-              style={modalStyles.input}
+              onChange={setDate}
             />
             <Text style={modalStyles.lbl}>Payment Type</Text>
             <View style={modalStyles.methodRow}>
@@ -542,13 +648,10 @@ function SettleModal({
               style={modalStyles.input}
             />
             <Text style={modalStyles.lbl}>Date</Text>
-            <TextInput
+            <DateInput
               testID="settle-date"
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.muted}
               value={date}
-              onChangeText={setDate}
-              style={modalStyles.input}
+              onChange={setDate}
             />
             <Text style={modalStyles.lbl}>Payment Type</Text>
             <View style={modalStyles.methodRow}>
@@ -831,6 +934,36 @@ const modalStyles = StyleSheet.create({
     color: colors.onSurface,
     backgroundColor: colors.background,
     marginTop: 4,
+  },
+  dateWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    backgroundColor: colors.background,
+    marginTop: 4,
+  },
+  dateText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+    fontVariant: ["tabular-nums"],
+  },
+  iosDone: {
+    alignSelf: "flex-end",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    marginTop: 4,
+  },
+  iosDoneText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 14,
   },
   checkboxRow: {
     flexDirection: "row",

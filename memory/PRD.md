@@ -748,3 +748,18 @@ Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears und
 - `users.tsx` onSubmit now explicitly `router.dismissAll()` (best-effort) + `router.replace("/users")` after Save, guaranteeing the Super Admin stays on Manage Users on every environment (some Android WebViews were popping the stack after the toast).
 - `add-trip.tsx` onSave wrapped its `dismissAll()` in try/catch so a router that lacks `canDismiss` still lands on `/(tabs)/trips` via `router.replace`. Supervisor draft trips also flow to the Trips tab now.
 - Verified: added supervisor `Admin1s (9800001111)` as Super Admin → URL stayed `/users`, stats updated to 2 Admins · 4 Supervisors · 7 Total, Admin1s row visible in the Supervisor group.
+
+## Update (Jun 2026) — Native Date Picker on Advance / Settle modals
+
+### Change
+- `/app/frontend/app/supervisor-advances.tsx`: replaced the free-text `YYYY-MM-DD` `TextInput` on both **Give Advance** and **Settle Paid** modals with a compact `DateInput` component that opens the OS-native date picker.
+- Uses `@react-native-community/datetimepicker` (already installed):
+  - **Android**: taps show the default calendar dialog (auto-dismissing on select).
+  - **iOS**: renders an inline spinner with a "Done" button underneath.
+  - **Web (Expo preview)**: falls back to a native `<input type="date">` so the same YYYY-MM-DD value flows through unchanged.
+- Value is stored as `YYYY-MM-DD` (unchanged) so `addSupervisorAdvance` / `addSupervisorSettlement` continue to receive the same `date` payload; UI displays as `DD-MM-YYYY` for humans on mobile.
+- Calendar icon (`Ionicons calendar-outline`) added to the picker chip for affordance.
+
+### Verified (web preview)
+- Give Advance modal: date field opens a real date picker, changed to 2026-08-15, and submitting ₹500 flowed through to Total Outstanding = ₹500.00.
+- Settle Paid modal: date field pre-fills to today, opens the picker, and stays in sync with the payload.
