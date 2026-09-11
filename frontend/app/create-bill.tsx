@@ -140,14 +140,8 @@ export default function CreateBillScreen() {
       toast.show("Only Bill 2 is available right now");
       return;
     }
-    if (
-      !bill2.ticketNo.trim() &&
-      !bill2.customer.trim() &&
-      !bill2.vehicleNo.trim()
-    ) {
-      toast.show("Enter at least Ticket No / Customer / Vehicle No");
-      return;
-    }
+    // All fields are optional — an operator may save a partially-filled
+    // draft and reopen it later to complete.
     setSaving(true);
     try {
       await saveBill({ id: existingId, template: "bill2", bill2 });

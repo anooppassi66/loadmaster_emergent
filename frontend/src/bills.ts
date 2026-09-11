@@ -201,11 +201,12 @@ export function buildBill2HTML(d: Bill2Data): string {
   }
   .slip { max-width: 740px; margin: 0 auto; }
   .header {
-    text-align: right;
-    font-size: 14px;
-    letter-spacing: 1.2px;
-    margin-bottom: 4px;
-    padding-right: 60px;
+    /* Small, top-centered like reference screenshot 1 — clearly visible
+       on print without getting clipped by page margins. */
+    text-align: center;
+    font-size: 18px;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
   }
   hr.rule {
     border: none;
