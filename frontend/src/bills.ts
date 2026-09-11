@@ -141,33 +141,44 @@ function esc(s: string | undefined): string {
 }
 
 /**
- * Renders Bill 2 as a print-ready HTML doc. Uses a monospaced typeface
- * (`Courier New` → generic monospace fallback) so both the on-screen preview
- * AND the printed PDF share the same dot-matrix / weighbridge look. The
- * layout mirrors the reference photo: centered header, two aligned fields
- * per row, dashed separators, signature + footer note centered at the
- * bottom.
+ * Renders Bill 2 as a print-ready HTML doc.
+ *
+ * Layout uses a single monospaced `<pre>` block for each section so the
+ * columns line up character-by-character exactly like a physical
+ * weighbridge / dot-matrix receipt (see reference photo). Values are
+ * `padEnd`-ed to fixed widths, and VT323 gives the authentic
+ * dot-matrix look.
  */
 export function buildBill2HTML(d: Bill2Data): string {
-  // Everything is rendered inside a fixed-column pre-like grid so the
-  // manual values line up cleanly regardless of length. The two "columns"
-  // are pinned via a CSS grid — matches the reference far better than a
-  // pre with spaces would on different browsers.
+  // Pads / truncates a value so every row has the same column width.
+  const col = (v: string, w: number) => {
+    const s = (v || "").toString();
+    return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
+  };
+
+  // ------- TICKET / VEHICLE / CUSTOMER / MATERIAL block -------
+  const infoBlock = [
+    `RST NO.     : ${col(d.ticketNo, 20)}VEHICLE NO. : ${d.vehicleNo}`,
+    `CUSTOMER    : ${col(d.customer, 20)}MATERIAL    : ${d.material}`,
+  ].join("\n");
+
+  // ------- Weighbridge block — GROSS / TARE / NET -------
+  const weighBlock = [
+    `GROSS weight : ${col(d.grossWeight, 8)}Kgs.   OUT DATE: ${col(d.grossDate, 12)}OUT TIME: ${d.grossTime}`,
+    `TARE  weight : ${col(d.tareWeight, 8)}Kgs.   IN DATE : ${col(d.tareDate, 12)}IN TIME : ${d.tareTime}`,
+    `NET   weight : ${col(d.netWeight, 8)}Kgs.   CHARGES : Rs. ${d.charges}`,
+  ].join("\n");
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=720, initial-scale=1" />
+<meta name="viewport" content="width=780, initial-scale=1" />
 <title>Weighbridge Slip · ${esc(d.ticketNo) || "—"}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
 <style>
-  /*
-   * VT323 is a true bitmap / dot-matrix web font that emulates the look of
-   * a weighbridge or dot-matrix impact printer far better than smooth
-   * Courier. Loaded from Google Fonts at render-time; on cold offline
-   * builds the browser falls back to a Courier stack so we still keep a
-   * monospaced grid.
-   */
-  @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
@@ -178,80 +189,44 @@ export function buildBill2HTML(d: Bill2Data): string {
     print-color-adjust: exact;
   }
   body {
+    /* VT323 bitmap font emulates dot-matrix impact printers far better
+       than smooth Courier. Falls back to Courier if VT323 fails to load. */
     font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    /* VT323 renders narrower than Courier — 22px keeps the physical size
-       comparable to the reference receipt. */
     font-size: 22px;
-    line-height: 1.35;
-    letter-spacing: 1.2px;
-    padding: 28px 34px;
-    /* Keep the two-column weighbridge layout intact even inside a narrow
-       preview iframe — horizontal scroll is better than character wrap. */
-    min-width: 720px;
+    line-height: 1.32;
+    padding: 30px 40px;
+    min-width: 780px;
   }
-  .slip { max-width: 720px; margin: 0 auto; }
+  .slip { max-width: 780px; margin: 0 auto; }
   .header {
     text-align: center;
-    font-weight: 400;
-    letter-spacing: 8px;
-    font-size: 28px;
-    margin-bottom: 6px;
+    font-size: 30px;
+    letter-spacing: 10px;
+    margin-bottom: 8px;
   }
-  .row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 24px;
-    margin-bottom: 4px;
-  }
-  .field { display: flex; align-items: baseline; }
-  .field .lbl {
-    text-transform: uppercase;
-    min-width: 130px;
-    display: inline-block;
-  }
-  .field .sep { padding: 0 6px; }
-  .field .val {
-    /* Same VT323 stack — keep weight regular so the dot-matrix character
-       shows through instead of falling back to bold Courier. */
-    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-weight: 400;
-    letter-spacing: 1.2px;
-    word-break: break-word;
-  }
-  .rule {
+  hr.rule {
     border: none;
     border-top: 1px dashed #333;
-    margin: 10px 0 12px;
+    margin: 10px 0;
   }
-  .weigh {
-    display: grid;
-    grid-template-columns: 1.35fr 1fr 1fr;
-    column-gap: 18px;
-    row-gap: 6px;
-  }
-  .weigh .cell {
-    white-space: nowrap;
-    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-weight: 400;
-  }
-  .weigh .cell .val {
-    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-weight: 400;
-  }
-  .weigh .unit { padding-left: 6px; }
-  .footer {
-    /* Left-aligned per requirement — signature sits on the left. */
-    text-align: left;
-    margin-top: 14px;
+  /* Preserve every space so padded columns line up like on a dot-matrix
+     receipt (see reference photo). */
+  pre.content {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    margin: 0;
+    white-space: pre;
+    letter-spacing: 0.5px;
   }
   .sig {
-    font-weight: 400;
-    letter-spacing: 2px;
+    text-align: left;
+    margin-top: 14px;
     font-size: 24px;
+    letter-spacing: 2px;
   }
-  .note { margin-top: 2px; }
   @media print {
-    body { padding: 10mm 12mm; }
+    body { padding: 8mm 10mm; min-width: 0; }
     .slip { max-width: none; }
   }
 </style>
@@ -260,48 +235,11 @@ export function buildBill2HTML(d: Bill2Data): string {
   <div class="slip">
     <div class="header">${esc(d.header)}</div>
     <hr class="rule" />
-
-    <div class="row">
-      <div class="field">
-        <span class="lbl">RST NO.</span><span class="sep">:</span>
-        <span class="val">${esc(d.ticketNo)}</span>
-      </div>
-      <div class="field">
-        <span class="lbl">VEHICLE NO.</span><span class="sep">:</span>
-        <span class="val">${esc(d.vehicleNo)}</span>
-      </div>
-    </div>
-    <div class="row">
-      <div class="field">
-        <span class="lbl">CUSTOMER</span><span class="sep">:</span>
-        <span class="val">${esc(d.customer)}</span>
-      </div>
-      <div class="field">
-        <span class="lbl">MATERIAL</span><span class="sep">:</span>
-        <span class="val">${esc(d.material)}</span>
-      </div>
-    </div>
-
+<pre class="content">${esc(infoBlock)}</pre>
     <hr class="rule" />
-
-    <div class="weigh">
-      <div class="cell"><span class="lbl">GROSS weight</span> : <span class="val">${esc(d.grossWeight)}</span><span class="unit">Kgs.</span></div>
-      <div class="cell">OUT DATE: <span class="val">${esc(d.grossDate)}</span></div>
-      <div class="cell">OUT TIME: <span class="val">${esc(d.grossTime)}</span></div>
-
-      <div class="cell"><span class="lbl">TARE&nbsp; weight</span> : <span class="val">${esc(d.tareWeight)}</span><span class="unit">Kgs.</span></div>
-      <div class="cell">IN DATE: <span class="val">${esc(d.tareDate)}</span></div>
-      <div class="cell">IN TIME: <span class="val">${esc(d.tareTime)}</span></div>
-
-      <div class="cell"><span class="lbl">NET&nbsp;&nbsp; weight</span> : <span class="val">${esc(d.netWeight)}</span><span class="unit">Kgs.</span></div>
-      <div class="cell" style="grid-column: 2 / span 2;">CHARGES: <span class="val">Rs. ${esc(d.charges)}</span></div>
-    </div>
-
+<pre class="content">${esc(weighBlock)}</pre>
     <hr class="rule" />
-
-    <div class="footer">
-      <div class="sig">${esc(d.signatureLabel)}</div>
-    </div>
+    <div class="sig">${esc(d.signatureLabel)}</div>
   </div>
 </body>
 </html>`;
