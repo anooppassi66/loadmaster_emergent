@@ -25,9 +25,12 @@ import { listMaterials, listVehicles } from "../src/store";
 import type { Material, Vehicle } from "../src/types";
 import {
   Bill2Data,
+  Bill3Data,
   BillTemplateId,
   buildBill2HTML,
+  buildBill3HTML,
   emptyBill2,
+  emptyBill3,
   getBill,
   saveBill,
   shareBillToWhatsApp,
@@ -50,6 +53,7 @@ export default function CreateBillScreen() {
 
   const [template, setTemplate] = useState<BillTemplateId>("bill2");
   const [bill2, setBill2] = useState<Bill2Data>(() => emptyBill2());
+  const [bill3, setBill3] = useState<Bill3Data>(() => emptyBill3());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // Set when opening an existing bill via `/create-bill?id=xxx`. Save
@@ -98,6 +102,7 @@ export default function CreateBillScreen() {
       setExistingId(b.id);
       setTemplate(b.template);
       if (b.template === "bill2" && b.bill2) setBill2(b.bill2);
+      if (b.template === "bill3" && b.bill3) setBill3(b.bill3);
     })();
     return () => {
       cancelled = true;
@@ -140,6 +145,23 @@ export default function CreateBillScreen() {
   };
 
   const validate = (): boolean => {
+    if (template === "bill3") {
+      const req: (keyof Bill3Data)[] = [
+        "dcNo",
+        "vehicleNo",
+        "client",
+        "material",
+        "gwMT",
+        "twMT",
+      ];
+      const next: Partial<Record<string, string>> = {};
+      for (const k of req) {
+        const v = (bill3[k] || "").toString().trim();
+        if (!v) next[k as string] = "This field is required.";
+      }
+      setErrors(next as any);
+      return Object.keys(next).length === 0;
+    }
     const req: Bill2ErrorKey[] = [
       "ticketNo",
       "vehicleNo",
@@ -157,30 +179,44 @@ export default function CreateBillScreen() {
     return Object.keys(next).length === 0;
   };
 
+  // Keep bill3 N.W in sync with G.W − T.W, three decimals.
+  useEffect(() => {
+    const g = parseFloat(bill3.gwMT);
+    const t = parseFloat(bill3.twMT);
+    if (!isNaN(g) && !isNaN(t)) {
+      const nw = Math.max(0, g - t).toFixed(3);
+      if (nw !== bill3.nwMT) setBill3((prev) => ({ ...prev, nwMT: nw }));
+    } else if (bill3.nwMT) {
+      setBill3((prev) => ({ ...prev, nwMT: "" }));
+    }
+  }, [bill3.gwMT, bill3.twMT, bill3.nwMT]);
+
   const previewHtml = useMemo(() => {
     if (template === "bill2") return buildBill2HTML(bill2);
+    if (template === "bill3") return buildBill3HTML(bill3);
     return `<html><body style="font-family:monospace;padding:24px">
       <h3>${template.toUpperCase()} coming soon</h3>
       <p>Share the reference and I'll build it next.</p>
     </body></html>`;
-  }, [template, bill2]);
+  }, [template, bill2, bill3]);
 
   const onPreview = () => setPreviewOpen(true);
 
   const onPrint = async () => {
     try {
-      await sharePdf(
-        previewHtml,
-        `bill-${template}-${bill2.ticketNo || "draft"}.pdf`,
-      );
+      const filename =
+        template === "bill3"
+          ? `bill-${template}-${bill3.dcNo || "draft"}.pdf`
+          : `bill-${template}-${bill2.ticketNo || "draft"}.pdf`;
+      await sharePdf(previewHtml, filename);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
     }
   };
 
   const onSave = async () => {
-    if (template !== "bill2") {
-      toast.show("Only Bill 2 is available right now");
+    if (template === "bill1") {
+      toast.show("Bill 1 template coming soon");
       return;
     }
     if (!validate()) {
@@ -189,11 +225,12 @@ export default function CreateBillScreen() {
     }
     setSaving(true);
     try {
-      await saveBill({ id: existingId, template: "bill2", bill2 });
+      if (template === "bill3") {
+        await saveBill({ id: existingId, template: "bill3", bill3 });
+      } else {
+        await saveBill({ id: existingId, template: "bill2", bill2 });
+      }
       toast.show(existingId ? "Bill updated" : "Bill saved");
-      // Route to My Bills so the operator lands on the list where the new
-      // record shows at the top — `replace` keeps the back button pointed
-      // at the previous screen (not this form).
       router.replace("/bills");
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
@@ -203,14 +240,12 @@ export default function CreateBillScreen() {
   };
 
   const onWhatsApp = async () => {
-    if (template !== "bill2") return;
+    if (template === "bill1") return;
     try {
-      // Persist so a stale unsaved state doesn't leak into the shared PDF.
-      const saved = await saveBill({
-        id: existingId,
-        template: "bill2",
-        bill2,
-      });
+      const saved =
+        template === "bill3"
+          ? await saveBill({ id: existingId, template: "bill3", bill3 })
+          : await saveBill({ id: existingId, template: "bill2", bill2 });
       setExistingId(saved.id);
       await shareBillToWhatsApp(saved);
     } catch (e: any) {
@@ -276,14 +311,13 @@ export default function CreateBillScreen() {
               <TemplateChip
                 label="Bill 3"
                 active={template === "bill3"}
-                disabled
-                onPress={() => toast.show("Bill 3 template coming next")}
+                onPress={() => setTemplate("bill3")}
+                testID="chip-bill3"
               />
             </View>
-            {template !== "bill2" ? (
+            {template === "bill1" ? (
               <Text style={styles.groupHint}>
-                Only Bill 2 is available right now — send the reference for
-                Bill 1 / Bill 3 when ready.
+                Bill 1 is not available yet — send the reference when ready.
               </Text>
             ) : null}
           </View>
@@ -299,9 +333,31 @@ export default function CreateBillScreen() {
             />
           ) : null}
 
+          {template === "bill3" ? (
+            <Bill3Form
+              data={bill3}
+              update={(p) => {
+                setBill3((prev) => ({ ...prev, ...p }));
+                setErrors((prevErrs) => {
+                  let clone: typeof prevErrs = prevErrs;
+                  for (const k of Object.keys(p)) {
+                    if (k in prevErrs) {
+                      clone = { ...clone };
+                      delete (clone as any)[k];
+                    }
+                  }
+                  return clone;
+                });
+              }}
+              onPickVehicle={() => setShowVeh(true)}
+              onPickMaterial={() => setShowMat(true)}
+              errors={errors}
+            />
+          ) : null}
+
           {/* Secondary actions — kept in the scroll area so the footer stays
               dedicated to the primary Save action, matching Add Trip. */}
-          {template === "bill2" ? (
+          {template === "bill2" || template === "bill3" ? (
             <View style={styles.secondaryRow}>
               <Pressable
                 testID="bill-preview-btn"
@@ -387,7 +443,12 @@ export default function CreateBillScreen() {
         emptyText="No vehicles saved yet. Add one from the Manage tab."
         onSelect={(id) => {
           const v = vehicles.find((x) => x.id === id);
-          if (v) setBill2((prev) => ({ ...prev, vehicleNo: v.number }));
+          if (!v) return;
+          if (template === "bill3") {
+            setBill3((prev) => ({ ...prev, vehicleNo: v.number }));
+          } else {
+            setBill2((prev) => ({ ...prev, vehicleNo: v.number }));
+          }
         }}
       />
       <PickerModal
@@ -399,7 +460,12 @@ export default function CreateBillScreen() {
         emptyText="No materials saved yet. Add one from the Manage tab."
         onSelect={(id) => {
           const m = materials.find((x) => x.id === id);
-          if (m) setBill2((prev) => ({ ...prev, material: m.name }));
+          if (!m) return;
+          if (template === "bill3") {
+            setBill3((prev) => ({ ...prev, material: m.name }));
+          } else {
+            setBill2((prev) => ({ ...prev, material: m.name }));
+          }
         }}
       />
     </View>
@@ -690,6 +756,199 @@ function Bill2Form({
           value={data.signatureLabel}
           onChangeText={(v) => update({ signatureLabel: v })}
         />
+      </GroupCard>
+    </>
+  );
+}
+
+// ---------------- Bill 3 form ----------------
+
+function Bill3Form({
+  data,
+  update,
+  onPickVehicle,
+  onPickMaterial,
+  errors,
+}: {
+  data: Bill3Data;
+  update: (p: Partial<Bill3Data>) => void;
+  onPickVehicle: () => void;
+  onPickMaterial: () => void;
+  errors: Partial<Record<string, string>>;
+}) {
+  return (
+    <>
+      <GroupCard title="DC · DATE" tone={colors.info}>
+        <Row>
+          <Col>
+            <Field
+              testID="bill3-dc"
+              label="DC No."
+              placeholder="10392"
+              value={data.dcNo}
+              onChangeText={(v) => update({ dcNo: v })}
+              autoCapitalize="characters"
+              mono
+              error={errors.dcNo}
+            />
+          </Col>
+          <Col>
+            <PickerField
+              testID="bill3-date"
+              mode="date"
+              label="Date"
+              value={data.date}
+              onChange={(v) => update({ date: v })}
+            />
+          </Col>
+        </Row>
+      </GroupCard>
+
+      <GroupCard title="VEHICLE · TIMES" tone={colors.brandPrimary}>
+        <Field
+          testID="bill3-vehicle"
+          label="Vehicle No."
+          placeholder="TG08V8828"
+          value={data.vehicleNo}
+          onChangeText={(v) => update({ vehicleNo: v })}
+          autoCapitalize="characters"
+          mono
+          error={errors.vehicleNo}
+          right={
+            <Pressable
+              testID="bill3-vehicle-pick"
+              onPress={onPickVehicle}
+              hitSlop={8}
+              style={styles.selectTrigger}
+              accessibilityLabel="Select saved vehicle"
+            >
+              <Ionicons
+                name="chevron-down"
+                size={16}
+                color={colors.brandPrimary}
+              />
+            </Pressable>
+          }
+        />
+        <Row>
+          <Col>
+            <PickerField
+              testID="bill3-in-d"
+              mode="date"
+              label="In Date"
+              value={data.inDate}
+              onChange={(v) => update({ inDate: v })}
+            />
+          </Col>
+          <Col>
+            <PickerField
+              testID="bill3-in-t"
+              mode="time"
+              label="In Time"
+              value={data.inTime}
+              onChange={(v) => update({ inTime: v })}
+            />
+          </Col>
+        </Row>
+        <Row>
+          <Col>
+            <PickerField
+              testID="bill3-out-d"
+              mode="date"
+              label="Out Date"
+              value={data.outDate}
+              onChange={(v) => update({ outDate: v })}
+            />
+          </Col>
+          <Col>
+            <PickerField
+              testID="bill3-out-t"
+              mode="time"
+              label="Out Time"
+              value={data.outTime}
+              onChange={(v) => update({ outTime: v })}
+            />
+          </Col>
+        </Row>
+      </GroupCard>
+
+      <GroupCard title="CLIENT · MATERIAL" tone={colors.warning}>
+        <Row>
+          <Col>
+            <Field
+              testID="bill3-client"
+              label="Client"
+              placeholder="Cash"
+              value={data.client}
+              onChangeText={(v) => update({ client: v })}
+              autoCapitalize="words"
+              error={errors.client}
+            />
+          </Col>
+          <Col>
+            <Field
+              testID="bill3-material"
+              label="Material"
+              placeholder="CRF"
+              value={data.material}
+              onChangeText={(v) => update({ material: v })}
+              autoCapitalize="characters"
+              error={errors.material}
+              right={
+                <Pressable
+                  testID="bill3-material-pick"
+                  onPress={onPickMaterial}
+                  hitSlop={8}
+                  style={styles.selectTrigger}
+                  accessibilityLabel="Select saved material"
+                >
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              }
+            />
+          </Col>
+        </Row>
+      </GroupCard>
+
+      <GroupCard title="WEIGHTS (MT)" tone={colors.success}>
+        <Row>
+          <Col>
+            <Field
+              testID="bill3-gw"
+              label="G.W (MT)"
+              placeholder="46.070"
+              value={data.gwMT}
+              onChangeText={(v) => update({ gwMT: v.replace(/[^0-9.]/g, "") })}
+              keyboardType="decimal-pad"
+              mono
+              error={errors.gwMT}
+            />
+          </Col>
+          <Col>
+            <Field
+              testID="bill3-tw"
+              label="T.W (MT)"
+              placeholder="13.640"
+              value={data.twMT}
+              onChangeText={(v) => update({ twMT: v.replace(/[^0-9.]/g, "") })}
+              keyboardType="decimal-pad"
+              mono
+              error={errors.twMT}
+            />
+          </Col>
+        </Row>
+        <Text style={styles.readOnlyLbl}>N.W (MT) · Auto</Text>
+        <View style={styles.readOnlyRow} testID="bill3-nw-readonly">
+          <Text style={styles.readOnlyVal}>{data.nwMT || "0.000"}</Text>
+          <Ionicons name="lock-closed" size={14} color={colors.muted} />
+        </View>
+        <Text style={styles.readOnlyHint}>
+          Calculated automatically from G.W − T.W.
+        </Text>
       </GroupCard>
     </>
   );

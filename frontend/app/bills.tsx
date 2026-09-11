@@ -68,14 +68,24 @@ export default function BillsScreen() {
         if (isNaN(created.getTime()) || created < rangeStart) return false;
       }
       if (!q) return true;
+      // Search across whichever template's fields exist on this record.
       const d = b.bill2;
-      if (!d) return false;
-      return (
-        d.ticketNo.toLowerCase().includes(q) ||
-        d.vehicleNo.toLowerCase().includes(q) ||
-        d.customer.toLowerCase().includes(q) ||
-        d.material.toLowerCase().includes(q)
-      );
+      const b3 = b.bill3;
+      const haystack = [
+        d?.ticketNo,
+        d?.vehicleNo,
+        d?.customer,
+        d?.material,
+        d?.dcNo,
+        b3?.dcNo,
+        b3?.vehicleNo,
+        b3?.client,
+        b3?.material,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
     });
   }, [bills, query, range]);
 
@@ -107,7 +117,11 @@ export default function BillsScreen() {
   const onPrint = async (b: Bill) => {
     setSelected(null);
     try {
-      const filename = `bill-${b.template}-${b.bill2?.ticketNo || b.id}.pdf`;
+      const rst =
+        b.template === "bill3"
+          ? b.bill3?.dcNo || b.id
+          : b.bill2?.ticketNo || b.id;
+      const filename = `bill-${b.template}-${rst}.pdf`;
       await sharePdf(buildBillHTML(b), filename);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
@@ -297,7 +311,6 @@ function BillRow({
   bill: Bill;
   onOpen: (b: Bill) => void;
 }) {
-  const d = bill.bill2;
   const created = new Date(bill.createdAt);
   const dateLbl = created.toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -308,6 +321,20 @@ function BillRow({
     hour: "2-digit",
     minute: "2-digit",
   });
+  // Normalize the display shape across templates so the list row stays
+  // consistent no matter which bill template the record was saved with.
+  const isB3 = bill.template === "bill3";
+  const d = bill.bill2;
+  const b3 = bill.bill3;
+  const primary = isB3
+    ? `DC ${b3?.dcNo || "—"}`
+    : `RST No. ${d?.ticketNo || "—"}`;
+  const customer = isB3 ? b3?.client || "—" : d?.customer || "—";
+  const vehicle = isB3 ? b3?.vehicleNo || "—" : d?.vehicleNo || "—";
+  const material = isB3 ? b3?.material || "—" : d?.material || "—";
+  const netLbl = isB3
+    ? `${b3?.nwMT || "0"} MT`
+    : `${d?.netWeight || "0"} Kgs`;
   return (
     <Pressable
       testID={`bill-row-${bill.id}`}
@@ -319,19 +346,19 @@ function BillRow({
           <Text style={styles.templateBadgeTxt}>{bill.template.toUpperCase()}</Text>
         </View>
         <Text style={styles.rowTicket} numberOfLines={1}>
-          RST No. {d?.ticketNo || "—"}
+          {primary}
         </Text>
         <Ionicons name="chevron-forward" size={16} color={colors.muted} />
       </View>
       <Text style={styles.rowCustomer} numberOfLines={1}>
-        {d?.customer || "—"}
+        {customer}
       </Text>
       <View style={styles.rowMetaRow}>
-        <MetaChip icon="car-outline" text={d?.vehicleNo || "—"} />
-        <MetaChip icon="cube-outline" text={d?.material || "—"} />
+        <MetaChip icon="car-outline" text={vehicle} />
+        <MetaChip icon="cube-outline" text={material} />
       </View>
       <View style={styles.rowFootRow}>
-        <Text style={styles.rowNet}>{d?.netWeight || "0"} Kgs</Text>
+        <Text style={styles.rowNet}>{netLbl}</Text>
         <Text style={styles.rowWhen}>
           {dateLbl} · {timeLbl}
         </Text>
@@ -387,7 +414,9 @@ function ActionSheet({
         >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle} numberOfLines={1}>
-            RST No. {bill.bill2?.ticketNo || "—"} · {bill.bill2?.customer || "—"}
+            {bill.template === "bill3"
+              ? `DC ${bill.bill3?.dcNo || "—"} · ${bill.bill3?.client || "—"}`
+              : `RST No. ${bill.bill2?.ticketNo || "—"} · ${bill.bill2?.customer || "—"}`}
           </Text>
           <SheetAction
             icon="create-outline"

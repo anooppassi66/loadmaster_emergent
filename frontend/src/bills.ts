@@ -44,8 +44,24 @@ export type Bill = {
   updatedAt: string;
   // One field per supported template — only the matching one is populated.
   bill2?: Bill2Data;
+  bill3?: Bill3Data;
   // bill1?: Bill1Data;  // future
-  // bill3?: Bill3Data;  // future
+};
+
+/** Manual-entry payload for the Bill 3 (office-invoice) template. */
+export type Bill3Data = {
+  dcNo: string;
+  date: string; // DD/MM/YYYY (rendered as "31 Jul 2026")
+  vehicleNo: string;
+  inDate: string;
+  inTime: string; // HH:mm 24-h (rendered as "11:07 PM")
+  outDate: string;
+  outTime: string;
+  client: string;
+  material: string;
+  gwMT: string; // Gross Weight in MT (e.g. "46.070")
+  twMT: string; // Tare Weight in MT
+  nwMT: string; // Net Weight in MT (auto = gw - tw)
 };
 
 const K = "gsm:bills";
@@ -257,11 +273,191 @@ export function buildBill2HTML(d: Bill2Data): string {
 /** Convenience — picks the correct HTML builder for a saved bill. */
 export function buildBillHTML(bill: Bill): string {
   if (bill.template === "bill2" && bill.bill2) return buildBill2HTML(bill.bill2);
-  // Fallback placeholder — bill1 / bill3 not yet implemented.
+  if (bill.template === "bill3" && bill.bill3) return buildBill3HTML(bill.bill3);
+  // Fallback placeholder — bill1 not yet implemented.
   return `<!DOCTYPE html><html><body style="font-family:monospace;padding:24px">
     <h3>Template not implemented yet</h3>
-    <p>Only Bill 2 is currently supported for print/preview.</p>
+    <p>Bill 2 and Bill 3 are currently supported for print/preview.</p>
   </body></html>`;
+}
+
+// ---------------- Bill 3 defaults + render ----------------
+
+const MONTHS_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+function _pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+
+/** DD/MM/YYYY → "31 Jul 2026" (the Bill 3 receipt format). */
+function fmtNiceDate(v: string): string {
+  const m = v?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return v || "";
+  const dd = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  const yyyy = m[3];
+  return `${_pad2(dd)} ${MONTHS_SHORT[(mm - 1) % 12]} ${yyyy}`;
+}
+
+/** HH:mm (24-h) → "11:07 PM" for the receipt output. */
+function fmt12Time(v: string): string {
+  const m = v?.trim().match(/^(\d{1,2}):(\d{1,2})$/);
+  if (!m) return v || "";
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${_pad2(h)}:${_pad2(min)} ${ampm}`;
+}
+
+export function emptyBill3(): Bill3Data {
+  const now = new Date();
+  const date = `${_pad2(now.getDate())}/${_pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
+  const time = `${_pad2(now.getHours())}:${_pad2(now.getMinutes())}`;
+  return {
+    dcNo: "",
+    date,
+    vehicleNo: "",
+    inDate: date,
+    inTime: time,
+    outDate: date,
+    outTime: time,
+    client: "",
+    material: "",
+    gwMT: "",
+    twMT: "",
+    nwMT: "",
+  };
+}
+
+/**
+ * Renders Bill 3 as a print-ready HTML doc matching the reference photo:
+ * centered INVOICE title, two-column info block (DC/Date on left, Vehicle/
+ * In-Out times on right), single horizontal rule, weight block with
+ * Client/Material on the left and G.W/T.W/N.W in MT on the right. Uses a
+ * clean sans-serif rather than dot-matrix — this template is intentionally
+ * a corporate office invoice look, not a weighbridge slip.
+ */
+export function buildBill3HTML(d: Bill3Data): string {
+  const gw = fmtNiceDate(d.date); // for Date row
+  const inLbl = `${fmtNiceDate(d.inDate)} ${fmt12Time(d.inTime)}`;
+  const outLbl = `${fmtNiceDate(d.outDate)} ${fmt12Time(d.outTime)}`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=760, initial-scale=1" />
+<title>Invoice · ${esc(d.dcNo) || "—"}</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #111111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    /* Clean sans-serif — matches the reference invoice aesthetic (not a
+       dot-matrix slip). Size kept modest so on-screen preview and printed
+       PDF both mirror the reference photo. */
+    font-family: 'Helvetica Neue', Helvetica, Arial, 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #222;
+    padding: 28px 34px;
+    min-width: 760px;
+  }
+  .slip { max-width: 760px; margin: 0 auto; }
+  .title {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 6px;
+    margin-bottom: 22px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 30px;
+  }
+  .kv-row { display: flex; margin-bottom: 6px; }
+  .kv-label {
+    min-width: 90px;
+    letter-spacing: 1px;
+    color: #333;
+  }
+  .kv-val {
+    font-weight: 500;
+    letter-spacing: 1.2px;
+    color: #111;
+  }
+  hr.line {
+    border: none;
+    border-top: 1px solid #666;
+    margin: 14px 0 16px;
+  }
+  .wt-row { display: flex; align-items: baseline; margin-bottom: 4px; }
+  .wt-label {
+    min-width: 60px;
+    letter-spacing: 1px;
+    color: #333;
+  }
+  .wt-val {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 3px;
+    color: #111;
+  }
+  .wt-unit {
+    font-size: 20px;
+    letter-spacing: 3px;
+    padding-left: 10px;
+  }
+  @media print {
+    body { padding: 8mm 10mm; min-width: 0; }
+    .slip { max-width: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="slip">
+    <div class="title">I N V O I C E</div>
+
+    <div class="grid">
+      <div>
+        <div class="kv-row"><span class="kv-label">DC No</span><span class="kv-val">${esc(d.dcNo)}</span></div>
+        <div class="kv-row"><span class="kv-label">Date</span><span class="kv-val">${esc(gw)}</span></div>
+      </div>
+      <div>
+        <div class="kv-row"><span class="kv-label">Vehicle No</span><span class="kv-val">${esc(d.vehicleNo)}</span></div>
+        <div class="kv-row"><span class="kv-label">In Time</span><span class="kv-val">${esc(inLbl)}</span></div>
+        <div class="kv-row"><span class="kv-label">Out Time</span><span class="kv-val">${esc(outLbl)}</span></div>
+      </div>
+    </div>
+
+    <hr class="line" />
+
+    <div class="grid">
+      <div>
+        <div class="kv-row"><span class="kv-label">Client</span>: <span class="kv-val" style="padding-left:6px">${esc(d.client)}</span></div>
+        <div class="kv-row"><span class="kv-label">Material</span>: <span class="kv-val" style="padding-left:6px">${esc(d.material)}</span></div>
+      </div>
+      <div>
+        <div class="wt-row"><span class="wt-label">G.W</span><span class="wt-val">${esc(d.gwMT)}</span><span class="wt-unit">MT</span></div>
+        <div class="wt-row"><span class="wt-label">T.W</span><span class="wt-val">${esc(d.twMT)}</span><span class="wt-unit">MT</span></div>
+        <div class="wt-row"><span class="wt-label">N.W</span><span class="wt-val">${esc(d.nwMT)}</span><span class="wt-unit">MT</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 // ---------------- Sharing helpers ----------------
@@ -285,6 +481,26 @@ export function buildBillSummary(bill: Bill): string {
       `Net:   ${d.netWeight || "0"} Kg`,
     ].filter(Boolean);
     return lines.join("\n");
+  }
+  if (bill.template === "bill3" && bill.bill3) {
+    const d = bill.bill3;
+    const inLbl = `${fmtNiceDate(d.inDate)} ${fmt12Time(d.inTime)}`;
+    const outLbl = `${fmtNiceDate(d.outDate)} ${fmt12Time(d.outTime)}`;
+    return [
+      `*INVOICE*`,
+      "",
+      `DC No: ${d.dcNo || "-"}`,
+      `Date:  ${fmtNiceDate(d.date)}`,
+      `Vehicle No: ${d.vehicleNo || "-"}`,
+      `In Time:  ${inLbl}`,
+      `Out Time: ${outLbl}`,
+      `Client: ${d.client || "-"}`,
+      `Material: ${d.material || "-"}`,
+      "",
+      `G.W: ${d.gwMT || "0"} MT`,
+      `T.W: ${d.twMT || "0"} MT`,
+      `N.W: ${d.nwMT || "0"} MT`,
+    ].join("\n");
   }
   return "Bill from GSM Suppliers";
 }
