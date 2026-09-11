@@ -24,11 +24,14 @@ import { useToast } from "../src/Toast";
 import { listMaterials, listVehicles } from "../src/store";
 import type { Material, Vehicle } from "../src/types";
 import {
+  Bill1Data,
   Bill2Data,
   Bill3Data,
   BillTemplateId,
+  buildBill1HTML,
   buildBill2HTML,
   buildBill3HTML,
+  emptyBill1,
   emptyBill2,
   emptyBill3,
   getBill,
@@ -52,6 +55,7 @@ export default function CreateBillScreen() {
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
 
   const [template, setTemplate] = useState<BillTemplateId>("bill2");
+  const [bill1, setBill1] = useState<Bill1Data>(() => emptyBill1());
   const [bill2, setBill2] = useState<Bill2Data>(() => emptyBill2());
   const [bill3, setBill3] = useState<Bill3Data>(() => emptyBill3());
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -101,6 +105,7 @@ export default function CreateBillScreen() {
       if (cancelled || !b) return;
       setExistingId(b.id);
       setTemplate(b.template);
+      if (b.template === "bill1" && b.bill1) setBill1(b.bill1);
       if (b.template === "bill2" && b.bill2) setBill2(b.bill2);
       if (b.template === "bill3" && b.bill3) setBill3(b.bill3);
     })();
@@ -145,6 +150,23 @@ export default function CreateBillScreen() {
   };
 
   const validate = (): boolean => {
+    if (template === "bill1") {
+      const req: (keyof Bill1Data)[] = [
+        "rstNo",
+        "vehicleNo",
+        "partyName",
+        "material",
+        "grossWeight",
+        "tareWeight",
+      ];
+      const next: Partial<Record<string, string>> = {};
+      for (const k of req) {
+        const v = (bill1[k] || "").toString().trim();
+        if (!v) next[k as string] = "This field is required.";
+      }
+      setErrors(next as any);
+      return Object.keys(next).length === 0;
+    }
     if (template === "bill3") {
       const req: (keyof Bill3Data)[] = [
         "dcNo",
@@ -191,41 +213,51 @@ export default function CreateBillScreen() {
     }
   }, [bill3.gwMT, bill3.twMT, bill3.nwMT]);
 
+  // Keep bill1 Net in sync with Gross − Tare, integer kg (no decimals).
+  useEffect(() => {
+    const g = parseFloat(bill1.grossWeight);
+    const t = parseFloat(bill1.tareWeight);
+    if (!isNaN(g) && !isNaN(t)) {
+      const nw = String(Math.max(0, Math.round(g - t)));
+      if (nw !== bill1.netWeight) setBill1((prev) => ({ ...prev, netWeight: nw }));
+    } else if (bill1.netWeight) {
+      setBill1((prev) => ({ ...prev, netWeight: "" }));
+    }
+  }, [bill1.grossWeight, bill1.tareWeight, bill1.netWeight]);
+
   const previewHtml = useMemo(() => {
+    if (template === "bill1") return buildBill1HTML(bill1);
     if (template === "bill2") return buildBill2HTML(bill2);
     if (template === "bill3") return buildBill3HTML(bill3);
-    return `<html><body style="font-family:monospace;padding:24px">
-      <h3>${template.toUpperCase()} coming soon</h3>
-      <p>Share the reference and I'll build it next.</p>
-    </body></html>`;
-  }, [template, bill2, bill3]);
+    return "";
+  }, [template, bill1, bill2, bill3]);
 
   const onPreview = () => setPreviewOpen(true);
 
   const onPrint = async () => {
     try {
-      const filename =
-        template === "bill3"
-          ? `bill-${template}-${bill3.dcNo || "draft"}.pdf`
-          : `bill-${template}-${bill2.ticketNo || "draft"}.pdf`;
-      await sharePdf(previewHtml, filename);
+      const rst =
+        template === "bill1"
+          ? bill1.rstNo || "draft"
+          : template === "bill3"
+            ? bill3.dcNo || "draft"
+            : bill2.ticketNo || "draft";
+      await sharePdf(previewHtml, `bill-${template}-${rst}.pdf`);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
     }
   };
 
   const onSave = async () => {
-    if (template === "bill1") {
-      toast.show("Bill 1 template coming soon");
-      return;
-    }
     if (!validate()) {
       toast.show("Please fill the required fields", "error");
       return;
     }
     setSaving(true);
     try {
-      if (template === "bill3") {
+      if (template === "bill1") {
+        await saveBill({ id: existingId, template: "bill1", bill1 });
+      } else if (template === "bill3") {
         await saveBill({ id: existingId, template: "bill3", bill3 });
       } else {
         await saveBill({ id: existingId, template: "bill2", bill2 });
@@ -240,12 +272,13 @@ export default function CreateBillScreen() {
   };
 
   const onWhatsApp = async () => {
-    if (template === "bill1") return;
     try {
       const saved =
-        template === "bill3"
-          ? await saveBill({ id: existingId, template: "bill3", bill3 })
-          : await saveBill({ id: existingId, template: "bill2", bill2 });
+        template === "bill1"
+          ? await saveBill({ id: existingId, template: "bill1", bill1 })
+          : template === "bill3"
+            ? await saveBill({ id: existingId, template: "bill3", bill3 })
+            : await saveBill({ id: existingId, template: "bill2", bill2 });
       setExistingId(saved.id);
       await shareBillToWhatsApp(saved);
     } catch (e: any) {
@@ -299,8 +332,8 @@ export default function CreateBillScreen() {
               <TemplateChip
                 label="Bill 1"
                 active={template === "bill1"}
-                disabled
-                onPress={() => toast.show("Bill 1 template coming next")}
+                onPress={() => setTemplate("bill1")}
+                testID="chip-bill1"
               />
               <TemplateChip
                 label="Bill 2"
@@ -315,12 +348,29 @@ export default function CreateBillScreen() {
                 testID="chip-bill3"
               />
             </View>
-            {template === "bill1" ? (
-              <Text style={styles.groupHint}>
-                Bill 1 is not available yet — send the reference when ready.
-              </Text>
-            ) : null}
           </View>
+
+          {template === "bill1" ? (
+            <Bill1Form
+              data={bill1}
+              update={(p) => {
+                setBill1((prev) => ({ ...prev, ...p }));
+                setErrors((prevErrs) => {
+                  let clone: typeof prevErrs = prevErrs;
+                  for (const k of Object.keys(p)) {
+                    if (k in prevErrs) {
+                      clone = { ...clone };
+                      delete (clone as any)[k];
+                    }
+                  }
+                  return clone;
+                });
+              }}
+              onPickVehicle={() => setShowVeh(true)}
+              onPickMaterial={() => setShowMat(true)}
+              errors={errors}
+            />
+          ) : null}
 
           {template === "bill2" ? (
             <Bill2Form
@@ -357,7 +407,7 @@ export default function CreateBillScreen() {
 
           {/* Secondary actions — kept in the scroll area so the footer stays
               dedicated to the primary Save action, matching Add Trip. */}
-          {template === "bill2" || template === "bill3" ? (
+          {template === "bill1" || template === "bill2" || template === "bill3" ? (
             <View style={styles.secondaryRow}>
               <Pressable
                 testID="bill-preview-btn"
@@ -444,7 +494,9 @@ export default function CreateBillScreen() {
         onSelect={(id) => {
           const v = vehicles.find((x) => x.id === id);
           if (!v) return;
-          if (template === "bill3") {
+          if (template === "bill1") {
+            setBill1((prev) => ({ ...prev, vehicleNo: v.number }));
+          } else if (template === "bill3") {
             setBill3((prev) => ({ ...prev, vehicleNo: v.number }));
           } else {
             setBill2((prev) => ({ ...prev, vehicleNo: v.number }));
@@ -461,7 +513,9 @@ export default function CreateBillScreen() {
         onSelect={(id) => {
           const m = materials.find((x) => x.id === id);
           if (!m) return;
-          if (template === "bill3") {
+          if (template === "bill1") {
+            setBill1((prev) => ({ ...prev, material: m.name }));
+          } else if (template === "bill3") {
             setBill3((prev) => ({ ...prev, material: m.name }));
           } else {
             setBill2((prev) => ({ ...prev, material: m.name }));
@@ -755,6 +809,209 @@ function Bill2Form({
           placeholder="Operator's Signature"
           value={data.signatureLabel}
           onChangeText={(v) => update({ signatureLabel: v })}
+        />
+      </GroupCard>
+    </>
+  );
+}
+
+// ---------------- Bill 1 form ----------------
+
+function Bill1Form({
+  data,
+  update,
+  onPickVehicle,
+  onPickMaterial,
+  errors,
+}: {
+  data: Bill1Data;
+  update: (p: Partial<Bill1Data>) => void;
+  onPickVehicle: () => void;
+  onPickMaterial: () => void;
+  errors: Partial<Record<string, string>>;
+}) {
+  return (
+    <>
+      <GroupCard title="RST · VEHICLE" tone={colors.brandPrimary}>
+        <Row>
+          <Col>
+            <Field
+              testID="bill1-rst"
+              label="RST No."
+              placeholder="1436"
+              value={data.rstNo}
+              onChangeText={(v) => update({ rstNo: v })}
+              keyboardType="number-pad"
+              mono
+              error={errors.rstNo}
+            />
+          </Col>
+          <Col>
+            <Field
+              testID="bill1-vehicle"
+              label="Vehicle No."
+              placeholder="TS0BUJ7417"
+              value={data.vehicleNo}
+              onChangeText={(v) => update({ vehicleNo: v })}
+              autoCapitalize="characters"
+              mono
+              error={errors.vehicleNo}
+              right={
+                <Pressable
+                  testID="bill1-vehicle-pick"
+                  onPress={onPickVehicle}
+                  hitSlop={8}
+                  style={styles.selectTrigger}
+                  accessibilityLabel="Select saved vehicle"
+                >
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              }
+            />
+          </Col>
+        </Row>
+        <Field
+          testID="bill1-dc"
+          label="DC No."
+          placeholder="—"
+          value={data.dcNo}
+          onChangeText={(v) => update({ dcNo: v })}
+          autoCapitalize="characters"
+          mono
+        />
+      </GroupCard>
+
+      <GroupCard title="PARTY · ADDRESS · MATERIAL" tone={colors.info}>
+        <Field
+          testID="bill1-party"
+          label="Party Name"
+          placeholder="e.g. Candeur Developers"
+          value={data.partyName}
+          onChangeText={(v) => update({ partyName: v })}
+          autoCapitalize="words"
+          error={errors.partyName}
+        />
+        <Field
+          testID="bill1-address"
+          label="Address (multi-line)"
+          placeholder="CANDEUR 40, SY.NO:206/A&#10;MIYAPUR, HYDERABAD-500049"
+          value={data.address}
+          onChangeText={(v) => update({ address: v })}
+          multiline
+        />
+        <Field
+          testID="bill1-material"
+          label="Material"
+          placeholder="SAND"
+          value={data.material}
+          onChangeText={(v) => update({ material: v })}
+          autoCapitalize="characters"
+          error={errors.material}
+          right={
+            <Pressable
+              testID="bill1-material-pick"
+              onPress={onPickMaterial}
+              hitSlop={8}
+              style={styles.selectTrigger}
+              accessibilityLabel="Select saved material"
+            >
+              <Ionicons
+                name="chevron-down"
+                size={16}
+                color={colors.brandPrimary}
+              />
+            </Pressable>
+          }
+        />
+      </GroupCard>
+
+      <GroupCard title="GROSS WEIGHT" tone={colors.warning}>
+        <Field
+          testID="bill1-gross-w"
+          label="Gross Weight (kg)"
+          placeholder="43530"
+          value={data.grossWeight}
+          onChangeText={(v) => update({ grossWeight: v.replace(/[^0-9.]/g, "") })}
+          keyboardType="decimal-pad"
+          mono
+          error={errors.grossWeight}
+        />
+        <Row>
+          <Col>
+            <PickerField
+              testID="bill1-gross-d"
+              mode="date"
+              label="Gross Date"
+              value={data.grossDate}
+              onChange={(v) => update({ grossDate: v })}
+            />
+          </Col>
+          <Col>
+            <PickerField
+              testID="bill1-gross-t"
+              mode="time"
+              label="Gross Time"
+              value={data.grossTime}
+              onChange={(v) => update({ grossTime: v })}
+            />
+          </Col>
+        </Row>
+      </GroupCard>
+
+      <GroupCard title="TARE WEIGHT" tone="#F97316">
+        <Field
+          testID="bill1-tare-w"
+          label="Tare Weight (kg)"
+          placeholder="11290"
+          value={data.tareWeight}
+          onChangeText={(v) => update({ tareWeight: v.replace(/[^0-9.]/g, "") })}
+          keyboardType="decimal-pad"
+          mono
+          error={errors.tareWeight}
+        />
+        <Row>
+          <Col>
+            <PickerField
+              testID="bill1-tare-d"
+              mode="date"
+              label="Tare Date"
+              value={data.tareDate}
+              onChange={(v) => update({ tareDate: v })}
+            />
+          </Col>
+          <Col>
+            <PickerField
+              testID="bill1-tare-t"
+              mode="time"
+              label="Tare Time"
+              value={data.tareTime}
+              onChange={(v) => update({ tareTime: v })}
+            />
+          </Col>
+        </Row>
+      </GroupCard>
+
+      <GroupCard title="NET · CHARGES" tone={colors.success}>
+        <Text style={styles.readOnlyLbl}>Net Weight (kg) · Auto</Text>
+        <View style={styles.readOnlyRow} testID="bill1-net-readonly">
+          <Text style={styles.readOnlyVal}>{data.netWeight || "0"}</Text>
+          <Ionicons name="lock-closed" size={14} color={colors.muted} />
+        </View>
+        <Text style={styles.readOnlyHint}>
+          Calculated automatically from Gross − Tare.
+        </Text>
+        <Field
+          testID="bill1-charges"
+          label="Charges (Rs)"
+          placeholder="0"
+          value={data.charges}
+          onChangeText={(v) => update({ charges: v.replace(/[^0-9.]/g, "") })}
+          keyboardType="decimal-pad"
+          mono
         />
       </GroupCard>
     </>

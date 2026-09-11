@@ -71,6 +71,7 @@ export default function BillsScreen() {
       // Search across whichever template's fields exist on this record.
       const d = b.bill2;
       const b3 = b.bill3;
+      const b1 = b.bill1;
       const haystack = [
         d?.ticketNo,
         d?.vehicleNo,
@@ -81,6 +82,11 @@ export default function BillsScreen() {
         b3?.vehicleNo,
         b3?.client,
         b3?.material,
+        b1?.rstNo,
+        b1?.vehicleNo,
+        b1?.partyName,
+        b1?.material,
+        b1?.dcNo,
       ]
         .filter(Boolean)
         .join(" ")
@@ -120,7 +126,9 @@ export default function BillsScreen() {
       const rst =
         b.template === "bill3"
           ? b.bill3?.dcNo || b.id
-          : b.bill2?.ticketNo || b.id;
+          : b.template === "bill1"
+            ? b.bill1?.rstNo || b.id
+            : b.bill2?.ticketNo || b.id;
       const filename = `bill-${b.template}-${rst}.pdf`;
       await sharePdf(buildBillHTML(b), filename);
     } catch (e: any) {
@@ -324,17 +332,35 @@ function BillRow({
   // Normalize the display shape across templates so the list row stays
   // consistent no matter which bill template the record was saved with.
   const isB3 = bill.template === "bill3";
+  const isB1 = bill.template === "bill1";
   const d = bill.bill2;
   const b3 = bill.bill3;
+  const b1 = bill.bill1;
   const primary = isB3
     ? `DC ${b3?.dcNo || "—"}`
-    : `RST No. ${d?.ticketNo || "—"}`;
-  const customer = isB3 ? b3?.client || "—" : d?.customer || "—";
-  const vehicle = isB3 ? b3?.vehicleNo || "—" : d?.vehicleNo || "—";
-  const material = isB3 ? b3?.material || "—" : d?.material || "—";
+    : isB1
+      ? `RST No. ${b1?.rstNo || "—"}`
+      : `RST No. ${d?.ticketNo || "—"}`;
+  const customer = isB3
+    ? b3?.client || "—"
+    : isB1
+      ? b1?.partyName || "—"
+      : d?.customer || "—";
+  const vehicle = isB3
+    ? b3?.vehicleNo || "—"
+    : isB1
+      ? b1?.vehicleNo || "—"
+      : d?.vehicleNo || "—";
+  const material = isB3
+    ? b3?.material || "—"
+    : isB1
+      ? b1?.material || "—"
+      : d?.material || "—";
   const netLbl = isB3
     ? `${b3?.nwMT || "0"} MT`
-    : `${d?.netWeight || "0"} Kgs`;
+    : isB1
+      ? `${b1?.netWeight || "0"} kg`
+      : `${d?.netWeight || "0"} Kgs`;
   return (
     <Pressable
       testID={`bill-row-${bill.id}`}
@@ -416,7 +442,9 @@ function ActionSheet({
           <Text style={styles.sheetTitle} numberOfLines={1}>
             {bill.template === "bill3"
               ? `DC ${bill.bill3?.dcNo || "—"} · ${bill.bill3?.client || "—"}`
-              : `RST No. ${bill.bill2?.ticketNo || "—"} · ${bill.bill2?.customer || "—"}`}
+              : bill.template === "bill1"
+                ? `RST No. ${bill.bill1?.rstNo || "—"} · ${bill.bill1?.partyName || "—"}`
+                : `RST No. ${bill.bill2?.ticketNo || "—"} · ${bill.bill2?.customer || "—"}`}
           </Text>
           <SheetAction
             icon="create-outline"

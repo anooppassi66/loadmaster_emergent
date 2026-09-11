@@ -42,10 +42,27 @@ export type Bill = {
   template: BillTemplateId;
   createdAt: string;
   updatedAt: string;
-  // One field per supported template — only the matching one is populated.
+  bill1?: Bill1Data;
   bill2?: Bill2Data;
   bill3?: Bill3Data;
-  // bill1?: Bill1Data;  // future
+};
+
+/** Manual-entry payload for the Bill 1 (weighbridge slip with Address + Charges). */
+export type Bill1Data = {
+  rstNo: string;
+  dcNo: string;
+  address: string; // multi-line free text
+  vehicleNo: string; // rendered top-right, large
+  partyName: string;
+  material: string;
+  grossWeight: string; // kg
+  grossDate: string; // DD/MM/YYYY
+  grossTime: string; // HH:mm
+  tareWeight: string;
+  tareDate: string;
+  tareTime: string;
+  netWeight: string; // auto = gross - tare
+  charges: string; // Rs
 };
 
 /** Manual-entry payload for the Bill 3 (office-invoice) template. */
@@ -272,13 +289,158 @@ export function buildBill2HTML(d: Bill2Data): string {
 
 /** Convenience — picks the correct HTML builder for a saved bill. */
 export function buildBillHTML(bill: Bill): string {
+  if (bill.template === "bill1" && bill.bill1) return buildBill1HTML(bill.bill1);
   if (bill.template === "bill2" && bill.bill2) return buildBill2HTML(bill.bill2);
   if (bill.template === "bill3" && bill.bill3) return buildBill3HTML(bill.bill3);
-  // Fallback placeholder — bill1 not yet implemented.
   return `<!DOCTYPE html><html><body style="font-family:monospace;padding:24px">
     <h3>Template not implemented yet</h3>
-    <p>Bill 2 and Bill 3 are currently supported for print/preview.</p>
   </body></html>`;
+}
+
+// ---------------- Bill 1 defaults + render ----------------
+
+export function emptyBill1(): Bill1Data {
+  const now = new Date();
+  const date = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return {
+    rstNo: "",
+    dcNo: "",
+    address: "",
+    vehicleNo: "",
+    partyName: "",
+    material: "",
+    grossWeight: "",
+    grossDate: date,
+    grossTime: time,
+    tareWeight: "",
+    tareDate: date,
+    tareTime: time,
+    netWeight: "",
+    charges: "0",
+  };
+}
+
+/**
+ * Renders Bill 1 exactly like the reference photo:
+ * centered INVOICE, top-right vehicle number, RST/DC/Address on the left,
+ * Party name/Material on the right, dashed rules between sections, then
+ * Gross/Tare/Net with kg + Date/Time, closing dashed rule + Charges.
+ * Same Space Mono + dot-matrix font stack as Bill 2 (same visual style).
+ */
+export function buildBill1HTML(d: Bill1Data): string {
+  // Pad helper for column-aligned monospace rendering.
+  const col = (v: string, w: number) => {
+    const s = (v || "").toString();
+    return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
+  };
+
+  // The address is free-form multi-line; join manually so column widths
+  // stay accurate on every line.
+  const addressLines = (d.address || "").split(/\r?\n/);
+  const firstAddr = addressLines[0] || "";
+  const restAddr = addressLines
+    .slice(1)
+    .map((l) => `              ${l}`) // indent under the "Address :" column
+    .join("\n");
+
+  const infoBlock = [
+    `RST No.    : ${col(d.rstNo, 34)}`,
+    `DC NO      : ${col(d.dcNo, 34)}Party name : ${d.partyName}`,
+    `Address    : ${col(firstAddr, 34)}MATERIAL   : ${d.material}`,
+    restAddr,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const weighBlock = [
+    `Gross :  ${col(d.grossWeight, 7)}kg    Date: ${col(d.grossDate, 12)}Time:  ${d.grossTime}`,
+    `Tare  :  ${col(d.tareWeight, 7)}kg    Date: ${col(d.tareDate, 12)}Time:  ${d.tareTime}`,
+    `Net   :  ${col(d.netWeight, 7)}kg`,
+  ].join("\n");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=820, initial-scale=1" />
+<title>Invoice · ${esc(d.rstNo) || "—"}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #111111;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body {
+    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 22px 32px;
+    min-width: 820px;
+    font-feature-settings: "zero" on, "ss01" on;
+  }
+  .slip { max-width: 820px; margin: 0 auto; position: relative; }
+  .title {
+    text-align: center;
+    font-size: 20px;
+    letter-spacing: 6px;
+    margin-bottom: 6px;
+  }
+  .vehicle {
+    /* Prominent plate top-right, per reference photo */
+    position: absolute;
+    top: 34px;
+    right: 0;
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+  hr.rule {
+    border: none;
+    border-top: 1px dashed #333;
+    margin: 6px 0;
+  }
+  pre.content {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    margin: 8px 0;
+    white-space: pre;
+    letter-spacing: 0.4px;
+    font-feature-settings: "zero" on, "ss01" on;
+  }
+  .charges {
+    margin-top: 10px;
+    letter-spacing: 0.6px;
+  }
+  @media print {
+    body { padding: 6mm 8mm; min-width: 0; font-size: 13px; }
+    .slip { max-width: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="slip">
+    <div class="title">INVOICE</div>
+    <div class="vehicle">${esc(d.vehicleNo)}</div>
+    <hr class="rule" />
+<pre class="content">${esc(infoBlock)}</pre>
+    <hr class="rule" />
+<pre class="content">${esc(weighBlock)}</pre>
+    <hr class="rule" />
+    <div class="charges">Charges  : Rs   ${esc(d.charges || "0")}</div>
+    <hr class="rule" />
+  </div>
+</body>
+</html>`;
 }
 
 // ---------------- Bill 3 defaults + render ----------------
@@ -464,6 +626,25 @@ export function buildBill3HTML(d: Bill3Data): string {
 
 /** Compact plain-text summary used as the WhatsApp message body. */
 export function buildBillSummary(bill: Bill): string {
+  if (bill.template === "bill1" && bill.bill1) {
+    const d = bill.bill1;
+    return [
+      `*INVOICE*`,
+      "",
+      `RST No.: ${d.rstNo || "-"}  ${d.vehicleNo ? "· " + d.vehicleNo : ""}`,
+      d.dcNo ? `DC No.: ${d.dcNo}` : "",
+      d.partyName ? `Party: ${d.partyName}` : "",
+      `Material: ${d.material || "-"}`,
+      d.address ? `Address: ${d.address}` : "",
+      "",
+      `Gross: ${d.grossWeight || "0"} kg  ·  ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} kg  ·  ${d.tareDate} ${d.tareTime}`,
+      `Net:   ${d.netWeight || "0"} kg`,
+      `Charges: Rs ${d.charges || "0"}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   if (bill.template === "bill2" && bill.bill2) {
     const d = bill.bill2;
     const lines = [
