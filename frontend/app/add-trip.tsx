@@ -152,6 +152,12 @@ export default function AddTripScreen() {
     (async () => {
       const snap = await getSupervisorBalance(me.id);
       setAdvanceBalance(snap.remaining);
+      // When the wallet is empty we hide the picker entirely, so lock
+      // the payment source to "admin_paid" — otherwise a stale local
+      // default of "advance" would ping the (empty) ledger.
+      if ((snap.remaining || 0) <= 0) {
+        setPaymentSource("admin_paid");
+      }
     })();
   }, [isSupervisor, me?.id]);
 
@@ -476,20 +482,15 @@ export default function AddTripScreen() {
                 {formatCurrency(purchaseAmount)}
               </Text>
             </View>
-            {isSupervisor ? (
+            {isSupervisor &&
+            advanceBalance !== null &&
+            advanceBalance > 0 ? (
               <View style={styles.paymentSourceWrap} testID="payment-source">
                 <View style={styles.paymentHeaderRow}>
                   <Text style={styles.paymentSourceLabel}>Payment Type</Text>
-                  {advanceBalance !== null ? (
-                    <Text
-                      style={[
-                        styles.advanceBalPill,
-                        advanceBalance <= 0 && styles.advanceBalPillEmpty,
-                      ]}
-                    >
-                      Balance: {formatCurrency(advanceBalance)}
-                    </Text>
-                  ) : null}
+                  <Text style={styles.advanceBalPill}>
+                    Balance: {formatCurrency(advanceBalance)}
+                  </Text>
                 </View>
                 <View style={styles.paymentSourceRow}>
                   <Pressable
