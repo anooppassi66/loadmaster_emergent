@@ -179,7 +179,7 @@ export function buildBill2HTML(d: Bill2Data): string {
 <title>Weighbridge Slip · ${esc(d.ticketNo) || "—"}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -191,21 +191,26 @@ export function buildBill2HTML(d: Bill2Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* Compact dot-matrix font at 15px keeps the receipt physically small
-       like reference screenshot 1 — not the oversized layout we had. */
-    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-size: 15px;
-    line-height: 1.28;
+    /* Space Mono ships slashed zeros by default — matches the reference
+       weighbridge slip much closer than plain Courier. VT323 sits as the
+       secondary fallback for the classic dot-matrix vibe, then Courier
+       for offline safety. Bold weight gives the chunky impact-printer
+       stroke seen on the photo. */
+    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.4;
     padding: 18px 26px;
     min-width: 740px;
+    /* Enable slashed-zero stylistic set on renderers that support it (a
+       no-op on fonts that don't; safe to keep on for everyone). */
+    font-feature-settings: "zero" on, "ss01" on;
   }
   .slip { max-width: 740px; margin: 0 auto; }
   .header {
-    /* Small, top-centered like reference screenshot 1 — clearly visible
-       on print without getting clipped by page margins. */
     text-align: center;
-    font-size: 18px;
-    letter-spacing: 2px;
+    font-size: 20px;
+    letter-spacing: 3px;
     margin-bottom: 6px;
   }
   hr.rule {
@@ -216,19 +221,21 @@ export function buildBill2HTML(d: Bill2Data): string {
   pre.content {
     font-family: inherit;
     font-size: inherit;
+    font-weight: inherit;
     line-height: inherit;
     margin: 6px 0;
     white-space: pre;
     letter-spacing: 0.4px;
+    font-feature-settings: "zero" on, "ss01" on;
   }
   .sig {
     text-align: left;
     margin-top: 14px;
-    font-size: 15px;
+    font-size: 14px;
     letter-spacing: 0.8px;
   }
   @media print {
-    body { padding: 6mm 8mm; min-width: 0; font-size: 14px; }
+    body { padding: 6mm 8mm; min-width: 0; font-size: 13px; }
     .slip { max-width: none; }
   }
 </style>
