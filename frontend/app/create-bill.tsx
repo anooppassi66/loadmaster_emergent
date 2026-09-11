@@ -19,7 +19,10 @@ import { WebView } from "react-native-webview";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { Field } from "../src/ui";
+import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { listMaterials, listVehicles } from "../src/store";
+import type { Material, Vehicle } from "../src/types";
 import {
   Bill2Data,
   BillTemplateId,
@@ -52,6 +55,25 @@ export default function CreateBillScreen() {
   // Set when opening an existing bill via `/create-bill?id=xxx`. Save
   // then updates in place instead of creating a new record.
   const [existingId, setExistingId] = useState<string | undefined>(undefined);
+  // Look-ups from the local store — used to power the Vehicle / Material
+  // pickers so the operator can tap-select instead of retyping every plate.
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [showVeh, setShowVeh] = useState(false);
+  const [showMat, setShowMat] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [v, m] = await Promise.all([listVehicles(), listMaterials()]);
+      if (cancelled) return;
+      setVehicles(v);
+      setMaterials(m);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Hydrate the form when opening an existing bill for reprint/edit.
   useEffect(() => {
@@ -225,7 +247,13 @@ export default function CreateBillScreen() {
           </View>
 
           {template === "bill2" ? (
-            <Bill2Form data={bill2} update={update} autoNet={autoNet} />
+            <Bill2Form
+              data={bill2}
+              update={update}
+              autoNet={autoNet}
+              onPickVehicle={() => setShowVeh(true)}
+              onPickMaterial={() => setShowMat(true)}
+            />
           ) : null}
 
           {/* Secondary actions — kept in the scroll area so the footer stays
@@ -306,6 +334,31 @@ export default function CreateBillScreen() {
         onClose={() => setPreviewOpen(false)}
         onPrint={onPrint}
       />
+
+      <PickerModal
+        testID="bill2-veh-picker"
+        visible={showVeh}
+        onClose={() => setShowVeh(false)}
+        title="Select Vehicle"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        emptyText="No vehicles saved yet. Add one from the Manage tab."
+        onSelect={(id) => {
+          const v = vehicles.find((x) => x.id === id);
+          if (v) setBill2((prev) => ({ ...prev, vehicleNo: v.number }));
+        }}
+      />
+      <PickerModal
+        testID="bill2-mat-picker"
+        visible={showMat}
+        onClose={() => setShowMat(false)}
+        title="Select Material"
+        options={materials.map((m) => ({ id: m.id, label: m.name }))}
+        emptyText="No materials saved yet. Add one from the Manage tab."
+        onSelect={(id) => {
+          const m = materials.find((x) => x.id === id);
+          if (m) setBill2((prev) => ({ ...prev, material: m.name }));
+        }}
+      />
     </View>
   );
 }
@@ -356,10 +409,14 @@ function Bill2Form({
   data,
   update,
   autoNet,
+  onPickVehicle,
+  onPickMaterial,
 }: {
   data: Bill2Data;
   update: (p: Partial<Bill2Data>) => void;
   autoNet: string;
+  onPickVehicle: () => void;
+  onPickMaterial: () => void;
 }) {
   return (
     <>
@@ -396,6 +453,21 @@ function Bill2Form({
               onChangeText={(v) => update({ vehicleNo: v })}
               autoCapitalize="characters"
               mono
+              right={
+                <Pressable
+                  testID="bill2-vehicle-pick"
+                  onPress={onPickVehicle}
+                  hitSlop={8}
+                  style={styles.selectTrigger}
+                  accessibilityLabel="Select saved vehicle"
+                >
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              }
             />
           </Col>
         </Row>
@@ -418,6 +490,21 @@ function Bill2Form({
               value={data.material}
               onChangeText={(v) => update({ material: v })}
               autoCapitalize="characters"
+              right={
+                <Pressable
+                  testID="bill2-material-pick"
+                  onPress={onPickMaterial}
+                  hitSlop={8}
+                  style={styles.selectTrigger}
+                  accessibilityLabel="Select saved material"
+                >
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              }
             />
           </Col>
         </Row>
@@ -941,6 +1028,13 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   col: { flex: 1 },
+  selectTrigger: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.border,
+    marginLeft: 6,
+  },
   totalPill: {
     borderWidth: 1,
     borderRadius: 12,
