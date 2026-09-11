@@ -261,7 +261,7 @@ function BillRow({
           <Text style={styles.templateBadgeTxt}>{bill.template.toUpperCase()}</Text>
         </View>
         <Text style={styles.rowTicket} numberOfLines={1}>
-          Ticket {d?.ticketNo || "—"}
+          RST No. {d?.ticketNo || "—"}
         </Text>
         <Ionicons name="chevron-forward" size={16} color={colors.muted} />
       </View>
@@ -329,7 +329,7 @@ function ActionSheet({
         >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle} numberOfLines={1}>
-            Ticket {bill.bill2?.ticketNo || "—"} · {bill.bill2?.customer || "—"}
+            RST No. {bill.bill2?.ticketNo || "—"} · {bill.bill2?.customer || "—"}
           </Text>
           <SheetAction
             icon="create-outline"

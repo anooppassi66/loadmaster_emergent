@@ -199,7 +199,10 @@ export function buildBill2HTML(d: Bill2Data): string {
   }
   .field .sep { padding: 0 6px; }
   .field .val {
-    font-weight: 700;
+    /* Explicit Courier stack so the "bold" fallback stays inside the
+       monospace family. Regular weight matches the ref photo. */
+    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    font-weight: 400;
     letter-spacing: 1px;
     word-break: break-word;
   }
@@ -214,10 +217,20 @@ export function buildBill2HTML(d: Bill2Data): string {
     column-gap: 18px;
     row-gap: 4px;
   }
-  .weigh .cell { white-space: nowrap; }
+  .weigh .cell {
+    white-space: nowrap;
+    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    font-weight: 400;
+  }
+  .weigh .cell .val {
+    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    font-weight: 400;
+  }
   .weigh .unit { padding-left: 6px; }
   .footer {
-    text-align: center;
+    /* Left-aligned per requirement — signature sits on the left, then the
+       weighbridge note reads underneath. */
+    text-align: left;
     margin-top: 14px;
   }
   .sig {
