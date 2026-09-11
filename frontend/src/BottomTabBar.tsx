@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
+import { useToast } from "./Toast";
 import type { UserPermissions } from "./types";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
@@ -38,9 +39,97 @@ const TAB_PERMISSION: Record<string, keyof UserPermissions | undefined> = {
   index: undefined, // Home is always available
 };
 
+// Yellow used only for the raised center action; stays the same in light and
+// dark themes so the badge always reads as a distinct create-action.
+const CREATE_BILL_YELLOW = "#F5B301";
+
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const toast = useToast();
+
+  const visibleRoutes = state.routes
+    .filter((r) => ICONS[r.name])
+    .filter((r) => canAccessTab(user?.role, r.name))
+    .filter((r) => {
+      const permKey = TAB_PERMISSION[r.name];
+      return !permKey || hasAccess(user, permKey);
+    });
+
+  // Split visible tabs around a centered slot for the raised "Create Bill"
+  // action. `Math.ceil` keeps the extra tab on the left when odd, matching
+  // the reference (Home, Trips | center | Customers, P&L).
+  const half = Math.ceil(visibleRoutes.length / 2);
+  const leftRoutes = visibleRoutes.slice(0, half);
+  const rightRoutes = visibleRoutes.slice(half);
+
+  const renderTab = (route: (typeof state.routes)[number]) => {
+    const routeIndex = state.routes.findIndex((x) => x.key === route.key);
+    const focused = state.index === routeIndex;
+    const iconCfg = ICONS[route.name];
+    const label = LABELS[route.name] || route.name;
+    const onPress = () => {
+      const event = navigation.emit({
+        type: "tabPress",
+        target: route.key,
+        canPreventDefault: true,
+      });
+      if (!focused && !event.defaultPrevented) {
+        navigation.navigate(route.name as never);
+      }
+    };
+    return (
+      <Pressable
+        key={route.key}
+        testID={`tab-${route.name}`}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={focused ? { selected: true } : {}}
+        accessibilityLabel={label}
+        style={styles.item}
+      >
+        <View
+          style={[
+            styles.pill,
+            focused && {
+              backgroundColor: colors.brandTertiary,
+            },
+          ]}
+        >
+          {iconCfg.set === "mdi" ? (
+            <MaterialCommunityIcons
+              name={focused ? iconCfg.active : iconCfg.inactive}
+              size={22}
+              color={focused ? colors.brandPrimary : colors.muted}
+            />
+          ) : (
+            <Ionicons
+              name={focused ? iconCfg.active : iconCfg.inactive}
+              size={22}
+              color={focused ? colors.brandPrimary : colors.muted}
+            />
+          )}
+        </View>
+        <Text
+          style={[
+            styles.label,
+            {
+              color: focused ? colors.brandPrimary : colors.muted,
+            },
+          ]}
+        >
+          {label}
+        </Text>
+        {focused ? <View style={styles.underline} /> : null}
+      </Pressable>
+    );
+  };
+
+  const onCreateBill = () => {
+    // Placeholder — the actual Create Bill flow will be defined by the user.
+    toast.show("Create Bill flow coming soon");
+  };
+
   return (
     <View
       style={[
@@ -51,75 +140,31 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       ]}
     >
       <View style={styles.inner}>
-        {state.routes
-          .filter((r) => ICONS[r.name])
-          .filter((r) => canAccessTab(user?.role, r.name))
-          .filter((r) => {
-            const permKey = TAB_PERMISSION[r.name];
-            return !permKey || hasAccess(user, permKey);
-          })
-          .map((route) => {
-            const routeIndex = state.routes.findIndex((x) => x.key === route.key);
-            const focused = state.index === routeIndex;
-            const iconCfg = ICONS[route.name];
-            const label = LABELS[route.name] || route.name;
-            const onPress = () => {
-              const event = navigation.emit({
-                type: "tabPress",
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name as never);
-              }
-            };
-            return (
-              <Pressable
-                key={route.key}
-                testID={`tab-${route.name}`}
-                onPress={onPress}
-                accessibilityRole="button"
-                accessibilityState={focused ? { selected: true } : {}}
-                accessibilityLabel={label}
-                style={styles.item}
-              >
-                <View
-                  style={[
-                    styles.pill,
-                    focused && {
-                      backgroundColor: colors.brandTertiary,
-                    },
-                  ]}
-                >
-                  {iconCfg.set === "mdi" ? (
-                    <MaterialCommunityIcons
-                      name={focused ? iconCfg.active : iconCfg.inactive}
-                      size={22}
-                      color={focused ? colors.brandPrimary : colors.muted}
-                    />
-                  ) : (
-                    <Ionicons
-                      name={focused ? iconCfg.active : iconCfg.inactive}
-                      size={22}
-                      color={focused ? colors.brandPrimary : colors.muted}
-                    />
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.label,
-                    {
-                      color: focused ? colors.brandPrimary : colors.muted,
-                    },
-                  ]}
-                >
-                  {label}
-                </Text>
-                {focused ? <View style={styles.underline} /> : null}
-              </Pressable>
-            );
-          })}
+        {leftRoutes.map(renderTab)}
+        {/* Reserved space so the raised button doesn't overlap other tabs */}
+        <View style={styles.centerSlot} pointerEvents="none" />
+        {rightRoutes.map(renderTab)}
       </View>
+      <Pressable
+        testID="tab-create-bill"
+        onPress={onCreateBill}
+        accessibilityRole="button"
+        accessibilityLabel="Create Bill"
+        style={({ pressed }) => [
+          styles.centerBtn,
+          { bottom: Math.max(insets.bottom, spacing.sm) + 14 },
+          pressed && { transform: [{ scale: 0.96 }] },
+        ]}
+      >
+        <View style={styles.centerRing}>
+          <MaterialCommunityIcons
+            name="file-document-plus-outline"
+            size={26}
+            color={colors.brandPrimary}
+          />
+          <Text style={styles.centerLabel}>Create Bill</Text>
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -151,6 +196,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     gap: 2,
   },
+  centerSlot: {
+    // Reserves horizontal room in the tab row for the raised button so the
+    // Trips/Customers labels don't get pushed off-center on wider phones.
+    width: 78,
+  },
   pill: {
     minWidth: 64,
     height: 36,
@@ -171,5 +221,35 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     backgroundColor: colors.brandPrimary,
+  },
+  centerBtn: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerRing: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.surface,
+    borderWidth: 2.5,
+    borderColor: CREATE_BILL_YELLOW,
+    alignItems: "center",
+    justifyContent: "center",
+    // Slight lift so the ring visually sits above the bar
+    shadowColor: "#000",
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  centerLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginTop: 2,
+    letterSpacing: 0.2,
   },
 });
