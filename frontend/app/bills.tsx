@@ -1,6 +1,6 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Modal,
@@ -10,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -40,6 +41,25 @@ export default function BillsScreen() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<Bill | null>(null);
+  const [query, setQuery] = useState("");
+
+  // Case-insensitive substring match over ticket / vehicle / customer /
+  // material. Rebuilt only when the list or query changes so long lists
+  // still stay responsive.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return bills;
+    return bills.filter((b) => {
+      const d = b.bill2;
+      if (!d) return false;
+      return (
+        d.ticketNo.toLowerCase().includes(q) ||
+        d.vehicleNo.toLowerCase().includes(q) ||
+        d.customer.toLowerCase().includes(q) ||
+        d.material.toLowerCase().includes(q)
+      );
+    });
+  }, [bills, query]);
 
   const load = useCallback(async () => {
     const all = await listBills();
@@ -112,7 +132,11 @@ export default function BillsScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="My Bills"
-        subtitle={`${bills.length} saved`}
+        subtitle={
+          query.trim()
+            ? `${filtered.length} of ${bills.length} match`
+            : `${bills.length} saved`
+        }
         onBack={() => router.back()}
       />
 
@@ -121,10 +145,37 @@ export default function BillsScreen() {
           padding: spacing.lg,
           paddingBottom: insets.bottom + 120,
         }}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
+        {bills.length > 0 ? (
+          <View style={styles.searchWrap}>
+            <Ionicons name="search" size={16} color={colors.muted} />
+            <TextInput
+              testID="bills-search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search ticket, vehicle or customer"
+              placeholderTextColor={colors.muted}
+              style={styles.searchInput}
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            {query.length > 0 ? (
+              <Pressable
+                testID="bills-search-clear"
+                onPress={() => setQuery("")}
+                hitSlop={8}
+              >
+                <Ionicons name="close-circle" size={16} color={colors.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
         {bills.length === 0 ? (
           <View style={styles.empty}>
             <View style={styles.emptyIcon}>
@@ -143,8 +194,19 @@ export default function BillsScreen() {
               <Text style={styles.emptyCtaText}>+ Create Bill</Text>
             </Pressable>
           </View>
+        ) : filtered.length === 0 ? (
+          <View style={styles.noMatch}>
+            <Ionicons name="search-outline" size={22} color={colors.muted} />
+            <Text style={styles.noMatchTitle}>No matches</Text>
+            <Text style={styles.noMatchText}>
+              No bills match &quot;{query.trim()}&quot;. Try a shorter or
+              different query.
+            </Text>
+          </View>
         ) : (
-          bills.map((b) => <BillRow key={b.id} bill={b} onOpen={setSelected} />)
+          filtered.map((b) => (
+            <BillRow key={b.id} bill={b} onOpen={setSelected} />
+          ))
         )}
       </ScrollView>
 
@@ -336,6 +398,43 @@ function SheetAction({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: Platform.OS === "ios" ? 12 : 6,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.onSurface,
+    // Zeroing the outline avoids the harsh RNW focus ring inside the pill.
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+  },
+  noMatch: {
+    marginTop: 20,
+    alignItems: "center",
+    padding: spacing.lg,
+    gap: 6,
+  },
+  noMatchTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  noMatchText: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: "center",
+    lineHeight: 18,
+  },
   empty: {
     marginTop: 40,
     alignItems: "center",
