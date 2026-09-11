@@ -1,11 +1,11 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
-import { useToast } from "./Toast";
 import type { UserPermissions } from "./types";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
@@ -46,7 +46,7 @@ const CREATE_BILL_YELLOW = "#F5B301";
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const toast = useToast();
+  const router = useRouter();
 
   const visibleRoutes = state.routes
     .filter((r) => ICONS[r.name])
@@ -126,8 +126,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   };
 
   const onCreateBill = () => {
-    // Placeholder — the actual Create Bill flow will be defined by the user.
-    toast.show("Create Bill flow coming soon");
+    router.push("/create-bill");
   };
 
   return (
