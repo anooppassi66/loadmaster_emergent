@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -22,7 +22,9 @@ import {
   BillTemplateId,
   buildBill2HTML,
   emptyBill2,
+  getBill,
   saveBill,
+  shareBillToWhatsApp,
 } from "../src/bills";
 import { sharePdf } from "../src/pdf";
 
@@ -38,11 +40,31 @@ export default function CreateBillScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { id: editId } = useLocalSearchParams<{ id?: string }>();
 
   const [template, setTemplate] = useState<BillTemplateId>("bill2");
   const [bill2, setBill2] = useState<Bill2Data>(() => emptyBill2());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Set when opening an existing bill via `/create-bill?id=xxx`. Save
+  // then updates in place instead of creating a new record.
+  const [existingId, setExistingId] = useState<string | undefined>(undefined);
+
+  // Hydrate the form when opening an existing bill for reprint/edit.
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    (async () => {
+      const b = await getBill(String(editId));
+      if (cancelled || !b) return;
+      setExistingId(b.id);
+      setTemplate(b.template);
+      if (b.template === "bill2" && b.bill2) setBill2(b.bill2);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editId]);
 
   // Net Weight is always auto-computed = Gross − Tare. Not editable.
   const autoNet = useMemo(() => {
@@ -103,8 +125,8 @@ export default function CreateBillScreen() {
     }
     setSaving(true);
     try {
-      await saveBill({ template: "bill2", bill2 });
-      toast.show("Bill saved");
+      await saveBill({ id: existingId, template: "bill2", bill2 });
+      toast.show(existingId ? "Bill updated" : "Bill saved");
       router.back();
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
@@ -113,12 +135,41 @@ export default function CreateBillScreen() {
     }
   };
 
+  const onWhatsApp = async () => {
+    if (template !== "bill2") return;
+    try {
+      // Persist so a stale unsaved state doesn't leak into the shared PDF.
+      const saved = await saveBill({
+        id: existingId,
+        template: "bill2",
+        bill2,
+      });
+      setExistingId(saved.id);
+      await shareBillToWhatsApp(saved);
+    } catch (e: any) {
+      toast.show(e?.message || "Share failed", "error");
+    }
+  };
+
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={styles.root}>
       <ScreenHeader
-        title="Create Bill"
+        title={existingId ? "Edit Bill" : "Create Bill"}
         subtitle="Manual entry · Preview · Print"
-        onBack={() => router.back()}
+        right={
+          <Pressable
+            testID="cb-open-bills"
+            onPress={() => router.push("/bills")}
+            style={({ pressed }) => [
+              styles.headerIcon,
+              pressed && { opacity: 0.85 },
+            ]}
+            accessibilityLabel="My Bills"
+          >
+            <Ionicons name="albums-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.headerIconLbl}>My Bills</Text>
+          </Pressable>
+        }
       />
 
       <KeyboardAvoidingView
@@ -207,6 +258,17 @@ export default function CreateBillScreen() {
                   color={colors.brandPrimary}
                 />
                 <Text style={styles.ghostBtnText}>Print</Text>
+              </Pressable>
+              <Pressable
+                testID="bill-whatsapp-btn"
+                onPress={onWhatsApp}
+                style={({ pressed }) => [
+                  styles.waBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                <Text style={styles.waBtnText}>WhatsApp</Text>
               </Pressable>
             </View>
           ) : null}
@@ -797,6 +859,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     letterSpacing: 0.4,
+  },
+  headerIcon: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
+  headerIconLbl: {
+    color: "#FFFFFF",
+    fontSize: 11.5,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  waBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: "#25D366",
+  },
+  waBtnText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#FFFFFF",
+    letterSpacing: 0.3,
   },
   previewHead: {
     flexDirection: "row",

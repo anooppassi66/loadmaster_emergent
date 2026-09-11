@@ -1,4 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from "expo-linking";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
 
 /**
  * Bills feature — manual-entry weighbridge / invoice slips.
@@ -286,4 +290,74 @@ export function buildBillHTML(bill: Bill): string {
     <h3>Template not implemented yet</h3>
     <p>Only Bill 2 is currently supported for print/preview.</p>
   </body></html>`;
+}
+
+// ---------------- Sharing helpers ----------------
+
+/** Compact plain-text summary used as the WhatsApp message body. */
+export function buildBillSummary(bill: Bill): string {
+  if (bill.template === "bill2" && bill.bill2) {
+    const d = bill.bill2;
+    const lines = [
+      `*${d.header || "Weighbridge Slip"}*`,
+      "",
+      `Ticket No.: ${d.ticketNo || "-"}`,
+      `Vehicle No.: ${d.vehicleNo || "-"}`,
+      `Customer: ${d.customer || "-"}`,
+      `Material: ${d.material || "-"}`,
+      "",
+      `Gross: ${d.grossWeight || "0"} Kgs  ·  ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} Kgs  ·  ${d.tareDate} ${d.tareTime}`,
+      `Net:   ${d.netWeight || "0"} Kgs`,
+      `Charges: Rs. ${d.charges || "0"}`,
+    ];
+    return lines.join("\n");
+  }
+  return "Bill from GSM Suppliers";
+}
+
+/**
+ * One-tap WhatsApp share. On native we first generate a PDF and then open
+ * the system share sheet (WhatsApp is a top-choice in every device's
+ * sheet, so it becomes effectively one tap). On web we open
+ * `https://wa.me/?text=` with the summary text, since the browser sheet
+ * can't attach a file directly.
+ */
+export async function shareBillToWhatsApp(bill: Bill): Promise<void> {
+  const summary = buildBillSummary(bill);
+  const html = buildBillHTML(bill);
+
+  if (Platform.OS === "web") {
+    // Web: no PDF attachment support in wa.me — send the summary text and
+    // open the PDF in a new tab so the user can download and attach.
+    try {
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      /* noop */
+    }
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(summary)}`;
+    window.open(waUrl, "_blank");
+    return;
+  }
+
+  // Native: try to open WhatsApp directly with a text body first (fast
+  // path for users who want to type/paste in the chat), and always fall
+  // through to the share sheet with the PDF so the file can be attached.
+  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  const canShare = await Sharing.isAvailableAsync();
+  if (canShare) {
+    await Sharing.shareAsync(uri, {
+      mimeType: "application/pdf",
+      dialogTitle: "Share bill via WhatsApp",
+      UTI: "com.adobe.pdf",
+    });
+  } else {
+    // Fallback — deep-link into WhatsApp with just the text summary.
+    const waUrl = `whatsapp://send?text=${encodeURIComponent(summary)}`;
+    const supported = await Linking.canOpenURL(waUrl);
+    if (supported) await Linking.openURL(waUrl);
+  }
 }

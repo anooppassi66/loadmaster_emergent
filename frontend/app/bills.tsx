@@ -1,0 +1,520 @@
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { colors, radius, spacing } from "../src/theme";
+import { useToast } from "../src/Toast";
+import {
+  Bill,
+  buildBillHTML,
+  deleteBill,
+  listBills,
+  shareBillToWhatsApp,
+} from "../src/bills";
+import { sharePdf } from "../src/pdf";
+
+/**
+ * My Bills — history of every saved bill. Each row shows the ticket,
+ * customer, vehicle, net weight, template badge and time. Tapping a row
+ * opens a compact action sheet with Reopen · Print · WhatsApp · Delete
+ * (the design keeps the list itself glanceable while still exposing every
+ * secondary action one tap away).
+ */
+export default function BillsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [selected, setSelected] = useState<Bill | null>(null);
+
+  const load = useCallback(async () => {
+    const all = await listBills();
+    setBills(all);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  const onReopen = (b: Bill) => {
+    setSelected(null);
+    router.push({ pathname: "/create-bill", params: { id: b.id } });
+  };
+
+  const onPrint = async (b: Bill) => {
+    setSelected(null);
+    try {
+      const filename = `bill-${b.template}-${b.bill2?.ticketNo || b.id}.pdf`;
+      await sharePdf(buildBillHTML(b), filename);
+    } catch (e: any) {
+      toast.show(e?.message || "Print failed", "error");
+    }
+  };
+
+  const onWhatsApp = async (b: Bill) => {
+    setSelected(null);
+    try {
+      await shareBillToWhatsApp(b);
+    } catch (e: any) {
+      toast.show(e?.message || "Share failed", "error");
+    }
+  };
+
+  const onDelete = (b: Bill) => {
+    // Web's Alert.alert doesn't render buttons — fall back to a native
+    // confirm so the destructive path still gates behind a user tap.
+    const doDelete = async () => {
+      setSelected(null);
+      try {
+        await deleteBill(b.id);
+        toast.show("Bill deleted");
+        load();
+      } catch (e: any) {
+        toast.show(e?.message || "Delete failed", "error");
+      }
+    };
+    if (Platform.OS === "web") {
+      if (window.confirm("Delete this bill? This can't be undone.")) doDelete();
+      return;
+    }
+    Alert.alert("Delete bill", "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: doDelete },
+    ]);
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <ScreenHeader
+        title="My Bills"
+        subtitle={`${bills.length} saved`}
+        onBack={() => router.back()}
+      />
+
+      <ScrollView
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: insets.bottom + 120,
+        }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {bills.length === 0 ? (
+          <View style={styles.empty}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="receipt-outline" size={28} color={colors.brandPrimary} />
+            </View>
+            <Text style={styles.emptyTitle}>No bills yet</Text>
+            <Text style={styles.emptyText}>
+              Create your first bill from the Create Bill tab. It&apos;ll show
+              up here for reprint and WhatsApp share.
+            </Text>
+            <Pressable
+              testID="bills-empty-cta"
+              onPress={() => router.push("/create-bill")}
+              style={styles.emptyCta}
+            >
+              <Text style={styles.emptyCtaText}>+ Create Bill</Text>
+            </Pressable>
+          </View>
+        ) : (
+          bills.map((b) => <BillRow key={b.id} bill={b} onOpen={setSelected} />)
+        )}
+      </ScrollView>
+
+      <Pressable
+        testID="bills-fab"
+        onPress={() => router.push("/create-bill")}
+        style={[styles.fab, { bottom: Math.max(insets.bottom, 12) + 20 }]}
+      >
+        <Ionicons name="add" size={26} color="#FFFFFF" />
+      </Pressable>
+
+      <ActionSheet
+        bill={selected}
+        onClose={() => setSelected(null)}
+        onReopen={onReopen}
+        onPrint={onPrint}
+        onWhatsApp={onWhatsApp}
+        onDelete={onDelete}
+      />
+    </View>
+  );
+}
+
+// ---------------- Row ----------------
+
+function BillRow({
+  bill,
+  onOpen,
+}: {
+  bill: Bill;
+  onOpen: (b: Bill) => void;
+}) {
+  const d = bill.bill2;
+  const created = new Date(bill.createdAt);
+  const dateLbl = created.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const timeLbl = created.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return (
+    <Pressable
+      testID={`bill-row-${bill.id}`}
+      onPress={() => onOpen(bill)}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.88 }]}
+    >
+      <View style={styles.rowHeadRow}>
+        <View style={styles.templateBadge}>
+          <Text style={styles.templateBadgeTxt}>{bill.template.toUpperCase()}</Text>
+        </View>
+        <Text style={styles.rowTicket} numberOfLines={1}>
+          Ticket {d?.ticketNo || "—"}
+        </Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+      </View>
+      <Text style={styles.rowCustomer} numberOfLines={1}>
+        {d?.customer || "—"}
+      </Text>
+      <View style={styles.rowMetaRow}>
+        <MetaChip icon="car-outline" text={d?.vehicleNo || "—"} />
+        <MetaChip icon="cube-outline" text={d?.material || "—"} />
+      </View>
+      <View style={styles.rowFootRow}>
+        <Text style={styles.rowNet}>{d?.netWeight || "0"} Kgs</Text>
+        <Text style={styles.rowWhen}>
+          {dateLbl} · {timeLbl}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function MetaChip({ icon, text }: { icon: any; text: string }) {
+  return (
+    <View style={styles.metaChip}>
+      <Ionicons name={icon} size={12} color={colors.muted} />
+      <Text style={styles.metaChipTxt} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+// ---------------- Action sheet ----------------
+
+function ActionSheet({
+  bill,
+  onClose,
+  onReopen,
+  onPrint,
+  onWhatsApp,
+  onDelete,
+}: {
+  bill: Bill | null;
+  onClose: () => void;
+  onReopen: (b: Bill) => void;
+  onPrint: (b: Bill) => void;
+  onWhatsApp: (b: Bill) => void;
+  onDelete: (b: Bill) => void;
+}) {
+  const insets = useSafeAreaInsets();
+  if (!bill) return null;
+  return (
+    <Modal
+      transparent
+      visible={!!bill}
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <Pressable style={styles.sheetBackdrop} onPress={onClose}>
+        <Pressable
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, 12) + 8 },
+          ]}
+          onPress={() => {}}
+        >
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle} numberOfLines={1}>
+            Ticket {bill.bill2?.ticketNo || "—"} · {bill.bill2?.customer || "—"}
+          </Text>
+          <SheetAction
+            icon="create-outline"
+            label="Reopen / edit"
+            onPress={() => onReopen(bill)}
+            testID="sheet-reopen"
+          />
+          <SheetAction
+            icon="print-outline"
+            label="Print / share PDF"
+            onPress={() => onPrint(bill)}
+            testID="sheet-print"
+          />
+          <SheetAction
+            icon="logo-whatsapp"
+            label="Send on WhatsApp"
+            onPress={() => onWhatsApp(bill)}
+            tint="#25D366"
+            testID="sheet-whatsapp"
+          />
+          <SheetAction
+            icon="trash-outline"
+            label="Delete bill"
+            onPress={() => onDelete(bill)}
+            tint={colors.error}
+            testID="sheet-delete"
+          />
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function SheetAction({
+  icon,
+  label,
+  onPress,
+  tint,
+  testID,
+}: {
+  icon: any;
+  label: string;
+  onPress: () => void;
+  tint?: string;
+  testID?: string;
+}) {
+  const color = tint || colors.brandPrimary;
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.sheetAction,
+        pressed && { backgroundColor: colors.surfaceSecondary },
+      ]}
+    >
+      <View style={[styles.sheetActionIcon, { backgroundColor: color + "1A" }]}>
+        <Ionicons name={icon} size={18} color={color} />
+      </View>
+      <Text style={[styles.sheetActionLbl, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// ---------------- Styles ----------------
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  empty: {
+    marginTop: 40,
+    alignItems: "center",
+    padding: spacing.lg,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: 6,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: "center",
+    marginBottom: 14,
+    lineHeight: 18,
+  },
+  emptyCta: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  emptyCtaText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
+    letterSpacing: 0.3,
+  },
+  row: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  rowHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  templateBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  templateBadgeTxt: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+    letterSpacing: 0.5,
+  },
+  rowTicket: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  rowCustomer: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: 8,
+  },
+  rowMetaRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 8,
+    flexWrap: "wrap",
+  },
+  metaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.surfaceSecondary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    maxWidth: "48%",
+  },
+  metaChipTxt: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.2,
+  },
+  rowFootRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 6,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+  },
+  rowNet: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.success,
+  },
+  rowWhen: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+  },
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 8,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    alignSelf: "center",
+    marginVertical: 8,
+  },
+  sheetTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginBottom: 8,
+  },
+  sheetAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    paddingHorizontal: 8,
+  },
+  sheetActionIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sheetActionLbl: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+});
