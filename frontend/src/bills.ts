@@ -160,6 +160,14 @@ export function buildBill2HTML(d: Bill2Data): string {
 <meta name="viewport" content="width=720, initial-scale=1" />
 <title>Weighbridge Slip · ${esc(d.ticketNo) || "—"}</title>
 <style>
+  /*
+   * VT323 is a true bitmap / dot-matrix web font that emulates the look of
+   * a weighbridge or dot-matrix impact printer far better than smooth
+   * Courier. Loaded from Google Fonts at render-time; on cold offline
+   * builds the browser falls back to a Courier stack so we still keep a
+   * monospaced grid.
+   */
+  @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
@@ -170,10 +178,12 @@ export function buildBill2HTML(d: Bill2Data): string {
     print-color-adjust: exact;
   }
   body {
-    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
-    font-size: 15px;
-    line-height: 1.55;
-    letter-spacing: 0.4px;
+    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
+    /* VT323 renders narrower than Courier — 22px keeps the physical size
+       comparable to the reference receipt. */
+    font-size: 22px;
+    line-height: 1.35;
+    letter-spacing: 1.2px;
     padding: 28px 34px;
     /* Keep the two-column weighbridge layout intact even inside a narrow
        preview iframe — horizontal scroll is better than character wrap. */
@@ -182,10 +192,10 @@ export function buildBill2HTML(d: Bill2Data): string {
   .slip { max-width: 720px; margin: 0 auto; }
   .header {
     text-align: center;
-    font-weight: 700;
-    letter-spacing: 3px;
-    font-size: 16px;
-    margin-bottom: 18px;
+    font-weight: 400;
+    letter-spacing: 8px;
+    font-size: 28px;
+    margin-bottom: 6px;
   }
   .row {
     display: grid;
@@ -201,11 +211,11 @@ export function buildBill2HTML(d: Bill2Data): string {
   }
   .field .sep { padding: 0 6px; }
   .field .val {
-    /* Explicit Courier stack so the "bold" fallback stays inside the
-       monospace family. Regular weight matches the ref photo. */
-    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    /* Same VT323 stack — keep weight regular so the dot-matrix character
+       shows through instead of falling back to bold Courier. */
+    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 400;
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
     word-break: break-word;
   }
   .rule {
@@ -217,27 +227,27 @@ export function buildBill2HTML(d: Bill2Data): string {
     display: grid;
     grid-template-columns: 1.35fr 1fr 1fr;
     column-gap: 18px;
-    row-gap: 4px;
+    row-gap: 6px;
   }
   .weigh .cell {
     white-space: nowrap;
-    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 400;
   }
   .weigh .cell .val {
-    font-family: "Courier New", "Courier", "Lucida Console", "Menlo", monospace;
+    font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 400;
   }
   .weigh .unit { padding-left: 6px; }
   .footer {
-    /* Left-aligned per requirement — signature sits on the left, then the
-       weighbridge note reads underneath. */
+    /* Left-aligned per requirement — signature sits on the left. */
     text-align: left;
     margin-top: 14px;
   }
   .sig {
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: 2px;
+    font-size: 24px;
   }
   .note { margin-top: 2px; }
   @media print {
