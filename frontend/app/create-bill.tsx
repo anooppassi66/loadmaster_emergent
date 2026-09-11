@@ -522,21 +522,13 @@ function Bill2Form({
         </View>
       </GroupCard>
 
-      <GroupCard title="SIGNATURE · FOOTER" tone={colors.muted}>
+      <GroupCard title="SIGNATURE" tone={colors.muted}>
         <Field
           testID="bill2-sig"
           label="Signature label"
-          placeholder="Signature"
+          placeholder="Operator's Signature"
           value={data.signatureLabel}
           onChangeText={(v) => update({ signatureLabel: v })}
-        />
-        <Field
-          testID="bill2-footer"
-          label="Footer note"
-          placeholder="Weighted on XYZ electronic weighbridge"
-          value={data.footerNote}
-          onChangeText={(v) => update({ footerNote: v })}
-          multiline
         />
       </GroupCard>
     </>

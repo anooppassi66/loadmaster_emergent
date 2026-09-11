@@ -124,8 +124,10 @@ export function emptyBill2(): Bill2Data {
     tareTime: time,
     netWeight: "",
     charges: "0",
-    signatureLabel: "Signature",
-    footerNote: "Weighted on XYZ electronic weighbridge",
+    signatureLabel: "Operator's Signature",
+    // No longer rendered on Bill 2 — kept in the type so older bills keep
+    // loading without a migration step.
+    footerNote: "",
   };
 }
 
@@ -247,6 +249,7 @@ export function buildBill2HTML(d: Bill2Data): string {
 <body>
   <div class="slip">
     <div class="header">${esc(d.header)}</div>
+    <hr class="rule" />
 
     <div class="row">
       <div class="field">
@@ -288,7 +291,6 @@ export function buildBill2HTML(d: Bill2Data): string {
 
     <div class="footer">
       <div class="sig">${esc(d.signatureLabel)}</div>
-      <div class="note">${esc(d.footerNote)}</div>
     </div>
   </div>
 </body>
