@@ -18,21 +18,23 @@ export type BillTemplateId = "bill1" | "bill2" | "bill3";
 
 /** Manual-entry payload for the Bill 2 (weighbridge slip) template. */
 export type Bill2Data = {
-  header: string; // Top-center line, e.g. "HYDERABAD"
-  ticketNo: string;
+  header: string; // Small "invoice" title
+  ticketNo: string; // RST No.
   customer: string;
   vehicleNo: string;
-  material: string; // "METREAL" label on the slip
-  grossWeight: string; // Kgs (kept as string so leading zeros survive)
-  grossDate: string; // DD/MM/YYYY as printed
+  material: string;
+  dcNo: string; // DC No. (added for screenshot-1 layout)
+  source: string; // Source (added for screenshot-1 layout)
+  grossWeight: string; // KG
+  grossDate: string; // DD/MM/YYYY as printed (Out)
   grossTime: string; // HH:mm
   tareWeight: string;
-  tareDate: string;
+  tareDate: string; // (In)
   tareTime: string;
   netWeight: string;
-  charges: string; // Rs.
-  signatureLabel: string; // default "Signature"
-  footerNote: string; // default "Weighted on XYZ electronic weighbridge"
+  charges: string; // Retained on the record but hidden on this print template
+  signatureLabel: string; // default "OPERATOR'S SIGNATURE:"
+  footerNote: string; // legacy field — no longer rendered
 };
 
 export type Bill = {
@@ -111,11 +113,13 @@ export function emptyBill2(): Bill2Data {
   const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return {
-    header: "INVOICE",
+    header: "invoice",
     ticketNo: "",
     customer: "",
     vehicleNo: "",
     material: "",
+    dcNo: "",
+    source: "",
     grossWeight: "",
     grossDate: date,
     grossTime: time,
@@ -124,9 +128,7 @@ export function emptyBill2(): Bill2Data {
     tareTime: time,
     netWeight: "",
     charges: "0",
-    signatureLabel: "Operator's Signature",
-    // No longer rendered on Bill 2 — kept in the type so older bills keep
-    // loading without a migration step.
+    signatureLabel: "OPERATOR'S SIGNATURE:",
     footerNote: "",
   };
 }
@@ -141,39 +143,39 @@ function esc(s: string | undefined): string {
 }
 
 /**
- * Renders Bill 2 as a print-ready HTML doc.
- *
- * Layout uses a single monospaced `<pre>` block for each section so the
- * columns line up character-by-character exactly like a physical
- * weighbridge / dot-matrix receipt (see reference photo). Values are
- * `padEnd`-ed to fixed widths, and VT323 gives the authentic
- * dot-matrix look.
+ * Renders Bill 2 exactly like the compact weighbridge receipt shown in
+ * reference screenshot 1 — small dot-matrix `invoice` title top-right, a
+ * dashed rule, RST/VEHICLE/CUSTOMER/MATERIAL/DC/SOURCE block, another
+ * dashed rule, GROSS/TARE/NET rows with per-line DATE + TIME, closing
+ * dashed rule and OPERATOR'S SIGNATURE.
  */
 export function buildBill2HTML(d: Bill2Data): string {
-  // Pads / truncates a value so every row has the same column width.
+  // Keep every column pinned at a fixed monospace width so entered data
+  // never breaks alignment across the receipt.
   const col = (v: string, w: number) => {
     const s = (v || "").toString();
     return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
   };
 
-  // ------- TICKET / VEHICLE / CUSTOMER / MATERIAL block -------
+  // Left column ~40 chars, right column starts after it. Slightly wider
+  // than the reference so long plates / customer names still fit.
   const infoBlock = [
-    `RST NO.     : ${col(d.ticketNo, 20)}VEHICLE NO. : ${d.vehicleNo}`,
-    `CUSTOMER    : ${col(d.customer, 20)}MATERIAL    : ${d.material}`,
+    `RST NO   : ${col(d.ticketNo, 28)}VEHICLE NO. ${d.vehicleNo}`,
+    `CUSTOMER : ${col(d.customer, 28)}MATERIAL   : ${d.material}`,
+    `DC NO    : ${col(d.dcNo, 28)}SOURCE     : ${d.source}`,
   ].join("\n");
 
-  // ------- Weighbridge block — GROSS / TARE / NET -------
   const weighBlock = [
-    `GROSS weight : ${col(d.grossWeight, 8)}Kgs.   OUT DATE: ${col(d.grossDate, 12)}OUT TIME: ${d.grossTime}`,
-    `TARE  weight : ${col(d.tareWeight, 8)}Kgs.   IN DATE : ${col(d.tareDate, 12)}IN TIME : ${d.tareTime}`,
-    `NET   weight : ${col(d.netWeight, 8)}Kgs.   CHARGES : Rs. ${d.charges}`,
+    `GROSS WT : ${col(d.grossWeight, 8)}KG   DATE:${col(d.grossDate, 12)}TIME:${d.grossTime}`,
+    `TARE  WT : ${col(d.tareWeight, 8)}KG   DATE:${col(d.tareDate, 12)}TIME:${d.tareTime}`,
+    `NET   WT : ${col(d.netWeight, 8)}KG`,
   ].join("\n");
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=780, initial-scale=1" />
+<meta name="viewport" content="width=740, initial-scale=1" />
 <title>Weighbridge Slip · ${esc(d.ticketNo) || "—"}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -189,44 +191,43 @@ export function buildBill2HTML(d: Bill2Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* VT323 bitmap font emulates dot-matrix impact printers far better
-       than smooth Courier. Falls back to Courier if VT323 fails to load. */
+    /* Compact dot-matrix font at 15px keeps the receipt physically small
+       like reference screenshot 1 — not the oversized layout we had. */
     font-family: 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-size: 22px;
-    line-height: 1.32;
-    padding: 30px 40px;
-    min-width: 780px;
+    font-size: 15px;
+    line-height: 1.28;
+    padding: 18px 26px;
+    min-width: 740px;
   }
-  .slip { max-width: 780px; margin: 0 auto; }
+  .slip { max-width: 740px; margin: 0 auto; }
   .header {
-    text-align: center;
-    font-size: 30px;
-    letter-spacing: 10px;
-    margin-bottom: 8px;
+    text-align: right;
+    font-size: 14px;
+    letter-spacing: 1.2px;
+    margin-bottom: 4px;
+    padding-right: 60px;
   }
   hr.rule {
     border: none;
     border-top: 1px dashed #333;
-    margin: 10px 0;
+    margin: 4px 0;
   }
-  /* Preserve every space so padded columns line up like on a dot-matrix
-     receipt (see reference photo). */
   pre.content {
     font-family: inherit;
     font-size: inherit;
     line-height: inherit;
-    margin: 0;
+    margin: 6px 0;
     white-space: pre;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
   }
   .sig {
     text-align: left;
     margin-top: 14px;
-    font-size: 24px;
-    letter-spacing: 2px;
+    font-size: 15px;
+    letter-spacing: 0.8px;
   }
   @media print {
-    body { padding: 8mm 10mm; min-width: 0; }
+    body { padding: 6mm 8mm; min-width: 0; font-size: 14px; }
     .slip { max-width: none; }
   }
 </style>
@@ -262,18 +263,19 @@ export function buildBillSummary(bill: Bill): string {
   if (bill.template === "bill2" && bill.bill2) {
     const d = bill.bill2;
     const lines = [
-      `*${d.header || "Invoice"}*`,
+      `*Invoice*`,
       "",
       `RST No.: ${d.ticketNo || "-"}`,
       `Vehicle No.: ${d.vehicleNo || "-"}`,
       `Customer: ${d.customer || "-"}`,
       `Material: ${d.material || "-"}`,
+      d.dcNo ? `DC No.: ${d.dcNo}` : "",
+      d.source ? `Source: ${d.source}` : "",
       "",
-      `Gross: ${d.grossWeight || "0"} Kgs  ·  OUT ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} Kgs  ·  IN  ${d.tareDate} ${d.tareTime}`,
-      `Net:   ${d.netWeight || "0"} Kgs`,
-      `Charges: Rs. ${d.charges || "0"}`,
-    ];
+      `Gross: ${d.grossWeight || "0"} Kg  ·  ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} Kg  ·  ${d.tareDate} ${d.tareTime}`,
+      `Net:   ${d.netWeight || "0"} Kg`,
+    ].filter(Boolean);
     return lines.join("\n");
   }
   return "Bill from GSM Suppliers";

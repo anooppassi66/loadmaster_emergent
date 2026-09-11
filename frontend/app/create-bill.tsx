@@ -423,11 +423,10 @@ function Bill2Form({
       <GroupCard title="HEADER" tone={colors.info}>
         <Field
           testID="bill2-header"
-          label="Name of Bill (centered)"
-          placeholder="INVOICE"
+          label="Header text (small, top-right)"
+          placeholder="invoice"
           value={data.header}
           onChangeText={(v) => update({ header: v })}
-          autoCapitalize="characters"
         />
       </GroupCard>
 
@@ -437,7 +436,7 @@ function Bill2Form({
             <Field
               testID="bill2-ticket"
               label="RST No."
-              placeholder="31"
+              placeholder="25"
               value={data.ticketNo}
               onChangeText={(v) => update({ ticketNo: v })}
               keyboardType="number-pad"
@@ -448,7 +447,7 @@ function Bill2Form({
             <Field
               testID="bill2-vehicle"
               label="Vehicle No."
-              placeholder="TG08V8828"
+              placeholder="TS0BT3619"
               value={data.vehicleNo}
               onChangeText={(v) => update({ vehicleNo: v })}
               autoCapitalize="characters"
@@ -486,7 +485,7 @@ function Bill2Form({
             <Field
               testID="bill2-material"
               label="Material"
-              placeholder="SAND"
+              placeholder="20MM"
               value={data.material}
               onChangeText={(v) => update({ material: v })}
               autoCapitalize="characters"
@@ -508,13 +507,36 @@ function Bill2Form({
             />
           </Col>
         </Row>
+        <Row>
+          <Col>
+            <Field
+              testID="bill2-dc"
+              label="DC No."
+              placeholder="—"
+              value={data.dcNo}
+              onChangeText={(v) => update({ dcNo: v })}
+              autoCapitalize="characters"
+              mono
+            />
+          </Col>
+          <Col>
+            <Field
+              testID="bill2-source"
+              label="Source"
+              placeholder="—"
+              value={data.source}
+              onChangeText={(v) => update({ source: v })}
+              autoCapitalize="characters"
+            />
+          </Col>
+        </Row>
       </GroupCard>
 
       <GroupCard title="GROSS WEIGHT" tone={colors.warning}>
         <Field
           testID="bill2-gross-w"
-          label="Gross Weight (Kgs)"
-          placeholder="48900"
+          label="Gross Weight (Kg)"
+          placeholder="20050"
           value={data.grossWeight}
           onChangeText={(v) => update({ grossWeight: v.replace(/[^0-9.]/g, "") })}
           keyboardType="decimal-pad"
@@ -525,7 +547,7 @@ function Bill2Form({
             <PickerField
               testID="bill2-gross-d"
               mode="date"
-              label="Out Date"
+              label="Date"
               value={data.grossDate}
               onChange={(v) => update({ grossDate: v })}
             />
@@ -534,7 +556,7 @@ function Bill2Form({
             <PickerField
               testID="bill2-gross-t"
               mode="time"
-              label="Out Time"
+              label="Time"
               value={data.grossTime}
               onChange={(v) => update({ grossTime: v })}
             />
@@ -545,8 +567,8 @@ function Bill2Form({
       <GroupCard title="TARE WEIGHT" tone="#F97316">
         <Field
           testID="bill2-tare-w"
-          label="Tare Weight (Kgs)"
-          placeholder="13570"
+          label="Tare Weight (Kg)"
+          placeholder="5290"
           value={data.tareWeight}
           onChangeText={(v) => update({ tareWeight: v.replace(/[^0-9.]/g, "") })}
           keyboardType="decimal-pad"
@@ -557,7 +579,7 @@ function Bill2Form({
             <PickerField
               testID="bill2-tare-d"
               mode="date"
-              label="In Date"
+              label="Date"
               value={data.tareDate}
               onChange={(v) => update({ tareDate: v })}
             />
@@ -566,7 +588,7 @@ function Bill2Form({
             <PickerField
               testID="bill2-tare-t"
               mode="time"
-              label="In Time"
+              label="Time"
               value={data.tareTime}
               onChange={(v) => update({ tareTime: v })}
             />
