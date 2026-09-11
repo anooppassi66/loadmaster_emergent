@@ -111,7 +111,7 @@ export function emptyBill2(): Bill2Data {
   const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return {
-    header: "HYDERABAD",
+    header: "INVOICE",
     ticketNo: "",
     customer: "",
     vehicleNo: "",
@@ -237,7 +237,7 @@ export function buildBill2HTML(d: Bill2Data): string {
 
     <div class="row">
       <div class="field">
-        <span class="lbl">TICKET NO.</span><span class="sep">:</span>
+        <span class="lbl">RST NO.</span><span class="sep">:</span>
         <span class="val">${esc(d.ticketNo)}</span>
       </div>
       <div class="field">
@@ -251,7 +251,7 @@ export function buildBill2HTML(d: Bill2Data): string {
         <span class="val">${esc(d.customer)}</span>
       </div>
       <div class="field">
-        <span class="lbl">METREAL</span><span class="sep">:</span>
+        <span class="lbl">MATERIAL</span><span class="sep">:</span>
         <span class="val">${esc(d.material)}</span>
       </div>
     </div>
@@ -260,12 +260,12 @@ export function buildBill2HTML(d: Bill2Data): string {
 
     <div class="weigh">
       <div class="cell"><span class="lbl">GROSS weight</span> : <span class="val">${esc(d.grossWeight)}</span><span class="unit">Kgs.</span></div>
-      <div class="cell">Date: <span class="val">${esc(d.grossDate)}</span></div>
-      <div class="cell">Time: <span class="val">${esc(d.grossTime)}</span></div>
+      <div class="cell">OUT DATE: <span class="val">${esc(d.grossDate)}</span></div>
+      <div class="cell">OUT TIME: <span class="val">${esc(d.grossTime)}</span></div>
 
       <div class="cell"><span class="lbl">TARE&nbsp; weight</span> : <span class="val">${esc(d.tareWeight)}</span><span class="unit">Kgs.</span></div>
-      <div class="cell">Date: <span class="val">${esc(d.tareDate)}</span></div>
-      <div class="cell">Time: <span class="val">${esc(d.tareTime)}</span></div>
+      <div class="cell">IN DATE: <span class="val">${esc(d.tareDate)}</span></div>
+      <div class="cell">IN TIME: <span class="val">${esc(d.tareTime)}</span></div>
 
       <div class="cell"><span class="lbl">NET&nbsp;&nbsp; weight</span> : <span class="val">${esc(d.netWeight)}</span><span class="unit">Kgs.</span></div>
       <div class="cell" style="grid-column: 2 / span 2;">CHARGES: <span class="val">Rs. ${esc(d.charges)}</span></div>
@@ -299,15 +299,15 @@ export function buildBillSummary(bill: Bill): string {
   if (bill.template === "bill2" && bill.bill2) {
     const d = bill.bill2;
     const lines = [
-      `*${d.header || "Weighbridge Slip"}*`,
+      `*${d.header || "Invoice"}*`,
       "",
-      `Ticket No.: ${d.ticketNo || "-"}`,
+      `RST No.: ${d.ticketNo || "-"}`,
       `Vehicle No.: ${d.vehicleNo || "-"}`,
       `Customer: ${d.customer || "-"}`,
       `Material: ${d.material || "-"}`,
       "",
-      `Gross: ${d.grossWeight || "0"} Kgs  ·  ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} Kgs  ·  ${d.tareDate} ${d.tareTime}`,
+      `Gross: ${d.grossWeight || "0"} Kgs  ·  OUT ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} Kgs  ·  IN  ${d.tareDate} ${d.tareTime}`,
       `Net:   ${d.netWeight || "0"} Kgs`,
       `Charges: Rs. ${d.charges || "0"}`,
     ];

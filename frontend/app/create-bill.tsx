@@ -1,5 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -363,8 +366,8 @@ function Bill2Form({
       <GroupCard title="HEADER" tone={colors.info}>
         <Field
           testID="bill2-header"
-          label="Top line (centered)"
-          placeholder="HYDERABAD"
+          label="Name of Bill (centered)"
+          placeholder="INVOICE"
           value={data.header}
           onChangeText={(v) => update({ header: v })}
           autoCapitalize="characters"
@@ -376,7 +379,7 @@ function Bill2Form({
           <Col>
             <Field
               testID="bill2-ticket"
-              label="Ticket No."
+              label="RST No."
               placeholder="31"
               value={data.ticketNo}
               onChangeText={(v) => update({ ticketNo: v })}
@@ -410,7 +413,7 @@ function Bill2Form({
           <Col>
             <Field
               testID="bill2-material"
-              label="Material (METREAL)"
+              label="Material"
               placeholder="SAND"
               value={data.material}
               onChangeText={(v) => update({ material: v })}
@@ -432,23 +435,21 @@ function Bill2Form({
         />
         <Row>
           <Col>
-            <Field
+            <PickerField
               testID="bill2-gross-d"
-              label="Gross Date"
-              placeholder="DD/MM/YYYY"
+              mode="date"
+              label="Out Date"
               value={data.grossDate}
-              onChangeText={(v) => update({ grossDate: v })}
-              mono
+              onChange={(v) => update({ grossDate: v })}
             />
           </Col>
           <Col>
-            <Field
+            <PickerField
               testID="bill2-gross-t"
-              label="Gross Time"
-              placeholder="HH:mm"
+              mode="time"
+              label="Out Time"
               value={data.grossTime}
-              onChangeText={(v) => update({ grossTime: v })}
-              mono
+              onChange={(v) => update({ grossTime: v })}
             />
           </Col>
         </Row>
@@ -466,23 +467,21 @@ function Bill2Form({
         />
         <Row>
           <Col>
-            <Field
+            <PickerField
               testID="bill2-tare-d"
-              label="Tare Date"
-              placeholder="DD/MM/YYYY"
+              mode="date"
+              label="In Date"
               value={data.tareDate}
-              onChangeText={(v) => update({ tareDate: v })}
-              mono
+              onChange={(v) => update({ tareDate: v })}
             />
           </Col>
           <Col>
-            <Field
+            <PickerField
               testID="bill2-tare-t"
-              label="Tare Time"
-              placeholder="HH:mm"
+              mode="time"
+              label="In Time"
               value={data.tareTime}
-              onChangeText={(v) => update({ tareTime: v })}
-              mono
+              onChange={(v) => update({ tareTime: v })}
             />
           </Col>
         </Row>
@@ -676,6 +675,202 @@ function Row({ children }: { children: React.ReactNode }) {
 function Col({ children }: { children: React.ReactNode }) {
   return <View style={styles.col}>{children}</View>;
 }
+
+// ---------------- Date / Time picker field ----------------
+
+// The stored values use "DD/MM/YYYY" and "HH:mm" so the printed bill keeps
+// its weighbridge-style formatting. These helpers convert to/from a real
+// Date object for the native picker without changing the wire format.
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+function parseDateVal(v: string): Date {
+  const m = v?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    const d = new Date(
+      parseInt(m[3], 10),
+      parseInt(m[2], 10) - 1,
+      parseInt(m[1], 10),
+    );
+    if (!isNaN(d.getTime())) return d;
+  }
+  return new Date();
+}
+function formatDateVal(d: Date): string {
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+function parseTimeVal(v: string): Date {
+  const m = v?.trim().match(/^(\d{1,2}):(\d{1,2})$/);
+  const d = new Date();
+  if (m) {
+    d.setHours(parseInt(m[1], 10));
+    d.setMinutes(parseInt(m[2], 10));
+    d.setSeconds(0);
+    d.setMilliseconds(0);
+  }
+  return d;
+}
+function formatTimeVal(d: Date): string {
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+// ISO helpers for the web `<input type="date"|"time">` fallback.
+function toIsoDate(v: string): string {
+  const m = v?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[3]}-${pad2(+m[2])}-${pad2(+m[1])}` : "";
+}
+function fromIsoDate(v: string): string {
+  const m = v?.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  return m ? `${pad2(+m[3])}/${pad2(+m[2])}/${m[1]}` : v;
+}
+
+/**
+ * A tap-to-open date OR time picker with the same look as the shared
+ * `Field` component. On the web preview it falls back to the browser's
+ * native `<input type="date">` / `<input type="time">` so the UX matches
+ * every platform.
+ */
+function PickerField({
+  mode,
+  label,
+  value,
+  onChange,
+  testID,
+}: {
+  mode: "date" | "time";
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  testID?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (Platform.OS === "web") {
+    const inputValue = mode === "date" ? toIsoDate(value) : value;
+    return (
+      <View style={pickerStyles.wrap}>
+        <Text style={pickerStyles.label}>{label}</Text>
+        <View style={pickerStyles.inputWrap}>
+          {/* @ts-ignore -- native input on web */}
+          <input
+            data-testid={testID}
+            type={mode}
+            value={inputValue}
+            onChange={(e: any) => {
+              const v = e?.target?.value || "";
+              onChange(mode === "date" ? fromIsoDate(v) : v);
+            }}
+            style={{
+              flex: 1,
+              fontSize: 15,
+              fontWeight: 700,
+              color: colors.onSurface,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              padding: 0,
+              width: "100%",
+            }}
+          />
+          <Ionicons
+            name={mode === "date" ? "calendar-outline" : "time-outline"}
+            size={16}
+            color={colors.muted}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const current = mode === "date" ? parseDateVal(value) : parseTimeVal(value);
+
+  const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === "android") setOpen(false);
+    if (event.type === "dismissed") {
+      if (Platform.OS === "ios") setOpen(false);
+      return;
+    }
+    if (selected) {
+      onChange(
+        mode === "date" ? formatDateVal(selected) : formatTimeVal(selected),
+      );
+    }
+  };
+
+  return (
+    <View style={pickerStyles.wrap}>
+      <Text style={pickerStyles.label}>{label}</Text>
+      <Pressable
+        testID={testID}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [
+          pickerStyles.inputWrap,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={pickerStyles.valueText}>{value || "—"}</Text>
+        <Ionicons
+          name={mode === "date" ? "calendar-outline" : "time-outline"}
+          size={16}
+          color={colors.muted}
+        />
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={current}
+          mode={mode}
+          is24Hour
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={handleChange}
+        />
+      ) : null}
+      {Platform.OS === "ios" && open ? (
+        <Pressable onPress={() => setOpen(false)} style={pickerStyles.iosDone}>
+          <Text style={pickerStyles.iosDoneText}>Done</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  wrap: { marginBottom: 12 },
+  label: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    marginBottom: 6,
+  },
+  inputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: colors.background,
+  },
+  valueText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+    fontVariant: ["tabular-nums"],
+  },
+  iosDone: {
+    alignSelf: "flex-end",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  iosDoneText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 14,
+  },
+});
 
 // ---------------- Styles ----------------
 
