@@ -290,7 +290,15 @@ function AdvanceModal({
   const [amount, setAmount] = useState("");
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
+  const [method, setMethod] = useState("Cash");
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (state) {
+      setAmount("");
+      setDate(new Date().toISOString().slice(0, 10));
+      setMethod("Cash");
+    }
+  }, [state]);
   const submit = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
@@ -299,9 +307,13 @@ function AdvanceModal({
     }
     setSaving(true);
     try {
-      await addSupervisorAdvance(state!.supervisorId, a, undefined, date);
-      toast.show(`Advance of ${formatCurrency(a)} recorded`);
-      setAmount("");
+      await addSupervisorAdvance(
+        state!.supervisorId,
+        a,
+        `${method} advance`,
+        date,
+      );
+      toast.show(`Advance of ${formatCurrency(a)} recorded · ${method}`);
       onSaved();
     } finally {
       setSaving(false);
@@ -318,58 +330,95 @@ function AdvanceModal({
         style={modalStyles.wrap}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={modalStyles.card}>
-          <Text style={modalStyles.title}>Give Advance</Text>
-          {state ? (
-            <Text style={modalStyles.hint}>
-              Recording an advance for {state.name}. The amount will be added
-              to their available balance immediately.
-            </Text>
-          ) : null}
-          <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
-          <TextInput
-            testID="give-advance-amount"
-            placeholder="e.g. 20000"
-            placeholderTextColor={colors.muted}
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
-            style={modalStyles.input}
-          />
-          <Text style={modalStyles.lbl}>Date</Text>
-          <TextInput
-            testID="give-advance-date"
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.muted}
-            value={date}
-            onChangeText={setDate}
-            style={modalStyles.input}
-          />
-          <View style={modalStyles.actions}>
-            <Pressable
-              onPress={onClose}
-              style={[modalStyles.btn, modalStyles.btnGhost]}
-            >
-              <Text style={modalStyles.btnGhostText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              testID="give-advance-ok"
-              disabled={saving}
-              onPress={submit}
-              style={[
-                modalStyles.btn,
-                modalStyles.btnPrimary,
-                saving && { opacity: 0.6 },
-              ]}
-            >
-              <Text style={modalStyles.btnText}>{saving ? "Saving…" : "OK"}</Text>
-            </Pressable>
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <View style={modalStyles.card}>
+            <Text style={modalStyles.title}>Give Advance</Text>
+            {state ? (
+              <Text style={modalStyles.hint}>
+                Recording an advance for {state.name}. The amount will be
+                added to their available balance immediately.
+              </Text>
+            ) : null}
+            <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
+            <TextInput
+              testID="give-advance-amount"
+              placeholder="e.g. 20000"
+              placeholderTextColor={colors.muted}
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={setAmount}
+              style={modalStyles.input}
+            />
+            <Text style={modalStyles.lbl}>Date</Text>
+            <TextInput
+              testID="give-advance-date"
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.muted}
+              value={date}
+              onChangeText={setDate}
+              style={modalStyles.input}
+            />
+            <Text style={modalStyles.lbl}>Payment Type</Text>
+            <View style={modalStyles.methodRow}>
+              {PAYMENT_METHODS.map((m) => (
+                <Pressable
+                  key={m}
+                  testID={`advance-method-${m}`}
+                  onPress={() => setMethod(m)}
+                  style={[
+                    modalStyles.methodBtn,
+                    method === m && modalStyles.methodBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      modalStyles.methodText,
+                      method === m && modalStyles.methodTextActive,
+                    ]}
+                  >
+                    {m}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={modalStyles.actions}>
+              <Pressable
+                onPress={onClose}
+                style={[modalStyles.btn, modalStyles.btnGhost]}
+              >
+                <Text style={modalStyles.btnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="give-advance-ok"
+                disabled={saving}
+                onPress={submit}
+                style={[
+                  modalStyles.btn,
+                  modalStyles.btnPrimary,
+                  saving && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={modalStyles.btnText}>
+                  {saving ? "Saving…" : "OK"}
+                </Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
+
+const PAYMENT_METHODS = [
+  "Cash",
+  "PhonePe",
+  "Google Pay",
+  "Paytm",
+  "UPI Scan",
+  "Bank Transfer",
+  "Other",
+] as const;
 
 function SettleModal({
   state,
@@ -389,6 +438,8 @@ function SettleModal({
   const [amount, setAmount] = useState("");
   const [receivedBy, setReceivedBy] = useState("");
   const [method, setMethod] = useState("Cash");
+  const today = new Date().toISOString().slice(0, 10);
+  const [date, setDate] = useState(today);
   const [saving, setSaving] = useState(false);
 
   // Reset defaults whenever we (re)open with a new supervisor.
@@ -398,6 +449,7 @@ function SettleModal({
       setAmount(String(state.currentBalance || ""));
       setReceivedBy("");
       setMethod("Cash");
+      setDate(new Date().toISOString().slice(0, 10));
     }
   }, [state]);
 
@@ -412,16 +464,15 @@ function SettleModal({
       toast.show("Enter a valid amount");
       return;
     }
-    if (!receivedBy.trim()) {
-      toast.show("Enter who received the money");
-      return;
-    }
     setSaving(true);
     try {
       await addSupervisorSettlement(state.supervisorId, effective, {
-        receivedBy: receivedBy.trim(),
+        receivedBy: receivedBy.trim() || undefined,
         paymentMethod: method,
-        note: `${method} settled by ${receivedBy.trim()}`,
+        note: receivedBy.trim()
+          ? `${method} settled by ${receivedBy.trim()}`
+          : `${method} settled`,
+        date,
       });
       toast.show(`Settled ${formatCurrency(effective)} · ${method}`);
       onSaved();
@@ -481,7 +532,7 @@ function SettleModal({
               </View>
               <Text style={modalStyles.checkboxLabel}>Custom Amount</Text>
             </Pressable>
-            <Text style={modalStyles.lbl}>Who Received</Text>
+            <Text style={modalStyles.lbl}>Who Received (optional)</Text>
             <TextInput
               testID="settle-received-by"
               placeholder="e.g. Ravindar / Office Cashier"
@@ -490,9 +541,18 @@ function SettleModal({
               onChangeText={setReceivedBy}
               style={modalStyles.input}
             />
+            <Text style={modalStyles.lbl}>Date</Text>
+            <TextInput
+              testID="settle-date"
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.muted}
+              value={date}
+              onChangeText={setDate}
+              style={modalStyles.input}
+            />
             <Text style={modalStyles.lbl}>Payment Type</Text>
             <View style={modalStyles.methodRow}>
-              {["Cash", "UPI", "Bank Transfer", "Other"].map((m) => (
+              {PAYMENT_METHODS.map((m) => (
                 <Pressable
                   key={m}
                   testID={`settle-method-${m}`}
