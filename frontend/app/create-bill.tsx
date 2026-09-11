@@ -61,6 +61,19 @@ export default function CreateBillScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [showVeh, setShowVeh] = useState(false);
   const [showMat, setShowMat] = useState(false);
+  // Per-field validation errors. A key exists here only while the input
+  // fails validation — clearing the input value or typing a valid value
+  // removes the entry so the red state disappears immediately.
+  type Bill2ErrorKey =
+    | "ticketNo"
+    | "vehicleNo"
+    | "customer"
+    | "material"
+    | "grossWeight"
+    | "tareWeight";
+  const [errors, setErrors] = useState<Partial<Record<Bill2ErrorKey, string>>>(
+    {},
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +125,36 @@ export default function CreateBillScreen() {
       }
       return next;
     });
+    // Optimistically clear the red-error state on any field the user
+    // is currently editing so it disappears the moment they type.
+    setErrors((prevErrs) => {
+      let clone: typeof prevErrs = prevErrs;
+      for (const k of Object.keys(patch) as (keyof Bill2Data)[]) {
+        if ((k as string) in prevErrs) {
+          clone = { ...clone };
+          delete (clone as any)[k as string];
+        }
+      }
+      return clone;
+    });
+  };
+
+  const validate = (): boolean => {
+    const req: Bill2ErrorKey[] = [
+      "ticketNo",
+      "vehicleNo",
+      "customer",
+      "material",
+      "grossWeight",
+      "tareWeight",
+    ];
+    const next: Partial<Record<Bill2ErrorKey, string>> = {};
+    for (const k of req) {
+      const v = (bill2[k] || "").toString().trim();
+      if (!v) next[k] = "This field is required.";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
   const previewHtml = useMemo(() => {
@@ -140,13 +183,18 @@ export default function CreateBillScreen() {
       toast.show("Only Bill 2 is available right now");
       return;
     }
-    // All fields are optional — an operator may save a partially-filled
-    // draft and reopen it later to complete.
+    if (!validate()) {
+      toast.show("Please fill the required fields", "error");
+      return;
+    }
     setSaving(true);
     try {
       await saveBill({ id: existingId, template: "bill2", bill2 });
       toast.show(existingId ? "Bill updated" : "Bill saved");
-      router.back();
+      // Route to My Bills so the operator lands on the list where the new
+      // record shows at the top — `replace` keeps the back button pointed
+      // at the previous screen (not this form).
+      router.replace("/bills");
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
     } finally {
@@ -247,6 +295,7 @@ export default function CreateBillScreen() {
               autoNet={autoNet}
               onPickVehicle={() => setShowVeh(true)}
               onPickMaterial={() => setShowMat(true)}
+              errors={errors}
             />
           ) : null}
 
@@ -405,12 +454,14 @@ function Bill2Form({
   autoNet,
   onPickVehicle,
   onPickMaterial,
+  errors,
 }: {
   data: Bill2Data;
   update: (p: Partial<Bill2Data>) => void;
   autoNet: string;
   onPickVehicle: () => void;
   onPickMaterial: () => void;
+  errors: Partial<Record<string, string>>;
 }) {
   return (
     <>
@@ -435,6 +486,7 @@ function Bill2Form({
               onChangeText={(v) => update({ ticketNo: v })}
               keyboardType="number-pad"
               mono
+              error={errors.ticketNo}
             />
           </Col>
           <Col>
@@ -446,6 +498,7 @@ function Bill2Form({
               onChangeText={(v) => update({ vehicleNo: v })}
               autoCapitalize="characters"
               mono
+              error={errors.vehicleNo}
               right={
                 <Pressable
                   testID="bill2-vehicle-pick"
@@ -473,6 +526,7 @@ function Bill2Form({
               value={data.customer}
               onChangeText={(v) => update({ customer: v })}
               autoCapitalize="characters"
+              error={errors.customer}
             />
           </Col>
           <Col>
@@ -483,6 +537,7 @@ function Bill2Form({
               value={data.material}
               onChangeText={(v) => update({ material: v })}
               autoCapitalize="characters"
+              error={errors.material}
               right={
                 <Pressable
                   testID="bill2-material-pick"
@@ -535,6 +590,7 @@ function Bill2Form({
           onChangeText={(v) => update({ grossWeight: v.replace(/[^0-9.]/g, "") })}
           keyboardType="decimal-pad"
           mono
+          error={errors.grossWeight}
         />
         <Row>
           <Col>
@@ -567,6 +623,7 @@ function Bill2Form({
           onChangeText={(v) => update({ tareWeight: v.replace(/[^0-9.]/g, "") })}
           keyboardType="decimal-pad"
           mono
+          error={errors.tareWeight}
         />
         <Row>
           <Col>
