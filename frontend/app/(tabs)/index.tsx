@@ -927,12 +927,19 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginBottom: 6,
     lineHeight: 12,
+    // Reserve room for exactly two lines of label so every card lines up
+    // regardless of whether the label wraps (e.g. "TOTAL DEBIT (-)" wraps
+    // while "TOTAL TRIPS" doesn't).
+    minHeight: 26,
   },
   metricValue: {
     fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "900",
     letterSpacing: -0.2,
+    // Pin the value to the bottom of the card so all three cells share
+    // the same baseline.
+    marginTop: "auto",
   },
   section: {
     paddingHorizontal: spacing.lg,
