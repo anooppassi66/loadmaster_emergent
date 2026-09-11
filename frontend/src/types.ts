@@ -316,6 +316,11 @@ export type SupervisorLedgerEntry = {
   amount: number;
   date: string;
   note?: string;
+  /** For settlements — who received the money from the supervisor.
+   *  Free-text, e.g. "Ravindar" or "Office Cashier". */
+  receivedBy?: string | null;
+  /** For settlements — the method used: Cash / UPI / Bank Transfer / Other. */
+  paymentMethod?: string | null;
   createdByUserId?: string | null;
   createdAt: string;
   updatedAt?: string;

@@ -1386,6 +1386,8 @@ async function addSupervisorLedgerEntry(input: {
   amount: number;
   date: string;
   note?: string;
+  receivedBy?: string;
+  paymentMethod?: string;
 }): Promise<SupervisorLedgerEntry> {
   const list = await listAllSupervisorLedgerRaw();
   const scope = await getMyAdminScope();
@@ -1398,6 +1400,8 @@ async function addSupervisorLedgerEntry(input: {
     amount: input.amount,
     date: input.date,
     note: input.note || "",
+    receivedBy: input.receivedBy || null,
+    paymentMethod: input.paymentMethod || null,
     createdByUserId: me?.id || null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -1426,15 +1430,21 @@ export async function addSupervisorAdvance(
 export async function addSupervisorSettlement(
   supervisorId: string,
   amount: number,
-  note?: string,
-  date?: string,
+  opts?: {
+    note?: string;
+    date?: string;
+    receivedBy?: string;
+    paymentMethod?: string;
+  },
 ): Promise<SupervisorLedgerEntry> {
   return addSupervisorLedgerEntry({
     supervisorId,
     type: "settlement",
     amount,
-    date: date || new Date().toISOString().slice(0, 10),
-    note,
+    date: opts?.date || new Date().toISOString().slice(0, 10),
+    note: opts?.note,
+    receivedBy: opts?.receivedBy,
+    paymentMethod: opts?.paymentMethod,
   });
 }
 

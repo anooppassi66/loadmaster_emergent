@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addTrip,
   formatCurrency,
+  getSupervisorBalance,
   getTrip,
   listCustomers,
   listDrivers,
@@ -86,6 +87,10 @@ export default function AddTripScreen() {
   const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
     "advance",
   );
+  // Supervisor's current cash-advance balance — read once on mount so we
+  // can display a "Insufficient balance" warning when they pick Advance
+  // Payment for a purchase larger than what they hold.
+  const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
   // Auto-link: sale qty mirrors purchase qty unless user manually changes it
   const [saleQtyManual, setSaleQtyManual] = useState(false);
 
@@ -139,6 +144,16 @@ export default function AddTripScreen() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    // Fetch supervisor's remaining advance balance so we can show a
+    // real-time warning if they pick Advance Payment while short on cash.
+    if (!isSupervisor || !me?.id) return;
+    (async () => {
+      const snap = await getSupervisorBalance(me.id);
+      setAdvanceBalance(snap.remaining);
+    })();
+  }, [isSupervisor, me?.id]);
 
   useEffect(() => {
     if (!params.editId) return;
@@ -463,9 +478,19 @@ export default function AddTripScreen() {
             </View>
             {isSupervisor ? (
               <View style={styles.paymentSourceWrap} testID="payment-source">
-                <Text style={styles.paymentSourceLabel}>
-                  How was this paid?
-                </Text>
+                <View style={styles.paymentHeaderRow}>
+                  <Text style={styles.paymentSourceLabel}>Payment Type</Text>
+                  {advanceBalance !== null ? (
+                    <Text
+                      style={[
+                        styles.advanceBalPill,
+                        advanceBalance <= 0 && styles.advanceBalPillEmpty,
+                      ]}
+                    >
+                      Balance: {formatCurrency(advanceBalance)}
+                    </Text>
+                  ) : null}
+                </View>
                 <View style={styles.paymentSourceRow}>
                   <Pressable
                     testID="payment-source-advance"
@@ -483,7 +508,7 @@ export default function AddTripScreen() {
                           styles.paymentSourceTextActive,
                       ]}
                     >
-                      From my advance
+                      Advance Payment
                     </Text>
                   </Pressable>
                   <Pressable
@@ -502,15 +527,25 @@ export default function AddTripScreen() {
                           styles.paymentSourceTextActive,
                       ]}
                     >
-                      Admin paid directly
+                      Direct Admin Payment
                     </Text>
                   </Pressable>
                 </View>
-                <Text style={styles.paymentSourceHint}>
-                  {paymentSource === "advance"
-                    ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
-                    : "This trip won't touch your advance balance — admin paid the seller directly."}
-                </Text>
+                {paymentSource === "advance" &&
+                advanceBalance !== null &&
+                purchaseAmount > advanceBalance ? (
+                  <Text style={styles.paymentSourceWarn}>
+                    ⚠️ Insufficient Advance Balance — you only have{" "}
+                    {formatCurrency(advanceBalance)}. Ask your admin for a
+                    fresh advance or switch to Direct Admin Payment.
+                  </Text>
+                ) : (
+                  <Text style={styles.paymentSourceHint}>
+                    {paymentSource === "advance"
+                      ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
+                      : "This trip won't touch your advance balance — admin paid the seller directly."}
+                  </Text>
+                )}
               </View>
             ) : null}
           </View>
@@ -813,5 +848,33 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.muted,
     lineHeight: 15,
+  },
+  paymentSourceWarn: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.danger,
+    lineHeight: 17,
+    backgroundColor: "#FEE2E2",
+    padding: 8,
+    borderRadius: 8,
+  },
+  paymentHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  advanceBalPill: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  advanceBalPillEmpty: {
+    color: colors.muted,
+    backgroundColor: colors.border,
   },
 });

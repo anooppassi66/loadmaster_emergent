@@ -1,11 +1,28 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { formatCurrency, listSupervisorBalanceCards } from "../src/store";
+import {
+  addSupervisorAdvance,
+  addSupervisorSettlement,
+  formatCurrency,
+  listSupervisorBalanceCards,
+} from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
+import { useToast } from "../src/Toast";
 
 /**
  * "Manage → Advances" screen. Lists every supervisor under the current
@@ -19,6 +36,15 @@ export default function SupervisorAdvancesScreen() {
     Awaited<ReturnType<typeof listSupervisorBalanceCards>>
   >([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [advanceModal, setAdvanceModal] = useState<{
+    supervisorId: string;
+    name: string;
+  } | null>(null);
+  const [settleModal, setSettleModal] = useState<{
+    supervisorId: string;
+    name: string;
+    currentBalance: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setRows(await listSupervisorBalanceCards());
@@ -96,59 +122,140 @@ export default function SupervisorAdvancesScreen() {
           </View>
         ) : (
           rows.map((b) => (
-            <Pressable
+            <View
               key={b.supervisorId}
               testID={`advance-card-${b.supervisorId}`}
-              onPress={() =>
-                router.push(`/supervisor-balance/${b.supervisorId}`)
-              }
-              style={({ pressed }) => [
+              style={[
                 styles.card,
                 b.remaining < 0
                   ? styles.cardDanger
                   : b.remaining === 0
                     ? styles.cardMuted
                     : styles.cardHealthy,
-                pressed && { opacity: 0.85 },
               ]}
             >
-              <View style={styles.cardHeader}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {(b.supervisor.name || "?").slice(0, 1).toUpperCase()}
-                  </Text>
+              <Pressable
+                onPress={() =>
+                  router.push(`/supervisor-balance/${b.supervisorId}`)
+                }
+                style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+              >
+                <View style={styles.cardHeader}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {(b.supervisor.name || "?").slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {b.supervisor.name}
+                    </Text>
+                    <Text style={styles.role}>Supervisor</Text>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.muted}
+                  />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.name} numberOfLines={1}>
-                    {b.supervisor.name}
-                  </Text>
-                  <Text style={styles.role}>Supervisor</Text>
+                <View style={styles.cardBigRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.bigLbl}>Advance Balance</Text>
+                    <Text
+                      style={[
+                        styles.bigAmt,
+                        b.remaining < 0 && { color: colors.danger },
+                      ]}
+                    >
+                      {formatCurrency(b.remaining)}
+                    </Text>
+                  </View>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </View>
-              <View style={styles.cardBigRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bigLbl}>Remaining balance</Text>
+                <View style={styles.grid}>
+                  <Cell
+                    label="Total Advance"
+                    value={formatCurrency(b.totalAdvance)}
+                  />
+                  <Cell label="Today" value={formatCurrency(b.todayExpenses)} />
+                  <Cell
+                    label="Total Used"
+                    value={formatCurrency(b.totalExpenses)}
+                  />
+                  <Cell
+                    label="Settled"
+                    value={formatCurrency(b.totalSettled)}
+                  />
+                </View>
+              </Pressable>
+              <View style={styles.actionsRow}>
+                <Pressable
+                  testID={`btn-give-advance-${b.supervisorId}`}
+                  onPress={() =>
+                    setAdvanceModal({
+                      supervisorId: b.supervisorId,
+                      name: b.supervisor.name,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    styles.actionBtnPrimary,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons name="add-circle" size={14} color="#FFFFFF" />
+                  <Text style={styles.actionBtnText}>Give Advance</Text>
+                </Pressable>
+                <Pressable
+                  testID={`btn-settle-${b.supervisorId}`}
+                  onPress={() =>
+                    setSettleModal({
+                      supervisorId: b.supervisorId,
+                      name: b.supervisor.name,
+                      currentBalance: b.remaining,
+                    })
+                  }
+                  disabled={b.remaining <= 0}
+                  style={({ pressed }) => [
+                    styles.actionBtn,
+                    styles.actionBtnSecondary,
+                    (pressed || b.remaining <= 0) && { opacity: 0.55 },
+                  ]}
+                >
+                  <Ionicons
+                    name="checkmark-done"
+                    size={14}
+                    color={colors.brandPrimary}
+                  />
                   <Text
                     style={[
-                      styles.bigAmt,
-                      b.remaining < 0 && { color: colors.danger },
+                      styles.actionBtnText,
+                      { color: colors.brandPrimary },
                     ]}
                   >
-                    {formatCurrency(b.remaining)}
+                    Settle Paid
                   </Text>
-                </View>
+                </Pressable>
               </View>
-              <View style={styles.grid}>
-                <Cell label="Total Advance" value={formatCurrency(b.totalAdvance)} />
-                <Cell label="Today" value={formatCurrency(b.todayExpenses)} />
-                <Cell label="Total Used" value={formatCurrency(b.totalExpenses)} />
-                <Cell label="Settled" value={formatCurrency(b.totalSettled)} />
-              </View>
-            </Pressable>
+            </View>
           ))
         )}
       </ScrollView>
+      <AdvanceModal
+        state={advanceModal}
+        onClose={() => setAdvanceModal(null)}
+        onSaved={() => {
+          setAdvanceModal(null);
+          load();
+        }}
+      />
+      <SettleModal
+        state={settleModal}
+        onClose={() => setSettleModal(null)}
+        onSaved={() => {
+          setSettleModal(null);
+          load();
+        }}
+      />
     </View>
   );
 }
@@ -167,6 +274,271 @@ function Cell({ label, value }: { label: string; value: string }) {
       <Text style={styles.cellLbl}>{label}</Text>
       <Text style={styles.cellVal}>{value}</Text>
     </View>
+  );
+}
+
+function AdvanceModal({
+  state,
+  onClose,
+  onSaved,
+}: {
+  state: { supervisorId: string; name: string } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [amount, setAmount] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
+  const [date, setDate] = useState(today);
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    const a = parseFloat(amount);
+    if (!a || a <= 0) {
+      toast.show("Enter a valid amount");
+      return;
+    }
+    setSaving(true);
+    try {
+      await addSupervisorAdvance(state!.supervisorId, a, undefined, date);
+      toast.show(`Advance of ${formatCurrency(a)} recorded`);
+      setAmount("");
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      visible={!!state}
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        style={modalStyles.wrap}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={modalStyles.card}>
+          <Text style={modalStyles.title}>Give Advance</Text>
+          {state ? (
+            <Text style={modalStyles.hint}>
+              Recording an advance for {state.name}. The amount will be added
+              to their available balance immediately.
+            </Text>
+          ) : null}
+          <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
+          <TextInput
+            testID="give-advance-amount"
+            placeholder="e.g. 20000"
+            placeholderTextColor={colors.muted}
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+            style={modalStyles.input}
+          />
+          <Text style={modalStyles.lbl}>Date</Text>
+          <TextInput
+            testID="give-advance-date"
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={colors.muted}
+            value={date}
+            onChangeText={setDate}
+            style={modalStyles.input}
+          />
+          <View style={modalStyles.actions}>
+            <Pressable
+              onPress={onClose}
+              style={[modalStyles.btn, modalStyles.btnGhost]}
+            >
+              <Text style={modalStyles.btnGhostText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              testID="give-advance-ok"
+              disabled={saving}
+              onPress={submit}
+              style={[
+                modalStyles.btn,
+                modalStyles.btnPrimary,
+                saving && { opacity: 0.6 },
+              ]}
+            >
+              <Text style={modalStyles.btnText}>{saving ? "Saving…" : "OK"}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function SettleModal({
+  state,
+  onClose,
+  onSaved,
+}: {
+  state: {
+    supervisorId: string;
+    name: string;
+    currentBalance: number;
+  } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const [customAmount, setCustomAmount] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [receivedBy, setReceivedBy] = useState("");
+  const [method, setMethod] = useState("Cash");
+  const [saving, setSaving] = useState(false);
+
+  // Reset defaults whenever we (re)open with a new supervisor.
+  useEffect(() => {
+    if (state) {
+      setCustomAmount(false);
+      setAmount(String(state.currentBalance || ""));
+      setReceivedBy("");
+      setMethod("Cash");
+    }
+  }, [state]);
+
+  const shownAmount = customAmount
+    ? amount
+    : String(state?.currentBalance || "");
+  const effective = parseFloat(shownAmount);
+
+  const submit = async () => {
+    if (!state) return;
+    if (!effective || effective <= 0) {
+      toast.show("Enter a valid amount");
+      return;
+    }
+    if (!receivedBy.trim()) {
+      toast.show("Enter who received the money");
+      return;
+    }
+    setSaving(true);
+    try {
+      await addSupervisorSettlement(state.supervisorId, effective, {
+        receivedBy: receivedBy.trim(),
+        paymentMethod: method,
+        note: `${method} settled by ${receivedBy.trim()}`,
+      });
+      toast.show(`Settled ${formatCurrency(effective)} · ${method}`);
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal
+      transparent
+      animationType="fade"
+      visible={!!state}
+      onRequestClose={onClose}
+    >
+      <KeyboardAvoidingView
+        style={modalStyles.wrap}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <View style={modalStyles.card}>
+            <Text style={modalStyles.title}>Settle Paid</Text>
+            {state ? (
+              <Text style={modalStyles.hint}>
+                Record cash / payment received from {state.name}. Current
+                balance: {formatCurrency(state.currentBalance)}. Any leftover
+                stays in their advance.
+              </Text>
+            ) : null}
+            <Text style={modalStyles.lbl}>Amount</Text>
+            <TextInput
+              testID="settle-amount-main"
+              placeholder="Amount"
+              placeholderTextColor={colors.muted}
+              keyboardType="decimal-pad"
+              editable={customAmount}
+              value={shownAmount}
+              onChangeText={setAmount}
+              style={[
+                modalStyles.input,
+                !customAmount && { backgroundColor: colors.surfaceSecondary },
+              ]}
+            />
+            <Pressable
+              testID="settle-custom-toggle"
+              onPress={() => setCustomAmount((v) => !v)}
+              style={modalStyles.checkboxRow}
+            >
+              <View
+                style={[
+                  modalStyles.checkbox,
+                  customAmount && modalStyles.checkboxOn,
+                ]}
+              >
+                {customAmount ? (
+                  <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                ) : null}
+              </View>
+              <Text style={modalStyles.checkboxLabel}>Custom Amount</Text>
+            </Pressable>
+            <Text style={modalStyles.lbl}>Who Received</Text>
+            <TextInput
+              testID="settle-received-by"
+              placeholder="e.g. Ravindar / Office Cashier"
+              placeholderTextColor={colors.muted}
+              value={receivedBy}
+              onChangeText={setReceivedBy}
+              style={modalStyles.input}
+            />
+            <Text style={modalStyles.lbl}>Payment Type</Text>
+            <View style={modalStyles.methodRow}>
+              {["Cash", "UPI", "Bank Transfer", "Other"].map((m) => (
+                <Pressable
+                  key={m}
+                  testID={`settle-method-${m}`}
+                  onPress={() => setMethod(m)}
+                  style={[
+                    modalStyles.methodBtn,
+                    method === m && modalStyles.methodBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      modalStyles.methodText,
+                      method === m && modalStyles.methodTextActive,
+                    ]}
+                  >
+                    {m}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={modalStyles.actions}>
+              <Pressable
+                onPress={onClose}
+                style={[modalStyles.btn, modalStyles.btnGhost]}
+              >
+                <Text style={modalStyles.btnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="settle-paid"
+                disabled={saving}
+                onPress={submit}
+                style={[
+                  modalStyles.btn,
+                  modalStyles.btnPrimary,
+                  saving && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={modalStyles.btnText}>
+                  {saving ? "Saving…" : "Paid"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -325,5 +697,158 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "800",
     fontSize: 13,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 10,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  actionBtnPrimary: {
+    backgroundColor: colors.brandPrimary,
+  },
+  actionBtnSecondary: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  actionBtnText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800",
+  },
+});
+
+const modalStyles = StyleSheet.create({
+  wrap: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.55)",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: 8,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  hint: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 17,
+    marginBottom: 4,
+  },
+  lbl: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginTop: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+    backgroundColor: colors.background,
+    marginTop: 4,
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxOn: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  checkboxLabel: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  methodRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 4,
+  },
+  methodBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  methodBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  methodText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  methodTextActive: {
+    color: colors.brandPrimary,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 12,
+  },
+  btn: {
+    flex: 1,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  btnGhost: {
+    backgroundColor: colors.surfaceSecondary,
+  },
+  btnGhostText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  btnPrimary: {
+    backgroundColor: colors.brandPrimary,
+  },
+  btnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
   },
 });

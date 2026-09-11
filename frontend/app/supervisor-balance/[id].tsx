@@ -115,11 +115,9 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
-      await addSupervisorSettlement(
-        supervisorId,
-        a,
-        note.trim() || "Balance settled",
-      );
+      await addSupervisorSettlement(supervisorId, a, {
+        note: note.trim() || "Balance settled",
+      });
       toast.show(`Settled ${formatCurrency(a)}`);
       setSettleOpen(false);
       await load();
