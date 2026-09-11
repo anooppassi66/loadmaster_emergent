@@ -145,26 +145,30 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         <View style={styles.centerSlot} pointerEvents="none" />
         {rightRoutes.map(renderTab)}
       </View>
-      <Pressable
-        testID="tab-create-bill"
-        onPress={onCreateBill}
-        accessibilityRole="button"
-        accessibilityLabel="Create Bill"
-        style={({ pressed }) => [
-          styles.centerBtn,
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.centerBtnWrap,
           { bottom: Math.max(insets.bottom, spacing.sm) + 14 },
-          pressed && { transform: [{ scale: 0.96 }] },
         ]}
       >
-        <View style={styles.centerRing}>
-          <MaterialCommunityIcons
-            name="file-document-plus-outline"
-            size={26}
-            color={colors.brandPrimary}
-          />
-          <Text style={styles.centerLabel}>Create Bill</Text>
-        </View>
-      </Pressable>
+        <Pressable
+          testID="tab-create-bill"
+          onPress={onCreateBill}
+          accessibilityRole="button"
+          accessibilityLabel="Create Bill"
+          style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}
+        >
+          <View style={styles.centerRing}>
+            <MaterialCommunityIcons
+              name="file-document-plus-outline"
+              size={26}
+              color={colors.brandPrimary}
+            />
+            <Text style={styles.centerLabel}>Create Bill</Text>
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -222,7 +226,10 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.brandPrimary,
   },
-  centerBtn: {
+  centerBtnWrap: {
+    // Full-width overlay only used for centering — `pointerEvents="box-none"`
+    // ensures it doesn't swallow taps meant for the tabs behind it. The child
+    // Pressable is the only real touch target.
     position: "absolute",
     left: 0,
     right: 0,
