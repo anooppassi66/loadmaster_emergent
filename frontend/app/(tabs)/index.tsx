@@ -500,77 +500,9 @@ export default function HomeScreen() {
 
         {/* Follow-ups moved to dedicated /notifications screen */}
 
-        {/* Recent trips (last 3) */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionTitle}>Recent Trips</Text>
-            <Pressable
-              testID="home-view-all-trips"
-              onPress={() => router.push("/(tabs)/trips")}
-            >
-              <Text style={styles.link}>View all →</Text>
-            </Pressable>
-          </View>
-          {allTrips.length === 0 ? (
-            <Card>
-              <Text style={styles.emptyTitle}>No trips yet</Text>
-              <Text style={styles.emptyText}>
-                Log your first trip to see it here at a glance.
-              </Text>
-              <Pressable
-                testID="home-empty-add-trip"
-                onPress={() => router.push("/add-trip")}
-                style={styles.emptyCta}
-              >
-                <Text style={styles.emptyCtaText}>+ Add Trip</Text>
-              </Pressable>
-            </Card>
-          ) : (
-            [...allTrips]
-              .sort((a, b) => {
-                // Newest recorded first — use createdAt (record time),
-                // fall back to business date for legacy rows.
-                const at = a.createdAt || a.date || "";
-                const bt = b.createdAt || b.date || "";
-                return at < bt ? 1 : -1;
-              })
-              .slice(0, 3)
-              .map((t) => (
-                <Pressable
-                  key={t.id}
-                  testID={`home-recent-trip-${t.id}`}
-                  onPress={() => router.push(`/customer/${t.customerId}`)}
-                  style={({ pressed }) => [
-                    styles.tripRow,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.tripTopRow}>
-                      <Text style={styles.tripCust} numberOfLines={1}>
-                        {t.customerName || custName(t.customerId)}
-                      </Text>
-                      <Text style={styles.tripAmt}>
-                        {formatCurrency(t.amount)}
-                      </Text>
-                    </View>
-                    <Text style={styles.tripMeta} numberOfLines={1}>
-                      {formatDate(t.date)}
-                      {t.dcNo ? ` · DC ${t.dcNo}` : ""}
-                      {" · "}
-                      {t.materialName || matName(t.materialId)}
-                      {t.siteLandmark ? ` · ${t.siteLandmark}` : ""}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.muted}
-                  />
-                </Pressable>
-              ))
-          )}
-        </View>
+        {/* Recent Trips section removed per user request (Jun 2026). Users can
+            tap the Trips tab or "View all" on other cards to reach the full
+            trip list. */}
 
         {/* Recent payments (last 3) */}
         <View style={styles.section}>
