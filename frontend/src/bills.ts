@@ -146,7 +146,7 @@ export function emptyBill2(): Bill2Data {
   const date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   return {
-    header: "invoice",
+    header: "INVOICE",
     ticketNo: "",
     customer: "",
     vehicleNo: "",
@@ -161,7 +161,7 @@ export function emptyBill2(): Bill2Data {
     tareTime: time,
     netWeight: "",
     charges: "0",
-    signatureLabel: "OPERATOR'S SIGNATURE:",
+    signatureLabel: "Signature",
     footerNote: "",
   };
 }
@@ -176,40 +176,54 @@ function esc(s: string | undefined): string {
 }
 
 /**
- * Renders Bill 2 exactly like the compact weighbridge receipt shown in
- * reference screenshot 1 — small dot-matrix `invoice` title top-right, a
- * dashed rule, RST/VEHICLE/CUSTOMER/MATERIAL/DC/SOURCE block, another
- * dashed rule, GROSS/TARE/NET rows with per-line DATE + TIME, closing
- * dashed rule and OPERATOR'S SIGNATURE.
+ * Renders Bill 2 to match the reference screenshot exactly:
+ *   - Centered `INVOICE` title (letter-spaced, dot-matrix look)
+ *   - Dashed rule under the title
+ *   - 2-column info block:
+ *       RST NO.   : …             VEHICLE NO. : …
+ *       CUSTOMER  : …             MATERIAL    : …
+ *   - Dashed rule
+ *   - 3-row weight block:
+ *       GROSS weight : … Kgs.   OUT DATE: …    OUT TIME: …
+ *       TARE  weight : … Kgs.   IN DATE:  …    IN TIME:  …
+ *       NET   weight : … Kgs.   CHARGES: Rs. …
+ *   - Dashed rule
+ *   - "Signature" label at the bottom-left (no "OPERATOR'S" prefix — user
+ *     can still customise the label per bill from the form).
+ *
+ * DC NO / SOURCE are intentionally omitted per the new spec, even though
+ * the Bill2Data model still carries them for backwards-compat with older
+ * saved bills.
  */
 export function buildBill2HTML(d: Bill2Data): string {
-  // Keep every column pinned at a fixed monospace width so entered data
-  // never breaks alignment across the receipt.
+  // Fixed-width column helpers so alignment survives long values.
   const col = (v: string, w: number) => {
     const s = (v || "").toString();
     return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
   };
+  // Right-pad the label column so ":" always lines up nicely between rows.
+  const lbl = (v: string, w: number) => col(v, w);
 
-  // Left column ~40 chars, right column starts after it. Slightly wider
-  // than the reference so long plates / customer names still fit.
+  // Row 1-2 (info) — RST/VEHICLE and CUSTOMER/MATERIAL. Widths tuned so
+  // "RST NO." aligns with "CUSTOMER" and "VEHICLE NO." with "MATERIAL".
   const infoBlock = [
-    `RST NO   : ${col(d.ticketNo, 28)}VEHICLE NO. ${d.vehicleNo}`,
-    `CUSTOMER : ${col(d.customer, 28)}MATERIAL   : ${d.material}`,
-    `DC NO    : ${col(d.dcNo, 28)}SOURCE     : ${d.source}`,
+    `${lbl("RST NO.", 10)}: ${col(d.ticketNo, 22)}${lbl("VEHICLE NO.", 14)}: ${d.vehicleNo}`,
+    `${lbl("CUSTOMER", 10)}: ${col(d.customer, 22)}${lbl("MATERIAL", 14)}: ${d.material}`,
   ].join("\n");
 
+  // Row 3-5 (weights) — GROSS/OUT, TARE/IN, NET/CHARGES.
   const weighBlock = [
-    `GROSS WT : ${col(d.grossWeight, 8)}KG   DATE:${col(d.grossDate, 12)}TIME:${d.grossTime}`,
-    `TARE  WT : ${col(d.tareWeight, 8)}KG   DATE:${col(d.tareDate, 12)}TIME:${d.tareTime}`,
-    `NET   WT : ${col(d.netWeight, 8)}KG`,
+    `GROSS weight : ${col(d.grossWeight, 6)} Kgs.   OUT DATE: ${col(d.grossDate, 12)}OUT TIME: ${d.grossTime}`,
+    `TARE  weight : ${col(d.tareWeight, 6)} Kgs.   IN DATE:  ${col(d.tareDate, 12)}IN TIME:  ${d.tareTime}`,
+    `NET   weight : ${col(d.netWeight, 6)} Kgs.   CHARGES: Rs. ${d.charges || "0"}`,
   ].join("\n");
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=740, initial-scale=1" />
-<title>Weighbridge Slip · ${esc(d.ticketNo) || "—"}</title>
+<meta name="viewport" content="width=760, initial-scale=1" />
+<title>Invoice · ${esc(d.ticketNo) || "—"}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
@@ -224,32 +238,30 @@ export function buildBill2HTML(d: Bill2Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* Space Mono ships slashed zeros by default — matches the reference
-       weighbridge slip much closer than plain Courier. VT323 sits as the
-       secondary fallback for the classic dot-matrix vibe, then Courier
-       for offline safety. Bold weight gives the chunky impact-printer
-       stroke seen on the photo. */
+    /* Space Mono ships slashed zeros by default — closest visual match
+       to the reference dot-matrix receipt. VT323 is the vintage backup
+       and Courier is the final offline safety net. Regular weight this
+       time (matches the reference which is thinner than Bill 1). */
     font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-weight: 700;
+    font-weight: 400;
     font-size: 14px;
-    line-height: 1.4;
-    padding: 18px 26px;
-    min-width: 740px;
-    /* Enable slashed-zero stylistic set on renderers that support it (a
-       no-op on fonts that don't; safe to keep on for everyone). */
+    line-height: 1.55;
+    padding: 22px 30px;
+    min-width: 760px;
     font-feature-settings: "zero" on, "ss01" on;
   }
-  .slip { max-width: 740px; margin: 0 auto; }
+  .slip { max-width: 760px; margin: 0 auto; }
   .header {
     text-align: center;
-    font-size: 20px;
-    letter-spacing: 3px;
-    margin-bottom: 6px;
+    font-size: 22px;
+    letter-spacing: 6px;
+    margin: 6px 0 10px;
+    font-weight: 400;
   }
   hr.rule {
     border: none;
-    border-top: 1px dashed #333;
-    margin: 4px 0;
+    border-top: 1px dashed #444;
+    margin: 6px 0;
   }
   pre.content {
     font-family: inherit;
@@ -258,14 +270,16 @@ export function buildBill2HTML(d: Bill2Data): string {
     line-height: inherit;
     margin: 6px 0;
     white-space: pre;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.6px;
     font-feature-settings: "zero" on, "ss01" on;
   }
   .sig {
     text-align: left;
-    margin-top: 14px;
+    margin-top: 18px;
     font-size: 14px;
-    letter-spacing: 0.8px;
+    letter-spacing: 2px;
+    /* Reserve some space under the label so pen signatures have room. */
+    padding-bottom: 40px;
   }
   @media print {
     body { padding: 6mm 8mm; min-width: 0; font-size: 13px; }
@@ -275,13 +289,13 @@ export function buildBill2HTML(d: Bill2Data): string {
 </head>
 <body>
   <div class="slip">
-    <div class="header">${esc(d.header)}</div>
+    <div class="header">${esc(d.header || "INVOICE")}</div>
     <hr class="rule" />
 <pre class="content">${esc(infoBlock)}</pre>
     <hr class="rule" />
 <pre class="content">${esc(weighBlock)}</pre>
     <hr class="rule" />
-    <div class="sig">${esc(d.signatureLabel)}</div>
+    <div class="sig">${esc(d.signatureLabel || "Signature")}</div>
   </div>
 </body>
 </html>`;
