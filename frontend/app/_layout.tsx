@@ -12,6 +12,7 @@ import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
 import { AuthProvider, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
+import { RecoveryGate } from "../src/RecoveryGate";
 
 LogBox.ignoreAllLogs(true);
 
@@ -163,6 +164,7 @@ export default function RootLayout() {
             <StatusBar style="light" />
             <AuthGate>
               <AppLockGate>
+              <RecoveryGate>
               <Stack
                 screenOptions={{
                   headerShown: false,
@@ -200,6 +202,7 @@ export default function RootLayout() {
                 <Stack.Screen name="supervisor-advances" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-balance/[id]" options={{ presentation: "card" }} />
               </Stack>
+              </RecoveryGate>
               </AppLockGate>
             </AuthGate>
           </AuthProvider>
