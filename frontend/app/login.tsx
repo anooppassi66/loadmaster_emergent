@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ImageBackground,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -256,11 +257,24 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#EAF2FA" }}>
-      <LinearGradient
-        colors={["#E8F1FB", "#F3F7FC", "#FFFFFF"]}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+      <ImageBackground
+        source={require("../assets/images/login-bg.jpg")}
+        resizeMode="cover"
         style={StyleSheet.absoluteFill}
+        imageStyle={{ opacity: 0.9 }}
+      />
+      {/* Very light overlay so form text stays legible against the busy
+          top half of the image while keeping the truck / quarry vibes. */}
+      <LinearGradient
+        colors={[
+          "rgba(255,255,255,0.10)",
+          "rgba(255,255,255,0.55)",
+          "rgba(255,255,255,0.85)",
+        ]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
