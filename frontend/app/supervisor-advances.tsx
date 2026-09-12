@@ -35,10 +35,15 @@ import { useToast } from "../src/Toast";
 export default function SupervisorAdvancesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof listSupervisorBalanceCards>>
   >([]);
   const [refreshing, setRefreshing] = useState(false);
+  // If the balance loader throws (bad local cache, corrupt supervisor
+  // record, etc.), we surface a red banner + a Retry button instead of
+  // leaving the user staring at an empty screen with no explanation.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [advanceModal, setAdvanceModal] = useState<{
     supervisorId: string;
     name: string;
@@ -50,8 +55,16 @@ export default function SupervisorAdvancesScreen() {
   } | null>(null);
 
   const load = useCallback(async () => {
-    setRows(await listSupervisorBalanceCards());
-  }, []);
+    try {
+      setLoadError(null);
+      setRows(await listSupervisorBalanceCards());
+    } catch (e: any) {
+      const msg = e?.message || "Could not load supervisor advances";
+      console.warn("[SupervisorAdvances] load failed:", msg, e);
+      setLoadError(msg);
+      toast.show(msg, "error");
+    }
+  }, [toast]);
   useFocusEffect(
     useCallback(() => {
       load();
@@ -93,6 +106,19 @@ export default function SupervisorAdvancesScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
+        {loadError ? (
+          <Pressable
+            testID="advances-load-error"
+            onPress={onRefresh}
+            style={styles.errorCard}
+          >
+            <Text style={styles.errorTitle}>Couldn&apos;t load advances</Text>
+            <Text style={styles.errorMsg} numberOfLines={3}>
+              {loadError}
+            </Text>
+            <Text style={styles.errorRetry}>Tap to retry ↻</Text>
+          </Pressable>
+        ) : null}
         <View style={styles.summaryCard} testID="advances-summary">
           <Text style={styles.summaryLbl}>Total Outstanding</Text>
           <Text
@@ -707,6 +733,32 @@ function SettleModal({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  errorCard: {
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: "#DC2626",
+    backgroundColor: "#FEF2F2",
+  },
+  errorTitle: {
+    color: "#991B1B",
+    fontWeight: "900",
+    fontSize: 13,
+    letterSpacing: 0.3,
+    marginBottom: 4,
+  },
+  errorMsg: {
+    color: "#7F1D1D",
+    fontSize: 12,
+    lineHeight: 16,
+    marginBottom: 6,
+  },
+  errorRetry: {
+    color: "#DC2626",
+    fontWeight: "800",
+    fontSize: 12,
+  },
   summaryCard: {
     backgroundColor: colors.brandPrimary,
     padding: spacing.lg,
