@@ -895,10 +895,33 @@ function Bill1Form({
           autoCapitalize="words"
           error={errors.partyName}
         />
+        <Row>
+          <Col>
+            <Field
+              testID="bill1-tpt"
+              label="TPT Name (Transporter)"
+              placeholder="—"
+              value={data.tptName || ""}
+              onChangeText={(v) => update({ tptName: v })}
+              autoCapitalize="words"
+            />
+          </Col>
+          <Col>
+            <Field
+              testID="bill1-invoice"
+              label="Invoice No."
+              placeholder="—"
+              value={data.invoiceNo || ""}
+              onChangeText={(v) => update({ invoiceNo: v })}
+              autoCapitalize="characters"
+              mono
+            />
+          </Col>
+        </Row>
         <Field
           testID="bill1-address"
-          label="Address (multi-line)"
-          placeholder="CANDEUR 40, SY.NO:206/A&#10;MIYAPUR, HYDERABAD-500049"
+          label="Business / Address (line 1 = name, line 2 = address, line 3 = pin)"
+          placeholder="CANDEUR LAKESCAPE&#10;SPRING VALLEY SERILINGAMPALLY&#10;HYD-500032"
           value={data.address}
           onChangeText={(v) => update({ address: v })}
           multiline
@@ -1012,6 +1035,25 @@ function Bill1Form({
           onChangeText={(v) => update({ charges: v.replace(/[^0-9.]/g, "") })}
           keyboardType="decimal-pad"
           mono
+        />
+      </GroupCard>
+
+      <GroupCard title="FOOTER (optional)" tone={colors.info}>
+        <Field
+          testID="bill1-footer1"
+          label="Footer Line 1"
+          placeholder="HYD TULAMANN PVT LTD"
+          value={data.footerLine1 || ""}
+          onChangeText={(v) => update({ footerLine1: v })}
+          autoCapitalize="characters"
+        />
+        <Field
+          testID="bill1-footer2"
+          label="Footer Line 2"
+          placeholder="WEL COME"
+          value={data.footerLine2 || ""}
+          onChangeText={(v) => update({ footerLine2: v })}
+          autoCapitalize="characters"
         />
       </GroupCard>
     </>

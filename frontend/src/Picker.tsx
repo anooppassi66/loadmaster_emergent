@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 
 export type PickerOption = {
@@ -35,6 +36,7 @@ export function PickerModal({
   onAddNew?: () => void;
   testID?: string;
 }) {
+  const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -50,7 +52,15 @@ export function PickerModal({
       onRequestClose={onClose}
     >
       <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.sheet} testID={testID}>
+      <View
+        style={[
+          styles.sheet,
+          {
+            paddingBottom: Math.max(spacing.lg, insets.bottom + spacing.sm),
+          },
+        ]}
+        testID={testID}
+      >
         <View style={styles.grabber} />
         <View style={styles.headerRow}>
           <Text style={styles.title}>{title}</Text>
@@ -126,7 +136,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: "80%",
+    maxHeight: "85%",
     backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

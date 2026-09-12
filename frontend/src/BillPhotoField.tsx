@@ -61,6 +61,25 @@ export function BillPhotoField({
   const [busy, setBusy] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
+  // Detect URIs we know won't render inside the installed APK:
+  //   - Any `file://` URI from a prior install becomes a dangling path
+  //     because Android reallocates the app sandbox on reinstall.
+  //   - Any Expo `ph://` / `content://` URI captured before compression
+  //     needed a runtime permission from the previous session.
+  // We fall back to the placeholder immediately for those so users see
+  // the "unreadable — replace it" hint without waiting for onError.
+  const isLegacyUri = React.useMemo(() => {
+    if (!value) return false;
+    if (value.startsWith("data:")) return false;
+    if (value.startsWith("http://") || value.startsWith("https://")) return false;
+    // Anything else on native (file://, content://, ph://, asset-library://)
+    // is treated as legacy and shown as fallback.
+    if (Platform.OS !== "web") return true;
+    return false;
+  }, [value]);
+
+  const shouldShowFallback = imgFailed || isLegacyUri;
+
   // Reset failure flag when value changes.
   React.useEffect(() => {
     setImgFailed(false);
@@ -135,28 +154,30 @@ export function BillPhotoField({
         <View style={s.previewCard}>
           <Pressable
             testID={`${testID}-preview`}
-            onPress={() => setPreview(true)}
+            onPress={() => (shouldShowFallback ? null : setPreview(true))}
             style={s.thumbWrap}
           >
-            {imgFailed ? (
-              <View style={s.thumbFallback}>
-                <Text style={s.thumbFallbackIcon}>🧾</Text>
-              </View>
-            ) : (
+            {/* Always render the fallback icon underneath so users on
+                Android APKs never see an empty 72×72 hole even while the
+                image is still decoding. */}
+            <View style={s.thumbFallback}>
+              <Text style={s.thumbFallbackIcon}>🧾</Text>
+            </View>
+            {!shouldShowFallback ? (
               <Image
                 source={{ uri: value }}
-                style={s.thumb}
+                style={s.thumbAbsolute}
                 onError={() => setImgFailed(true)}
               />
-            )}
+            ) : null}
           </Pressable>
           <View style={{ flex: 1, marginLeft: spacing.md }}>
             <Text style={s.attachedText}>
-              {imgFailed ? "Bill photo unreadable" : "Bill photo attached"}
+              {shouldShowFallback ? "Bill photo unreadable" : "Bill photo attached"}
             </Text>
             <Text style={s.hint}>
-              {imgFailed
-                ? "The old photo can't be shown. Replace it to fix."
+              {shouldShowFallback
+                ? "Old photo can't be shown here. Tap Replace to re-attach."
                 : "Tap thumbnail to preview"}
             </Text>
             <View style={s.actionRow}>
@@ -246,7 +267,7 @@ export function BillPhotoField({
         onRequestClose={() => setPreview(false)}
       >
         <Pressable style={s.modalBg} onPress={() => setPreview(false)}>
-          {value ? (
+          {value && !shouldShowFallback ? (
             <Image
               source={{ uri: value }}
               style={s.modalImg}
@@ -301,8 +322,16 @@ const s = StyleSheet.create({
     borderRadius: 10,
     overflow: "hidden",
     backgroundColor: colors.surfaceTertiary,
+    position: "relative",
   },
   thumb: { width: "100%", height: "100%" },
+  thumbAbsolute: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   thumbFallback: {
     width: "100%",
     height: "100%",

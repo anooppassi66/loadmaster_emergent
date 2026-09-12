@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -102,6 +102,7 @@ export default function AddTripScreen() {
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
     const [c, m, v, dr] = await Promise.all([
@@ -274,7 +275,33 @@ export default function AddTripScreen() {
   const onSave = async () => {
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) {
+      // Surface the first validation error as a toast so users on small
+      // screens don't tap "Save" and think nothing happened when the
+      // offending field is scrolled off-screen. Also scroll the ScrollView
+      // to the top so the earliest error is immediately visible.
+      const order: (keyof Errors)[] = [
+        "customer",
+        "date",
+        "material",
+        "vehicle",
+        "driver",
+        "siteLocation",
+        "quantity",
+        "rate",
+        "purchaseQuantity",
+        "purchaseRate",
+      ];
+      const firstKey = order.find((k) => e[k]);
+      const firstMsg = firstKey ? e[firstKey] : "Please fix highlighted fields";
+      toast.error(firstMsg || "Please fix highlighted fields");
+      try {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      } catch {
+        /* noop */
+      }
+      return;
+    }
 
     const iso = parseDate(dateText)!;
     // For supervisors: sale side is 0; status draft. For admin approving: status becomes published.
@@ -377,6 +404,7 @@ export default function AddTripScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >

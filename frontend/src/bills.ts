@@ -51,10 +51,12 @@ export type Bill = {
 export type Bill1Data = {
   rstNo: string;
   dcNo: string;
-  address: string; // multi-line free text
-  vehicleNo: string; // rendered top-right, large
+  address: string; // multi-line free text — line1 = business name, line2/3 = address/pin
+  vehicleNo: string;
   partyName: string;
   material: string;
+  tptName?: string;
+  invoiceNo?: string;
   grossWeight: string; // kg
   grossDate: string; // DD/MM/YYYY
   grossTime: string; // HH:mm
@@ -63,6 +65,10 @@ export type Bill1Data = {
   tareTime: string;
   netWeight: string; // auto = gross - tare
   charges: string; // Rs
+  /** Two-line centered footer at the bottom of the slip (e.g. brand
+   *  name + a short "WEL COME"). Both fall back to blank if empty. */
+  footerLine1?: string;
+  footerLine2?: string;
 };
 
 /** Manual-entry payload for the Bill 3 (office-invoice) template. */
@@ -333,6 +339,8 @@ export function emptyBill1(): Bill1Data {
     vehicleNo: "",
     partyName: "",
     material: "",
+    tptName: "",
+    invoiceNo: "",
     grossWeight: "",
     grossDate: date,
     grossTime: time,
@@ -341,6 +349,8 @@ export function emptyBill1(): Bill1Data {
     tareTime: time,
     netWeight: "",
     charges: "0",
+    footerLine1: "",
+    footerLine2: "",
   };
 }
 
@@ -351,36 +361,57 @@ export function emptyBill1(): Bill1Data {
  * Gross/Tare/Net with kg + Date/Time, closing dashed rule + Charges.
  * Same Space Mono + dot-matrix font stack as Bill 2 (same visual style).
  */
+// Digit-to-word map for the "TWO ZERO NINE FOUR ZERO kg" net-weight
+// spell-out on Bill 1 — matches the reference dot-matrix slip.
+const _DIGIT_WORDS = [
+  "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE",
+  "SIX", "SEVEN", "EIGHT", "NINE",
+];
+function digitsToWords(n: string): string {
+  const raw = (n || "").toString().replace(/[^0-9]/g, "");
+  if (!raw) return "";
+  return raw.split("").map((d) => _DIGIT_WORDS[Number(d)] || "").join("  ");
+}
+
 export function buildBill1HTML(d: Bill1Data): string {
-  // Pad helper for column-aligned monospace rendering.
+  // Fixed-width column helper so column alignment holds on every row.
   const col = (v: string, w: number) => {
     const s = (v || "").toString();
     return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
   };
 
-  // The address is free-form multi-line; join manually so column widths
-  // stay accurate on every line.
-  const addressLines = (d.address || "").split(/\r?\n/);
-  const firstAddr = addressLines[0] || "";
-  const restAddr = addressLines
-    .slice(1)
-    .map((l) => `              ${l}`) // indent under the "Address :" column
-    .join("\n");
+  // Header — first line is the big business name, next two lines are
+  // the address / city-pin. Falls back to a single line if the user
+  // only entered one.
+  const addressLines = (d.address || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const brand = addressLines[0] || "";
+  const addr2 = addressLines[1] || "";
+  const addr3 = addressLines[2] || "";
 
+  // Two-column info block. Widths tuned so RST / VEHICLE, PROD.NAME /
+  // PARTY, and TPT / INVOICE labels line up under each other exactly
+  // like the reference.
   const infoBlock = [
-    `RST No.    : ${col(d.rstNo, 34)}`,
-    `DC NO      : ${col(d.dcNo, 34)}Party name : ${d.partyName}`,
-    `Address    : ${col(firstAddr, 34)}MATERIAL   : ${d.material}`,
-    restAddr,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const weighBlock = [
-    `Gross :  ${col(d.grossWeight, 7)}kg    Date: ${col(d.grossDate, 12)}Time:  ${d.grossTime}`,
-    `Tare  :  ${col(d.tareWeight, 7)}kg    Date: ${col(d.tareDate, 12)}Time:  ${d.tareTime}`,
-    `Net   :  ${col(d.netWeight, 7)}kg`,
+    `RST NO    : ${col(d.rstNo, 22)}VEHICLE NO : ${d.vehicleNo}`,
+    `PROD.NAME : ${col(d.material, 22)}PARTY NAME : ${d.partyName}`,
+    `TPT NAME  : ${col(d.tptName || "", 22)}INVOICE NO : ${d.invoiceNo || ""}`,
   ].join("\n");
+
+  // Weight block: GROSS / TARE with per-line date + time. NET has the
+  // spelled-out digits (e.g. "TWO ZERO NINE FOUR ZERO kg") — the same
+  // dot-matrix touch as the reference slip.
+  const netWords = digitsToWords(d.netWeight);
+  const weighBlock = [
+    `GROSS Wt: ${col(d.grossWeight, 8)}kg    Date:${col(d.grossDate, 12)}Time:${d.grossTime}`,
+    `TARE  Wt: ${col(d.tareWeight, 8)}kg    Date:${col(d.tareDate, 12)}Time:${d.tareTime}`,
+    `NET   Wt: ${col(d.netWeight, 8)}kg    ${netWords}  kg`,
+  ].join("\n");
+
+  const footer1 = (d.footerLine1 || "").trim();
+  const footer2 = (d.footerLine2 || "").trim();
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -405,30 +436,28 @@ export function buildBill1HTML(d: Bill1Data): string {
     font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 700;
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
     padding: 22px 32px;
     min-width: 820px;
     font-feature-settings: "zero" on, "ss01" on;
   }
-  .slip { max-width: 820px; margin: 0 auto; position: relative; }
-  .title {
+  .slip { max-width: 820px; margin: 0 auto; }
+  .brand {
     text-align: center;
-    font-size: 20px;
+    font-size: 22px;
     letter-spacing: 6px;
-    margin-bottom: 6px;
+    margin-bottom: 2px;
   }
-  .vehicle {
-    /* Prominent plate top-right, per reference photo */
-    position: absolute;
-    top: 34px;
-    right: 0;
-    font-size: 18px;
+  .brand-sub {
+    text-align: center;
+    font-size: 14px;
     letter-spacing: 2px;
+    font-weight: 700;
   }
   hr.rule {
     border: none;
     border-top: 1px dashed #333;
-    margin: 6px 0;
+    margin: 8px 0;
   }
   pre.content {
     font-family: inherit;
@@ -440,10 +469,21 @@ export function buildBill1HTML(d: Bill1Data): string {
     letter-spacing: 0.4px;
     font-feature-settings: "zero" on, "ss01" on;
   }
-  .charges {
-    margin-top: 10px;
-    letter-spacing: 0.6px;
+  .signrow {
+    margin: 10px 0 8px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
   }
+  .signrow .lbl { white-space: nowrap; }
+  .signrow .line { flex: 1; border-bottom: 1px solid #333; height: 1em; }
+  .footer {
+    text-align: center;
+    margin-top: 12px;
+    letter-spacing: 3px;
+  }
+  .footer .l1 { font-size: 15px; font-weight: 700; }
+  .footer .l2 { font-size: 14px; font-weight: 700; margin-top: 2px; letter-spacing: 4px; }
   @media print {
     body { padding: 6mm 8mm; min-width: 0; font-size: 13px; }
     .slip { max-width: none; }
@@ -452,15 +492,19 @@ export function buildBill1HTML(d: Bill1Data): string {
 </head>
 <body>
   <div class="slip">
-    <div class="title">INVOICE</div>
-    <div class="vehicle">${esc(d.vehicleNo)}</div>
+    ${brand ? `<div class="brand">${esc(brand)}</div>` : ""}
+    ${addr2 ? `<div class="brand-sub">${esc(addr2)}</div>` : ""}
+    ${addr3 ? `<div class="brand-sub">${esc(addr3)}</div>` : ""}
     <hr class="rule" />
 <pre class="content">${esc(infoBlock)}</pre>
     <hr class="rule" />
 <pre class="content">${esc(weighBlock)}</pre>
     <hr class="rule" />
-    <div class="charges">Charges  : Rs   ${esc(d.charges || "0")}</div>
+    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE :</span><span class="line"></span></div>
     <hr class="rule" />
+    ${(footer1 || footer2)
+      ? `<div class="footer">${footer1 ? `<div class="l1">${esc(footer1)}</div>` : ""}${footer2 ? `<div class="l2">${esc(footer2)}</div>` : ""}</div>`
+      : ""}
   </div>
 </body>
 </html>`;
