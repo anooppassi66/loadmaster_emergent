@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { colors } from "../src/theme";
-import { hasAnyUser, seedIfEmpty, signOut } from "../src/store";
+import { seedIfEmpty, signOut } from "../src/store";
 import { setOnAccountDisabled } from "../src/api";
 import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
@@ -83,19 +83,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     (async () => {
       if (!user) {
-        const anyUser = await hasAnyUser();
-        // Empty local cache → default to Onboarding, but still let the user
-        // switch to Login or Forgot-PIN via the links on the auth screens.
-        if (!anyUser) {
-          if (
-            first !== "onboarding" &&
-            first !== "login" &&
-            first !== "forgot-pin" &&
-            first !== "register-admin"
-          ) {
-            router.replace("/onboarding");
-          }
-        } else if (!isAuthScreen) {
+        // Fresh install (no local users) OR signed-out session → always
+        // land on the Login page. Users can tap "Create Super Admin"
+        // from Login to reach the onboarding flow if this really is a
+        // first-time install.
+        if (!isAuthScreen) {
           router.replace("/login");
         }
         return;
