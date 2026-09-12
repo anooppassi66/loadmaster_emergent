@@ -9,7 +9,6 @@ import { colors } from "../src/theme";
 import { hasAnyUser, seedIfEmpty } from "../src/store";
 import { ToastProvider } from "../src/Toast";
 import { AuthProvider, useAuth } from "../src/auth";
-import { AppLockGate } from "../src/AppLock";
 
 LogBox.ignoreAllLogs(true);
 
@@ -142,7 +141,6 @@ export default function RootLayout() {
           <AuthProvider>
             <StatusBar style="light" />
             <AuthGate>
-              <AppLockGate>
               <Stack
                 screenOptions={{
                   headerShown: false,
@@ -180,7 +178,6 @@ export default function RootLayout() {
                 <Stack.Screen name="supervisor-advances" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-balance/[id]" options={{ presentation: "card" }} />
               </Stack>
-              </AppLockGate>
             </AuthGate>
           </AuthProvider>
         </ToastProvider>
