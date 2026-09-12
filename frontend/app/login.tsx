@@ -59,7 +59,8 @@ export default function LoginScreen() {
   const onLogin = async () => {
     const errs: typeof errors = {};
     const p = phone.replace(/\D/g, "");
-    if (p.length < 10) errs.phone = "Enter a valid phone number";
+    if (!p) errs.phone = "Phone number is required";
+    else if (p.length !== 10) errs.phone = "Enter a 10-digit phone number";
     if (!/^\d{4}$/.test(pin)) errs.pin = "Enter your 4-digit PIN";
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -158,14 +159,14 @@ export default function LoginScreen() {
                 testID="login-phone"
                 value={phone}
                 onChangeText={(t) => {
-                  setPhone(t.replace(/[^\d]/g, "").slice(0, 15));
+                  setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
                   if (errors.phone || errors.form)
                     setErrors((e) => ({ ...e, phone: undefined, form: undefined }));
                 }}
-                placeholder="Phone number"
+                placeholder="10-digit phone number"
                 placeholderTextColor="#94A3B8"
-                keyboardType="phone-pad"
-                maxLength={15}
+                keyboardType="number-pad"
+                maxLength={10}
                 style={styles.textInput}
                 autoComplete="tel"
               />
@@ -242,18 +243,6 @@ export default function LoginScreen() {
               style={{ alignSelf: "center", marginTop: 12 }}
             >
               <Text style={styles.forgotText}>Forgot PIN?</Text>
-            </Pressable>
-
-            <Pressable
-              testID="login-open-register"
-              onPress={() => router.push("/onboarding")}
-              hitSlop={8}
-              style={{ alignSelf: "center", marginTop: 10 }}
-            >
-              <Text style={styles.registerText}>
-                New user?{" "}
-                <Text style={{ textDecorationLine: "underline" }}>Register</Text>
-              </Text>
             </Pressable>
 
             <View style={styles.taglineWrap}>
