@@ -150,8 +150,28 @@ export default function LoginScreen() {
           });
         } catch (e: any) {
           setTwoFa((s) => ({ ...s, sending: false }));
-          setErrors({ form: e?.message || "Could not send verification code" });
-          toast.show(e?.message || "Could not send verification code", "error");
+          const msg = String(e?.message || "");
+          // If the backend says 2FA can't run (no gmail on the server,
+          // wrong role, etc.), fall through and sign in normally rather
+          // than dead-ending the user. The local cache can be stale
+          // versus the server after a DB fix — this keeps login working.
+          const opt_out =
+            /No Gmail on file for 2FA/i.test(msg) ||
+            /2FA is only enabled for the Super Admin/i.test(msg) ||
+            /User not found/i.test(msg);
+          if (opt_out) {
+            try {
+              // Best-effort: mirror the server's "no gmail" state into
+              // the local cache so we don't hit this on the next login.
+              await updateUser(u.id, { gmail: null } as any);
+            } catch {
+              /* ignore — proceed with sign-in anyway */
+            }
+            await finalizeLogin(u);
+            return;
+          }
+          setErrors({ form: msg || "Could not send verification code" });
+          toast.show(msg || "Could not send verification code", "error");
         }
         return;
       }
