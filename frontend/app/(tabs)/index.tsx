@@ -34,9 +34,11 @@ import type { CustomerBalance } from "../../src/store";
 import type { Material, Payment, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
-import { apiGetBusinessSettings } from "../../src/api";
+import { apiGetBusinessSettings, apiPatchBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
+import { ActionSheet } from "../../src/ActionSheet";
+import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 export default function HomeScreen() {
@@ -58,6 +60,9 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [businessName, setBusinessName] = useState("GSM Suppliers");
   const [logo, setLogo] = useState<string | undefined>();
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [logoSheetOpen, setLogoSheetOpen] = useState(false);
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const { user: me } = useAuth();
   const isSuperAdmin = me?.role === "super_admin";
@@ -123,6 +128,7 @@ export default function HomeScreen() {
       const fromUser = (me?.businessName || "").trim();
       setBusinessName(fromSettings || fromUser);
       setLogo(s.logo || undefined);
+      setLogoFailed(false);
     } catch {
       // ignore — keep defaults
     }
@@ -215,18 +221,19 @@ export default function HomeScreen() {
               testID="home-logo-edit"
               onPress={() =>
                 hasAccess(me, "canEditBranding")
-                  ? router.push("/business-settings")
+                  ? setLogoSheetOpen(true)
                   : undefined
               }
               hitSlop={6}
               style={styles.logoWrap}
               disabled={!hasAccess(me, "canEditBranding")}
             >
-              {logo ? (
+              {logo && !logoFailed ? (
                 <Image
                   source={{ uri: logo }}
                   style={styles.heroLogo}
                   resizeMode="contain"
+                  onError={() => setLogoFailed(true)}
                 />
               ) : (
                 <View style={[styles.heroLogo, styles.logoPlaceholder]}>
@@ -654,6 +661,57 @@ export default function HomeScreen() {
           }}
         />
       ) : null}
+
+      <ActionSheet
+        testID="home-logo-sheet"
+        visible={logoSheetOpen}
+        onClose={() => setLogoSheetOpen(false)}
+        title="Business logo"
+        subtitle={
+          logo ? "Change or remove your current logo" : "Add a logo to your dashboard"
+        }
+        actions={[
+          {
+            key: "change",
+            label: logo ? "Change logo" : "Upload logo",
+            icon: "image-outline",
+            tone: "brand",
+            onPress: () => {
+              setLogoSheetOpen(false);
+              router.push("/business-settings");
+            },
+          },
+          ...(logo
+            ? [
+                {
+                  key: "remove",
+                  label: "Remove logo",
+                  icon: "trash-outline",
+                  tone: "danger" as const,
+                  onPress: async () => {
+                    setLogoSheetOpen(false);
+                    try {
+                      const scope = await getMyAdminScope();
+                      // Empty string clears the field server-side.
+                      await apiPatchBusinessSettings(
+                        { logo: "" } as any,
+                        scope,
+                      );
+                      setLogo(undefined);
+                      setLogoFailed(false);
+                      toast.show("Logo removed");
+                    } catch (e: any) {
+                      toast.show(
+                        e?.message || "Could not remove logo",
+                        "error",
+                      );
+                    }
+                  },
+                },
+              ]
+            : []),
+        ]}
+      />
     </View>
   );
 }
