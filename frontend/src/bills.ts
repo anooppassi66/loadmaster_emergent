@@ -570,10 +570,15 @@ export function buildBill3HTML(d: Bill3Data): string {
     /* Lots of white space around the content so it feels like the small
        receipt sitting on a large paper roll — matches the reference. */
     padding: 40px 60px 90px 60px;
-    min-width: 760px;
+    /* No min-width — the slip should fill whatever width the WebView
+       or PDF viewport gives it. Fixing min-width was pushing the slip
+       off centre on Android. */
     font-feature-settings: "zero" on, "ss01" on;
   }
-  .slip { max-width: 700px; margin: 0 auto; }
+  /* Slip fills the padded body content-box exactly, so text-align
+     center on the title lands directly over the middle of the
+     horizontal rule below (both share the same 100% width). */
+  .slip { width: 100%; margin: 0; }
   .title {
     text-align: center;
     font-size: 12px;
