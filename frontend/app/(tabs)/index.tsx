@@ -674,7 +674,7 @@ export default function HomeScreen() {
           {
             key: "change",
             label: logo ? "Change logo" : "Upload logo",
-            icon: "image-outline",
+            icon: "📷",
             tone: "brand",
             onPress: () => {
               setLogoSheetOpen(false);
@@ -686,7 +686,7 @@ export default function HomeScreen() {
                 {
                   key: "remove",
                   label: "Remove logo",
-                  icon: "trash-outline",
+                  icon: "🗑️",
                   tone: "danger" as const,
                   onPress: async () => {
                     setLogoSheetOpen(false);
