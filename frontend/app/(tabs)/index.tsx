@@ -114,14 +114,19 @@ export default function HomeScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
-      // Empty for fresh admin tenants — Home renders a "Your Business Name"
-      // placeholder + upload-logo affordance until they set their branding.
-      setBusinessName((s.businessName || "").trim());
+      // Prefer the tenant's business settings; fall back to the admin's
+      // registered `user.businessName` (captured on the register-admin
+      // screen) so newly approved admins never see the "Your Business
+      // Name" placeholder — the name they entered on signup shows up
+      // as soon as they log in.
+      const fromSettings = (s.businessName || "").trim();
+      const fromUser = (me?.businessName || "").trim();
+      setBusinessName(fromSettings || fromUser);
       setLogo(s.logo || undefined);
     } catch {
       // ignore — keep defaults
     }
-  }, [me?.role]);
+  }, [me?.role, me?.businessName]);
 
   useFocusEffect(
     useCallback(() => {

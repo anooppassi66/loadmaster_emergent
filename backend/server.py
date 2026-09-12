@@ -1022,6 +1022,47 @@ async def update_user(uid: str, body: UserPatch):
         except Exception as e:
             logger.warning("cascade_admin_disabled failed: %s", e)
     updated = await db.users.find_one({"id": uid})
+    # PROFILE COHERENCE: whenever an admin's businessName changes on the
+    # user record (either via Super Admin approving a pending admin OR
+    # the admin editing it themselves from Profile), mirror it onto the
+    # tenant's business_settings row so the Dashboard header, letterhead
+    # PDFs, and the 🏢 badge all show the same name automatically.
+    if target_role == "admin":
+        was_pending = (target.get("status") or "active") == "pending"
+        is_active_now = (updated.get("status") or "active") == "active"
+        biz = (
+            patch.get("businessName")
+            if "businessName" in patch
+            else (updated.get("businessName") if was_pending and is_active_now else None)
+        )
+        biz = (biz or "").strip() if biz is not None else None
+        if biz:
+            try:
+                existing = await db.business_settings.find_one({"_id": uid}) or {}
+                existing_name = (existing.get("businessName") or "").strip()
+                # Only overwrite if it's empty or the admin explicitly
+                # patched businessName themselves (Profile edit).
+                should_write = (
+                    "businessName" in patch or not existing_name
+                )
+                if should_write:
+                    await db.business_settings.update_one(
+                        {"_id": uid},
+                        {
+                            "$set": {
+                                "businessName": biz,
+                                "updatedAt": now_iso(),
+                            }
+                        },
+                        upsert=True,
+                    )
+                    logger.info(
+                        "Synced businessName=%r → business_settings for admin %s",
+                        biz,
+                        uid,
+                    )
+            except Exception as e:
+                logger.warning("business_settings sync failed for %s: %s", uid, e)
     return strip_mongo_id(updated)
 
 
@@ -1666,6 +1707,43 @@ async def _backfill_business_name_on_admins():
         updated += 1
     if updated:
         logger.info("Backfilled businessName on %d admin user(s)", updated)
+
+
+@app.on_event("startup")
+async def _backfill_business_settings_from_admin_user():
+    """Reverse-direction migration: for admins who registered *after*
+    the Business Name feature landed, `user.businessName` holds the
+    name they typed on signup — but their `business_settings.businessName`
+    may still be empty (fresh tenant). This copies it over so the
+    dashboard header and PDF letterheads show the correct name
+    immediately, without waiting for the admin to open Business
+    Settings and re-type it."""
+    cursor = db.users.find(
+        {
+            "role": {"$in": ["admin", "super_admin"]},
+            "businessName": {"$exists": True, "$ne": ""},
+        }
+    )
+    updated = 0
+    async for u in cursor:
+        name = (u.get("businessName") or "").strip()
+        if not name:
+            continue
+        settings = await db.business_settings.find_one({"_id": u["id"]}) or {}
+        existing = (settings.get("businessName") or "").strip()
+        if existing:
+            continue
+        await db.business_settings.update_one(
+            {"_id": u["id"]},
+            {"$set": {"businessName": name, "updatedAt": now_iso()}},
+            upsert=True,
+        )
+        updated += 1
+    if updated:
+        logger.info(
+            "Backfilled business_settings.businessName from user record on %d admin(s)",
+            updated,
+        )
 
 
 @app.on_event("startup")

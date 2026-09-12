@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 28 backend-only verification — Business Name auto-reflect after registration is FULLY WORKING. 6/6 pytest cases pass against the deployed backend. Verified: (1) STARTUP MIGRATION — Ravi (existing admin, 9666505054) has both user.businessName and business_settings.businessName aligned; a full sweep of every admin/super_admin with a non-empty user.businessName confirmed business_settings.businessName is populated (no empty rows left). (2) APPROVAL AUTO-SYNC — POST /api/users {role:admin,status:pending,businessName:'TEST_Acme_xxxx'} → GET /api/business-settings?adminId=<id> returned businessName='' initially, then PATCH /api/users/{id} {status:'active'} caused GET /api/business-settings?adminId=<id> to return businessName='TEST_Acme_xxxx'. (3) PROFILE EDIT SYNC — PATCH /api/users/{id} {businessName:'TEST_NewNameCo_xxxx'} propagated into business_settings. (4) PROFILE EDIT DOES NOT OVERWRITE — PATCH /api/users/{id} {name:'Ravi 2'} (no businessName in body) left business_settings.businessName unchanged. (5) TENANT ISOLATION — two independent admins with distinct businessNames stayed fully isolated: renaming admin A did NOT change admin B's business_settings or user record. All test-created admins were cleaned up (0 leftover TEST_ rows post-run).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_28.py",
+    "/app/test_reports/pytest/iteration_28.xml"
+  ],
+  "action_items": [
+    "None — feature matches spec across all 5 scenarios."
+  ],
+  "critical_code_review_comments": [
+    "server.py:1025-1065 — PATCH /users PROFILE COHERENCE block is well-scoped: it only fires for role=admin, sources `biz` from patch.businessName OR (was_pending && is_active_now ? updated.businessName : None), and gates writes with `should_write = ('businessName' in patch or not existing_name)`. This correctly implements both the approval cascade and the profile-edit override, while protecting an existing non-empty business_settings.businessName from being clobbered by unrelated PATCHes. ✅",
+    "server.py:1712-1746 — `_backfill_business_settings_from_admin_user` startup migration is idempotent: it skips admins whose business_settings.businessName is already non-empty, and upserts otherwise. Correctly copies user.businessName → business_settings.businessName. ✅",
+    "server.py:596-616 — `_empty_business_settings()` returns businessName='' for fresh Admin tenants, which correctly proves the negative case in the approval test (settings starts empty, then flips after PATCH status=active).",
+    "server.py:911-959 — POST /users accepts status='pending' and businessName in the body verbatim; the pending admin path is used by OTP self-registration and by these tests interchangeably. No issue.",
+    "server.py:962-1066 — PATCH /users correctly re-reads `target` before the sync block, so was_pending is evaluated against the pre-patch document while is_active_now is evaluated against the post-patch document. Transition detection is sound.",
+    "Minor observation (not blocking): the approval sync only fires when transitioning pending→active. If a user is created with status='active' directly and later has their businessName set on the user row somehow without a PATCH carrying businessName, business_settings would not auto-sync. Since the normal creation flow always sets businessName at POST time and the OTP flow always transitions pending→active, this edge case is not reachable via the current API surface — noted for completeness only."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_28.py",
+    "/app/test_reports/pytest/iteration_28.xml",
+    "/app/test_reports/iteration_28.json"
+  ],
+  "success_rate": {
+    "backend": "100% (6/6 pytest cases pass)",
+    "frontend": "not tested — backend-only review per request"
+  },
+  "seed_data_creation": "Each test creates one or two throwaway admin users (name/businessName prefixed with TEST_, random phone/pin) and DELETEs them in fixture teardown. Post-run scan confirmed 0 TEST_ users remain in /api/users. business_settings docs keyed by those deleted admin ids remain but are orphaned harmless rows (no /api/business-settings DELETE endpoint exists).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Business Name cascade is verified end-to-end on the backend. If server.py:962-1066 (update_user PROFILE COHERENCE block) or the two startup migrations at server.py:1676-1746 are touched, re-run `pytest backend/tests/test_iteration_28.py -v`. The test file uses random phone/pin/name so it can be re-run any number of times without cleanup between runs. Test suite depends on Ravi (9666505054) existing as an admin — if that seed changes, adjust TestStartupMigration.test_ravi_admin_has_business_settings_populated.",
+  "rca_of_issue": "n/a — feature verification pass. All specified behaviors work on first run against the deployed backend."
+}
