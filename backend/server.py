@@ -1118,7 +1118,26 @@ async def _send_otp_email(to_email: str, code: str) -> None:
         )
         if r.status_code >= 400:
             logging.warning("Resend send failed: %s %s", r.status_code, r.text[:400])
-            raise HTTPException(status_code=502, detail="Could not send OTP email")
+            # Try to surface a specific reason so the user knows the email
+            # bounced / was flagged rather than just seeing "Could not send".
+            detail = "Could not send OTP email"
+            try:
+                body = r.json()
+                code = body.get("code") or ""
+                msg = body.get("message") or body.get("error") or ""
+                if code == "undeliverable_recipient" or "undeliverable" in msg.lower():
+                    detail = (
+                        "This email address was blocked by our mail provider "
+                        "as undeliverable. Please try a different email or "
+                        "check the address for typos."
+                    )
+                elif code == "validation_error" or "invalid" in msg.lower():
+                    detail = "Email address is invalid — please check the spelling."
+                elif msg:
+                    detail = f"Email service error: {msg[:180]}"
+            except Exception:
+                pass
+            raise HTTPException(status_code=502, detail=detail)
 
 
 def _norm_email(v: str) -> str:
@@ -1231,9 +1250,10 @@ async def send_registration_otp(payload: OtpSendIn):
         raise HTTPException(status_code=400, detail="Enter a valid email address")
     await _ensure_otp_ttl_index()
     code = _gen_otp()
+    # Send FIRST — if Resend rejects the recipient we don't leave a stale
+    # code in Mongo (would otherwise let a lucky guess "Verify" succeed).
+    await _send_otp_email(email, code)
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=_OTP_TTL_SEC)
-    # Persist to Mongo so restarts don't wipe pending codes. Upsert lets a
-    # user re-request without stale-row collisions.
     await db.otp_codes.update_one(
         {"_id": email},
         {
@@ -1245,7 +1265,6 @@ async def send_registration_otp(payload: OtpSendIn):
         },
         upsert=True,
     )
-    await _send_otp_email(email, code)
     return {"ok": True, "expiresIn": _OTP_TTL_SEC}
 
 
