@@ -1,7 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  AppState,
-  AppStateStatus,
   Image,
   Pressable,
   StyleSheet,
@@ -16,39 +14,40 @@ import { signOut } from "./store";
 import { useRouter } from "expo-router";
 
 /**
- * AppLockGate — wraps the whole app. Whenever the app moves to the
- * background OR becomes inactive (the OS is about to take a snapshot
- * for the Recents / App Switcher), we cover the app with a branded
- * mask AND require the user to re-enter their 4-digit PIN when they
- * come back.
+ * AppLockGate — lock behaviour on cold start only.
  *
- * Requirements met:
- *  - Auto-lock on background / close / recent-apps switch
- *  - PIN prompt on foreground; session data preserved (no sign-out)
- *  - Works for every role because we only depend on `user.pin`
- *  - Recents preview shows the GSM Suppliers logo, never user data
- *    (Android: FLAG_SECURE via expo-screen-capture; iOS: overlay on
- *     `inactive`, which is the exact frame captured for the snapshot)
- *  - Login flow untouched — the gate is a no-op when signed out
- *  - Correct PIN reveals whatever screen the user was on before
+ *   • The moment the app is launched (or after the OS has killed it and
+ *     the user re-opens it), if there's a signed-in user we show the
+ *     4-digit PIN prompt before revealing any data.
+ *   • Once the correct PIN is entered, the app stays unlocked for the
+ *     rest of the session — moving to the background, opening the app
+ *     switcher, or receiving a phone call does NOT re-lock.
+ *   • Signing in from the Login screen is always considered fresh
+ *     authentication, so we skip the PIN prompt immediately after.
+ *   • Android FLAG_SECURE stays enabled while signed in so the app
+ *     switcher preview is still blanked by the OS — that's a passive
+ *     protection with zero UX cost.
  */
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { user, ready } = useAuth();
   const router = useRouter();
 
-  // Master gates.
+  // Master gate — starts undecided; flipped exactly once on cold start.
   const [locked, setLocked] = useState(false);
-  const [showRecentsMask, setShowRecentsMask] = useState(false);
+  // Captures whether a session existed on disk when the app cold-started.
+  // If it did → lock. If not → user is signing in fresh so no lock needed.
+  // "__pending__" is the pre-decision sentinel.
+  const bootUserRef = useRef<string | "__none__" | "__pending__">(
+    "__pending__",
+  );
 
-  // PIN entry state (reset each time we lock).
+  // PIN entry state.
   const [pin, setPin] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [errMsg, setErrMsg] = useState<string | undefined>(undefined);
 
-  // Enable Android FLAG_SECURE while signed in so the app switcher
-  // preview is blanked out by the OS. `expo-screen-capture` is a no-op
-  // on iOS + web, which is why we still overlay a mask ourselves for
-  // the iOS snapshot frame.
+  // Passive Android FLAG_SECURE — hides recents preview at the OS level
+  // without adding a JS overlay. No-op on iOS / web.
   useEffect(() => {
     if (!user) return;
     ScreenCapture.preventScreenCaptureAsync().catch(() => {});
@@ -57,31 +56,25 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  // AppState listener — decides when to lock and when to show/hide
-  // the recents mask.
+  // Decide once — the first tick where `ready` flips to true.
   useEffect(() => {
-    if (!user) return;
-    const onChange = (state: AppStateStatus) => {
-      if (state === "active") {
-        // Coming back to foreground → drop the snapshot mask. If we
-        // were locked, keep the lock screen up until PIN is entered.
-        setShowRecentsMask(false);
-      } else if (state === "inactive") {
-        // iOS emits `inactive` at the exact moment it captures the
-        // recents snapshot AND when transitioning apps. Cover the UI
-        // so private data never shows in the app switcher.
-        setShowRecentsMask(true);
-      } else if (state === "background") {
-        // Fully backgrounded → lock the session.
-        setShowRecentsMask(true);
-        setLocked(true);
-      }
-    };
-    const sub = AppState.addEventListener("change", onChange);
-    return () => sub.remove();
-  }, [user]);
+    if (!ready) return;
+    if (bootUserRef.current !== "__pending__") return;
+    if (user) {
+      // App started with a stored session → this is a cold-open of an
+      // already signed-in account, so ask for the PIN before revealing
+      // anything.
+      bootUserRef.current = user.id;
+      setLocked(true);
+    } else {
+      // Cold start with nobody signed in — the Login screen itself is
+      // the PIN gate. Any subsequent sign-in should NOT trigger the
+      // lock screen because we didn't cold-boot into a session.
+      bootUserRef.current = "__none__";
+    }
+  }, [ready, user]);
 
-  // When we transition into the locked state, reset the input.
+  // Reset PIN input when the lock screen appears.
   useEffect(() => {
     if (locked) {
       setPin("");
@@ -99,12 +92,10 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       setErrMsg(undefined);
       return;
     }
-    // Wrong PIN.
     const nextTries = attempts + 1;
     setAttempts(nextTries);
     setPin("");
     setErrMsg("Wrong PIN — try again");
-    // After 5 wrong tries, fully sign out for safety.
     if (nextTries >= 5) {
       (async () => {
         try {
@@ -118,97 +109,84 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Not-yet-ready OR signed out → render the app normally; the login
-  // screen already handles its own PIN gate.
   if (!ready || !user) return <>{children}</>;
+  if (!locked) return <>{children}</>;
 
   return (
     <View style={{ flex: 1 }}>
       {children}
-      {showRecentsMask ? <BrandMask /> : null}
-      {locked ? (
-        <View style={styles.lockRoot}>
-          <BrandMask compact />
-          <View style={styles.lockCenter}>
-            <View style={styles.lockCard}>
-              <View style={styles.iconWrap}>
-                <Ionicons
-                  name="lock-closed"
-                  size={22}
-                  color={colors.brandPrimary}
-                />
-              </View>
-              <Text style={styles.lockTitle}>App locked</Text>
-              <Text style={styles.lockHi} numberOfLines={1}>
-                Welcome back, {user.name.split(" ")[0]}
-              </Text>
-              <Text style={styles.lockHint}>
-                Enter your 4-digit PIN to continue
-              </Text>
-
-              <View style={styles.dotRow}>
-                {[0, 1, 2, 3].map((i) => (
-                  <View
-                    key={i}
-                    style={[
-                      styles.dot,
-                      pin.length > i && styles.dotFilled,
-                      errMsg && styles.dotErr,
-                    ]}
-                  />
-                ))}
-              </View>
-
-              {errMsg ? (
-                <Text style={styles.errText}>
-                  {errMsg}
-                  {attempts >= 3 ? ` (${5 - attempts} left)` : ""}
-                </Text>
-              ) : (
-                <Text style={styles.metaText}>
-                  Your data is safe — nothing is uploaded while locked
-                </Text>
-              )}
-
-              {/* On-screen numeric keypad — reliable across every
-                  Android/iOS device, no dependency on the system
-                  keyboard popping up over a hidden input. */}
-              <Keypad
-                onPress={(d) => {
-                  if (pin.length >= 4) return;
-                  const next = (pin + d).slice(0, 4);
-                  setPin(next);
-                  if (errMsg) setErrMsg(undefined);
-                  if (next.length === 4) {
-                    // Small delay so the user briefly sees the 4th dot
-                    // filled before feedback.
-                    setTimeout(() => tryUnlock(next), 120);
-                  }
-                }}
-                onBackspace={() => {
-                  setPin((p) => p.slice(0, -1));
-                  if (errMsg) setErrMsg(undefined);
-                }}
+      <View style={styles.lockRoot}>
+        <BrandMask compact />
+        <View style={styles.lockCenter}>
+          <View style={styles.lockCard}>
+            <View style={styles.iconWrap}>
+              <Ionicons
+                name="lock-closed"
+                size={22}
+                color={colors.brandPrimary}
               />
-
-              <Pressable
-                testID="applock-signout"
-                onPress={async () => {
-                  await signOut().catch(() => {});
-                  setLocked(false);
-                  router.replace("/login");
-                }}
-                hitSlop={8}
-                style={styles.signOutRow}
-              >
-                <Text style={styles.signOutText}>
-                  Not you?  <Text style={styles.signOutLink}>Sign out</Text>
-                </Text>
-              </Pressable>
             </View>
+            <Text style={styles.lockTitle}>Welcome back</Text>
+            <Text style={styles.lockHi} numberOfLines={1}>
+              {user.name}
+            </Text>
+            <Text style={styles.lockHint}>
+              Enter your 4-digit PIN to continue
+            </Text>
+
+            <View style={styles.dotRow}>
+              {[0, 1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.dot,
+                    pin.length > i && styles.dotFilled,
+                    errMsg && styles.dotErr,
+                  ]}
+                />
+              ))}
+            </View>
+
+            {errMsg ? (
+              <Text style={styles.errText}>
+                {errMsg}
+                {attempts >= 3 ? ` (${5 - attempts} left)` : ""}
+              </Text>
+            ) : null}
+
+            <Keypad
+              onPress={(d) => {
+                if (pin.length >= 4) return;
+                const next = (pin + d).slice(0, 4);
+                setPin(next);
+                if (errMsg) setErrMsg(undefined);
+                if (next.length === 4) {
+                  setTimeout(() => tryUnlock(next), 120);
+                }
+              }}
+              onBackspace={() => {
+                setPin((p) => p.slice(0, -1));
+                if (errMsg) setErrMsg(undefined);
+              }}
+            />
+
+            <Pressable
+              testID="applock-signout"
+              onPress={async () => {
+                await signOut().catch(() => {});
+                setLocked(false);
+                router.replace("/login");
+              }}
+              hitSlop={8}
+              style={styles.signOutRow}
+            >
+              <Text style={styles.signOutText}>
+                Not you?  <Text style={styles.signOutLink}>Sign out</Text>
+              </Text>
+            </Pressable>
           </View>
         </View>
-      ) : null}
+      </View>
     </View>
   );
 }
