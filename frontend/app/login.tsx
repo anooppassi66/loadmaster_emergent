@@ -267,9 +267,9 @@ export default function LoginScreen() {
           top half of the image while keeping the truck / quarry vibes. */}
       <LinearGradient
         colors={[
-          "rgba(255,255,255,0.10)",
-          "rgba(255,255,255,0.55)",
-          "rgba(255,255,255,0.85)",
+          "rgba(255,255,255,0.20)",
+          "rgba(255,255,255,0.30)",
+          "rgba(255,255,255,0.15)",
         ]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -283,28 +283,14 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
-            paddingTop: insets.top + spacing.md,
+            paddingTop: insets.top + spacing.sm,
             paddingBottom: insets.bottom,
           }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
         >
-          {/* Top decorative labels */}
-          <View style={styles.topRow}>
-            <View style={styles.leftLabel}>
-              <Text style={styles.leftLabelText}>QUALITY</Text>
-              <Text style={styles.leftLabelText}>MATERIALS</Text>
-              <Text style={styles.leftLabelText}>RELIABLE</Text>
-              <Text style={styles.leftLabelText}>SUPPLY</Text>
-              <View style={styles.leftUnderline} />
-            </View>
-            <View style={styles.rightLabel}>
-              <Text style={styles.rightLine1}>Building</Text>
-              <Text style={styles.rightLine2}>a Stronger</Text>
-              <Text style={styles.rightLine3}>Tomorrow</Text>
-              <View style={styles.rightUnderline} />
-            </View>
-          </View>
-
           {/* Brand logo — always fixed GSM Suppliers, never from business settings */}
           <View style={styles.logoWrap}>
             <Text style={styles.gsmText}>GSM</Text>
@@ -457,7 +443,7 @@ export default function LoginScreen() {
             )}
           </View>
 
-          <View style={{ height: spacing.xl }} />
+          <View style={{ flex: 1 }} />
 
           {/* Illuminated bottom feature strip */}
           <View style={[styles.features, { paddingBottom: insets.bottom + 8 }]}>
@@ -656,19 +642,19 @@ const styles = StyleSheet.create({
   },
   logoWrap: {
     alignItems: "center",
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
   gsmText: {
     color: "#DC2626",
-    fontSize: 46,
+    fontSize: 40,
     fontWeight: "900",
     letterSpacing: 1,
-    lineHeight: 48,
+    lineHeight: 42,
   },
   suppliersText: {
     color: "#0F172A",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "900",
     letterSpacing: 2.5,
     marginTop: 2,
