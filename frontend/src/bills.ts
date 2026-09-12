@@ -520,11 +520,17 @@ export function emptyBill3(): Bill3Data {
 }
 
 /**
- * Renders Bill 3 as a compact office invoice slip matching the reference
- * photo pixel-for-pixel. This is NOT a dot-matrix slip — the reference
- * shows a clean sans-serif printer output with letter-spacing on the
- * weight numbers. Everything is on a fixed CSS grid so alignment stays
- * identical regardless of value length.
+ * Renders Bill 3 to match the dot-matrix printer output exactly:
+ *   - Small monospaced dot-matrix font (Space Mono) throughout
+ *   - Very compact size — the whole slip sits in a small region with
+ *     generous white space around it
+ *   - `INVOICE` centered at the top, letter-spaced
+ *   - Left / right two-column info block (fixed CSS grid so alignment
+ *     never shifts regardless of value length)
+ *   - Thin horizontal rule
+ *   - Client / Material on the left (a hair bolder like the reference),
+ *     G.W / T.W / N.W on the right with letter-spaced weight numbers
+ *   - No boxes, borders, colours — pure text
  */
 export function buildBill3HTML(d: Bill3Data): string {
   const dateLbl = fmtNiceDate(d.date);
@@ -535,8 +541,11 @@ export function buildBill3HTML(d: Bill3Data): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=640, initial-scale=1" />
+<meta name="viewport" content="width=760, initial-scale=1" />
 <title>Invoice · ${esc(d.dcNo) || "—"}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -548,81 +557,82 @@ export function buildBill3HTML(d: Bill3Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* Clean sans-serif — Verdana/Segoe on Windows, San Francisco on
-       macOS/iOS, Roboto on Android. All three render this receipt
-       identically because we drive the layout with a CSS grid, not with
-       character widths. Tabular numerals keep the weight columns
-       aligned even when font substitution happens. */
-    font-family: 'Verdana', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-    font-size: 13px;
-    line-height: 1.55;
+    /* Dot-matrix monospaced stack — Space Mono ships slashed zeros by
+       default and renders as the printer output in the reference. All
+       three fallbacks (VT323, Courier, Menlo) are also monospaced so
+       character widths stay fixed if the primary can't load. */
+    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Menlo', monospace;
+    font-weight: 400;
+    /* Small — the reference is a compact printer slip, not a full page. */
+    font-size: 11px;
+    line-height: 1.7;
     color: #111;
-    padding: 24px 30px;
-    min-width: 640px;
-    font-variant-numeric: tabular-nums;
+    /* Lots of white space around the content so it feels like the small
+       receipt sitting on a large paper roll — matches the reference. */
+    padding: 40px 60px 90px 60px;
+    min-width: 760px;
+    font-feature-settings: "zero" on, "ss01" on;
   }
-  .slip { max-width: 640px; margin: 0 auto; }
+  .slip { max-width: 700px; margin: 0 auto; }
   .title {
     text-align: center;
-    font-size: 15px;
+    font-size: 12px;
     font-weight: 400;
     letter-spacing: 3px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
   }
-  /* 2-column fixed grid — 45% / 55% so the right block breathes and
-     "In Time / Out Time" values don't wrap. */
+  /* Two-column info block — fixed 45/55 split so left column has room
+     for the values and the right column doesn't push time strings off. */
   .grid {
     display: grid;
     grid-template-columns: 45% 55%;
     column-gap: 0;
   }
-  .col-left { padding-right: 12px; }
-  /* Info rows: fixed label column, value in its own column. Values are
-     slightly heavier than labels — matches the reference photo. */
+  .col-left { padding-right: 10px; }
+  /* Info rows: fixed label column so values line up under each other. */
   .kv-row {
     display: grid;
-    grid-template-columns: 80px 1fr;
+    grid-template-columns: 90px 1fr;
     align-items: baseline;
-    margin-bottom: 4px;
+    margin-bottom: 1px;
   }
   .kv-label { color: #222; font-weight: 400; }
-  .kv-val { color: #111; font-weight: 500; }
+  .kv-val { color: #111; font-weight: 400; }
   hr.line {
     border: none;
-    border-top: 1px solid #444;
-    margin: 14px 0 14px;
+    border-top: 1px solid #555;
+    margin: 10px 0 10px;
   }
-  /* Client / Material rows share the same 80-char label column so the
-     ":" always sits under DC No / Date. */
+  /* Client / Material — slightly bolder than the info rows above, per
+     the reference photo. Same label column so the ":" sits neatly. */
   .cm-row {
     display: grid;
-    grid-template-columns: 80px auto 1fr;
-    column-gap: 6px;
+    grid-template-columns: 90px auto 1fr;
+    column-gap: 4px;
     align-items: baseline;
-    margin-bottom: 4px;
+    margin-bottom: 1px;
   }
-  .cm-label { color: #222; font-weight: 500; }
-  .cm-sep { color: #222; font-weight: 500; }
-  .cm-val { color: #111; font-weight: 500; }
+  .cm-label { color: #111; font-weight: 700; }
+  .cm-sep { color: #111; font-weight: 700; }
+  .cm-val { color: #111; font-weight: 700; padding-left: 2px; }
   /* Weight rows: G.W / T.W / N.W with the value + MT letter-spaced so
-     the digits look spread out exactly like the reference. Tabular
-     numerals guarantee "46.070" and "13.640" line up character by
-     character. */
+     digits sit apart just like the printer output. Values are the same
+     size as the labels — the reference is NOT oversized. */
   .wt-row {
     display: grid;
     grid-template-columns: 40px 1fr;
-    column-gap: 12px;
+    column-gap: 14px;
     align-items: baseline;
-    margin-bottom: 4px;
+    margin-bottom: 1px;
   }
   .wt-label {
-    font-size: 13px;
+    font-size: 11px;
     color: #222;
     font-weight: 400;
   }
   .wt-value {
-    font-size: 18px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 400;
     letter-spacing: 3px;
     white-space: nowrap;
     color: #111;
@@ -630,15 +640,15 @@ export function buildBill3HTML(d: Bill3Data): string {
   }
   .wt-unit {
     padding-left: 10px;
-    font-size: 18px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 400;
     letter-spacing: 3px;
   }
   @media print {
-    body { padding: 8mm 10mm; min-width: 0; font-size: 12px; }
+    body { padding: 12mm 14mm 28mm 14mm; min-width: 0; font-size: 10px; }
     .slip { max-width: none; }
-    .title { font-size: 14px; }
-    .wt-value, .wt-unit { font-size: 16px; }
+    .title { font-size: 11px; }
+    .wt-value, .wt-unit { font-size: 12px; }
   }
 </style>
 </head>
