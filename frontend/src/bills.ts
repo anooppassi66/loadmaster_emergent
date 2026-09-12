@@ -205,17 +205,24 @@ export function buildBill2HTML(d: Bill2Data): string {
   const lbl = (v: string, w: number) => col(v, w);
 
   // Row 1-2 (info) — RST/VEHICLE and CUSTOMER/MATERIAL. Widths tuned so
-  // "RST NO." aligns with "CUSTOMER" and "VEHICLE NO." with "MATERIAL".
+  // "RST NO." aligns with "CUSTOMER" and "VEHICLE NO." with "MATERIAL",
+  // matching the reference screenshot exactly.
   const infoBlock = [
     `${lbl("RST NO.", 10)}: ${col(d.ticketNo, 22)}${lbl("VEHICLE NO.", 14)}: ${d.vehicleNo}`,
     `${lbl("CUSTOMER", 10)}: ${col(d.customer, 22)}${lbl("MATERIAL", 14)}: ${d.material}`,
   ].join("\n");
 
-  // Row 3-5 (weights) — GROSS/OUT, TARE/IN, NET/CHARGES.
+  // Row 3-5 (weights) — GROSS/OUT, TARE/IN, NET/CHARGES. NO width-padding
+  // on the weight numbers themselves — the reference prints them with a
+  // single space before "Kgs." (e.g. "51200 Kgs.  OUT DATE: ...").
+  // Padding after "Kgs." keeps the OUT/IN DATE columns aligned across rows
+  // when weight strings are different widths.
+  const kgs = (n: string) => `${n || ""} Kgs.`;
+  const kgsCol = 12; // room for "999999 Kgs." plus a couple of trailing spaces
   const weighBlock = [
-    `GROSS weight : ${col(d.grossWeight, 6)} Kgs.   OUT DATE: ${col(d.grossDate, 12)}OUT TIME: ${d.grossTime}`,
-    `TARE  weight : ${col(d.tareWeight, 6)} Kgs.   IN DATE:  ${col(d.tareDate, 12)}IN TIME:  ${d.tareTime}`,
-    `NET   weight : ${col(d.netWeight, 6)} Kgs.   CHARGES: Rs. ${d.charges || "0"}`,
+    `GROSS weight : ${col(kgs(d.grossWeight), kgsCol)} OUT DATE: ${d.grossDate}  OUT TIME: ${d.grossTime}`,
+    `TARE  weight : ${col(kgs(d.tareWeight), kgsCol)} IN DATE:  ${d.tareDate}  IN TIME:  ${d.tareTime}`,
+    `NET   weight : ${col(kgs(d.netWeight), kgsCol)} CHARGES: Rs. ${d.charges || "0"}`,
   ].join("\n");
 
   return `<!DOCTYPE html>
@@ -270,7 +277,9 @@ export function buildBill2HTML(d: Bill2Data): string {
     line-height: inherit;
     margin: 6px 0;
     white-space: pre;
-    letter-spacing: 0.6px;
+    /* Reference uses default Space Mono spacing — no extra letter-spacing
+       so the character widths match the screenshot exactly. */
+    letter-spacing: 0;
     font-feature-settings: "zero" on, "ss01" on;
   }
   .sig {
