@@ -3,14 +3,37 @@
 
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
 
+// Identity header — set from the auth layer after sign-in so the backend
+// can reject mutations from disabled accounts. See `require_active_user`
+// in server.py. Cleared on sign-out. Kept as a module-level ref so every
+// call in this file automatically picks it up without threading it
+// through the store layer.
+let ACTOR_ID: string | null = null;
+export function setApiActor(userId: string | null) {
+  ACTOR_ID = userId;
+}
+
+// Called when the backend responds with `403 Account Disabled`. Any
+// screen or store call can hook in — the auth layer wires it up to
+// sign the user out and bounce to Login. Defaulting to a no-op keeps
+// this file free of circular deps on auth/store.
+let ON_DISABLED: (() => void) | null = null;
+export function setOnAccountDisabled(fn: (() => void) | null) {
+  ON_DISABLED = fn;
+}
+const DISABLED_MSG = "Account Disabled. Please contact Super Admin.";
+
 async function req<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: any,
 ): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body) headers["Content-Type"] = "application/json";
+  if (ACTOR_ID) headers["X-User-Id"] = ACTOR_ID;
   const res = await fetch(`${BASE}/api${path}`, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -19,6 +42,14 @@ async function req<T>(
       const j = await res.json();
       msg = j.detail || msg;
     } catch {}
+    if (res.status === 403 && msg === DISABLED_MSG) {
+      // Fire the hook once — it'll trigger sign-out + navigation.
+      try {
+        ON_DISABLED?.();
+      } catch {
+        /* noop */
+      }
+    }
     throw new Error(msg);
   }
   return (await res.json()) as T;

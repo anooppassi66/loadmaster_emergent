@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 26 backend regression pass — Admin Disable & Supervisor Access Control feature is FULLY working. 14/14 pytest cases pass. Verified: (a) PATCH /api/users/{ravi_id} {disabled:true} → cascades disabled=true to every supervisor whose createdBy=Ravi (Giri got disabled=true); other admins' supervisors untouched. (b) With X-User-Id=Ravi (disabled), POST/PATCH/DELETE /api/trips and POST /api/payments, /api/expenses, /api/customers, /api/materials, /api/vehicles, /api/drivers all return 403 with detail='Account Disabled. Please contact Super Admin.' (exact string match). (c) With X-User-Id=Giri (cascaded supervisor), POST /api/trips also returns the same 403 — cascade correctly catches supervisors whose parent admin is disabled even without their own row being flipped by the client. (d) Missing X-User-Id header → POST /api/trips returns 200 (legacy/bootstrap paths preserved). (e) X-User-Id=Sandeep (super_admin) → POST /api/trips returns 200 while Ravi is disabled (tenant isolation confirmed). (f) PATCH /api/users/{ravi_id} {disabled:false} → cascades disabled=false to Ravi's supervisors and both Ravi & Giri can POST again. (g) Existing trips/payments/expenses IDs before disable are all present after re-enable — no data loss. State cleaned up (Ravi re-enabled, no temp supervisor left over since Giri already existed).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/users",
+        "issue": "One unrelated admin 'Sandeep Amgoth' is currently disabled=true in the DB (pre-existing state, not caused by this test). Flagged for main-agent awareness only — does not affect this feature."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_26.py",
+    "/app/test_reports/pytest/iteration_26.xml"
+  ],
+  "action_items": [
+    "None for the Admin Disable feature — backend enforcement is complete and correct.",
+    "OPTIONAL nice-to-have: server.py:1064-1075 _delete uses update_one with $set: {deleted: true} unconditionally (does not 404 on unknown id). Not a bug per current design (idempotent soft-delete) but worth mentioning if strict semantics are desired later.",
+    "TEST RUNNER NOTE: The default pytest-xdist parallel run interleaves TestCascadeDisable and TestBlockedMutations across workers and produces false failures (Ravi appears not-disabled to gw0 before gw1 flips the flag). Run with -n0 for this file. Suggested: add @pytest.mark.serial or wire this suite into a serial group in pytest.ini."
+  ],
+  "critical_code_review_comments": [
+    "server.py:125-139 cascade_admin_disabled uses update_many with {createdBy: admin_id, disabled: {$ne: disabled}} — correct scoping (only that admin's supervisors), idempotent (skips rows already at the target state), returns modified_count for logging. ✅",
+    "server.py:148-175 require_active_user is lenient on missing/unknown user (returns None → 200) and strict on disabled=true (403) plus supervisor-with-disabled-parent (defensive cascade). Exact DISABLED_MSG constant reused for both branches — 403 detail matches spec. ✅",
+    "server.py:1031-1075 make_crud wires Depends(require_active_user) on POST/PATCH/DELETE for every business collection (customers, materials, vehicles, drivers, trips, payments, expenses, attendances, quotes, purchase_bills, supervisor_ledger). GET endpoints intentionally unguarded so disabled users can still read (matches spec: 'blocked from CREATING/MODIFYING'). ✅",
+    "server.py:994-1005 update_user calls cascade_admin_disabled only when patched user is role=admin — correct (super_admins and supervisors don't cascade). Wrapped in try/except so a cascade failure never blocks the admin patch itself. ✅",
+    "One design nuance: require_active_user's supervisor-parent check only kicks in for role=='supervisor'. A super_admin flipped to disabled would 403 themselves but no cascade fires (they don't have a createdBy). Not part of this spec but worth noting."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_26.py",
+    "/app/test_reports/pytest/iteration_26.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (14/14 pytest cases pass — run with -n0)",
+    "frontend": "not tested — backend-only review per request"
+  },
+  "seed_data_creation": "Fixture will POST a supervisor under Ravi only if none exists (idempotent). In this run Giri already existed so nothing was created. If a temp supervisor is created it is deleted at teardown. Draft trips created during tests are soft-deleted at teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin disable + supervisor cascade is verified working end-to-end at the API layer. If you touch require_active_user, cascade_admin_disabled, or the make_crud dependency wiring, re-run test_iteration_26.py with -n0. The DISABLED_MSG string is hard-coded in both server.py and the test — keep them in sync. Frontend 403 reaction (force sign-out) was NOT tested here because Super Admin login is 2FA-gated per iteration 25's notes.",
+  "rca_of_issue": "n/a — feature verification, all specified behaviors pass. The only surprise was pytest-xdist parallelization producing false-negatives; running with -n0 resolves it."
+}

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Header
+from fastapi import FastAPI, APIRouter, HTTPException, Header, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -120,6 +120,59 @@ async def cascade_admin_permissions(admin_id: str) -> None:
             {"id": sup["id"]},
             {"$set": {"permissions": clipped, "updatedAt": now_iso()}},
         )
+
+
+async def cascade_admin_disabled(admin_id: str, disabled: bool) -> int:
+    """Called after an admin's `disabled` flag flips. Mirrors the flag
+    onto every supervisor under that admin so the whole tenant loses
+    (or regains) access at once.
+
+    Returns the number of supervisors updated so callers can log it.
+    """
+    admin = await db.users.find_one({"id": admin_id})
+    if not admin or admin.get("role") != "admin":
+        return 0
+    result = await db.users.update_many(
+        {"role": "supervisor", "createdBy": admin_id, "disabled": {"$ne": disabled}},
+        {"$set": {"disabled": disabled, "updatedAt": now_iso()}},
+    )
+    return result.modified_count or 0
+
+
+# ---------- Auth guard for mutating endpoints ----------
+
+
+DISABLED_MSG = "Account Disabled. Please contact Super Admin."
+
+
+async def require_active_user(
+    x_user_id: Optional[str] = Header(default=None, alias="X-User-Id"),
+) -> Optional[Dict[str, Any]]:
+    """Dependency that blocks disabled accounts from mutating anything.
+
+    The frontend attaches the acting user's id via the `X-User-Id`
+    header on every request. We look the user up:
+      • unknown / missing header → let it through (legacy clients,
+        signin/register bootstrap, offline sync-poll etc still work)
+      • found + `disabled: true` → 403 with the standard message
+      • found + role=supervisor + parent admin `disabled: true` → 403
+        (cascade catches devices that were signed in before the admin
+        got disabled and haven't picked up the flag yet)
+    """
+    if not x_user_id:
+        return None
+    user = await db.users.find_one({"id": x_user_id})
+    if not user:
+        return None
+    if user.get("disabled"):
+        raise HTTPException(status_code=403, detail=DISABLED_MSG)
+    if user.get("role") == "supervisor":
+        parent_id = user.get("createdBy")
+        if parent_id:
+            parent = await db.users.find_one({"id": parent_id})
+            if parent and parent.get("disabled"):
+                raise HTTPException(status_code=403, detail=DISABLED_MSG)
+    return user
 
 
 # ---------- Models ----------
@@ -935,6 +988,21 @@ async def update_user(uid: str, body: UserPatch):
     # every supervisor under that admin so revocations propagate.
     if "permissions" in patch and target_role == "admin":
         await cascade_admin_permissions(uid)
+    # HIERARCHY: when an admin's `disabled` flag flips, mirror it onto
+    # every supervisor they created so the whole tenant loses access at
+    # once (and regains it in sync when the admin is re-enabled).
+    if "disabled" in patch and target_role == "admin":
+        try:
+            n = await cascade_admin_disabled(uid, bool(patch["disabled"]))
+            if n:
+                logger.info(
+                    "Cascade %s to %d supervisor(s) under admin %s",
+                    "disable" if patch["disabled"] else "enable",
+                    n,
+                    uid,
+                )
+        except Exception as e:
+            logger.warning("cascade_admin_disabled failed: %s", e)
     updated = await db.users.find_one({"id": uid})
     return strip_mongo_id(updated)
 
@@ -961,7 +1029,10 @@ def make_crud(name: str, collection: str, ModelCls):
         return [strip_mongo_id(r) for r in rows]
 
     @api.post(f"/{name}", name=f"create_{name}")
-    async def _create(body: Dict[str, Any]):
+    async def _create(
+        body: Dict[str, Any],
+        actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    ):
         body.setdefault("id", new_id())
         body.setdefault("createdAt", now_iso())
         body["updatedAt"] = now_iso()
@@ -976,7 +1047,11 @@ def make_crud(name: str, collection: str, ModelCls):
         return obj.model_dump()
 
     @api.patch(f"/{name}/{{oid}}", name=f"update_{name}")
-    async def _update(oid: str, body: Dict[str, Any]):
+    async def _update(
+        oid: str,
+        body: Dict[str, Any],
+        actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    ):
         target = await db[collection].find_one({"id": oid})
         if not target:
             raise HTTPException(404, f"{name[:-1]} not found")
@@ -987,7 +1062,10 @@ def make_crud(name: str, collection: str, ModelCls):
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
     @api.delete(f"/{name}/{{oid}}", name=f"delete_{name}")
-    async def _delete(oid: str):
+    async def _delete(
+        oid: str,
+        actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    ):
         # Soft-delete so the deletion propagates to other devices through
         # the /sync delta (which returns rows updated after `since`).
         await db[collection].update_one(

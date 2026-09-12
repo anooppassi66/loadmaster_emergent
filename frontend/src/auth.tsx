@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import type { User, UserPermissions, UserRole } from "./types";
 import { SUPERVISOR_KEY_REQUIRES } from "./types";
 import { getCurrentUser } from "./store";
+import { setApiActor } from "./api";
 
 type AuthCtx = {
   user: User | null;
@@ -24,6 +25,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refresh = async () => {
     const u = await getCurrentUser();
     setUser(u);
+    // Keep the API layer's actor id in sync so every backend call
+    // carries the X-User-Id header for the disabled-account guard.
+    setApiActor(u ? u.id : null);
   };
 
   useEffect(() => {

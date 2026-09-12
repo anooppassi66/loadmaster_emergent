@@ -148,8 +148,43 @@ export async function pullFromServer(): Promise<SyncStats> {
     );
   }
   await AsyncStorage.setItem(LAST_SYNC, data.serverTime);
+  // Post-sync safety: if the currently signed-in user (or their parent
+  // admin) has just been disabled by the Super Admin, fire the hook so
+  // the app forces sign-out. This keeps devices that were already
+  // logged in from staying inside a "read only" state without knowing
+  // why every save now fails.
+  try {
+    const users: any[] = (data as any).users || [];
+    if (users.length) {
+      const currentId = await AsyncStorage.getItem("gsm:session");
+      if (currentId) {
+        const me = users.find((u) => u.id === currentId);
+        if (me && me.disabled) {
+          notifyAccountDisabled();
+        } else if (me && me.role === "supervisor" && me.createdBy) {
+          const parent = users.find((u) => u.id === me.createdBy);
+          if (parent && parent.disabled) notifyAccountDisabled();
+        }
+      }
+    }
+  } catch {
+    /* noop */
+  }
   const newTrips = (data.trips || []).filter((t: any) => totals.trips > 0);
   return { serverTime: data.serverTime, totals, newTrips };
+}
+
+// Wired by the auth layer — see setSyncOnDisabled().
+let ON_DISABLED_HOOK: (() => void) | null = null;
+export function setSyncOnDisabled(fn: (() => void) | null) {
+  ON_DISABLED_HOOK = fn;
+}
+function notifyAccountDisabled() {
+  try {
+    ON_DISABLED_HOOK?.();
+  } catch {
+    /* noop */
+  }
 }
 
 /** Force a full re-pull (ignore last-sync timestamp). Useful on login. */

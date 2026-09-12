@@ -6,8 +6,10 @@ import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { colors } from "../src/theme";
-import { hasAnyUser, seedIfEmpty } from "../src/store";
-import { ToastProvider } from "../src/Toast";
+import { hasAnyUser, seedIfEmpty, signOut } from "../src/store";
+import { setOnAccountDisabled } from "../src/api";
+import { setSyncOnDisabled } from "../src/sync";
+import { ToastProvider, useToast } from "../src/Toast";
 import { AuthProvider, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
 
@@ -32,9 +34,35 @@ if (Platform.OS !== "web") {
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, ready } = useAuth();
+  const { user, ready, refresh } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+  const toast = useToast();
+
+  // Wire the "account disabled" hook once. When the backend rejects
+  // a request with 403 because the current admin (or their parent
+  // admin) has been disabled, we sign the user out and bounce them
+  // to Login with a clear toast.
+  useEffect(() => {
+    const handleDisabled = () => {
+      (async () => {
+        toast.show("Account Disabled. Please contact Super Admin.", "error");
+        try {
+          await signOut();
+        } catch {
+          /* noop */
+        }
+        await refresh();
+        router.replace("/login");
+      })();
+    };
+    setOnAccountDisabled(handleDisabled);
+    setSyncOnDisabled(handleDisabled);
+    return () => {
+      setOnAccountDisabled(null);
+      setSyncOnDisabled(null);
+    };
+  }, [router, toast, refresh]);
 
   useEffect(() => {
     if (ready) {
