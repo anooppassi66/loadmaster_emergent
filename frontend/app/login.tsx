@@ -683,8 +683,8 @@ const styles = StyleSheet.create({
   },
   hero: {
     width: "100%",
-    height: 220,
-    marginTop: spacing.sm,
+    height: 200,
+    marginTop: spacing.xs,
     overflow: "hidden",
   },
   heroImg: {
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
   },
   card: {
     marginHorizontal: spacing.lg,
-    marginTop: -32,
+    marginTop: -70,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     paddingHorizontal: spacing.lg,
