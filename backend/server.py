@@ -817,9 +817,19 @@ async def forgot_start(body: ForgotStartIn):
     p = norm_phone(body.phone)
     user = await db.users.find_one({"role": body.role, "phoneNorm": p})
     if not user or not user.get("securityQuestion"):
+        # Guide the user to whoever CAN reset their PIN, based on role:
+        #   • supervisor → their parent admin
+        #   • admin      → the Super Admin
+        #   • super_admin→ any other super_admin (rare; usually direct DB reset)
+        if body.role == "supervisor":
+            who = "Ask your admin to reset your PIN from Manage → Users."
+        elif body.role == "admin":
+            who = "Ask your Super Admin to reset your PIN from Manage → Users."
+        else:
+            who = "Contact support to reset your PIN."
         raise HTTPException(
             404,
-            "No recovery question set. Ask your admin to reset your PIN.",
+            f"No recovery question set. {who}",
         )
     return {"question": user["securityQuestion"]}
 

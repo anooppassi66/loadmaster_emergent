@@ -175,6 +175,18 @@ export default function ForgotPinScreen() {
               />
 
               {error ? <Text style={styles.errText}>{error}</Text> : null}
+              {error && /No recovery question/i.test(error) ? (
+                <View style={styles.helpBox}>
+                  <Text style={styles.helpTitle}>How to fix this</Text>
+                  <Text style={styles.helpBody}>
+                    {role === "supervisor"
+                      ? "Ask your Admin to open Manage → Users, edit your account, and set a new PIN. Sign in with the new PIN, then set a recovery question from Profile so future resets work on your own."
+                      : role === "admin"
+                        ? "Ask the Super Admin to open Manage → Users, edit your account, and set a new PIN. Sign in with the new PIN, then set a recovery question from Profile so future resets work on your own."
+                        : "Contact support to reset the Super Admin PIN."}
+                  </Text>
+                </View>
+              ) : null}
               <Button
                 testID="forgot-continue"
                 label={busy ? "Checking…" : "Continue"}
@@ -182,6 +194,16 @@ export default function ForgotPinScreen() {
                 disabled={busy}
                 fullWidth
               />
+              {error && /No recovery question/i.test(error) ? (
+                <Pressable
+                  testID="forgot-back-to-login"
+                  onPress={() => router.replace("/login")}
+                  hitSlop={8}
+                  style={{ alignSelf: "center", marginTop: spacing.md }}
+                >
+                  <Text style={styles.linkText}>Back to Login</Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
 
@@ -421,6 +443,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     marginBottom: 6,
+  },
+  helpBox: {
+    marginTop: 8,
+    marginBottom: 12,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  helpTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    marginBottom: 4,
+    letterSpacing: 0.2,
+  },
+  helpBody: {
+    fontSize: 12,
+    color: colors.onSurface,
+    fontWeight: "600",
+    lineHeight: 17,
   },
   linkText: {
     color: colors.brandPrimary,
