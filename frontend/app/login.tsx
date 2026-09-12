@@ -13,7 +13,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -256,26 +255,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#EAF2FA" }}>
-      <ImageBackground
-        source={require("../assets/images/login-bg.jpg")}
-        resizeMode="cover"
-        style={StyleSheet.absoluteFill}
-        imageStyle={{ opacity: 0.9 }}
-      />
-      {/* Very light overlay so form text stays legible against the busy
-          top half of the image while keeping the truck / quarry vibes. */}
-      <LinearGradient
-        colors={[
-          "rgba(255,255,255,0.20)",
-          "rgba(255,255,255,0.30)",
-          "rgba(255,255,255,0.15)",
-        ]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -283,18 +263,22 @@ export default function LoginScreen() {
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
-            paddingTop: insets.top + spacing.sm,
-            paddingBottom: insets.bottom,
+            paddingBottom: insets.bottom + spacing.md,
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
         >
-          {/* Brand logo — always fixed GSM Suppliers, never from business settings */}
-          <View style={styles.logoWrap}>
-            <Text style={styles.gsmText}>GSM</Text>
-            <Text style={styles.suppliersText}>SUPPLIERS</Text>
+          {/* Compact fixed GSM Suppliers wordmark — kept above the hero
+              image so the brand is present even on the login screen. */}
+          <View style={[styles.logoWrap, { marginTop: insets.top + spacing.sm }]}>
+            <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+              <Text style={styles.gsmText}>GSM</Text>
+              <Text style={[styles.suppliersText, { marginLeft: 8 }]}>
+                SUPPLIERS
+              </Text>
+            </View>
             <View style={styles.tagWrap}>
               <View style={styles.tagLine} />
               <Text style={styles.tagText}>{BRAND_TAGLINE}</Text>
@@ -302,7 +286,20 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* Welcome Card */}
+          {/* Top hero image — quarry + dump truck. Welcome card overlaps
+              its bottom edge, matching the reference design 1:1. */}
+          <View style={styles.hero}>
+            <ImageBackground
+              source={require("../assets/images/login-bg.jpg")}
+              resizeMode="cover"
+              style={styles.heroImg}
+            />
+            {/* Yellow crescent decoration flowing from the image into
+                the white area, mirroring the reference. */}
+            <View pointerEvents="none" style={styles.heroCrescent} />
+          </View>
+
+          {/* Welcome Card — overlaps the image's bottom edge */}
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
             <Text style={styles.subtitle}>
@@ -642,22 +639,20 @@ const styles = StyleSheet.create({
   },
   logoWrap: {
     alignItems: "center",
-    marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
   gsmText: {
     color: "#DC2626",
-    fontSize: 40,
+    fontSize: 28,
     fontWeight: "900",
     letterSpacing: 1,
-    lineHeight: 42,
+    lineHeight: 30,
   },
   suppliersText: {
     color: "#0F172A",
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: "900",
-    letterSpacing: 2.5,
-    marginTop: 2,
+    letterSpacing: 2,
   },
   brandLogoImg: {
     width: 96,
@@ -685,18 +680,39 @@ const styles = StyleSheet.create({
     letterSpacing: 1.6,
     marginHorizontal: 8,
   },
+  hero: {
+    width: "100%",
+    aspectRatio: 16 / 11,
+    marginTop: spacing.md,
+    overflow: "hidden",
+  },
+  heroImg: {
+    width: "100%",
+    height: "100%",
+  },
+  heroCrescent: {
+    position: "absolute",
+    right: -30,
+    bottom: -30,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "#FCD34D",
+    opacity: 0.9,
+  },
   card: {
     marginHorizontal: spacing.lg,
+    marginTop: -32,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     shadowColor: "#0F172A",
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.1,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    elevation: 6,
   },
   welcome: {
     fontSize: 18,
