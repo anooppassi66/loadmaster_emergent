@@ -961,3 +961,38 @@ opt-out when no gmail is set.
 **Verified** by tapping send → restarting backend → verify still finds
 the code (returns "Incorrect OTP" for wrong input instead of "No OTP
 requested" — persistence proven).
+
+
+## Update (Jun 2026) — Fix: Admin → Supervisor permissions weren't persisting
+
+**Bugs reported (user):** "Admin user Permission not working — Supervisor section"
+
+**Root cause 1: Backend Pydantic model silently dropped `canCreateBill`**
+The frontend now sends `canCreateBill` in the `UserPermissions` payload,
+but the FastAPI `UserPermissions` model didn't have the field →
+Pydantic silently ignored it on every POST / PATCH → the toggle Ravi
+flipped in the "Set Permissions" modal was never persisted. Any Create
+Bill setting was lost the moment Save was tapped.
+
+**Fix**: added `canCreateBill: Optional[bool] = None` to
+`backend/server.py::UserPermissions` and also set
+`model_config = {"extra": "ignore"}` so future optional gates
+degrade gracefully (silently dropped) instead of returning a hard 422.
+
+**Root cause 2: `null` ≠ `undefined` on the frontend**
+When a fresh supervisor was created, Mongo echoed back `canAccess*:
+null` for every unset Optional field. The frontend used
+`Boolean(perms[key])` in several places — and `Boolean(null)` is
+`false` — so brand-new supervisors incorrectly rendered "1/13 on" in
+the count pill and every module chip was hidden.
+
+**Fix**: `hasAccess` (auth.tsx), `adminCanGrant` and
+`clipSupervisorPermissions` (types.ts), plus every count / chip /
+toggle default in `app/users.tsx` now treat both `undefined` AND
+`null` as "granted". Only a literal `false` denies. This matches the
+runtime semantics so the count pill and actual access never disagree.
+
+**Testing**: iteration_24 — 11/11 flow steps pass (seed supervisor →
+edit → toggle Create Bill + Trips off → save → verify persistence in
+Mongo → supervisor login → FAB hidden + route bounced → re-toggle on
+→ FAB visible again).

@@ -1,5 +1,5 @@
 {
-  "summary": "Iteration 8 — Full backend + frontend QA of GSM Suppliers Expo app covering all High/Medium/Low items from the review request. Backend: 17/17 pytest cases pass (tests/test_iteration_8.py) — one-super-admin enforcement, duplicate phone rejection (POST + PATCH), duplicate PIN within role, /api/users/cleanup-duplicates keeps oldest / removes newer (verified via direct mongo insert of 2 same-phone users then GET), /api/forgot-pin start→verify→reset happy path with NFKC/trim/collapse/casefold normalisation ('  BIRYANI  ' matches stored 'Biryani'), 5-strike 429 lockout, reset-token single-use enforcement (2nd use → 400), Attendance CRUD + inclusion in /api/sync, Driver monthlySalary persisted (float, round-trip), trip denorm names (materialName/customerName/vehicleNumber/driverName) present in mongo doc after POST, and /api/trips/backfill-denorm fills missing names and returns {updated,total}. Frontend (Playwright, mobile 390x844): app boots, login screen renders with Forgot password? link, Forgot-PIN wizard step 1→2 works (returns 'What is your mother\\'s name?'), wrong answer stays on step 2 with inline 'Incorrect answer. Please try again.' error, Super Admin login (Sandeep/1111) succeeds and lands on Home. Add-Trip screen: Site Location field renders with placeholder 'Where is the delivery going?', label is uppercase via CSS textTransform (visually 'SITE LOCATION'), 'no optional' text; saving with empty site shows inline error 'Please enter the site location' scoped to the field (verified in body text and screenshot). Manage Users → Refresh chip is wired to apiCleanupUsers() → fullResync() → toast 'Cleaned N duplicates' / 'Refreshed from server' (code path verified). addUser in store.ts pushes to server FIRST and re-throws 400 messages ('already exists' / 'Super Admin' / 'uses this password') without persisting locally. No React Native red screens; only pre-existing shadow* / useNativeDriver web warnings.",
+  "summary": "RETEST of iteration_23 Admin → Supervisor permissions flow after two fixes: (a) backend UserPermissions gained canCreateBill: Optional[bool] = None plus model_config extra=ignore; (b) frontend hasAccess/adminCanGrant/clipSupervisorPermissions and all Boolean(perms[m.key]) call-sites in app/users.tsx now treat both undefined and null as 'granted'. All 11 review steps PASS. Seeded fresh supervisor 'Sunil Test' (id=692dc6ff-f5a2-4449-b752-30c47f4109a8, phone 9990001111, PIN 2323) under Ravi (3ae13683-0cc5-44f7-bd6e-45fb36e642ac) via POST /api/users — freshly created row still has canAccess* = null in Mongo, but the FE null-fallback now correctly reports 13/13 on. Verified: (1) Login as Ravi succeeds. (2) Manage → Users → Sunil Test row → bottom sheet → Edit User opens edit form. (3) Supervisor Permissions pill in edit form reads exactly '13 / 13 on' — the previous 1/13 bug is gone. (4) Set Permissions modal opens with header '13/13' and 13 rows including modal-perm-canCreateBill (all rendered ON by default). (5) Toggled modal-perm-canCreateBill and modal-perm-canAccessTrips OFF → Save Permissions → pill on edit form updates to '11 / 13 on' and Trips chip disappears. (6) Main-form Update tap navigates back to Users list, no error. (7) GET /api/users → Sunil's permissions.canCreateBill === false AND permissions.canAccessTrips === false (Pydantic model persistence fix confirmed). (8) Logged in as Sunil (9990001111 / 2323). (9) Landed on /trips (supervisor default); tab-create-bill FAB count=0 (NOT visible); direct navigation to /create-bill redirected to /trips (screenshot shows trips screen body, not create-bill form). (10) Logged back as Ravi → edit Sunil → Set Permissions → modal header opens at '11/13' (state persisted correctly) → toggled Create Bill back ON → Save Permissions → main-form Update. (11) Re-logged as Sunil → tab-create-bill FAB visible=True with 'Create Bill' label at bottom bar; direct /create-bill URL now renders the actual Create Bill form. Final GET /api/users showed canCreateBill=True, canAccessTrips=False as expected. Cleanup: DELETE /api/users/692dc6ff-f5a2-4449-b752-30c47f4109a8 returned {ok:true}, verified absent on subsequent GET. No React Native red screen, only pre-existing 'shadow*' deprecation warnings on RN Web.",
   "backend_issues": {"critical": [], "minor": []},
   "frontend_issues": {
     "ui_bugs": [],
@@ -8,27 +8,31 @@
     "react_native_issues": []
   },
   "test_report_links": [
-    "/app/backend/tests/test_iteration_8.py",
-    "/app/backend/tests/conftest.py",
-    "/app/test_reports/pytest/pytest_results.xml"
+    "/tmp/rt_login.png",
+    "/tmp/rt_users.png",
+    "/tmp/rt_edit_sunil.png",
+    "/tmp/rt_modal.png",
+    "/tmp/rt_after_perm_save.png",
+    "/tmp/rt_form_saved.png",
+    "/tmp/rt_sunil_home.png",
+    "/tmp/rt_sunil_createbill.png",
+    "/tmp/rt_step10_modal_before.png",
+    "/tmp/rt_step10_saved.png",
+    "/tmp/rt_sunil_step11.png",
+    "/tmp/rt_sunil_createbill_ok.png"
   ],
   "action_items": [],
   "critical_code_review_comments": [
-    "server.py forgot-pin rate limiter is in-memory (module-level dicts). Restarting backend clears lockouts and tokens — acceptable for MVP but documented behaviour must remain (verify_reset does not survive worker restart).",
-    "server.py update_user allows PATCHing pin without changing role; the dup check uses target['role'] as fallback which is correct, but a supervisor promoted to admin whose new PIN collides with an existing admin PIN is caught only because 'pin' or 'role' triggers the block — good.",
-    "store.ts addUser awaits pushEntitySync BEFORE local persist (lines 766-786). Non-semantic errors are swallowed as offline — this is by design but means a genuine backend 500 will silently create a local-only user; consider surfacing unknown errors too.",
-    "add-trip.tsx passes label 'Site Location' (Field applies textTransform:uppercase via fieldLabel style). No functional issue but relying on CSS uppercase means text remains 'Site Location' in the DOM — accessibility readers will still say 'Site Location'.",
-    "Non-blocking: 'shadow*' style props deprecation warning and 'useNativeDriver missing on web' warning appear on every screen — pre-existing on RN Web.",
-    "_layout.tsx supervisor allow-list uses `perms?.canAddDriver === true` (opt-in) but `canAddExpense !== false` / `canMarkAttendance !== false` (opt-out). Matches the requirement, but the inconsistency (driver default OFF vs expense/attendance default ON) is easy to miss — worth a comment in code."
+    "Freshly created supervisors still land in Mongo with canAccess* = null (not true). This is safe now that the FE null-fallback treats null as granted, but the FE/BE null-semantics dependency is fragile — a future consumer that does `Boolean(perms.canAccessX)` outside app/users.tsx and src/auth.tsx would regress. Consider seeding DEFAULT_SUPERVISOR_PERMISSIONS with every canAccess* = true at POST /api/users time (server-side) so DB is unambiguous.",
+  "backend/server.py:127 UserPermissions declares canCreateBill: Optional[bool] = None — matches the frontend contract and round-trips correctly. Good. The model_config = {'extra': 'ignore'} is a nice future-proofing knob but silently drops typos; consider logging unknown-field keys in dev.",
+    "clip_supervisor_permissions (server.py:99-104) uses `sup_has_module = True if sup_val is None else bool(sup_val)` — same null-as-granted semantics as the FE. Confirmed no drift after retest.",
+    "app/users.tsx has null-checks copy-pasted in 6+ places (lines 60, 495-496, 517-518, 531-532, 593, 1133, 1214). Would benefit from a shared helper `isGranted(v) => v == null ? true : Boolean(v)` co-located with types.ts to prevent future skew."
   ],
-  "updated_files": [
-    "/app/backend/tests/conftest.py",
-    "/app/backend/tests/test_iteration_8.py"
-  ],
-  "success_rate": {"backend": "100% (17/17)", "frontend": "100% of smoke flows tested"},
-  "seed_data_creation": "No permanent seed data. All test fixtures create records prefixed with TEST_ and delete them in teardown_class. Live users seen in DB: Sandeep (super_admin/9666888937/1111 no security question), Ravi (admin/9666888923/2222, Q='What is your mother\\'s name?'), Ranji (supervisor/9666505054/1234).",
+  "updated_files": [],
+  "success_rate": {"backend": "100% (canCreateBill and canAccessTrips both round-tripped)", "frontend": "100% (11/11 review steps PASS)"},
+  "seed_data_creation": "Seeded supervisor 'Sunil Test' (id=692dc6ff-f5a2-4449-b752-30c47f4109a8, phone 9990001111, PIN 2323, securityQuestion=\"What is your mother's name?\", securityAnswer=Sita) under Ravi (id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac). Deleted at end via DELETE /api/users/692dc6ff-f5a2-4449-b752-30c47f4109a8 → {\"ok\":true}. Verified subsequent GET no longer returns this user.",
   "retest_needed": false,
-  "should_main_agent_self_test": true,
-  "context_for_next_testing_agent": "Backend base URL for direct tests: http://localhost:8001 (EXPO_PUBLIC_BACKEND_URL). MongoDB is at mongodb://localhost:27017 db=test_database. Sandeep super_admin has NO securityQuestion set — cannot be used for forgot-pin wizard end-to-end via UI. Use admin Ravi (9666888923) whose Q='What is your mother\\'s name?' — answer unknown, so only wrong-path is testable via UI. Backend tests create their own users with known Q/A. Field testIDs render on <input>, SelectRow testIDs render on the pressable row. Site Location label 'SITE LOCATION' is achieved via CSS textTransform:uppercase — DOM text is 'Site Location'. Playwright verify with screenshot or getComputedStyle, NOT text-content match.",
-  "rca_of_issue": "N/A — no bugs found in this iteration; all items in the review request work as specified."
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Both iteration_23 blockers are fixed. UserPermissions in backend/server.py now includes canCreateBill and model_config extra=ignore. Frontend hasAccess (src/auth.tsx), adminCanGrant + clipSupervisorPermissions (src/types.ts), and every Boolean(perms[m.key]) site in app/users.tsx now treats null the same as undefined (granted). Manual QA no longer needed for this feature. If you regress: fresh supervisor rows still store canAccess* as null in Mongo (not true), so any new consumer that uses Boolean(v) instead of the isGranted-style guard will incorrectly deny access — audit new code for that pattern.",
+  "rca_of_issue": "N/A — retest, both root causes confirmed fixed. (1) canCreateBill now on the Pydantic model so FastAPI no longer strips it; GET /api/users after save shows canCreateBill=false when admin toggles it off, and =true when admin toggles it back on. (2) FE null-as-granted fallback restored the '13/13 on' default for freshly-seeded supervisors and made the Set Permissions modal open with every toggle correctly on. Full end-to-end Create Bill enforcement now works: admin off → supervisor FAB hidden AND /create-bill route redirects; admin on → supervisor FAB visible AND /create-bill renders."
 }

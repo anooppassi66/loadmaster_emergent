@@ -131,6 +131,10 @@ class UserPermissions(BaseModel):
     canAddDriver: bool = False
     canAddExpense: bool = True
     canMarkAttendance: bool = True
+    # Optional: gates the "Create Bill" manual weighbridge/invoice flow
+    # for admins AND supervisors. Undefined defaults to True on the
+    # frontend so existing accounts don't lose the feature on upgrade.
+    canCreateBill: Optional[bool] = None
     # Admin-scope module gates (Super Admin controls these per Admin).
     # Optional so existing rows without these fields default to full access
     # on the frontend.
@@ -146,6 +150,12 @@ class UserPermissions(BaseModel):
     canManageSupervisors: Optional[bool] = None
     canViewDashboardAnalytics: Optional[bool] = None
     canEditBranding: Optional[bool] = None
+
+    # Allow the frontend to send extra optional fields (like new gates
+    # we add in future releases) without a hard 422 — Pydantic silently
+    # drops them so mismatched clients degrade gracefully instead of
+    # breaking the entire save.
+    model_config = {"extra": "ignore"}
 
 
 class User(BaseModel):

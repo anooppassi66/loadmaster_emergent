@@ -91,16 +91,19 @@ export function hasAccess(
   if (user.role === "super_admin") return true;
   if (user.role === "admin") {
     const v = user.permissions?.[key];
-    return v === undefined ? true : Boolean(v);
+    // Treat both undefined and null (Mongo-echoed unset Optional) as
+    // "not explicitly denied" → granted. Only a literal `false` blocks.
+    return v === undefined || v === null ? true : Boolean(v);
   }
   // ---- Supervisor path ----
   const ownVal = user.permissions?.[key];
-  const ownAllows = ownVal === undefined ? true : Boolean(ownVal);
+  const ownAllows = ownVal === undefined || ownVal === null ? true : Boolean(ownVal);
   if (!ownAllows) return false;
   const gate = SUPERVISOR_KEY_REQUIRES[key];
   if (gate && parentAdmin) {
     const adminVal = parentAdmin.permissions?.[gate];
-    const adminAllows = adminVal === undefined ? true : Boolean(adminVal);
+    const adminAllows =
+      adminVal === undefined || adminVal === null ? true : Boolean(adminVal);
     if (!adminAllows) return false;
   }
   return true;

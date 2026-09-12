@@ -205,7 +205,10 @@ export function adminCanGrant(
   // For a supervisor-scope key, resolve to its admin-scope gate.
   const gate = SUPERVISOR_KEY_REQUIRES[key] ?? key;
   const val = admin?.[gate];
-  return val === undefined ? true : Boolean(val);
+  // Treat both undefined AND null (Mongo-echoed unset Optional field)
+  // as "granted" — only a literal `false` denies. This matches the
+  // runtime hasAccess() semantics so the two never disagree.
+  return val === undefined || val === null ? true : Boolean(val);
 }
 
 /** Clip a supervisor's permissions to the intersection of the admin's
@@ -244,7 +247,8 @@ export function clipSupervisorPermissions(
   // 2) Derive supervisor-scope action keys from the corresponding module.
   for (const [sup_key, admin_gate] of Object.entries(SUPERVISOR_KEY_REQUIRES)) {
     const supModule = (base as any)[admin_gate];
-    const supHasModule = supModule === undefined ? true : Boolean(supModule);
+    const supHasModule =
+      supModule === undefined || supModule === null ? true : Boolean(supModule);
     const adminHasModule = adminCanGrant(admin, admin_gate as keyof UserPermissions);
     (base as any)[sup_key] = supHasModule && adminHasModule;
   }

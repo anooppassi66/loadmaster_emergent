@@ -52,8 +52,15 @@ const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
 ];
 
 function countGranted(perms: UserPermissions): number {
+  // Treat undefined/null as granted (defaults-are-on model) — matches
+  // the runtime `hasAccess()` semantics so the count pill and the actual
+  // access always agree.
   return ADMIN_PERMISSION_MODULES.reduce(
-    (n, m) => n + (perms[m.key] ? 1 : 0),
+    (n, m) => {
+      const v = perms[m.key];
+      const granted = v === undefined || v === null ? true : Boolean(v);
+      return n + (granted ? 1 : 0);
+    },
     0,
   );
 }
@@ -483,7 +490,11 @@ export default function UsersScreen() {
                   <Text style={styles.permCountPill}>
                     {ADMIN_PERMISSION_MODULES.filter(
                       (m) =>
-                        Boolean(permissions[m.key]) &&
+                        // Treat undefined/null as granted so newly-created
+                        // supervisors show "13/13 on" instead of "1/13 on".
+                        (permissions[m.key] === undefined ||
+                          permissions[m.key] === null ||
+                          Boolean(permissions[m.key])) &&
                         (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
                     ).length}{" "}
                     /{" "}
@@ -503,7 +514,9 @@ export default function UsersScreen() {
                 <View style={styles.permChipsRow}>
                   {ADMIN_PERMISSION_MODULES.filter(
                     (m) =>
-                      Boolean(permissions[m.key]) &&
+                      (permissions[m.key] === undefined ||
+                        permissions[m.key] === null ||
+                        Boolean(permissions[m.key])) &&
                       (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
                   )
                     .slice(0, 6)
@@ -515,7 +528,9 @@ export default function UsersScreen() {
                   {(() => {
                     const allowedGranted = ADMIN_PERMISSION_MODULES.filter(
                       (m) =>
-                        Boolean(permissions[m.key]) &&
+                        (permissions[m.key] === undefined ||
+                          permissions[m.key] === null ||
+                          Boolean(permissions[m.key])) &&
                         (isSuperAdmin || adminCanGrant(me?.permissions, m.key)),
                     ).length;
                     return allowedGranted > 6 ? (
@@ -573,9 +588,12 @@ export default function UsersScreen() {
                   Tap {"\"Add Permission\""} to choose which features this Admin can open.
                 </Text>
                 <View style={styles.permChipsRow}>
-                  {ADMIN_PERMISSION_MODULES.filter((m) =>
-                    Boolean(permissions[m.key]),
-                  )
+                  {ADMIN_PERMISSION_MODULES.filter((m) => {
+                    const v = permissions[m.key];
+                    return v === undefined || v === null
+                      ? true
+                      : Boolean(v);
+                  })
                     .slice(0, 6)
                     .map((m) => (
                       <View key={m.key} style={styles.permChip}>
@@ -1110,7 +1128,11 @@ function PermissionModal({
   );
   const total = visibleModules.length;
   const granted = visibleModules.reduce(
-    (n, m) => n + (draft[m.key] ? 1 : 0),
+    (n, m) => {
+      const v = draft[m.key];
+      const isGranted = v === undefined || v === null ? true : Boolean(v);
+      return n + (isGranted ? 1 : 0);
+    },
     0,
   );
   const allOn = total > 0 && granted === total;
@@ -1187,18 +1209,22 @@ function PermissionModal({
             contentContainerStyle={{ paddingBottom: spacing.sm }}
             showsVerticalScrollIndicator
           >
-            {visibleModules.map((mod) => (
-              <PermToggle
-                key={mod.key}
-                testID={`modal-perm-${mod.key}`}
-                label={mod.label}
-                hint={mod.description}
-                value={Boolean(draft[mod.key])}
-                onChange={(v) =>
-                  setDraft((p) => ({ ...p, [mod.key]: v }))
-                }
-              />
-            ))}
+            {visibleModules.map((mod) => {
+              const v = draft[mod.key];
+              const on = v === undefined || v === null ? true : Boolean(v);
+              return (
+                <PermToggle
+                  key={mod.key}
+                  testID={`modal-perm-${mod.key}`}
+                  label={mod.label}
+                  hint={mod.description}
+                  value={on}
+                  onChange={(nv) =>
+                    setDraft((p) => ({ ...p, [mod.key]: nv }))
+                  }
+                />
+              );
+            })}
             {visibleModules.length === 0 ? (
               <Text style={modalStyles.emptyHint}>
                 Your Super Admin hasn&apos;t granted you any modules yet, so
