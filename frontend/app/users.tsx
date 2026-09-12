@@ -77,6 +77,7 @@ export default function UsersScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
   const [role, setRole] = useState<UserRole>(
     // Admins can only create supervisors; Super Admin defaults to admin.
     "admin",
@@ -190,6 +191,7 @@ export default function UsersScreen() {
     setName("");
     setPhone("");
     setPin("");
+    setShowPin(false);
     setRole("admin");
     setPermissions({ ...DEFAULT_ADMIN_PERMISSIONS });
     setSecQ(SECURITY_QUESTIONS[0]);
@@ -489,10 +491,24 @@ export default function UsersScreen() {
                 setErrors((e) => ({ ...e, pin: undefined }));
               }}
               keyboardType="number-pad"
-              secureTextEntry
+              secureTextEntry={!showPin}
               maxLength={4}
               mono
               error={errors.pin}
+              right={
+                <Pressable
+                  testID="user-pin-toggle"
+                  onPress={() => setShowPin((v) => !v)}
+                  hitSlop={10}
+                  style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                >
+                  <Ionicons
+                    name={showPin ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color={colors.muted}
+                  />
+                </Pressable>
+              }
             />
             <SelectRow
               testID="user-role"
