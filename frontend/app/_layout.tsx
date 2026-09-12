@@ -3,6 +3,7 @@ import { Image, LogBox, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { colors } from "../src/theme";
 import { hasAnyUser, seedIfEmpty } from "../src/store";
@@ -10,6 +11,11 @@ import { ToastProvider } from "../src/Toast";
 import { AuthProvider, useAuth } from "../src/auth";
 
 LogBox.ignoreAllLogs(true);
+
+// Keep the native splash visible until auth state is ready, then reveal
+// the first screen. Without this the splash flashes for a fraction of a
+// second and users see a blank gray view while the auth cache loads.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Prewarm icon assets - keep as-is
 const iconAssets = [
@@ -28,6 +34,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, ready } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+
+  useEffect(() => {
+    if (ready) {
+      // Hide the native splash as soon as the auth cache is loaded so
+      // the first real screen (Login / Onboarding / Tabs) becomes visible.
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready]);
 
   useEffect(() => {
     if (!ready) return;
