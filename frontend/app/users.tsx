@@ -874,6 +874,11 @@ export default function UsersScreen() {
                       </View>
                     ) : null}
                   </View>
+                  {u.businessName && (u.role === "admin" || u.role === "super_admin") ? (
+                    <Text style={styles.rowBusiness} numberOfLines={1}>
+                      🏢 {u.businessName}
+                    </Text>
+                  ) : null}
                   <Text style={styles.rowPhone}>
                     {u.phone}
                     {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
@@ -1523,6 +1528,12 @@ const styles = StyleSheet.create({
   avatarText: { fontWeight: "900", fontSize: 16 },
   rowName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   rowPhone: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  rowBusiness: {
+    fontSize: 12,
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
+    fontWeight: "600",
+  },
   rolePill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
