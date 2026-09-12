@@ -95,6 +95,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "purchase-bills": true,
           "add-purchase-bill": true,
           "supervisor-balance": true,
+          profile: true,
           attendance: perms?.canMarkAttendance !== false,
         };
         if (first && allowedTop[first] === true) return;
@@ -157,6 +158,7 @@ export default function RootLayout() {
                 <Stack.Screen name="quotes-history" options={{ presentation: "card" }} />
                 <Stack.Screen name="backup" options={{ presentation: "card" }} />
                 <Stack.Screen name="manage" options={{ presentation: "card" }} />
+                <Stack.Screen name="profile" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-advances" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-balance/[id]" options={{ presentation: "card" }} />
               </Stack>

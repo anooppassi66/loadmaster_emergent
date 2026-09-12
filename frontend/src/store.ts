@@ -1206,7 +1206,16 @@ export async function updateUser(
   }
   const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
   await writeList(K.users, next);
-  pushUpdate("users", id, patch);
+  // Push to backend. If it rejects with a semantic 400 (dup phone / dup
+  // pin), roll back the local mutation and re-throw so the UI can surface
+  // an inline error. Silent failures (offline / network) keep the local
+  // write so the app stays usable.
+  try {
+    await pushUpdate("users", id, patch);
+  } catch (err: any) {
+    await writeList(K.users, list); // rollback
+    throw err;
+  }
 
   // CASCADE: if an admin's permissions changed, re-clip every supervisor
   // under that admin so a supervisor never has more access than their

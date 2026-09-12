@@ -1,0 +1,730 @@
+import { useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import * as Clipboard from "expo-clipboard";
+import { signOut, updateUser } from "../src/store";
+import { useAuth } from "../src/auth";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { ActionSheet } from "../src/ActionSheet";
+import { colors, radius, spacing } from "../src/theme";
+import { Button, Field } from "../src/ui";
+import { SECURITY_QUESTIONS } from "../src/types";
+import { useToast } from "../src/Toast";
+
+/**
+ * Self-service profile editor — every signed-in user can update their own
+ * name / phone / PIN / recovery question. Sensitive edits (phone or PIN)
+ * require the account's CURRENT PIN so a friend can't grab an unlocked
+ * device and lock the owner out. The "Regenerate PIN" affordance is a
+ * one-tap way to get a fresh, memorable 4-digit code without having to
+ * think of one yourself.
+ *
+ * Route: /profile
+ */
+export default function ProfileScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const { user: me, refresh } = useAuth();
+
+  // Editable fields, seeded from the current user on load.
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [currentPin, setCurrentPin] = useState("");
+  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
+  const [secA, setSecA] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [showNewPin, setShowNewPin] = useState(false);
+  // Displayed PIN after "Regenerate" so the user can note it down / copy it.
+  const [suggestedPinDialog, setSuggestedPinDialog] = useState<string | null>(
+    null,
+  );
+  const [errors, setErrors] = useState<{
+    name?: string;
+    phone?: string;
+    newPin?: string;
+    confirmPin?: string;
+    currentPin?: string;
+    secA?: string;
+  }>({});
+
+  useEffect(() => {
+    if (!me) return;
+    setName(me.name || "");
+    setPhone(me.phone || "");
+    if (me.securityQuestion) setSecQ(me.securityQuestion);
+  }, [me]);
+
+  const originalName = me?.name || "";
+  const originalPhone = me?.phone || "";
+  // Detect what the user is actually trying to change so we only require
+  // the current PIN when it matters.
+  const nameChanged = name.trim() !== originalName;
+  const phoneChanged = phone.trim() !== originalPhone;
+  const pinChanged = newPin.length > 0;
+  const answerChanged = secA.trim().length > 0;
+  const questionChanged = me?.securityQuestion
+    ? secQ !== me.securityQuestion
+    : false;
+
+  const requiresCurrentPin = phoneChanged || pinChanged;
+
+  const dirty = useMemo(
+    () =>
+      nameChanged || phoneChanged || pinChanged || answerChanged || questionChanged,
+    [nameChanged, phoneChanged, pinChanged, answerChanged, questionChanged],
+  );
+
+  const regeneratePin = () => {
+    // Random 4-digit code, padded so 0037 stays 4 chars. We nudge users
+    // away from too-obvious sequences (0000, 1234, 1111) by retrying up
+    // to a few times — good UX, no crypto claim.
+    const BAD = new Set([
+      "0000",
+      "1111",
+      "2222",
+      "3333",
+      "4444",
+      "5555",
+      "6666",
+      "7777",
+      "8888",
+      "9999",
+      "1234",
+      "4321",
+      "1212",
+      "2121",
+    ]);
+    let candidate = "";
+    for (let i = 0; i < 5; i++) {
+      candidate = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+      if (!BAD.has(candidate)) break;
+    }
+    setNewPin(candidate);
+    setConfirmPin(candidate);
+    setShowNewPin(true);
+    setSuggestedPinDialog(candidate);
+    setErrors((e) => ({ ...e, newPin: undefined, confirmPin: undefined }));
+  };
+
+  const onSave = async () => {
+    if (!me) return;
+    const errs: typeof errors = {};
+    if (!name.trim()) errs.name = "Name can't be empty";
+    if (phoneChanged && !/^\d{10}$/.test(phone.replace(/\D/g, ""))) {
+      errs.phone = "Enter a 10-digit phone number";
+    }
+    if (pinChanged) {
+      if (!/^\d{4}$/.test(newPin)) errs.newPin = "PIN must be 4 digits";
+      if (newPin !== confirmPin) errs.confirmPin = "PINs do not match";
+      if (newPin === me.pin) errs.newPin = "Pick a PIN different from the current one";
+    }
+    if (requiresCurrentPin) {
+      if (!/^\d{4}$/.test(currentPin))
+        errs.currentPin = "Enter your current 4-digit PIN";
+      else if (currentPin !== me.pin)
+        errs.currentPin = "Current PIN is incorrect";
+    }
+    if (answerChanged && !secA.trim())
+      errs.secA = "Answer can't be empty";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    setBusy(true);
+    try {
+      const patch: Record<string, any> = {};
+      if (nameChanged) patch.name = name.trim();
+      if (phoneChanged) patch.phone = phone.trim();
+      if (pinChanged) patch.pin = newPin;
+      if (questionChanged) patch.securityQuestion = secQ;
+      if (answerChanged) {
+        // Backend hashes the answer; local store just persists the question.
+        patch.securityQuestion = secQ;
+        patch.securityAnswer = secA.trim();
+      }
+      await updateUser(me.id, patch as any);
+      await refresh();
+      toast.show("Profile updated");
+      // Wipe transient PIN inputs so they're not visible after save.
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmPin("");
+      setSecA("");
+      // If the phone or PIN changed, sign the user out and bounce to
+      // login so they can re-authenticate with the new credentials.
+      // Without the explicit signOut() the AuthGate would ping-pong them
+      // back to the dashboard because their session is still valid.
+      if (phoneChanged || pinChanged) {
+        await signOut();
+        await refresh();
+        // Small delay so the toast is visible before nav.
+        setTimeout(() => router.replace("/login"), 300);
+      } else {
+        // Non-sensitive edits: pop back to the previous screen.
+        if (router.canGoBack()) router.back();
+      }
+    } catch (e: any) {
+      const msg = e?.message || "Could not save profile";
+      toast.show(msg, "error");
+      if (/user with this phone/i.test(msg)) {
+        setErrors((s) => ({ ...s, phone: "That phone is already in use" }));
+      }
+      if (/uses this password/i.test(msg)) {
+        setErrors((s) => ({
+          ...s,
+          newPin: "Someone else in your role already uses that PIN",
+        }));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const roleLabel = useMemo(() => {
+    if (!me) return "";
+    if (me.role === "super_admin") return "Super Admin";
+    if (me.role === "admin") return "Admin";
+    return "Supervisor";
+  }, [me]);
+
+  if (!me) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+        <ScreenHeader title="My Profile" subtitle="Sign in to continue" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="My Profile"
+        subtitle="Update your name, phone, PIN & recovery"
+      />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.lg,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Identity card */}
+          <View style={styles.card} testID="profile-identity-card">
+            <View style={styles.identityRow}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {(me.name || "?").charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.identityName}>{me.name}</Text>
+                <View style={styles.rolePill}>
+                  <Ionicons
+                    name={
+                      me.role === "super_admin"
+                        ? "shield-checkmark"
+                        : me.role === "admin"
+                          ? "shield"
+                          : "person"
+                    }
+                    size={11}
+                    color={colors.brandPrimary}
+                  />
+                  <Text style={styles.rolePillText}>{roleLabel}</Text>
+                </View>
+                {me.gmail ? (
+                  <Text style={styles.identityMeta} numberOfLines={1}>
+                    {me.gmail}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          </View>
+
+          {/* Basic details */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Basic Details</Text>
+            <Field
+              testID="profile-name"
+              label="Name"
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.name}
+            />
+            <Field
+              testID="profile-phone"
+              label="Phone Number"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setErrors((e) => ({ ...e, phone: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              mono
+              error={errors.phone}
+            />
+          </View>
+
+          {/* PIN section */}
+          <View style={styles.card}>
+            <View style={styles.pinHeaderRow}>
+              <Text style={styles.cardTitle}>Login PIN</Text>
+              <Pressable
+                testID="profile-regenerate-pin"
+                onPress={regeneratePin}
+                style={({ pressed }) => [
+                  styles.regenBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+                hitSlop={6}
+              >
+                <Ionicons name="sync" size={12} color={colors.brandPrimary} />
+                <Text style={styles.regenBtnText}>Regenerate</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.cardHint}>
+              Change your 4-digit login PIN, or tap Regenerate to get a fresh
+              random code. Leave blank to keep your current PIN.
+            </Text>
+            <Field
+              testID="profile-new-pin"
+              label="New 4-digit PIN"
+              value={newPin}
+              onChangeText={(t) => {
+                setNewPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setErrors((e) => ({ ...e, newPin: undefined }));
+              }}
+              keyboardType="number-pad"
+              secureTextEntry={!showNewPin}
+              maxLength={4}
+              mono
+              error={errors.newPin}
+            />
+            <Field
+              testID="profile-confirm-pin"
+              label="Confirm PIN"
+              value={confirmPin}
+              onChangeText={(t) => {
+                setConfirmPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setErrors((e) => ({ ...e, confirmPin: undefined }));
+              }}
+              keyboardType="number-pad"
+              secureTextEntry={!showNewPin}
+              maxLength={4}
+              mono
+              error={errors.confirmPin}
+            />
+            <Pressable
+              testID="profile-toggle-show-pin"
+              onPress={() => setShowNewPin((v) => !v)}
+              hitSlop={6}
+              style={{ alignSelf: "flex-start", marginTop: 2 }}
+            >
+              <Text style={styles.toggleLink}>
+                {showNewPin ? "Hide PIN" : "Show PIN"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Current PIN gate — only visible when the user is trying to change
+              phone or PIN. Non-sensitive fields (name, recovery Q/A) don't
+              force a re-auth so the screen stays lightweight in the common
+              case. */}
+          {requiresCurrentPin ? (
+            <View style={[styles.card, styles.gateCard]} testID="profile-gate">
+              <View style={styles.gateHeaderRow}>
+                <Ionicons
+                  name="lock-closed"
+                  size={14}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.gateTitle}>Confirm with current PIN</Text>
+              </View>
+              <Text style={styles.cardHint}>
+                For your security, enter your current PIN to save changes to
+                phone number or PIN.
+              </Text>
+              <Field
+                testID="profile-current-pin"
+                label="Current PIN"
+                value={currentPin}
+                onChangeText={(t) => {
+                  setCurrentPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                  setErrors((e) => ({ ...e, currentPin: undefined }));
+                }}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={4}
+                mono
+                error={errors.currentPin}
+              />
+            </View>
+          ) : null}
+
+          {/* Recovery Q/A */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Recovery Question</Text>
+            <Text style={styles.cardHint}>
+              Used if you forget your PIN. Change the question or update the
+              answer — the answer is hashed before storage.
+            </Text>
+            <Text style={styles.qLabel}>Question</Text>
+            <Pressable
+              testID="profile-secq"
+              onPress={() => setPickerOpen(true)}
+              style={styles.qPicker}
+            >
+              <Text style={styles.qPickerText} numberOfLines={2}>
+                {secQ}
+              </Text>
+              <Ionicons name="chevron-down" size={16} color={colors.muted} />
+            </Pressable>
+            <Field
+              testID="profile-seca"
+              label="New answer (leave blank to keep)"
+              placeholder="Something only you would know"
+              value={secA}
+              onChangeText={(t) => {
+                setSecA(t);
+                setErrors((e) => ({ ...e, secA: undefined }));
+              }}
+              error={errors.secA}
+              autoCapitalize="none"
+            />
+          </View>
+
+          <Button
+            testID="profile-save"
+            label={busy ? "Saving…" : "Save Changes"}
+            onPress={onSave}
+            disabled={busy || !dirty}
+            fullWidth
+          />
+          {!dirty ? (
+            <Text style={styles.noChangeHint}>
+              Make a change to enable Save.
+            </Text>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <ActionSheet
+        testID="profile-secq-sheet"
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Pick a recovery question"
+        actions={SECURITY_QUESTIONS.map((q) => ({
+          key: q,
+          label: q,
+          onPress: () => {
+            setSecQ(q);
+            setPickerOpen(false);
+          },
+        }))}
+      />
+
+      {/* Suggested-PIN dialog — shows the regenerated code once so the user
+          can copy it. Auto-fills both PIN fields in the background. */}
+      <Modal
+        transparent
+        visible={suggestedPinDialog !== null}
+        animationType="fade"
+        onRequestClose={() => setSuggestedPinDialog(null)}
+      >
+        <Pressable
+          style={styles.otpBackdrop}
+          onPress={() => setSuggestedPinDialog(null)}
+        >
+          <Pressable style={styles.otpCard} onPress={() => {}}>
+            <View style={styles.gateHeaderRow}>
+              <Ionicons name="key" size={16} color={colors.brandPrimary} />
+              <Text style={styles.gateTitle}>Your new PIN</Text>
+            </View>
+            <Text style={styles.cardHint}>
+              We generated a fresh 4-digit code for you. Note it down or copy
+              it now — it&apos;s already filled in the form below.
+            </Text>
+            <View style={styles.pinBigWrap}>
+              <Text style={styles.pinBig}>
+                {suggestedPinDialog || ""}
+              </Text>
+            </View>
+            <View style={styles.pinDialogBtnRow}>
+              <Pressable
+                testID="profile-copy-pin"
+                onPress={async () => {
+                  if (suggestedPinDialog) {
+                    await Clipboard.setStringAsync(suggestedPinDialog);
+                    toast.show("PIN copied");
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.ghostBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons
+                  name="copy-outline"
+                  size={14}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.ghostBtnText}>Copy</Text>
+              </Pressable>
+              <Pressable
+                testID="profile-close-pin-dialog"
+                onPress={() => setSuggestedPinDialog(null)}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.primaryBtnText}>Got it</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginBottom: 6,
+    letterSpacing: 0.2,
+  },
+  cardHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginBottom: spacing.sm,
+    lineHeight: 16,
+    fontWeight: "600",
+  },
+  identityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.brandPrimary,
+  },
+  avatarText: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+  },
+  identityName: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginBottom: 4,
+  },
+  rolePill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  rolePillText: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  identityMeta: {
+    marginTop: 4,
+    fontSize: 12,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  pinHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  regenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+  },
+  regenBtnText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  toggleLink: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  gateCard: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  gateHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
+  gateTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  qLabel: {
+    marginTop: spacing.sm,
+    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  qPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  qPickerText: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  noChangeHint: {
+    marginTop: spacing.sm,
+    textAlign: "center",
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  // PIN suggestion dialog
+  otpBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  otpCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 20,
+  },
+  pinBigWrap: {
+    marginTop: 12,
+    marginBottom: 4,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    alignItems: "center",
+  },
+  pinBig: {
+    fontSize: 34,
+    fontWeight: "900",
+    letterSpacing: 14,
+    color: colors.brandPrimary,
+  },
+  pinDialogBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+  },
+  ghostBtn: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+  },
+  ghostBtnText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  primaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+});

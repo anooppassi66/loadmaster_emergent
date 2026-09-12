@@ -1,0 +1,33 @@
+{
+  "summary": "Retest of the two previously failing Super Admin Profile Editor flows after main agent's fixes. Both flows now PASS. FLOW A (Re-auth after PIN change): Regenerate produced new PIN 0128; Save with current PIN 1111 landed on /login (login screen rendered, NOT bounced to /(tabs)). Logged in with new PIN and landed on home. Restored PIN back to 1111 (entering 0128 as current PIN, 1111 as new+confirm) — again correctly bounced to /login and login with 1111 succeeded. FLOW B (Duplicate phone rejection): Attempting to change phone to 9666505054 (Ravindar) with current PIN 1111 keeps user on /profile, red toast shows 'A user with this phone already exists' AND inline error 'That phone is already in use' appears under the phone field. Navigating away and back to /profile shows phone still reads 9666888937 (local rollback in store.ts::updateUser worked). Backend correctly returned 400 (visible in console.error network log). DB state restored to Sandeep=9666888937/1111 at test end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Both previously-reported bugs are fixed. No further action needed on the profile editor.",
+    "Optional follow-up (from iteration_18): /app/memory/test_credentials.md still lists Ravi at 9666505054/9666 which now matches DB; keep this file authoritative going forward."
+  ],
+  "critical_code_review_comments": [
+    "sync.ts::pushUpdate now correctly re-throws only on semantic 400 patterns (already exists / uses this password / Super Admin / not found / awaiting approval / not approved / is required) — this preserves offline-tolerant behavior for network errors while surfacing real conflicts. Reasonable scope, but the pattern list is textual and could drift if backend messages are edited; consider having the backend return a stable error code alongside the message.",
+    "store.ts::updateUser rollback (writeList(K.users, list)) restores the pre-mutation snapshot correctly. Good.",
+    "profile.tsx onSave now calls signOut() + refresh() before router.replace('/login'), and the AuthGate no longer ping-pongs the user. Confirmed working end-to-end."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "N/A (frontend flow retest)",
+    "frontend": "100% (2/2 retested flows pass; combined with the 7 already-passing flows from iteration_18, the /profile screen is now fully green: 9/9)"
+  },
+  "seed_data_creation": "None. Test mutated Sandeep's PIN twice and attempted a phone change that was rejected; final DB state verified via GET /api/users: super_admin Sandeep 9666888937/1111 (matches /app/memory/test_credentials.md).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Profile editor (/profile) is fully verified. Both prior bugs (post-PIN-change re-auth redirect and duplicate-phone silent-swallow) are closed. FLOW A evidence: after tapping profile-save with a valid current PIN, page.url becomes /login and [data-testid=login-phone] is present; logging in with the new PIN lands on /. FLOW B evidence: page.url stays /profile, page body contains both 'A user with this phone already exists' (toast) and 'That phone is already in use' (inline under profile-phone); after navigating away and back, profile-phone value is still the original 9666888937 (local rollback confirmed). No new bugs observed.",
+  "rca_of_issue": "N/A — both previously-identified issues are resolved. The fix set (sync.ts re-throw on semantic 400s + store.ts rollback of local write on throw + profile.tsx signOut() before router.replace('/login')) is a coherent solution that addresses the shared root cause reported in iteration_18."
+}

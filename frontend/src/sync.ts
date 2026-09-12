@@ -194,8 +194,24 @@ export async function pushUpdate(entity: string, id: string, patch: any) {
       return;
     }
     await apiUpdate(entity, id, patch);
-  } catch (e) {
-    console.log("[sync] pushUpdate failed", entity, (e as any)?.message);
+  } catch (e: any) {
+    // Semantic 400s (unique constraints, conflicts) MUST propagate so the
+    // caller can surface an inline error and roll back local state.
+    // Network / offline failures still swallow silently so the app keeps
+    // working without connectivity.
+    const msg: string = String(e?.message || "");
+    const isSemantic =
+      /already exists/i.test(msg) ||
+      /Super Admin/i.test(msg) ||
+      /uses this password/i.test(msg) ||
+      /not found/i.test(msg) ||
+      /is required/i.test(msg) ||
+      /awaiting.*approval/i.test(msg) ||
+      /not approved/i.test(msg);
+    if (isSemantic) {
+      throw e;
+    }
+    console.log("[sync] pushUpdate failed", entity, msg);
   }
 }
 

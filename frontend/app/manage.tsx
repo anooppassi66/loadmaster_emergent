@@ -21,6 +21,13 @@ export default function ManageScreen() {
           paddingBottom: insets.bottom + spacing.xl,
         }}
       >
+        <Row
+          icon="👤"
+          label="My Profile"
+          hint="Update your name, phone & PIN"
+          testID="manage-profile"
+          onPress={() => router.push("/profile")}
+        />
         {hasAccess(me, "canAccessMaterials") ? (
           <Row
             icon="▤"

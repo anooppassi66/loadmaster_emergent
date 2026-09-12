@@ -786,3 +786,35 @@ Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears und
 - Pending admins are filtered out of the main All Users list so they don't double up.
 
 **Testing:** iteration_17 (7/7 backend pytest + full frontend Playwright pass — Send OTP, wrong-code error, register→pending, login blocked, Super Admin activate/reject, post-activation login succeeds, post-reject login fails).
+
+
+## Update (Jun 2026) — Self-service Profile Editor + safer sync error propagation
+
+New **`/profile`** screen (registered in `_layout.tsx`, listed as the first
+row in Manage → My Profile, supervisor allow-listed). Any signed-in user —
+Super Admin, Admin, Supervisor — can:
+- Edit their **Name** (no re-auth required).
+- Edit their **Phone** (requires the current PIN as a gate).
+- Change or **Regenerate** their **4-digit login PIN** (also gated). The
+  Regenerate action picks a non-weak random 4-digit code (0000/1234/1111
+  and other trivial repeats are filtered) and shows it once in a modal
+  with a Copy button before auto-filling both PIN inputs.
+- Update the **recovery question + answer** (answer is hashed server-side).
+
+**Re-auth after credential change:** When the phone or PIN is updated, the
+screen calls `signOut()` + `refresh()` and routes back to `/login` so the
+user re-authenticates with the new credentials (defense-in-depth against
+stale sessions, and prevents the AuthGate from bouncing the user home).
+
+**Sync layer error propagation fix:** `sync.ts::pushUpdate` used to swallow
+all backend errors — including semantic 400s (`already exists`,
+`uses this password`, `not found`, etc.). It now re-throws those (regex
+allow-list) while still swallowing network/offline failures so offline
+mode keeps working. `store.ts::updateUser` now awaits the push and rolls
+the local write back if a semantic error is thrown, so the on-screen state
+matches what the server actually accepted. This fixes an entire class of
+"the UI says saved but the server rejected" bugs beyond the profile screen.
+
+**Testing:** iteration_19 verifies 9/9 profile flows (regenerate + weak PIN
+filter + current-PIN gate + duplicate phone rollback + post-change signout
++ show/hide PIN + save-button dirty state). Backend flows unchanged.

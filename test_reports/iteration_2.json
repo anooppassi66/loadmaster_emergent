@@ -1,31 +1,55 @@
 {
-  "summary": "Comprehensive Playwright frontend testing of the new driver + expense + P&L features. ALL 11 requested flows PASS on the web preview at viewport 390x844. (1) Bottom tabs are exactly Home/Trips/Customers/P&L with Settings hidden (href:null in tabs/_layout). (2) Home 'Manage' section renders all four rows (home-manage-materials/vehicles/drivers/expenses) and each navigates to the correct /add-* route. (3) Add Driver flow works: added 'Ravi Kumar' (9704301743) then 'Kishore', both appear in SAVED DRIVERS (driver-row-<id>), and driver-delete-<id> is rendered. (4) Add Trip form has all NEW inputs in correct order: Customer → DC Date → DC/No → Material → Phone → Bill Photo (add-trip-bill-photo-camera, renders 'Choose Photo' input on web) → Qty → Rate → Cost per Unit (add-trip-cost) → Vehicle → Driver (add-trip-driver). billno TextInput is confirmed REMOVED. (5) End-to-end Add Trip with Skyline + M.Sand (auto-picked first option) + qty 10 + rate 650 + cost 400 + driver 'Ravi Kumar' yields add-trip-amount = ₹6,500.00 and saves cleanly. (6) Trips tab row shows green '👤 Ravi Kumar' chip alongside material/qty/rate chips (verified inline text). (7) trips-search 'ravi' returns 1 row, 'nothing123' returns 0 — driver-name search filter works. (8) Add Expense with category Fuel + amount 500 + driver 'Ravi Kumar' saves; expense-row-<id> displays '👤 Ravi Kumar' next to date. (9) /pnl shows hero (Net ₹2,000.00, Rev ₹6,500.00, COGS ₹4,000.00, Exp ₹500.00), range chips 7d/30d/all, Daily Breakdown card pnl-day-2026-09-05 (Revenue ₹6,500.00, COGS ₹4,000.00, Expenses ₹500.00, Net +₹2,000.00), and Driver Performance card pnl-driver-<id> for Ravi Kumar showing '1 trip', REVENUE ₹6,500.00, EXPENSES ₹500.00, NET ₹6,000.00 — all values match the spec exactly. (10) Customer ledger page renders ledger-share-pdf-btn, ledger-menu-btn, and menu-share-pdf; no auto-print observed. (11) Regression testIDs (trip-row-<id>, trip-edit, trip-delete, ledger row-edit/row-delete, customer-more-<id>/customer-remove) are all still present in the code and rendered. No red-screen errors, no runtime crashes, no missing testIDs. The only console noise is expo-router 'GO_BACK not handled' after direct goto() navigation — harmless in tests, not a product bug.",
-  "backend_issues": {"critical": [], "minor": []},
-  "frontend_issues": {
-    "ui_bugs": [],
-    "integration_issues": [],
-    "design_issues": [],
-    "react_native_issues": [
-      {"component": "PickerModal", "issue": "props.pointerEvents is deprecated on RN web; move to style.pointerEvents. Still unresolved from iteration_1. Reference: /app/frontend/src/Picker.tsx:93 and /app/frontend/src/Picker.tsx:97"}
-    ]
+  "summary": "Frontend end-to-end test of the new Super Admin Profile Editor (/profile). 8 of the 9 verification steps behave correctly on the UI surface: route discovery from Manage, Save-disabled-by-default, name-only edit without gate, PIN regenerate dialog (weak-PIN filter honoured, autofill, copy button, gate revealed), current-PIN gate errors, self-match rejection, show/hide toggle, phone-gate validation and login with the new PIN/phone all pass. TWO real bugs were uncovered that both trace back to /app/frontend/src/sync.ts::pushUpdate silently swallowing HTTP errors. (1) After PIN or phone change with a valid current PIN, the intended router.replace('/login') is instantly overridden by AuthGate and the user lands back on / (home) still signed in - no forced re-auth. (2) Attempting to change phone to an already-taken phone (e.g. 9666505054, Ravindar) causes the backend to correctly return 400 'A user with this phone already exists', but the frontend shows a success toast and navigates away because updateUser writes locally first and pushUpdate() catches and logs the failure without re-throwing. The dup-phone error is never surfaced to the user and local state drifts out of sync with the server. NOTE: /app/memory/test_credentials.md is stale - it lists Ravi at 9666505053 but the actual DB has Ravindar at 9666505054 (and no Admin1 at 9111111111 exists). All test data was restored (Sandeep = 9666888937 / PIN 1111).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
   },
-  "test_report_links": ["/app/test_reports/iteration_2.json", "/app/test_reports/iteration_1.json"],
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "profile.tsx (onSave post-PIN/phone re-auth)",
+        "issue": "After PIN or phone change with correct current PIN, the code calls router.replace('/login') but AuthGate in _layout.tsx sees the user is still signed in as super_admin and immediately redirects them to /(tabs). The user never actually re-authenticates. The old session (with cached me.pin still equal to the OLD PIN in memory before refresh) keeps working. Reference: /app/frontend/app/profile.tsx:167-172 and /app/frontend/app/_layout.tsx:105-106. Fix: call signOut() (from ../src/store) before router.replace('/login'), then await refresh() so AuthGate treats /login as legitimate.",
+        "testID": "profile-save",
+        "priority": "HIGH"
+      },
+      {
+        "component": "profile.tsx (duplicate-phone error not surfaced)",
+        "issue": "Changing phone to another user's phone (e.g. 9666505054) triggers backend 400 'A user with this phone already exists', but the UI shows the success toast 'Profile updated' and navigates to / (home). Root cause: /app/frontend/src/sync.ts:190-200 pushUpdate() wraps apiUpdateUser in try/catch and only console.logs on error, so store.ts::updateUser never throws, and the catch branch in onSave (which sets errors.phone to 'That phone is already in use') never runs. The change is applied locally only; local state drifts from the server. Same silent-swallow affects any backend 4xx on PATCH /api/users/{id}. Fix: make pushUpdate re-throw on network/HTTP errors (or expose a strict variant used by the profile flow), and roll back the local write when the server rejects.",
+        "testID": "profile-save",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Profile PATCH → sync layer",
+        "issue": "sync.ts::pushUpdate/pushDelete swallow ALL API errors (only console.log). Any endpoint that must gate the UI on backend response (uniqueness, permissions, disabled status) will show a false success. Not limited to profile - customers/drivers/trips/etc all go through the same path.",
+        "affected_testIDs": ["profile-save", "profile-phone", "profile-new-pin"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
   "action_items": [
-    "Optional cleanup: replace `pointerEvents=\"none\"` on the two <Text> children inside /app/frontend/src/Picker.tsx with `style={{ pointerEvents: 'none' }}` (or drop it — parent is a Pressable). Silence-only, not a functional bug."
+    "In profile.tsx onSave: after a successful PIN or phone change, explicitly call signOut() from ../src/store (and await refresh()) BEFORE router.replace('/login') so AuthGate no longer bounces the user back to /(tabs). Without this, the 'post-PIN-change re-auth' promise is not delivered.",
+    "In sync.ts::pushUpdate (and pushDelete): stop swallowing errors silently. Either re-throw so callers like store.ts::updateUser propagate to profile.tsx's catch branch, or add a 'strict' variant that the profile editor uses. Also roll back the local write when the server rejects so local state doesn't drift.",
+    "Refresh /app/memory/test_credentials.md: Ravi's actual phone in DB is 9666505054 (not 9666505053); 'Admin1' at 9111111111 does not exist. Update the file to match /api/users so future test agents don't chase phantom dups.",
+    "Optional polish: when the backend returns 400 for duplicate-phone/PIN, keep the user on /profile and highlight the offending Field with its inline error (the onSave catch already has the right regex, it just never runs today because of item 2)."
   ],
   "critical_code_review_comments": [
-    "tabs/_layout.tsx correctly hides Settings via href:null while keeping Home/Trips/Customers/P&L in tab order — clean.",
-    "add-trip flow removed billno field and reordered inputs as specified. add-trip-cost is optional and defaults to 0 which feeds P&L COGS correctly (10*400 = ₹4,000.00 confirmed).",
-    "pnl.tsx correctly aggregates by driverId for pnl-driver-<id> and by ISO date for pnl-day-<YYYY-MM-DD>. Numbers match spec exactly.",
-    "trips.tsx search predicate includes driver name (line 67 lookup) so 'ravi' matches — good UX.",
-    "add-expense.tsx persists driverId and surfaces `👤 <name>` in recent list — clean.",
-    "add-driver.tsx correctly persists via store.addDriver and renders driver-row-<id> + driver-delete-<id>."
+    "profile.tsx line 134: pinChanged self-match uses me.pin (plaintext) from client state. This works for the current all-plaintext model but will break the moment PINs are hashed server-side; the check should be moved server-side or use a comparePin helper.",
+    "sync.ts pushUpdate/pushDelete swallow errors. This is the root of the two profile bugs and is a system-wide anti-pattern for any write that must be gated on backend validation.",
+    "profile.tsx line 171: setTimeout(() => router.replace('/login'), 500) is racy - if refresh() has already updated the user object, AuthGate re-renders and overrides the replace. Sign out first, then navigate.",
+    "profile.tsx lines 128-141: phone validation only checks length; consider trimming + de-duplicating the phoneNorm client-side and blocking Save early to avoid a round-trip when the phone is obviously another local user."
   ],
   "updated_files": [],
-  "success_rate": {"backend": "N/A (offline app, no backend)", "frontend": "100% (11/11 flows)"},
-  "seed_data_creation": "During run created: drivers 'Ravi Kumar' + 'Kishore', customer 'Skyline', 1 trip (M.Sand, qty 10, rate 650, cost 400, Ravi Kumar) worth ₹6,500.00, and 1 Fuel expense ₹500 linked to Ravi. Data lives in browser AsyncStorage (localStorage) only.",
-  "retest_needed": false,
+  "success_rate": {
+    "backend": "N/A (frontend-only run)",
+    "frontend": "78% (7/9 spec scenarios fully pass; Steps 5c/6 re-auth redirect and Step 7 duplicate-phone surfacing are broken)"
+  },
+  "seed_data_creation": "None. DB state was mutated during testing and fully restored via direct PATCH: Sandeep=9666888937/1111 (super_admin). Verified via GET /api/users before finishing.",
+  "retest_needed": true,
   "should_main_agent_self_test": false,
-  "context_for_next_testing_agent": "Offline app, AsyncStorage in the browser. Use mobile viewport 390x844. To pick options from PickerModal use `[data-testid^='picker-option-']` and match by inner_text for driver/customer names. Bill Photo on web is `<input type='file'>` under testID add-trip-bill-photo-camera — do not attempt file upload, just presence check. Ravi driver id observed in this run: mto3rntk-3o9sozd (will differ on fresh storage). P&L formulas: revenue = sum(qty*rate), cogs = sum(qty*cost), net = revenue - cogs - expenses; driver net = revenue - expenses (COGS is NOT subtracted at driver-card level — verified: 6500 - 500 = 6000).",
-  "rca_of_issue": "N/A - all requested features work as designed."
+  "context_for_next_testing_agent": "Two clearly-scoped bugs to re-verify after main agent's fix: (a) after PIN change with correct current PIN, page must land on /login and require login with the NEW PIN before hitting home; (b) attempting phone=<any existing user's phone> must keep the user on /profile with a red toast + inline error 'That phone is already in use' AND must NOT change the local phone value on subsequent GET. The dup phone that will actually collide today is 9666505054 (Ravindar) - NOT 9666505053 as the credentials file claims. Login uses testIDs login-phone, login-pin, login-submit. Profile Field components render as <input> directly with data-testid on the input itself (no wrapper); use e.g. page.fill('[data-testid=\"profile-name\"]', ...) without any '>>input' descendant.",
+  "rca_of_issue": "Both profile bugs share one root cause: /app/frontend/src/sync.ts::pushUpdate (line 190-200) wraps the network call in try/catch and only console.logs failures. store.ts::updateUser (line 1188-1243) writes to AsyncStorage first, then calls pushUpdate - it never awaits an error from the server. Consequently profile.tsx::onSave's try-block always completes successfully: (1) toast.show('Profile updated') fires even when the server rejects with 400, (2) the phoneChanged||pinChanged branch enqueues router.replace('/login'). AuthGate then sees user is still populated and shoves them to /(tabs). Reproduction: log in as Sandeep (9666888937/1111), open /profile, set phone=9666505054, current PIN=1111, tap Save. Observed: success toast, URL becomes /, but backend returned HTTP 400 (visible in /var/log/supervisor/backend.out.log). Expected: red error toast and inline 'That phone is already in use', URL stays /profile. Mitigation: make pushUpdate re-throw (or add a strict variant used by the profile screen) AND in profile.tsx force signOut() before router.replace('/login') so AuthGate cannot ping-pong the user home."
 }
