@@ -683,8 +683,8 @@ const styles = StyleSheet.create({
   },
   hero: {
     width: "100%",
-    aspectRatio: 16 / 11,
-    marginTop: spacing.md,
+    height: 220,
+    marginTop: spacing.sm,
     overflow: "hidden",
   },
   heroImg: {
