@@ -1,27 +1,36 @@
 {
-  "summary": "Frontend-only verification of Add Trip section reorder + Purchase→Sale auto-sync + all listed regressions. All 9 requirement blocks PASSED on Expo web preview at 390x844.",
-  "backend_issues": {"critical": [], "minor": []},
+  "summary": "Tested Feature A (login-attempt lockout, 5 fails / 15 min) on both backend (POST /api/signin) and frontend (local signIn in store.ts) AND Feature B (Super Admin notification email on new pending Admin registration). All 10 backend pytest cases PASS. All frontend lockout behaviors verified via Playwright on mobile viewport (390x844). Emails to Resend test address succeed (HTTP 202 from integrations.emergentagent.com). No React Native issues found in the touched files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
   "frontend_issues": {
     "ui_bugs": [],
     "integration_issues": [],
     "design_issues": [],
     "react_native_issues": []
   },
-  "test_report_links": ["/app/test_reports/iteration_4.json"],
+  "test_report_links": [
+    "/app/backend/tests/test_security_features.py",
+    "/app/test_reports/pytest/iteration_20.xml"
+  ],
   "action_items": [],
   "critical_code_review_comments": [
-    "add-trip.tsx: saleQtyManual flag is initialized false and set to true only in sale-qty onChangeText AND in the editId loader when loaded trip has purchaseQuantity !== quantity. Perfectly matches the agent-to-agent contract.",
-    "add-trip.tsx: purchase-qty onChangeText mirrors to sale via `if (!saleQtyManual) setQty(v)` — correct.",
-    "trips.tsx line 138–143: rowMid uses <Text>date</Text> then optional <Text>DC ...</Text> as a metaPill with no separator element — dot '·' removed.",
-    "customer/[id].tsx: openingBanner (testID='ledger-opening-banner') and openingRow (testID='ledger-opening-row') render only when totals.opening !== 0. Correct.",
-    "add-payment.tsx: PAYMENT_METHODS mapped with testIDs `add-payment-method-<slug>`. All 5 methods produce testIDs cash/phone-pe/google-pay/cheque/account-transfer. Active state highlights with tint color + tick badge. Note is set to method label so ledger row shows the method name — correct.",
-    "pdf.ts: table columns are Date, DC No, Item, Site / Landmark, Qty, Rate, Debit(-), Credit(+). No Vehicle column. Matches requirement."
+    "server.py: in-memory _reset_attempts dict is per-process. Ok for MVP but note it resets on backend restart and does NOT persist across replicas. Consider Redis or Mongo TTL collection when scaling beyond one worker.",
+    "server.py signin(): _record_fail sets locked_until when fails>=RESET_MAX_FAILS (5) and then still returns 401 on that 5th call. Behavior is intentional per PRD (5th=401, 6th=429) but slightly confusing. Consider raising 429 on the exact 5th attempt or documenting inline.",
+    "server.py _notify_super_admin_new_admin(): imports httpx inside the function — fine but consider moving to module-level to avoid repeated import cost on high traffic.",
+    "store.ts _lockoutRemaining(): reads-then-writes without any mutex. Race is unlikely on a phone but exists on web where multiple tabs share localStorage. Not a real risk for this UX."
   ],
-  "updated_files": [],
-  "success_rate": {"backend": "N/A", "frontend": "100%"},
-  "seed_data_creation": "Created TESTMat material, TESTCust E2E + TESTCust EQ customers, DC-EQ / DC-DIFF / DC-EQ2 trips in localStorage during test runs (offline app, non-persistent across sessions).",
+  "updated_files": [
+    "/app/backend/tests/test_security_features.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (10/10 pytest)",
+    "frontend": "100% (5/5 lockout scenarios via Playwright)"
+  },
+  "seed_data_creation": "Temporary pending admins TEST_Notif_A (phone 9998877776) and TEST_Notif_B (phone 9998877777) were created and DELETED at end of tests. Super Admin gmail was set to delivered@resend.dev during tests and reset to empty at teardown. SUPER_ADMIN_ALERT_EMAIL env var was appended to /app/backend/.env during test and REMOVED in the finally block; backend restarted to pick up original .env.",
   "retest_needed": false,
   "should_main_agent_self_test": false,
-  "context_for_next_testing_agent": "Verified via Playwright: (1) DOM top-offsets confirm purchase-qty(682) < add-trip-qty(884) → PURCHASE card is above SALE card. Group badges 'PURCHASE QUANTITY' (yellow) & 'SALE QUANTITY' (green) both present. Hint text present under purchase card. (2) NEW TRIP auto-sync: typed 26.800 in purchase-qty → sale-qty auto-filled '26.800'. purchase-rate 550 → total ₹14,740.00. sale-rate 700 → total ₹18,760.00 (26.8*700). Exact match. (3) OVERRIDE: manually set sale-qty=30 then purchase-qty=20 → sale-qty stayed '30' (link broken). (4) EDIT EQUAL: trip DC-EQ2 (pq=sq=20) opened via editId → changed purchase to 25, sale auto-synced to '25'. (5) EDIT DIFFERENT: trip DC-DIFF (pq=20, sq=25) opened → changed purchase to 30, sale STAYED '25' (link already broken at load). (6) add-trip-phone selector absent (returns null). add-trip-sitelandmark present. (7) Trips card innerText: '05-09-2026\\nDC DC-EQ2' — no '·' dot anywhere. (8) add-customer-opening present; saving customer with opening=5000 → ledger shows ledger-opening-banner with '₹5,000.00 (Dr)' and ledger-opening-row at top of table. (9) All 5 add-payment-method-* testIDs present; tapping Phone Pe highlights the card with purple tint and shows tick badge. Save flow implemented and note is set to method label. (10) PDF columns via code inspection: Date | DC No | Item | Site / Landmark | Qty | Rate | Debit(-) | Credit(+) — no Vehicle column.",
-  "rca_of_issue": "N/A — regression verification. No issues found."
+  "context_for_next_testing_agent": "Test file /app/backend/tests/test_security_features.py uses subprocess.run(['sudo','supervisorctl','restart','backend']) between tests to clear the in-memory rate limiter — MUST NOT be run under pytest-xdist parallelisation. Use `-o addopts=` or `-p no:xdist` to force serial run. If pytest.ini enforces `-n auto`, override with `-o addopts=` as demonstrated. Ravi user (9666505054/9666) is used as isolation control — do not lock him out or subsequent tests break.",
+  "rca_of_issue": "Not a bug — both features work as specified. Feature A: backend /api/signin returns 429 when 6th signin arrives after 5 fails, even with correct PIN (validated via TestSigninLockout::test_five_fails_then_correct_pin_locks_out). Restart clears the in-memory counter (validated by test_backend_restart_clears_lockout). Successful signin clears counter (validated by test_successful_signin_resets_counter → 4 wrongs after success still 401). Per-phone isolation works (Ravi 9666505054/9666 signs in while Sandeep is locked, validated in test_per_phone_isolation_ravi_still_works and Playwright run). Frontend mirror: /login shows 'Phone number and PIN do not match' for first 4 wrong PINs, switches to 'Too many failed attempts. Try again in ~15 min.' on 5th wrong PIN. Correct PIN 1111 after lockout still shows the lockout message and does NOT navigate. Clearing window.localStorage['gsm:login_fails'] lets correct PIN sign in successfully (verified — landed on home screen with 'Managing: All Tenants'). Feature B: Backend logs show two 'HTTP/1.1 202 Accepted' from integrations.emergentagent.com/api/v1/email/send — one for the SA-gmail path and one for the SUPER_ADMIN_ALERT_EMAIL env override path. No 'Super Admin notif email failed' or 'error' lines observed. When email is not configured, backend logs 'Super Admin email not configured; skipping notif' and registration still succeeds."
 }

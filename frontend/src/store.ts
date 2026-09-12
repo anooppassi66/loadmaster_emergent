@@ -19,7 +19,61 @@ const K = {
   users: "gsm:users",
   session: "gsm:session",
   activeTenant: "gsm:active_tenant",
+  loginFails: "gsm:login_fails", // { [phoneNorm]: { fails, lockedUntil } }
 };
+
+// --- Login lockout tuning ---
+// After MAX_LOGIN_FAILS wrong PIN tries in a row (per phone), sign-in is
+// blocked for LOGIN_LOCKOUT_MIN minutes. Applies to the local (offline)
+// signIn path — the backend `/api/signin` enforces the same limits
+// independently. Any successful sign-in clears the counter.
+const MAX_LOGIN_FAILS = 5;
+const LOGIN_LOCKOUT_MIN = 15;
+
+type LoginFailEntry = { fails: number; lockedUntil?: number };
+
+async function _readLoginFails(): Promise<Record<string, LoginFailEntry>> {
+  try {
+    const raw = await AsyncStorage.getItem(K.loginFails);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function _writeLoginFails(
+  store: Record<string, LoginFailEntry>,
+): Promise<void> {
+  await AsyncStorage.setItem(K.loginFails, JSON.stringify(store));
+}
+
+async function _lockoutRemaining(phoneNorm: string): Promise<number> {
+  const store = await _readLoginFails();
+  const entry = store[phoneNorm];
+  if (!entry?.lockedUntil) return 0;
+  const remainingMs = entry.lockedUntil - Date.now();
+  return remainingMs > 0 ? remainingMs : 0;
+}
+
+async function _recordLoginFail(phoneNorm: string): Promise<void> {
+  const store = await _readLoginFails();
+  const entry: LoginFailEntry = store[phoneNorm] || { fails: 0 };
+  entry.fails += 1;
+  if (entry.fails >= MAX_LOGIN_FAILS) {
+    entry.lockedUntil = Date.now() + LOGIN_LOCKOUT_MIN * 60 * 1000;
+    entry.fails = 0; // reset counter, lockedUntil is now the gate
+  }
+  store[phoneNorm] = entry;
+  await _writeLoginFails(store);
+}
+
+async function _clearLoginFails(phoneNorm: string): Promise<void> {
+  const store = await _readLoginFails();
+  if (store[phoneNorm]) {
+    delete store[phoneNorm];
+    await _writeLoginFails(store);
+  }
+}
 
 function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
@@ -1339,9 +1393,29 @@ export async function signIn(
 ): Promise<User> {
   const normalizedPhone = normalizePhone(phone);
   const trimmedPin = pin.trim();
+  // Lockout check FIRST — before we even look at the users table. This
+  // is the actual brute-force gate (offline signIn can't reach the
+  // backend rate limiter).
+  const lockRemainingMs = await _lockoutRemaining(normalizedPhone);
+  if (lockRemainingMs > 0) {
+    const mins = Math.max(1, Math.ceil(lockRemainingMs / 60000));
+    throw new Error(
+      `Too many failed attempts. Try again in ~${mins} min.`,
+    );
+  }
   const u = await getUserByPhone(phone);
   // Deny if phone unknown OR pin doesn't match — do NOT reveal which one is wrong.
   if (!u || u.pin !== trimmedPin) {
+    await _recordLoginFail(normalizedPhone);
+    // Re-check lockout — if this fail was the tipping one, surface the
+    // lockout message right away so the user isn't left guessing.
+    const nowRemainingMs = await _lockoutRemaining(normalizedPhone);
+    if (nowRemainingMs > 0) {
+      const mins = Math.max(1, Math.ceil(nowRemainingMs / 60000));
+      throw new Error(
+        `Too many failed attempts. Try again in ~${mins} min.`,
+      );
+    }
     throw new Error("Phone number and PIN do not match");
   }
   const st = (u.status || "active").toLowerCase();
@@ -1358,8 +1432,8 @@ export async function signIn(
   if (u.disabled) {
     throw new Error("This account is disabled. Contact your admin.");
   }
-  // Suppress unused var warning
-  void normalizedPhone;
+  // Successful sign-in — clear any accumulated failed attempts.
+  await _clearLoginFails(normalizedPhone);
   await AsyncStorage.setItem(K.session, u.id);
   return u;
 }

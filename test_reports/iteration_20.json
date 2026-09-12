@@ -1,0 +1,36 @@
+{
+  "summary": "Tested Feature A (login-attempt lockout, 5 fails / 15 min) on both backend (POST /api/signin) and frontend (local signIn in store.ts) AND Feature B (Super Admin notification email on new pending Admin registration). All 10 backend pytest cases PASS. All frontend lockout behaviors verified via Playwright on mobile viewport (390x844). Emails to Resend test address succeed (HTTP 202 from integrations.emergentagent.com). No React Native issues found in the touched files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_security_features.py",
+    "/app/test_reports/pytest/iteration_20.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py: in-memory _reset_attempts dict is per-process. Ok for MVP but note it resets on backend restart and does NOT persist across replicas. Consider Redis or Mongo TTL collection when scaling beyond one worker.",
+    "server.py signin(): _record_fail sets locked_until when fails>=RESET_MAX_FAILS (5) and then still returns 401 on that 5th call. Behavior is intentional per PRD (5th=401, 6th=429) but slightly confusing. Consider raising 429 on the exact 5th attempt or documenting inline.",
+    "server.py _notify_super_admin_new_admin(): imports httpx inside the function — fine but consider moving to module-level to avoid repeated import cost on high traffic.",
+    "store.ts _lockoutRemaining(): reads-then-writes without any mutex. Race is unlikely on a phone but exists on web where multiple tabs share localStorage. Not a real risk for this UX."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_security_features.py (new)"
+  ],
+  "success_rate": {
+    "backend": "100% (10/10 pytest)",
+    "frontend": "100% (5/5 lockout scenarios via Playwright)"
+  },
+  "seed_data_creation": "Temporary pending admins TEST_Notif_A (phone 9998877776) and TEST_Notif_B (phone 9998877777) were created and DELETED at end of tests. Super Admin gmail was set to delivered@resend.dev during tests and reset to empty at teardown. SUPER_ADMIN_ALERT_EMAIL env var was appended to /app/backend/.env during test and REMOVED in the finally block; backend restarted to pick up original .env.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Test file /app/backend/tests/test_security_features.py uses subprocess.run(['sudo','supervisorctl','restart','backend']) between tests to clear the in-memory rate limiter — MUST NOT be run under pytest-xdist parallelisation. Use `-o addopts=` or `-p no:xdist` to force serial run. If pytest.ini enforces `-n auto`, override with `-o addopts=` as demonstrated. Ravi user (9666505054/9666) is used as isolation control — do not lock him out or subsequent tests break.",
+  "rca_of_issue": "Not a bug — both features work as specified. Feature A: backend /api/signin returns 429 when 6th signin arrives after 5 fails, even with correct PIN (validated via TestSigninLockout::test_five_fails_then_correct_pin_locks_out). Restart clears the in-memory counter (validated by test_backend_restart_clears_lockout). Successful signin clears counter (validated by test_successful_signin_resets_counter → 4 wrongs after success still 401). Per-phone isolation works (Ravi 9666505054/9666 signs in while Sandeep is locked, validated in test_per_phone_isolation_ravi_still_works and Playwright run). Frontend mirror: /login shows 'Phone number and PIN do not match' for first 4 wrong PINs, switches to 'Too many failed attempts. Try again in ~15 min.' on 5th wrong PIN. Correct PIN 1111 after lockout still shows the lockout message and does NOT navigate. Clearing window.localStorage['gsm:login_fails'] lets correct PIN sign in successfully (verified — landed on home screen with 'Managing: All Tenants'). Feature B: Backend logs show two 'HTTP/1.1 202 Accepted' from integrations.emergentagent.com/api/v1/email/send — one for the SA-gmail path and one for the SUPER_ADMIN_ALERT_EMAIL env override path. No 'Super Admin notif email failed' or 'error' lines observed. When email is not configured, backend logs 'Super Admin email not configured; skipping notif' and registration still succeeds."
+}

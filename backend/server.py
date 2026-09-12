@@ -686,8 +686,16 @@ async def signin(body: SignInIn):
     p = norm_phone(body.phone)
     if not p or not re.fullmatch(r"\d{4}", (body.pin or "").strip()):
         raise HTTPException(401, "Phone and 4-digit PIN are required")
+    # Rate-limit: too many wrong PIN tries lock this phone out for a few
+    # minutes regardless of the role. Cheap defense against brute-forcing
+    # 4-digit PINs (only 10 000 possibilities).
+    lock_key = f"signin:{p}"
+    locked = _is_locked(lock_key)
+    if locked:
+        raise HTTPException(429, locked)
     match = await db.users.find_one({"phoneNorm": p, "pin": body.pin.strip()})
     if not match:
+        _record_fail(lock_key)
         raise HTTPException(401, "Phone number and PIN do not match")
     # Check activation status BEFORE disabled so rejected users get the more
     # specific "not approved" message (Super Admin rejection also sets
@@ -705,6 +713,9 @@ async def signin(body: SignInIn):
         )
     if match.get("disabled"):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
+    # Successful sign-in — clear any failed-attempt counter so honest typos
+    # don't accumulate towards a lockout.
+    _clear_fails(lock_key)
     return strip_mongo_id(match)
 
 
@@ -846,6 +857,16 @@ async def create_user(body: UserCreate):
     doc = u.model_dump()
     doc["phoneNorm"] = p
     await db.users.insert_one(doc)
+    # If a new Admin just landed in "pending" state (self-registration via
+    # OTP), fire off a heads-up email to the Super Admin so they get
+    # pinged even when the app is closed. Fire-and-forget: the email must
+    # never block user creation.
+    if u.role == "admin" and (u.status or "active") == "pending":
+        try:
+            import asyncio
+            asyncio.create_task(_notify_super_admin_new_admin(doc))
+        except Exception as e:
+            logging.warning("Could not schedule Super Admin notif: %s", e)
     return strip_mongo_id(doc)
 
 
@@ -1081,6 +1102,96 @@ async def _send_otp_email(to_email: str, code: str) -> None:
 
 def _norm_email(v: str) -> str:
     return (v or "").strip().lower()
+
+
+async def _resolve_super_admin_email() -> Optional[str]:
+    """Where should new-admin-registration alerts be sent?
+    Priority:
+      1. `SUPER_ADMIN_ALERT_EMAIL` env var (owner can override without
+         touching the DB — useful for on-call handoff)
+      2. The Super Admin user's stored `gmail` field, if any
+    Returns None when neither is set; caller silently skips the email
+    (registration still succeeds)."""
+    override = os.getenv("SUPER_ADMIN_ALERT_EMAIL", "").strip()
+    if override and "@" in override:
+        return override
+    sa = await db.users.find_one({"role": "super_admin"})
+    if sa and sa.get("gmail"):
+        g = str(sa["gmail"]).strip()
+        if g and "@" in g:
+            return g
+    return None
+
+
+async def _notify_super_admin_new_admin(new_admin_doc: Dict[str, Any]) -> None:
+    """Send a short transactional email to the Super Admin when a new
+    Admin registers via OTP and lands in "pending" state. Failure is
+    logged and swallowed — the registration MUST NOT depend on email
+    delivery."""
+    import httpx  # local import — keeps top-level lean
+
+    try:
+        to = await _resolve_super_admin_email()
+        if not to:
+            logging.info("Super Admin email not configured; skipping notif")
+            return
+        key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
+        if not key:
+            logging.warning("EMERGENT_EMAIL_KEY missing; skipping notif")
+            return
+        from_name = (
+            os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+        )
+        name = str(new_admin_doc.get("name") or "New Admin")
+        phone = str(new_admin_doc.get("phone") or "")
+        gmail = str(new_admin_doc.get("gmail") or "")
+        subject = f"[{from_name}] New Admin registration awaiting approval"
+        html = (
+            "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" "
+            "cellspacing=\"0\"><tr><td style=\"padding:24px;font-family:Arial,"
+            "sans-serif;font-size:15px;color:#111\">"
+            "<p>Hi,</p>"
+            f"<p>A new Admin has registered on <strong>{from_name}</strong> "
+            "and is waiting for your approval.</p>"
+            "<table role=\"presentation\" cellpadding=\"6\" cellspacing=\"0\" "
+            "style=\"border-collapse:collapse;margin:12px 0\">"
+            f"<tr><td style=\"color:#555\">Name</td><td><strong>{name}</strong></td></tr>"
+            f"<tr><td style=\"color:#555\">Phone</td><td>{phone}</td></tr>"
+            f"<tr><td style=\"color:#555\">Email</td><td>{gmail}</td></tr>"
+            "</table>"
+            "<p>Open the app and go to <strong>Manage → Users</strong> to "
+            "Activate or Reject this registration.</p>"
+            "<p style=\"font-size:12px;color:#888;margin-top:24px\">"
+            f"Sent by {from_name}. We never ask for your password or card "
+            "details by email."
+            "</p>"
+            "</td></tr></table>"
+        )
+        try:
+            _assert_safe_email_basic(html)
+        except ValueError as e:
+            logging.error("Super Admin notif template blocked by gate: %s", e)
+            return
+        payload = {
+            "to": [to],
+            "from_name": from_name,
+            "subject": subject,
+            "html": html,
+        }
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(
+                f"{_EMAIL_BASE_URL}/api/v1/email/send",
+                headers={"X-Email-Key": key},
+                json=payload,
+            )
+            if r.status_code >= 400:
+                logging.warning(
+                    "Super Admin notif email failed: %s %s",
+                    r.status_code,
+                    r.text[:300],
+                )
+    except Exception as e:  # noqa: BLE001 - never let email break registration
+        logging.warning("Super Admin notif email error: %s", e)
 
 
 class OtpSendIn(BaseModel):

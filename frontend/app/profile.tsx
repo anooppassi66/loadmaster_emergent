@@ -41,6 +41,7 @@ export default function ProfileScreen() {
   // Editable fields, seeded from the current user on load.
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [gmail, setGmail] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
@@ -56,6 +57,7 @@ export default function ProfileScreen() {
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
+    gmail?: string;
     newPin?: string;
     confirmPin?: string;
     currentPin?: string;
@@ -66,15 +68,18 @@ export default function ProfileScreen() {
     if (!me) return;
     setName(me.name || "");
     setPhone(me.phone || "");
+    setGmail(me.gmail || "");
     if (me.securityQuestion) setSecQ(me.securityQuestion);
   }, [me]);
 
   const originalName = me?.name || "";
   const originalPhone = me?.phone || "";
+  const originalGmail = me?.gmail || "";
   // Detect what the user is actually trying to change so we only require
   // the current PIN when it matters.
   const nameChanged = name.trim() !== originalName;
   const phoneChanged = phone.trim() !== originalPhone;
+  const gmailChanged = gmail.trim().toLowerCase() !== originalGmail.toLowerCase();
   const pinChanged = newPin.length > 0;
   const answerChanged = secA.trim().length > 0;
   const questionChanged = me?.securityQuestion
@@ -85,8 +90,20 @@ export default function ProfileScreen() {
 
   const dirty = useMemo(
     () =>
-      nameChanged || phoneChanged || pinChanged || answerChanged || questionChanged,
-    [nameChanged, phoneChanged, pinChanged, answerChanged, questionChanged],
+      nameChanged ||
+      phoneChanged ||
+      gmailChanged ||
+      pinChanged ||
+      answerChanged ||
+      questionChanged,
+    [
+      nameChanged,
+      phoneChanged,
+      gmailChanged,
+      pinChanged,
+      answerChanged,
+      questionChanged,
+    ],
   );
 
   const regeneratePin = () => {
@@ -128,6 +145,9 @@ export default function ProfileScreen() {
     if (phoneChanged && !/^\d{10}$/.test(phone.replace(/\D/g, ""))) {
       errs.phone = "Enter a 10-digit phone number";
     }
+    if (gmailChanged && gmail.trim().length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim())) {
+      errs.gmail = "Enter a valid email address";
+    }
     if (pinChanged) {
       if (!/^\d{4}$/.test(newPin)) errs.newPin = "PIN must be 4 digits";
       if (newPin !== confirmPin) errs.confirmPin = "PINs do not match";
@@ -149,6 +169,7 @@ export default function ProfileScreen() {
       const patch: Record<string, any> = {};
       if (nameChanged) patch.name = name.trim();
       if (phoneChanged) patch.phone = phone.trim();
+      if (gmailChanged) patch.gmail = gmail.trim().toLowerCase() || null;
       if (pinChanged) patch.pin = newPin;
       if (questionChanged) patch.securityQuestion = secQ;
       if (answerChanged) {
@@ -285,6 +306,23 @@ export default function ProfileScreen() {
               maxLength={10}
               mono
               error={errors.phone}
+            />
+            <Field
+              testID="profile-gmail"
+              label={
+                me.role === "super_admin"
+                  ? "Gmail (for new-admin alerts)"
+                  : "Gmail (optional)"
+              }
+              placeholder="you@gmail.com"
+              value={gmail}
+              onChangeText={(t) => {
+                setGmail(t);
+                setErrors((e) => ({ ...e, gmail: undefined }));
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              error={errors.gmail}
             />
           </View>
 

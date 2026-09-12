@@ -853,3 +853,36 @@ filter + current-PIN gate + duplicate phone rollback + post-change signout
   Reject →" affordance that navigates straight to `/users`.
 - Non-Super-Admin roles never see the card or badge contribution — no
   extra work for admins/supervisors.
+
+
+## Update (Jun 2026) — Login Attempt Lockout + Super Admin registration email
+
+### Login Attempt Lockout
+- Backend `POST /api/signin` now keys off the existing `_reset_attempts`
+  rate-limiter with prefix `signin:<phoneNorm>`. After 5 wrong PINs in a
+  row it locks the phone for **15 minutes**; even a correct PIN returns
+  HTTP 429 "Too many failed attempts. Try again in ~N min." until the
+  lockout expires. Any successful sign-in clears the counter.
+- Frontend `store.ts::signIn` mirrors the same rules locally via
+  `AsyncStorage[K.loginFails] = { [phoneNorm]: { fails, lockedUntil } }`
+  so the lockout still bites when the app is offline (the local sign-in
+  path is what the /login screen actually calls). Per-phone isolation
+  verified — locking Sandeep does not block Ravi.
+- Verified iteration_20: 10/10 backend pytest + 5/5 frontend Playwright
+  scenarios green.
+
+### Super Admin email on new Admin registration
+- New helper `_notify_super_admin_new_admin(new_admin_doc)` fires a
+  transactional Resend email whenever a self-registered Admin lands in
+  `status="pending"`. Fire-and-forget task — email delivery never blocks
+  the registration API.
+- Recipient resolution order:
+  1. `SUPER_ADMIN_ALERT_EMAIL` env override (`.env`, optional)
+  2. Super Admin user record's `gmail` field
+  3. Silently skip (log info) if neither is set
+- Profile screen (`/profile`) now includes a **Gmail** field for every
+  user; label switches to "Gmail (for new-admin alerts)" for Super Admin
+  so the purpose is obvious. Email is validated + normalised to
+  lowercase before persisting.
+- Email content: server-side template only, `_assert_safe_email_basic`
+  gate enforced, no forms/inputs, no non-https links (G2/G3 compliant).
