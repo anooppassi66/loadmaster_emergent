@@ -29,7 +29,7 @@ import { useRouter } from "expo-router";
  *     protection with zero UX cost.
  */
 export function AppLockGate({ children }: { children: React.ReactNode }) {
-  const { user, ready } = useAuth();
+  const { user, ready, refresh } = useAuth();
   const router = useRouter();
 
   // Master gate — starts undecided; flipped exactly once on cold start.
@@ -98,13 +98,17 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     setErrMsg("Wrong PIN — try again");
     if (nextTries >= 5) {
       (async () => {
+        // Navigate first so the underlying tabs never flash. Then clear
+        // the session and refresh the auth context so AuthGate sees
+        // `user === null` and doesn't bounce us back to the dashboard.
+        router.replace("/login");
         try {
           await signOut();
         } catch {
           /* noop */
         }
+        await refresh();
         setLocked(false);
-        router.replace("/login");
       })();
     }
   };
@@ -173,9 +177,18 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
             <Pressable
               testID="applock-signout"
               onPress={async () => {
-                await signOut().catch(() => {});
-                setLocked(false);
+                // Navigate FIRST so the tabs underneath don't briefly
+                // flash. Then clear the session and force the auth
+                // context to re-read so AuthGate observes `user === null`
+                // and never bounces us back to /(tabs).
                 router.replace("/login");
+                try {
+                  await signOut();
+                } catch {
+                  /* noop */
+                }
+                await refresh();
+                setLocked(false);
               }}
               hitSlop={8}
               style={styles.signOutRow}
