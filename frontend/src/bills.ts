@@ -520,15 +520,15 @@ export function emptyBill3(): Bill3Data {
 }
 
 /**
- * Renders Bill 3 as a print-ready HTML doc matching the reference photo:
- * centered INVOICE title, two-column info block (DC/Date on left, Vehicle/
- * In-Out times on right), single horizontal rule, weight block with
- * Client/Material on the left and G.W/T.W/N.W in MT on the right. Uses a
- * clean sans-serif rather than dot-matrix — this template is intentionally
- * a corporate office invoice look, not a weighbridge slip.
+ * Renders Bill 3 as a compact office invoice slip matching the exact
+ * reference photo: monospaced dot-matrix style, `INVOICE` centered at
+ * the top, two info columns (DC/Date on the left, Vehicle/In/Out on
+ * the right), a thin horizontal rule, then Client/Material on the left
+ * and G.W/T.W/N.W in MT on the right. Uses a fixed narrow layout so
+ * proportions stay identical no matter how long the values are.
  */
 export function buildBill3HTML(d: Bill3Data): string {
-  const gw = fmtNiceDate(d.date); // for Date row
+  const dateLbl = fmtNiceDate(d.date);
   const inLbl = `${fmtNiceDate(d.inDate)} ${fmt12Time(d.inTime)}`;
   const outLbl = `${fmtNiceDate(d.outDate)} ${fmt12Time(d.outTime)}`;
 
@@ -536,8 +536,11 @@ export function buildBill3HTML(d: Bill3Data): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=760, initial-scale=1" />
+<meta name="viewport" content="width=620, initial-scale=1" />
 <title>Invoice · ${esc(d.dcNo) || "—"}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -549,78 +552,114 @@ export function buildBill3HTML(d: Bill3Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* Clean sans-serif — matches the reference invoice aesthetic (not a
-       dot-matrix slip). Size kept modest so on-screen preview and printed
-       PDF both mirror the reference photo. */
-    font-family: 'Helvetica Neue', Helvetica, Arial, 'Segoe UI', system-ui, sans-serif;
-    font-size: 14px;
-    line-height: 1.45;
-    color: #222;
-    padding: 28px 34px;
-    min-width: 760px;
+    /* Same dot-matrix monospace stack as Bill 2 — Space Mono keeps
+       proportions identical between the on-screen preview and the
+       printed PDF regardless of value length. */
+    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Menlo', monospace;
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #111;
+    /* Narrow overall canvas — the reference is a compact half-page
+       slip; keeping min-width small stops the two columns from being
+       pushed apart by wide viewports. */
+    padding: 24px 32px;
+    min-width: 620px;
+    font-feature-settings: "zero" on, "ss01" on;
   }
-  .slip { max-width: 760px; margin: 0 auto; }
+  .slip { max-width: 620px; margin: 0 auto; }
   .title {
     text-align: center;
-    font-size: 18px;
-    font-weight: 500;
-    letter-spacing: 6px;
-    margin-bottom: 22px;
+    font-size: 17px;
+    font-weight: 400;
+    letter-spacing: 4px;
+    margin-bottom: 18px;
   }
+  /* Two-column info block — fixed 50/50 split so the columns never
+     drift when values change width. */
   .grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 30px;
+    grid-template-columns: 50% 50%;
+    column-gap: 0;
   }
-  .kv-row { display: flex; margin-bottom: 6px; }
-  .kv-label {
-    min-width: 90px;
-    letter-spacing: 1px;
-    color: #333;
+  .col-left { padding-right: 8px; }
+  .col-right { padding-left: 0; }
+  .kv-row {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    column-gap: 8px;
+    align-items: baseline;
+    margin-bottom: 3px;
   }
+  .kv-label { color: #222; }
   .kv-val {
-    font-weight: 500;
-    letter-spacing: 1.2px;
+    font-weight: 400;
     color: #111;
   }
   hr.line {
     border: none;
     border-top: 1px solid #666;
-    margin: 14px 0 16px;
+    margin: 14px 0 12px;
   }
-  .wt-row { display: flex; align-items: baseline; margin-bottom: 4px; }
+  /* Client / Material rows on the left below the rule — same 82-char
+     label column so the ":" sits under DC No / Date. */
+  .cm-row {
+    display: grid;
+    grid-template-columns: 82px auto 1fr;
+    column-gap: 4px;
+    align-items: baseline;
+    margin-bottom: 3px;
+  }
+  .cm-label { color: #222; }
+  .cm-sep { color: #222; }
+  .cm-val {
+    font-weight: 400;
+    color: #111;
+    padding-left: 4px;
+  }
+  /* Weight rows on the right — G.W / T.W / N.W with the value + MT
+     aligned on the same baseline. Numbers are a hair larger than
+     labels to mirror the reference. */
+  .wt-row {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    column-gap: 12px;
+    align-items: baseline;
+    margin-bottom: 3px;
+  }
   .wt-label {
-    min-width: 60px;
-    letter-spacing: 1px;
-    color: #333;
+    font-size: 13px;
+    color: #222;
+    letter-spacing: 0;
   }
-  .wt-val {
-    font-size: 20px;
-    font-weight: 500;
-    letter-spacing: 3px;
+  .wt-value {
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 2px;
+    white-space: nowrap;
     color: #111;
   }
   .wt-unit {
-    font-size: 20px;
-    letter-spacing: 3px;
-    padding-left: 10px;
+    padding-left: 6px;
+    font-size: 16px;
+    letter-spacing: 2px;
   }
   @media print {
-    body { padding: 8mm 10mm; min-width: 0; }
+    body { padding: 8mm 10mm; min-width: 0; font-size: 12px; }
     .slip { max-width: none; }
   }
 </style>
 </head>
 <body>
   <div class="slip">
-    <div class="title">I N V O I C E</div>
+    <div class="title">INVOICE</div>
 
     <div class="grid">
-      <div>
+      <div class="col-left">
         <div class="kv-row"><span class="kv-label">DC No</span><span class="kv-val">${esc(d.dcNo)}</span></div>
-        <div class="kv-row"><span class="kv-label">Date</span><span class="kv-val">${esc(gw)}</span></div>
+        <div class="kv-row"><span class="kv-label">Date</span><span class="kv-val">${esc(dateLbl)}</span></div>
       </div>
-      <div>
+      <div class="col-right">
         <div class="kv-row"><span class="kv-label">Vehicle No</span><span class="kv-val">${esc(d.vehicleNo)}</span></div>
         <div class="kv-row"><span class="kv-label">In Time</span><span class="kv-val">${esc(inLbl)}</span></div>
         <div class="kv-row"><span class="kv-label">Out Time</span><span class="kv-val">${esc(outLbl)}</span></div>
@@ -630,14 +669,14 @@ export function buildBill3HTML(d: Bill3Data): string {
     <hr class="line" />
 
     <div class="grid">
-      <div>
-        <div class="kv-row"><span class="kv-label">Client</span>: <span class="kv-val" style="padding-left:6px">${esc(d.client)}</span></div>
-        <div class="kv-row"><span class="kv-label">Material</span>: <span class="kv-val" style="padding-left:6px">${esc(d.material)}</span></div>
+      <div class="col-left">
+        <div class="cm-row"><span class="cm-label">Client</span><span class="cm-sep">:</span><span class="cm-val">${esc(d.client)}</span></div>
+        <div class="cm-row"><span class="cm-label">Material</span><span class="cm-sep">:</span><span class="cm-val">${esc(d.material)}</span></div>
       </div>
-      <div>
-        <div class="wt-row"><span class="wt-label">G.W</span><span class="wt-val">${esc(d.gwMT)}</span><span class="wt-unit">MT</span></div>
-        <div class="wt-row"><span class="wt-label">T.W</span><span class="wt-val">${esc(d.twMT)}</span><span class="wt-unit">MT</span></div>
-        <div class="wt-row"><span class="wt-label">N.W</span><span class="wt-val">${esc(d.nwMT)}</span><span class="wt-unit">MT</span></div>
+      <div class="col-right">
+        <div class="wt-row"><span class="wt-label">G.W</span><span class="wt-value">${esc(d.gwMT)}<span class="wt-unit">MT</span></span></div>
+        <div class="wt-row"><span class="wt-label">T.W</span><span class="wt-value">${esc(d.twMT)}<span class="wt-unit">MT</span></span></div>
+        <div class="wt-row"><span class="wt-label">N.W</span><span class="wt-value">${esc(d.nwMT)}<span class="wt-unit">MT</span></span></div>
       </div>
     </div>
   </div>
