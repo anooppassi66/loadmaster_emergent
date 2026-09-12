@@ -56,6 +56,12 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       return !permKey || hasAccess(user, permKey);
     });
 
+  // "Create Bill" is a permissioned action. If the current user has
+  // canCreateBill === false, we hide the raised FAB and rebalance the
+  // remaining tabs to a normal 4-in-a-row layout. Undefined defaults
+  // to true so legacy accounts don't accidentally lose it on upgrade.
+  const canShowCreateBill = hasAccess(user, "canCreateBill" as any);
+
   // Split visible tabs around a centered slot for the raised "Create Bill"
   // action. `Math.ceil` keeps the extra tab on the left when odd, matching
   // the reference (Home, Trips | center | Customers, P&L).
@@ -139,35 +145,43 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       ]}
     >
       <View style={styles.inner}>
-        {leftRoutes.map(renderTab)}
-        {/* Reserved space so the raised button doesn't overlap other tabs */}
-        <View style={styles.centerSlot} pointerEvents="none" />
-        {rightRoutes.map(renderTab)}
+        {canShowCreateBill ? (
+          <>
+            {leftRoutes.map(renderTab)}
+            {/* Reserved space so the raised button doesn't overlap other tabs */}
+            <View style={styles.centerSlot} pointerEvents="none" />
+            {rightRoutes.map(renderTab)}
+          </>
+        ) : (
+          visibleRoutes.map(renderTab)
+        )}
       </View>
-      <View
-        pointerEvents="box-none"
-        style={[
-          styles.centerBtnWrap,
-          { bottom: Math.max(insets.bottom, spacing.sm) + 14 },
-        ]}
-      >
-        <Pressable
-          testID="tab-create-bill"
-          onPress={onCreateBill}
-          accessibilityRole="button"
-          accessibilityLabel="Create Bill"
-          style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}
+      {canShowCreateBill ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.centerBtnWrap,
+            { bottom: Math.max(insets.bottom, spacing.sm) + 14 },
+          ]}
         >
-          <View style={styles.centerRing}>
-            <MaterialCommunityIcons
-              name="file-document-plus-outline"
-              size={26}
-              color={colors.brandPrimary}
-            />
-            <Text style={styles.centerLabel}>Create Bill</Text>
-          </View>
-        </Pressable>
-      </View>
+          <Pressable
+            testID="tab-create-bill"
+            onPress={onCreateBill}
+            accessibilityRole="button"
+            accessibilityLabel="Create Bill"
+            style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}
+          >
+            <View style={styles.centerRing}>
+              <MaterialCommunityIcons
+                name="file-document-plus-outline"
+                size={26}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.centerLabel}>Create Bill</Text>
+            </View>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }

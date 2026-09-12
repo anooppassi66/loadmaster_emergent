@@ -96,6 +96,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "add-purchase-bill": true,
           "supervisor-balance": true,
           profile: true,
+          "create-bill": perms?.canCreateBill !== false,
+          bills: perms?.canCreateBill !== false,
           attendance: perms?.canMarkAttendance !== false,
         };
         if (first && allowedTop[first] === true) return;

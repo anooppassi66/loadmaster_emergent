@@ -96,6 +96,11 @@ export type UserPermissions = {
   canAddDriver: boolean;
   canAddExpense: boolean;
   canMarkAttendance: boolean;
+  /** Access to the "Create Bill" manual weighbridge/invoice entry flow
+   *  (`/create-bill`) and the "My Bills" history list (`/bills`).
+   *  Defaults to `true` when undefined so upgrades don't accidentally
+   *  yank the feature from existing users. */
+  canCreateBill?: boolean;
   // ---- Admin scope (module access; Super Admin can toggle per Admin) ----
   // When any of these is `false` the entire feature is hidden for that admin
   // (bottom-tab, quick action, manage-screen entry, edit affordances).
@@ -121,6 +126,7 @@ export const DEFAULT_SUPERVISOR_PERMISSIONS: UserPermissions = {
   canAddDriver: true,
   canAddExpense: true,
   canMarkAttendance: true,
+  canCreateBill: true,
 };
 
 /** Full access — used as the default for freshly created Admins. */
@@ -130,6 +136,7 @@ export const DEFAULT_ADMIN_PERMISSIONS: UserPermissions = {
   canAddDriver: true,
   canAddExpense: true,
   canMarkAttendance: true,
+  canCreateBill: true,
   canAccessCustomers: true,
   canAccessTrips: true,
   canAccessDrivers: true,
@@ -160,6 +167,7 @@ export const ADMIN_PERMISSION_MODULES: {
   { key: "canAccessExpenses", label: "Expenses", description: "Log driver / vehicle expenses" },
   { key: "canAccessReports", label: "Reports & PDFs", description: "Generate ledger and monthly PDFs" },
   { key: "canAccessQuotesInvoices", label: "Quotes & Invoices", description: "Create quotes and tax invoices" },
+  { key: "canCreateBill", label: "Create Bill", description: "Print manual weighbridge / invoice bills" },
   { key: "canManageSupervisors", label: "Manage Supervisors", description: "Add and edit supervisor users" },
   { key: "canViewDashboardAnalytics", label: "Dashboard Analytics", description: "See net balance, P&L widgets" },
   { key: "canEditBranding", label: "Business Name & Logo", description: "Edit the tenant's branding" },
