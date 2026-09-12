@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  ImageBackground,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -183,6 +184,20 @@ export default function RegisterAdminScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.brandTertiary }}>
+      <ImageBackground
+        source={require("../assets/images/registration-bg.jpg")}
+        resizeMode="cover"
+        style={StyleSheet.absoluteFill}
+        imageStyle={{ opacity: 0.35 }}
+      />
+      {/* Soft blue overlay to keep card readable against any image */}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: "rgba(219, 234, 254, 0.55)" },
+        ]}
+      />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
