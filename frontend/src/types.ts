@@ -276,6 +276,10 @@ export type User = {
   status?: "active" | "pending" | "rejected";
   /** Gmail address captured during OTP registration (admins only). */
   gmail?: string;
+  /** Business name captured during self-registration (admins only). Shown
+   *  to the Super Admin so they can identify which company an incoming
+   *  admin belongs to before approving. */
+  businessName?: string;
   /** Device IDs that have completed email 2FA for this user. Only the
    *  Super Admin is 2FA-gated today, but the field is safe on every
    *  user record. */

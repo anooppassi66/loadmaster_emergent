@@ -178,6 +178,7 @@ class User(BaseModel):
     #   rejected → Super Admin explicitly refused activation
     status: Optional[str] = "active"
     gmail: Optional[str] = None  # captured during OTP registration
+    businessName: Optional[str] = None  # captured during OTP registration
     # Device IDs (client-generated UUIDs) that have completed the email
     # 2FA challenge for this user. Only meaningful for the Super Admin
     # today, but stored on every user so we can expand later without a
@@ -196,6 +197,7 @@ class UserCreate(BaseModel):
     permissions: Optional[UserPermissions] = None
     status: Optional[str] = None
     gmail: Optional[str] = None
+    businessName: Optional[str] = None
 
 
 class UserPatch(BaseModel):
@@ -210,6 +212,7 @@ class UserPatch(BaseModel):
     disabled: Optional[bool] = None
     status: Optional[str] = None
     gmail: Optional[str] = None
+    businessName: Optional[str] = None
 
 
 class Customer(BaseModel):

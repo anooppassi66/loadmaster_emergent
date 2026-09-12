@@ -766,6 +766,11 @@ export default function UsersScreen() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowName}>{u.name}</Text>
+                      {u.businessName ? (
+                        <Text style={styles.rowPhone} numberOfLines={1}>
+                          🏢 {u.businessName}
+                        </Text>
+                      ) : null}
                       <Text style={styles.rowPhone} numberOfLines={1}>
                         {u.phone}
                         {u.gmail ? ` · ${u.gmail}` : ""}

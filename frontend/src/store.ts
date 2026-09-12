@@ -1180,6 +1180,7 @@ export async function addUser(input: {
   createdBy?: string | null;
   status?: "active" | "pending" | "rejected";
   gmail?: string;
+  businessName?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -1221,6 +1222,7 @@ export async function addUser(input: {
     securityQuestion: q,
     status: input.status || "active",
     gmail: input.gmail ? input.gmail.trim().toLowerCase() : undefined,
+    businessName: input.businessName ? input.businessName.trim() : undefined,
   };
   // Push to backend FIRST — if it rejects (dup phone / another Super Admin
   // exists on the server that this device hasn't pulled yet), surface the

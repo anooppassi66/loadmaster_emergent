@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
-import { Button, Field } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
 import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
@@ -25,21 +24,33 @@ import { useToast } from "../src/Toast";
  * time can create their own Admin account here — the Super Admin can
  * later fine-tune their permissions from Manage → Users if needed.
  *
+ * Visual match to the customer-facing reference:
+ *  - Centered "User Registration" title on a soft blue backdrop
+ *  - Icon-prefixed inputs (business / person / envelope / phone / lock)
+ *  - Show/hide eye toggle on both PIN fields
+ *  - Amber "Send OTP & Register" primary button
+ *  - "Already registered? Login" divider footer
+ *
  * Route: /register-admin
  */
 export default function RegisterAdminScreen() {
   const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
+
+  const [businessName, setBusinessName] = useState("");
   const [name, setName] = useState("");
   const [gmail, setGmail] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
+  const [showPin, setShowPin] = useState(false);
+  const [showPin2, setShowPin2] = useState(false);
   const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
   const [secA, setSecA] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
+    businessName?: string;
     name?: string;
     gmail?: string;
     phone?: string;
@@ -48,6 +59,7 @@ export default function RegisterAdminScreen() {
     secA?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+
   // OTP modal state
   const [otpOpen, setOtpOpen] = useState(false);
   const [otp, setOtp] = useState("");
@@ -58,14 +70,16 @@ export default function RegisterAdminScreen() {
   // "Pending activation" success dialog shown after the admin is created.
   const [pendingOpen, setPendingOpen] = useState(false);
 
-  // Countdown for the 60s expiry / resend cooldown.
+  // Countdown for the expiry / resend cooldown.
   useEffect(() => {
     if (!otpOpen || otpSecondsLeft <= 0) return;
     const t = setInterval(() => setOtpSecondsLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [otpOpen, otpSecondsLeft]);
 
-  const API = (process.env.EXPO_PUBLIC_BACKEND_URL || process.env.EXPO_BACKEND_URL || "").replace(/\/$/, "");
+  const API = (
+    process.env.EXPO_PUBLIC_BACKEND_URL || process.env.EXPO_BACKEND_URL || ""
+  ).replace(/\/$/, "");
 
   const requestOtp = async () => {
     setOtpSending(true);
@@ -80,8 +94,6 @@ export default function RegisterAdminScreen() {
       if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
       setOtpOpen(true);
       setOtp("");
-      // Backend now returns expiresIn (5 minutes) — mirror that in the
-      // countdown so it stays in sync with the server-side TTL.
       setOtpSecondsLeft(Number(j?.expiresIn) || 300);
       toast.show(`OTP sent to ${gmail.trim()}`);
     } catch (e: any) {
@@ -106,7 +118,6 @@ export default function RegisterAdminScreen() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.detail || "OTP verification failed");
-      // OTP verified → create the admin account & sign in.
       setOtpOpen(false);
       await createAdmin();
     } catch (e: any) {
@@ -126,12 +137,10 @@ export default function RegisterAdminScreen() {
         role: "admin",
         securityQuestion: secQ,
         securityAnswer: secA.trim(),
-        // Self-registered admins land in "pending" and cannot sign in
-        // until the Super Admin activates them.
         status: "pending",
         gmail: gmail.trim(),
+        businessName: businessName.trim(),
       });
-      // DO NOT auto sign-in. Show the pending confirmation screen instead.
       setPendingOpen(true);
     } catch (e: any) {
       const msg: string = e?.message || "Failed to create account";
@@ -146,6 +155,7 @@ export default function RegisterAdminScreen() {
 
   const onSubmit = async () => {
     const errs: typeof errors = {};
+    if (!businessName.trim()) errs.businessName = "Enter your business name";
     if (!name.trim()) errs.name = "Enter your full name";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim()))
       errs.gmail = "Enter a valid Gmail address";
@@ -156,43 +166,67 @@ export default function RegisterAdminScreen() {
     if (!secA.trim())
       errs.secA = "Answer is required so you can recover your PIN later";
     setErrors(errs);
-    if (Object.keys(errs).length) return;
-    // Kick off OTP flow — actual account creation happens after verify.
+    if (Object.keys(errs).length) {
+      const first =
+        errs.businessName ||
+        errs.name ||
+        errs.gmail ||
+        errs.phone ||
+        errs.pin ||
+        errs.pin2 ||
+        errs.secA;
+      if (first) toast.show(first, "error");
+      return;
+    }
     await requestOtp();
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
-        <View style={styles.headerRow}>
-          <Pressable
-            testID="register-admin-back"
-            onPress={() => router.back()}
-            hitSlop={12}
-            style={styles.backBtn}
-          >
-            <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
-          </Pressable>
-        </View>
-        <Text style={styles.eyebrow}>Register as Admin</Text>
-        <Text style={styles.title}>Set up your Admin login</Text>
-        <Text style={styles.sub}>
-          Enter your phone and a 4-digit PIN. You&apos;ll be signed in as an
-          Admin so you can add supervisors and start logging trips right away.
-        </Text>
-      </View>
+    <View style={{ flex: 1, backgroundColor: colors.brandTertiary }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
         <ScrollView
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
+          contentContainerStyle={{
+            paddingTop: insets.top + spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingBottom: spacing.xl + insets.bottom,
+          }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
+          <Pressable
+            testID="register-admin-back"
+            onPress={() => router.back()}
+            hitSlop={12}
+            style={styles.backChip}
+          >
+            <Ionicons name="chevron-back" size={18} color={colors.onSurface} />
+          </Pressable>
+
           <View style={styles.card}>
-            <Field
+            <Text style={styles.title}>User Registration</Text>
+            <Text style={styles.subtitle}>Create your account to get started</Text>
+
+            <IconField
+              testID="ra-business"
+              label="Name of Business"
+              icon="business-outline"
+              placeholder="Enter business name"
+              value={businessName}
+              onChangeText={(t) => {
+                setBusinessName(t);
+                setErrors((e) => ({ ...e, businessName: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.businessName}
+            />
+            <IconField
               testID="ra-name"
-              label="Your Name"
+              label="Name"
+              icon="person-outline"
+              placeholder="Enter your name"
               value={name}
               onChangeText={(t) => {
                 setName(t);
@@ -201,10 +235,11 @@ export default function RegisterAdminScreen() {
               autoCapitalize="words"
               error={errors.name}
             />
-            <Field
+            <IconField
               testID="ra-gmail"
-              label="Gmail ID"
-              placeholder="you@gmail.com"
+              label="Gmail Id"
+              icon="mail-outline"
+              placeholder="Enter your Gmail address"
               value={gmail}
               onChangeText={(t) => {
                 setGmail(t);
@@ -214,9 +249,11 @@ export default function RegisterAdminScreen() {
               autoCapitalize="none"
               error={errors.gmail}
             />
-            <Field
+            <IconField
               testID="ra-phone"
               label="Phone Number"
+              icon="call-outline"
+              placeholder="Enter 10-digit phone number"
               value={phone}
               onChangeText={(t) => {
                 setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
@@ -224,38 +261,46 @@ export default function RegisterAdminScreen() {
               }}
               keyboardType="number-pad"
               maxLength={10}
-              mono
               error={errors.phone}
             />
-            <Field
+            <IconField
               testID="ra-pin"
-              label="Set 4-digit PIN"
+              label="Set 4 Digit PIN"
+              icon="lock-closed-outline"
+              placeholder="Enter 4-digit PIN"
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
                 setErrors((e) => ({ ...e, pin: undefined, pin2: undefined }));
               }}
               keyboardType="number-pad"
-              secureTextEntry
               maxLength={4}
-              mono
+              secureTextEntry={!showPin}
+              trailingIcon={showPin ? "eye-off-outline" : "eye-outline"}
+              onTrailingPress={() => setShowPin((v) => !v)}
               error={errors.pin}
             />
-            <Field
+            <IconField
               testID="ra-pin2"
               label="Confirm PIN"
+              icon="lock-closed-outline"
+              placeholder="Re-enter 4-digit PIN"
               value={pin2}
               onChangeText={(t) => {
                 setPin2(t.replace(/[^\d]/g, "").slice(0, 4));
                 setErrors((e) => ({ ...e, pin2: undefined }));
               }}
               keyboardType="number-pad"
-              secureTextEntry
               maxLength={4}
-              mono
+              secureTextEntry={!showPin2}
+              trailingIcon={showPin2 ? "eye-off-outline" : "eye-outline"}
+              onTrailingPress={() => setShowPin2((v) => !v)}
               error={errors.pin2}
             />
 
+            {/* Recovery question — kept below the primary fields so the form
+                matches the reference layout, while still capturing what we
+                need for the forgot-PIN flow. */}
             <View style={styles.recoveryBox}>
               <View style={styles.recoveryHeader}>
                 <Ionicons
@@ -268,7 +313,6 @@ export default function RegisterAdminScreen() {
               <Text style={styles.recoveryHint}>
                 You&apos;ll use this to reset your PIN if you forget it.
               </Text>
-              <Text style={styles.qLabel}>Question</Text>
               <Pressable
                 testID="ra-secq"
                 onPress={() => setPickerOpen(true)}
@@ -279,9 +323,10 @@ export default function RegisterAdminScreen() {
                 </Text>
                 <Ionicons name="chevron-down" size={16} color={colors.muted} />
               </Pressable>
-              <Field
+              <IconField
                 testID="ra-seca"
                 label="Answer"
+                icon="key-outline"
                 placeholder="Something only you would know"
                 value={secA}
                 onChangeText={(t) => {
@@ -290,33 +335,47 @@ export default function RegisterAdminScreen() {
                 }}
                 error={errors.secA}
                 autoCapitalize="none"
+                compact
               />
             </View>
 
-            <Button
+            <Pressable
               testID="ra-submit"
-              label={
-                busy
+              onPress={onSubmit}
+              disabled={busy || otpSending}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                (busy || otpSending) && { opacity: 0.6 },
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>
+                {busy
                   ? "Creating…"
                   : otpSending
                     ? "Sending OTP…"
-                    : "Send OTP & Register"
-              }
-              onPress={onSubmit}
-              disabled={busy || otpSending}
-              fullWidth
-            />
+                    : "Send OTP & Register"}
+              </Text>
+            </Pressable>
+
+            <View style={styles.footerRow}>
+              <View style={styles.footerLine} />
+              <Text style={styles.footerLabel}>
+                Already registered?{" "}
+                <Text
+                  testID="ra-open-login"
+                  style={styles.footerLink}
+                  onPress={() => router.replace("/login")}
+                >
+                  Login
+                </Text>
+              </Text>
+              <View style={styles.footerLine} />
+            </View>
           </View>
-          <Pressable
-            testID="ra-open-login"
-            onPress={() => router.replace("/login")}
-            hitSlop={8}
-            style={{ alignSelf: "center", marginTop: spacing.md }}
-          >
-            <Text style={styles.linkText}>Already have an account? Sign in</Text>
-          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+
       <ActionSheet
         testID="ra-secq-sheet"
         visible={pickerOpen}
@@ -332,8 +391,7 @@ export default function RegisterAdminScreen() {
         }))}
       />
 
-      {/* OTP verification modal — appears after tapping Send OTP. Verifying
-          the 6-digit code is what finally creates the admin account. */}
+      {/* OTP verification modal — appears after tapping Send OTP. */}
       <Modal
         transparent
         visible={otpOpen}
@@ -408,9 +466,8 @@ export default function RegisterAdminScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      {/* Post-registration confirmation — appears after the admin record is
-          created. The account sits in "pending" until the Super Admin
-          activates it, so we never auto sign-in here. */}
+
+      {/* Post-registration confirmation — pending Super Admin activation. */}
       <Modal
         transparent
         visible={pendingOpen}
@@ -456,55 +513,150 @@ export default function RegisterAdminScreen() {
   );
 }
 
+/**
+ * Icon-prefixed text field with an optional trailing icon (used for the
+ * PIN eye-toggle). Matches the reference visual language: soft border,
+ * generous vertical padding, uppercase-friendly label above the input.
+ */
+function IconField(props: {
+  testID?: string;
+  label: string;
+  icon: string;
+  placeholder?: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  keyboardType?: "default" | "email-address" | "number-pad";
+  autoCapitalize?: "none" | "sentences" | "words" | "characters";
+  maxLength?: number;
+  secureTextEntry?: boolean;
+  error?: string;
+  trailingIcon?: string;
+  onTrailingPress?: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <View style={{ marginBottom: props.compact ? spacing.sm : spacing.md }}>
+      <Text style={styles.fieldLabel}>{props.label}</Text>
+      <View
+        style={[
+          styles.inputRow,
+          props.error ? { borderColor: colors.error } : null,
+        ]}
+      >
+        <Ionicons
+          // @ts-expect-error ionicons names are typed as a union; we pass a valid one
+          name={props.icon}
+          size={18}
+          color={colors.onSurface}
+          style={{ marginRight: spacing.sm }}
+        />
+        <TextInput
+          testID={props.testID}
+          value={props.value}
+          onChangeText={props.onChangeText}
+          placeholder={props.placeholder}
+          placeholderTextColor={colors.muted}
+          keyboardType={props.keyboardType}
+          autoCapitalize={props.autoCapitalize}
+          maxLength={props.maxLength}
+          secureTextEntry={props.secureTextEntry}
+          style={styles.input}
+        />
+        {props.trailingIcon ? (
+          <Pressable
+            onPress={props.onTrailingPress}
+            hitSlop={12}
+            style={{ paddingLeft: spacing.sm }}
+            testID={`${props.testID}-trailing`}
+          >
+            <Ionicons
+              // @ts-expect-error see above
+              name={props.trailingIcon}
+              size={18}
+              color={colors.muted}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {props.error ? <Text style={styles.errorText}>{props.error}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  hero: {
-    backgroundColor: colors.brand,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerRow: {
-    flexDirection: "row",
-    marginBottom: spacing.md,
-  },
-  backBtn: {
+  backChip: {
+    alignSelf: "flex-start",
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eyebrow: {
-    color: "#CBD5E1",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  title: { color: "#fff", fontSize: 24, fontWeight: "900", marginTop: 6 },
-  sub: { color: "#CBD5E1", fontSize: 13, marginTop: 6, lineHeight: 18 },
-  card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    marginTop: -spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.sm,
   },
-  linkText: {
-    color: colors.brandPrimary,
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 24,
+    padding: spacing.xl,
+    // Soft shadow so the card visually pops off the pale-blue backdrop.
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "900",
+    color: colors.onSurface,
+    textAlign: "center",
+    letterSpacing: -0.4,
+  },
+  subtitle: {
+    marginTop: 6,
     fontSize: 13,
-    fontWeight: "700",
+    color: colors.muted,
+    textAlign: "center",
+    marginBottom: spacing.xl,
+    fontWeight: "500",
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: 8,
+  },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    paddingVertical: Platform.OS === "ios" ? 14 : 4,
+    backgroundColor: colors.surface,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.onSurface,
+    paddingVertical: Platform.OS === "ios" ? 0 : 12,
+  },
+  errorText: {
+    marginTop: 6,
+    fontSize: 12,
+    color: colors.error,
+    fontWeight: "600",
   },
   recoveryBox: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
+    marginTop: 4,
+    marginBottom: spacing.lg,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandSecondary,
     backgroundColor: colors.brandTertiary,
   },
   recoveryHeader: {
@@ -520,34 +672,67 @@ const styles = StyleSheet.create({
   },
   recoveryHint: {
     marginTop: 4,
+    marginBottom: spacing.sm,
     fontSize: 11,
     color: colors.muted,
     fontWeight: "600",
-  },
-  qLabel: {
-    marginTop: spacing.sm,
-    marginBottom: 6,
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
   },
   qPicker: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    marginBottom: spacing.sm,
   },
   qPickerText: {
     flex: 1,
     color: colors.onSurface,
     fontSize: 14,
     fontWeight: "700",
+  },
+  primaryBtn: {
+    backgroundColor: "#FDB913",
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+    shadowColor: "#F59E0B",
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  },
+  primaryBtnText: {
+    color: "#111827",
+    fontSize: 16,
+    fontWeight: "900",
+    letterSpacing: 0.2,
+  },
+  footerRow: {
+    marginTop: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  footerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  footerLabel: {
+    fontSize: 13,
+    color: colors.muted,
+    fontWeight: "500",
+  },
+  footerLink: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
   },
   otpBackdrop: {
     flex: 1,
@@ -586,7 +771,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     textAlign: "center",
     letterSpacing: 12,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceSecondary,
     marginBottom: 6,
   },
   otpErr: {
