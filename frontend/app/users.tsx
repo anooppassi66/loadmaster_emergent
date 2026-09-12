@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -143,6 +143,21 @@ export default function UsersScreen() {
         if (editing.securityQuestion) setSecQ(editing.securityQuestion);
         setSecA("");
       }
+    }
+  }, [editId]);
+
+  // Ref on the main list ScrollView so we can jump-scroll to the top
+  // whenever the user (Admin or Super Admin) taps "Edit" on a row. The
+  // edit form is rendered above the list — without this, the tap looks
+  // like it did nothing because the form is scrolled out of view.
+  const scrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (editId) {
+      // Slight delay so the form has mounted / expanded before scrolling.
+      const t = setTimeout(() => {
+        scrollRef.current?.scrollTo({ x: 0, y: 0, animated: true });
+      }, 60);
+      return () => clearTimeout(t);
     }
   }, [editId]);
 
@@ -360,6 +375,7 @@ export default function UsersScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={{
             padding: spacing.lg,
             paddingBottom: insets.bottom + spacing.xl,
