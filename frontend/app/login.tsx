@@ -269,6 +269,7 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
+          scrollEnabled={false}
         >
           {/* Compact fixed GSM Suppliers wordmark — kept above the hero
               image so the brand is present even on the login screen. */}
