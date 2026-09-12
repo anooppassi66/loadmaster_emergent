@@ -543,9 +543,6 @@ export function buildBill3HTML(d: Bill3Data): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=760, initial-scale=1" />
 <title>Invoice · ${esc(d.dcNo) || "—"}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -557,23 +554,16 @@ export function buildBill3HTML(d: Bill3Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* Dot-matrix monospaced stack — Space Mono ships slashed zeros by
-       default and renders as the printer output in the reference. All
-       three fallbacks (VT323, Courier, Menlo) are also monospaced so
-       character widths stay fixed if the primary can't load. */
-    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Menlo', monospace;
+    /* Clean sans-serif — Verdana on Windows, San Francisco on iOS,
+       Roboto on Android. All render this receipt identically because
+       the layout is driven by a CSS grid, not by character widths. */
+    font-family: 'Verdana', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
     font-weight: 400;
-    /* Small — the reference is a compact printer slip, not a full page. */
-    font-size: 11px;
-    line-height: 1.7;
+    font-size: 13px;
+    line-height: 1.55;
     color: #111;
-    /* Lots of white space around the content so it feels like the small
-       receipt sitting on a large paper roll — matches the reference. */
-    padding: 40px 60px 90px 60px;
-    /* No min-width — the slip should fill whatever width the WebView
-       or PDF viewport gives it. Fixing min-width was pushing the slip
-       off centre on Android. */
-    font-feature-settings: "zero" on, "ss01" on;
+    padding: 24px 30px;
+    font-variant-numeric: tabular-nums;
   }
   /* Slip fills the padded body content-box exactly, so text-align
      center on the title lands directly over the middle of the
@@ -581,63 +571,55 @@ export function buildBill3HTML(d: Bill3Data): string {
   .slip { width: 100%; margin: 0; }
   .title {
     text-align: center;
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 400;
     letter-spacing: 3px;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
   }
-  /* Two-column info block — fixed 45/55 split so left column has room
-     for the values and the right column doesn't push time strings off. */
   .grid {
     display: grid;
     grid-template-columns: 45% 55%;
     column-gap: 0;
   }
-  .col-left { padding-right: 10px; }
-  /* Info rows: fixed label column so values line up under each other. */
+  .col-left { padding-right: 12px; }
   .kv-row {
     display: grid;
-    grid-template-columns: 90px 1fr;
+    grid-template-columns: 80px 1fr;
     align-items: baseline;
-    margin-bottom: 1px;
+    margin-bottom: 4px;
   }
   .kv-label { color: #222; font-weight: 400; }
-  .kv-val { color: #111; font-weight: 400; }
+  .kv-val { color: #111; font-weight: 500; }
   hr.line {
     border: none;
-    border-top: 1px solid #555;
-    margin: 10px 0 10px;
+    border-top: 1px solid #444;
+    margin: 14px 0 14px;
   }
-  /* Client / Material — slightly bolder than the info rows above, per
-     the reference photo. Same label column so the ":" sits neatly. */
   .cm-row {
     display: grid;
-    grid-template-columns: 90px auto 1fr;
-    column-gap: 4px;
+    grid-template-columns: 80px auto 1fr;
+    column-gap: 6px;
     align-items: baseline;
-    margin-bottom: 1px;
+    margin-bottom: 4px;
   }
-  .cm-label { color: #111; font-weight: 700; }
-  .cm-sep { color: #111; font-weight: 700; }
-  .cm-val { color: #111; font-weight: 700; padding-left: 2px; }
-  /* Weight rows: G.W / T.W / N.W with the value + MT letter-spaced so
-     digits sit apart just like the printer output. Values are the same
-     size as the labels — the reference is NOT oversized. */
+  .cm-label { color: #111; font-weight: 500; }
+  .cm-sep { color: #111; font-weight: 500; }
+  .cm-val { color: #111; font-weight: 500; }
   .wt-row {
     display: grid;
     grid-template-columns: 40px 1fr;
-    column-gap: 14px;
+    column-gap: 12px;
     align-items: baseline;
-    margin-bottom: 1px;
+    margin-bottom: 4px;
   }
   .wt-label {
-    font-size: 11px;
+    font-size: 13px;
     color: #222;
     font-weight: 400;
   }
   .wt-value {
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 18px;
+    font-weight: 500;
     letter-spacing: 3px;
     white-space: nowrap;
     color: #111;
@@ -645,15 +627,15 @@ export function buildBill3HTML(d: Bill3Data): string {
   }
   .wt-unit {
     padding-left: 10px;
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 18px;
+    font-weight: 500;
     letter-spacing: 3px;
   }
   @media print {
-    body { padding: 12mm 14mm 28mm 14mm; min-width: 0; font-size: 10px; }
+    body { padding: 8mm 10mm; font-size: 12px; }
     .slip { max-width: none; }
-    .title { font-size: 11px; }
-    .wt-value, .wt-unit { font-size: 12px; }
+    .title { font-size: 14px; }
+    .wt-value, .wt-unit { font-size: 16px; }
   }
 </style>
 </head>
