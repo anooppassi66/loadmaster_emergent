@@ -1050,7 +1050,7 @@ async def sync(since: Optional[str] = None):
 # TTL index also cleans up stale rows automatically — no manual cron.
 # Legacy in-memory dict kept as a warm cache; source of truth is Mongo.
 _OTP_STORE: Dict[str, Dict[str, Any]] = {}
-_OTP_TTL_SEC = 300  # 5 minutes — enough for the email to arrive + type
+_OTP_TTL_SEC = 60  # 1 minute — short window for user to type the code
 
 
 async def _ensure_otp_ttl_index() -> None:

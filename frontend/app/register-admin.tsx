@@ -451,11 +451,11 @@ export default function RegisterAdminScreen() {
             <View style={styles.otpBtnRow}>
               <Pressable
                 testID="ra-otp-resend"
-                disabled={otpSecondsLeft > 240 || otpSending}
+                disabled={otpSecondsLeft > 30 || otpSending}
                 onPress={requestOtp}
                 style={({ pressed }) => [
                   styles.otpGhostBtn,
-                  (otpSecondsLeft > 240 || otpSending) && { opacity: 0.5 },
+                  (otpSecondsLeft > 30 || otpSending) && { opacity: 0.5 },
                   pressed && { opacity: 0.85 },
                 ]}
               >
