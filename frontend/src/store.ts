@@ -1391,6 +1391,21 @@ export async function signIn(
   phone: string,
   pin: string,
 ): Promise<User> {
+  const u = await verifyLogin(phone, pin);
+  await commitSignIn(u);
+  return u;
+}
+
+/**
+ * Same checks as {@link signIn} — phone / PIN / lockout / status /
+ * disabled — but does NOT create a session. Used by the Super Admin
+ * 2FA flow so we can pause between validating credentials and actually
+ * signing in.
+ */
+export async function verifyLogin(
+  phone: string,
+  pin: string,
+): Promise<User> {
   const normalizedPhone = normalizePhone(phone);
   const trimmedPin = pin.trim();
   // Lockout check FIRST — before we even look at the users table. This
@@ -1407,8 +1422,6 @@ export async function signIn(
   // Deny if phone unknown OR pin doesn't match — do NOT reveal which one is wrong.
   if (!u || u.pin !== trimmedPin) {
     await _recordLoginFail(normalizedPhone);
-    // Re-check lockout — if this fail was the tipping one, surface the
-    // lockout message right away so the user isn't left guessing.
     const nowRemainingMs = await _lockoutRemaining(normalizedPhone);
     if (nowRemainingMs > 0) {
       const mins = Math.max(1, Math.ceil(nowRemainingMs / 60000));
@@ -1432,10 +1445,16 @@ export async function signIn(
   if (u.disabled) {
     throw new Error("This account is disabled. Contact your admin.");
   }
-  // Successful sign-in — clear any accumulated failed attempts.
-  await _clearLoginFails(normalizedPhone);
-  await AsyncStorage.setItem(K.session, u.id);
   return u;
+}
+
+/**
+ * Marks the user as signed in: writes the session pointer and clears
+ * the lockout counter. Call this AFTER 2FA (if any) succeeds.
+ */
+export async function commitSignIn(u: User): Promise<void> {
+  await _clearLoginFails(normalizePhone(u.phone));
+  await AsyncStorage.setItem(K.session, u.id);
 }
 export async function signInByRole(
   role: UserRole,

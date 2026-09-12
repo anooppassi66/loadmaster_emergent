@@ -43,6 +43,19 @@ export const apiBootstrap = (
 export const apiSignIn = (phone: string, pin: string) =>
   api.post<any>("/signin", { phone, pin });
 
+// Super Admin two-factor (email OTP for new devices)
+export const apiSend2fa = (userId: string, deviceId: string) =>
+  api.post<{ ok: boolean; expiresIn: number; deliveredTo: string }>(
+    "/2fa/send",
+    { userId, deviceId },
+  );
+export const apiVerify2fa = (userId: string, deviceId: string, code: string) =>
+  api.post<{ ok: boolean; user: any }>("/2fa/verify", {
+    userId,
+    deviceId,
+    code,
+  });
+
 // Forgot PIN
 export const apiForgotStart = (role: string, phone: string) =>
   api.post<{ question: string }>("/forgot-pin/start", { role, phone });

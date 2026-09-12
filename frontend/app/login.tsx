@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -15,11 +16,20 @@ import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { hasAnyUser, signIn } from "../src/store";
+import {
+  commitSignIn,
+  getUserById,
+  hasAnyUser,
+  updateUser,
+  verifyLogin,
+} from "../src/store";
 import { pullFromServer } from "../src/sync";
+import { apiSend2fa, apiVerify2fa } from "../src/api";
+import { getDeviceId } from "../src/deviceId";
 import { useAuth } from "../src/auth";
-import { colors, spacing } from "../src/theme";
+import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
+import type { User } from "../src/types";
 
 // Login screen branding is intentionally FIXED to "GSM Suppliers".
 // It does NOT read from Business Settings, so the app's identity screen
@@ -38,6 +48,33 @@ export default function LoginScreen() {
   const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [anyUser, setAnyUser] = useState(true);
+  // --- Super Admin two-factor (email OTP) state ---
+  // The user object is captured after phone+PIN pass but before we set
+  // the session, so we can bail if 2FA fails.
+  const [twoFa, setTwoFa] = useState<{
+    open: boolean;
+    user?: User;
+    code: string;
+    err?: string;
+    sending: boolean;
+    verifying: boolean;
+    deliveredTo?: string;
+    secondsLeft: number;
+  }>({ open: false, code: "", sending: false, verifying: false, secondsLeft: 0 });
+
+  // Tick the 5-minute expiry countdown on the 2FA modal.
+  useEffect(() => {
+    if (!twoFa.open || twoFa.secondsLeft <= 0) return;
+    const t = setInterval(
+      () =>
+        setTwoFa((s) => ({
+          ...s,
+          secondsLeft: Math.max(0, s.secondsLeft - 1),
+        })),
+      1000,
+    );
+    return () => clearInterval(t);
+  }, [twoFa.open, twoFa.secondsLeft]);
 
   const load = useCallback(async () => {
     // Pull latest users from server so multi-device login works.
@@ -56,6 +93,24 @@ export default function LoginScreen() {
     load();
   }, [load]);
 
+  const finalizeLogin = useCallback(
+    async (u: User) => {
+      await commitSignIn(u);
+      await AsyncStorage.setItem("gsm:last_login_phone", u.phone);
+      // Full data pull after login so local cache mirrors the cloud
+      try {
+        await pullFromServer();
+      } catch {
+        /* offline is ok */
+      }
+      await refresh();
+      toast.show(`Welcome, ${u.name} 👋`);
+      if (u.role === "supervisor") router.replace("/(tabs)/trips");
+      else router.replace("/(tabs)");
+    },
+    [refresh, router, toast],
+  );
+
   const onLogin = async () => {
     const errs: typeof errors = {};
     const p = phone.replace(/\D/g, "");
@@ -67,18 +122,41 @@ export default function LoginScreen() {
 
     setBusy(true);
     try {
-      const u = await signIn(p, pin);
-      await AsyncStorage.setItem("gsm:last_login_phone", p);
-      // Full data pull after login so local cache mirrors the cloud
-      try {
-        await pullFromServer();
-      } catch {
-        /* offline is ok */
+      const u = await verifyLogin(p, pin);
+      // Super Admin 2FA gate — only kicks in when:
+      //   - the account is a Super Admin
+      //   - a Gmail is on file (opt-in via Profile)
+      //   - this deviceId is NOT in the trustedDevices list
+      // If any of those don't hold, we skip 2FA and sign in directly.
+      const deviceId = await getDeviceId();
+      const isTrusted =
+        Array.isArray(u.trustedDevices) &&
+        u.trustedDevices.includes(deviceId);
+      const canDo2fa =
+        u.role === "super_admin" && !!u.gmail && u.gmail.includes("@");
+      if (canDo2fa && !isTrusted) {
+        // Fire the code — this can throw if the backend can't email.
+        try {
+          setTwoFa((s) => ({ ...s, sending: true, err: undefined }));
+          const resp = await apiSend2fa(u.id, deviceId);
+          setTwoFa({
+            open: true,
+            user: u,
+            code: "",
+            sending: false,
+            verifying: false,
+            deliveredTo: resp.deliveredTo,
+            secondsLeft: resp.expiresIn || 300,
+          });
+        } catch (e: any) {
+          setTwoFa((s) => ({ ...s, sending: false }));
+          setErrors({ form: e?.message || "Could not send verification code" });
+          toast.show(e?.message || "Could not send verification code", "error");
+        }
+        return;
       }
-      await refresh();
-      toast.show(`Welcome, ${u.name} 👋`);
-      if (u.role === "supervisor") router.replace("/(tabs)/trips");
-      else router.replace("/(tabs)");
+      // Regular path — no 2FA required.
+      await finalizeLogin(u);
     } catch (e: any) {
       const msg = e?.message || "Phone number and PIN do not match";
       // Show generic error under form + red borders on both fields
@@ -86,6 +164,73 @@ export default function LoginScreen() {
       toast.show(msg, "error");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const resend2fa = async () => {
+    if (!twoFa.user) return;
+    setTwoFa((s) => ({ ...s, sending: true, err: undefined }));
+    try {
+      const deviceId = await getDeviceId();
+      const resp = await apiSend2fa(twoFa.user.id, deviceId);
+      setTwoFa((s) => ({
+        ...s,
+        sending: false,
+        code: "",
+        deliveredTo: resp.deliveredTo,
+        secondsLeft: resp.expiresIn || 300,
+      }));
+      toast.show("New code sent");
+    } catch (e: any) {
+      setTwoFa((s) => ({
+        ...s,
+        sending: false,
+        err: e?.message || "Could not send code",
+      }));
+    }
+  };
+
+  const submit2fa = async () => {
+    if (!twoFa.user) return;
+    if (!/^\d{6}$/.test(twoFa.code)) {
+      setTwoFa((s) => ({ ...s, err: "Enter the 6-digit code" }));
+      return;
+    }
+    setTwoFa((s) => ({ ...s, verifying: true, err: undefined }));
+    try {
+      const deviceId = await getDeviceId();
+      // apiVerify2fa returns the updated user (with the new deviceId
+      // appended to trustedDevices). We echo the change into the local
+      // store so subsequent sign-ins on the same device skip 2FA even
+      // when offline.
+      const resp = await apiVerify2fa(twoFa.user.id, deviceId, twoFa.code);
+      const serverUser = resp.user as User;
+      try {
+        await updateUser(serverUser.id, {
+          trustedDevices: serverUser.trustedDevices || [deviceId],
+        } as any);
+      } catch {
+        /* local mirror best-effort — server is source of truth */
+      }
+      const merged =
+        (await getUserById(serverUser.id)) || {
+          ...twoFa.user,
+          trustedDevices: serverUser.trustedDevices || [deviceId],
+        };
+      setTwoFa({
+        open: false,
+        code: "",
+        sending: false,
+        verifying: false,
+        secondsLeft: 0,
+      });
+      await finalizeLogin(merged);
+    } catch (e: any) {
+      setTwoFa((s) => ({
+        ...s,
+        verifying: false,
+        err: e?.message || "Verification failed",
+      }));
     }
   };
 
@@ -303,6 +448,120 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Super Admin 2FA modal — appears after phone+PIN pass and the
+          device isn't yet in the trustedDevices list. Verifying the
+          6-digit code is what actually commits the session. */}
+      <Modal
+        transparent
+        visible={twoFa.open}
+        animationType="fade"
+        onRequestClose={() => {
+          if (twoFa.verifying) return;
+          setTwoFa({
+            open: false,
+            code: "",
+            sending: false,
+            verifying: false,
+            secondsLeft: 0,
+          });
+        }}
+      >
+        <Pressable
+          style={styles.tfaBackdrop}
+          onPress={() => {
+            if (twoFa.verifying) return;
+            setTwoFa({
+              open: false,
+              code: "",
+              sending: false,
+              verifying: false,
+              secondsLeft: 0,
+            });
+          }}
+        >
+          <Pressable style={styles.tfaCard} onPress={() => {}}>
+            <View style={styles.tfaIconWrap}>
+              <Ionicons
+                name="shield-checkmark"
+                size={22}
+                color={colors.brandPrimary}
+              />
+            </View>
+            <Text style={styles.tfaTitle}>Verify this device</Text>
+            <Text style={styles.tfaSub} numberOfLines={3}>
+              We just emailed a 6-digit code to{"\n"}
+              <Text style={{ fontWeight: "800", color: colors.onSurface }}>
+                {twoFa.deliveredTo || "your Super Admin email"}
+              </Text>
+              . Enter it below to trust this device.
+            </Text>
+            <TextInput
+              testID="tfa-code-input"
+              value={twoFa.code}
+              onChangeText={(t) =>
+                setTwoFa((s) => ({
+                  ...s,
+                  code: t.replace(/\D/g, "").slice(0, 6),
+                  err: undefined,
+                }))
+              }
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              placeholder="••••••"
+              placeholderTextColor={colors.muted}
+              style={[
+                styles.tfaInput,
+                twoFa.err ? { borderColor: colors.error } : null,
+              ]}
+            />
+            {twoFa.err ? (
+              <Text style={styles.tfaErr}>{twoFa.err}</Text>
+            ) : (
+              <Text style={styles.tfaMeta}>
+                {twoFa.secondsLeft > 0
+                  ? `Code expires in ${Math.floor(twoFa.secondsLeft / 60)}m ${twoFa.secondsLeft % 60}s`
+                  : "Code expired — request a new one"}
+              </Text>
+            )}
+            <View style={styles.tfaBtnRow}>
+              <Pressable
+                testID="tfa-resend"
+                disabled={twoFa.sending || twoFa.secondsLeft > 240}
+                onPress={resend2fa}
+                style={({ pressed }) => [
+                  styles.tfaGhostBtn,
+                  (twoFa.sending || twoFa.secondsLeft > 240) && {
+                    opacity: 0.5,
+                  },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.tfaGhostBtnText}>
+                  {twoFa.sending ? "Sending…" : "Resend code"}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="tfa-verify"
+                disabled={twoFa.verifying || twoFa.code.length !== 6}
+                onPress={submit2fa}
+                style={({ pressed }) => [
+                  styles.tfaPrimaryBtn,
+                  (twoFa.verifying || twoFa.code.length !== 6) && {
+                    opacity: 0.5,
+                  },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.tfaPrimaryBtnText}>
+                  {twoFa.verifying ? "Verifying…" : "Verify & Sign in"}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -560,5 +819,104 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     textAlign: "center",
     lineHeight: 11,
+  },
+  // Super Admin 2FA modal
+  tfaBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  tfaCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 20,
+  },
+  tfaIconWrap: {
+    alignSelf: "center",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  tfaTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: 6,
+    letterSpacing: 0.3,
+    textAlign: "center",
+  },
+  tfaSub: {
+    fontSize: 13,
+    color: colors.muted,
+    marginBottom: 14,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  tfaInput: {
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    fontSize: 24,
+    fontWeight: "900",
+    color: colors.onSurface,
+    textAlign: "center",
+    letterSpacing: 12,
+    backgroundColor: "#F1F5F9",
+    marginBottom: 6,
+  },
+  tfaErr: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 6,
+    textAlign: "center",
+  },
+  tfaMeta: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 6,
+    textAlign: "center",
+  },
+  tfaBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 10,
+  },
+  tfaGhostBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tfaGhostBtnText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  tfaPrimaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tfaPrimaryBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
   },
 });

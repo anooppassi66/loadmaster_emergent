@@ -168,6 +168,11 @@ class User(BaseModel):
     #   rejected → Super Admin explicitly refused activation
     status: Optional[str] = "active"
     gmail: Optional[str] = None  # captured during OTP registration
+    # Device IDs (client-generated UUIDs) that have completed the email
+    # 2FA challenge for this user. Only meaningful for the Super Admin
+    # today, but stored on every user so we can expand later without a
+    # migration.
+    trustedDevices: Optional[List[str]] = None
 
 
 class UserCreate(BaseModel):
@@ -1231,6 +1236,156 @@ async def verify_registration_otp(payload: OtpVerifyIn):
     # Consume the OTP on success so it can't be reused.
     _OTP_STORE.pop(email, None)
     return {"ok": True, "verified": True}
+
+
+# ---------- 2FA (Email OTP) for Super Admin sign-in on new devices ----------
+
+# In-memory pending 2FA codes: { f"{userId}:{deviceId}": {code, expiresAt} }
+_2FA_STORE: Dict[str, Dict[str, Any]] = {}
+_2FA_TTL_SEC = 300  # 5-minute window — email delivery can lag a bit
+
+
+def _mask_email(v: str) -> str:
+    """Turn `user@example.com` into `u***@example.com` for the UI so we
+    hint at where the code went without echoing the full address."""
+    if not v or "@" not in v:
+        return v or ""
+    local, _, domain = v.partition("@")
+    if not local:
+        return v
+    if len(local) <= 1:
+        return f"{local}***@{domain}"
+    return f"{local[0]}***@{domain}"
+
+
+async def _send_2fa_email(to_email: str, code: str, user_name: str) -> None:
+    """Fire off the 2FA sign-in code email. Mirrors _send_otp_email but
+    with a sign-in-specific subject + body so users can distinguish it
+    from a registration OTP in their inbox."""
+    import httpx
+
+    key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=500, detail="Email service not configured")
+    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    subject = f"[{from_name}] Sign-in verification code"
+    safe_name = user_name or "there"
+    html = (
+        "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" "
+        "cellspacing=\"0\"><tr><td style=\"padding:24px;font-family:Arial,"
+        "sans-serif;font-size:15px;color:#111\">"
+        f"<p>Hi {safe_name},</p>"
+        f"<p>Someone just tried to sign in to <strong>{from_name}</strong> "
+        "as the Super Admin from a new device. Enter this code to continue:</p>"
+        f"<p style=\"font-size:28px;font-weight:800;letter-spacing:8px;margin:16px 0\">{code}</p>"
+        "<p>This code will expire in 5 minutes.</p>"
+        "<p style=\"font-size:12px;color:#666;margin-top:24px\">"
+        f"If this wasn&apos;t you, ignore this email — {from_name} never asks "
+        "for passwords or codes by reply. Also change your PIN from Manage → My Profile."
+        "</p>"
+        f"<p style=\"font-size:12px;color:#888\">— {from_name}</p>"
+        "</td></tr></table>"
+    )
+    try:
+        _assert_safe_email_basic(html)
+    except ValueError as e:
+        logging.error("2FA email template blocked by gate: %s", e)
+        raise HTTPException(status_code=500, detail="Email template blocked")
+    payload = {
+        "to": [to_email],
+        "from_name": from_name,
+        "subject": subject,
+        "html": html,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.post(
+            f"{_EMAIL_BASE_URL}/api/v1/email/send",
+            headers={"X-Email-Key": key},
+            json=payload,
+        )
+        if r.status_code >= 400:
+            logging.warning("2FA send failed: %s %s", r.status_code, r.text[:300])
+            raise HTTPException(status_code=502, detail="Could not send 2FA code")
+
+
+class TwoFaSendIn(BaseModel):
+    userId: str
+    deviceId: str
+
+
+class TwoFaVerifyIn(BaseModel):
+    userId: str
+    deviceId: str
+    code: str
+
+
+@api.post("/2fa/send")
+async def send_2fa_code(payload: TwoFaSendIn):
+    """Generate a fresh 6-digit code for the given user + device combo
+    and email it to the user's stored Gmail. Only the Super Admin is
+    2FA-gated today. Returns the (masked) delivery address so the login
+    screen can render "Code sent to s***@gmail.com" for reassurance."""
+    if not payload.userId or not payload.deviceId:
+        raise HTTPException(status_code=400, detail="userId and deviceId are required")
+    user = await db.users.find_one({"id": payload.userId})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.get("role") != "super_admin":
+        raise HTTPException(status_code=400, detail="2FA is only enabled for the Super Admin")
+    # Priority: user's stored gmail, else the SUPER_ADMIN_ALERT_EMAIL env override.
+    to = (user.get("gmail") or "").strip()
+    if not to or "@" not in to:
+        env_fallback = os.getenv("SUPER_ADMIN_ALERT_EMAIL", "").strip()
+        if env_fallback and "@" in env_fallback:
+            to = env_fallback
+    if not to:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No Gmail on file for 2FA. Set it under Manage → My Profile "
+                "on a trusted device to enable device verification."
+            ),
+        )
+    code = _gen_otp()
+    _2FA_STORE[f"{payload.userId}:{payload.deviceId}"] = {
+        "code": code,
+        "expiresAt": datetime.now(timezone.utc).timestamp() + _2FA_TTL_SEC,
+    }
+    await _send_2fa_email(to, code, str(user.get("name") or ""))
+    return {
+        "ok": True,
+        "expiresIn": _2FA_TTL_SEC,
+        "deliveredTo": _mask_email(to),
+    }
+
+
+@api.post("/2fa/verify")
+async def verify_2fa_code(payload: TwoFaVerifyIn):
+    """Verify the 6-digit code. On success the deviceId is appended to
+    the user's trustedDevices list so future sign-ins from this device
+    skip 2FA. Returns the updated user."""
+    key = f"{payload.userId}:{payload.deviceId}"
+    entry = _2FA_STORE.get(key)
+    if not entry:
+        raise HTTPException(status_code=400, detail="No verification pending. Request a fresh code.")
+    if datetime.now(timezone.utc).timestamp() > float(entry["expiresAt"]):
+        _2FA_STORE.pop(key, None)
+        raise HTTPException(status_code=400, detail="Code expired. Request a new one.")
+    if (payload.code or "").strip() != entry["code"]:
+        raise HTTPException(status_code=400, detail="Incorrect verification code")
+    _2FA_STORE.pop(key, None)
+    # Trust this device from now on.
+    await db.users.update_one(
+        {"id": payload.userId},
+        {
+            "$addToSet": {"trustedDevices": payload.deviceId},
+            "$set": {"updatedAt": now_iso()},
+        },
+    )
+    updated = await db.users.find_one({"id": payload.userId})
+    if not updated:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"ok": True, "user": strip_mongo_id(updated)}
 
 
 

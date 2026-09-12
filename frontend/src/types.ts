@@ -264,6 +264,10 @@ export type User = {
   status?: "active" | "pending" | "rejected";
   /** Gmail address captured during OTP registration (admins only). */
   gmail?: string;
+  /** Device IDs that have completed email 2FA for this user. Only the
+   *  Super Admin is 2FA-gated today, but the field is safe on every
+   *  user record. */
+  trustedDevices?: string[];
 };
 
 export const SECURITY_QUESTIONS = [

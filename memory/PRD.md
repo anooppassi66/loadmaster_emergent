@@ -886,3 +886,49 @@ filter + current-PIN gate + duplicate phone rollback + post-change signout
   lowercase before persisting.
 - Email content: server-side template only, `_assert_safe_email_basic`
   gate enforced, no forms/inputs, no non-https links (G2/G3 compliant).
+
+
+## Update (Jun 2026) — Two-Factor Auth for Super Admin sign-in
+
+**Trigger:** on every sign-in from a **new device**, the Super Admin
+gets a fresh 6-digit code emailed to the Gmail on their profile.
+Verifying the code trusts that device permanently (until the user
+clears app data, reinstalls, or the Super Admin PATCHes their
+`trustedDevices` list). Skipped when the user is not a Super Admin, or
+when the Super Admin hasn't opted in by setting a Gmail (opt-in model —
+no lockout risk).
+
+**Backend (`server.py`)**
+- `User.trustedDevices: Optional[List[str]]` — list of client-generated
+  UUIDs that have completed 2FA for this user.
+- `_2FA_STORE` — in-memory pending codes keyed by `f"{userId}:{deviceId}"`
+  with a 5-minute TTL.
+- `_send_2fa_email` — server-side template, `_assert_safe_email_basic`
+  gate enforced, "Sign-in verification code" subject.
+- `POST /api/2fa/send` `{ userId, deviceId }` — generates a code and
+  emails it to `user.gmail` (falling back to `SUPER_ADMIN_ALERT_EMAIL`).
+  Returns `{ ok, expiresIn, deliveredTo }` where `deliveredTo` is a
+  masked email `d***@resend.dev`. 400s if the caller isn't the Super
+  Admin, or if no email is on file.
+- `POST /api/2fa/verify` `{ userId, deviceId, code }` — validates the
+  code, `$addToSet`s the deviceId into `trustedDevices`, returns the
+  updated user. Codes are single-use (popped on success).
+
+**Frontend**
+- `src/deviceId.ts` — persistent per-install UUID in AsyncStorage
+  (`gsm:device_id`). Resets on app data clear / reinstall.
+- `src/store.ts` — split `signIn` into `verifyLogin(phone, pin)` (all
+  the checks, no session) + `commitSignIn(user)` (sets session, clears
+  lockout counter). `signIn` remains the direct-path wrapper.
+- `app/login.tsx` — after `verifyLogin` succeeds:
+  - Super Admin + gmail set + deviceId NOT in trustedDevices → send 2FA
+    via `apiSend2fa`, show a modal with the masked email and a
+    countdown timer, `apiVerify2fa` on submit, then `commitSignIn`.
+  - Otherwise → skip 2FA, `commitSignIn` immediately.
+  - Modal supports resend (only after 60s), 5-min expiry countdown,
+    incorrect-code inline error.
+
+**Testing:** iteration_21 — 8/8 backend pytest + 7/7 frontend Playwright
+scenarios green including wrong-code error, trusted-device replay,
+new-device re-challenge (localStorage clear), Ravi (non-SA) bypass,
+opt-out when no gmail is set.
