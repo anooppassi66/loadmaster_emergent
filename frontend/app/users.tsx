@@ -253,9 +253,15 @@ export default function UsersScreen() {
 
   // Admins only see supervisors they created (or legacy orphaned supervisors
   // whose createdBy was never set — usually from the pre-fix era). Super
-  // Admin sees everyone.
+  // Admin sees everyone EXCEPT pending admins — those are shown separately
+  // in the Pending Approvals card so they don't double up in the main list.
   const visibleItems = useMemo(() => {
-    if (isSuperAdmin) return items;
+    if (isSuperAdmin) {
+      return items.filter(
+        (u) =>
+          !(u.role === "admin" && (u.status || "active") === "pending"),
+      );
+    }
     if (isAdmin) {
       return items.filter(
         (u) =>
@@ -278,6 +284,36 @@ export default function UsersScreen() {
   );
   const activeSupers = mySupervisors.filter((u) => !u.disabled).length;
   const disabledSupers = mySupervisors.filter((u) => u.disabled).length;
+
+  // Pending Admins waiting for Super Admin approval. Only Super Admin sees them.
+  const pendingAdmins = useMemo(
+    () =>
+      items.filter(
+        (u) => u.role === "admin" && (u.status || "active") === "pending",
+      ),
+    [items],
+  );
+
+  const activateAdmin = async (u: User) => {
+    try {
+      await updateUser(u.id, { status: "active" } as any);
+      await load();
+      toast.show(`${u.name} activated`);
+    } catch (e: any) {
+      toast.show(e?.message || "Could not activate", "error");
+    }
+  };
+
+  const rejectAdmin = async (u: User) => {
+    try {
+      // Soft reject — keep the record for audit but block sign-in.
+      await updateUser(u.id, { status: "rejected", disabled: true } as any);
+      await load();
+      toast.show(`${u.name} rejected`);
+    } catch (e: any) {
+      toast.show(e?.message || "Could not reject", "error");
+    }
+  };
 
   if (!isAdminOrSuper) {
     return (
@@ -623,6 +659,84 @@ export default function UsersScreen() {
             </View>
           </View>
 
+          {/* Pending Admin approvals — Super Admin only. */}
+          {isSuperAdmin && pendingAdmins.length > 0 ? (
+            <View style={styles.pendingCard} testID="pending-admins-card">
+              <View style={styles.pendingHeader}>
+                <View style={styles.pendingIconDot}>
+                  <Ionicons
+                    name="hourglass-outline"
+                    size={14}
+                    color={colors.brandPrimary}
+                  />
+                </View>
+                <Text style={styles.pendingTitle}>
+                  Pending Admin Approvals
+                </Text>
+                <View style={styles.pendingCountPill}>
+                  <Text style={styles.pendingCountText}>
+                    {pendingAdmins.length}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.pendingHint}>
+                New Admins who verified email but haven&apos;t been activated
+                yet.
+              </Text>
+              {pendingAdmins.map((u) => {
+                const av = pickAvatarColor(u.name);
+                return (
+                  <View
+                    key={u.id}
+                    testID={`pending-admin-${u.id}`}
+                    style={styles.pendingRow}
+                  >
+                    <View
+                      style={[styles.avatar, { backgroundColor: av.bg }]}
+                    >
+                      <Text style={[styles.avatarText, { color: av.fg }]}>
+                        {u.name.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowName}>{u.name}</Text>
+                      <Text style={styles.rowPhone} numberOfLines={1}>
+                        {u.phone}
+                        {u.gmail ? ` · ${u.gmail}` : ""}
+                      </Text>
+                    </View>
+                    <View style={styles.pendingActions}>
+                      <Pressable
+                        testID={`pending-reject-${u.id}`}
+                        onPress={() => rejectAdmin(u)}
+                        hitSlop={6}
+                        style={({ pressed }) => [
+                          styles.pendingRejectBtn,
+                          pressed && { opacity: 0.85 },
+                        ]}
+                      >
+                        <Text style={styles.pendingRejectText}>Reject</Text>
+                      </Pressable>
+                      <Pressable
+                        testID={`pending-activate-${u.id}`}
+                        onPress={() => activateAdmin(u)}
+                        hitSlop={6}
+                        style={({ pressed }) => [
+                          styles.pendingActivateBtn,
+                          pressed && { opacity: 0.9 },
+                        ]}
+                      >
+                        <Text style={styles.pendingActivateText}>
+                          Activate
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>All Users</Text>
             <Pressable
@@ -678,6 +792,11 @@ export default function UsersScreen() {
                     {u.disabled ? (
                       <View style={styles.disabledPill}>
                         <Text style={styles.disabledPillText}>DISABLED</Text>
+                      </View>
+                    ) : null}
+                    {(u.status || "active") === "rejected" ? (
+                      <View style={styles.rejectedPill}>
+                        <Text style={styles.rejectedPillText}>REJECTED</Text>
                       </View>
                     ) : null}
                   </View>
@@ -1305,6 +1424,107 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.5,
+  },
+  rejectedPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  rejectedPillText: {
+    color: "#92400E",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  pendingCard: {
+    marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    padding: spacing.md,
+  },
+  pendingHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  pendingIconDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
+  pendingTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  pendingCountPill: {
+    minWidth: 24,
+    paddingHorizontal: 8,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandPrimary,
+  },
+  pendingCountText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  pendingHint: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+    marginBottom: spacing.sm,
+  },
+  pendingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  pendingActions: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  pendingRejectBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.error,
+    backgroundColor: colors.surface,
+  },
+  pendingRejectText: {
+    color: colors.error,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  pendingActivateBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brand,
+  },
+  pendingActivateText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   permBox: {
     marginTop: spacing.sm,

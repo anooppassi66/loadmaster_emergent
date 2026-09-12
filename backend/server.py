@@ -161,6 +161,13 @@ class User(BaseModel):
     disabled: bool = False
     permissions: Optional[UserPermissions] = None
     updatedAt: str = Field(default_factory=now_iso)
+    # Activation lifecycle. Legacy rows default to "active" via the sign-in
+    # handler treating missing/empty as active.
+    #   active   → can sign in
+    #   pending  → self-registered Admin awaiting Super Admin approval
+    #   rejected → Super Admin explicitly refused activation
+    status: Optional[str] = "active"
+    gmail: Optional[str] = None  # captured during OTP registration
 
 
 class UserCreate(BaseModel):
@@ -172,6 +179,8 @@ class UserCreate(BaseModel):
     securityQuestion: Optional[str] = None
     securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
+    status: Optional[str] = None
+    gmail: Optional[str] = None
 
 
 class UserPatch(BaseModel):
@@ -184,6 +193,8 @@ class UserPatch(BaseModel):
     securityAnswer: Optional[str] = None
     permissions: Optional[UserPermissions] = None
     disabled: Optional[bool] = None
+    status: Optional[str] = None
+    gmail: Optional[str] = None
 
 
 class Customer(BaseModel):
@@ -678,6 +689,20 @@ async def signin(body: SignInIn):
     match = await db.users.find_one({"phoneNorm": p, "pin": body.pin.strip()})
     if not match:
         raise HTTPException(401, "Phone number and PIN do not match")
+    # Check activation status BEFORE disabled so rejected users get the more
+    # specific "not approved" message (Super Admin rejection also sets
+    # disabled=true, and the status message is the one we want to surface).
+    status = (match.get("status") or "active").lower()
+    if status == "pending":
+        raise HTTPException(
+            403,
+            "Your account is awaiting Super Admin approval. Please try again once activated.",
+        )
+    if status == "rejected":
+        raise HTTPException(
+            403,
+            "This registration was not approved. Please contact the Super Admin.",
+        )
     if match.get("disabled"):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
     return strip_mongo_id(match)
@@ -971,6 +996,132 @@ async def sync(since: Optional[str] = None):
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
     }
+
+
+# ---------- Email OTP for admin registration ----------
+
+# In-memory OTP store: { gmail_lower: { "code": "123456", "expiresAt": ts } }.
+# Simple and fine for MVP scale; can be moved to Redis or a mongo TTL
+# index later without changing the API surface.
+_OTP_STORE: Dict[str, Dict[str, Any]] = {}
+_OTP_TTL_SEC = 60
+
+
+def _gen_otp() -> str:
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+# Emergent managed email proxy — CONSTANT, never read from env (survives deploy).
+_EMAIL_BASE_URL = "https://integrations.emergentagent.com"
+
+
+def _assert_safe_email_basic(html: str) -> None:
+    """Best-effort structural guardrail. Blocks <form>/<input> and non-https
+    hrefs so the OTP email stays a plain transactional message. The full
+    playbook gate is overkill for our fixed OTP template; keep it lean but
+    non-empty as defense-in-depth (G2/G3)."""
+    low = html.lower()
+    if any(t in low for t in ("<form", "<input", "<textarea", "<select")):
+        raise ValueError("OTP email must not contain forms or input fields")
+    # Any hrefs must be https/mailto/tel — cheap scan is enough here because
+    # our template contains no links at all.
+    for m in re.finditer(r"href\s*=\s*[\"']([^\"']+)[\"']", html, flags=re.I):
+        url = m.group(1).strip().lower()
+        if not (url.startswith("https://") or url.startswith("mailto:") or url.startswith("tel:")):
+            raise ValueError(f"OTP email href must be https/mailto/tel: {url!r}")
+
+
+async def _send_otp_email(to_email: str, code: str) -> None:
+    """Fire off the OTP email via the Emergent-managed Resend endpoint.
+    Failure raises HTTPException so the client sees the real reason."""
+    import httpx  # local import — keeps top-level lean
+
+    key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=500, detail="Email service not configured")
+    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    subject = f"Your {from_name} verification code"
+    # Server-side template only — never uses caller-supplied HTML (G4).
+    html = (
+        f"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">"
+        f"<tr><td style=\"padding:24px;font-family:Arial,sans-serif;font-size:15px;color:#111\">"
+        f"<p>Hi,</p>"
+        f"<p>Your one-time verification code for {from_name} is:</p>"
+        f"<p style=\"font-size:28px;font-weight:800;letter-spacing:8px;margin:16px 0\">{code}</p>"
+        f"<p>This code will expire in 60 seconds.</p>"
+        f"<p style=\"font-size:12px;color:#666;margin-top:24px\">"
+        f"You are receiving this because someone entered this address while registering "
+        f"as an Admin on {from_name}. If this wasn&apos;t you, please ignore this email — "
+        f"we never ask for passwords or codes by reply."
+        f"</p>"
+        f"<p style=\"font-size:12px;color:#888\">— {from_name}</p>"
+        f"</td></tr></table>"
+    )
+    try:
+        _assert_safe_email_basic(html)
+    except ValueError as e:
+        logging.error("OTP template guardrail tripped: %s", e)
+        raise HTTPException(status_code=500, detail="Email template blocked by safety gate")
+    payload = {
+        "to": [to_email],
+        "from_name": from_name,
+        "subject": subject,
+        "html": html,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.post(
+            f"{_EMAIL_BASE_URL}/api/v1/email/send",
+            headers={"X-Email-Key": key},
+            json=payload,
+        )
+        if r.status_code >= 400:
+            logging.warning("Resend send failed: %s %s", r.status_code, r.text[:400])
+            raise HTTPException(status_code=502, detail="Could not send OTP email")
+
+
+def _norm_email(v: str) -> str:
+    return (v or "").strip().lower()
+
+
+class OtpSendIn(BaseModel):
+    gmail: str
+
+
+class OtpVerifyIn(BaseModel):
+    gmail: str
+    code: str
+
+
+@api.post("/auth/register/send-otp")
+async def send_registration_otp(payload: OtpSendIn):
+    email = _norm_email(payload.gmail)
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+    code = _gen_otp()
+    _OTP_STORE[email] = {
+        "code": code,
+        "expiresAt": datetime.now(timezone.utc).timestamp() + _OTP_TTL_SEC,
+    }
+    await _send_otp_email(email, code)
+    return {"ok": True, "expiresIn": _OTP_TTL_SEC}
+
+
+@api.post("/auth/register/verify-otp")
+async def verify_registration_otp(payload: OtpVerifyIn):
+    email = _norm_email(payload.gmail)
+    entry = _OTP_STORE.get(email)
+    if not entry:
+        raise HTTPException(status_code=400, detail="No OTP requested for this email")
+    if datetime.now(timezone.utc).timestamp() > float(entry["expiresAt"]):
+        _OTP_STORE.pop(email, None)
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
+    if (payload.code or "").strip() != entry["code"]:
+        raise HTTPException(status_code=400, detail="Incorrect OTP")
+    # Consume the OTP on success so it can't be reused.
+    _OTP_STORE.pop(email, None)
+    return {"ok": True, "verified": True}
+
+
 
 
 # ---------- Boot ----------

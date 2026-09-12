@@ -256,6 +256,14 @@ export type User = {
   permissions?: UserPermissions;
   securityQuestion?: string;
   // securityAnswerHash is server-side only; not exposed on the client
+  /** Activation lifecycle for self-registered admins.
+   *  "active"   → normal login allowed (default)
+   *  "pending"  → registered via OTP, waiting for Super Admin approval
+   *  "rejected" → Super Admin refused activation
+   */
+  status?: "active" | "pending" | "rejected";
+  /** Gmail address captured during OTP registration (admins only). */
+  gmail?: string;
 };
 
 export const SECURITY_QUESTIONS = [

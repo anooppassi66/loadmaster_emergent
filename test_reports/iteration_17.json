@@ -1,0 +1,46 @@
+{
+  "summary": "Super Admin + Admin OTP Registration & Activation flow verified end-to-end. Backend: 7/7 pytest cases pass (OTP send/verify, pending persistence, signin gating for pending/rejected, activate → signin succeeds). Frontend: /login exposes register-admin link (testID login-open-register-admin), /register-admin renders with ra-submit, Super Admin (9666888937/1111) sees the Pending Admin Approvals card (testID pending-admins-card) with correct rows per pending admin. Activate and Reject buttons work — rows disappear from pending; rejected admin lands in All Users with a REJECTED+DISABLED pill; login as activated admin succeeds, login as rejected admin returns 403.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/signin (rejected user)",
+        "issue": "Signin handler checks disabled BEFORE status, so when rejectAdmin() sets both status='rejected' AND disabled=true (see users.tsx line 310), the 403 body says 'This account is disabled. Contact your admin.' instead of the more specific 'This registration was not approved…' message. Still 403 as required; only a copy issue. Reference: backend/server.py:692-704."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {
+        "component": "shadow* style props",
+        "issue": "Console warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Appears on every screen. Non-blocking but should be migrated. Reference: multiple styles across the app."
+      },
+      {
+        "component": "props.pointerEvents",
+        "issue": "Console warning: 'props.pointerEvents is deprecated. Use style.pointerEvents' during login/navigation. Non-blocking."
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_admin_registration.py",
+    "/app/test_reports/pytest/iteration_17.xml"
+  ],
+  "action_items": [
+    "(Optional) Swap the order of the disabled vs status checks in POST /api/signin so a rejected+disabled user gets the 'not approved' message instead of the generic 'disabled' message.",
+    "(Optional cleanup) Migrate deprecated shadow* props to boxShadow and props.pointerEvents to style.pointerEvents to silence RN web warnings."
+  ],
+  "critical_code_review_comments": [
+    "server.py signin: correct 401/403 semantics and message copy match the review spec (except the rejected+disabled ordering noted above).",
+    "OTP store is in-memory (_OTP_STORE) — fine for MVP; note that it does not survive a backend restart (potential flake in tests that rely on wrong-code path after restart).",
+    "users.tsx: pending admins are correctly filtered out of the main list (visibleItems useMemo, line 258-273) so they only appear in the pending card, avoiding duplication."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created two pending admins via POST /api/users during the frontend test (phones 777xxxxxxx and 888xxxxxxx). Both were deleted at the end of the run. Backend tests also self-clean via a module-scoped fixture.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/test_admin_registration.py (pytest, 7 cases). They rely on EXPO_PUBLIC_BACKEND_URL and clean up their own pending admin. Existing Super Admin: 9666888937 / 1111. Pending admins are visible to Super Admin at /users under testID pending-admins-card with per-row testIDs pending-admin-<id>, pending-activate-<id>, pending-reject-<id>. Signin gate: 403 for pending ('awaiting Super Admin approval'), 403 for disabled/rejected."
+}

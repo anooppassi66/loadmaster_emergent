@@ -1114,6 +1114,8 @@ export async function addUser(input: {
   securityQuestion?: string;
   securityAnswer?: string;
   createdBy?: string | null;
+  status?: "active" | "pending" | "rejected";
+  gmail?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -1153,6 +1155,8 @@ export async function addUser(input: {
         ? { ...DEFAULT_SUPERVISOR_PERMISSIONS }
         : undefined),
     securityQuestion: q,
+    status: input.status || "active",
+    gmail: input.gmail ? input.gmail.trim().toLowerCase() : undefined,
   };
   // Push to backend FIRST — if it rejects (dup phone / another Super Admin
   // exists on the server that this device hasn't pulled yet), surface the
@@ -1320,6 +1324,17 @@ export async function signIn(
   // Deny if phone unknown OR pin doesn't match — do NOT reveal which one is wrong.
   if (!u || u.pin !== trimmedPin) {
     throw new Error("Phone number and PIN do not match");
+  }
+  const st = (u.status || "active").toLowerCase();
+  if (st === "pending") {
+    throw new Error(
+      "Your account is awaiting Super Admin approval. Please try again once activated.",
+    );
+  }
+  if (st === "rejected") {
+    throw new Error(
+      "This registration was not approved. Please contact the Super Admin.",
+    );
   }
   if (u.disabled) {
     throw new Error("This account is disabled. Contact your admin.");

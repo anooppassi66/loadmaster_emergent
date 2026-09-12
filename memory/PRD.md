@@ -763,3 +763,26 @@ Added a purchase bill "Sri Ram Cements · INV-5001 · ₹11,800" → appears und
 ### Verified (web preview)
 - Give Advance modal: date field opens a real date picker, changed to 2026-08-15, and submitting ₹500 flowed through to Total Outstanding = ₹500.00.
 - Settle Paid modal: date field pre-fills to today, opens the picker, and stays in sync with the payload.
+
+
+## Update (Jun 2026) — Admin OTP Registration + Pending Activation Gate (Round 1)
+
+**New self-service Admin registration flow (`/register-admin`):**
+- Users fill Name, Gmail, Phone, PIN + Recovery Q/A, then tap "Send OTP & Register".
+- Backend `POST /api/auth/register/send-otp` fires a 6-digit code via Emergent-managed Resend (`X-Email-Key` header at `POST {EMAIL_BASE_URL}/api/v1/email/send`) with a strict server-side HTML template and a `_assert_safe_email_basic` structural guardrail (blocks `<form>`/`<input>` and non-https links).
+- 60-second TTL, in-memory `_OTP_STORE` keyed by lower-cased Gmail. Verified codes are single-use (popped on success).
+- On successful OTP verify, `addUser({..., status: "pending", gmail})` is called. The admin is NOT auto-signed-in; instead a "Awaiting approval" dialog appears and the user is bounced to `/login`.
+
+**User model changes (backend + frontend):**
+- `User.status` — `"active" | "pending" | "rejected"` (default `"active"` for legacy rows).
+- `User.gmail` — captured during OTP registration, persisted through create + patch endpoints.
+
+**Sign-in gate (`POST /api/signin` + local `signIn`):**
+- Order of checks: pin match → `status === "pending"` (403 "awaiting Super Admin approval") → `status === "rejected"` (403 "not approved") → `disabled` (403).
+
+**Super Admin management (Manage → Users):**
+- New "Pending Admin Approvals" card at the top of `/users` for Super Admin, showing each pending admin's name + phone + gmail with **Activate** and **Reject** actions.
+- Activate flips `status → "active"`. Reject soft-marks `status → "rejected", disabled → true` for audit (does not delete the row). Rejected users appear in the main All Users list with a REJECTED pill.
+- Pending admins are filtered out of the main All Users list so they don't double up.
+
+**Testing:** iteration_17 (7/7 backend pytest + full frontend Playwright pass — Send OTP, wrong-code error, register→pending, login blocked, Super Admin activate/reject, post-activation login succeeds, post-reject login fails).

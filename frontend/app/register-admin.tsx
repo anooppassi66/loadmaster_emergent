@@ -1,18 +1,19 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { addUser, signIn } from "../src/store";
-import { useAuth } from "../src/auth";
+import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
@@ -30,8 +31,8 @@ export default function RegisterAdminScreen() {
   const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { refresh } = useAuth();
   const [name, setName] = useState("");
+  const [gmail, setGmail] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
@@ -40,25 +41,80 @@ export default function RegisterAdminScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
+    gmail?: string;
     phone?: string;
     pin?: string;
     pin2?: string;
     secA?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+  // OTP modal state
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpErr, setOtpErr] = useState<string | undefined>(undefined);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  // "Pending activation" success dialog shown after the admin is created.
+  const [pendingOpen, setPendingOpen] = useState(false);
 
-  const onSubmit = async () => {
-    const errs: typeof errors = {};
-    if (!name.trim()) errs.name = "Enter your full name";
-    if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
-      errs.phone = "Enter a 10-digit phone number";
-    if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
-    if (pin !== pin2) errs.pin2 = "PINs do not match";
-    if (!secA.trim())
-      errs.secA = "Answer is required so you can recover your PIN later";
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+  // Countdown for the 60s expiry / resend cooldown.
+  useEffect(() => {
+    if (!otpOpen || otpSecondsLeft <= 0) return;
+    const t = setInterval(() => setOtpSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [otpOpen, otpSecondsLeft]);
 
+  const API = (process.env.EXPO_PUBLIC_BACKEND_URL || process.env.EXPO_BACKEND_URL || "").replace(/\/$/, "");
+
+  const requestOtp = async () => {
+    setOtpSending(true);
+    setOtpErr(undefined);
+    try {
+      const r = await fetch(`${API}/api/auth/register/send-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gmail: gmail.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
+      setOtpOpen(true);
+      setOtp("");
+      setOtpSecondsLeft(60);
+      toast.show(`OTP sent to ${gmail.trim()}`);
+    } catch (e: any) {
+      toast.show(e?.message || "Could not send OTP", "error");
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const verifyOtpAndRegister = async () => {
+    if (!/^\d{6}$/.test(otp)) {
+      setOtpErr("Enter the 6-digit code");
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpErr(undefined);
+    try {
+      const r = await fetch(`${API}/api/auth/register/verify-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gmail: gmail.trim(), code: otp.trim() }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.detail || "OTP verification failed");
+      // OTP verified → create the admin account & sign in.
+      setOtpOpen(false);
+      await createAdmin();
+    } catch (e: any) {
+      setOtpErr(e?.message || "OTP verification failed");
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
+  const createAdmin = async () => {
     setBusy(true);
     try {
       await addUser({
@@ -68,11 +124,13 @@ export default function RegisterAdminScreen() {
         role: "admin",
         securityQuestion: secQ,
         securityAnswer: secA.trim(),
+        // Self-registered admins land in "pending" and cannot sign in
+        // until the Super Admin activates them.
+        status: "pending",
+        gmail: gmail.trim(),
       });
-      await signIn(phone.trim(), pin.trim());
-      await refresh();
-      toast.show(`Welcome, ${name.trim().split(" ")[0]}! 🎉`);
-      router.replace("/(tabs)");
+      // DO NOT auto sign-in. Show the pending confirmation screen instead.
+      setPendingOpen(true);
     } catch (e: any) {
       const msg: string = e?.message || "Failed to create account";
       toast.show(msg, "error");
@@ -82,6 +140,23 @@ export default function RegisterAdminScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const onSubmit = async () => {
+    const errs: typeof errors = {};
+    if (!name.trim()) errs.name = "Enter your full name";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim()))
+      errs.gmail = "Enter a valid Gmail address";
+    if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
+      errs.phone = "Enter a 10-digit phone number";
+    if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
+    if (pin !== pin2) errs.pin2 = "PINs do not match";
+    if (!secA.trim())
+      errs.secA = "Answer is required so you can recover your PIN later";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    // Kick off OTP flow — actual account creation happens after verify.
+    await requestOtp();
   };
 
   return (
@@ -123,6 +198,19 @@ export default function RegisterAdminScreen() {
               }}
               autoCapitalize="words"
               error={errors.name}
+            />
+            <Field
+              testID="ra-gmail"
+              label="Gmail ID"
+              placeholder="you@gmail.com"
+              value={gmail}
+              onChangeText={(t) => {
+                setGmail(t);
+                setErrors((e) => ({ ...e, gmail: undefined }));
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              error={errors.gmail}
             />
             <Field
               testID="ra-phone"
@@ -205,9 +293,15 @@ export default function RegisterAdminScreen() {
 
             <Button
               testID="ra-submit"
-              label={busy ? "Creating…" : "Create Admin Account"}
+              label={
+                busy
+                  ? "Creating…"
+                  : otpSending
+                    ? "Sending OTP…"
+                    : "Send OTP & Register"
+              }
               onPress={onSubmit}
-              disabled={busy}
+              disabled={busy || otpSending}
               fullWidth
             />
           </View>
@@ -235,6 +329,127 @@ export default function RegisterAdminScreen() {
           },
         }))}
       />
+
+      {/* OTP verification modal — appears after tapping Send OTP. Verifying
+          the 6-digit code is what finally creates the admin account. */}
+      <Modal
+        transparent
+        visible={otpOpen}
+        animationType="fade"
+        onRequestClose={() => setOtpOpen(false)}
+      >
+        <Pressable
+          style={styles.otpBackdrop}
+          onPress={() => (!otpVerifying ? setOtpOpen(false) : null)}
+        >
+          <Pressable style={styles.otpCard} onPress={() => {}}>
+            <Text style={styles.otpTitle}>Verify email</Text>
+            <Text style={styles.otpSub} numberOfLines={2}>
+              We sent a 6-digit code to{"\n"}
+              <Text style={{ fontWeight: "800", color: colors.onSurface }}>
+                {gmail.trim()}
+              </Text>
+            </Text>
+            <TextInput
+              testID="ra-otp-input"
+              value={otp}
+              onChangeText={(t) => {
+                setOtp(t.replace(/\D/g, "").slice(0, 6));
+                setOtpErr(undefined);
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              placeholder="••••••"
+              placeholderTextColor={colors.muted}
+              style={[styles.otpInput, otpErr && { borderColor: colors.error }]}
+            />
+            {otpErr ? (
+              <Text style={styles.otpErr}>{otpErr}</Text>
+            ) : (
+              <Text style={styles.otpMeta}>
+                {otpSecondsLeft > 0
+                  ? `Code expires in ${otpSecondsLeft}s`
+                  : "Code expired — request a new one"}
+              </Text>
+            )}
+            <View style={styles.otpBtnRow}>
+              <Pressable
+                testID="ra-otp-resend"
+                disabled={otpSecondsLeft > 0 || otpSending}
+                onPress={requestOtp}
+                style={({ pressed }) => [
+                  styles.otpGhostBtn,
+                  (otpSecondsLeft > 0 || otpSending) && { opacity: 0.5 },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.otpGhostBtnText}>
+                  {otpSending ? "Sending…" : "Resend OTP"}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="ra-otp-verify"
+                disabled={otpVerifying || otp.length !== 6}
+                onPress={verifyOtpAndRegister}
+                style={({ pressed }) => [
+                  styles.otpPrimaryBtn,
+                  (otpVerifying || otp.length !== 6) && { opacity: 0.5 },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.otpPrimaryBtnText}>
+                  {otpVerifying ? "Verifying…" : "Verify & Create"}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {/* Post-registration confirmation — appears after the admin record is
+          created. The account sits in "pending" until the Super Admin
+          activates it, so we never auto sign-in here. */}
+      <Modal
+        transparent
+        visible={pendingOpen}
+        animationType="fade"
+        onRequestClose={() => setPendingOpen(false)}
+      >
+        <View style={styles.otpBackdrop}>
+          <View style={styles.otpCard}>
+            <View style={styles.pendingIconWrap}>
+              <Ionicons
+                name="hourglass-outline"
+                size={28}
+                color={colors.brandPrimary}
+              />
+            </View>
+            <Text style={styles.otpTitle}>Awaiting approval</Text>
+            <Text style={styles.otpSub}>
+              Thanks{name.trim() ? `, ${name.trim().split(" ")[0]}` : ""}! Your
+              Admin account was created and is now{" "}
+              <Text style={{ fontWeight: "800", color: colors.onSurface }}>
+                pending Super Admin activation
+              </Text>
+              . You&apos;ll be able to sign in as soon as it&apos;s approved.
+            </Text>
+            <Pressable
+              testID="ra-pending-go-login"
+              onPress={() => {
+                setPendingOpen(false);
+                router.replace("/login");
+              }}
+              style={({ pressed }) => [
+                styles.otpPrimaryBtn,
+                pressed && { opacity: 0.9 },
+                { marginTop: 6 },
+              ]}
+            >
+              <Text style={styles.otpPrimaryBtnText}>Back to Login</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -331,5 +546,99 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontSize: 14,
     fontWeight: "700",
+  },
+  otpBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  otpCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 20,
+  },
+  otpTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: 6,
+    letterSpacing: 0.3,
+  },
+  otpSub: {
+    fontSize: 13,
+    color: colors.muted,
+    marginBottom: 14,
+    lineHeight: 18,
+  },
+  otpInput: {
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    fontSize: 24,
+    fontWeight: "900",
+    color: colors.onSurface,
+    textAlign: "center",
+    letterSpacing: 12,
+    backgroundColor: colors.background,
+    marginBottom: 6,
+  },
+  otpErr: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  otpMeta: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  otpBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 10,
+  },
+  otpGhostBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpGhostBtnText: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  otpPrimaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpPrimaryBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  pendingIconWrap: {
+    alignSelf: "center",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
   },
 });
