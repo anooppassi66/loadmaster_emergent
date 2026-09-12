@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 25 backend regression pass — BOTH iteration-24 fixes CONFIRMED working. (1) businessName backfill: GET /api/users now returns a non-null 'businessName' field on every admin & super_admin row (9/9 rows have the key). Sandeep (9666888937) = '' (no business_settings row for him), Ravi/Ravindar (9666505054) = 'Prasara aggregates' — badge will now render for Ravi and any other admin whose tenant has business_settings.businessName. (2) POST /api/trips with invalid body: empty {}, wrong types, and missing-required-fields payloads all return 422 with pydantic 'detail' array (previously 500). Signin unchanged: super_admin 9666888937/1111 → 200, admin 9666505054/9666 → 200, wrong PIN 0000 → 401, empty PIN → 401. OTP endpoints: bad gmail → 400, verify with no pending OTP → 400. 16/16 pytest cases pass. No frontend testing (backend-only per review request).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "startup migration _backfill_business_name_on_admins",
+        "issue": "Not idempotent for admins whose tenant has no business_settings row — every startup re-writes the empty string and bumps updatedAt (log shows 'Backfilled businessName on 7 admin user(s)' on every restart). Fix: skip the update when `existing == ''` AND `candidate == ''` (i.e. no change). Cosmetic — writes 7 no-op documents per startup and pollutes updatedAt."
+      },
+      {
+        "endpoint": "startup migration",
+        "issue": "Sandeep (super_admin, id ends 9d…) has no business_settings row so his businessName is ''. If the design intent is that the 🏢 badge always shows something for super_admin too, the migration needs a stronger fallback (e.g. derive from any tenant they belong to, or leave a placeholder). Currently the badge will render blank for Sandeep. Not blocking — flagged for main agent."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_25.py",
+    "/app/test_reports/pytest/iteration_25.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: Make _backfill_business_name_on_admins idempotent — skip when candidate == existing to avoid re-writing empty strings on every startup.",
+    "OPTIONAL: Decide desired behavior when an admin's tenant has NO business_settings row (currently badge will render blank). Either seed a business_settings placeholder, or update users.tsx to hide the badge when businessName is empty string (right now it just shows an empty 🏢)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:963-976 _create wraps ModelCls(**body) in try/except ValidationError → HTTPException(422, ve.errors()) ✅ Fix from iteration 24 verified working across empty body, wrong types, and missing required fields.",
+    "server.py:1494-1521 _backfill_business_name_on_admins runs on startup, iterates admins/super_admins, backfills businessName from business_settings by user id, defaults to '' ✅ Verified 9/9 admin rows now have the key. Log confirms 'Backfilled businessName on 7 admin user(s)'.",
+    "server.py:1509 Cursor iteration uses `async for` on motor cursor — correct. No missing await.",
+    "Minor: backfill re-writes the empty string every startup for admins without business_settings — see minor issue above."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_25.py",
+    "/app/test_reports/pytest/iteration_25.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (16/16 pytest cases pass)",
+    "frontend": "not tested — backend-only review"
+  },
+  "seed_data_creation": "None. All tests either use existing seeded users or clean up their own artefacts (draft trip in test_valid_minimal_draft_trip_ok).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iteration 24's two regressions are CLOSED: (a) POST /api/trips invalid → 422 verified in TestTripValidation (3 cases), (b) GET /api/users businessName backfill verified in TestBusinessNameBackfill (4 cases — every admin row has the key, Sandeep+Ravi confirmed). If any new work touches the Trip model or User model, extend test_iteration_25.py::TestTripValidation and TestBusinessNameBackfill. Super Admin UI is still 2FA-gated (Sandeep has gmail on file) — API-level coverage remains the practical path for super_admin flows.",
+  "rca_of_issue": "n/a — regression confirm only. Both fixes verified. No new bugs found."
+}

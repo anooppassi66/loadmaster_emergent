@@ -14,7 +14,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -965,7 +965,13 @@ def make_crud(name: str, collection: str, ModelCls):
         body.setdefault("id", new_id())
         body.setdefault("createdAt", now_iso())
         body["updatedAt"] = now_iso()
-        obj = ModelCls(**body)
+        try:
+            obj = ModelCls(**body)
+        except ValidationError as ve:
+            # Bubble Pydantic errors up as a 422 (client bug) instead of a
+            # generic 500 (server bug) so the frontend can surface field
+            # errors clearly.
+            raise HTTPException(status_code=422, detail=ve.errors())
         await db[collection].insert_one(obj.model_dump())
         return obj.model_dump()
 
@@ -1483,6 +1489,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def _backfill_business_name_on_admins():
+    """Migration: when the "🏢 business name" feature was added, existing
+    admin & super_admin records had no `businessName` field, so the badge
+    was silently invisible for them on the Users screen.
+
+    Backfill strategy per admin user:
+      1. If the user already has a non-empty businessName, leave it alone.
+      2. Otherwise, look up their tenant's business_settings (keyed by their
+         user id) and copy its `businessName` if present.
+      3. Fallback to empty string so the field always exists (and the app
+         never treats it as `undefined` afterwards).
+    """
+    cursor = db.users.find({"role": {"$in": ["admin", "super_admin"]}})
+    updated = 0
+    async for u in cursor:
+        # `businessName` may be missing OR present-as-empty-string from an
+        # earlier backfill run. Only rewrite when we actually have a
+        # non-empty value to set — this keeps the migration idempotent.
+        existing = (u.get("businessName") or "").strip()
+        if existing:
+            continue
+        settings = await db.business_settings.find_one({"_id": u["id"]}) or {}
+        candidate = (settings.get("businessName") or "").strip()
+        if not candidate and "businessName" in u:
+            # Already backfilled to empty — nothing new to write.
+            continue
+        await db.users.update_one(
+            {"id": u["id"]},
+            {"$set": {"businessName": candidate, "updatedAt": now_iso()}},
+        )
+        updated += 1
+    if updated:
+        logger.info("Backfilled businessName on %d admin user(s)", updated)
 
 
 @app.on_event("startup")
