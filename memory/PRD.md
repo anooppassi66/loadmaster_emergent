@@ -932,3 +932,32 @@ no lockout risk).
 scenarios green including wrong-code error, trusted-device replay,
 new-device re-challenge (localStorage clear), Ravi (non-SA) bypass,
 opt-out when no gmail is set.
+
+
+## Update (Jun 2026) — OTP fixes: MongoDB persistence + longer TTL
+
+**Bug reported:** New Admin registrations were failing with
+"No OTP requested for this email" even seconds after tapping Send OTP.
+
+**Root causes**
+1. `_OTP_STORE` was in-memory only — any backend restart wiped every
+   pending code. Deploys and autoscale events would silently invalidate
+   OTPs.
+2. TTL was only 60 seconds — barely enough for the email to arrive, let
+   alone read + type.
+
+**Fix**
+- OTPs are now persisted to a new `otp_codes` collection in MongoDB. A
+  TTL index (`_ensure_otp_ttl_index`) auto-purges expired rows so we
+  don't need cron. Send is an upsert keyed by lowercased email; verify
+  reads from Mongo; success + expiry both delete the row.
+- TTL bumped from 60s → **300s (5 minutes)** for registration OTP.
+  Response `expiresIn` is echoed back; frontend uses it verbatim.
+- Countdown display switched to `Xm Ys` format so the 5-min window
+  reads naturally.
+- Resend cooldown: allowed again after 60s (i.e., when
+  `otpSecondsLeft < 240`) instead of forcing the full 5-min wait.
+
+**Verified** by tapping send → restarting backend → verify still finds
+the code (returns "Incorrect OTP" for wrong input instead of "No OTP
+requested" — persistence proven).

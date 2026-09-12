@@ -80,7 +80,9 @@ export default function RegisterAdminScreen() {
       if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
       setOtpOpen(true);
       setOtp("");
-      setOtpSecondsLeft(60);
+      // Backend now returns expiresIn (5 minutes) — mirror that in the
+      // countdown so it stays in sync with the server-side TTL.
+      setOtpSecondsLeft(Number(j?.expiresIn) || 300);
       toast.show(`OTP sent to ${gmail.trim()}`);
     } catch (e: any) {
       toast.show(e?.message || "Could not send OTP", "error");
@@ -369,18 +371,18 @@ export default function RegisterAdminScreen() {
             ) : (
               <Text style={styles.otpMeta}>
                 {otpSecondsLeft > 0
-                  ? `Code expires in ${otpSecondsLeft}s`
+                  ? `Code expires in ${Math.floor(otpSecondsLeft / 60)}m ${otpSecondsLeft % 60}s`
                   : "Code expired — request a new one"}
               </Text>
             )}
             <View style={styles.otpBtnRow}>
               <Pressable
                 testID="ra-otp-resend"
-                disabled={otpSecondsLeft > 0 || otpSending}
+                disabled={otpSecondsLeft > 240 || otpSending}
                 onPress={requestOtp}
                 style={({ pressed }) => [
                   styles.otpGhostBtn,
-                  (otpSecondsLeft > 0 || otpSending) && { opacity: 0.5 },
+                  (otpSecondsLeft > 240 || otpSending) && { opacity: 0.5 },
                   pressed && { opacity: 0.85 },
                 ]}
               >

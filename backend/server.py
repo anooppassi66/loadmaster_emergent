@@ -1026,11 +1026,27 @@ async def sync(since: Optional[str] = None):
 
 # ---------- Email OTP for admin registration ----------
 
-# In-memory OTP store: { gmail_lower: { "code": "123456", "expiresAt": ts } }.
-# Simple and fine for MVP scale; can be moved to Redis or a mongo TTL
-# index later without changing the API surface.
+# OTPs are persisted to MongoDB (with a TTL index on `expiresAt`) so a
+# backend restart / deploy doesn't invalidate every in-flight code. The
+# TTL index also cleans up stale rows automatically — no manual cron.
+# Legacy in-memory dict kept as a warm cache; source of truth is Mongo.
 _OTP_STORE: Dict[str, Dict[str, Any]] = {}
-_OTP_TTL_SEC = 60
+_OTP_TTL_SEC = 300  # 5 minutes — enough for the email to arrive + type
+
+
+async def _ensure_otp_ttl_index() -> None:
+    """Create the TTL index on the otp_codes collection so expired rows
+    are cleaned up by Mongo. Called lazily from send/verify so we don't
+    need a startup hook."""
+    try:
+        await db.otp_codes.create_index(
+            "expiresAt",
+            expireAfterSeconds=0,
+            name="otp_ttl",
+        )
+    except Exception:
+        # Index already exists or race — harmless.
+        pass
 
 
 def _gen_otp() -> str:
@@ -1213,11 +1229,22 @@ async def send_registration_otp(payload: OtpSendIn):
     email = _norm_email(payload.gmail)
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Enter a valid email address")
+    await _ensure_otp_ttl_index()
     code = _gen_otp()
-    _OTP_STORE[email] = {
-        "code": code,
-        "expiresAt": datetime.now(timezone.utc).timestamp() + _OTP_TTL_SEC,
-    }
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=_OTP_TTL_SEC)
+    # Persist to Mongo so restarts don't wipe pending codes. Upsert lets a
+    # user re-request without stale-row collisions.
+    await db.otp_codes.update_one(
+        {"_id": email},
+        {
+            "$set": {
+                "code": code,
+                "expiresAt": expires_at,  # BSON date — TTL index respects this
+                "updatedAt": now_iso(),
+            }
+        },
+        upsert=True,
+    )
     await _send_otp_email(email, code)
     return {"ok": True, "expiresIn": _OTP_TTL_SEC}
 
@@ -1225,16 +1252,25 @@ async def send_registration_otp(payload: OtpSendIn):
 @api.post("/auth/register/verify-otp")
 async def verify_registration_otp(payload: OtpVerifyIn):
     email = _norm_email(payload.gmail)
-    entry = _OTP_STORE.get(email)
+    entry = await db.otp_codes.find_one({"_id": email})
     if not entry:
         raise HTTPException(status_code=400, detail="No OTP requested for this email")
-    if datetime.now(timezone.utc).timestamp() > float(entry["expiresAt"]):
-        _OTP_STORE.pop(email, None)
+    exp = entry.get("expiresAt")
+    # Mongo returns a datetime; make timezone-aware if needed.
+    if isinstance(exp, datetime):
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        expired = datetime.now(timezone.utc) > exp
+    else:
+        # Fallback for legacy float epochs.
+        expired = datetime.now(timezone.utc).timestamp() > float(exp)
+    if expired:
+        await db.otp_codes.delete_one({"_id": email})
         raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
-    if (payload.code or "").strip() != entry["code"]:
+    if (payload.code or "").strip() != entry.get("code"):
         raise HTTPException(status_code=400, detail="Incorrect OTP")
     # Consume the OTP on success so it can't be reused.
-    _OTP_STORE.pop(email, None)
+    await db.otp_codes.delete_one({"_id": email})
     return {"ok": True, "verified": True}
 
 
