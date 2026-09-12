@@ -23,6 +23,7 @@ import {
   listAdmins,
   listMaterials,
   listPayments,
+  listPendingAdmins,
   listPublishedTrips,
   listPendingPurchaseBills,
   listTripsMissingBillPhoto,
@@ -66,6 +67,7 @@ export default function HomeScreen() {
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
+  const [pendingAdminCount, setPendingAdminCount] = useState(0);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -99,6 +101,12 @@ export default function HomeScreen() {
       setPendingPurchaseCount(today >= 14 ? pend.length : 0);
     } else {
       setPendingPurchaseCount(0);
+    }
+    // Only the Super Admin cares about pending admin registrations.
+    if (me?.role === "super_admin") {
+      setPendingAdminCount((await listPendingAdmins()).length);
+    } else {
+      setPendingAdminCount(0);
     }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
@@ -270,7 +278,8 @@ export default function HomeScreen() {
                   followUps +
                   (gstReminderActive ? 1 : 0) +
                   (missingBillCount > 0 ? 1 : 0) +
-                  (pendingPurchaseCount > 0 ? 1 : 0);
+                  (pendingPurchaseCount > 0 ? 1 : 0) +
+                  pendingAdminCount;
                 return total > 0 ? (
                   <View style={styles.bellBadge}>
                     <Text style={styles.bellBadgeText}>{total}</Text>

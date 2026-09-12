@@ -1089,6 +1089,16 @@ export async function listAdmins(): Promise<User[]> {
   return list.filter((u) => u.role === "admin" && !u.disabled);
 }
 
+/** Admins that self-registered via OTP and are waiting for Super Admin
+ *  approval. Used for the notification badge on Home + a dedicated section
+ *  on the Notifications screen. */
+export async function listPendingAdmins(): Promise<User[]> {
+  const list = await listUsers();
+  return list.filter(
+    (u) => u.role === "admin" && (u.status || "active") === "pending",
+  );
+}
+
 export async function getUserById(id: string): Promise<User | undefined> {
   const list = await listUsers();
   return list.find((u) => u.id === id);

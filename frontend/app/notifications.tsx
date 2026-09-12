@@ -17,11 +17,13 @@ import {
   formatDate,
   getAllCustomerBalances,
   getMyAdminScope,
+  listPendingAdmins,
   listPendingPurchaseBills,
   listTripsMissingBillPhoto,
   updateCustomer,
 } from "../src/store";
 import type { CustomerBalance } from "../src/store";
+import type { User } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { DateField } from "../src/DateField";
 import { useAuth } from "../src/auth";
@@ -63,6 +65,7 @@ export default function NotificationsScreen() {
   const [gstScope, setGstScope] = useState<string | null>(null);
   const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
+  const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -94,7 +97,15 @@ export default function NotificationsScreen() {
     } else {
       setGstDue(false);
     }
-  }, [isSupervisor]);
+    // Pending admin registrations — visible to Super Admin only. Any admin
+    // that self-registered via OTP and hasn't been approved yet shows up
+    // here so the Super Admin can jump to Users → Pending Approvals.
+    if (me?.role === "super_admin") {
+      setPendingAdmins(await listPendingAdmins());
+    } else {
+      setPendingAdmins([]);
+    }
+  }, [isSupervisor, me?.role]);
 
   useFocusEffect(
     useCallback(() => {
@@ -181,6 +192,41 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {pendingAdmins.length > 0 ? (
+          <Pressable
+            testID="pending-admins-notif-card"
+            onPress={() => router.push("/users")}
+            style={({ pressed }) => [
+              styles.pendingAdminCard,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <View style={styles.pendingAdminIcon}>
+              <Ionicons name="person-add" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.pendingAdminHeaderRow}>
+                <Text style={styles.pendingAdminTitle}>
+                  New Admin Registration
+                  {pendingAdmins.length > 1 ? "s" : ""}
+                </Text>
+                <View style={styles.pendingAdminCountPill}>
+                  <Text style={styles.pendingAdminCountText}>
+                    {pendingAdmins.length}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.pendingAdminSub}>
+                {pendingAdmins.length === 1
+                  ? `${pendingAdmins[0].name} verified their email and is waiting for approval.`
+                  : `${pendingAdmins.length} admins are waiting for your approval.`}
+              </Text>
+              <Text style={styles.pendingAdminMeta}>
+                Tap to review and Activate / Reject →
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
         {pendingPurchaseCount > 0 ? (
           <Pressable
             testID="purchase-bill-reminder-card"
@@ -590,6 +636,70 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  pendingAdminCard: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    padding: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.lg,
+    // Deep blue like the brand hero — high-contrast so it's unmistakable
+    // when the Super Admin lands here.
+    backgroundColor: colors.brand,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  pendingAdminIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pendingAdminHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  pendingAdminTitle: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 2,
+  },
+  pendingAdminCountPill: {
+    minWidth: 22,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: "#FBBF24",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pendingAdminCountText: {
+    color: "#78350F",
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+  },
+  pendingAdminSub: {
+    color: "rgba(255,255,255,0.92)",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  pendingAdminMeta: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 11,
+    marginTop: 6,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
   pbCard: {
     flexDirection: "row",
     gap: spacing.sm,

@@ -836,3 +836,20 @@ filter + current-PIN gate + duplicate phone rollback + post-change signout
   rows (rejection implies disabled), keeping the sheet uncluttered.
 - The DISABLED pill is suppressed when REJECTED is showing so the row
   doesn't stack two red-tinted labels.
+
+
+## Update (Jun 2026) — Pending Admin Registration notifications
+
+- **New helper** `listPendingAdmins()` in `store.ts` returns every admin
+  with `status === "pending"`.
+- **Home hero bell badge** (Super Admin only) now includes the pending
+  admin count alongside follow-ups, GST reminder, missing bill photos
+  and pending purchase bills. A newly-registered admin surfaces instantly
+  as a `1` badge on the bell the moment the Super Admin lands on Home.
+- **Notifications screen** (`/notifications`) now shows a prominent navy
+  "New Admin Registration" card at the very top for Super Admin whenever
+  `pendingAdmins.length > 0`. Card shows the person's name (or count if
+  multiple), an amber count pill, and a "Tap to review and Activate /
+  Reject →" affordance that navigates straight to `/users`.
+- Non-Super-Admin roles never see the card or badge contribution — no
+  extra work for admins/supervisors.
