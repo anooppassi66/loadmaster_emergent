@@ -152,13 +152,32 @@ export default function UsersScreen() {
   // like it did nothing because the form is scrolled out of view.
   const scrollRef = useRef<ScrollView>(null);
   useEffect(() => {
-    if (editId) {
-      // Slight delay so the form has mounted / expanded before scrolling.
-      const t = setTimeout(() => {
-        scrollRef.current?.scrollTo({ x: 0, y: 0, animated: true });
-      }, 60);
-      return () => clearTimeout(t);
-    }
+    if (!editId) return;
+    // Retry a few times because the form takes a moment to lay out —
+    // ScrollView content height can lag by 1-2 frames on web and the
+    // first scrollTo can be a no-op if content isn't tall enough yet.
+    let cancelled = false;
+    const attempts = [40, 120, 260, 500];
+    const timers = attempts.map((ms) =>
+      setTimeout(() => {
+        if (cancelled) return;
+        scrollRef.current?.scrollTo({ x: 0, y: 0, animated: ms > 40 });
+        // Web fallback — RN-Web renders ScrollView as a <div> that may
+        // not scroll the browser window itself when the form pushes it
+        // taller than the viewport. Belt-and-braces:
+        try {
+          if (typeof window !== "undefined" && window.scrollTo) {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        } catch {
+          /* native — no window */
+        }
+      }, ms),
+    );
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
   }, [editId]);
 
   useFocusEffect(
