@@ -1,14 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AppState,
   AppStateStatus,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import * as ScreenCapture from "expo-screen-capture";
@@ -47,7 +44,6 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const [pin, setPin] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [errMsg, setErrMsg] = useState<string | undefined>(undefined);
-  const pinRef = useRef<TextInput>(null);
 
   // Enable Android FLAG_SECURE while signed in so the app switcher
   // preview is blanked out by the OS. `expo-screen-capture` is a no-op
@@ -85,15 +81,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, [user]);
 
-  // When we transition into the locked state, reset the input and
-  // focus it so the numeric keypad pops up immediately.
+  // When we transition into the locked state, reset the input.
   useEffect(() => {
     if (locked) {
       setPin("");
       setErrMsg(undefined);
-      // Slight delay so the modal is fully mounted before we grab focus.
-      const t = setTimeout(() => pinRef.current?.focus(), 200);
-      return () => clearTimeout(t);
     }
   }, [locked]);
 
@@ -137,10 +129,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       {locked ? (
         <View style={styles.lockRoot}>
           <BrandMask compact />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={styles.lockCenter}
-          >
+          <View style={styles.lockCenter}>
             <View style={styles.lockCard}>
               <View style={styles.iconWrap}>
                 <Ionicons
@@ -170,25 +159,6 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                 ))}
               </View>
 
-              {/* Invisible input handles the keypad + auto-submit. */}
-              <TextInput
-                ref={pinRef}
-                testID="applock-pin"
-                value={pin}
-                onChangeText={(t) => {
-                  const clean = t.replace(/[^\d]/g, "").slice(0, 4);
-                  setPin(clean);
-                  if (errMsg) setErrMsg(undefined);
-                  if (clean.length === 4) tryUnlock(clean);
-                }}
-                keyboardType="number-pad"
-                autoFocus
-                maxLength={4}
-                secureTextEntry
-                style={styles.hiddenInput}
-                caretHidden
-              />
-
               {errMsg ? (
                 <Text style={styles.errText}>
                   {errMsg}
@@ -200,16 +170,26 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                 </Text>
               )}
 
-              <Pressable
-                testID="applock-focus"
-                onPress={() => pinRef.current?.focus()}
-                style={({ pressed }) => [
-                  styles.tapCta,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text style={styles.tapCtaText}>Tap to enter PIN</Text>
-              </Pressable>
+              {/* On-screen numeric keypad — reliable across every
+                  Android/iOS device, no dependency on the system
+                  keyboard popping up over a hidden input. */}
+              <Keypad
+                onPress={(d) => {
+                  if (pin.length >= 4) return;
+                  const next = (pin + d).slice(0, 4);
+                  setPin(next);
+                  if (errMsg) setErrMsg(undefined);
+                  if (next.length === 4) {
+                    // Small delay so the user briefly sees the 4th dot
+                    // filled before feedback.
+                    setTimeout(() => tryUnlock(next), 120);
+                  }
+                }}
+                onBackspace={() => {
+                  setPin((p) => p.slice(0, -1));
+                  if (errMsg) setErrMsg(undefined);
+                }}
+              />
 
               <Pressable
                 testID="applock-signout"
@@ -226,9 +206,77 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                 </Text>
               </Pressable>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * On-screen numeric keypad. Three columns, four rows — 1..9, blank, 0,
+ * backspace. Big touch targets so nobody misses a digit.
+ */
+function Keypad({
+  onPress,
+  onBackspace,
+}: {
+  onPress: (digit: string) => void;
+  onBackspace: () => void;
+}) {
+  const rows: (string | "back" | null)[][] = [
+    ["1", "2", "3"],
+    ["4", "5", "6"],
+    ["7", "8", "9"],
+    [null, "0", "back"],
+  ];
+  return (
+    <View style={styles.keypadWrap}>
+      {rows.map((row, ri) => (
+        <View key={ri} style={styles.keypadRow}>
+          {row.map((k, ki) => {
+            if (k === null) {
+              return <View key={ki} style={styles.keypadCell} />;
+            }
+            if (k === "back") {
+              return (
+                <Pressable
+                  key={ki}
+                  testID="applock-key-back"
+                  onPress={onBackspace}
+                  hitSlop={4}
+                  style={({ pressed }) => [
+                    styles.keypadCell,
+                    styles.keypadKey,
+                    pressed && styles.keypadKeyPressed,
+                  ]}
+                >
+                  <Ionicons
+                    name="backspace-outline"
+                    size={22}
+                    color={colors.onSurface}
+                  />
+                </Pressable>
+              );
+            }
+            return (
+              <Pressable
+                key={ki}
+                testID={`applock-key-${k}`}
+                onPress={() => onPress(k)}
+                hitSlop={4}
+                style={({ pressed }) => [
+                  styles.keypadCell,
+                  styles.keypadKey,
+                  pressed && styles.keypadKeyPressed,
+                ]}
+              >
+                <Text style={styles.keypadKeyText}>{k}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
@@ -331,10 +379,40 @@ const styles = StyleSheet.create({
     borderColor: colors.error,
   },
   hiddenInput: {
-    position: "absolute",
-    opacity: 0,
-    width: 1,
-    height: 1,
+    // Kept for backward compat; no longer used.
+    height: 0,
+    width: 0,
+  },
+  keypadWrap: {
+    marginTop: spacing.lg,
+    width: "100%",
+  },
+  keypadRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  keypadCell: {
+    width: "30%",
+    aspectRatio: 1.6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  keypadKey: {
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  keypadKeyPressed: {
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandSecondary,
+  },
+  keypadKeyText: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.5,
   },
   metaText: {
     marginTop: spacing.md,
@@ -351,17 +429,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   tapCta: {
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: colors.brandTertiary,
+    // legacy — retained so downstream refs don't break during hot reload
+    display: "none",
   },
   tapCtaText: {
-    color: colors.brandPrimary,
-    fontWeight: "800",
-    fontSize: 12,
-    letterSpacing: 0.3,
+    display: "none",
   },
   signOutRow: {
     marginTop: spacing.md,
