@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
 import { signOut, updateUser } from "../src/store";
+import { apiPatchBusinessSettings } from "../src/api";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
@@ -42,6 +43,7 @@ export default function ProfileScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [gmail, setGmail] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
@@ -58,6 +60,7 @@ export default function ProfileScreen() {
     name?: string;
     phone?: string;
     gmail?: string;
+    businessName?: string;
     newPin?: string;
     confirmPin?: string;
     currentPin?: string;
@@ -69,17 +72,21 @@ export default function ProfileScreen() {
     setName(me.name || "");
     setPhone(me.phone || "");
     setGmail(me.gmail || "");
+    setBusinessName(me.businessName || "");
     if (me.securityQuestion) setSecQ(me.securityQuestion);
   }, [me]);
 
   const originalName = me?.name || "";
   const originalPhone = me?.phone || "";
   const originalGmail = me?.gmail || "";
+  const originalBusinessName = me?.businessName || "";
   // Detect what the user is actually trying to change so we only require
   // the current PIN when it matters.
   const nameChanged = name.trim() !== originalName;
   const phoneChanged = phone.trim() !== originalPhone;
   const gmailChanged = gmail.trim().toLowerCase() !== originalGmail.toLowerCase();
+  const businessNameChanged =
+    businessName.trim() !== originalBusinessName.trim();
   const pinChanged = newPin.length > 0;
   const answerChanged = secA.trim().length > 0;
   const questionChanged = me?.securityQuestion
@@ -93,6 +100,7 @@ export default function ProfileScreen() {
       nameChanged ||
       phoneChanged ||
       gmailChanged ||
+      businessNameChanged ||
       pinChanged ||
       answerChanged ||
       questionChanged,
@@ -100,6 +108,7 @@ export default function ProfileScreen() {
       nameChanged,
       phoneChanged,
       gmailChanged,
+      businessNameChanged,
       pinChanged,
       answerChanged,
       questionChanged,
@@ -170,6 +179,7 @@ export default function ProfileScreen() {
       if (nameChanged) patch.name = name.trim();
       if (phoneChanged) patch.phone = phone.trim();
       if (gmailChanged) patch.gmail = gmail.trim().toLowerCase() || null;
+      if (businessNameChanged) patch.businessName = businessName.trim();
       if (pinChanged) patch.pin = newPin;
       if (questionChanged) patch.securityQuestion = secQ;
       if (answerChanged) {
@@ -178,6 +188,19 @@ export default function ProfileScreen() {
         patch.securityAnswer = secA.trim();
       }
       await updateUser(me.id, patch as any);
+      // Keep the tenant's business_settings in sync so the badge, Home
+      // header, and PDF letterheads all show the same name. Silent fail
+      // (offline) is fine — the local user record already reflects it.
+      if (businessNameChanged && (me.role === "admin" || me.role === "super_admin")) {
+        try {
+          await apiPatchBusinessSettings(
+            { businessName: businessName.trim() } as any,
+            me.id,
+          );
+        } catch {
+          /* offline / no settings row yet — non-fatal */
+        }
+      }
       await refresh();
       toast.show("Profile updated");
       // Wipe transient PIN inputs so they're not visible after save.
@@ -324,6 +347,20 @@ export default function ProfileScreen() {
               autoCapitalize="none"
               error={errors.gmail}
             />
+            {me.role === "admin" || me.role === "super_admin" ? (
+              <Field
+                testID="profile-business-name"
+                label="Business Name"
+                placeholder="e.g. GSM Suppliers"
+                value={businessName}
+                onChangeText={(t) => {
+                  setBusinessName(t);
+                  setErrors((e) => ({ ...e, businessName: undefined }));
+                }}
+                autoCapitalize="words"
+                error={errors.businessName}
+              />
+            ) : null}
           </View>
 
           {/* PIN section */}
