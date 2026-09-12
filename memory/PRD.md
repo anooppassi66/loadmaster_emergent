@@ -818,3 +818,21 @@ matches what the server actually accepted. This fixes an entire class of
 **Testing:** iteration_19 verifies 9/9 profile flows (regenerate + weak PIN
 filter + current-PIN gate + duplicate phone rollback + post-change signout
 + show/hide PIN + save-button dirty state). Backend flows unchanged.
+
+
+## Update (Jun 2026) — One-tap Restore for rejected admins
+
+- Rejected admins were previously **stuck in soft-limbo** — the REJECTED
+  pill was visible on their row but there was no in-app way to reverse
+  the rejection (Super Admin had to hunt through the Edit form and flip
+  fields manually).
+- Now, each rejected admin row on `/users` shows an **inline "↺ Restore"
+  button** (Super Admin only) that flips `status → "active"` and
+  `disabled → false` in one tap. Toast confirms: "Name restored — can
+  sign in again".
+- The row action-sheet also gets a **"Restore Admin"** entry at the top
+  when tapping a rejected row, so the option is discoverable even after a
+  UI iteration. The "Enable / Disable User" toggle is hidden for rejected
+  rows (rejection implies disabled), keeping the sheet uncluttered.
+- The DISABLED pill is suppressed when REJECTED is showing so the row
+  doesn't stack two red-tinted labels.

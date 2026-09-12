@@ -315,6 +315,19 @@ export default function UsersScreen() {
     }
   };
 
+  // "Un-reject" a previously rejected admin — flips status back to active
+  // and re-enables the account so the admin can log in again. This is the
+  // one-tap undo the Super Admin needs when they reject someone by mistake.
+  const restoreAdmin = async (u: User) => {
+    try {
+      await updateUser(u.id, { status: "active", disabled: false } as any);
+      await load();
+      toast.show(`${u.name} restored — can sign in again`);
+    } catch (e: any) {
+      toast.show(e?.message || "Could not restore", "error");
+    }
+  };
+
   if (!isAdminOrSuper) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -774,6 +787,9 @@ export default function UsersScreen() {
               u.role === "supervisor" && u.createdBy
                 ? items.find((x) => x.id === u.createdBy)
                 : null;
+            const isRejected = (u.status || "active") === "rejected";
+            const canRestore =
+              isSuperAdmin && isRejected && u.role !== "super_admin";
             return (
               <Pressable
                 key={u.id}
@@ -789,12 +805,12 @@ export default function UsersScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Text style={styles.rowName}>{u.name}</Text>
-                    {u.disabled ? (
+                    {u.disabled && !isRejected ? (
                       <View style={styles.disabledPill}>
                         <Text style={styles.disabledPillText}>DISABLED</Text>
                       </View>
                     ) : null}
-                    {(u.status || "active") === "rejected" ? (
+                    {isRejected ? (
                       <View style={styles.rejectedPill}>
                         <Text style={styles.rejectedPillText}>REJECTED</Text>
                       </View>
@@ -805,16 +821,39 @@ export default function UsersScreen() {
                     {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.rolePill,
-                    { backgroundColor: rolePillBg(u.role) },
-                  ]}
-                >
-                  <Text style={[styles.rolePillText, { color: rolePillFg(u.role) }]}>
-                    {roleShort(u.role)}
-                  </Text>
-                </View>
+                {canRestore ? (
+                  <Pressable
+                    testID={`user-restore-${u.id}`}
+                    onPress={(e) => {
+                      // Prevent the row Pressable from opening the sheet.
+                      e.stopPropagation?.();
+                      restoreAdmin(u);
+                    }}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.restoreBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="arrow-undo"
+                      size={11}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={styles.restoreBtnText}>Restore</Text>
+                  </Pressable>
+                ) : (
+                  <View
+                    style={[
+                      styles.rolePill,
+                      { backgroundColor: rolePillBg(u.role) },
+                    ]}
+                  >
+                    <Text style={[styles.rolePillText, { color: rolePillFg(u.role) }]}>
+                      {roleShort(u.role)}
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             );
           })}
@@ -860,6 +899,22 @@ export default function UsersScreen() {
         subtitle={rowSheet.user ? roleLabelFor(rowSheet.user.role) : undefined}
         actions={(
           [
+            // Super Admin viewing a rejected admin → surface Restore as the
+            // primary action right at the top of the sheet.
+            isSuperAdmin &&
+              rowSheet.user &&
+              rowSheet.user.role !== "super_admin" &&
+              (rowSheet.user.status || "active") === "rejected" && {
+                key: "restore",
+                label: "Restore Admin",
+                icon: "↺",
+                tone: "brand",
+                testID: "user-row-restore",
+                onPress: async () => {
+                  if (!rowSheet.user) return;
+                  await restoreAdmin(rowSheet.user);
+                },
+              },
             {
               key: "edit",
               label:
@@ -873,24 +928,25 @@ export default function UsersScreen() {
                 rowSheet.user &&
                 router.setParams({ editId: rowSheet.user.id as any }),
             },
-            rowSheet.user?.role !== "super_admin" && {
-              key: "toggle",
-              label: rowSheet.user?.disabled ? "Enable User" : "Disable User",
-              icon: rowSheet.user?.disabled ? "✓" : "⏸",
-              tone: rowSheet.user?.disabled ? "brand" : "danger",
-              testID: "user-row-toggle-disabled",
-              onPress: async () => {
-                if (!rowSheet.user) return;
-                await setUserDisabled(
-                  rowSheet.user.id,
-                  !rowSheet.user.disabled,
-                );
-                await load();
-                toast.show(
-                  rowSheet.user.disabled ? "User enabled" : "User disabled",
-                );
+            rowSheet.user?.role !== "super_admin" &&
+              (rowSheet.user?.status || "active") !== "rejected" && {
+                key: "toggle",
+                label: rowSheet.user?.disabled ? "Enable User" : "Disable User",
+                icon: rowSheet.user?.disabled ? "✓" : "⏸",
+                tone: rowSheet.user?.disabled ? "brand" : "danger",
+                testID: "user-row-toggle-disabled",
+                onPress: async () => {
+                  if (!rowSheet.user) return;
+                  await setUserDisabled(
+                    rowSheet.user.id,
+                    !rowSheet.user.disabled,
+                  );
+                  await load();
+                  toast.show(
+                    rowSheet.user.disabled ? "User enabled" : "User disabled",
+                  );
+                },
               },
-            },
             rowSheet.user?.role !== "super_admin" && {
               key: "delete",
               label: "Delete User",
@@ -1438,6 +1494,23 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.5,
+  },
+  restoreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  restoreBtnText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
   pendingCard: {
     marginBottom: spacing.md,
