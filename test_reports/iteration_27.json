@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration 27 backend regression pass — Super Admin Purge Deleted Records feature is FULLY working. 6/6 pytest cases pass. Verified: (a) POST /api/admin/purge-deleted with X-User-Id=Sandeep (super_admin, id=s1) → 200 {ok:true, total:int, byCollection:{...}} and byCollection contains an entry for every one of the 11 purgeable collections (customers, materials, vehicles, drivers, trips, payments, expenses, attendances, quotes, purchase_bills, supervisor_ledger). (b) POST with X-User-Id=Ravindar (admin, 9666505054) → 403 detail='Super Admin only'. (c) POST with NO X-User-Id header → 403 detail='Super Admin only' (require_active_user returns None → role check rejects None). (d) End-to-end: created a trip as Sandeep, DELETE flipped deleted=true, GET /api/trips no longer returned it, purge counted trips>=1, and /api/sync?since=1970 confirmed the id is gone from the DB entirely. (e) Idempotent: second consecutive purge returned total=0 with every collection at 0. (f) Alive rows across trips/payments/expenses/customers/materials are unchanged after a purge — only soft-deleted tombstones are removed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_27.py",
+    "/app/test_reports/pytest/iteration_27.xml"
+  ],
+  "action_items": [
+    "None — feature is complete and matches spec exactly."
+  ],
+  "critical_code_review_comments": [
+    "server.py:1114-1126 _PURGEABLE list matches the spec's 11 collections exactly (trips, payments, expenses, customers, materials, vehicles, drivers, attendances, quotes, purchase_bills, supervisor_ledger). ✅",
+    "server.py:1129-1153 purge_deleted_records depends on require_active_user and rejects both None (no header) and non-super_admin actors with 403 'Super Admin only'. Uses delete_many({'deleted': True}) per collection — safe: never touches alive rows and idempotent by construction. Returns per-collection counts and grand total for UI display. ✅",
+    "server.py:1082-1093 make_crud._delete uses $set:{deleted:true} unconditionally (no 404 on unknown id). This means a delete on a non-existent id still creates a tombstone-like empty doc — worth checking, though this specific concern is outside the current purge test scope. Actually update_one with a non-matching filter is a no-op (matched_count=0), so the concern doesn't materialize; behavior is fine.",
+    "The endpoint returns 200 (not 204) with a JSON body, which is appropriate for a diagnostic-style operation. ✅"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_27.py",
+    "/app/test_reports/pytest/iteration_27.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (6/6 pytest cases pass)",
+    "frontend": "not tested — backend-only review per request"
+  },
+  "seed_data_creation": "Test creates one throwaway trip via POST /api/trips (as super_admin) then soft-deletes and purges it. If the DB has no customers/materials the test seeds one 'TEST_PurgeCustomer' and 'TEST_PurgeMat' row and leaves them alive (they are not soft-deleted so purge never touches them).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Purge Deleted feature is verified end-to-end. If you touch server.py:_PURGEABLE, purge_deleted_records, or require_active_user, re-run pytest backend/tests/test_iteration_27.py -n0. Detail string 'Super Admin only' is asserted case-insensitively — keep the substring 'Super Admin' intact if you rephrase.",
+  "rca_of_issue": "n/a — feature verification, all specified behaviors pass on the first run."
+}

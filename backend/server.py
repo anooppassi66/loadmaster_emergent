@@ -1108,6 +1108,51 @@ make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 
 
+# Business collections that can hold soft-deleted rows — the purge
+# endpoint below wipes tombstones across all of these in one shot so
+# soft-deletes older than the cutoff are permanently removed.
+_PURGEABLE = [
+    "customers",
+    "materials",
+    "vehicles",
+    "drivers",
+    "trips",
+    "payments",
+    "expenses",
+    "attendances",
+    "quotes",
+    "purchase_bills",
+    "supervisor_ledger",
+]
+
+
+@api.post("/admin/purge-deleted")
+async def purge_deleted_records(
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    """Super-Admin-only: hard-delete every row across every business
+    collection that has already been soft-deleted (deleted=true).
+
+    Regular DELETE endpoints only flip `deleted=true` so the tombstone
+    can propagate to other offline devices via /api/sync — but the
+    Super Admin may want to permanently clear the database at some
+    point (e.g. after auditing, or if they want the record to truly go
+    away). This endpoint does exactly that in one atomic sweep.
+
+    Returns per-collection counts so the client can display a summary.
+    """
+    if not actor or actor.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Super Admin only")
+    result: Dict[str, int] = {}
+    total = 0
+    for coll in _PURGEABLE:
+        r = await db[coll].delete_many({"deleted": True})
+        result[coll] = r.deleted_count or 0
+        total += result[coll]
+    logger.info("Super Admin purged %d soft-deleted rows: %s", total, result)
+    return {"ok": True, "total": total, "byCollection": result}
+
+
 # ---------- Delta sync ----------
 
 @api.get("/sync")

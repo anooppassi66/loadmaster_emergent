@@ -183,3 +183,13 @@ export type SyncResponse = {
 };
 export const apiSync = (since?: string) =>
   api.get<SyncResponse>(`/sync${since ? `?since=${encodeURIComponent(since)}` : ""}`);
+
+
+// Super-Admin only: permanently deletes every soft-deleted row across
+// every business collection. Returns a per-collection count.
+export const apiPurgeDeleted = () =>
+  api.post<{
+    ok: boolean;
+    total: number;
+    byCollection: Record<string, number>;
+  }>("/admin/purge-deleted", {});

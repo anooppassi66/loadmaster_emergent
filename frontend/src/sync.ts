@@ -65,8 +65,10 @@ async function mergeIntoCache(
     incoming.filter((r) => r?.deleted === true).map((r) => r.id),
   );
   const alive = incoming.filter((r) => r?.deleted !== true);
-  // Hard replace for users on full sync — this cleans up stale local dupes.
-  if (entity === "users" && isFullSync) {
+  // Hard replace on full sync — this cleans up any stale local rows
+  // that no longer exist on the server (e.g. deleted records that were
+  // pruned before this device could pick up the tombstone).
+  if (isFullSync) {
     await writeCache(entity, alive);
     return alive.length;
   }

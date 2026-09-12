@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
 import { signOut, updateUser } from "../src/store";
-import { apiPatchBusinessSettings } from "../src/api";
+import { apiPatchBusinessSettings, apiPurgeDeleted } from "../src/api";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
@@ -51,6 +52,7 @@ export default function ProfileScreen() {
   const [secA, setSecA] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [purging, setPurging] = useState(false);
   const [showNewPin, setShowNewPin] = useState(false);
   // Displayed PIN after "Regenerate" so the user can note it down / copy it.
   const [suggestedPinDialog, setSuggestedPinDialog] = useState<string | null>(
@@ -236,6 +238,41 @@ export default function ProfileScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const onPurgeDeleted = () => {
+    // Two-step confirm — this action is irreversible and clears
+    // rows from the database that other devices haven't picked up
+    // via /sync yet.
+    Alert.alert(
+      "Purge deleted data?",
+      "This permanently removes every soft-deleted record from the server. Records already visible on this device stay untouched. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Purge",
+          style: "destructive",
+          onPress: async () => {
+            setPurging(true);
+            try {
+              const r = await apiPurgeDeleted();
+              toast.show(
+                r.total > 0
+                  ? `Permanently removed ${r.total} record${r.total === 1 ? "" : "s"}`
+                  : "Nothing to purge — trash is already empty",
+              );
+            } catch (e: any) {
+              toast.show(
+                e?.message || "Failed to purge deleted records",
+                "error",
+              );
+            } finally {
+              setPurging(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const roleLabel = useMemo(() => {
@@ -503,6 +540,35 @@ export default function ProfileScreen() {
               Make a change to enable Save.
             </Text>
           ) : null}
+
+          {me.role === "super_admin" ? (
+            <View style={styles.purgeCard}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="trash-outline" size={16} color={colors.error} />
+                <Text style={styles.purgeTitle}>Permanently clear deleted data</Text>
+              </View>
+              <Text style={styles.purgeHint}>
+                Anything you delete from any screen is soft-hidden so the
+                tombstone can reach other devices. Tap Purge to
+                permanently wipe those hidden rows from the server —
+                they will never come back on refresh, sync, or restart.
+              </Text>
+              <Pressable
+                testID="profile-purge"
+                onPress={onPurgeDeleted}
+                disabled={purging}
+                style={({ pressed }) => [
+                  styles.purgeBtn,
+                  purging && { opacity: 0.6 },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.purgeBtnText}>
+                  {purging ? "Purging…" : "Purge Deleted Data"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -736,6 +802,42 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 12,
     fontWeight: "700",
+  },
+  purgeCard: {
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.errorBg,
+    backgroundColor: "#FEF2F2",
+  },
+  purgeTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.error,
+    letterSpacing: 0.2,
+  },
+  purgeHint: {
+    marginTop: 6,
+    marginBottom: spacing.sm,
+    fontSize: 12,
+    color: colors.onSurface,
+    fontWeight: "600",
+    lineHeight: 17,
+  },
+  purgeBtn: {
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: colors.error,
+    backgroundColor: colors.surface,
+  },
+  purgeBtnText: {
+    color: colors.error,
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 0.3,
   },
   // PIN suggestion dialog
   otpBackdrop: {
