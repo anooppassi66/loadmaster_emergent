@@ -793,12 +793,12 @@ async def signin(body: SignInIn):
 # ---------- Forgot PIN ----------
 
 class ForgotStartIn(BaseModel):
-    role: str
+    role: Optional[str] = None
     phone: str
 
 
 class ForgotVerifyIn(BaseModel):
-    role: str
+    role: Optional[str] = None
     phone: str
     answer: str
 
@@ -808,22 +808,30 @@ class ForgotResetIn(BaseModel):
     newPin: str
 
 
+async def _find_forgot_user(role: Optional[str], phone_norm: str):
+    """Look the user up for a forgot-PIN flow. If `role` is provided we
+    honor it (legacy clients); otherwise we search by phone alone —
+    phone numbers are already unique across every role in this app.
+    """
+    if role:
+        return await db.users.find_one({"role": role, "phoneNorm": phone_norm})
+    return await db.users.find_one({"phoneNorm": phone_norm})
+
+
 @api.post("/forgot-pin/start")
 async def forgot_start(body: ForgotStartIn):
-    key = _rate_key(body.role, body.phone)
+    key = _rate_key(body.role or "any", body.phone)
     locked = _is_locked(key)
     if locked:
         raise HTTPException(429, locked)
     p = norm_phone(body.phone)
-    user = await db.users.find_one({"role": body.role, "phoneNorm": p})
+    user = await _find_forgot_user(body.role, p)
     if not user or not user.get("securityQuestion"):
-        # Guide the user to whoever CAN reset their PIN, based on role:
-        #   • supervisor → their parent admin
-        #   • admin      → the Super Admin
-        #   • super_admin→ any other super_admin (rare; usually direct DB reset)
-        if body.role == "supervisor":
+        # Guide the user to whoever CAN reset their PIN, based on role.
+        role = (user or {}).get("role") or body.role
+        if role == "supervisor":
             who = "Ask your admin to reset your PIN from Manage → Users."
-        elif body.role == "admin":
+        elif role == "admin":
             who = "Ask your Super Admin to reset your PIN from Manage → Users."
         else:
             who = "Contact support to reset your PIN."
@@ -836,12 +844,12 @@ async def forgot_start(body: ForgotStartIn):
 
 @api.post("/forgot-pin/verify")
 async def forgot_verify(body: ForgotVerifyIn):
-    key = _rate_key(body.role, body.phone)
+    key = _rate_key(body.role or "any", body.phone)
     locked = _is_locked(key)
     if locked:
         raise HTTPException(429, locked)
     p = norm_phone(body.phone)
-    user = await db.users.find_one({"role": body.role, "phoneNorm": p})
+    user = await _find_forgot_user(body.role, p)
     if not user or not user.get("securityAnswerHash"):
         _record_fail(key)
         raise HTTPException(400, "Unable to verify recovery details")

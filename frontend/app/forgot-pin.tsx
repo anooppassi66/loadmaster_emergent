@@ -13,18 +13,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { apiForgotReset, apiForgotStart, apiForgotVerify } from "../src/api";
 import { updateUser, listUsers } from "../src/store";
-import type { UserRole } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
-import { Button, Field, SelectRow } from "../src/ui";
-import { ActionSheet } from "../src/ActionSheet";
+import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
-
-const ROLES: { value: UserRole; label: string; hint: string }[] = [
-  { value: "super_admin", label: "Super Admin", hint: "The main account" },
-  { value: "admin", label: "Admin", hint: "Manages day-to-day work" },
-  { value: "supervisor", label: "Supervisor", hint: "Adds draft trips" },
-];
 
 type Step = "identify" | "answer" | "reset" | "done";
 
@@ -34,9 +26,11 @@ export default function ForgotPinScreen() {
   const toast = useToast();
 
   const [step, setStep] = useState<Step>("identify");
-  const [role, setRole] = useState<UserRole | null>(null);
+  // Role is no longer collected from the user — the backend now looks up
+  // the account by phone alone. We keep the variable as `null` so the
+  // existing api signatures stay compatible.
+  const role = null as string | null;
   const [phone, setPhone] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -45,15 +39,8 @@ export default function ForgotPinScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
-  const roleLabel =
-    ROLES.find((r) => r.value === role)?.label || "Choose role";
-
   const onIdentify = async () => {
     setError(undefined);
-    if (!role) {
-      setError("Pick a role");
-      return;
-    }
     if (!/^\d{10}$/.test(phone)) {
       setError("Enter your 10-digit phone number");
       return;
@@ -76,7 +63,6 @@ export default function ForgotPinScreen() {
       setError("Answer is required");
       return;
     }
-    if (!role) return;
     setBusy(true);
     try {
       const { resetToken } = await apiForgotVerify(role, phone, answer.trim());
@@ -106,7 +92,7 @@ export default function ForgotPinScreen() {
       try {
         const list = await listUsers();
         const match = list.find(
-          (u) => u.role === role && u.phone.replace(/\D/g, "").endsWith(phone),
+          (u) => u.phone.replace(/\D/g, "").endsWith(phone),
         );
         if (match) await updateUser(match.id, { pin: newPin } as any);
       } catch {
@@ -141,24 +127,15 @@ export default function ForgotPinScreen() {
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Ionicons
-                  name="person-circle-outline"
+                  name="call-outline"
                   size={20}
                   color={colors.brandPrimary}
                 />
-                <Text style={styles.cardTitle}>Who are you?</Text>
+                <Text style={styles.cardTitle}>Enter your phone number</Text>
               </View>
               <Text style={styles.cardHint}>
-                Pick your role and enter the phone number linked to the
-                account.
+                Enter the phone number linked to your account.
               </Text>
-
-              <SelectRow
-                testID="forgot-role"
-                label="Role"
-                value={role ? roleLabel : undefined}
-                placeholder="Choose your role"
-                onPress={() => setPickerOpen(true)}
-              />
 
               <Field
                 testID="forgot-phone"
@@ -179,11 +156,10 @@ export default function ForgotPinScreen() {
                 <View style={styles.helpBox}>
                   <Text style={styles.helpTitle}>How to fix this</Text>
                   <Text style={styles.helpBody}>
-                    {role === "supervisor"
-                      ? "Ask your Admin to open Manage → Users, edit your account, and set a new PIN. Sign in with the new PIN, then set a recovery question from Profile so future resets work on your own."
-                      : role === "admin"
-                        ? "Ask the Super Admin to open Manage → Users, edit your account, and set a new PIN. Sign in with the new PIN, then set a recovery question from Profile so future resets work on your own."
-                        : "Contact support to reset the Super Admin PIN."}
+                    Ask your admin (or the Super Admin if you are an admin) to
+                    open Manage → Users, edit your account, and set a new
+                    PIN. Sign in with the new PIN, then set a recovery
+                    question from Profile so future resets work on your own.
                   </Text>
                 </View>
               ) : null}
@@ -265,7 +241,7 @@ export default function ForgotPinScreen() {
               </Text>
               <Field
                 testID="forgot-newpin"
-                label="New PIN"
+                label="New Password"
                 value={newPin}
                 onChangeText={(t) => {
                   setNewPin(t.replace(/\D/g, "").slice(0, 4));
@@ -278,7 +254,7 @@ export default function ForgotPinScreen() {
               />
               <Field
                 testID="forgot-newpin2"
-                label="Confirm New PIN"
+                label="Confirm Password"
                 value={newPin2}
                 onChangeText={(t) => {
                   setNewPin2(t.replace(/\D/g, "").slice(0, 4));
@@ -325,24 +301,6 @@ export default function ForgotPinScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <ActionSheet
-        testID="forgot-role-picker"
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Select Role"
-        subtitle="Which account are you recovering?"
-        actions={ROLES.map((r) => ({
-          key: r.value,
-          label: `${r.label} — ${r.hint}`,
-          tone: "brand",
-          testID: `forgot-role-${r.value}`,
-          onPress: () => {
-            setRole(r.value);
-            setError(undefined);
-          },
-        }))}
-      />
     </View>
   );
 }

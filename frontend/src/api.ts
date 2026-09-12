@@ -88,12 +88,19 @@ export const apiVerify2fa = (userId: string, deviceId: string, code: string) =>
   });
 
 // Forgot PIN
-export const apiForgotStart = (role: string, phone: string) =>
-  api.post<{ question: string }>("/forgot-pin/start", { role, phone });
-export const apiForgotVerify = (role: string, phone: string, answer: string) =>
+export const apiForgotStart = (role: string | null, phone: string) =>
+  api.post<{ question: string }>("/forgot-pin/start", {
+    role: role || undefined,
+    phone,
+  });
+export const apiForgotVerify = (
+  role: string | null,
+  phone: string,
+  answer: string,
+) =>
   api.post<{ resetToken: string; expiresInSeconds: number }>(
     "/forgot-pin/verify",
-    { role, phone, answer },
+    { role: role || undefined, phone, answer },
   );
 export const apiForgotReset = (resetToken: string, newPin: string) =>
   api.post<{ ok: boolean }>("/forgot-pin/reset", { resetToken, newPin });
