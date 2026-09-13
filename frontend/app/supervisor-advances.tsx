@@ -485,6 +485,12 @@ function AdvanceModal({
                 added to their available balance immediately.
               </Text>
             ) : null}
+            {amountErr ? (
+              <View style={modalStyles.errBanner}>
+                <Text style={modalStyles.errBannerIcon}>⚠️</Text>
+                <Text style={modalStyles.errBannerText}>{amountErr}</Text>
+              </View>
+            ) : null}
             <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
             <TextInput
               testID="give-advance-amount"
@@ -593,6 +599,7 @@ function SettleModal({
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [saving, setSaving] = useState(false);
+  const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
 
   // Reset defaults whenever we (re)open with a new supervisor.
   useEffect(() => {
@@ -602,6 +609,7 @@ function SettleModal({
       setReceivedBy("");
       setMethod("Cash");
       setDate(new Date().toISOString().slice(0, 10));
+      setAmountErr(undefined);
     }
   }, [state]);
 
@@ -616,6 +624,7 @@ function SettleModal({
       const msg = !shownAmount.trim()
         ? "Please enter a settlement amount"
         : "Amount must be greater than 0";
+      setAmountErr(msg);
       toast.show(msg, "error");
       return;
     }
@@ -659,6 +668,12 @@ function SettleModal({
                 stays in their advance.
               </Text>
             ) : null}
+            {amountErr ? (
+              <View style={modalStyles.errBanner}>
+                <Text style={modalStyles.errBannerIcon}>⚠️</Text>
+                <Text style={modalStyles.errBannerText}>{amountErr}</Text>
+              </View>
+            ) : null}
             <Text style={modalStyles.lbl}>Amount</Text>
             <TextInput
               testID="settle-amount-main"
@@ -667,7 +682,10 @@ function SettleModal({
               keyboardType="decimal-pad"
               editable={customAmount}
               value={shownAmount}
-              onChangeText={setAmount}
+              onChangeText={(t) => {
+                setAmount(t);
+                if (amountErr) setAmountErr(undefined);
+              }}
               style={[
                 modalStyles.input,
                 !customAmount && { backgroundColor: colors.surfaceSecondary },
@@ -1023,6 +1041,29 @@ const modalStyles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
     color: colors.error,
+  },
+  errBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: "#FEE2E2",
+    borderWidth: 1.5,
+    borderColor: colors.error,
+  },
+  errBannerIcon: {
+    fontSize: 16,
+  },
+  errBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.error,
+    letterSpacing: 0.1,
   },
   dateWrap: {
     flexDirection: "row",
