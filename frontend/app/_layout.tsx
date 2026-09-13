@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { seedIfEmpty, signOut } from "../src/store";
 import { setOnAccountDisabled } from "../src/api";
@@ -157,6 +158,16 @@ export default function RootLayout() {
   useEffect(() => {
     seedIfEmpty().catch(() => {});
   }, []);
+  // Load SpaceMono for the "digital" font style used only on the Bill 1
+  // and Bill 2 number / date fields. The rest of the app keeps its
+  // default system font — SpaceMono is scoped by `digitalFont` in the
+  // theme, not applied globally. `_fontsLoaded` is intentionally
+  // discarded so we never block the initial render — the font is
+  // bundled so it swaps in on the very next paint.
+  const [_fontsLoaded] = useFonts({
+    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+  });
+  void _fontsLoaded;
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>

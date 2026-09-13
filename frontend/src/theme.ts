@@ -66,6 +66,13 @@ export const fontSize = {
 export const monoFont =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
+// Digital / dot-matrix style stack used on the Bill 1 and Bill 2 number
+// and date fields. SpaceMono is loaded via `expo-font` in _layout.tsx
+// with the family name "SpaceMono"; the rest are fallbacks in case the
+// font hasn't loaded yet on the very first paint.
+export const digitalFont =
+  "SpaceMono, ui-monospace, 'Courier New', monospace";
+
 export function useTheme() {
   return { colors, spacing, radius, fontSize };
 }

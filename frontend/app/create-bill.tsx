@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, digitalFont, radius, spacing } from "../src/theme";
 import { Field } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
@@ -606,6 +606,7 @@ function Bill2Form({
               onChangeText={(v) => update({ ticketNo: v })}
               keyboardType="number-pad"
               mono
+              style={{ fontFamily: digitalFont }}
               error={errors.ticketNo}
             />
           </Col>
@@ -686,6 +687,7 @@ function Bill2Form({
               onChangeText={(v) => update({ dcNo: v })}
               autoCapitalize="characters"
               mono
+              style={{ fontFamily: digitalFont }}
             />
           </Col>
           <Col>
@@ -720,6 +722,7 @@ function Bill2Form({
               label="Date"
               value={data.grossDate}
               onChange={(v) => update({ grossDate: v })}
+              digital
             />
           </Col>
           <Col>
@@ -753,6 +756,7 @@ function Bill2Form({
               label="Date"
               value={data.tareDate}
               onChange={(v) => update({ tareDate: v })}
+              digital
             />
           </Col>
           <Col>
@@ -843,6 +847,7 @@ function Bill1Form({
               onChangeText={(v) => update({ rstNo: v })}
               keyboardType="number-pad"
               mono
+              style={{ fontFamily: digitalFont }}
               error={errors.rstNo}
             />
           </Col>
@@ -882,6 +887,7 @@ function Bill1Form({
           onChangeText={(v) => update({ dcNo: v })}
           autoCapitalize="characters"
           mono
+          style={{ fontFamily: digitalFont }}
         />
       </GroupCard>
 
@@ -971,6 +977,7 @@ function Bill1Form({
               label="Gross Date"
               value={data.grossDate}
               onChange={(v) => update({ grossDate: v })}
+              digital
             />
           </Col>
           <Col>
@@ -1004,6 +1011,7 @@ function Bill1Form({
               label="Tare Date"
               value={data.tareDate}
               onChange={(v) => update({ tareDate: v })}
+              digital
             />
           </Col>
           <Col>
@@ -1445,12 +1453,14 @@ function PickerField({
   value,
   onChange,
   testID,
+  digital,
 }: {
   mode: "date" | "time";
   label: string;
   value: string;
   onChange: (v: string) => void;
   testID?: string;
+  digital?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -1479,6 +1489,7 @@ function PickerField({
               background: "transparent",
               padding: 0,
               width: "100%",
+              fontFamily: digital ? digitalFont : undefined,
             }}
           />
           <Ionicons
@@ -1517,7 +1528,14 @@ function PickerField({
           pressed && { opacity: 0.85 },
         ]}
       >
-        <Text style={pickerStyles.valueText}>{value || "—"}</Text>
+        <Text
+          style={[
+            pickerStyles.valueText,
+            digital ? { fontFamily: digitalFont } : null,
+          ]}
+        >
+          {value || "—"}
+        </Text>
         <Ionicons
           name={mode === "date" ? "calendar-outline" : "time-outline"}
           size={16}

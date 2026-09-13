@@ -1325,3 +1325,53 @@ three metrics.
    now carries `paymentMethod` so the See History payment-mode
    chip renders correctly on the row.
 
+
+## Digital / Dot-Matrix Font on Bill 1 + Bill 2 Numbers (this session)
+
+**Requirement**: Reference image showed a date like `09/13/2026` in a
+digital/dot-matrix style. Apply that font ONLY to the number and date
+fields on Bill 1 and Bill 2 — everything else on the bill forms
+stays as-is (size, colors, spacing, complete design).
+
+**Font**: SpaceMono was already bundled at
+`/app/frontend/assets/fonts/SpaceMono-Regular.ttf` but never loaded.
+It's a monospace font with squarish/rounded digits — a great match
+for the reference "dot-matrix" look without pulling in a new asset.
+
+**Wiring**
+- `app/_layout.tsx`: `useFonts({ SpaceMono: require(...ttf) })` at
+  the root so the family becomes globally available. The load promise
+  is intentionally not awaited — the font is bundled so it swaps in
+  on the very next paint.
+- `src/theme.ts`: new `digitalFont` const:
+  `"SpaceMono, ui-monospace, 'Courier New', monospace"`. The mono
+  fallbacks cover the first paint before SpaceMono is registered.
+
+**Applied**
+- Bill 2 fields (`Bill2Form` in `create-bill.tsx`):
+  - RST No. (`bill2-ticket`)
+  - DC No. (`bill2-dc`)
+  - Gross Date (`bill2-gross-d`)
+  - Tare Date (`bill2-tare-d`)
+- Bill 1 fields (`Bill1Form`):
+  - RST No. (`bill1-rst`)
+  - DC No. (`bill1-dc`)
+  - Gross Date (`bill1-gross-d`)
+  - Tare Date (`bill1-tare-d`)
+
+**Mechanism**
+- `Field`: already accepts a `style` prop that layers over the
+  `mono` default — passing `style={{ fontFamily: digitalFont }}`
+  swaps only the font family, keeping fontSize, weight, color, and
+  padding untouched.
+- `PickerField`: extended with a new `digital?: boolean` prop that
+  applies `digitalFont` to both the web `<input>` and the native
+  Text preview. Time / other pickers do not receive `digital` so
+  they render in the default system font.
+
+**Verified via screenshots**
+- Bill 2 form → `RST No. 2547`, `DC-1436`, `09/13/2026` all render in
+  SpaceMono; Customer / Material / Header text unchanged.
+- Bill 1 form → `Gross Date 09/13/2026` and `Tare Date 09/13/2026`
+  both use SpaceMono, aligned identically to before.
+
