@@ -188,20 +188,7 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </View>
 
-        <View style={styles.actionsRow}>
-          <Pressable
-            testID="btn-add-advance"
-            onPress={openAddAdvance}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              styles.actionBtnPrimary,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="add-circle" size={16} color="#FFFFFF" />
-            <Text style={styles.actionBtnText}>Add Advance</Text>
-          </Pressable>
-        </View>
+        <View style={{ height: spacing.sm }} />
 
         <Text style={styles.timelineTitle}>Transaction History</Text>
         {grouped.length === 0 ? (
@@ -219,9 +206,18 @@ export default function SupervisorBalanceDetailScreen() {
             const dayOut = -g.rows
               .filter((r) => r.amount < 0)
               .reduce((s, r) => s + r.amount, 0);
+            // Tint the day header: light green when net is positive
+            // (money coming in), light red when negative (money going
+            // out), neutral if the day cancels to zero.
+            const dayBg =
+              dayTotal > 0
+                ? styles.dayHeadPos
+                : dayTotal < 0
+                  ? styles.dayHeadNeg
+                  : null;
             return (
               <View key={g.date} style={styles.dayGroup}>
-                <View style={styles.dayHead}>
+                <View style={[styles.dayHead, dayBg]}>
                   <Text style={styles.dayLabel}>{formatDay(g.date)}</Text>
                   <Text
                     style={[
@@ -537,6 +533,17 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
     justifyContent: "space-between",
     marginBottom: 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+  },
+  dayHeadPos: {
+    // Light green pill when the day's net is positive (money in).
+    backgroundColor: "#DCFCE7",
+  },
+  dayHeadNeg: {
+    // Light red pill when the day's net is negative (money out).
+    backgroundColor: "#FEE2E2",
   },
   dayTotal: {
     fontSize: 14,
