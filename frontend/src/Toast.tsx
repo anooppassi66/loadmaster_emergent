@@ -67,6 +67,10 @@ function ToastHost({ items }: { items: ToastMessage[] }) {
       animationType="none"
       statusBarTranslucent
       hardwareAccelerated
+      // `overFullScreen` on iOS guarantees the toast layer sits over
+      // every underlying view including the Give Advance / Settle Paid
+      // popup without dimming or dismissing them.
+      presentationStyle="overFullScreen"
       // The modal only shows the toast layer — everything under it
       // stays fully interactive.
       onRequestClose={() => {}}
