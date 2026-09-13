@@ -23,6 +23,11 @@ export const colors = {
   error: "#DC2626",
   errorBg: "#FEE2E2",
   onError: "#FFFFFF",
+  // `danger` is an alias for `error` — some screens historically use
+  // `colors.danger` for red/destructive UI (Clear day, delete confirm,
+  // negative amounts). Keeping the alias avoids `undefined` fallbacks.
+  danger: "#DC2626",
+  dangerBg: "#FEE2E2",
   info: "#0EA5E9",
   onInfo: "#FFFFFF",
   border: "#E2E8F0",

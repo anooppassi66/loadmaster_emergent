@@ -1170,3 +1170,25 @@ advance, day-before settlement). Verified with screenshots:
   `supervisor-transaction-history/[id].tsx` carry the same edit + clear
   UX so the flow is consistent across both entry points.
 
+
+## Theme Fix: colors.danger Alias (this session)
+
+**Bug**: The Clear-day confirmation modal was rendering only the
+Cancel button; the red "Clear day" danger button appeared invisible.
+
+**Root cause**: 27 places across the codebase reference
+`colors.danger`, but `src/theme.ts` only defined `error` (`#DC2626`).
+`colors.danger` was silently `undefined`, so
+`backgroundColor: undefined` produced a transparent button with white
+text on a white card = invisible.
+
+**Fix**: Added `danger` and `dangerBg` aliases to `theme.ts` (same
+hex values as `error` / `errorBg`). Every existing usage —
+Clear-day danger button, trash icon border, row-amount red totals,
+edit modal error banner, etc — now renders correctly without needing
+to touch each call site.
+
+Verified via screenshot: Clear-day dialog now shows both buttons side
+by side (grey Cancel + red Clear day), and the day-header trash icon
+has its intended red outline.
+

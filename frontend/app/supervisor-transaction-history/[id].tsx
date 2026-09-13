@@ -667,11 +667,7 @@ export default function SupervisorTransactionHistoryScreen() {
         <View style={styles.modalBg}>
           <View style={styles.confirmCard}>
             <View style={styles.confirmIconWrap}>
-              <Ionicons
-                name="alert-circle"
-                size={28}
-                color={colors.danger}
-              />
+              <Ionicons name="warning" size={28} color={colors.danger} />
             </View>
             <Text style={styles.confirmTitle}>Clear day's transactions?</Text>
             <Text style={styles.confirmMsg}>
@@ -1126,8 +1122,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     width: "100%",
     maxWidth: 400,
-    alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   confirmIconWrap: {
     width: 56,
@@ -1137,6 +1132,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
+    alignSelf: "center",
   },
   confirmTitle: {
     fontSize: 17,
