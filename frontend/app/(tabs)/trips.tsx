@@ -13,6 +13,7 @@ import {
   deleteTrip,
   formatCurrency,
   formatDate,
+  getSupervisorBalance,
   listCustomers,
   listDrivers,
   listMaterials,
@@ -77,6 +78,13 @@ export default function TripsScreen() {
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  // Supervisor's own wallet snapshot — powers the "My Wallet" card that
+  // is rendered above the trip list. Kept null until the first load so
+  // the card can show a skeleton amount without flashing "₹0".
+  const [walletSnap, setWalletSnap] = useState<{
+    remaining: number;
+    totalAdvance: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     const [t, c, m, v, dr, us] = await Promise.all([
@@ -103,7 +111,20 @@ export default function TripsScreen() {
     setVehicles(v);
     setDrivers(dr);
     setUsers(us);
-  }, []);
+    // Only supervisors have a personal advance balance to display.
+    if (isSupervisor && me?.id) {
+      try {
+        const snap = await getSupervisorBalance(me.id);
+        setWalletSnap({
+          remaining: snap.remaining,
+          totalAdvance: snap.totalAdvance,
+        });
+      } catch {
+        // Silent fail — the card will simply not appear if the balance
+        // can't be computed (fresh install, no ledger yet, etc).
+      }
+    }
+  }, [isSupervisor, me?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -539,6 +560,36 @@ export default function TripsScreen() {
           style={styles.search}
         />
       </View>
+
+      {isSupervisor && walletSnap ? (
+        <Pressable
+          testID="trips-my-wallet-card"
+          onPress={() => router.push(`/supervisor-balance/${me!.id}`)}
+          style={({ pressed }) => [
+            styles.walletCard,
+            pressed && { opacity: 0.9 },
+          ]}
+        >
+          <View style={styles.walletIconWrap}>
+            <Ionicons name="wallet" size={22} color={colors.brandPrimary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.walletLbl}>My Wallet</Text>
+            <Text
+              style={[
+                styles.walletAmt,
+                walletSnap.remaining < 0 && { color: colors.danger },
+              ]}
+            >
+              {formatCurrency(walletSnap.remaining)}
+            </Text>
+            <Text style={styles.walletSub}>
+              Advance received {formatCurrency(walletSnap.totalAdvance)}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
+      ) : null}
 
       <SectionList
         sections={sections}
@@ -1124,4 +1175,46 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   emptyCtaText: { color: "#fff", fontWeight: "700" },
+  // ── Supervisor "My Wallet" card (Trips home) ───────────────────
+  walletCard: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  walletIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  walletLbl: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  walletAmt: {
+    fontSize: 22,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontVariant: ["tabular-nums"],
+    marginTop: 2,
+  },
+  walletSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    opacity: 0.75,
+    marginTop: 2,
+  },
 });

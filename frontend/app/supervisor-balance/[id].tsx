@@ -81,6 +81,16 @@ export default function SupervisorBalanceDetailScreen() {
       .map(([date, rows]) => ({ date, rows }));
   }, [snapshot]);
 
+  // Everything the admin has given as an advance, newest first. Powers
+  // the dedicated "Supervisor Advance Payment Details" section.
+  const advances = useMemo(() => {
+    if (!snapshot) return [] as SupervisorLedgerRow[];
+    return snapshot.rows
+      .filter((r) => r.kind === "advance")
+      .sort((a, b) => (a.date < b.date ? 1 : -1));
+  }, [snapshot]);
+  const totalAdvanced = advances.reduce((s, r) => s + Math.max(0, r.amount), 0);
+
   const openAddAdvance = () => {
     setAmount("");
     setNote("");
@@ -189,6 +199,52 @@ export default function SupervisorBalanceDetailScreen() {
         </View>
 
         <View style={{ height: spacing.sm }} />
+
+        {/* Dedicated Advance Payments section — every ₹ handed to the
+            supervisor by the admin, newest first. Helps the supervisor
+            quickly see "how much have I been given, and when?" without
+            scrolling through the full ledger of expenses/trips too. */}
+        <Text style={styles.timelineTitle}>Supervisor Advance Payment Details</Text>
+        <View style={styles.advCard} testID="sup-advance-details">
+          <View style={styles.advSummaryRow}>
+            <Text style={styles.advSummaryLbl}>Total Advance Received</Text>
+            <Text style={styles.advSummaryAmt}>
+              {formatCurrency(totalAdvanced)}
+            </Text>
+          </View>
+          {advances.length === 0 ? (
+            <View style={styles.advEmpty}>
+              <Ionicons name="wallet-outline" size={22} color={colors.muted} />
+              <Text style={styles.advEmptyTxt}>
+                No advance payments recorded yet.
+              </Text>
+            </View>
+          ) : (
+            advances.map((r) => (
+              <View key={`adv-${r.id}`} style={styles.advRow}>
+                <View style={styles.advDateBox}>
+                  <Text style={styles.advDateDay}>
+                    {formatAdvDay(r.date)}
+                  </Text>
+                  <Text style={styles.advDateMon}>
+                    {formatAdvMon(r.date)}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.advLabel}>{r.label || "Advance"}</Text>
+                  {r.note ? (
+                    <Text style={styles.advNote}>{r.note}</Text>
+                  ) : null}
+                </View>
+                <Text style={styles.advAmt}>
+                  +{formatCurrency(Math.max(0, r.amount))}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+
+        <View style={{ height: spacing.md }} />
 
         <Text style={styles.timelineTitle}>Transaction History</Text>
         {grouped.length === 0 ? (
@@ -422,6 +478,19 @@ function formatDay(iso: string): string {
     year: "numeric",
     weekday: "short",
   });
+}
+
+function formatAdvDay(iso: string): string {
+  if (!iso || iso === "—") return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  return String(d.getDate()).padStart(2, "0");
+}
+function formatAdvMon(iso: string): string {
+  if (!iso || iso === "—") return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
 }
 
 const styles = StyleSheet.create({
@@ -677,5 +746,92 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "800",
+  },
+  // ── Advance Payment Details section ─────────────────────────────
+  advCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: 8,
+  },
+  advSummaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    marginBottom: 4,
+  },
+  advSummaryLbl: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  advSummaryAmt: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.success,
+    fontVariant: ["tabular-nums"],
+  },
+  advEmpty: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: spacing.md,
+    gap: 6,
+  },
+  advEmptyTxt: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  advRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  advDateBox: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  advDateDay: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    lineHeight: 18,
+  },
+  advDateMon: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+    letterSpacing: 0.4,
+  },
+  advLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  advNote: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 1,
+  },
+  advAmt: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.success,
+    fontVariant: ["tabular-nums"],
   },
 });

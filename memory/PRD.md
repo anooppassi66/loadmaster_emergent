@@ -996,3 +996,54 @@ runtime semantics so the count pill and actual access never disagree.
 edit → toggle Create Bill + Trips off → save → verify persistence in
 Mongo → supervisor login → FAB hidden + route bounced → re-toggle on
 → FAB visible again).
+
+
+## Supervisor Wallet — Bottom-Tab Shortcut + Advance Payment Details (this session)
+
+**Requirement**: Supervisors had no way to open their own wallet
+(`/supervisor-balance/{me.id}`) from the Trips home. The dedicated
+"Supervisor Advance Payment Details" section was added on the wallet
+page but the previous agent stopped before rendering it, so nothing
+appeared even for admins visiting a supervisor.
+
+**Fixes**
+1. **Wallet tab** (supervisor-only) in the bottom tab bar
+   - New route `/(tabs)/wallet.tsx` — a thin redirect to
+     `/supervisor-balance/{me.id}` guarded so admins/super-admins bounce
+     back to Trips if they somehow land on it.
+   - `BottomTabBar` learns `wallet` icon (`wallet` / `wallet-outline`)
+     and label "Wallet". `canAccessTab` (auth.tsx) grants it to
+     supervisors only.
+   - `_layout.tsx` supervisor tab guard extended to allow
+     `(tabs)/wallet` in addition to `trips` and `drivers`.
+2. **My Wallet card** on the Trips home (supervisor-only). Renders
+   below the search bar with remaining balance + "Advance received"
+   sub-line; taps into `/supervisor-balance/{me.id}`. Loads the
+   snapshot via `getSupervisorBalance(me.id)` in the same effect as
+   trips/customers so it stays fresh on focus.
+3. **Supervisor Advance Payment Details** section rendered on the
+   wallet page between the summary card and Transaction History.
+   Sorts advances newest-first, shows total across all advances with
+   a day/month date chip, label, note, and green `+₹amount`. Empty
+   state uses a wallet icon + friendly hint.
+
+**Files touched**
+- `/app/frontend/app/supervisor-balance/[id].tsx` — new JSX section,
+  helper `formatAdvDay/formatAdvMon`, styles `advCard`, `advSummaryRow`,
+  `advRow`, `advDateBox`, `advAmt`, etc.
+- `/app/frontend/app/(tabs)/trips.tsx` — `walletSnap` state, load hook
+  update, "My Wallet" pressable card + styles `walletCard/Amt/Sub/…`.
+- `/app/frontend/app/(tabs)/wallet.tsx` — new redirect screen.
+- `/app/frontend/app/(tabs)/_layout.tsx` — registers `wallet` tab.
+- `/app/frontend/src/BottomTabBar.tsx` — wallet icon/label entries.
+- `/app/frontend/src/auth.tsx` — `canAccessTab` allows wallet for
+  supervisors.
+- `/app/frontend/app/_layout.tsx` — supervisor tab guard allows
+  `(tabs)/wallet` (previously restricted to `trips`/`drivers`).
+
+**Testing**: screenshot verified — supervisor Giri (`9666622222`)
+sees the "MY WALLET" card on Trips (₹0.00 remaining), the Wallet tab
+appears between Trips and Drivers, and tapping either opens the
+wallet page with the new "Supervisor Advance Payment Details" section
+above Transaction History (empty state confirmed clean; populated
+state uses the same list markup driven by `advances = rows.filter(kind==='advance')`).

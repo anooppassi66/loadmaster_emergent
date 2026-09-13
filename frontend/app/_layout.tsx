@@ -104,7 +104,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           return;
         }
         if (first === "(tabs)") {
-          if (!second || (second !== "trips" && second !== "drivers")) {
+          if (
+            !second ||
+            (second !== "trips" && second !== "drivers" && second !== "wallet")
+          ) {
             router.replace("/(tabs)/trips");
           }
           return;
