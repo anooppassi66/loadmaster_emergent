@@ -299,37 +299,47 @@ export default function SupervisorBalanceDetailScreen() {
                     ) : null}
                   </View>
                 ) : null}
-                {g.rows.map((r) => (
-                  <View key={r.id} style={styles.row} testID={`sup-row-${r.id}`}>
+                {g.rows.map((r, idx) => {
+                  // Only divide rows from each other; header already has
+                  // its own bottom border so the first row shouldn't
+                  // double up when there is no sub-row above it.
+                  const needsTop = idx > 0 || dayIn > 0 || dayOut > 0;
+                  return (
                     <View
-                      style={[
-                        styles.dot,
-                        r.kind === "advance"
-                          ? styles.dotAdvance
-                          : r.kind === "settlement"
-                            ? styles.dotSettle
-                            : r.kind === "trip"
-                              ? styles.dotTrip
-                              : styles.dotExpense,
-                      ]}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowLabel}>{r.label}</Text>
-                      {r.note ? (
-                        <Text style={styles.rowNote}>{r.note}</Text>
-                      ) : null}
-                    </View>
-                    <Text
-                      style={[
-                        styles.rowAmt,
-                        r.amount >= 0 ? styles.rowAmtPos : styles.rowAmtNeg,
-                      ]}
+                      key={r.id}
+                      style={[styles.row, !needsTop && styles.rowNoTop]}
+                      testID={`sup-row-${r.id}`}
                     >
-                      {r.amount >= 0 ? "+" : "−"}
-                      {formatCurrency(Math.abs(r.amount))}
-                    </Text>
-                  </View>
-                ))}
+                      <View
+                        style={[
+                          styles.dot,
+                          r.kind === "advance"
+                            ? styles.dotAdvance
+                            : r.kind === "settlement"
+                              ? styles.dotSettle
+                              : r.kind === "trip"
+                                ? styles.dotTrip
+                                : styles.dotExpense,
+                        ]}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rowLabel}>{r.label}</Text>
+                        {r.note ? (
+                          <Text style={styles.rowNote}>{r.note}</Text>
+                        ) : null}
+                      </View>
+                      <Text
+                        style={[
+                          styles.rowAmt,
+                          r.amount >= 0 ? styles.rowAmtPos : styles.rowAmtNeg,
+                        ]}
+                      >
+                        {r.amount >= 0 ? "+" : "−"}
+                        {formatCurrency(Math.abs(r.amount))}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             );
           })
@@ -588,6 +598,18 @@ const styles = StyleSheet.create({
   },
   dayGroup: {
     marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+    // Soft elevation so each date card feels like a stand-alone
+    // thumbnail rather than a flat list section.
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   dayLabel: {
     fontSize: 12,
@@ -595,23 +617,23 @@ const styles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
-    marginBottom: 6,
   },
   dayHead: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 2,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    paddingVertical: 10,
+    backgroundColor: colors.surfaceSecondary,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   dayHeadPos: {
-    // Light green pill when the day's net is positive (money in).
+    // Light green header when the day's net is positive (money in).
     backgroundColor: "#DCFCE7",
   },
   dayHeadNeg: {
-    // Light red pill when the day's net is negative (money out).
+    // Light red header when the day's net is negative (money out).
     backgroundColor: "#FEE2E2",
   },
   dayTotal: {
@@ -621,8 +643,10 @@ const styles = StyleSheet.create({
   },
   daySubRow: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 6,
+    gap: 12,
+    paddingHorizontal: spacing.md,
+    paddingTop: 8,
+    paddingBottom: 4,
   },
   dayInSub: {
     fontSize: 11,
@@ -640,11 +664,11 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  rowNoTop: {
+    borderTopWidth: 0,
   },
   dot: {
     width: 10,
