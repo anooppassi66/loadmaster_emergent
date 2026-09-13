@@ -456,7 +456,10 @@ function AdvanceModal({
         `${method} advance`,
         date,
       );
-      toast.show(`Advance of ${formatCurrency(a)} recorded · ${method}`);
+      toast.show(
+        `Advance added successfully · ${formatCurrency(a)} ${method}`,
+        "success",
+      );
       onSaved();
     } finally {
       setSaving(false);
@@ -626,7 +629,10 @@ function SettleModal({
           : `${method} settled`,
         date,
       });
-      toast.show(`Settled ${formatCurrency(effective)} · ${method}`);
+      toast.show(
+        `Settlement payment saved successfully · ${formatCurrency(effective)} ${method}`,
+        "success",
+      );
       onSaved();
     } finally {
       setSaving(false);

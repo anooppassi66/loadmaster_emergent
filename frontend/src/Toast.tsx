@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, monoFont, radius, spacing } from "./theme";
 
@@ -54,15 +54,35 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 function ToastHost({ items }: { items: ToastMessage[] }) {
   const insets = useSafeAreaInsets();
-  if (items.length === 0) return null;
+  const visible = items.length > 0;
+  // Wrapping the toast layer in its own transparent Modal guarantees it
+  // sits above every other Modal in the tree — including the Give
+  // Advance / Settle Paid popups. On both iOS and Android a Modal
+  // mounted AFTER another Modal is drawn on top, and this one mounts
+  // dynamically whenever a toast fires so the ordering is always right.
   return (
-    <View
-      style={[styles.host, { paddingTop: insets.top + spacing.md, pointerEvents: "none" as any }]}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      hardwareAccelerated
+      // The modal only shows the toast layer — everything under it
+      // stays fully interactive.
+      onRequestClose={() => {}}
     >
-      {items.map((it) => (
-        <ToastCard key={it.id} item={it} />
-      ))}
-    </View>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.host,
+          { paddingTop: insets.top + spacing.md },
+        ]}
+      >
+        {items.map((it) => (
+          <ToastCard key={it.id} item={it} />
+        ))}
+      </View>
+    </Modal>
   );
 }
 
@@ -106,6 +126,7 @@ function ToastCard({ item }: { item: ToastMessage }) {
   return (
     <Animated.View
       testID={`toast-${item.kind}`}
+      pointerEvents="none"
       style={[
         styles.card,
         {
