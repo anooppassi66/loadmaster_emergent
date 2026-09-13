@@ -439,13 +439,15 @@ function AdvanceModal({
   const submit = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
-      // Show BOTH a red toast at the top AND an inline error under
-      // the input so the user immediately sees what's wrong.
+      // In-popup ONLY: show the red banner at the top of the modal +
+      // the inline red text under the field + a red border on the
+      // input. Do NOT fire a global toast — Android Modals hide the
+      // toast layer behind the popup which looks broken and creates
+      // a duplicate of the same message inside vs behind the popup.
       const msg = !amount.trim()
         ? "Please enter an advance amount"
         : "Amount must be greater than 0";
       setAmountErr(msg);
-      toast.show(msg, "error");
       return;
     }
     setSaving(true);
@@ -507,9 +509,10 @@ function AdvanceModal({
                 amountErr ? { borderColor: colors.error, borderWidth: 1.5 } : null,
               ]}
             />
-            {amountErr ? (
-              <Text style={modalStyles.inlineErr}>{amountErr}</Text>
-            ) : null}
+            {/* Inline text under the input intentionally removed — the
+                red banner at the top of the popup + the red border on
+                the input are enough. Repeating the same message a third
+                time here just looks noisy. */}
             <Text style={modalStyles.lbl}>Date</Text>
             <DateInput
               testID="give-advance-date"
@@ -624,8 +627,9 @@ function SettleModal({
       const msg = !shownAmount.trim()
         ? "Please enter a settlement amount"
         : "Amount must be greater than 0";
+      // In-popup only, no global toast — Android Modals hide the toast
+      // layer behind the popup and it looks like a duplicate leak.
       setAmountErr(msg);
-      toast.show(msg, "error");
       return;
     }
     setSaving(true);
