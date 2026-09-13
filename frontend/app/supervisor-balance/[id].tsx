@@ -201,20 +201,6 @@ export default function SupervisorBalanceDetailScreen() {
             <Ionicons name="add-circle" size={16} color="#FFFFFF" />
             <Text style={styles.actionBtnText}>Add Advance</Text>
           </Pressable>
-          <Pressable
-            testID="btn-settle"
-            onPress={openSettle}
-            style={({ pressed }) => [
-              styles.actionBtn,
-              styles.actionBtnSecondary,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="checkmark-done" size={16} color={colors.brandPrimary} />
-            <Text style={[styles.actionBtnText, { color: colors.brandPrimary }]}>
-              Balance Paid / Settled
-            </Text>
-          </Pressable>
         </View>
 
         <Text style={styles.timelineTitle}>Transaction History</Text>
