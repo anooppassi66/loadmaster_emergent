@@ -131,6 +131,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "purchase-bills": true,
           "add-purchase-bill": true,
           "supervisor-balance": true,
+          "supervisor-advance-history": true,
+          "supervisor-transaction-history": true,
           profile: true,
           "create-bill": perms?.canCreateBill !== false,
           bills: perms?.canCreateBill !== false,
@@ -201,6 +203,8 @@ export default function RootLayout() {
                 <Stack.Screen name="profile" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-advances" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-balance/[id]" options={{ presentation: "card" }} />
+                <Stack.Screen name="supervisor-advance-history/[id]" options={{ presentation: "card" }} />
+                <Stack.Screen name="supervisor-transaction-history/[id]" options={{ presentation: "card" }} />
               </Stack>
               </RecoveryGate>
               </AppLockGate>

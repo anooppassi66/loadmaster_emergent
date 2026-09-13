@@ -1047,3 +1047,62 @@ appears between Trips and Drivers, and tapping either opens the
 wallet page with the new "Supervisor Advance Payment Details" section
 above Transaction History (empty state confirmed clean; populated
 state uses the same list markup driven by `advances = rows.filter(kind==='advance')`).
+
+## Wallet Page Split: Today + Dedicated History Pages (this session)
+
+**Requirement**: The wallet page was showing every transaction ever
+recorded which made it a slow-loading scroll. Split into two flows —
+today's snapshot on the main page + separate deep-dive history pages.
+
+**Main wallet page** (`/supervisor-balance/[id].tsx`)
+- **Advance Received — Today** section: only advances dated with the
+  local `YYYY-MM-DD`. Header shows the human date under the title and
+  a **See All** link on the right that routes to the full advance
+  history page.
+- **Transaction History — Today**: only today's rows (advances +
+  settlements + trip purchases + expenses).
+- **See History** button pinned below the day card, always visible so
+  supervisors can reach older days even when today is empty.
+
+**New page: `/supervisor-advance-history/[id].tsx`**
+- Hero card with total advances + count/day summary.
+- Grouped by date, newest first, with day totals in green.
+- Each row shows amount, note, and a payment-mode chip (CASH, UPI,
+  BANK, CHEQUE, etc) pulled from the ledger entry.
+
+**New page: `/supervisor-transaction-history/[id].tsx`**
+- Filters card at the top with three filter groups:
+  1. **Date range** — From / To native date pickers.
+  2. **Transaction type** — All / Advance / Settled / Trips / Expenses.
+  3. **Payment mode** — All / Cash / UPI / Bank / Cheque / Other
+     (matches the row's `paymentMethod` case-insensitively; "Other"
+     hides rows without a payment method and rows whose method isn't
+     in the known list).
+- Totals strip below the filters shows Received / Spent / Rows count
+  which reacts live to the applied filters.
+- Rows grouped by date with the same thumbnail card style as the main
+  wallet page for visual continuity.
+
+**Plumbing**
+- `store.ts` `SupervisorLedgerRow` type now carries an optional
+  `paymentMethod` field, populated in `getSupervisorBalance` from the
+  underlying `SupervisorLedgerEntry.paymentMethod`. Trips/expenses
+  don't have a payment mode so their chip is simply not rendered.
+- `_layout.tsx`:
+  - New `Stack.Screen`s registered:
+    `supervisor-advance-history/[id]` and
+    `supervisor-transaction-history/[id]`.
+  - Supervisor `allowedTop` extended to include both new routes so
+    the auth guard doesn't bounce them back to Trips.
+
+**Testing**: seeded 6 ledger rows across 4 days (3 today, 1 yesterday,
+1 two days ago, 1 three days ago) via localStorage in the web preview
+and confirmed screenshot-by-screenshot:
+- Main page shows only today's 2 advances + 3 transactions with See
+  All / See History buttons.
+- See All → all 4 advances grouped across 3 dates, payment chips
+  visible.
+- See History → filters card + totals strip + all 6 rows grouped
+  across 4 dates. Tapping "Advance" chip trims to 4 rows and drops
+  Spent to ₹0.00, proving filter reactivity.
+

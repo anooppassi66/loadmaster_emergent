@@ -1587,6 +1587,7 @@ export type SupervisorLedgerRow = {
   label: string;
   note?: string;
   createdAt: string;
+  paymentMethod?: string | null;
 };
 
 /** Compute a supervisor's advance snapshot including live totals from
@@ -1664,6 +1665,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
           : "Balance returned / settled",
       note: l.note,
       createdAt: l.createdAt,
+      paymentMethod: l.paymentMethod || null,
     });
   }
   for (const t of trips) {

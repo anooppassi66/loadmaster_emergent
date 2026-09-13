@@ -68,27 +68,38 @@ export default function SupervisorBalanceDetailScreen() {
     }, [load]),
   );
 
+  // Local calendar day in YYYY-MM-DD so both the main page filter and
+  // the "today" chip in the header always agree with what the device
+  // clock currently shows.
+  const todayKey = useMemo(() => {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }, []);
+
   const grouped = useMemo(() => {
     if (!snapshot) return [] as { date: string; rows: SupervisorLedgerRow[] }[];
-    const map = new Map<string, SupervisorLedgerRow[]>();
-    for (const r of snapshot.rows) {
-      const key = r.date || "—";
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(r);
-    }
-    return Array.from(map.entries())
-      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-      .map(([date, rows]) => ({ date, rows }));
-  }, [snapshot]);
+    // Main page: only today's transactions. Full history lives on the
+    // dedicated "See History" page so the wallet stays scannable.
+    const todayRows = snapshot.rows.filter(
+      (r) => (r.date || "").slice(0, 10) === todayKey,
+    );
+    if (todayRows.length === 0) return [];
+    return [{ date: todayKey, rows: todayRows }];
+  }, [snapshot, todayKey]);
 
-  // Everything the admin has given as an advance, newest first. Powers
-  // the dedicated "Supervisor Advance Payment Details" section.
+  // Only TODAY's advance-received transactions. Full advance history
+  // (across every date) is a tap away via the "See All" link.
   const advances = useMemo(() => {
     if (!snapshot) return [] as SupervisorLedgerRow[];
     return snapshot.rows
-      .filter((r) => r.kind === "advance")
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
-  }, [snapshot]);
+      .filter(
+        (r) => r.kind === "advance" && (r.date || "").slice(0, 10) === todayKey,
+      )
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  }, [snapshot, todayKey]);
   const totalAdvanced = advances.reduce((s, r) => s + Math.max(0, r.amount), 0);
 
   const openAddAdvance = () => {
@@ -200,14 +211,38 @@ export default function SupervisorBalanceDetailScreen() {
 
         <View style={{ height: spacing.sm }} />
 
-        {/* Dedicated Advance Payments section — every ₹ handed to the
-            supervisor by the admin, newest first. Helps the supervisor
-            quickly see "how much have I been given, and when?" without
-            scrolling through the full ledger of expenses/trips too. */}
-        <Text style={styles.timelineTitle}>Supervisor Advance Payment Details</Text>
+        {/* Dedicated Advance Payments section — TODAY's advances only.
+            Full history is one tap away via "See All" to keep the wallet
+            page short and scannable. */}
+        <View style={styles.sectionHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.timelineTitle}>
+              Advance Received — Today
+            </Text>
+            <Text style={styles.sectionSub}>{formatDay(todayKey)}</Text>
+          </View>
+          <Pressable
+            testID="sup-adv-see-all"
+            onPress={() =>
+              router.push(`/supervisor-advance-history/${supervisorId}`)
+            }
+            style={({ pressed }) => [
+              styles.linkBtn,
+              pressed && { opacity: 0.7 },
+            ]}
+            hitSlop={8}
+          >
+            <Text style={styles.linkBtnText}>See All</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={14}
+              color={colors.brandPrimary}
+            />
+          </Pressable>
+        </View>
         <View style={styles.advCard} testID="sup-advance-details">
           <View style={styles.advSummaryRow}>
-            <Text style={styles.advSummaryLbl}>Total Advance Received</Text>
+            <Text style={styles.advSummaryLbl}>Today's Advance Received</Text>
             <Text style={styles.advSummaryAmt}>
               {formatCurrency(totalAdvanced)}
             </Text>
@@ -216,7 +251,7 @@ export default function SupervisorBalanceDetailScreen() {
             <View style={styles.advEmpty}>
               <Ionicons name="wallet-outline" size={22} color={colors.muted} />
               <Text style={styles.advEmptyTxt}>
-                No advance payments recorded yet.
+                No advance payments received today.
               </Text>
             </View>
           ) : (
@@ -246,11 +281,18 @@ export default function SupervisorBalanceDetailScreen() {
 
         <View style={{ height: spacing.md }} />
 
-        <Text style={styles.timelineTitle}>Transaction History</Text>
+        <View style={styles.sectionHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.timelineTitle}>
+              Transaction History — Today
+            </Text>
+            <Text style={styles.sectionSub}>{formatDay(todayKey)}</Text>
+          </View>
+        </View>
         {grouped.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyTxt}>
-              No transactions yet. Start by recording an advance.
+              No transactions today yet. Start by recording an advance.
             </Text>
           </View>
         ) : (
@@ -344,6 +386,27 @@ export default function SupervisorBalanceDetailScreen() {
             );
           })
         )}
+
+        {/* Full history entry point — always visible so the supervisor
+            can access earlier days even when today is empty. */}
+        <Pressable
+          testID="sup-txn-see-history"
+          onPress={() =>
+            router.push(`/supervisor-transaction-history/${supervisorId}`)
+          }
+          style={({ pressed }) => [
+            styles.seeHistoryBtn,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons name="time-outline" size={16} color={colors.brandPrimary} />
+          <Text style={styles.seeHistoryText}>See History</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={colors.brandPrimary}
+          />
+        </Pressable>
       </ScrollView>
 
       {/* Add Advance modal */}
@@ -585,6 +648,52 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     marginTop: 8,
     marginBottom: 8,
+  },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  sectionSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: -2,
+    letterSpacing: 0.2,
+  },
+  linkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  linkBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+    letterSpacing: 0.2,
+  },
+  seeHistoryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    marginTop: 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  seeHistoryText: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    letterSpacing: 0.3,
   },
   emptyBox: {
     padding: spacing.xl,
