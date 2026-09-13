@@ -423,6 +423,7 @@ function AdvanceModal({
 }) {
   const toast = useToast();
   const [amount, setAmount] = useState("");
+  const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState("Cash");
@@ -430,6 +431,7 @@ function AdvanceModal({
   useEffect(() => {
     if (state) {
       setAmount("");
+      setAmountErr(undefined);
       setDate(new Date().toISOString().slice(0, 10));
       setMethod("Cash");
     }
@@ -437,7 +439,13 @@ function AdvanceModal({
   const submit = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
-      toast.show("Enter a valid amount");
+      // Show BOTH a red toast at the top AND an inline error under
+      // the input so the user immediately sees what's wrong.
+      const msg = !amount.trim()
+        ? "Please enter an advance amount"
+        : "Amount must be greater than 0";
+      setAmountErr(msg);
+      toast.show(msg, "error");
       return;
     }
     setSaving(true);
@@ -481,9 +489,18 @@ function AdvanceModal({
               placeholderTextColor={colors.muted}
               keyboardType="decimal-pad"
               value={amount}
-              onChangeText={setAmount}
-              style={modalStyles.input}
+              onChangeText={(t) => {
+                setAmount(t);
+                if (amountErr) setAmountErr(undefined);
+              }}
+              style={[
+                modalStyles.input,
+                amountErr ? { borderColor: colors.error, borderWidth: 1.5 } : null,
+              ]}
             />
+            {amountErr ? (
+              <Text style={modalStyles.inlineErr}>{amountErr}</Text>
+            ) : null}
             <Text style={modalStyles.lbl}>Date</Text>
             <DateInput
               testID="give-advance-date"
@@ -593,7 +610,10 @@ function SettleModal({
   const submit = async () => {
     if (!state) return;
     if (!effective || effective <= 0) {
-      toast.show("Enter a valid amount");
+      const msg = !shownAmount.trim()
+        ? "Please enter a settlement amount"
+        : "Amount must be greater than 0";
+      toast.show(msg, "error");
       return;
     }
     setSaving(true);
@@ -991,6 +1011,12 @@ const modalStyles = StyleSheet.create({
     color: colors.onSurface,
     backgroundColor: colors.surface,
     marginTop: 0,
+  },
+  inlineErr: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.error,
   },
   dateWrap: {
     flexDirection: "row",
