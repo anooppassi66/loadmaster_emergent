@@ -20,7 +20,6 @@ const ICONS: Record<string, IconEntry> = {
   customers: { set: "ion", active: "people", inactive: "people-outline" },
   pnl: { set: "ion", active: "cash", inactive: "cash-outline" },
   drivers: { set: "mdi", active: "account-hard-hat", inactive: "account-hard-hat-outline" },
-  wallet: { set: "ion", active: "wallet", inactive: "wallet-outline" },
 };
 
 const LABELS: Record<string, string> = {
@@ -29,7 +28,6 @@ const LABELS: Record<string, string> = {
   customers: "Customers",
   pnl: "P&L",
   drivers: "Drivers",
-  wallet: "Wallet",
 };
 
 // Tab → the admin permission key that must be TRUE for that tab to be visible.
@@ -39,7 +37,6 @@ const TAB_PERMISSION: Record<string, keyof UserPermissions | undefined> = {
   drivers: "canAccessDrivers",
   pnl: "canViewDashboardAnalytics",
   index: undefined, // Home is always available
-  wallet: undefined, // Wallet is supervisor-only; role gate handles it
 };
 
 // Yellow used only for the raised center action; stays the same in light and
