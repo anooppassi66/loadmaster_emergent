@@ -479,12 +479,11 @@ function AdvanceModal({
     }
     setSaving(true);
     try {
-      await addSupervisorAdvance(
-        state!.supervisorId,
-        a,
-        `${method} advance`,
+      await addSupervisorAdvance(state!.supervisorId, a, {
+        note: `${method} advance`,
         date,
-      );
+        paymentMethod: method,
+      });
       toast.show(
         `Advance added successfully · ${formatCurrency(a)} ${method}`,
         "success",

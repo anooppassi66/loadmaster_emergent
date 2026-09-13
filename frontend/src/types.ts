@@ -326,6 +326,11 @@ export type Expense = {
   driverId?: string | null;
   createdByUserId?: string | null;
   createdAt: string;
+  // Only meaningful when the expense is authored by a supervisor.
+  // "advance" (default) deducts from the supervisor's advance balance;
+  // "admin_paid" means the admin footed the bill directly so the
+  // supervisor's ledger is untouched.
+  paymentSource?: "advance" | "admin_paid";
 };
 
 /**

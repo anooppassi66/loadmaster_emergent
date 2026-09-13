@@ -54,6 +54,9 @@ export default function SupervisorBalanceDetailScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // Payment mode for the new Advance (Cash / UPI / Bank / Cheque). We
+  // default to Cash because it's the most common walk-up scenario.
+  const [advanceMethod, setAdvanceMethod] = useState("Cash");
 
   // Edit / clear state for the "Transaction History — Today" card.
   // The "L:" prefix on ledger rows must be stripped before hitting the
@@ -122,6 +125,7 @@ export default function SupervisorBalanceDetailScreen() {
   const openAddAdvance = () => {
     setAmount("");
     setNote("");
+    setAdvanceMethod("Cash");
     setAddAdvanceOpen(true);
   };
   const openSettle = () => {
@@ -137,8 +141,13 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
-      await addSupervisorAdvance(supervisorId, a, note.trim() || undefined);
-      toast.show(`Advance of ${formatCurrency(a)} recorded`);
+      await addSupervisorAdvance(supervisorId, a, {
+        note: note.trim() || `${advanceMethod} advance`,
+        paymentMethod: advanceMethod,
+      });
+      toast.show(
+        `Advance of ${formatCurrency(a)} · ${advanceMethod} recorded`,
+      );
       setAddAdvanceOpen(false);
       await load();
     } finally {
@@ -572,6 +581,29 @@ export default function SupervisorBalanceDetailScreen() {
               onChangeText={setAmount}
               style={styles.input}
             />
+            <Text style={styles.editLbl}>Payment Mode</Text>
+            <View style={styles.editChipRow}>
+              {["Cash", "UPI", "Bank", "Cheque"].map((m) => {
+                const active = advanceMethod === m;
+                return (
+                  <Pressable
+                    key={m}
+                    testID={`adv-method-${m.toLowerCase()}`}
+                    onPress={() => setAdvanceMethod(m)}
+                    style={[styles.editChip, active && styles.editChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.editChipTxt,
+                        active && styles.editChipTxtActive,
+                      ]}
+                    >
+                      {m}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <TextInput
               testID="advance-note"
               placeholder="Note (optional)"

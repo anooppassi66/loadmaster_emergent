@@ -14,6 +14,7 @@ import {
   addExpense,
   deleteExpense,
   getExpense,
+  getSupervisorBalance,
   listDrivers,
   listExpenses,
   updateExpense,
@@ -70,7 +71,8 @@ export default function AddExpenseScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { me } = useAuth();
+  const { user: me } = useAuth();
+  const isSupervisor = me?.role === "supervisor";
   const params = useLocalSearchParams<{
     editId?: string;
     category?: string;
@@ -88,6 +90,13 @@ export default function AddExpenseScreen() {
   const [error, setError] = useState<{ amount?: string; date?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<Expense[]>([]);
+  // Whose cash covered this expense — only meaningful for supervisor
+  // authored expenses. Admin/super_admin expenses are implicitly
+  // "admin_paid" and never touch a supervisor ledger.
+  const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
+    "advance",
+  );
+  const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; item?: Expense }>({ open: false });
 
@@ -130,8 +139,29 @@ export default function AddExpenseScreen() {
       setNote(e.note || "");
       setDateText(isoToDateText(e.date));
       setDriverId(e.driverId ?? null);
+      // Preserve the original payment source on edit; default to
+      // "advance" for pre-feature entries.
+      setPaymentSource(
+        e.paymentSource === "admin_paid" ? "admin_paid" : "advance",
+      );
     })();
   }, [params.editId, params.category, params.driverId]);
+
+  useEffect(() => {
+    // Fetch supervisor's remaining advance balance so we can show a
+    // real-time warning if they pick Advance Payment while short on cash.
+    if (!isSupervisor || !me?.id) return;
+    (async () => {
+      const snap = await getSupervisorBalance(me.id);
+      setAdvanceBalance(snap.remaining);
+      // When the wallet is empty we hide the picker entirely, so lock
+      // the payment source to "admin_paid" — otherwise a stale local
+      // default of "advance" would ping the (empty) ledger.
+      if ((snap.remaining || 0) <= 0) {
+        setPaymentSource("admin_paid");
+      }
+    })();
+  }, [isSupervisor, me?.id]);
 
   const onSave = async () => {
     const e: { amount?: string; date?: string } = {};
@@ -150,6 +180,7 @@ export default function AddExpenseScreen() {
           note,
           date: iso!,
           driverId: driverId || null,
+          paymentSource: isSupervisor ? paymentSource : "admin_paid",
         });
         toast.success("Expense updated successfully");
       } else {
@@ -160,6 +191,10 @@ export default function AddExpenseScreen() {
           date: iso!,
           driverId: driverId || null,
           createdByUserId: me?.id || null,
+          // Admin & super_admin authored expenses never touch a
+          // supervisor advance ledger, so we default them to
+          // "admin_paid" implicitly.
+          paymentSource: isSupervisor ? paymentSource : "admin_paid",
         });
         toast.success("Expense added successfully");
       }
@@ -237,6 +272,88 @@ export default function AddExpenseScreen() {
             mono
             error={error?.amount}
           />
+
+          {/* Supervisor-only Payment Type picker — mirrors the trip
+              purchase flow so the wallet stays in sync no matter
+              whether an out-of-pocket expense comes from the
+              supervisor's advance or a direct admin payment. Hidden
+              entirely when the supervisor has zero advance so the UI
+              doesn't imply an option that can't be taken. */}
+          {isSupervisor &&
+          advanceBalance !== null &&
+          advanceBalance > 0 ? (
+            <View style={styles.paymentSourceWrap} testID="expense-payment-source">
+              <View style={styles.paymentHeaderRow}>
+                <Text style={styles.paymentSourceLabel}>Payment Type</Text>
+                <Text style={styles.advanceBalPill}>
+                  Balance: {formatCurrency(advanceBalance)}
+                </Text>
+              </View>
+              <View style={styles.paymentSourceRow}>
+                <Pressable
+                  testID="expense-payment-source-advance"
+                  onPress={() => setPaymentSource("advance")}
+                  style={[
+                    styles.paymentSourceBtn,
+                    paymentSource === "advance" &&
+                      styles.paymentSourceBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.paymentSourceText,
+                      paymentSource === "advance" &&
+                        styles.paymentSourceTextActive,
+                    ]}
+                  >
+                    Advance Payment
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="expense-payment-source-admin"
+                  onPress={() => setPaymentSource("admin_paid")}
+                  style={[
+                    styles.paymentSourceBtn,
+                    paymentSource === "admin_paid" &&
+                      styles.paymentSourceBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.paymentSourceText,
+                      paymentSource === "admin_paid" &&
+                        styles.paymentSourceTextActive,
+                    ]}
+                  >
+                    Direct Admin Payment
+                  </Text>
+                </Pressable>
+              </View>
+              {(() => {
+                const parsed = parseFloat(amount) || 0;
+                if (
+                  paymentSource === "advance" &&
+                  parsed > advanceBalance
+                ) {
+                  return (
+                    <Text style={styles.paymentSourceWarn}>
+                      ⚠️ Insufficient Advance Balance — you only have{" "}
+                      {formatCurrency(advanceBalance)}. Ask your admin for
+                      a fresh advance or switch to Direct Admin Payment.
+                    </Text>
+                  );
+                }
+                return (
+                  <Text style={styles.paymentSourceHint}>
+                    {paymentSource === "advance"
+                      ? `${formatCurrency(parsed)} will be deducted from your advance balance.`
+                      : "This expense won't touch your advance balance — admin paid directly."}
+                  </Text>
+                );
+              })()}
+            </View>
+          ) : null}
+
           <Field
             testID="add-expense-note"
             label="Note (optional)"
@@ -431,5 +548,74 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     color: colors.error,
+  },
+  // ── Payment Type block (supervisor only) ─────────────────────
+  paymentSourceWrap: {
+    marginTop: spacing.md,
+    gap: 8,
+  },
+  paymentSourceLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  paymentSourceRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  paymentSourceBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paymentSourceBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  paymentSourceText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  paymentSourceTextActive: {
+    color: colors.brandPrimary,
+  },
+  paymentSourceHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 15,
+  },
+  paymentSourceWarn: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.danger,
+    lineHeight: 17,
+    backgroundColor: "#FEE2E2",
+    padding: 8,
+    borderRadius: 8,
+  },
+  paymentHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  advanceBalPill: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: "hidden",
   },
 });

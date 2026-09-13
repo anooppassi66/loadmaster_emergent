@@ -1544,15 +1544,29 @@ async function addSupervisorLedgerEntry(input: {
 export async function addSupervisorAdvance(
   supervisorId: string,
   amount: number,
-  note?: string,
+  optsOrNote?:
+    | string
+    | {
+        note?: string;
+        date?: string;
+        paymentMethod?: string;
+      },
   date?: string,
 ): Promise<SupervisorLedgerEntry> {
+  // Support both the legacy positional signature (note, date) and the
+  // new options object so existing call-sites keep working while newer
+  // ones can pass a payment method.
+  const opts =
+    typeof optsOrNote === "string" || optsOrNote == null
+      ? { note: optsOrNote as string | undefined, date }
+      : optsOrNote;
   return addSupervisorLedgerEntry({
     supervisorId,
     type: "advance",
     amount,
-    date: date || new Date().toISOString().slice(0, 10),
-    note,
+    date: opts.date || date || new Date().toISOString().slice(0, 10),
+    note: opts.note,
+    paymentMethod: opts.paymentMethod,
   });
 }
 
@@ -1741,7 +1755,11 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       t.paymentSource !== "admin_paid",
   );
   const expenses = (await readList<Expense>(K.expenses)).filter(
-    (e) => e.createdByUserId === supervisorId,
+    (e) =>
+      e.createdByUserId === supervisorId &&
+      // Symmetry with trips — expenses paid directly by the admin do
+      // NOT count against the supervisor's advance balance.
+      e.paymentSource !== "admin_paid",
   );
 
   const totalAdvance = ledger

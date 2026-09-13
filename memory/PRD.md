@@ -1258,3 +1258,70 @@ Verified via screenshot: card now sits on the light background with
 zero eye strain, still reads at a glance, and clearly separates the
 three metrics.
 
+
+## Payment Mode Everywhere + Add-Expense Payment Type (this session)
+
+**Part 1 — Payment Mode on every new advance**
+- `addSupervisorAdvance` now accepts a `paymentMethod` via an options
+  object (backwards compatible with the old positional signature).
+- Admin's "Give Advance" modal already had the chips (Cash / PhonePe
+  / Google Pay / Paytm / UPI Scan / Bank Transfer / Other) but was
+  only stuffing the label into the note. It now writes the selected
+  method into `SupervisorLedgerEntry.paymentMethod` so it survives
+  the round-trip to Mongo and shows up as a chip on the See History
+  page.
+- Added a compact 4-chip picker (Cash / UPI / Bank / Cheque) to the
+  supervisor-facing "Add Advance" popup in
+  `supervisor-balance/[id].tsx`. Cash is default. The chosen mode is
+  passed via the new options object and mirrored into the note when
+  the user hasn't typed their own.
+
+**Part 2 — Payment Type toggle on Add Expense** (`add-expense.tsx`)
+- Mirrors the pattern already shipped in `add-trip.tsx` so
+  supervisors get a consistent story across trips AND expenses.
+- New state: `paymentSource` (`"advance" | "admin_paid"`, defaults to
+  `"advance"`) and `advanceBalance` (fetched via
+  `getSupervisorBalance` on mount for supervisors only).
+- The block only renders when the current user is a supervisor AND
+  their remaining advance balance is > 0 — otherwise the picker
+  auto-locks to `"admin_paid"` so an empty wallet doesn't try to
+  deduct against the (empty) ledger.
+- Live hint below the toggle:
+  - "Advance Payment" — `"₹X will be deducted from your advance balance."`
+  - "Direct Admin Payment" — `"This expense won't touch your advance balance — admin paid directly."`
+  - When amount > balance while on Advance, a red warning banner
+    replaces the hint: `"⚠️ Insufficient Advance Balance — you only
+    have ₹X. Ask your admin for a fresh advance or switch to Direct
+    Admin Payment."`
+- `paymentSource` is passed to `addExpense` / `updateExpense`. On
+  edit the previously stored source is preserved (defaulting to
+  `"advance"` for pre-feature records).
+
+**Store + type plumbing**
+- `Expense` type gains an optional `paymentSource?: "advance" |
+  "admin_paid"` field.
+- `getSupervisorBalance` symmetrically excludes
+  `paymentSource === "admin_paid"` expenses from the supervisor's
+  running balance — exactly like it already did for trips — so the
+  wallet math stays honest whichever source the supervisor picked.
+
+**Latent bug fix**
+- `add-expense.tsx` was destructuring `const { me } = useAuth()`
+  but `useAuth()` only exposes `user`, so `me` had always been
+  `undefined` — meaning `createdByUserId` was silently `null` on
+  every legacy expense. Corrected to `const { user: me } = useAuth()`
+  matching the pattern in `add-trip.tsx`. Historical rows are
+  unaffected; from now on the correct author id is persisted.
+
+**Verified via screenshots**
+1. Enter ₹500 → "Payment Type" shows both pills, `Balance: ₹13,885.00`
+   pill on the right. Advance Payment selected → "₹500.00 will be
+   deducted from your advance balance."
+2. Tap "Direct Admin Payment" → hint changes to "This expense won't
+   touch your advance balance — admin paid directly."
+3. Bump amount to ₹20,000 with Advance Payment active → red warning
+   banner appears exactly like the trip flow.
+4. Admin's Give Advance modal → chips already visible; a saved row
+   now carries `paymentMethod` so the See History payment-mode
+   chip renders correctly on the row.
+
