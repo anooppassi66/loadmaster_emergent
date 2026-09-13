@@ -19,6 +19,7 @@ import {
   formatCurrency,
   getSupervisorBalance,
   getUserById,
+  restoreSupervisorLedgerEntries,
   updateSupervisorLedgerEntry,
 } from "../../src/store";
 import type { SupervisorLedgerRow } from "../../src/store";
@@ -198,12 +199,30 @@ export default function SupervisorTransactionHistoryScreen() {
     if (!clearDay) return;
     setClearing(true);
     try {
-      const n = await clearSupervisorLedgerForDay(supervisorId, clearDay);
-      toast.show(
-        n > 0
-          ? `Cleared ${n} transaction${n === 1 ? "" : "s"}`
-          : "Nothing to clear",
-      );
+      const removed = await clearSupervisorLedgerForDay(supervisorId, clearDay);
+      const n = removed.length;
+      if (n === 0) {
+        toast.show("Nothing to clear");
+      } else {
+        toast.show(
+          `Cleared ${n} transaction${n === 1 ? "" : "s"}`,
+          "success",
+          {
+            durationMs: 5000,
+            action: {
+              label: "Undo",
+              onPress: async () => {
+                await restoreSupervisorLedgerEntries(removed);
+                toast.show(
+                  `Restored ${n} transaction${n === 1 ? "" : "s"}`,
+                  "info",
+                );
+                await load();
+              },
+            },
+          },
+        );
+      }
       setClearDay(null);
       await load();
     } finally {

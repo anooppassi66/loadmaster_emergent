@@ -1,18 +1,36 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Animated, Modal, StyleSheet, Text, View } from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 export type ToastKind = "success" | "error" | "info";
 
+/**
+ * Optional action attached to a toast — used by the "Undo" affordance
+ * after destructive operations like clearing a day of transactions.
+ * The label is rendered as a right-aligned pill; pressing it fires the
+ * callback and dismisses the toast immediately.
+ */
+export type ToastAction = {
+  label: string;
+  onPress: () => void;
+};
+
 type ToastMessage = {
   id: string;
   message: string;
   kind: ToastKind;
+  action?: ToastAction;
+  durationMs: number;
+};
+
+type ShowOpts = {
+  action?: ToastAction;
+  durationMs?: number;
 };
 
 type ToastCtx = {
-  show: (message: string, kind?: ToastKind) => void;
+  show: (message: string, kind?: ToastKind, opts?: ShowOpts) => void;
   success: (message: string) => void;
   error: (message: string) => void;
 };
@@ -30,13 +48,24 @@ export function useToast() {
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastMessage[]>([]);
 
-  const show = useCallback((message: string, kind: ToastKind = "info") => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setItems((prev) => [...prev, { id, message, kind }]);
-    setTimeout(() => {
-      setItems((prev) => prev.filter((i) => i.id !== id));
-    }, 2600);
+  const dismiss = useCallback((id: string) => {
+    setItems((prev) => prev.filter((i) => i.id !== id));
   }, []);
+
+  const show = useCallback(
+    (message: string, kind: ToastKind = "info", opts?: ShowOpts) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      // Actionable toasts (Undo) get a longer default so users have time
+      // to notice and tap; regular toasts stay snappy at 2.6s.
+      const durationMs =
+        opts?.durationMs ?? (opts?.action ? 5000 : 2600);
+      setItems((prev) => [
+        ...prev,
+        { id, message, kind, action: opts?.action, durationMs },
+      ]);
+    },
+    [],
+  );
 
   const ctx: ToastCtx = {
     show,
@@ -47,12 +76,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={ctx}>
       {children}
-      <ToastHost items={items} />
+      <ToastHost items={items} onDismiss={dismiss} />
     </Ctx.Provider>
   );
 }
 
-function ToastHost({ items }: { items: ToastMessage[] }) {
+function ToastHost({
+  items,
+  onDismiss,
+}: {
+  items: ToastMessage[];
+  onDismiss: (id: string) => void;
+}) {
   const insets = useSafeAreaInsets();
   const visible = items.length > 0;
   // Wrapping the toast layer in its own transparent Modal guarantees it
@@ -67,32 +102,31 @@ function ToastHost({ items }: { items: ToastMessage[] }) {
       animationType="none"
       statusBarTranslucent
       hardwareAccelerated
-      // `overFullScreen` on iOS guarantees the toast layer sits over
-      // every underlying view including the Give Advance / Settle Paid
-      // popup without dimming or dismissing them.
       presentationStyle="overFullScreen"
-      // The modal only shows the toast layer — everything under it
-      // stays fully interactive.
       onRequestClose={() => {}}
     >
       <View
         pointerEvents="box-none"
-        style={[
-          styles.host,
-          { paddingTop: insets.top + spacing.md },
-        ]}
+        style={[styles.host, { paddingTop: insets.top + spacing.md }]}
       >
         {items.map((it) => (
-          <ToastCard key={it.id} item={it} />
+          <ToastCard key={it.id} item={it} onDismiss={onDismiss} />
         ))}
       </View>
     </Modal>
   );
 }
 
-function ToastCard({ item }: { item: ToastMessage }) {
+function ToastCard({
+  item,
+  onDismiss,
+}: {
+  item: ToastMessage;
+  onDismiss: (id: string) => void;
+}) {
   const [opacity] = useState(() => new Animated.Value(0));
   const [translate] = useState(() => new Animated.Value(-16));
+  const dismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     Animated.parallel([
@@ -107,7 +141,7 @@ function ToastCard({ item }: { item: ToastMessage }) {
         useNativeDriver: true,
       }),
     ]).start();
-    const t = setTimeout(() => {
+    dismissRef.current = setTimeout(() => {
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 0,
@@ -119,18 +153,24 @@ function ToastCard({ item }: { item: ToastMessage }) {
           duration: 200,
           useNativeDriver: true,
         }),
-      ]).start();
-    }, 2200);
-    return () => clearTimeout(t);
+      ]).start(() => onDismiss(item.id));
+    }, Math.max(1000, item.durationMs - 200));
+    return () => {
+      if (dismissRef.current) clearTimeout(dismissRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const palette = getPalette(item.kind);
-  const icon = item.kind === "success" ? "✓" : item.kind === "error" ? "✕" : "!";
+  const icon =
+    item.kind === "success" ? "✓" : item.kind === "error" ? "✕" : "!";
   return (
     <Animated.View
       testID={`toast-${item.kind}`}
-      pointerEvents="none"
+      // Actionable toasts need pointer events so the Undo button is
+      // tappable; passive toasts stay non-interactive so they can't
+      // accidentally swallow taps meant for underlying content.
+      pointerEvents={item.action ? "box-none" : "none"}
       style={[
         styles.card,
         {
@@ -144,9 +184,32 @@ function ToastCard({ item }: { item: ToastMessage }) {
       <View style={[styles.iconBox, { backgroundColor: palette.iconBg }]}>
         <Text style={[styles.iconText, { color: palette.iconFg }]}>{icon}</Text>
       </View>
-      <Text style={[styles.message, { color: palette.text }]} numberOfLines={2}>
+      <Text
+        style={[styles.message, { color: palette.text }]}
+        numberOfLines={2}
+      >
         {item.message}
       </Text>
+      {item.action ? (
+        <Pressable
+          testID="toast-action"
+          onPress={() => {
+            if (dismissRef.current) clearTimeout(dismissRef.current);
+            item.action?.onPress();
+            onDismiss(item.id);
+          }}
+          style={({ pressed }) => [
+            styles.actionBtn,
+            { borderColor: palette.iconBg },
+            pressed && { opacity: 0.7 },
+          ]}
+          hitSlop={6}
+        >
+          <Text style={[styles.actionTxt, { color: palette.iconBg }]}>
+            {item.action.label}
+          </Text>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 }
@@ -216,5 +279,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     letterSpacing: 0.2,
+  },
+  actionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    backgroundColor: "#FFFFFF",
+  },
+  actionTxt: {
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
   },
 });

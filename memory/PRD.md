@@ -1192,3 +1192,40 @@ Verified via screenshot: Clear-day dialog now shows both buttons side
 by side (grey Cancel + red Clear day), and the day-header trash icon
 has its intended red outline.
 
+
+## Undo Toast On Clear-Day (this session)
+
+**Requirement**: After Clear-day a mis-tap should be reversible for
+5 seconds via an Undo affordance right on the confirmation toast.
+
+**Toast component upgrade** (`src/Toast.tsx`)
+- `show(message, kind, opts?)` now accepts `opts.action` (label +
+  callback) and `opts.durationMs` (defaults: 2600ms plain, 5000ms if
+  an action is provided).
+- ToastCard renders a small outlined pill on the right when
+  `action` is set, colored to the toast palette. Non-actionable
+  toasts stay `pointerEvents="none"` so they can't swallow taps.
+- Dismissal timer is kept in a ref so the Undo tap can cancel the
+  auto-hide and fire the callback immediately.
+
+**Store helpers** (`src/store.ts`)
+- `clearSupervisorLedgerForDay` now RETURNS the removed
+  `SupervisorLedgerEntry[]` (previously returned a count).
+- New `restoreSupervisorLedgerEntries(entries)`: re-inserts them
+  locally and calls `pushEntity('supervisor_ledger', e)` for each so
+  backend gets the row back. `pushEntity` failure is swallowed — the
+  entry is still local and will re-post on next full sync.
+
+**Wallet + See History wiring**
+- Both `confirmClear` functions now snapshot the removed rows and
+  show an actionable success toast:
+  `"Cleared N transaction(s)"` + `UNDO` button (5s window).
+- On Undo: rows are restored, an info toast confirms
+  `"Restored N transaction(s)"`, and the snapshot reloads so
+  Received / Spent / Balance recalculate.
+
+**Verified**: seeded 2 rows for today → tapped trash → Clear day →
+green toast with UNDO shown → tapped UNDO → info toast "Restored 2
+transactions" → wallet redisplays all totals + the day card. Local
+storage confirms `rows after undo: 2` ✅.
+

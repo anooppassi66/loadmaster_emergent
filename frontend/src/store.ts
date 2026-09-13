@@ -1658,15 +1658,15 @@ export async function deleteSupervisorLedgerEntry(id: string): Promise<void> {
 
 /**
  * Clear every supervisor_ledger row (advance/settlement) for the given
- * supervisor on a specific YYYY-MM-DD. Returns the number of rows
- * removed so callers can toast a meaningful confirmation. Trips and
- * expenses are left untouched — they belong to their own ledgers and
- * are edited/deleted via the trips / expenses pages respectively.
+ * supervisor on a specific YYYY-MM-DD. Returns the removed entries so
+ * callers can offer an Undo affordance (see restoreSupervisorLedgerEntries).
+ * Trips and expenses are left untouched — they belong to their own
+ * ledgers and are edited/deleted via the trips / expenses pages.
  */
 export async function clearSupervisorLedgerForDay(
   supervisorId: string,
   isoDate: string,
-): Promise<number> {
+): Promise<SupervisorLedgerEntry[]> {
   const day = (isoDate || "").slice(0, 10);
   const list = await listAllSupervisorLedgerRaw();
   const kept: SupervisorLedgerEntry[] = [];
@@ -1678,14 +1678,39 @@ export async function clearSupervisorLedgerForDay(
     if (match) removed.push(l);
     else kept.push(l);
   }
-  if (removed.length === 0) return 0;
+  if (removed.length === 0) return [];
   await writeList(K.supervisorLedger, kept);
-  // Fire-and-forget deletes on the backend so other devices see the
-  // clear too. Any offline device will re-sync deletions on next pull.
+  // Fire deletes on the backend so other devices see the clear too.
+  // Any offline device will re-sync deletions on next pull.
   for (const r of removed) {
     await pushDelete("supervisor_ledger", r.id);
   }
-  return removed.length;
+  return removed;
+}
+
+/**
+ * Restore previously-cleared supervisor_ledger entries. Used by the
+ * "Undo" affordance shown after Clear-day. Rows are re-inserted
+ * locally and re-pushed to the backend as new entities (the original
+ * ids are preserved so PDFs / references stay consistent).
+ */
+export async function restoreSupervisorLedgerEntries(
+  entries: SupervisorLedgerEntry[],
+): Promise<void> {
+  if (!entries.length) return;
+  const list = await listAllSupervisorLedgerRaw();
+  const byId = new Map(list.map((l) => [l.id, l] as const));
+  for (const e of entries) {
+    byId.set(e.id, e);
+  }
+  await writeList(K.supervisorLedger, Array.from(byId.values()));
+  for (const e of entries) {
+    try {
+      await pushEntity("supervisor_ledger", e);
+    } catch {
+      /* ignore — retry on next sync */
+    }
+  }
 }
 
 
