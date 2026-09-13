@@ -1590,6 +1590,105 @@ export type SupervisorLedgerRow = {
   paymentMethod?: string | null;
 };
 
+/**
+ * Update an existing supervisor_ledger entry (advance or settlement)
+ * both locally and on the backend. Only the fields present on the
+ * SupervisorLedgerEntry model can be changed: type, amount, date,
+ * note, paymentMethod. `amount` is stored as a magnitude — the sign
+ * comes from `type` at read time inside getSupervisorBalance.
+ */
+export async function updateSupervisorLedgerEntry(
+  id: string,
+  patch: {
+    type?: SupervisorLedgerType;
+    amount?: number;
+    date?: string;
+    note?: string;
+    paymentMethod?: string | null;
+  },
+): Promise<void> {
+  const list = await listAllSupervisorLedgerRaw();
+  const idx = list.findIndex((l) => l.id === id);
+  if (idx === -1) return;
+  const now = new Date().toISOString();
+  const next = {
+    ...list[idx],
+    ...patch,
+    updatedAt: now,
+  } as SupervisorLedgerEntry;
+  list[idx] = next;
+  await writeList(K.supervisorLedger, list);
+  // Push to backend but don't block the caller — the local write is
+  // the source of truth for the immediate UI response. If the backend
+  // still doesn't have this row (e.g. the device was offline when it
+  // was first created), the update falls through silently and the row
+  // will re-post on the next full sync.
+  try {
+    await pushUpdate("supervisor_ledger", id, {
+      type: next.type,
+      amount: next.amount,
+      date: next.date,
+      note: next.note || "",
+      paymentMethod: next.paymentMethod ?? null,
+      updatedAt: now,
+    });
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    if (/not found/i.test(msg)) {
+      // Row was offline-only — try to seed it on the backend so
+      // future edits succeed too.
+      try {
+        await pushEntity("supervisor_ledger", next);
+      } catch {
+        /* ignore — will retry on next sync */
+      }
+    } else {
+      throw e;
+    }
+  }
+}
+
+/** Soft-delete a single supervisor_ledger entry (advance/settlement). */
+export async function deleteSupervisorLedgerEntry(id: string): Promise<void> {
+  const list = await listAllSupervisorLedgerRaw();
+  const next = list.filter((l) => l.id !== id);
+  await writeList(K.supervisorLedger, next);
+  await pushDelete("supervisor_ledger", id);
+}
+
+/**
+ * Clear every supervisor_ledger row (advance/settlement) for the given
+ * supervisor on a specific YYYY-MM-DD. Returns the number of rows
+ * removed so callers can toast a meaningful confirmation. Trips and
+ * expenses are left untouched — they belong to their own ledgers and
+ * are edited/deleted via the trips / expenses pages respectively.
+ */
+export async function clearSupervisorLedgerForDay(
+  supervisorId: string,
+  isoDate: string,
+): Promise<number> {
+  const day = (isoDate || "").slice(0, 10);
+  const list = await listAllSupervisorLedgerRaw();
+  const kept: SupervisorLedgerEntry[] = [];
+  const removed: SupervisorLedgerEntry[] = [];
+  for (const l of list) {
+    const match =
+      l.supervisorId === supervisorId &&
+      (l.date || l.createdAt || "").slice(0, 10) === day;
+    if (match) removed.push(l);
+    else kept.push(l);
+  }
+  if (removed.length === 0) return 0;
+  await writeList(K.supervisorLedger, kept);
+  // Fire-and-forget deletes on the backend so other devices see the
+  // clear too. Any offline device will re-sync deletions on next pull.
+  for (const r of removed) {
+    await pushDelete("supervisor_ledger", r.id);
+  }
+  return removed.length;
+}
+
+
 /** Compute a supervisor's advance snapshot including live totals from
  *  trips (purchase side) and expenses. */
 export async function getSupervisorBalance(supervisorId: string): Promise<{

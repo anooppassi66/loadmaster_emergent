@@ -16,14 +16,16 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   addSupervisorAdvance,
   addSupervisorSettlement,
+  clearSupervisorLedgerForDay,
   formatCurrency,
   getSupervisorBalance,
   getUserById,
+  updateSupervisorLedgerEntry,
 } from "../../src/store";
 import type {
   SupervisorLedgerRow,
 } from "../../src/store";
-import type { User } from "../../src/types";
+import type { SupervisorLedgerType, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
@@ -51,6 +53,20 @@ export default function SupervisorBalanceDetailScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Edit / clear state for the "Transaction History — Today" card.
+  // The "L:" prefix on ledger rows must be stripped before hitting the
+  // backend. Trip/expense rows are read-only from this screen.
+  const [editRow, setEditRow] = useState<SupervisorLedgerRow | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editType, setEditType] = useState<SupervisorLedgerType>("advance");
+  const [editMode, setEditMode] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editErr, setEditErr] = useState<string | null>(null);
+  const [clearDay, setClearDay] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
 
   const load = useCallback(async () => {
     if (!supervisorId) return;
@@ -144,6 +160,65 @@ export default function SupervisorBalanceDetailScreen() {
       await load();
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEdit = (r: SupervisorLedgerRow) => {
+    setEditRow(r);
+    setEditAmount(String(Math.abs(r.amount)));
+    setEditType(r.kind === "advance" ? "advance" : "settlement");
+    setEditMode(r.paymentMethod || "");
+    setEditDate((r.date || "").slice(0, 10));
+    setEditNote(r.note || "");
+    setEditErr(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editRow) return;
+    const amt = parseFloat(editAmount);
+    if (!amt || amt <= 0) {
+      setEditErr("Enter a valid amount");
+      return;
+    }
+    if (!editDate) {
+      setEditErr("Pick a date");
+      return;
+    }
+    setEditSaving(true);
+    setEditErr(null);
+    try {
+      const rawId = editRow.id.replace(/^L:/, "");
+      await updateSupervisorLedgerEntry(rawId, {
+        type: editType,
+        amount: amt,
+        date: editDate,
+        note: editNote.trim() || undefined,
+        paymentMethod: editMode.trim() || null,
+      });
+      toast.show("Transaction updated");
+      setEditRow(null);
+      await load();
+    } catch (e: any) {
+      setEditErr(e?.message || "Could not save changes");
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const confirmClear = async () => {
+    if (!clearDay) return;
+    setClearing(true);
+    try {
+      const n = await clearSupervisorLedgerForDay(supervisorId, clearDay);
+      toast.show(
+        n > 0
+          ? `Cleared ${n} transaction${n === 1 ? "" : "s"}`
+          : "Nothing to clear",
+      );
+      setClearDay(null);
+      await load();
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -317,15 +392,38 @@ export default function SupervisorBalanceDetailScreen() {
               <View key={g.date} style={styles.dayGroup}>
                 <View style={[styles.dayHead, dayBg]}>
                   <Text style={styles.dayLabel}>{formatDay(g.date)}</Text>
-                  <Text
-                    style={[
-                      styles.dayTotal,
-                      dayTotal < 0 ? styles.rowAmtNeg : styles.rowAmtPos,
-                    ]}
-                  >
-                    {dayTotal >= 0 ? "+" : "−"}
-                    {formatCurrency(Math.abs(dayTotal))}
-                  </Text>
+                  <View style={styles.dayHeadRight}>
+                    <Text
+                      style={[
+                        styles.dayTotal,
+                        dayTotal < 0 ? styles.rowAmtNeg : styles.rowAmtPos,
+                      ]}
+                    >
+                      {dayTotal >= 0 ? "+" : "−"}
+                      {formatCurrency(Math.abs(dayTotal))}
+                    </Text>
+                    {g.rows.some(
+                      (r) =>
+                        (r.kind === "advance" || r.kind === "settlement") &&
+                        r.id.startsWith("L:"),
+                    ) ? (
+                      <Pressable
+                        testID={`clear-day-${g.date}`}
+                        onPress={() => setClearDay(g.date)}
+                        style={({ pressed }) => [
+                          styles.dayIconBtn,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                        hitSlop={6}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={14}
+                          color={colors.danger}
+                        />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
                 {dayIn > 0 || dayOut > 0 ? (
                   <View style={styles.daySubRow}>
@@ -346,6 +444,9 @@ export default function SupervisorBalanceDetailScreen() {
                   // its own bottom border so the first row shouldn't
                   // double up when there is no sub-row above it.
                   const needsTop = idx > 0 || dayIn > 0 || dayOut > 0;
+                  const isLedger =
+                    (r.kind === "advance" || r.kind === "settlement") &&
+                    r.id.startsWith("L:");
                   return (
                     <View
                       key={r.id}
@@ -379,6 +480,23 @@ export default function SupervisorBalanceDetailScreen() {
                         {r.amount >= 0 ? "+" : "−"}
                         {formatCurrency(Math.abs(r.amount))}
                       </Text>
+                      {isLedger ? (
+                        <Pressable
+                          testID={`edit-${r.id}`}
+                          onPress={() => openEdit(r)}
+                          style={({ pressed }) => [
+                            styles.rowIconBtn,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                          hitSlop={6}
+                        >
+                          <Ionicons
+                            name="pencil"
+                            size={14}
+                            color={colors.brandPrimary}
+                          />
+                        </Pressable>
+                      ) : null}
                     </View>
                   );
                 })}
@@ -527,6 +645,195 @@ export default function SupervisorBalanceDetailScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Edit-row modal */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={!!editRow}
+        onRequestClose={() => setEditRow(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.modalWrap}
+        >
+          <View style={styles.editCard}>
+            <View style={styles.editHeadRow}>
+              <Text style={styles.modalTitle}>Edit transaction</Text>
+              <Pressable
+                onPress={() => setEditRow(null)}
+                hitSlop={6}
+                style={({ pressed }) => pressed && { opacity: 0.6 }}
+              >
+                <Ionicons name="close" size={20} color={colors.muted} />
+              </Pressable>
+            </View>
+            {editErr ? (
+              <View style={styles.editErr}>
+                <Ionicons
+                  name="alert-circle"
+                  size={14}
+                  color={colors.danger}
+                />
+                <Text style={styles.editErrTxt}>{editErr}</Text>
+              </View>
+            ) : null}
+
+            <Text style={styles.editLbl}>Transaction type</Text>
+            <View style={styles.editChipRow}>
+              {[
+                { key: "advance" as const, label: "Advance" },
+                { key: "settlement" as const, label: "Settled" },
+              ].map((opt) => {
+                const active = editType === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    testID={`edit-type-${opt.key}`}
+                    onPress={() => setEditType(opt.key)}
+                    style={[styles.editChip, active && styles.editChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.editChipTxt,
+                        active && styles.editChipTxtActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={styles.editLbl}>Amount</Text>
+            <TextInput
+              testID="edit-amount"
+              value={editAmount}
+              onChangeText={setEditAmount}
+              keyboardType="decimal-pad"
+              placeholder="₹ Amount"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+            />
+
+            <Text style={styles.editLbl}>Payment mode</Text>
+            <View style={styles.editChipRow}>
+              {["Cash", "UPI", "Bank", "Cheque", "Other"].map((m) => {
+                const active = editMode.toLowerCase() === m.toLowerCase();
+                return (
+                  <Pressable
+                    key={m}
+                    testID={`edit-mode-${m.toLowerCase()}`}
+                    onPress={() => setEditMode(active ? "" : m)}
+                    style={[styles.editChip, active && styles.editChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.editChipTxt,
+                        active && styles.editChipTxtActive,
+                      ]}
+                    >
+                      {m}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={styles.editLbl}>Date (YYYY-MM-DD)</Text>
+            <TextInput
+              testID="edit-date"
+              value={editDate}
+              onChangeText={setEditDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+            />
+
+            <Text style={styles.editLbl}>Remarks (optional)</Text>
+            <TextInput
+              testID="edit-note"
+              value={editNote}
+              onChangeText={setEditNote}
+              placeholder="e.g. Cash on hand"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setEditRow(null)}
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="edit-save"
+                onPress={saveEdit}
+                disabled={editSaving}
+                style={[
+                  styles.modalBtn,
+                  styles.modalBtnPrimary,
+                  editSaving && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.modalBtnText}>
+                  {editSaving ? "Saving…" : "Save"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Clear-day confirmation */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={!!clearDay}
+        onRequestClose={() => setClearDay(null)}
+      >
+        <View style={styles.modalWrap}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIconWrap}>
+              <Ionicons
+                name="alert-circle"
+                size={28}
+                color={colors.danger}
+              />
+            </View>
+            <Text style={styles.modalTitle}>Clear day's transactions?</Text>
+            <Text style={styles.confirmMsg}>
+              Are you sure you want to clear all transactions for{" "}
+              {clearDay ? formatDay(clearDay) : ""}? Only advances and
+              settlements are cleared — trips and expenses stay intact.
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setClearDay(null)}
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="clear-day-confirm"
+                onPress={confirmClear}
+                disabled={clearing}
+                style={[
+                  styles.modalBtn,
+                  styles.modalBtnDanger,
+                  clearing && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.modalBtnText}>
+                  {clearing ? "Clearing…" : "Clear day"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -966,5 +1273,121 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.success,
     fontVariant: ["tabular-nums"],
+  },
+  // ── Edit / Clear row+day controls ──────────────────────────────
+  dayHeadRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  dayIconBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  rowIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 4,
+  },
+  editCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 420,
+    gap: 6,
+  },
+  editHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  editLbl: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginTop: 6,
+  },
+  editErr: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FEF2F2",
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: 4,
+  },
+  editErrTxt: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: "700",
+    flex: 1,
+  },
+  editChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  editChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  editChipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  editChipTxt: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  editChipTxtActive: {
+    color: "#FFFFFF",
+  },
+  modalBtnDanger: {
+    backgroundColor: colors.danger,
+  },
+  confirmCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 400,
+    alignItems: "center",
+    gap: 8,
+  },
+  confirmIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#FEF2F2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  confirmMsg: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 18,
+    textAlign: "center",
+    marginBottom: 4,
   },
 });

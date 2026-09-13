@@ -1106,3 +1106,67 @@ and confirmed screenshot-by-screenshot:
   across 4 dates. Tapping "Advance" chip trims to 4 rows and drops
   Spent to ₹0.00, proving filter reactivity.
 
+
+## Transaction History — Edit + Clear-Day (this session)
+
+**Requirement**: Per-row Edit ✏️ (Amount, Payment Mode, Transaction
+Type, Date, Remarks) and per-day Clear 🗑️ on both the wallet's
+"Transaction History — Today" section and the full See History page.
+Changes must persist to the backend so they survive refresh / re-login.
+
+**Backend**: Existing `/api/supervisor_ledger` CRUD from `make_crud`
+already supports PATCH and DELETE — no server changes required.
+
+**Store helpers** (`src/store.ts`)
+- `updateSupervisorLedgerEntry(id, patch)`: writes locally, then
+  `pushUpdate('supervisor_ledger', id, ...)`. If the backend returns
+  "not found" (row was offline-only), falls back to `pushEntity` to
+  seed it, keeping local truth intact.
+- `deleteSupervisorLedgerEntry(id)`: soft-deletes locally and mirrors
+  via `pushDelete`.
+- `clearSupervisorLedgerForDay(supervisorId, isoDate)`: removes only
+  the supervisor_ledger rows for that day (advance/settlement). Trips
+  and expenses stay intact because they belong to their own ledgers
+  and have separate edit flows.
+
+**Wallet page UI additions** (kept minimal — no restyle of the card
+itself, just two small icons)
+- Day header now has a right-side action group: totals amount + a
+  small red-outlined trash pill (visible only when the day contains
+  at least one advance/settlement — otherwise clearing would be a
+  no-op).
+- Each row that maps to a ledger entry gets a small brand-tinted
+  pencil pill on the far right. Trip/expense rows deliberately have
+  no pencil since they're edited from the Trips / Expenses pages.
+
+**Edit modal**
+- Fields: Transaction type (Advance / Settled chip toggle), Amount,
+  Payment mode (Cash / UPI / Bank / Cheque / Other chips — tap again
+  to clear), Date, Remarks.
+- Inline red banner for validation errors (avoids Android z-index
+  issues with global toasts under a Modal).
+- On save: local write happens first, then backend PATCH, then
+  `load()` refreshes the snapshot so Received / Spent / Balance
+  recalculate immediately.
+
+**Clear-day confirmation**
+- Modal message: "Are you sure you want to clear all transactions for
+  {date}? Only advances and settlements are cleared — trips and
+  expenses stay intact."
+- Danger button ("Clear day") vs Cancel ghost button.
+- On confirm: bulk-deletes matching rows locally + fires backend
+  DELETEs, toasts "Cleared N transaction(s)", and reloads snapshot.
+
+**Testing**: 5-row seed across 3 days (today mixed, yesterday
+advance, day-before settlement). Verified with screenshots:
+- Edit row 1 from ₹3,000 CASH → ₹4,500 UPI ⇒ toast "Transaction
+  updated", row updates in place, Received strip rises from ₹8,258
+  to ₹9,758, day total rises from ₹2,900 to ₹4,400.
+- Tap trash on today's header ⇒ confirmation shows correct date,
+  Cancel button + Clear day danger button. Confirm ⇒ toast "Cleared 3
+  transactions", today's card disappears, Sep 12 and Sep 11 cards
+  stay untouched, Received / Spent / Rows recalculate.
+- No lint warnings; both `supervisor-balance/[id].tsx` and
+  `supervisor-transaction-history/[id].tsx` carry the same edit + clear
+  UX so the flow is consistent across both entry points.
+
