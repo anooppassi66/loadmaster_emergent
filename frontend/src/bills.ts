@@ -3,6 +3,24 @@ import * as Linking from "expo-linking";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
+import { SPACE_MONO_BASE64 } from "./spacemono-base64";
+
+/**
+ * Inline @font-face rule that guarantees the printed bill renders in
+ * the same SpaceMono digital-mono font as the in-app data-entry form
+ * — even when the device has no internet. We keep the Google Fonts
+ * `<link>` too so browsers with a warm cache/network can serve the
+ * font faster; the embedded copy is a hard offline fallback.
+ */
+const EMBEDDED_SPACE_MONO_FACE = `
+  @font-face {
+    font-family: 'Space Mono';
+    src: url(data:font/ttf;base64,${SPACE_MONO_BASE64}) format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+`;
 
 /**
  * Bills feature — manual-entry weighbridge / invoice slips.
@@ -241,6 +259,7 @@ export function buildBill2HTML(d: Bill2Data): string {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
+  ${EMBEDDED_SPACE_MONO_FACE}
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
@@ -423,6 +442,7 @@ export function buildBill1HTML(d: Bill1Data): string {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
+  ${EMBEDDED_SPACE_MONO_FACE}
   * { box-sizing: border-box; }
   html, body {
     margin: 0;

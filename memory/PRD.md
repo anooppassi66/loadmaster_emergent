@@ -1375,3 +1375,33 @@ for the reference "dot-matrix" look without pulling in a new asset.
 - Bill 1 form → `Gross Date 09/13/2026` and `Tare Date 09/13/2026`
   both use SpaceMono, aligned identically to before.
 
+
+## Digital Font On Printed Bill 1 + Bill 2 (this session)
+
+**Requirement**: The dot-matrix SpaceMono font used in the in-app
+form should also carry through to the printed / WebView-previewed
+paper receipt — including when the device is offline.
+
+**Approach**
+- Both Bill 1 and Bill 2 already used `font-family: 'Space Mono'` on
+  the printed HTML, but they only pulled the font from Google Fonts
+  via `<link>`. Offline devices fell back to Courier, breaking the
+  visual parity with the on-screen form.
+- Generated a base64 copy of `SpaceMono-Regular.ttf` (~124 KB) into
+  `src/spacemono-base64.ts` at build time via
+  `base64 -w0 SpaceMono-Regular.ttf`.
+- Added an `EMBEDDED_SPACE_MONO_FACE` constant in `bills.ts` that
+  emits a `@font-face` rule with the base64 data URI (font-display:
+  swap).
+- Injected the `@font-face` rule at the top of both Bill 1 and Bill 2
+  `<style>` blocks. The Google Fonts `<link>` is retained so cached
+  browsers keep serving the font from their own cache without paying
+  the base64 decoding cost twice.
+
+**Verified via screenshots** (WebView preview, no network required)
+- Bill 2 preview: `RST NO. 2647`, `VEHICLE NO. TS0BT3619`, `OUT DATE
+  13/09/2026 · OUT TIME 14:14` — all rendered in the dot-matrix
+  SpaceMono glyphs, matching the on-screen form.
+- Bill 1 preview: `RST NO. 1436`, `Date:13/09/2026 · Time:14:15` —
+  same font, same feel as Bill 2 and the in-app fields.
+
