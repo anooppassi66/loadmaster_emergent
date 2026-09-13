@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 29 backend-only verification of Sign-in History. 9/9 pytest cases pass against the deployed backend. Verified every scenario in the review request: (1) POST /api/signin with Sandeep 9666888937/1111 -> 200 and the newest row from GET /api/signin-events (X-User-Id=Sandeep) has success=true, reason='OK', userId=Sandeep, phone=9666888937. (2) POST /api/signin with 9666888937/9999 -> 401; the failure IS logged but with userId=null (the code path _log(None,'Wrong PIN') stores null because no user matched the phone+pin combination), so it is intentionally not returned when querying /signin-events?userId=<sandeep>. Sandeep's history stays clean of that noise. (3) 12 successful signins for Ravi -> GET /signin-events?userId=<ravi> returns exactly 10 rows, all success=true reason='OK', sorted newest-first (createdAt descending). (4) RBAC: GET /signin-events?userId=<sandeep> with X-User-Id=<ravi> -> 403 'Not allowed'. (5) Super Admin cross-tenant read: GET /signin-events?userId=<ravi> with X-User-Id=<sandeep> -> 200 with only Ravi's rows. (6) GET /signin-events with no X-User-Id header -> 403 'Sign in required'. (7) GET is a pure read: three back-to-back calls return the identical event id list (no writes, no mutation). Response shape validated: id/userId/phone/success/reason/createdAt present, MongoDB _id stripped.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/signin-events",
+        "issue": "Wrong-PIN attempts are logged with userId=null (server.py:799), so they never surface via GET /signin-events?userId=<owner-of-phone> because the query filters strictly by {userId: target}. The review request phrasing 'the newest row should be success=false, reason=Wrong PIN, userId=null' suggests the tester expected Sandeep to see the failed attempt against his phone. Today the endpoint hides those rows. If that visibility is desired, the query should be broadened to {$or: [{userId: target}, {userId: null, phone: <target.phone>}]} or the log call should resolve the userId by phoneNorm on failure. Otherwise the current behavior is defensible (no user matched -> no user history) and should be documented."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_29.py",
+    "/app/test_reports/pytest/iteration_29.xml"
+  ],
+  "action_items": [
+    "Decide whether wrong-PIN events (userId=null) should be visible to the phone owner. If yes, broaden the /signin-events query at server.py:836-839 to include {userId: null, phone: <target.phone>} for the phone-owning user. If no, tighten the review-request wording so testers don't expect null-user rows in a userId-scoped response.",
+    "Consider a lightweight index on signin_events {userId: 1, createdAt: -1} for scale; today the collection is capped to 200 rows per phone so it's fine, but the auto-trim (server.py:776-783) scans up to 200 rows on every signin and could benefit from the same index."
+  ],
+  "critical_code_review_comments": [
+    "server.py:759-786 _log helper correctly persists {id, userId, phone, success, reason, createdAt} and enforces a 200-row-per-phone cap. Fire-and-forget try/except means an audit-log failure never blocks a legitimate signin. ✅",
+    "server.py:788-819 Every signin exit path (bad-input, locked, wrong-pin, pending, rejected, disabled, success) awaits _log with the appropriate reason. Full coverage. ✅",
+    "server.py:822-840 list_signin_events: (a) 403 when actor is None (unauth), (b) 403 when target != actor.id and actor is not super_admin, (c) defaults target to actor.id when userId query param omitted, (d) limit(10) with sort createdAt desc. Semantics match the spec. Uses strip_mongo_id so no _id leaks. ✅",
+    "server.py:148-175 require_active_user is used as the auth dep for /signin-events. It returns None on missing/unknown X-User-Id, letting the endpoint return the 403 with a clean 'Sign in required' message. Good separation of concerns.",
+    "Minor: server.py:832 'target = userId or actor.get(\"id\")' would treat an explicit userId='' as falsy and coerce to actor.id. Not exploitable today, but if the client ever passes an empty string the RBAC branch would be skipped. Consider `target = userId if userId is not None else actor.get('id')` if strictness is desired.",
+    "Minor: the 200-cap trim scan (server.py:776-783) buffers up to 200 ids per signin. At current scale (single-tenant, low signin volume) it's cheap, but adding a compound index on {phone: 1, createdAt: -1} would keep the sort in-index."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_29.py",
+    "/app/test_reports/pytest/iteration_29.xml",
+    "/app/test_reports/iteration_29.json"
+  ],
+  "success_rate": {
+    "backend": "100% (9/9 pytest cases pass, verified under both serial and pytest-xdist parallel execution)",
+    "frontend": "not tested — backend-only per request"
+  },
+  "seed_data_creation": "No new seed users created. Tests reuse Sandeep (super_admin, id=s1, 9666888937/1111) and Ravindar (admin, id=3ae13683-0cc5-44f7-bd6e-45fb36e642ac, 9666505054/9666). Test writes ~15 rows into the signin_events collection per full run; the collection auto-trims to 200 per phone so it stays bounded.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "If /api/signin or /api/signin-events (server.py:755-840) is touched, re-run `pytest backend/tests/test_iteration_29.py -v`. Tests are parallel-safe (each test seeds the events it needs; TestIdempotency uses Sandeep's stream, TestLimitTen uses Ravi's, so pytest-xdist workers don't collide). Depends on Sandeep (9666888937/1111) being super_admin and Ravindar (9666505054/9666) being admin — adjust the fixture if seed changes.",
+  "rca_of_issue": "n/a — feature works as implemented. Only nuance flagged: wrong-PIN events (userId=null) are stored but not visible to any user's /signin-events view because the endpoint filters strictly by userId. Confirmed with the code and captured under backend_issues.minor + action_items for the main agent to decide the intended UX."
+}

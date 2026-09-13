@@ -755,39 +755,101 @@ async def cleanup_user_duplicates():
 @api.post("/signin")
 async def signin(body: SignInIn):
     p = norm_phone(body.phone)
+
+    async def _log(userId: Optional[str], ok: bool, reason: str = ""):
+        """Persist a lightweight audit trail of every sign-in attempt so
+        users can review recent logins from Profile → Sign-in History
+        and spot suspicious activity."""
+        try:
+            await db.signin_events.insert_one(
+                {
+                    "id": new_id(),
+                    "userId": userId,
+                    "phone": p,
+                    "phoneNorm": p,
+                    "success": ok,
+                    "reason": reason,
+                    "createdAt": now_iso(),
+                }
+            )
+            # Keep only the most recent 200 events per phone so the
+            # collection never grows unbounded on shared devices.
+            recent_ids = []
+            async for r in db.signin_events.find(
+                {"phone": p}, sort=[("createdAt", -1)]
+            ).limit(200):
+                recent_ids.append(r["id"])
+            if len(recent_ids) >= 200:
+                await db.signin_events.delete_many(
+                    {"phone": p, "id": {"$nin": recent_ids}}
+                )
+        except Exception as e:
+            logger.warning("signin_events log failed: %s", e)
+
     if not p or not re.fullmatch(r"\d{4}", (body.pin or "").strip()):
+        await _log(None, False, "Bad input")
         raise HTTPException(401, "Phone and 4-digit PIN are required")
-    # Rate-limit: too many wrong PIN tries lock this phone out for a few
-    # minutes regardless of the role. Cheap defense against brute-forcing
-    # 4-digit PINs (only 10 000 possibilities).
     lock_key = f"signin:{p}"
     locked = _is_locked(lock_key)
     if locked:
+        await _log(None, False, "Locked")
         raise HTTPException(429, locked)
     match = await db.users.find_one({"phoneNorm": p, "pin": body.pin.strip()})
     if not match:
         _record_fail(lock_key)
+        await _log(None, False, "Wrong PIN")
         raise HTTPException(401, "Phone number and PIN do not match")
-    # Check activation status BEFORE disabled so rejected users get the more
-    # specific "not approved" message (Super Admin rejection also sets
-    # disabled=true, and the status message is the one we want to surface).
     status = (match.get("status") or "active").lower()
     if status == "pending":
+        await _log(match["id"], False, "Pending")
         raise HTTPException(
             403,
             "Your account is awaiting Super Admin approval. Please try again once activated.",
         )
     if status == "rejected":
+        await _log(match["id"], False, "Rejected")
         raise HTTPException(
             403,
             "This registration was not approved. Please contact the Super Admin.",
         )
     if match.get("disabled"):
+        await _log(match["id"], False, "Disabled")
         raise HTTPException(403, "This account is disabled. Contact your admin.")
-    # Successful sign-in — clear any failed-attempt counter so honest typos
-    # don't accumulate towards a lockout.
     _clear_fails(lock_key)
+    await _log(match["id"], True, "OK")
     return strip_mongo_id(match)
+
+
+@api.get("/signin-events")
+async def list_signin_events(
+    userId: Optional[str] = None,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    """Returns the most recent 10 sign-in events for a user. Regular
+    users can only see their own history; Super Admins can pass any
+    `userId` to inspect other accounts."""
+    if not actor:
+        raise HTTPException(403, "Sign in required")
+    target = userId or actor.get("id")
+    if target != actor.get("id") and actor.get("role") != "super_admin":
+        raise HTTPException(403, "Not allowed")
+    # Include events belonging to this user AND events on the same phone
+    # number where the sign-in failed before a user match happened
+    # (userId=None). This surfaces wrong-PIN attempts against the
+    # phone owner's number so they can spot brute-force tries.
+    target_user = await db.users.find_one({"id": target})
+    query: Dict[str, Any] = {"userId": target}
+    if target_user and target_user.get("phoneNorm"):
+        query = {
+            "$or": [
+                {"userId": target},
+                {"userId": None, "phoneNorm": target_user["phoneNorm"]},
+            ]
+        }
+    rows = []
+    async for r in db.signin_events.find(query, sort=[("createdAt", -1)]).limit(10):
+        rows.append(strip_mongo_id(r))
+    return {"events": rows}
 
 
 # ---------- Forgot PIN ----------

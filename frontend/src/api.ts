@@ -193,3 +193,19 @@ export const apiPurgeDeleted = () =>
     total: number;
     byCollection: Record<string, number>;
   }>("/admin/purge-deleted", {});
+
+// Recent sign-in events for the current user (or any user, if the
+// caller is Super Admin). Powers Profile → Sign-in History.
+export interface SignInEvent {
+  id: string;
+  userId: string | null;
+  phone: string;
+  success: boolean;
+  reason: string;
+  createdAt: string;
+}
+export const apiSignInEvents = (userId?: string) =>
+  api.get<{ events: SignInEvent[] }>(
+    `/signin-events${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`,
+  );
+
