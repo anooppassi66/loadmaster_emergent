@@ -124,15 +124,31 @@ export default function SupervisorAdvancesScreen() {
           <Text
             style={[
               styles.summaryAmt,
-              totals.remaining < 0 && { color: colors.danger },
+              totals.remaining < 0 && { color: "#B91C1C" },
+              totals.remaining > 0 && { color: colors.success },
             ]}
           >
             {formatCurrency(totals.remaining)}
           </Text>
+          <View style={styles.summaryDivider} />
           <View style={styles.summaryGrid}>
-            <SummaryCell label="Given" value={formatCurrency(totals.advance)} />
-            <SummaryCell label="Used" value={formatCurrency(totals.expenses)} />
-            <SummaryCell label="Settled" value={formatCurrency(totals.settled)} />
+            <SummaryCell
+              label="Given"
+              value={formatCurrency(totals.advance)}
+              tone="#10B981"
+            />
+            <View style={styles.summaryCellDivider} />
+            <SummaryCell
+              label="Used"
+              value={formatCurrency(totals.expenses)}
+              tone="#F59E0B"
+            />
+            <View style={styles.summaryCellDivider} />
+            <SummaryCell
+              label="Settled"
+              value={formatCurrency(totals.settled)}
+              tone={colors.brandPrimary}
+            />
           </View>
         </View>
 
@@ -289,10 +305,21 @@ export default function SupervisorAdvancesScreen() {
   );
 }
 
-function SummaryCell({ label, value }: { label: string; value: string }) {
+function SummaryCell({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: string;
+}) {
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.summaryCellLbl}>{label}</Text>
+    <View style={styles.summaryCell}>
+      <View style={styles.summaryDotRow}>
+        <View style={[styles.summaryDot, { backgroundColor: tone }]} />
+        <Text style={styles.summaryCellLbl}>{label}</Text>
+      </View>
       <Text style={styles.summaryCellVal}>{value}</Text>
     </View>
   );
@@ -808,43 +835,79 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   summaryCard: {
-    backgroundColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
     padding: spacing.lg,
     borderRadius: radius.lg,
     marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    // Soft elevation instead of loud brand color to make the card
+    // feel calm and premium on light backgrounds.
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   summaryLbl: {
     fontSize: 11,
-    fontWeight: "900",
-    color: "#DBEAFE",
-    letterSpacing: 0.5,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   summaryAmt: {
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: "900",
-    color: "#FFFFFF",
+    color: colors.onSurface,
     fontVariant: ["tabular-nums"],
     marginTop: 4,
-    marginBottom: 12,
+    marginBottom: 14,
+    letterSpacing: -0.5,
+  },
+  summaryDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginBottom: spacing.md,
   },
   summaryGrid: {
     flexDirection: "row",
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  summaryCell: {
+    flex: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  summaryDotRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
+  summaryDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   summaryCellLbl: {
     fontSize: 10,
     fontWeight: "800",
-    color: "#DBEAFE",
+    color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   summaryCellVal: {
-    color: "#FFFFFF",
+    color: colors.onSurface,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "900",
     fontVariant: ["tabular-nums"],
-    marginTop: 2,
+    letterSpacing: -0.2,
+  },
+  summaryCellDivider: {
+    width: 1,
+    backgroundColor: colors.border,
+    marginVertical: 4,
   },
   card: {
     padding: spacing.md,

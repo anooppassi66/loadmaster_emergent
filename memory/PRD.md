@@ -1229,3 +1229,32 @@ green toast with UNDO shown → tapped UNDO → info toast "Restored 2
 transactions" → wallet redisplays all totals + the day card. Local
 storage confirms `rows after undo: 2` ✅.
 
+
+## Total Outstanding Card — Soft Redesign (this session)
+
+**Requirement**: The header card on `/supervisor-advances` used a
+loud navy background with bright red for negative amounts — hard on
+the eyes and clashed with the rest of the surface-white app.
+
+**New design** (`supervisor-advances.tsx`)
+- Card: `colors.surface` (white) with a 1px `colors.border` and a
+  soft slate shadow (`opacity 0.06`, `radius 10`, `offset 4`).
+- Label "Total Outstanding" is muted slate uppercase for a calm feel.
+- Amount stays large (`32sp`, weight 900, `tabular-nums`,
+  `letterSpacing -0.5`) but the color is contextual:
+  - `#B91C1C` (deep rose) when the supervisor owes money.
+  - `colors.success` when the supervisor is in credit.
+  - Otherwise `colors.onSurface` (neutral navy).
+- Thin `border`-coloured divider below the amount visually splits the
+  hero number from the breakdown row.
+- Three balanced cells with colored dot indicators:
+  - 🟢 GIVEN — soft emerald `#10B981`
+  - 🟠 USED — soft amber `#F59E0B`
+  - 🔵 SETTLED — brand navy `colors.brandPrimary`
+- Thin `border`-coloured vertical dividers between cells for a
+  neat, dashboard-y look.
+
+Verified via screenshot: card now sits on the light background with
+zero eye strain, still reads at a glance, and clearly separates the
+three metrics.
+
