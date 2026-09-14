@@ -1504,3 +1504,31 @@ pixel-for-pixel. Fixed template, only dynamic values change.
 title placement, identical layout, identical dashed rules, identical
 weight block, identical signature line.
 
+
+## Bill 1 Form → Reference-Only Fields (this session)
+
+**Request**: Remove the input fields on Bill 1 that don't appear on
+the locked reference printed layout. Keep everything else exactly
+the same.
+
+**Removed inputs** (`create-bill.tsx > Bill1Form`)
+- DC No. (`bill1-dc`)
+- TPT Name / Transporter (`bill1-tpt`)
+- Invoice No. (`bill1-invoice`)
+- Business / Address multi-line (`bill1-address`)
+
+**Renamed section**
+- The "PARTY · ADDRESS · MATERIAL" group card is now
+  "PARTY · MATERIAL" since the address input is gone.
+
+**Untouched**: RST No + Vehicle No row, Party Name + Material,
+Gross / Tare / Net blocks, Charges, Footer inputs, styles, and
+every other form on Bill 2 / Bill 3. The underlying `Bill1Data`
+type still carries the old fields as optional so bills saved before
+this change keep loading without errors — they'll simply omit those
+values on print (the print template already ignores them).
+
+Verified via three screenshots (top / middle / bottom of the Bill 1
+form): only RST + Vehicle, Party + Material, Weights, Charges, and
+Footer sections are visible.
+

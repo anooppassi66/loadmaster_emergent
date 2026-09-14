@@ -879,19 +879,9 @@ function Bill1Form({
             />
           </Col>
         </Row>
-        <Field
-          testID="bill1-dc"
-          label="DC No."
-          placeholder="—"
-          value={data.dcNo}
-          onChangeText={(v) => update({ dcNo: v })}
-          autoCapitalize="characters"
-          mono
-          style={{ fontFamily: digitalFont }}
-        />
       </GroupCard>
 
-      <GroupCard title="PARTY · ADDRESS · MATERIAL" tone={colors.info}>
+      <GroupCard title="PARTY · MATERIAL" tone={colors.info}>
         <Field
           testID="bill1-party"
           label="Party Name"
@@ -900,37 +890,6 @@ function Bill1Form({
           onChangeText={(v) => update({ partyName: v })}
           autoCapitalize="words"
           error={errors.partyName}
-        />
-        <Row>
-          <Col>
-            <Field
-              testID="bill1-tpt"
-              label="TPT Name (Transporter)"
-              placeholder="—"
-              value={data.tptName || ""}
-              onChangeText={(v) => update({ tptName: v })}
-              autoCapitalize="words"
-            />
-          </Col>
-          <Col>
-            <Field
-              testID="bill1-invoice"
-              label="Invoice No."
-              placeholder="—"
-              value={data.invoiceNo || ""}
-              onChangeText={(v) => update({ invoiceNo: v })}
-              autoCapitalize="characters"
-              mono
-            />
-          </Col>
-        </Row>
-        <Field
-          testID="bill1-address"
-          label="Business / Address (line 1 = name, line 2 = address, line 3 = pin)"
-          placeholder="CANDEUR LAKESCAPE&#10;SPRING VALLEY SERILINGAMPALLY&#10;HYD-500032"
-          value={data.address}
-          onChangeText={(v) => update({ address: v })}
-          multiline
         />
         <Field
           testID="bill1-material"
