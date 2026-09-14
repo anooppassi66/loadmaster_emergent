@@ -88,8 +88,12 @@ export function LocationPickerModal({
     html,body { margin:0; padding:0; height:100%; width:100%; font-family:-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif; background:#F1F5F9; }
     #app { display:flex; flex-direction:column; height:100vh; position:relative; }
     .search-wrap { position:relative; padding:10px 12px; background:#FFFFFF; border-bottom:1px solid #E2E8F0; box-shadow:0 1px 2px rgba(15,23,42,0.03); z-index:9000; }
-    .search-input { width:100%; box-sizing:border-box; padding:12px 44px 12px 14px; border:1px solid #E2E8F0; border-radius:12px; font-size:14px; outline:none; background:#F8FAFC; color:#0F172A; }
+    .search-input { width:100%; box-sizing:border-box; padding:12px 82px 12px 14px; border:1px solid #E2E8F0; border-radius:12px; font-size:14px; outline:none; background:#F8FAFC; color:#0F172A; }
     .search-input:focus { border-color:#1A365D; background:#FFFFFF; }
+    .clear-btn { position:absolute; top:20px; right:56px; width:26px; height:26px; border-radius:13px; background:#E2E8F0; border:none; display:none; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+    .clear-btn.show { display:flex; }
+    .clear-btn:active { background:#CBD5E1; }
+    .clear-btn svg { width:12px; height:12px; }
     .locate-btn { position:absolute; top:16px; right:20px; width:34px; height:34px; border-radius:17px; background:#EFF6FF; border:1px solid #BFDBFE; display:flex; align-items:center; justify-content:center; cursor:pointer; }
     .locate-btn svg { width:16px; height:16px; }
     .locate-btn.busy { opacity:0.6; }
@@ -99,7 +103,7 @@ export function LocationPickerModal({
     .result-row:last-child { border-bottom:none; }
     .result-row:active, .result-row:hover { background:#F0F9FF; }
     .result-row .sub { font-size:11px; color:#64748B; margin-top:3px; }
-    #map { flex:1; position:relative; z-index:1; background:#0F172A; }
+    #map { flex:1; position:relative; z-index:1; background:#F5F1E9; }
     .leaflet-top, .leaflet-bottom { z-index:800 !important; }
     /* Compact zoom control on the left */
     .leaflet-control-zoom { border:none !important; margin:12px 0 0 12px !important; box-shadow:0 4px 12px rgba(15,23,42,0.25); border-radius:10px; overflow:hidden; }
@@ -131,6 +135,9 @@ export function LocationPickerModal({
   <div id="app">
     <div class="search-wrap">
       <input id="search" class="search-input" type="text" placeholder="Search address or place…" autocomplete="off" value="${seedAddr.replace(/"/g, "&quot;")}"/>
+      <button id="clear" class="clear-btn" type="button" title="Clear">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
+      </button>
       <div class="locate-btn" id="locate" title="Use current location">
         <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
       </div>
@@ -173,20 +180,14 @@ export function LocationPickerModal({
     const startLat = ${start.lat};
     const startLng = ${start.lng};
     const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([startLat, startLng], 15);
-    // ---- Satellite basemap + labels overlay ---------------------------
-    // We combine two FREE tile services to mimic Google Maps' "hybrid"
-    // look without needing a paid API key:
-    //   1. ESRI World Imagery for the satellite photography
-    //   2. CartoDB "voyager_only_labels" for road names & place labels
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Imagery &copy; Esri, Maxar &nbsp;|&nbsp; Labels &copy; OpenStreetMap',
-    }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+    // ---- Google-Maps-style light basemap ------------------------------
+    // Uses **Carto Voyager** raster tiles which closely mimic Google's
+    // default light street map (cream landmass, blue water, green
+    // highways, muted road hierarchy) — completely free and no API key.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
       subdomains: 'abcd',
-      pane: 'overlayPane',
-      opacity: 1,
+      attribution: 'Map &copy; CARTO &nbsp;|&nbsp; &copy; OpenStreetMap contributors',
     }).addTo(map);
 
     // Live "me" dot (Google-Maps-style blue puck with halo)
@@ -302,6 +303,7 @@ export function LocationPickerModal({
           setPick(lat, lng, chosen.display_name);
           $('results').classList.remove('open');
           $('search').value = chosen.display_name;
+          $('clear').classList.add('show');
           $('search').blur();
         };
         row.addEventListener('mousedown', fire);
@@ -310,7 +312,10 @@ export function LocationPickerModal({
       el.classList.add('open');
     }
 
-    $('search').addEventListener('input', (e) => scheduleSearch(e.target.value));
+    $('search').addEventListener('input', (e) => {
+      scheduleSearch(e.target.value);
+      $('clear').classList.toggle('show', !!(e.target.value && e.target.value.length > 0));
+    });
     $('search').addEventListener('focus', (e) => {
       // Re-open if we already have suggestions and user re-focuses.
       const val = e.target.value.trim();
@@ -318,6 +323,18 @@ export function LocationPickerModal({
     });
     // Close on blur with a delay so touchstart on a row has time to fire.
     $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 220));
+    // Clear (✕) inside the input — wipes the query, hides suggestions,
+    // hides itself, and refocuses so the user can type immediately.
+    $('clear').addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const inp = $('search');
+      inp.value = '';
+      $('clear').classList.remove('show');
+      $('results').classList.remove('open');
+      inp.focus();
+    });
+    // Reflect initial value in the clear button visibility.
+    if ($('search').value && $('search').value.length > 0) $('clear').classList.add('show');
 
     $('locate').addEventListener('click', () => {
       const btn = $('locate');
