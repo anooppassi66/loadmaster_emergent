@@ -8,13 +8,13 @@ const K = {
   materials: "gsm:materials",
   vehicles: "gsm:vehicles",
   loadingPoints: "gsm:loading_points",
-  drivers: "gsm:drivers",
-  trips: "gsm:trips",
+  drivers: "gsm:drivers",  trips: "gsm:trips",
   payments: "gsm:payments",
   expenses: "gsm:expenses",
   attendances: "gsm:attendances",
   quotes: "gsm:quotes",
   purchaseBills: "gsm:purchase_bills",
+  systemNotifications: "gsm:system_notifications",
   supervisorLedger: "gsm:supervisor_ledger",
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
@@ -2033,3 +2033,125 @@ export async function listSupervisorBalanceCards(): Promise<
   out.sort((a, b) => b.remaining - a.remaining);
   return out;
 }
+
+// ============================================================
+// System notifications — in-app alerts scoped to a tenant.
+//
+// Two kinds so far:
+//   • "draft_trip_created" — supervisor saves a draft; admin sees a
+//     card on the Notifications page prompting a review.
+//   • "followup_cleared"   — admin removes a follow-up flag; the
+//     supervisor who originally set it sees a "resolved" card.
+//
+// Notifications are lightweight local records with per-user
+// `readBy` tracking; they self-expire after 30 days to keep the list
+// tidy without needing a background job.
+// ============================================================
+
+export type SystemNotificationKind = "draft_trip_created" | "followup_cleared";
+
+export type SystemNotification = {
+  id: string;
+  adminId?: string | null;
+  kind: SystemNotificationKind;
+  title: string;
+  body: string;
+  /** Optional deep-link path, e.g. `/(tabs)/trips`. */
+  href?: string | null;
+  /** Role that should see this notification. When set, users with a
+   *  different role skip the card even if their tenant matches. */
+  targetRole?: "admin" | "supervisor" | null;
+  /** Optional list of user ids that should NOT see the card (e.g. the
+   *  user who triggered it). */
+  excludeUserIds?: string[];
+  /** User ids that have already read the notification. */
+  readBy: string[];
+  createdAt: string;
+};
+
+const NOTIF_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+async function listAllNotificationsRaw(): Promise<SystemNotification[]> {
+  return readList<SystemNotification>(K.systemNotifications);
+}
+
+/**
+ * Insert a new notification for the current tenant. Silently drops
+ * the event when there is no signed-in user (rare / seed scripts).
+ * Simultaneously prunes anything older than the TTL.
+ */
+export async function pushSystemNotification(input: {
+  kind: SystemNotificationKind;
+  title: string;
+  body: string;
+  href?: string | null;
+  targetRole?: "admin" | "supervisor" | null;
+  excludeUserIds?: string[];
+}): Promise<void> {
+  const scope = await getMyAdminScope();
+  if (!scope) return;
+  const list = await listAllNotificationsRaw();
+  const cutoff = Date.now() - NOTIF_TTL_MS;
+  const pruned = list.filter((n) => {
+    const t = new Date(n.createdAt).getTime();
+    return isNaN(t) ? true : t >= cutoff;
+  });
+  const rec: SystemNotification = {
+    id: uid(),
+    adminId: scope,
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    href: input.href || null,
+    targetRole: input.targetRole ?? null,
+    excludeUserIds: input.excludeUserIds || [],
+    readBy: [],
+    createdAt: new Date().toISOString(),
+  };
+  pruned.push(rec);
+  await writeList(K.systemNotifications, pruned);
+}
+
+/**
+ * Return the unread notifications for the currently signed-in user.
+ * Filters by:
+ *   • the user's tenant scope
+ *   • the target role (when set)
+ *   • the exclude list (usually the trigger's own user id)
+ * Newest first.
+ */
+export async function listMyUnreadNotifications(): Promise<SystemNotification[]> {
+  const me = await getCurrentUser();
+  if (!me) return [];
+  const scope = await getMyAdminScope();
+  const list = await listAllNotificationsRaw();
+  return list
+    .filter((n) => (n.adminId || null) === (scope || null))
+    .filter((n) => !n.targetRole || n.targetRole === me.role)
+    .filter((n) => !(n.excludeUserIds || []).includes(me.id))
+    .filter((n) => !(n.readBy || []).includes(me.id))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+/** Mark a single notification as read for the current user. */
+export async function markNotificationRead(id: string): Promise<void> {
+  const me = await getCurrentUser();
+  if (!me) return;
+  const list = await listAllNotificationsRaw();
+  const next = list.map((n) => {
+    if (n.id !== id) return n;
+    const readBy = new Set([...(n.readBy || []), me.id]);
+    return { ...n, readBy: Array.from(readBy) };
+  });
+  await writeList(K.systemNotifications, next);
+}
+
+/** Mark every currently-visible notification as read for the user. */
+export async function markAllNotificationsRead(): Promise<void> {
+  const unread = await listMyUnreadNotifications();
+  for (const n of unread) {
+    // Sequential is fine — the list is tiny (< 30 days).
+    await markNotificationRead(n.id);
+  }
+}
+

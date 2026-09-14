@@ -23,6 +23,7 @@ import {
   listLoadingPoints,
   listMaterials,
   listVehicles,
+  pushSystemNotification,
   StorageQuotaError,
   updateTrip,
 } from "../src/store";
@@ -541,7 +542,25 @@ export default function AddTripScreen() {
         );
         router.back();
       } else {
-        await addTrip(payload);
+        const created = await addTrip(payload);
+        // Notify admins in the tenant when a supervisor saves a draft
+        // trip so the admin can jump to Trips → Drafts and approve it.
+        if (isSupervisor) {
+          const custName = customers.find((c) => c.id === customerId)?.name || "a customer";
+          try {
+            await pushSystemNotification({
+              kind: "draft_trip_created",
+              title: "New draft trip pending approval",
+              body: `${me?.name || "Supervisor"} added a trip for ${custName} — tap to review`,
+              href: "/(tabs)/trips",
+              targetRole: "admin",
+              excludeUserIds: me?.id ? [me.id] : undefined,
+            });
+          } catch {
+            /* swallow — notification is best-effort */
+          }
+        }
+        void created;
         toast.success(
           isSupervisor
             ? "Trip saved as DRAFT — pending admin approval"

@@ -17,12 +17,16 @@ import {
   formatDate,
   getAllCustomerBalances,
   getMyAdminScope,
+  listMyUnreadNotifications,
   listPendingAdmins,
   listPendingPurchaseBills,
   listTripsMissingBillPhoto,
+  markAllNotificationsRead,
+  markNotificationRead,
+  pushSystemNotification,
   updateCustomer,
 } from "../src/store";
-import type { CustomerBalance } from "../src/store";
+import type { CustomerBalance, SystemNotification } from "../src/store";
 import type { User } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { DateField } from "../src/DateField";
@@ -66,6 +70,9 @@ export default function NotificationsScreen() {
   const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
+  const [inAppNotifications, setInAppNotifications] = useState<
+    SystemNotification[]
+  >([]);
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -105,6 +112,9 @@ export default function NotificationsScreen() {
     } else {
       setPendingAdmins([]);
     }
+    // System notifications (draft trip pings for admins, follow-up
+    // cleared alerts for supervisors, etc.)
+    setInAppNotifications(await listMyUnreadNotifications());
   }, [isSupervisor, me?.role]);
 
   useFocusEffect(
@@ -147,14 +157,43 @@ export default function NotificationsScreen() {
     pendingAdmins.length > 0 ||
     pendingPurchaseCount > 0 ||
     missingBillCount > 0 ||
+    inAppNotifications.length > 0 ||
     gstDue;
 
   const onClear = async (id: string) => {
+    // Remember the customer so we can name them in the notification.
+    const cust = all.find((cb) => cb.customer.id === id)?.customer;
     await updateCustomer(id, {
       followUp: false,
       followUpAt: null,
       followUpNote: "",
     });
+    // Only admins clear follow-ups in practice; ping supervisors so the
+    // person who originally flagged the customer knows it was resolved.
+    if (!isSupervisor && cust) {
+      try {
+        await pushSystemNotification({
+          kind: "followup_cleared",
+          title: "Follow-up cleared",
+          body: `${me?.name || "Admin"} cleared the follow-up flag on ${cust.name}`,
+          href: `/customer/${cust.id}`,
+          targetRole: "supervisor",
+          excludeUserIds: me?.id ? [me.id] : undefined,
+        });
+      } catch {
+        /* best-effort */
+      }
+    }
+    await load();
+  };
+
+  const onDismissInAppNotification = async (id: string) => {
+    await markNotificationRead(id);
+    await load();
+  };
+
+  const onClearAllInApp = async () => {
+    await markAllNotificationsRead();
     await load();
   };
 
@@ -208,6 +247,85 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {/* In-app notifications (draft trip pings, follow-up cleared, etc.) */}
+        {inAppNotifications.length > 0 ? (
+          <View style={styles.inAppSection} testID="notif-inapp-section">
+            <View style={styles.inAppHeader}>
+              <Text style={styles.inAppHeaderText}>
+                {inAppNotifications.length === 1
+                  ? "1 new update"
+                  : `${inAppNotifications.length} new updates`}
+              </Text>
+              <Pressable
+                testID="inapp-clear-all"
+                onPress={onClearAllInApp}
+                hitSlop={6}
+              >
+                <Text style={styles.inAppClearAll}>Clear all</Text>
+              </Pressable>
+            </View>
+            {inAppNotifications.slice(0, 6).map((n) => (
+              <Pressable
+                key={n.id}
+                testID={`inapp-notif-${n.id}`}
+                onPress={async () => {
+                  if (n.href) router.push(n.href as any);
+                  await onDismissInAppNotification(n.id);
+                }}
+                style={({ pressed }) => [
+                  styles.inAppCard,
+                  n.kind === "draft_trip_created" && styles.inAppCardDraft,
+                  n.kind === "followup_cleared" && styles.inAppCardResolved,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.inAppIcon,
+                    n.kind === "draft_trip_created" && {
+                      backgroundColor: "#FEF3C7",
+                    },
+                    n.kind === "followup_cleared" && {
+                      backgroundColor: "#DCFCE7",
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      n.kind === "draft_trip_created"
+                        ? "document-text"
+                        : "checkmark-done"
+                    }
+                    size={16}
+                    color={
+                      n.kind === "draft_trip_created" ? "#B45309" : colors.success
+                    }
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inAppTitle} numberOfLines={1}>
+                    {n.title}
+                  </Text>
+                  <Text style={styles.inAppBody} numberOfLines={2}>
+                    {n.body}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    onDismissInAppNotification(n.id);
+                  }}
+                  hitSlop={8}
+                  testID={`inapp-dismiss-${n.id}`}
+                  style={styles.inAppDismiss}
+                >
+                  <Ionicons name="close" size={14} color={colors.muted} />
+                </Pressable>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         {pendingAdmins.length > 0 ? (
           <Pressable
             testID="pending-admins-notif-card"
@@ -669,6 +787,79 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pendingAdminCard: {
+  inAppSection: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  inAppHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+    paddingHorizontal: 2,
+  },
+  inAppHeaderText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  inAppClearAll: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.brand,
+    letterSpacing: 0.3,
+    textDecorationLine: "underline",
+  },
+  inAppCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.sm,
+  },
+  inAppCardDraft: {
+    borderColor: "#FDE68A",
+    backgroundColor: "#FFFBEB",
+  },
+  inAppCardResolved: {
+    borderColor: "#86EFAC",
+    backgroundColor: "#F0FDF4",
+  },
+  inAppIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  inAppTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  inAppBody: {
+    fontSize: 11.5,
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  inAppDismiss: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+  },
+
     flexDirection: "row",
     gap: spacing.sm,
     alignItems: "flex-start",

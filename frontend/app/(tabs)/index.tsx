@@ -27,6 +27,7 @@ import {
   listPublishedTrips,
   listPendingPurchaseBills,
   listTripsMissingBillPhoto,
+  listMyUnreadNotifications,
   listVehicles,
   setActiveTenantId,
 } from "../../src/store";
@@ -73,6 +74,7 @@ export default function HomeScreen() {
   const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
+  const [inAppNotifCount, setInAppNotifCount] = useState(0);
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -117,6 +119,13 @@ export default function HomeScreen() {
       setPendingAdminCount((await listPendingAdmins()).length);
     } else {
       setPendingAdminCount(0);
+    }
+    // In-app system notifications (draft trip / follow-up cleared etc.)
+    try {
+      const unread = await listMyUnreadNotifications();
+      setInAppNotifCount(unread.length);
+    } catch {
+      setInAppNotifCount(0);
     }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
@@ -296,7 +305,8 @@ export default function HomeScreen() {
                   (gstReminderActive ? 1 : 0) +
                   (missingBillCount > 0 ? 1 : 0) +
                   (pendingPurchaseCount > 0 ? 1 : 0) +
-                  pendingAdminCount;
+                  pendingAdminCount +
+                  inAppNotifCount;
                 return total > 0 ? (
                   <View style={styles.bellBadge}>
                     <Text style={styles.bellBadgeText}>{total}</Text>
