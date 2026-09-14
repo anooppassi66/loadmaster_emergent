@@ -5,6 +5,11 @@ export type Customer = {
   name: string;
   phone: string;
   address?: string;
+  /** Optional GPS pin for the customer's default delivery site. Used
+   *  to pre-fill the Delivery Location on a new trip and compute an
+   *  approximate Haversine distance. */
+  siteLat?: number | null;
+  siteLng?: number | null;
   openingBalance?: number; // amount customer already owes (Dr)
   advancePayment?: number; // amount customer has paid in advance (Cr)
   /** Flag to remind you to follow up with this customer (highlighted on Home). */
@@ -28,6 +33,21 @@ export type Vehicle = {
   number: string;
 };
 
+/**
+ * A saved loading point — the origin of a trip (quarry, plant, godown).
+ * Stored per-tenant like Materials / Vehicles. Optional lat/lng let us
+ * compute a Haversine straight-line distance to the delivery location
+ * without depending on any paid mapping API.
+ */
+export type LoadingPoint = {
+  id: string;
+  adminId?: string | null;
+  name: string;
+  lat?: number | null;
+  lng?: number | null;
+  createdAt: string;
+};
+
 export type DriverType = "salaried" | "rent";
 
 export type Driver = {
@@ -48,6 +68,21 @@ export type Trip = {
   dcNo: string;
   billPhoto?: string; // data URL or file URI
   siteLandmark?: string;
+  /** ID of the LoadingPoint (origin) the trip started from. */
+  loadingPointId?: string | null;
+  /** Denormalized loading-point name so ledgers stay readable if the
+   *  underlying LoadingPoint is later deleted. */
+  loadingPointName?: string;
+  /** Loading-point coordinates captured at save time. */
+  loadingLat?: number | null;
+  loadingLng?: number | null;
+  /** Delivery-location coordinates captured at save time (may be
+   *  copied from the customer's default site, or pinned live). */
+  deliveryLat?: number | null;
+  deliveryLng?: number | null;
+  /** Straight-line distance in km, computed via Haversine when both
+   *  sets of coords are known. Null when either point is missing. */
+  distanceKm?: number | null;
   materialId: string;
   /**
    * Denormalized material name at the time of writing. Falls back to this

@@ -15,7 +15,8 @@ export type PickerEntityKind =
   | "customer"
   | "material"
   | "vehicle"
-  | "driver";
+  | "driver"
+  | "loadingPoint";
 
 let lastAdded: { kind: PickerEntityKind; id: string } | null = null;
 

@@ -159,6 +159,15 @@ export default function ManageScreen() {
             onPress={() => router.push("/add-vehicle")}
           />
         ) : null}
+        {hasAccess(me, "canAccessVehicles") ? (
+          <Row
+            icon="📍"
+            label="Loading Points"
+            hint="Save quarries/plants with GPS pin"
+            testID="manage-loading-points"
+            onPress={() => router.push("/add-loading-point")}
+          />
+        ) : null}
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
             icon="🚚"

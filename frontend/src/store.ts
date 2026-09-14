@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
@@ -7,6 +7,7 @@ const K = {
   customers: "gsm:customers",
   materials: "gsm:materials",
   vehicles: "gsm:vehicles",
+  loadingPoints: "gsm:loading_points",
   drivers: "gsm:drivers",
   trips: "gsm:trips",
   payments: "gsm:payments",
@@ -287,6 +288,63 @@ export async function deleteVehicle(id: string): Promise<void> {
     list.filter((v) => v.id !== id),
   );
   pushDelete("vehicles", id);
+}
+
+// ------------------ Loading Points ------------------
+export async function listLoadingPoints(): Promise<LoadingPoint[]> {
+  const list = await readList<LoadingPoint>(K.loadingPoints);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope);
+}
+async function listAllLoadingPointsRaw(): Promise<LoadingPoint[]> {
+  return readList<LoadingPoint>(K.loadingPoints);
+}
+export async function getLoadingPoint(id: string): Promise<LoadingPoint | null> {
+  const list = await listLoadingPoints();
+  return list.find((lp) => lp.id === id) || null;
+}
+export async function addLoadingPoint(
+  input: Omit<LoadingPoint, "id" | "createdAt" | "adminId">,
+): Promise<LoadingPoint> {
+  const list = await listAllLoadingPointsRaw();
+  const scope = await getMyAdminScope();
+  const lp: LoadingPoint = {
+    id: uid(),
+    adminId: scope,
+    name: input.name.trim(),
+    lat: input.lat ?? null,
+    lng: input.lng ?? null,
+    createdAt: new Date().toISOString(),
+  };
+  list.push(lp);
+  await writeList(K.loadingPoints, list);
+  pushEntity("loading_points", lp);
+  return lp;
+}
+export async function updateLoadingPoint(
+  id: string,
+  patch: Partial<Omit<LoadingPoint, "id" | "adminId" | "createdAt">>,
+): Promise<void> {
+  const list = await listAllLoadingPointsRaw();
+  const next = list.map((lp) =>
+    lp.id === id
+      ? {
+          ...lp,
+          ...patch,
+          name: patch.name != null ? patch.name.trim() : lp.name,
+        }
+      : lp,
+  );
+  await writeList(K.loadingPoints, next);
+  pushUpdate("loading_points", id, patch);
+}
+export async function deleteLoadingPoint(id: string): Promise<void> {
+  const list = await listAllLoadingPointsRaw();
+  await writeList(
+    K.loadingPoints,
+    list.filter((lp) => lp.id !== id),
+  );
+  pushDelete("loading_points", id);
 }
 
 // ------------------ Drivers ------------------

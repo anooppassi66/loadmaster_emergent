@@ -122,6 +122,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "add-trip": true,
           "add-customer": perms?.canAddCustomer !== false,
           "add-vehicle": perms?.canAddVehicle !== false,
+          "add-loading-point": true,
           "add-driver": perms?.canAddDriver === true,
           "add-material": perms?.canAccessMaterials !== false,
           "add-expense": perms?.canAddExpense !== false,
@@ -194,6 +195,7 @@ export default function RootLayout() {
                 <Stack.Screen name="add-customer" options={{ presentation: "card" }} />
                 <Stack.Screen name="add-material" options={{ presentation: "card" }} />
                 <Stack.Screen name="add-vehicle" options={{ presentation: "card" }} />
+                <Stack.Screen name="add-loading-point" options={{ presentation: "card" }} />
                 <Stack.Screen name="add-driver" options={{ presentation: "card" }} />
                 <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
                 <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />

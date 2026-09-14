@@ -19,12 +19,13 @@ import {
   getTrip,
   listCustomers,
   listDrivers,
+  listLoadingPoints,
   listMaterials,
   listVehicles,
   StorageQuotaError,
   updateTrip,
 } from "../src/store";
-import type { Customer, Driver, Material, Vehicle } from "../src/types";
+import type { Customer, Driver, LoadingPoint, Material, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -34,6 +35,8 @@ import { BillPhotoField } from "../src/BillPhotoField";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
+import { getCurrentCoords, haversineKm } from "../src/geo";
+import Ionicons from "@react-native-vector-icons/ionicons";
 
 type Errors = Partial<Record<
   | "customer"
@@ -78,6 +81,13 @@ export default function AddTripScreen() {
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [siteLandmark, setSiteLandmark] = useState("");
+  // Loading Point + delivery coords (offline Haversine distance calc)
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
+  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
+  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
+  const [capturingDelivery, setCapturingDelivery] = useState(false);
   // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
@@ -108,16 +118,18 @@ export default function AddTripScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
-    const [c, m, v, dr] = await Promise.all([
+    const [c, m, v, dr, lps] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
+      listLoadingPoints(),
     ]);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    setLoadingPoints(lps);
     // If we just returned from an inline "+ Add New" picker flow, auto-select
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
@@ -140,6 +152,10 @@ export default function AddTripScreen() {
     if (newDrv && dr.some((x) => x.id === newDrv)) {
       setDriverId(newDrv);
       setErrors((e) => ({ ...e, driver: undefined }));
+    }
+    const newLp = consumeLastAdded("loadingPoint");
+    if (newLp && lps.some((x) => x.id === newLp)) {
+      setLoadingPointId(newLp);
     }
   }, []);
 
@@ -181,6 +197,9 @@ export default function AddTripScreen() {
       setDcNo(t.dcNo);
       setBillPhoto(t.billPhoto);
       setSiteLandmark(t.siteLandmark || "");
+      setLoadingPointId(t.loadingPointId ?? null);
+      setDeliveryLat(t.deliveryLat ?? null);
+      setDeliveryLng(t.deliveryLng ?? null);
       // Backfill purchase from legacy costPerUnit if present
       const pQty =
         t.purchaseQuantity != null
@@ -240,6 +259,89 @@ export default function AddTripScreen() {
   const matName = materials.find((m) => m.id === materialId)?.name;
   const vehNum = vehicles.find((v) => v.id === vehicleId)?.number;
   const driverName = drivers.find((d) => d.id === driverId)?.name;
+
+  // Selected loading point + its saved GPS pin
+  const selectedLp = useMemo(
+    () => loadingPoints.find((lp) => lp.id === loadingPointId) || null,
+    [loadingPoints, loadingPointId],
+  );
+
+  // Auto-fill Delivery coords from the customer's saved default site
+  // whenever the customer changes and delivery hasn't been captured yet.
+  useEffect(() => {
+    if (!customerId) return;
+    if (deliveryLat != null || deliveryLng != null) return;
+    const c = customers.find((x) => x.id === customerId);
+    if (c?.siteLat != null && c?.siteLng != null) {
+      setDeliveryLat(c.siteLat);
+      setDeliveryLng(c.siteLng);
+    }
+  }, [customerId, customers, deliveryLat, deliveryLng]);
+
+  // Live Haversine distance between the two pins (null when either missing)
+  const distanceKm = useMemo(
+    () =>
+      haversineKm(
+        selectedLp ? { lat: selectedLp.lat, lng: selectedLp.lng } : null,
+        deliveryLat != null && deliveryLng != null
+          ? { lat: deliveryLat, lng: deliveryLng }
+          : null,
+      ),
+    [selectedLp, deliveryLat, deliveryLng],
+  );
+
+  // Capture the driver's current GPS as the delivery location.
+  const onCaptureDelivery = async () => {
+    setCapturingDelivery(true);
+    try {
+      const c = await getCurrentCoords();
+      if (!c) {
+        toast.error("Couldn't read GPS. Enable Location and try again.");
+        return;
+      }
+      setDeliveryLat(c.lat);
+      setDeliveryLng(c.lng);
+      toast.success("Delivery location captured");
+    } finally {
+      setCapturingDelivery(false);
+    }
+  };
+
+  // Clear the current delivery pin so the user can re-capture / pick.
+  const onClearDelivery = () => {
+    setDeliveryLat(null);
+    setDeliveryLng(null);
+  };
+
+  // Swap the loading-point and delivery pins. Only meaningful when both
+  // sides have coords — we swap the coords and clear the loading-point
+  // *id* since the pin no longer matches a saved LoadingPoint record.
+  // Users can then save the new origin from the Loading Points screen.
+  const onSwapLocations = () => {
+    if (!selectedLp || deliveryLat == null || deliveryLng == null) {
+      toast.error("Set both locations before swapping");
+      return;
+    }
+    const prevLpLat = selectedLp.lat ?? null;
+    const prevLpLng = selectedLp.lng ?? null;
+    if (prevLpLat == null || prevLpLng == null) return;
+    setDeliveryLat(prevLpLat);
+    setDeliveryLng(prevLpLng);
+    // Try to find a saved loading point at the previous delivery coords
+    const match = loadingPoints.find(
+      (lp) =>
+        lp.lat != null &&
+        lp.lng != null &&
+        Math.abs((lp.lat as number) - (deliveryLat as number)) < 0.0002 &&
+        Math.abs((lp.lng as number) - (deliveryLng as number)) < 0.0002,
+    );
+    setLoadingPointId(match ? match.id : null);
+    if (!match) {
+      toast.success(
+        "Swapped. Save the new origin from Loading Points to name it.",
+      );
+    }
+  };
 
   const validate = (): Errors => {
     const e: Errors = {};
@@ -326,6 +428,13 @@ export default function AddTripScreen() {
       dcNo,
       billPhoto,
       siteLandmark,
+      loadingPointId: loadingPointId || null,
+      loadingPointName: selectedLp?.name || undefined,
+      loadingLat: selectedLp?.lat ?? null,
+      loadingLng: selectedLp?.lng ?? null,
+      deliveryLat: deliveryLat ?? null,
+      deliveryLng: deliveryLng ?? null,
+      distanceKm: distanceKm ?? null,
       quantity: saleQty,
       rate: saleRate,
       amount,
@@ -489,6 +598,120 @@ export default function AddTripScreen() {
             }}
             error={errors.siteLocation}
           />
+
+          {/* --- GPS-based distance section --------------------------- */}
+          <View style={styles.gpsRow}>
+            <View style={styles.gpsCol}>
+              <Text style={styles.gpsLabel}>
+                Loading Point <Text style={styles.req}>*</Text>
+              </Text>
+              <Pressable
+                testID="add-trip-loading-point"
+                onPress={() => setShowLoadingPointPicker(true)}
+                style={({ pressed }) => [
+                  styles.gpsPicker,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="location" size={16} color={colors.brand} />
+                <Text
+                  style={[
+                    styles.gpsPickerText,
+                    !selectedLp && styles.gpsPickerPlaceholder,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedLp?.name || "Search or select…"}
+                </Text>
+                <Ionicons name="chevron-down" size={14} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              testID="add-trip-swap-locations"
+              onPress={onSwapLocations}
+              style={({ pressed }) => [
+                styles.swapBtn,
+                pressed && { opacity: 0.8 },
+              ]}
+              hitSlop={6}
+            >
+              <Ionicons name="swap-horizontal" size={18} color="#B45309" />
+            </Pressable>
+
+            <View style={styles.gpsCol}>
+              <Text style={styles.gpsLabel}>
+                Delivery Location <Text style={styles.req}>*</Text>
+              </Text>
+              <Pressable
+                testID="add-trip-delivery-location"
+                onPress={
+                  deliveryLat != null && deliveryLng != null
+                    ? onClearDelivery
+                    : onCaptureDelivery
+                }
+                disabled={capturingDelivery}
+                style={({ pressed }) => [
+                  styles.gpsPicker,
+                  pressed && { opacity: 0.85 },
+                  capturingDelivery && { opacity: 0.6 },
+                ]}
+              >
+                <Ionicons
+                  name={
+                    deliveryLat != null && deliveryLng != null
+                      ? "location"
+                      : "locate"
+                  }
+                  size={16}
+                  color={
+                    deliveryLat != null && deliveryLng != null
+                      ? colors.success
+                      : colors.brand
+                  }
+                />
+                <Text
+                  style={[
+                    styles.gpsPickerText,
+                    deliveryLat == null && styles.gpsPickerPlaceholder,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {capturingDelivery
+                    ? "Reading GPS…"
+                    : deliveryLat != null && deliveryLng != null
+                      ? `${deliveryLat.toFixed(4)}, ${deliveryLng.toFixed(4)}`
+                      : "Tap to capture GPS"}
+                </Text>
+                {deliveryLat != null && deliveryLng != null ? (
+                  <Ionicons name="close-circle" size={14} color={colors.muted} />
+                ) : (
+                  <Ionicons name="chevron-down" size={14} color={colors.muted} />
+                )}
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.distanceBar}>
+            <View style={styles.distanceIconWrap}>
+              <Ionicons name="analytics" size={16} color={colors.brand} />
+            </View>
+            <Text style={styles.distanceLabel}>Distance</Text>
+            <Text style={styles.distanceValue}>
+              {distanceKm != null ? `${distanceKm} KM` : "—"}
+            </Text>
+            {distanceKm != null ? (
+              <View style={styles.autoBadge}>
+                <Ionicons name="checkmark-circle" size={12} color={colors.success} />
+                <Text style={styles.autoBadgeText}>Auto Generated</Text>
+              </View>
+            ) : (
+              <View style={styles.pendingBadge}>
+                <Text style={styles.pendingBadgeText}>Pick both locations</Text>
+              </View>
+            )}
+          </View>
+          {/* ----------------------------------------------------------- */}
           <BillPhotoField
             testID="add-trip-bill-photo"
             label="Bill Photo (optional)"
@@ -794,6 +1017,27 @@ export default function AddTripScreen() {
             : undefined
         }
       />
+      <PickerModal
+        visible={showLoadingPointPicker}
+        onClose={() => setShowLoadingPointPicker(false)}
+        title="Select Loading Point"
+        options={loadingPoints.map((lp) => ({
+          id: lp.id,
+          label: lp.name,
+          hint:
+            lp.lat != null && lp.lng != null
+              ? `${lp.lat.toFixed(4)}, ${lp.lng.toFixed(4)}`
+              : "No GPS pin",
+        }))}
+        onSelect={(id) => setLoadingPointId(id)}
+        emptyText="No loading points yet"
+        onAddNew={() =>
+          router.push({
+            pathname: "/add-loading-point",
+            params: { pickerReturn: "1" },
+          })
+        }
+      />
     </View>
   );
 }
@@ -824,6 +1068,123 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
+  gpsRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  gpsCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  gpsLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginBottom: 6,
+    letterSpacing: 0.2,
+  },
+  req: { color: colors.error, fontWeight: "900" },
+  gpsPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 44,
+    paddingHorizontal: spacing.sm + 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  gpsPickerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+  },
+  gpsPickerPlaceholder: {
+    color: colors.muted,
+    fontWeight: "500",
+    fontFamily: undefined as any,
+  },
+  swapBtn: {
+    width: 34,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  distanceBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    marginBottom: spacing.sm,
+  },
+  distanceIconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  distanceLabel: {
+    color: colors.brand,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  distanceValue: {
+    flex: 1,
+    color: colors.brand,
+    fontSize: 15,
+    fontWeight: "900",
+    fontFamily: monoFont,
+    textAlign: "right",
+  },
+  autoBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    backgroundColor: "#DCFCE7",
+    borderColor: "#86EFAC",
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  autoBadgeText: {
+    color: colors.success,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  pendingBadge: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  pendingBadgeText: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+
   row: { flexDirection: "row" },
   footer: {
     padding: spacing.lg,
