@@ -80,6 +80,9 @@ export type Trip = {
    *  copied from the customer's default site, or pinned live). */
   deliveryLat?: number | null;
   deliveryLng?: number | null;
+  /** Free-form delivery address label saved from the map picker (e.g.
+   *  a reverse-geocoded street name or a user-typed search result). */
+  deliveryAddress?: string | null;
   /** Straight-line distance in km, computed via Haversine when both
    *  sets of coords are known. Null when either point is missing. */
   distanceKm?: number | null;

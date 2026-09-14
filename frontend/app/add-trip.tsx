@@ -37,6 +37,7 @@ import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoords, haversineKm } from "../src/geo";
+import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 
 type Errors = Partial<Record<
@@ -87,9 +88,11 @@ export default function AddTripScreen() {
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [deliveryAddress, setDeliveryAddress] = useState<string>("");
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
+  const [showLoadingMap, setShowLoadingMap] = useState(false);
+  const [showDeliveryMap, setShowDeliveryMap] = useState(false);
   const [capturingLoading, setCapturingLoading] = useState(false);
-  const [capturingDelivery, setCapturingDelivery] = useState(false);
   // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
@@ -202,6 +205,7 @@ export default function AddTripScreen() {
       setLoadingPointId(t.loadingPointId ?? null);
       setDeliveryLat(t.deliveryLat ?? null);
       setDeliveryLng(t.deliveryLng ?? null);
+      setDeliveryAddress(t.deliveryAddress || "");
       // Backfill purchase from legacy costPerUnit if present
       const pQty =
         t.purchaseQuantity != null
@@ -292,27 +296,62 @@ export default function AddTripScreen() {
     [selectedLp, deliveryLat, deliveryLng],
   );
 
-  // Capture the driver's current GPS as the delivery location.
+  // Capture the driver's current GPS as the delivery location (legacy
+  // quick-capture helper — no longer used by the primary UI which now
+  // opens a map popup, but kept for any future one-tap re-capture flow).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const onCaptureDelivery = async () => {
-    setCapturingDelivery(true);
-    try {
-      const c = await getCurrentCoords();
-      if (!c) {
-        toast.error("Couldn't read GPS. Enable Location and try again.");
-        return;
-      }
-      setDeliveryLat(c.lat);
-      setDeliveryLng(c.lng);
-      toast.success("Delivery location captured");
-    } finally {
-      setCapturingDelivery(false);
+    const c = await getCurrentCoords();
+    if (!c) {
+      toast.error("Couldn't read GPS. Enable Location and try again.");
+      return;
     }
+    setDeliveryLat(c.lat);
+    setDeliveryLng(c.lng);
+    toast.success("Delivery location captured");
   };
 
   // Clear the current delivery pin so the user can re-capture / pick.
   const onClearDelivery = () => {
     setDeliveryLat(null);
     setDeliveryLng(null);
+    setDeliveryAddress("");
+  };
+
+  // Called when the user hits **Save Location** in the map popup for
+  // the Loading Point. Persists the pin as a saved LoadingPoint record
+  // (auto-named when the user didn't supply one) so the same origin is
+  // reusable across trips.
+  const onLoadingMapSave = async (r: {
+    address: string;
+    lat: number;
+    lng: number;
+  }) => {
+    const nextIdx = loadingPoints.length + 1;
+    const autoName =
+      r.address && r.address.trim().length > 0
+        ? r.address.split(",")[0].trim().slice(0, 60)
+        : `Loading Point ${nextIdx}`;
+    const created = await addLoadingPoint({
+      name: autoName,
+      lat: r.lat,
+      lng: r.lng,
+    });
+    setLoadingPoints((prev) => [...prev, created]);
+    setLoadingPointId(created.id);
+    toast.success(`Loading point saved${autoName ? ` · ${autoName}` : ""}`);
+  };
+
+  // Delivery map save → just store on the trip; no separate record.
+  const onDeliveryMapSave = (r: {
+    address: string;
+    lat: number;
+    lng: number;
+  }) => {
+    setDeliveryLat(r.lat);
+    setDeliveryLng(r.lng);
+    setDeliveryAddress(r.address || "");
+    toast.success("Delivery location saved");
   };
 
   // Header action inside the Loading Point picker: capture the driver's
@@ -467,6 +506,7 @@ export default function AddTripScreen() {
       loadingLng: selectedLp?.lng ?? null,
       deliveryLat: deliveryLat ?? null,
       deliveryLng: deliveryLng ?? null,
+      deliveryAddress: deliveryAddress || null,
       distanceKm: distanceKm ?? null,
       quantity: saleQty,
       rate: saleRate,
@@ -640,13 +680,13 @@ export default function AddTripScreen() {
               </Text>
               <Pressable
                 testID="add-trip-loading-point"
-                onPress={() => setShowLoadingPointPicker(true)}
+                onPress={() => setShowLoadingMap(true)}
                 style={({ pressed }) => [
                   styles.gpsPicker,
                   pressed && { opacity: 0.85 },
                 ]}
               >
-                <Ionicons name="location" size={16} color={colors.brand} />
+                <Ionicons name="map" size={16} color={colors.brand} />
                 <Text
                   style={[
                     styles.gpsPickerText,
@@ -654,9 +694,9 @@ export default function AddTripScreen() {
                   ]}
                   numberOfLines={1}
                 >
-                  {selectedLp?.name || "Search or select…"}
+                  {selectedLp?.name || "Tap to pick on map"}
                 </Text>
-                <Ionicons name="chevron-down" size={14} color={colors.muted} />
+                <Ionicons name="chevron-forward" size={14} color={colors.muted} />
               </Pressable>
             </View>
 
@@ -678,23 +718,17 @@ export default function AddTripScreen() {
               </Text>
               <Pressable
                 testID="add-trip-delivery-location"
-                onPress={
-                  deliveryLat != null && deliveryLng != null
-                    ? onClearDelivery
-                    : onCaptureDelivery
-                }
-                disabled={capturingDelivery}
+                onPress={() => setShowDeliveryMap(true)}
                 style={({ pressed }) => [
                   styles.gpsPicker,
                   pressed && { opacity: 0.85 },
-                  capturingDelivery && { opacity: 0.6 },
                 ]}
               >
                 <Ionicons
                   name={
                     deliveryLat != null && deliveryLng != null
                       ? "location"
-                      : "locate"
+                      : "map"
                   }
                   size={16}
                   color={
@@ -710,16 +744,26 @@ export default function AddTripScreen() {
                   ]}
                   numberOfLines={1}
                 >
-                  {capturingDelivery
-                    ? "Reading GPS…"
+                  {deliveryAddress
+                    ? deliveryAddress.split(",").slice(0, 2).join(",")
                     : deliveryLat != null && deliveryLng != null
                       ? `${deliveryLat.toFixed(4)}, ${deliveryLng.toFixed(4)}`
-                      : "Tap to capture GPS"}
+                      : "Tap to pick on map"}
                 </Text>
                 {deliveryLat != null && deliveryLng != null ? (
-                  <Ionicons name="close-circle" size={14} color={colors.muted} />
+                  <Pressable
+                    onPress={onClearDelivery}
+                    hitSlop={8}
+                    testID="add-trip-clear-delivery"
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={14}
+                      color={colors.muted}
+                    />
+                  </Pressable>
                 ) : (
-                  <Ionicons name="chevron-down" size={14} color={colors.muted} />
+                  <Ionicons name="chevron-forward" size={14} color={colors.muted} />
                 )}
               </Pressable>
             </View>
@@ -1077,6 +1121,40 @@ export default function AddTripScreen() {
             pathname: "/add-loading-point",
             params: { pickerReturn: "1" },
           })
+        }
+      />
+
+      {/* Map picker for Loading Point — search / pan / current location */}
+      <LocationPickerModal
+        visible={showLoadingMap}
+        onClose={() => setShowLoadingMap(false)}
+        onConfirm={onLoadingMapSave}
+        title="Loading Point"
+        initial={
+          selectedLp && selectedLp.lat != null && selectedLp.lng != null
+            ? {
+                address: selectedLp.name,
+                lat: selectedLp.lat,
+                lng: selectedLp.lng,
+              }
+            : null
+        }
+      />
+
+      {/* Map picker for Delivery Address */}
+      <LocationPickerModal
+        visible={showDeliveryMap}
+        onClose={() => setShowDeliveryMap(false)}
+        onConfirm={onDeliveryMapSave}
+        title="Delivery Address"
+        initial={
+          deliveryLat != null && deliveryLng != null
+            ? {
+                address: deliveryAddress,
+                lat: deliveryLat,
+                lng: deliveryLng,
+              }
+            : null
         }
       />
     </View>
