@@ -2061,6 +2061,10 @@ export type SystemNotification = {
   /** Role that should see this notification. When set, users with a
    *  different role skip the card even if their tenant matches. */
   targetRole?: "admin" | "supervisor" | null;
+  /** When set, ONLY this user sees the notification (still in addition
+   *  to the tenant + role filters). Used for "follow-up cleared" pings
+   *  that should reach only the supervisor who originally flagged. */
+  targetUserId?: string | null;
   /** Optional list of user ids that should NOT see the card (e.g. the
    *  user who triggered it). */
   excludeUserIds?: string[];
@@ -2086,6 +2090,7 @@ export async function pushSystemNotification(input: {
   body: string;
   href?: string | null;
   targetRole?: "admin" | "supervisor" | null;
+  targetUserId?: string | null;
   excludeUserIds?: string[];
 }): Promise<void> {
   const scope = await getMyAdminScope();
@@ -2104,6 +2109,7 @@ export async function pushSystemNotification(input: {
     body: input.body,
     href: input.href || null,
     targetRole: input.targetRole ?? null,
+    targetUserId: input.targetUserId ?? null,
     excludeUserIds: input.excludeUserIds || [],
     readBy: [],
     createdAt: new Date().toISOString(),
@@ -2128,6 +2134,7 @@ export async function listMyUnreadNotifications(): Promise<SystemNotification[]>
   return list
     .filter((n) => (n.adminId || null) === (scope || null))
     .filter((n) => !n.targetRole || n.targetRole === me.role)
+    .filter((n) => !n.targetUserId || n.targetUserId === me.id)
     .filter((n) => !(n.excludeUserIds || []).includes(me.id))
     .filter((n) => !(n.readBy || []).includes(me.id))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));

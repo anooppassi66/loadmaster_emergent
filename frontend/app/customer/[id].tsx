@@ -330,16 +330,18 @@ export default function CustomerLedgerScreen() {
   const onToggleFollowUp = async () => {
     if (!id || !customer) return;
     if (customer.followUp) {
+      // Remember who flagged the customer BEFORE we clear the fields.
+      const flaggedBy = customer.followUpByUserId || null;
       // Already flagged → clear it
       await updateCustomer(id, {
         followUp: false,
         followUpAt: null,
         followUpNote: "",
+        followUpByUserId: null,
       });
-      // Ping supervisors so the person who originally flagged the
-      // customer knows their concern was acknowledged. Admins & super
-      // admins clear follow-ups; the acting user is excluded so they
-      // don't self-notify.
+      // Ping the supervisor who originally set the flag — falls back to
+      // the entire supervisor role if we don't have a specific user id
+      // (e.g. legacy follow-ups created before this feature shipped).
       if (me && me.role !== "supervisor") {
         try {
           await pushSystemNotification({
@@ -347,7 +349,8 @@ export default function CustomerLedgerScreen() {
             title: "Follow-up cleared",
             body: `${me?.name || "Admin"} cleared the follow-up flag on ${customer.name}`,
             href: `/customer/${customer.id}`,
-            targetRole: "supervisor",
+            targetRole: flaggedBy ? null : "supervisor",
+            targetUserId: flaggedBy || null,
             excludeUserIds: [me.id],
           });
         } catch {
@@ -405,6 +408,7 @@ export default function CustomerLedgerScreen() {
       followUp: true,
       followUpAt: iso,
       followUpNote: followUpModal.note.trim() || undefined,
+      followUpByUserId: me?.id || null,
     });
     setFollowUpModal({ open: false, date: "", note: "" });
     await load();

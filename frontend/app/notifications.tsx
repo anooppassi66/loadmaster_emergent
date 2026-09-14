@@ -161,15 +161,18 @@ export default function NotificationsScreen() {
     gstDue;
 
   const onClear = async (id: string) => {
-    // Remember the customer so we can name them in the notification.
+    // Remember the customer + who flagged them BEFORE we clear fields.
     const cust = all.find((cb) => cb.customer.id === id)?.customer;
+    const flaggedBy = cust?.followUpByUserId || null;
     await updateCustomer(id, {
       followUp: false,
       followUpAt: null,
       followUpNote: "",
+      followUpByUserId: null,
     });
-    // Only admins clear follow-ups in practice; ping supervisors so the
-    // person who originally flagged the customer knows it was resolved.
+    // Ping the specific supervisor who flagged this customer. If none
+    // is recorded (legacy follow-ups), fall back to pinging every
+    // supervisor in the tenant so the message still surfaces.
     if (!isSupervisor && cust) {
       try {
         await pushSystemNotification({
@@ -177,7 +180,8 @@ export default function NotificationsScreen() {
           title: "Follow-up cleared",
           body: `${me?.name || "Admin"} cleared the follow-up flag on ${cust.name}`,
           href: `/customer/${cust.id}`,
-          targetRole: "supervisor",
+          targetRole: flaggedBy ? null : "supervisor",
+          targetUserId: flaggedBy || null,
           excludeUserIds: me?.id ? [me.id] : undefined,
         });
       } catch {

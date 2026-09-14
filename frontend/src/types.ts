@@ -18,6 +18,11 @@ export type Customer = {
   followUpAt?: string | null;
   /** Optional note attached to the follow-up (e.g. "Called Mon", "Promised Fri"). */
   followUpNote?: string;
+  /** User id of the person who last set the follow-up flag. Used to
+   *  send the "follow-up cleared" notification only to that supervisor
+   *  instead of all supervisors in the tenant. */
+  followUpByUserId?: string | null;
+
   createdAt: string;
 };
 
