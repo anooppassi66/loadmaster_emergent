@@ -749,6 +749,9 @@ export default function TripsScreen() {
                 />
                 <Chip label={`Qty ${displayQty}`} tone="neutral" />
                 <Chip label={`₹${displayRate}`} tone="neutral" />
+                {item.distanceKm != null && item.distanceKm > 0 ? (
+                  <Chip label={`📏 ${item.distanceKm} km`} tone="info" />
+                ) : null}
                 {veh ? (
                   <Chip label={veh.number} tone="info" />
                 ) : item.vehicleNumber ? (

@@ -174,14 +174,25 @@ export function LocationPickerModal({
     const startLat = ${start.lat};
     const startLng = ${start.lng};
     const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([startLat, startLng], 15);
-    // ---- Google-Maps-style light basemap ------------------------------
-    // Uses **Carto Voyager** raster tiles which closely mimic Google's
-    // default light street map (cream landmass, blue water, green
-    // highways, muted road hierarchy) — completely free and no API key.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // ---- Bilingual (local + English) light basemap --------------------
+    // We layer two free tile services so the map shows BOTH the native
+    // script (e.g. Telugu "మియాపూర్") *and* the English transliteration
+    // ("Miyapur") — mimicking Google Maps' bilingual look in India.
+    //
+    //   • Base = OpenStreetMap Standard renders the primary "name" tag
+    //     which in India is the native script (Telugu / Hindi / etc.)
+    //   • Overlay = Carto "Voyager only labels" adds English place and
+    //     road labels on top with a soft halo
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      subdomains: 'abc',
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
       subdomains: 'abcd',
-      attribution: 'Map &copy; CARTO &nbsp;|&nbsp; &copy; OpenStreetMap contributors',
+      pane: 'overlayPane',
+      opacity: 1,
     }).addTo(map);
 
     // Live "me" dot (Google-Maps-style blue puck with halo)
