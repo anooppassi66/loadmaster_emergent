@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  addLoadingPoint,
   addTrip,
   clearAllBillPhotos,
   formatCurrency,
@@ -87,6 +88,7 @@ export default function AddTripScreen() {
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
+  const [capturingLoading, setCapturingLoading] = useState(false);
   const [capturingDelivery, setCapturingDelivery] = useState(false);
   // Sale
   const [qty, setQty] = useState("");
@@ -311,6 +313,37 @@ export default function AddTripScreen() {
   const onClearDelivery = () => {
     setDeliveryLat(null);
     setDeliveryLng(null);
+  };
+
+  // Header action inside the Loading Point picker: capture the driver's
+  // current GPS and instantly save it as a fresh Loading Point so it
+  // behaves *just like* the Delivery Location button. The auto-name uses
+  // a rolling "Loading Point N" counter so the record is discoverable in
+  // the manager screen; users can rename it later.
+  const onUseCurrentLocationForLoadingPoint = async () => {
+    setCapturingLoading(true);
+    try {
+      const c = await getCurrentCoords();
+      if (!c) {
+        toast.error("Couldn't read GPS. Enable Location and try again.");
+        return;
+      }
+      // Pick a friendly auto-name based on existing count.
+      const nextIdx = loadingPoints.length + 1;
+      const autoName = `Loading Point ${nextIdx}`;
+      const created = await addLoadingPoint({
+        name: autoName,
+        lat: c.lat,
+        lng: c.lng,
+      });
+      // Refresh local list and select the new record.
+      setLoadingPoints((prev) => [...prev, created]);
+      setLoadingPointId(created.id);
+      setShowLoadingPointPicker(false);
+      toast.success(`Saved as ${autoName}`);
+    } finally {
+      setCapturingLoading(false);
+    }
   };
 
   // Swap the loading-point and delivery pins. Only meaningful when both
@@ -1030,7 +1063,15 @@ export default function AddTripScreen() {
               : "No GPS pin",
         }))}
         onSelect={(id) => setLoadingPointId(id)}
-        emptyText="No loading points yet"
+        emptyText="No loading points yet — tap 'Use current location' above"
+        headerAction={{
+          label: "Use current location",
+          hint: "Auto-save this spot as a new loading point",
+          icon: <Ionicons name="locate" size={16} color={colors.success} />,
+          loading: capturingLoading,
+          onPress: onUseCurrentLocationForLoadingPoint,
+          testID: "picker-lp-use-location",
+        }}
         onAddNew={() =>
           router.push({
             pathname: "/add-loading-point",

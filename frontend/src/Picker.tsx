@@ -17,6 +17,15 @@ export type PickerOption = {
   hint?: string;
 };
 
+export type PickerHeaderAction = {
+  label: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  onPress: () => void | Promise<void>;
+  loading?: boolean;
+  testID?: string;
+};
+
 export function PickerModal({
   visible,
   onClose,
@@ -25,6 +34,7 @@ export function PickerModal({
   onSelect,
   emptyText,
   onAddNew,
+  headerAction,
   testID,
 }: {
   visible: boolean;
@@ -34,6 +44,7 @@ export function PickerModal({
   onSelect: (id: string) => void;
   emptyText?: string;
   onAddNew?: () => void;
+  headerAction?: PickerHeaderAction;
   testID?: string;
 }) {
   const insets = useSafeAreaInsets();
@@ -76,6 +87,32 @@ export function PickerModal({
           style={styles.search}
           testID="picker-search"
         />
+        {headerAction ? (
+          <Pressable
+            testID={headerAction.testID || "picker-header-action"}
+            onPress={async () => {
+              await headerAction.onPress();
+            }}
+            disabled={headerAction.loading}
+            style={({ pressed }) => [
+              styles.headerAction,
+              pressed && { opacity: 0.85 },
+              headerAction.loading && { opacity: 0.6 },
+            ]}
+          >
+            {headerAction.icon ? (
+              <View style={styles.headerActionIcon}>{headerAction.icon}</View>
+            ) : null}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerActionLabel}>
+                {headerAction.loading ? "Getting location…" : headerAction.label}
+              </Text>
+              {headerAction.hint ? (
+                <Text style={styles.headerActionHint}>{headerAction.hint}</Text>
+              ) : null}
+            </View>
+          </Pressable>
+        ) : null}
         <FlatList
           data={filtered}
           keyExtractor={(i) => i.id}
@@ -170,6 +207,37 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: spacing.md,
     color: colors.onSurface,
+  },
+  headerAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1,
+    borderColor: "#86EFAC",
+    marginBottom: spacing.sm + 2,
+  },
+  headerActionIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerActionLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.success,
+    letterSpacing: 0.2,
+  },
+  headerActionHint: {
+    fontSize: 11.5,
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
   },
   item: {
     paddingVertical: 14,
