@@ -88,15 +88,12 @@ export function LocationPickerModal({
     html,body { margin:0; padding:0; height:100%; width:100%; font-family:-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif; background:#F1F5F9; }
     #app { display:flex; flex-direction:column; height:100vh; position:relative; }
     .search-wrap { position:relative; padding:10px 12px; background:#FFFFFF; border-bottom:1px solid #E2E8F0; box-shadow:0 1px 2px rgba(15,23,42,0.03); z-index:9000; }
-    .search-input { width:100%; box-sizing:border-box; padding:12px 82px 12px 14px; border:1px solid #E2E8F0; border-radius:12px; font-size:14px; outline:none; background:#F8FAFC; color:#0F172A; }
+    .search-input { width:100%; box-sizing:border-box; padding:12px 44px 12px 14px; border:1px solid #E2E8F0; border-radius:12px; font-size:14px; outline:none; background:#F8FAFC; color:#0F172A; }
     .search-input:focus { border-color:#1A365D; background:#FFFFFF; }
-    .clear-btn { position:absolute; top:20px; right:56px; width:26px; height:26px; border-radius:13px; background:#E2E8F0; border:none; display:none; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+    .clear-btn { position:absolute; top:20px; right:20px; width:26px; height:26px; border-radius:13px; background:#E2E8F0; border:none; display:none; align-items:center; justify-content:center; cursor:pointer; padding:0; }
     .clear-btn.show { display:flex; }
     .clear-btn:active { background:#CBD5E1; }
     .clear-btn svg { width:12px; height:12px; }
-    .locate-btn { position:absolute; top:16px; right:20px; width:34px; height:34px; border-radius:17px; background:#EFF6FF; border:1px solid #BFDBFE; display:flex; align-items:center; justify-content:center; cursor:pointer; }
-    .locate-btn svg { width:16px; height:16px; }
-    .locate-btn.busy { opacity:0.6; }
     .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; max-height:260px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; }
     .results.open { display:block; }
     .result-row { padding:12px; border-bottom:1px solid #F1F5F9; cursor:pointer; font-size:13px; color:#0F172A; }
@@ -138,9 +135,6 @@ export function LocationPickerModal({
       <button id="clear" class="clear-btn" type="button" title="Clear">
         <svg viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
       </button>
-      <div class="locate-btn" id="locate" title="Use current location">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-      </div>
       <div id="results" class="results"></div>
     </div>
     <div id="map"></div>
@@ -336,20 +330,8 @@ export function LocationPickerModal({
     // Reflect initial value in the clear button visibility.
     if ($('search').value && $('search').value.length > 0) $('clear').classList.add('show');
 
-    $('locate').addEventListener('click', () => {
-      const btn = $('locate');
-      btn.classList.add('busy');
-      if (!navigator.geolocation) { toast('GPS not available'); btn.classList.remove('busy'); return; }
-      navigator.geolocation.getCurrentPosition((p) => {
-        btn.classList.remove('busy');
-        updateMeMarker(p.coords.latitude, p.coords.longitude);
-        setPick(p.coords.latitude, p.coords.longitude, null);
-      }, () => { btn.classList.remove('busy'); toast('Location permission denied'); }, { enableHighAccuracy: false, timeout: 10000 });
-    });
-
     // Right-side recenter button — pans to the last known "me" location,
-    // or requests a fresh fix if we don't have one yet. Distinct from
-    // "Locate" which also drops the selection pin at your feet.
+    // or requests a fresh fix if we don't have one yet.
     function recenter() {
       const btn = $('recenter');
       btn.classList.add('busy');
@@ -421,7 +403,7 @@ export function LocationPickerModal({
               {title}
             </Text>
             <Text style={styles.headerSub}>
-              Search, drop a pin or use current location
+              Search, tap the map or use the ⊙ button to recenter
             </Text>
           </View>
         </View>
