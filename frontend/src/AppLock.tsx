@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   Pressable,
@@ -14,32 +14,32 @@ import { signOut } from "./store";
 import { useRouter } from "expo-router";
 
 /**
- * AppLockGate — lock behaviour on cold start only.
+ * AppLockGate — cold-start lock backed by an in-memory session flag.
  *
- *   • The moment the app is launched (or after the OS has killed it and
- *     the user re-opens it), if there's a signed-in user we show the
- *     4-digit PIN prompt before revealing any data.
- *   • Once the correct PIN is entered, the app stays unlocked for the
- *     rest of the session — moving to the background, opening the app
- *     switcher, or receiving a phone call does NOT re-lock.
- *   • Signing in from the Login screen is always considered fresh
- *     authentication, so we skip the PIN prompt immediately after.
- *   • Android FLAG_SECURE stays enabled while signed in so the app
- *     switcher preview is still blanked by the OS — that's a passive
- *     protection with zero UX cost.
+ *   • On JS module load, `sessionUnlocked` starts as `false`. Whenever
+ *     the OS kills the app (or the user swipes it away), the module is
+ *     re-evaluated on next launch, so the flag resets — exactly the
+ *     behaviour we want for App Lock.
+ *   • The Login screen flips `sessionUnlocked = true` after a
+ *     successful sign-in; the PIN keypad here does the same after the
+ *     correct PIN is entered. Signing out (or being kicked) clears it.
+ *   • The gate simply renders the lock overlay whenever
+ *     `ready && user && !sessionUnlocked` — no timing races, no
+ *     one-shot booleans, no risk of "signed in but never asked for PIN"
+ *     that we saw in production APKs.
  */
 export function AppLockGate({ children }: { children: React.ReactNode }) {
-  const { user, ready, refresh } = useAuth();
+  const {
+    user,
+    ready,
+    refresh,
+    sessionUnlocked,
+    markSessionUnlocked,
+  } = useAuth();
   const router = useRouter();
 
-  // Master gate — starts undecided; flipped exactly once on cold start.
-  const [locked, setLocked] = useState(false);
-  // Captures whether a session existed on disk when the app cold-started.
-  // If it did → lock. If not → user is signing in fresh so no lock needed.
-  // "__pending__" is the pre-decision sentinel.
-  const bootUserRef = useRef<string | "__none__" | "__pending__">(
-    "__pending__",
-  );
+  // Whether the lock overlay should be shown right now.
+  const locked = ready && !!user && !sessionUnlocked;
 
   // PIN entry state.
   const [pin, setPin] = useState("");
@@ -56,24 +56,6 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  // Decide once — the first tick where `ready` flips to true.
-  useEffect(() => {
-    if (!ready) return;
-    if (bootUserRef.current !== "__pending__") return;
-    if (user) {
-      // App started with a stored session → this is a cold-open of an
-      // already signed-in account, so ask for the PIN before revealing
-      // anything.
-      bootUserRef.current = user.id;
-      setLocked(true);
-    } else {
-      // Cold start with nobody signed in — the Login screen itself is
-      // the PIN gate. Any subsequent sign-in should NOT trigger the
-      // lock screen because we didn't cold-boot into a session.
-      bootUserRef.current = "__none__";
-    }
-  }, [ready, user]);
-
   // Reset PIN input when the lock screen appears.
   useEffect(() => {
     if (locked) {
@@ -86,7 +68,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     if (!user) return;
     if (candidate.length !== 4) return;
     if (candidate === (user.pin || "")) {
-      setLocked(false);
+      markSessionUnlocked();
       setPin("");
       setAttempts(0);
       setErrMsg(undefined);
@@ -108,7 +90,6 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
           /* noop */
         }
         await refresh();
-        setLocked(false);
       })();
     }
   };
@@ -188,7 +169,6 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
                   /* noop */
                 }
                 await refresh();
-                setLocked(false);
               }}
               hitSlop={8}
               style={styles.signOutRow}

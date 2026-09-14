@@ -9,6 +9,13 @@ type AuthCtx = {
   ready: boolean; // initial load done
   refresh: () => Promise<void>;
   setUser: (u: User | null) => void;
+  /** True once the user has explicitly signed in (or completed the
+   *  App Lock PIN) in this JS session. Reset to false whenever the
+   *  app is cold-launched, which is exactly what App Lock needs. */
+  sessionUnlocked: boolean;
+  /** Called by the Login screen after a successful sign-in and by the
+   *  App Lock gate after the correct PIN is entered. */
+  markSessionUnlocked: () => void;
 };
 
 const Ctx = createContext<AuthCtx>({
@@ -16,11 +23,17 @@ const Ctx = createContext<AuthCtx>({
   ready: false,
   refresh: async () => {},
   setUser: () => {},
+  sessionUnlocked: false,
+  markSessionUnlocked: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  // Whether the current JS session is authenticated & unlocked. Reset
+  // to false on every cold-start (module reload), which is what makes
+  // App Lock re-prompt after the OS kills the process.
+  const [sessionUnlocked, setSessionUnlocked] = useState(false);
 
   const refresh = async () => {
     const u = await getCurrentUser();
@@ -28,7 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Keep the API layer's actor id in sync so every backend call
     // carries the X-User-Id header for the disabled-account guard.
     setApiActor(u ? u.id : null);
+    // Signing out (u === null) also clears the unlocked flag so a
+    // subsequent sign-in starts locked again on cold restart.
+    if (!u) setSessionUnlocked(false);
   };
+
+  const markSessionUnlocked = () => setSessionUnlocked(true);
 
   useEffect(() => {
     (async () => {
@@ -41,8 +59,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthCtx>(
-    () => ({ user, ready, refresh, setUser }),
-    [user, ready],
+    () => ({
+      user,
+      ready,
+      refresh,
+      setUser,
+      sessionUnlocked,
+      markSessionUnlocked,
+    }),
+    [user, ready, sessionUnlocked],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -23,7 +23,7 @@ export default function OnboardingScreen() {
   const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { refresh } = useAuth();
+  const { refresh, markSessionUnlocked } = useAuth();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
@@ -64,6 +64,8 @@ export default function OnboardingScreen() {
       });
       await signIn(phone.trim(), pin.trim());
       await refresh();
+      // Fresh sign-in — bypass App Lock for this session.
+      markSessionUnlocked();
       toast.show("Welcome! You are the Super Admin ✨");
       router.replace("/(tabs)");
     } catch (e: any) {

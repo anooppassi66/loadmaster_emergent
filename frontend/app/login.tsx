@@ -40,7 +40,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { refresh } = useAuth();
+  const { refresh, markSessionUnlocked } = useAuth();
 
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
@@ -104,11 +104,14 @@ export default function LoginScreen() {
         /* offline is ok */
       }
       await refresh();
+      // Explicit sign-in means the session is authenticated & unlocked
+      // — AppLockGate will now let us through without a PIN prompt.
+      markSessionUnlocked();
       toast.show(`Welcome, ${u.name} 👋`);
       if (u.role === "supervisor") router.replace("/(tabs)/trips");
       else router.replace("/(tabs)");
     },
-    [refresh, router, toast],
+    [refresh, markSessionUnlocked, router, toast],
   );
 
   const onLogin = async () => {
