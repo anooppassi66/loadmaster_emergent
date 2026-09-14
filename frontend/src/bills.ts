@@ -4,6 +4,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { SPACE_MONO_BASE64 } from "./spacemono-base64";
+import { VT323_BASE64 } from "./vt323-base64";
 
 /**
  * Inline @font-face rule that guarantees the printed bill renders in
@@ -19,6 +20,24 @@ const EMBEDDED_SPACE_MONO_FACE = `
     font-weight: 400;
     font-style: normal;
     font-display: swap;
+  }
+`;
+
+/**
+ * Inline @font-face rule for VT323 — used on Bill 1 to reproduce the
+ * authentic dot-matrix printer aesthetic requested by the client
+ * (closest free-license equivalent to the commercial "DotMatrix"
+ * family). Embedded as base64 so PDF export + offline print both
+ * carry the font, no fallback to Courier / Space Mono during
+ * printing.
+ */
+const EMBEDDED_VT323_FACE = `
+  @font-face {
+    font-family: 'VT323';
+    src: url(data:font/ttf;base64,${VT323_BASE64}) format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
   }
 `;
 
@@ -442,6 +461,7 @@ export function buildBill1HTML(d: Bill1Data): string {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
+  ${EMBEDDED_VT323_FACE}
   ${EMBEDDED_SPACE_MONO_FACE}
   * { box-sizing: border-box; }
   html, body {
@@ -453,10 +473,15 @@ export function buildBill1HTML(d: Bill1Data): string {
     print-color-adjust: exact;
   }
   body {
-    font-family: 'Space Mono', 'VT323', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
-    font-weight: 700;
-    font-size: 14px;
-    line-height: 1.45;
+    /* DotMatrix look via VT323 — every glyph on Bill 1 (labels, data,
+       headings, totals, footer) shares this family so the receipt
+       reads like a genuine impact-printer slip. Space Mono / Courier
+       stay as safety fallbacks in case VT323 fails to register on a
+       very old PDF renderer. */
+    font-family: 'VT323', 'Space Mono', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
+    font-weight: 400;
+    font-size: 19px;
+    line-height: 1.15;
     padding: 22px 32px;
     min-width: 820px;
     font-feature-settings: "zero" on, "ss01" on;
@@ -464,15 +489,15 @@ export function buildBill1HTML(d: Bill1Data): string {
   .slip { max-width: 820px; margin: 0 auto; }
   .brand {
     text-align: center;
-    font-size: 22px;
+    font-size: 30px;
     letter-spacing: 6px;
     margin-bottom: 2px;
   }
   .brand-sub {
     text-align: center;
-    font-size: 14px;
+    font-size: 20px;
     letter-spacing: 2px;
-    font-weight: 700;
+    font-weight: 400;
   }
   hr.rule {
     border: none;

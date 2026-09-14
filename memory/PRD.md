@@ -1405,3 +1405,62 @@ paper receipt — including when the device is offline.
 - Bill 1 preview: `RST NO. 1436`, `Date:13/09/2026 · Time:14:15` —
   same font, same feel as Bill 2 and the in-app fields.
 
+
+## Bill 1 → Full DotMatrix (VT323) Font (this session)
+
+**Requirement**: The whole Bill 1 invoice (headings, labels, data,
+weights, dates, footer — every glyph) must render in a dot-matrix
+style font that survives PDF export and native printing without
+falling back to Courier.
+
+**Font choice**: VT323 (SIL Open Font License) — the closest free
+equivalent to the commercial "DotMatrix Duo" family shown in the
+reference. Bundled locally so we don't depend on Google Fonts at
+print time.
+
+**Plumbing**
+- New asset: `frontend/assets/fonts/VT323-Regular.ttf`
+- New embed module: `frontend/src/vt323-base64.ts` (auto-generated
+  from the .ttf via `base64 -w0`).
+- `_layout.tsx`: extended `useFonts` to also register `VT323` so the
+  in-app UI can reference it too (kept the SpaceMono load).
+- `bills.ts`:
+  - Added `EMBEDDED_VT323_FACE` — a `@font-face` rule with the
+    base64 data URI, `font-display: block` so the browser waits for
+    the font rather than momentarily showing Courier.
+  - Bill 1 `<style>` block now emits BOTH `@font-face` rules and
+    swaps the body font-family stack to
+    `'VT323', 'Space Mono', 'Courier New', ...`.
+  - Bumped Bill 1 body font-size to 19 px + tightened line-height to
+    1.15 to match the visual density of the reference (VT323 renders
+    smaller per-glyph than Space Mono at the same nominal size).
+  - Brand + brand-sub sizes rescaled proportionally (30 px / 20 px)
+    so the header still dominates the receipt.
+
+**Guarantee for PDF / print parity**
+- Both fonts are embedded as data URIs directly inside the HTML
+  string. `expo-print` uses WKWebView (iOS) / WebView (Android) which
+  both honour `@font-face` with `data:font/ttf;base64,...`. The
+  resulting PDF ships with the font glyphs embedded, so downloading
+  or printing on a fresh device carries the dot-matrix look
+  through with no server round-trip.
+
+**Verified**
+- Computed style on the preview iframe body:
+  `fontFamily: 'VT323, "Space Mono", "Courier New", Courier, ...'`,
+  `fontSize: 19px`, `fontWeight: 400`.
+- Screenshot at 900×1200 shows the entire slip in the dot-matrix
+  glyphs (RST NO 1436, VEHICLE NO TS0BUJ7417, PROD.NAME 20MM
+  AGGREGATE, PARTY NAME CANDEUR DEVELOPERS, TPT NAME SRI RAM,
+  INVOICE NO INV-9821, GROSS Wt 20050 kg, TARE Wt 5290 kg,
+  NET Wt 14760 kg, ONE FOUR SEVEN SIX ZERO kg, OPERATOR'S
+  SIGNATURE, Date 13/09/2026, Time 01:54). No fallback to Courier
+  observed.
+
+**Untouched**
+- Bill 2 form and Bill 2 print output kept the Space Mono treatment
+  from the previous session.
+- Bill 1 layout, data flow, PDF generation code path, share flow, and
+  logo are unchanged — only the font family + font sizes were
+  adjusted.
+

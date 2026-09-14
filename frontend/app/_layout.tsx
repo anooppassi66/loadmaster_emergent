@@ -158,14 +158,14 @@ export default function RootLayout() {
   useEffect(() => {
     seedIfEmpty().catch(() => {});
   }, []);
-  // Load SpaceMono for the "digital" font style used only on the Bill 1
-  // and Bill 2 number / date fields. The rest of the app keeps its
-  // default system font — SpaceMono is scoped by `digitalFont` in the
-  // theme, not applied globally. `_fontsLoaded` is intentionally
-  // discarded so we never block the initial render — the font is
-  // bundled so it swaps in on the very next paint.
+  // Load SpaceMono (used on the Bill 2 form + wallet numbers) and
+  // VT323 (used on Bill 1 for the authentic dot-matrix printer look).
+  // Both are bundled so they swap in on the very next paint — the
+  // load promise is intentionally discarded to avoid blocking the
+  // initial render.
   const [_fontsLoaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+    VT323: require("../assets/fonts/VT323-Regular.ttf"),
   });
   void _fontsLoaded;
 
