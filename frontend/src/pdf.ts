@@ -151,8 +151,8 @@ export function buildLedgerHTML(input: {
       <thead>
         <tr>
           <th>Date</th>
-          <th>Item</th>
-          <th>Site Location</th>
+          <th>Item Name</th>
+          <th>Delivery Location</th>
           <th style="text-align:right">Qty</th>
           <th style="text-align:right">Rate</th>
           <th style="text-align:right">Debit(-)</th>
