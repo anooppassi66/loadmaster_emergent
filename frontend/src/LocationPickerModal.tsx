@@ -139,7 +139,20 @@ export function LocationPickerModal({
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const RN = window.ReactNativeWebView;
+    // Message bridge that works both inside a React Native WebView and
+    // inside a plain browser iframe (web preview). Prefer the native
+    // bridge when available so the same code runs unmodified on iOS,
+    // Android and the web.
+    function sendToHost(msg) {
+      try {
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(msg);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(msg, '*');
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     const startLat = ${start.lat};
     const startLng = ${start.lng};
     const map = L.map('map', { zoomControl: true, attributionControl: false }).setView([startLat, startLng], 14);
@@ -255,14 +268,14 @@ export function LocationPickerModal({
 
     $('saveBtn').addEventListener('click', () => {
       if (!currentPick) return;
-      RN && RN.postMessage(JSON.stringify({ type: 'save', payload: currentPick }));
+      sendToHost(JSON.stringify({ type: 'save', payload: currentPick }));
     });
 
     // If we opened with an existing selection, pre-drop the marker.
     ${initial ? `setPick(${initial.lat}, ${initial.lng}, ${JSON.stringify(initial.address || "")});` : ""}
 
     // Signal ready so the outer RN can hide its loading spinner.
-    setTimeout(() => RN && RN.postMessage(JSON.stringify({ type: 'ready' })), 200);
+    setTimeout(() => sendToHost(JSON.stringify({ type: 'ready' })), 200);
   </script>
 </body>
 </html>`;
@@ -305,36 +318,21 @@ export function LocationPickerModal({
         <View style={{ flex: 1 }}>
           {seedCoords ? (
             Platform.OS === "web" ? (
-              <iframe
+              <WebFrame
                 key={webKey}
-                srcDoc={html}
-                style={{ border: 0, width: "100%", height: "100%" }}
-                allow="geolocation"
-                onLoad={(e: any) => {
-                  // Bridge messages from iframe → parent
-                  const win = (e.target as HTMLIFrameElement).contentWindow;
-                  if (!win) return;
-                  (win as any).ReactNativeWebView = {
-                    postMessage: (msg: string) => {
-                      try {
-                        const data = JSON.parse(msg);
-                        if (data.type === "save" && data.payload) {
-                          onConfirm({
-                            address: data.payload.address || "",
-                            lat: data.payload.lat,
-                            lng: data.payload.lng,
-                          });
-                          onClose();
-                        } else if (data.type === "ready") {
-                          setReady(true);
-                        }
-                      } catch {
-                        /* ignore */
-                      }
-                    },
-                  };
+                html={html}
+                onMessage={(data) => {
+                  if (data.type === "save" && data.payload) {
+                    onConfirm({
+                      address: data.payload.address || "",
+                      lat: data.payload.lat,
+                      lng: data.payload.lng,
+                    });
+                    onClose();
+                  } else if (data.type === "ready") {
+                    setReady(true);
+                  }
                 }}
-                title={title}
               />
             ) : (
               <WebView
@@ -431,3 +429,48 @@ const styles = StyleSheet.create({
 // Suppress unused import warning while keeping symbol references stable
 // for potential future refactors that access radius from styles.
 void radius;
+
+/**
+ * Tiny web-only wrapper that renders a sandboxed <iframe> and pipes
+ * `window.postMessage` events from it back into a normal React callback.
+ * Filters incoming messages by matching `event.source` against the
+ * iframe's `contentWindow` so noise from other frames on the page
+ * (dev tools, hot-reload, etc.) is ignored.
+ */
+function WebFrame({
+  html,
+  onMessage,
+}: {
+  html: string;
+  onMessage: (data: any) => void;
+}) {
+  const ref = useRef<HTMLIFrameElement | null>(null);
+  useEffect(() => {
+    const handler = (ev: MessageEvent) => {
+      // Only accept messages from OUR iframe
+      if (ref.current && ev.source !== ref.current.contentWindow) return;
+      let data = ev.data as any;
+      if (typeof data === "string") {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (data && typeof data === "object" && data.type) {
+        onMessage(data);
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, [onMessage]);
+  return (
+    <iframe
+      ref={ref}
+      srcDoc={html}
+      style={{ border: 0, width: "100%", height: "100%" }}
+      allow="geolocation"
+      title="Location picker"
+    />
+  );
+}
