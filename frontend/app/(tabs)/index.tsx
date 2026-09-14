@@ -93,9 +93,14 @@ export default function HomeScreen() {
     setVehicles(vehs);
     setAdmins(ads);
     setActiveTenantState(active);
-    // Admin / Super Admin see the GST monthly reminder from the 14th onward
+    // Admin / Super Admin see the GST monthly reminder from the 14th onward.
+    // IMPORTANT: use `getMyAdminScope()` here so the dismiss key matches
+    // the one written from the Notifications page. Using the raw active
+    // tenant id caused the bell badge to stay lit even after the reminder
+    // was dismissed.
     if (me?.role !== "supervisor") {
-      setGstReminderActive(await shouldShowGstReminder(active));
+      const gstScope = await getMyAdminScope();
+      setGstReminderActive(await shouldShowGstReminder(gstScope));
     } else {
       setGstReminderActive(false);
     }

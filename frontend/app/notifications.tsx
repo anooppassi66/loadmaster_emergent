@@ -139,6 +139,16 @@ export default function NotificationsScreen() {
     return { overdue, today, upcoming, totalPending, count: flagged.length };
   }, [flagged]);
 
+  // Whether ANY reminder card is currently visible above the follow-up list.
+  // When true and there are no flagged customers, we skip the giant
+  // "No follow-ups yet" empty state so the visible cards make it obvious
+  // that the badge count is legitimate.
+  const hasReminderCards =
+    pendingAdmins.length > 0 ||
+    pendingPurchaseCount > 0 ||
+    missingBillCount > 0 ||
+    gstDue;
+
   const onClear = async (id: string) => {
     await updateCustomer(id, {
       followUp: false,
@@ -186,8 +196,14 @@ export default function NotificationsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
-        title="Follow-ups"
-        subtitle={`${stats.count} customer${stats.count === 1 ? "" : "s"} flagged`}
+        title="Notifications"
+        subtitle={
+          stats.count > 0
+            ? `${stats.count} customer${stats.count === 1 ? "" : "s"} flagged`
+            : hasReminderCards
+              ? "System reminders below"
+              : "All caught up"
+        }
         fallbackHref="/(tabs)"
       />
 
@@ -311,27 +327,29 @@ export default function NotificationsScreen() {
           </Pressable>
         ) : null}
 
-        {/* Summary stats */}
-        <View style={styles.statsGrid}>
-          <View style={[styles.statCard, { backgroundColor: "#FEE2E2" }]}>
-            <Text style={[styles.statValue, { color: "#B91C1C" }]}>
-              {stats.overdue}
-            </Text>
-            <Text style={[styles.statLabel, { color: "#B91C1C" }]}>Overdue</Text>
+        {/* Summary stats — only when at least one customer is flagged */}
+        {flagged.length > 0 ? (
+          <View style={styles.statsGrid}>
+            <View style={[styles.statCard, { backgroundColor: "#FEE2E2" }]}>
+              <Text style={[styles.statValue, { color: "#B91C1C" }]}>
+                {stats.overdue}
+              </Text>
+              <Text style={[styles.statLabel, { color: "#B91C1C" }]}>Overdue</Text>
+            </View>
+            <View style={[styles.statCard, { backgroundColor: "#FEF3C7" }]}>
+              <Text style={[styles.statValue, { color: "#B45309" }]}>
+                {stats.today}
+              </Text>
+              <Text style={[styles.statLabel, { color: "#B45309" }]}>Today</Text>
+            </View>
+            <View style={[styles.statCard, { backgroundColor: "#DBEAFE" }]}>
+              <Text style={[styles.statValue, { color: "#1E3A8A" }]}>
+                {stats.upcoming}
+              </Text>
+              <Text style={[styles.statLabel, { color: "#1E3A8A" }]}>Upcoming</Text>
+            </View>
           </View>
-          <View style={[styles.statCard, { backgroundColor: "#FEF3C7" }]}>
-            <Text style={[styles.statValue, { color: "#B45309" }]}>
-              {stats.today}
-            </Text>
-            <Text style={[styles.statLabel, { color: "#B45309" }]}>Today</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: "#DBEAFE" }]}>
-            <Text style={[styles.statValue, { color: "#1E3A8A" }]}>
-              {stats.upcoming}
-            </Text>
-            <Text style={[styles.statLabel, { color: "#1E3A8A" }]}>Upcoming</Text>
-          </View>
-        </View>
+        ) : null}
 
         {stats.totalPending > 0 ? (
           <View style={styles.pendingCard}>
@@ -392,27 +410,41 @@ export default function NotificationsScreen() {
 
         {/* List */}
         {flagged.length === 0 ? (
-          <View style={styles.empty}>
-            <View style={styles.emptyIcon}>
+          hasReminderCards ? (
+            <View style={styles.inlineEmpty} testID="notif-inline-empty">
               <Ionicons
                 name="notifications-off-outline"
-                size={36}
+                size={14}
                 color={colors.muted}
               />
+              <Text style={styles.inlineEmptyText}>
+                No customer follow-ups flagged
+              </Text>
             </View>
-            <Text style={styles.emptyTitle}>No follow-ups yet</Text>
-            <Text style={styles.emptyText}>
-              Mark a customer for follow-up from the 3-dot menu on their
-              ledger and they will appear here.
-            </Text>
-            <Pressable
-              testID="empty-back-home"
-              onPress={() => router.replace("/(tabs)")}
-              style={styles.emptyCta}
-            >
-              <Text style={styles.emptyCtaText}>Back to Home</Text>
-            </Pressable>
-          </View>
+          ) : (
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={36}
+                  color={colors.muted}
+                />
+              </View>
+              <Text style={styles.emptyTitle}>You&apos;re all caught up</Text>
+              <Text style={styles.emptyText}>
+                No follow-ups or reminders right now. Mark a customer for
+                follow-up from the 3-dot menu on their ledger and they will
+                appear here.
+              </Text>
+              <Pressable
+                testID="empty-back-home"
+                onPress={() => router.replace("/(tabs)")}
+                style={styles.emptyCta}
+              >
+                <Text style={styles.emptyCtaText}>Back to Home</Text>
+              </Pressable>
+            </View>
+          )
         ) : (
           <View style={styles.listWrap}>
             {flagged.map((cb) => {
@@ -1060,6 +1092,27 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   emptyCtaText: { color: "#fff", fontWeight: "800" },
+  inlineEmpty: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: spacing.md,
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: "dashed",
+  },
+  inlineEmptyText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
