@@ -264,69 +264,44 @@ export default function NotificationsScreen() {
                 <Text style={styles.inAppClearAll}>Clear all</Text>
               </Pressable>
             </View>
-            {inAppNotifications.slice(0, 6).map((n) => (
-              <Pressable
-                key={n.id}
-                testID={`inapp-notif-${n.id}`}
-                onPress={async () => {
-                  if (n.href) router.push(n.href as any);
-                  await onDismissInAppNotification(n.id);
-                }}
-                style={({ pressed }) => [
-                  styles.inAppCard,
-                  n.kind === "draft_trip_created" && styles.inAppCardDraft,
-                  n.kind === "followup_cleared" && styles.inAppCardResolved,
-                  pressed && { opacity: 0.9 },
-                ]}
-              >
-                <View style={styles.inAppCardInner}>
-                  <View
-                    style={[
-                      styles.inAppIcon,
-                      n.kind === "draft_trip_created" && {
-                        backgroundColor: "#FEF3C7",
-                      },
-                      n.kind === "followup_cleared" && {
-                        backgroundColor: "#DCFCE7",
-                      },
+            {inAppNotifications.slice(0, 6).map((n) => {
+              const emoji = n.kind === "draft_trip_created" ? "📄" : "✅";
+              return (
+                <View
+                  key={n.id}
+                  style={[
+                    styles.inAppCard,
+                    n.kind === "draft_trip_created" && styles.inAppCardDraft,
+                    n.kind === "followup_cleared" && styles.inAppCardResolved,
+                  ]}
+                  testID={`inapp-notif-${n.id}`}
+                >
+                  <Pressable
+                    onPress={async () => {
+                      if (n.href) router.push(n.href as any);
+                      await onDismissInAppNotification(n.id);
+                    }}
+                    style={({ pressed }) => [
+                      styles.inAppCardBody,
+                      pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons
-                      name={
-                        n.kind === "draft_trip_created"
-                          ? "document-text"
-                          : "checkmark-done"
-                      }
-                      size={16}
-                      color={
-                        n.kind === "draft_trip_created"
-                          ? "#B45309"
-                          : colors.success
-                      }
-                    />
-                  </View>
-                  <View style={styles.inAppCardText}>
-                    <Text style={styles.inAppTitle} numberOfLines={1}>
-                      {n.title}
+                    <Text style={styles.inAppTitle}>
+                      {emoji} {n.title}
                     </Text>
-                    <Text style={styles.inAppBody} numberOfLines={2}>
-                      {n.body}
-                    </Text>
-                  </View>
+                    <Text style={styles.inAppBody}>{n.body}</Text>
+                  </Pressable>
                   <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation?.();
-                      onDismissInAppNotification(n.id);
-                    }}
-                    hitSlop={8}
+                    onPress={() => onDismissInAppNotification(n.id)}
+                    hitSlop={10}
                     testID={`inapp-dismiss-${n.id}`}
                     style={styles.inAppDismiss}
                   >
-                    <Ionicons name="close" size={14} color={colors.muted} />
+                    <Text style={styles.inAppDismissText}>✕</Text>
                   </Pressable>
                 </View>
-              </Pressable>
-            ))}
+              );
+            })}
           </View>
         ) : null}
 
@@ -802,8 +777,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: spacing.xs,
     paddingHorizontal: 2,
+    flexWrap: "nowrap",
   },
   inAppHeaderText: {
+    flex: 1,
     fontSize: 11,
     fontWeight: "800",
     color: colors.muted,
@@ -818,21 +795,18 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   inAppCard: {
-    padding: spacing.md,
+    position: "relative",
+    paddingLeft: spacing.md,
+    paddingRight: 40,
+    paddingVertical: spacing.md - 2,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     marginBottom: spacing.sm,
   },
-  inAppCardInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  inAppCardText: {
-    flex: 1,
-    minWidth: 0,
+  inAppCardBody: {
+    flexShrink: 1,
   },
   inAppCardDraft: {
     borderColor: "#FDE68A",
@@ -843,31 +817,38 @@ const styles = StyleSheet.create({
     backgroundColor: "#F0FDF4",
   },
   inAppIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.brandTertiary,
-    alignItems: "center",
-    justifyContent: "center",
+    // Kept for backwards-compatibility with old references. The flat
+    // layout no longer renders an icon container.
+    width: 0,
+    height: 0,
   },
   inAppTitle: {
     fontSize: 13,
     fontWeight: "800",
     color: colors.onSurface,
+    marginBottom: 2,
   },
   inAppBody: {
     fontSize: 11.5,
     color: colors.onSurfaceSecondary,
-    marginTop: 2,
     lineHeight: 15,
   },
   inAppDismiss: {
+    position: "absolute",
+    top: 8,
+    right: 8,
     width: 26,
     height: 26,
     borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
+  },
+  inAppDismissText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+    lineHeight: 14,
   },
 
     flexDirection: "row",
