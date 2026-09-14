@@ -1592,3 +1592,14 @@ Because the size difference is set via CSS class inside the same
 HTML string, the downloaded PDF (via `expo-print`) and native print
 inherit the mixed sizing identically.
 
+
+## P&L Monthly Report → PDF-Only (this session)
+
+- Removed the green **Share** (WhatsApp) button from the Monthly
+  Report card on `/pnl` — only the outlined **PDF** button remains.
+- Cleaned up the now-unused `shareReportWhatsApp` handler and
+  trimmed the `../src/pdf` import to just `buildBusinessReportHTML`
+  + `sharePdf`.
+- Card title, month label, subtitle, colors, and the daily
+  breakdown below stay exactly as they were.
+

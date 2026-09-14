@@ -26,9 +26,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import {
   buildBusinessReportHTML,
-  buildBusinessReportSummary,
   sharePdf,
-  shareToWhatsApp,
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
 
@@ -90,24 +88,6 @@ export default function PnLScreen() {
       drivers,
     };
   }, [currentMonthKey]);
-
-  const shareReportWhatsApp = useCallback(async () => {
-    setBusyReport(true);
-    try {
-      const inputs = await buildReportInputs();
-      const html = buildBusinessReportHTML(inputs);
-      const summary = buildBusinessReportSummary(inputs);
-      await shareToWhatsApp({
-        html,
-        summary,
-        filename: `Business-Report-${currentMonthKey}.pdf`,
-      });
-    } catch (e: any) {
-      toast.show(e?.message || "Failed to share report", "error");
-    } finally {
-      setBusyReport(false);
-    }
-  }, [buildReportInputs, currentMonthKey, toast]);
 
   const openReportPdf = useCallback(async () => {
     setBusyReport(true);
@@ -223,21 +203,6 @@ export default function PnLScreen() {
             </Text>
           </View>
           <View style={styles.reportBtnCol}>
-            <Pressable
-              testID="pnl-report-whatsapp"
-              onPress={shareReportWhatsApp}
-              disabled={busyReport}
-              style={({ pressed }) => [
-                styles.reportBtn,
-                { backgroundColor: "#25D366" },
-                pressed && { opacity: 0.85 },
-                busyReport && { opacity: 0.6 },
-              ]}
-            >
-              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
-              <Text style={styles.reportBtnText}>Share</Text>
-            </Pressable>
-            <View style={{ height: 6 }} />
             <Pressable
               testID="pnl-report-pdf"
               onPress={openReportPdf}
