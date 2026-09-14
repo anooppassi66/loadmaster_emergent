@@ -23,6 +23,41 @@ async function readFileAsBase64(file: File): Promise<string> {
 }
 
 /**
+ * Web-only: downscale + JPEG-compress an image `File` using a hidden
+ * `<canvas>` so it fits inside the ~5 MB `localStorage` quota that
+ * `@react-native-async-storage/async-storage` uses on web.
+ *
+ * Max width: 1024 px, quality: 0.6. Falls back to the raw data URL if
+ * anything blows up in the canvas pipeline (e.g. Safari private mode).
+ */
+async function compressImageOnWeb(file: File): Promise<string> {
+  const rawDataUrl = await readFileAsBase64(file);
+  try {
+    const img: HTMLImageElement = await new Promise((resolve, reject) => {
+      const i = new window.Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = rawDataUrl;
+    });
+    const MAX_W = 1024;
+    const scale = Math.min(1, MAX_W / (img.width || MAX_W));
+    const w = Math.round((img.width || MAX_W) * scale);
+    const h = Math.round((img.height || MAX_W) * scale);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return rawDataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    const jpeg = canvas.toDataURL("image/jpeg", 0.6);
+    // Only use the compressed version if it actually shrunk the payload
+    return jpeg.length < rawDataUrl.length ? jpeg : rawDataUrl;
+  } catch {
+    return rawDataUrl;
+  }
+}
+
+/**
  * Compress + resize an image on device so the resulting base64 is small
  * enough to persist to AsyncStorage AND POST to the backend without
  * hitting size limits. Returns a data:image/jpeg;base64 URI.
@@ -92,8 +127,13 @@ export function BillPhotoField({
     input.onchange = async (e: any) => {
       const file: File | undefined = e.target.files?.[0];
       if (!file) return;
-      const dataUrl = await readFileAsBase64(file);
-      onChange(dataUrl);
+      setBusy(true);
+      try {
+        const compressed = await compressImageOnWeb(file);
+        onChange(compressed);
+      } finally {
+        setBusy(false);
+      }
     };
     input.click();
   };

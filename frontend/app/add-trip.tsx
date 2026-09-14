@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addTrip,
+  clearAllBillPhotos,
   formatCurrency,
   getSupervisorBalance,
   getTrip,
@@ -19,6 +21,7 @@ import {
   listDrivers,
   listMaterials,
   listVehicles,
+  StorageQuotaError,
   updateTrip,
 } from "../src/store";
 import type { Customer, Driver, Material, Vehicle } from "../src/types";
@@ -348,7 +351,7 @@ export default function AddTripScreen() {
       payload.approvedAt = new Date().toISOString();
     }
     setSaving(true);
-    try {
+    const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
         toast.success(
@@ -371,6 +374,42 @@ export default function AddTripScreen() {
           /* noop */
         }
         router.replace("/(tabs)/trips");
+      }
+    };
+    try {
+      await doSave();
+    } catch (err: any) {
+      if (err instanceof StorageQuotaError || err?.name === "StorageQuotaError") {
+        // Offer one-tap recovery: remove all old bill photos and retry.
+        Alert.alert(
+          "Storage is full",
+          "Bill photos have filled up your device storage. Remove all saved bill photos to free space and save this trip?",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Free space & Save",
+              style: "destructive",
+              onPress: async () => {
+                setSaving(true);
+                try {
+                  const removed = await clearAllBillPhotos();
+                  toast.success(
+                    `Freed space by removing ${removed} old bill photo${removed === 1 ? "" : "s"}`,
+                  );
+                  await doSave();
+                } catch (e: any) {
+                  toast.error(
+                    e?.message || "Still couldn't save. Try deleting older trips.",
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              },
+            },
+          ],
+        );
+      } else {
+        toast.error(err?.message || "Couldn't save trip. Please try again.");
       }
     } finally {
       setSaving(false);

@@ -89,8 +89,43 @@ async function readList<T>(key: string): Promise<T[]> {
   }
 }
 
+/** Custom error thrown when AsyncStorage rejects a write because the
+ *  browser's localStorage quota (~5 MB on web) has been hit. Callers can
+ *  catch this by `err?.name === "StorageQuotaError"` and surface a
+ *  friendly toast asking the user to trim old bill photos. */
+export class StorageQuotaError extends Error {
+  key: string;
+  constructor(key: string, cause?: unknown) {
+    super(
+      `Storage is full. Please remove old bill photos or export & clear older records to free space (offending key: ${key}).`,
+    );
+    this.name = "StorageQuotaError";
+    this.key = key;
+    // Preserve original for debugging
+    (this as any).cause = cause;
+  }
+}
+
+function isQuotaError(err: unknown): boolean {
+  if (!err) return false;
+  const e = err as any;
+  const name = String(e?.name || "");
+  const msg = String(e?.message || "");
+  return (
+    name === "QuotaExceededError" ||
+    name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    /quota/i.test(msg) ||
+    /exceeded/i.test(msg)
+  );
+}
+
 async function writeList<T>(key: string, list: T[]): Promise<void> {
-  await AsyncStorage.setItem(key, JSON.stringify(list));
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(list));
+  } catch (err) {
+    if (isQuotaError(err)) throw new StorageQuotaError(key, err);
+    throw err;
+  }
 }
 
 // ------------------ Customers ------------------
@@ -580,6 +615,29 @@ export async function listTripsMissingBillPhoto(): Promise<Trip[]> {
   if (!me) return missing;
   return missing.filter((t) => (t.createdByUserId || null) === me.id);
 }
+
+/**
+ * Emergency recovery: strip the `billPhoto` field from EVERY trip in
+ * storage. Used to unblock users who have filled the browser's
+ * ~5 MB localStorage quota with photo data. Returns the number of
+ * trips that had a photo removed.
+ */
+export async function clearAllBillPhotos(): Promise<number> {
+  const list = await listAllTripsRaw();
+  let touched = 0;
+  const next = list.map((t) => {
+    if (t.billPhoto) {
+      touched += 1;
+      return { ...t, billPhoto: undefined };
+    }
+    return t;
+  });
+  if (touched > 0) {
+    await writeList(K.trips, next);
+  }
+  return touched;
+}
+
 export async function listDraftTrips(): Promise<Trip[]> {
   return (await listTrips()).filter((t) => t.status === "draft");
 }
