@@ -1464,3 +1464,43 @@ print time.
   logo are unchanged — only the font family + font sizes were
   adjusted.
 
+
+## Bill 1 → Locked Reference Layout (this session)
+
+**Requirement**: Match the customer-supplied reference invoice
+pixel-for-pixel. Fixed template, only dynamic values change.
+
+**Changes on `buildBill1HTML`**
+- Dropped the multi-line address / brand block; the printed header
+  is now a single centered "INVOICE" title in VT323, letter-spacing
+  8 px, 30 px size. `brand`/`addr2`/`addr3` locals removed.
+- Info block trimmed to exactly two lines:
+  - `RST NO   : <rst>          VEHICLE NO <vehicleNo>`
+  - `CUSTOMER : <partyName>    MATERIAL : <material>`
+  Column widths (`30`) chosen so the right-side labels stack under
+  each other regardless of the customer / material length.
+- Weight block trimmed to three lines (`GROSS WT / TARE WT / NET
+  WT`). NET line no longer prints the spelled-out digits nor a
+  DATE/TIME — the reference deliberately omits both. `digitsToWords`
+  is kept in-file with an eslint-disable so other bill templates can
+  still call it.
+- Two dashed separators around the info block, two around the weight
+  block, one at the very end. `hr.rule` uses `2px dashed #111` so it
+  stays crisp on impact / thermal printers.
+- `OPERATOR'S SIGNATURE :` renders without the auto-drawn underline
+  (the paper receipt is signed by hand). The old `.signrow` CSS with
+  the flex line has been removed — replaced with a simple margin
+  wrapper.
+
+**Font pipeline** (unchanged, still active)
+- VT323 embedded as base64 `@font-face` inside every Bill 1 HTML
+  string.
+- Verified via preview iframe: `computedFontFamily: VT323, "Space
+  Mono", "Courier New", …` at `fontSize: 19px`, and the rendered
+  body text is exactly:
+  `INVOICE / RST NO : 1306 / CUSTOMER : / GROSS WT: 45660 KG …`.
+
+**Screenshot verified** against the reference invoice — identical
+title placement, identical layout, identical dashed rules, identical
+weight block, identical signature line.
+

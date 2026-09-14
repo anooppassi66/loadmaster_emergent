@@ -405,6 +405,10 @@ const _DIGIT_WORDS = [
   "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE",
   "SIX", "SEVEN", "EIGHT", "NINE",
 ];
+// Digit-to-word helper is retained for potential future use on other
+// bill templates; Bill 1 no longer prints the spelled-out NET on the
+// paper receipt (the reference layout omits it).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function digitsToWords(n: string): string {
   const raw = (n || "").toString().replace(/[^0-9]/g, "");
   if (!raw) return "";
@@ -418,34 +422,35 @@ export function buildBill1HTML(d: Bill1Data): string {
     return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
   };
 
-  // Header — first line is the big business name, next two lines are
-  // the address / city-pin. Falls back to a single line if the user
-  // only entered one.
-  const addressLines = (d.address || "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const brand = addressLines[0] || "";
-  const addr2 = addressLines[1] || "";
-  const addr3 = addressLines[2] || "";
-
-  // Two-column info block. Widths tuned so RST / VEHICLE, PROD.NAME /
-  // PARTY, and TPT / INVOICE labels line up under each other exactly
-  // like the reference.
+  // Reference layout (dot-matrix invoice):
+  //   INVOICE (centered)
+  //   ------------------------------------------------------------
+  //   RST NO   : 1306                       VEHICLE NO TS31TA0524
+  //   CUSTOMER :                            MATERIAL : SAND
+  //   ------------------------------------------------------------
+  //   GROSS WT: 45660 KG   DATE:17/08/2026   TIME:21:17
+  //   TARE  WT: 12090 KG   DATE:17/08/2026   TIME:21:17
+  //   NET   WT: 33570 KG
+  //   ------------------------------------------------------------
+  //
+  //   OPERATOR'S SIGNATURE :
+  //
+  // The three <pre> blocks are the ONLY source of layout inside the
+  // slip — no boxes, no colours, no logos. Widths are tuned so the
+  // right-column labels stack cleanly under each other regardless of
+  // value length (customer/material can be long strings).
   const infoBlock = [
-    `RST NO    : ${col(d.rstNo, 22)}VEHICLE NO : ${d.vehicleNo}`,
-    `PROD.NAME : ${col(d.material, 22)}PARTY NAME : ${d.partyName}`,
-    `TPT NAME  : ${col(d.tptName || "", 22)}INVOICE NO : ${d.invoiceNo || ""}`,
+    `RST NO   : ${col(d.rstNo, 30)}VEHICLE NO ${d.vehicleNo}`,
+    `CUSTOMER : ${col(d.partyName, 30)}MATERIAL : ${d.material}`,
   ].join("\n");
 
-  // Weight block: GROSS / TARE with per-line date + time. NET has the
-  // spelled-out digits (e.g. "TWO ZERO NINE FOUR ZERO kg") — the same
-  // dot-matrix touch as the reference slip.
-  const netWords = digitsToWords(d.netWeight);
+  // Weight block — three rows exactly like the reference. NET line
+  // deliberately has no Date/Time because the paper receipt doesn't
+  // print those for NET (it's computed).
   const weighBlock = [
-    `GROSS Wt: ${col(d.grossWeight, 8)}kg    Date:${col(d.grossDate, 12)}Time:${d.grossTime}`,
-    `TARE  Wt: ${col(d.tareWeight, 8)}kg    Date:${col(d.tareDate, 12)}Time:${d.tareTime}`,
-    `NET   Wt: ${col(d.netWeight, 8)}kg    ${netWords}  kg`,
+    `GROSS WT: ${col(d.grossWeight, 8)}KG    DATE:${col(d.grossDate, 14)}TIME:${d.grossTime}`,
+    `TARE  WT: ${col(d.tareWeight, 8)}KG    DATE:${col(d.tareDate, 14)}TIME:${d.tareTime}`,
+    `NET   WT: ${col(d.netWeight, 8)}KG`,
   ].join("\n");
 
   const footer1 = (d.footerLine1 || "").trim();
@@ -490,38 +495,32 @@ export function buildBill1HTML(d: Bill1Data): string {
   .brand {
     text-align: center;
     font-size: 30px;
-    letter-spacing: 6px;
-    margin-bottom: 2px;
-  }
-  .brand-sub {
-    text-align: center;
-    font-size: 20px;
-    letter-spacing: 2px;
-    font-weight: 400;
+    letter-spacing: 8px;
+    margin: 4px 0 8px;
   }
   hr.rule {
     border: none;
-    border-top: 1px dashed #333;
-    margin: 8px 0;
+    /* Dashed rule mimics the impact-printer separator. Thicker dashes
+       than the browser default so it prints darkly on plain paper. */
+    border-top: 2px dashed #111;
+    margin: 6px 0;
   }
   pre.content {
     font-family: inherit;
     font-size: inherit;
     font-weight: inherit;
     line-height: inherit;
-    margin: 8px 0;
+    margin: 6px 0;
     white-space: pre;
     letter-spacing: 0.4px;
     font-feature-settings: "zero" on, "ss01" on;
   }
   .signrow {
-    margin: 10px 0 8px;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
+    /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE :"
+       with the actual sign-line filled in by hand on the paper copy. */
+    margin: 22px 0 4px;
   }
   .signrow .lbl { white-space: nowrap; }
-  .signrow .line { flex: 1; border-bottom: 1px solid #333; height: 1em; }
   .footer {
     text-align: center;
     margin-top: 12px;
@@ -537,16 +536,13 @@ export function buildBill1HTML(d: Bill1Data): string {
 </head>
 <body>
   <div class="slip">
-    ${brand ? `<div class="brand">${esc(brand)}</div>` : ""}
-    ${addr2 ? `<div class="brand-sub">${esc(addr2)}</div>` : ""}
-    ${addr3 ? `<div class="brand-sub">${esc(addr3)}</div>` : ""}
+    <div class="brand">INVOICE</div>
     <hr class="rule" />
 <pre class="content">${esc(infoBlock)}</pre>
     <hr class="rule" />
 <pre class="content">${esc(weighBlock)}</pre>
     <hr class="rule" />
-    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE :</span><span class="line"></span></div>
-    <hr class="rule" />
+    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE :</span></div>
     ${(footer1 || footer2)
       ? `<div class="footer">${footer1 ? `<div class="l1">${esc(footer1)}</div>` : ""}${footer2 ? `<div class="l2">${esc(footer2)}</div>` : ""}</div>`
       : ""}
