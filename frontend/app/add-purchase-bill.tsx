@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -22,9 +23,34 @@ import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
 import {
   addPurchaseBill,
+  clearAllBillPhotos,
   getPurchaseBill,
+  StorageQuotaError,
   updatePurchaseBill,
 } from "../src/store";
+
+/**
+ * Compress + resize a picked image so the resulting base64 stays under
+ * the browser's ~5 MB localStorage cap AND doesn't waste device storage
+ * on native. Max width 1024 px, JPEG @ 60 %.
+ */
+async function compressNativeImage(uri: string): Promise<string | null> {
+  try {
+    const result = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: 1024 } }],
+      {
+        compress: 0.6,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      },
+    );
+    if (result.base64) return `data:image/jpeg;base64,${result.base64}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 const GSTR2B_OPTIONS = [
   { id: "pending", label: "Pending" },
@@ -84,6 +110,56 @@ export default function AddPurchaseBillScreen() {
   };
 
   const onPickPhoto = async () => {
+    // Web: use a hidden <input type="file"> + canvas resize for compression
+    // so the base64 payload fits inside the ~5 MB localStorage quota.
+    if (Platform.OS === "web") {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.onchange = async (e: any) => {
+        const file: File | undefined = e.target.files?.[0];
+        if (!file) return;
+        setSaving(true);
+        try {
+          const raw: string = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result || ""));
+            r.onerror = reject;
+            r.readAsDataURL(file);
+          });
+          try {
+            const img: HTMLImageElement = await new Promise((res, rej) => {
+              const i = new window.Image();
+              i.onload = () => res(i);
+              i.onerror = rej;
+              i.src = raw;
+            });
+            const MAX_W = 1024;
+            const scale = Math.min(1, MAX_W / (img.width || MAX_W));
+            const w = Math.round((img.width || MAX_W) * scale);
+            const h = Math.round((img.height || MAX_W) * scale);
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              setBillPhoto(raw);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+            const jpeg = canvas.toDataURL("image/jpeg", 0.6);
+            setBillPhoto(jpeg.length < raw.length ? jpeg : raw);
+          } catch {
+            setBillPhoto(raw);
+          }
+        } finally {
+          setSaving(false);
+        }
+      };
+      input.click();
+      return;
+    }
+    // Native: permission + ImagePicker + ImageManipulator resize/compress.
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert(
@@ -92,33 +168,37 @@ export default function AddPurchaseBillScreen() {
       );
       return;
     }
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.55,
-      base64: true,
-    });
-    if (!res.canceled && res.assets?.[0]) {
-      const a = res.assets[0];
-      const uri = a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri;
-      setBillPhoto(uri);
+    setSaving(true);
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      if (!asset.uri) return;
+      const compressed = await compressNativeImage(asset.uri);
+      setBillPhoto(compressed || asset.uri);
+    } finally {
+      setSaving(false);
     }
   };
 
   const onSave = async () => {
     if (!validate()) return;
     setSaving(true);
-    try {
-      const payload = {
-        sellerName: sellerName.trim(),
-        sellerGstin: gstin.trim(),
-        invoiceNo: invoiceNo.trim(),
-        invoiceDate,
-        taxableAmount: parseFloat(taxable) || 0,
-        totalAmount: parseFloat(total) || 0,
-        gstr2bStatus: gstr2b,
-        billPhoto,
-        note: note.trim(),
-      };
+    const payload = {
+      sellerName: sellerName.trim(),
+      sellerGstin: gstin.trim(),
+      invoiceNo: invoiceNo.trim(),
+      invoiceDate,
+      taxableAmount: parseFloat(taxable) || 0,
+      totalAmount: parseFloat(total) || 0,
+      gstr2bStatus: gstr2b,
+      billPhoto,
+      note: note.trim(),
+    };
+    const doSave = async () => {
       if (editing && params.editId) {
         await updatePurchaseBill(params.editId, payload);
         toast.success("Purchase bill updated");
@@ -127,8 +207,41 @@ export default function AddPurchaseBillScreen() {
         toast.success("Purchase bill added");
       }
       router.back();
+    };
+    try {
+      await doSave();
     } catch (e: any) {
-      toast.error(e?.message || "Could not save purchase bill");
+      if (e instanceof StorageQuotaError || e?.name === "StorageQuotaError") {
+        Alert.alert(
+          "Storage is full",
+          "Bill photos have filled up your device storage. Remove all saved bill photos to free space and save this bill?",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Free space & Save",
+              style: "destructive",
+              onPress: async () => {
+                setSaving(true);
+                try {
+                  const removed = await clearAllBillPhotos();
+                  toast.success(
+                    `Freed space by removing ${removed} old bill photo${removed === 1 ? "" : "s"}`,
+                  );
+                  await doSave();
+                } catch (err: any) {
+                  toast.error(
+                    err?.message || "Still couldn't save. Try deleting older records.",
+                  );
+                } finally {
+                  setSaving(false);
+                }
+              },
+            },
+          ],
+        );
+      } else {
+        toast.error(e?.message || "Could not save purchase bill");
+      }
     } finally {
       setSaving(false);
     }
