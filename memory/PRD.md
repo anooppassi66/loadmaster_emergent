@@ -1532,3 +1532,24 @@ Verified via three screenshots (top / middle / bottom of the Bill 1
 form): only RST + Vehicle, Party + Material, Weights, Charges, and
 Footer sections are visible.
 
+
+## Bill 1 Form → Customer Label + Footer Trim (this session)
+
+**Party → Customer**
+- Group card `"PARTY · MATERIAL"` renamed to `"CUSTOMER · MATERIAL"`.
+- Field label `"Party Name"` renamed to `"Customer"`.
+- Placeholder changed from the sample text `"e.g. Candeur Developers"`
+  to a neutral `"Customer Name"` — no example brand-name shown.
+
+**Footer trim**
+- `Footer Line 2` field (`bill1-footer2`) removed from the form.
+- `Footer Line 1` placeholder changed to `"Operator's Signature"` so
+  the default hint mirrors the intent of the printed slip. Capitalise
+  mode relaxed from `characters` to `words` since "Operator's
+  Signature" isn't all-caps.
+
+**Underlying data untouched**: `Bill1Data.partyName` / `footerLine2`
+remain optional on the model so old saved bills load cleanly. The
+Bill 1 print template already ignores `footerLine2`, so removing the
+input has no impact on the printed output.
+

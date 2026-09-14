@@ -881,11 +881,11 @@ function Bill1Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="PARTY · MATERIAL" tone={colors.info}>
+      <GroupCard title="CUSTOMER · MATERIAL" tone={colors.info}>
         <Field
           testID="bill1-party"
-          label="Party Name"
-          placeholder="e.g. Candeur Developers"
+          label="Customer"
+          placeholder="Customer Name"
           value={data.partyName}
           onChangeText={(v) => update({ partyName: v })}
           autoCapitalize="words"
@@ -1009,18 +1009,10 @@ function Bill1Form({
         <Field
           testID="bill1-footer1"
           label="Footer Line 1"
-          placeholder="HYD TULAMANN PVT LTD"
+          placeholder="Operator's Signature"
           value={data.footerLine1 || ""}
           onChangeText={(v) => update({ footerLine1: v })}
-          autoCapitalize="characters"
-        />
-        <Field
-          testID="bill1-footer2"
-          label="Footer Line 2"
-          placeholder="WEL COME"
-          value={data.footerLine2 || ""}
-          onChangeText={(v) => update({ footerLine2: v })}
-          autoCapitalize="characters"
+          autoCapitalize="words"
         />
       </GroupCard>
     </>
