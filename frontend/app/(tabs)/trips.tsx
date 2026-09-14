@@ -24,7 +24,6 @@ import {
 } from "../../src/store";
 import type { Customer, Driver, Material, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
-import { Chip } from "../../src/ui";
 import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
@@ -738,45 +737,45 @@ export default function TripsScreen() {
                   </Text>
                 </View>
               ) : null}
-              <View style={styles.rowBottom}>
-                <Chip
-                  label={
-                    mat?.name ||
-                    item.materialName ||
-                    "⚠ Fix material"
-                  }
+              {/* Compact 2-line detail block. Line 1: material / qty /
+                  rate / km. Line 2: vehicle / driver / View Bill. */}
+              <View style={styles.rowBottomLine}>
+                <MiniChip
+                  label={mat?.name || item.materialName || "⚠ Fix material"}
                   tone="brand"
                 />
-                <Chip label={`Qty ${displayQty}`} tone="neutral" />
-                <Chip label={`₹${displayRate}`} tone="neutral" />
+                <MiniChip label={`Qty ${displayQty}`} tone="neutral" />
+                <MiniChip label={`₹${displayRate}`} tone="neutral" />
                 {item.distanceKm != null && item.distanceKm > 0 ? (
-                  <Chip label={`📏 ${item.distanceKm} km`} tone="info" />
-                ) : null}
-                {veh ? (
-                  <Chip label={veh.number} tone="info" />
-                ) : item.vehicleNumber ? (
-                  <Chip label={item.vehicleNumber} tone="info" />
-                ) : null}
-                {drv ? (
-                  <Chip label={`👤 ${drv.name}`} tone="success" />
-                ) : item.driverName ? (
-                  <Chip label={`👤 ${item.driverName}`} tone="success" />
+                  <MiniChip label={`📏 ${item.distanceKm} km`} tone="info" />
                 ) : null}
               </View>
-              {item.billPhoto ? (
-                <Pressable
-                  testID={`trip-view-bill-${item.id}`}
-                  onPress={() => setBillPreview(item.billPhoto)}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.viewBillBtn,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={styles.viewBillIcon}>📄</Text>
-                  <Text style={styles.viewBillText}>View Bill</Text>
-                </Pressable>
-              ) : null}
+              <View style={styles.rowBottomLine}>
+                {veh ? (
+                  <MiniChip label={veh.number} tone="info" />
+                ) : item.vehicleNumber ? (
+                  <MiniChip label={item.vehicleNumber} tone="info" />
+                ) : null}
+                {drv ? (
+                  <MiniChip label={`👤 ${drv.name}`} tone="success" />
+                ) : item.driverName ? (
+                  <MiniChip label={`👤 ${item.driverName}`} tone="success" />
+                ) : null}
+                {item.billPhoto ? (
+                  <Pressable
+                    testID={`trip-view-bill-${item.id}`}
+                    onPress={() => setBillPreview(item.billPhoto)}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.viewBillBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Text style={styles.viewBillIcon}>📄</Text>
+                    <Text style={styles.viewBillText}>View Bill</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {(() => {
                 const creator = users.find((u) => u.id === item.createdByUserId);
                 if (!creator) return null;
@@ -850,6 +849,89 @@ export default function TripsScreen() {
     </View>
   );
 }
+
+/**
+ * Compact chip used in the two-line trip detail block. Same tonal
+ * palette as the shared `Chip` component but with tighter padding
+ * and a smaller font so we can fit material / qty / rate / km on a
+ * single row on 360dp phones without wrapping.
+ */
+function MiniChip({
+  label,
+  tone = "neutral",
+}: {
+  label: string;
+  tone?: "neutral" | "success" | "danger" | "info" | "brand";
+}) {
+  const p = miniChipPalette(tone);
+  return (
+    <View
+      style={[
+        miniChipStyles.chip,
+        { backgroundColor: p.bg, borderColor: p.border },
+      ]}
+    >
+      <Text
+        style={[miniChipStyles.chipText, { color: p.fg }]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function miniChipPalette(
+  tone: "neutral" | "success" | "danger" | "info" | "brand",
+) {
+  switch (tone) {
+    case "success":
+      return {
+        bg: colors.successBg,
+        fg: colors.success,
+        border: colors.successBg,
+      };
+    case "danger":
+      return { bg: colors.errorBg, fg: colors.error, border: colors.errorBg };
+    case "info":
+      return {
+        bg: colors.brandTertiary,
+        fg: colors.info,
+        border: colors.brandSecondary,
+      };
+    case "brand":
+      return {
+        bg: colors.brandSecondary,
+        fg: colors.onBrandSecondary,
+        border: colors.brandSecondary,
+      };
+    default:
+      return {
+        bg: colors.surfaceTertiary,
+        fg: colors.onSurfaceTertiary,
+        border: colors.border,
+      };
+  }
+}
+
+const miniChipStyles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    flexShrink: 1,
+  },
+  chipText: {
+    fontFamily: monoFont,
+    fontSize: 11.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+});
+
+
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
@@ -1108,24 +1190,22 @@ const styles = StyleSheet.create({
     color: colors.brand,
   },
   viewBillBtn: {
-    marginTop: spacing.sm,
-    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
     borderWidth: 1,
     borderColor: colors.brandSecondary,
     backgroundColor: colors.brandTertiary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: radius.sm,
   },
-  viewBillIcon: { fontSize: 14 },
+  viewBillIcon: { fontSize: 11 },
   viewBillText: {
     color: colors.brand,
     fontWeight: "800",
-    fontSize: 12,
-    letterSpacing: 0.4,
+    fontSize: 11,
+    letterSpacing: 0.3,
   },
   rowTop: {
     flexDirection: "row",
@@ -1162,6 +1242,13 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.xs,
     marginTop: spacing.sm,
+  },
+  rowBottomLine: {
+    flexDirection: "row",
+    flexWrap: "nowrap",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 6,
   },
   empty: { padding: spacing.xl, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },
