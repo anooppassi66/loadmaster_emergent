@@ -25,6 +25,7 @@ import {
   listPaymentsForCustomer,
   listTripsForCustomer,
   listVehicles,
+  pushSystemNotification,
   updateCustomer,
 } from "../../src/store";
 import type {
@@ -335,6 +336,24 @@ export default function CustomerLedgerScreen() {
         followUpAt: null,
         followUpNote: "",
       });
+      // Ping supervisors so the person who originally flagged the
+      // customer knows their concern was acknowledged. Admins & super
+      // admins clear follow-ups; the acting user is excluded so they
+      // don't self-notify.
+      if (me && me.role !== "supervisor") {
+        try {
+          await pushSystemNotification({
+            kind: "followup_cleared",
+            title: "Follow-up cleared",
+            body: `${me?.name || "Admin"} cleared the follow-up flag on ${customer.name}`,
+            href: `/customer/${customer.id}`,
+            targetRole: "supervisor",
+            excludeUserIds: [me.id],
+          });
+        } catch {
+          /* best-effort */
+        }
+      }
       await load();
     } else {
       // Not flagged → open modal to pick date + note
