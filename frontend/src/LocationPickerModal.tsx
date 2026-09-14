@@ -99,8 +99,21 @@ export function LocationPickerModal({
     .result-row:last-child { border-bottom:none; }
     .result-row:active, .result-row:hover { background:#F0F9FF; }
     .result-row .sub { font-size:11px; color:#64748B; margin-top:3px; }
-    #map { flex:1; position:relative; z-index:1; }
+    #map { flex:1; position:relative; z-index:1; background:#0F172A; }
     .leaflet-top, .leaflet-bottom { z-index:800 !important; }
+    /* Compact zoom control on the left */
+    .leaflet-control-zoom { border:none !important; margin:12px 0 0 12px !important; box-shadow:0 4px 12px rgba(15,23,42,0.25); border-radius:10px; overflow:hidden; }
+    .leaflet-control-zoom a { background:#FFFFFF; color:#0F172A; width:36px; height:36px; line-height:36px; font-size:18px; font-weight:800; border:none !important; }
+    /* Recenter button on the right */
+    .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; }
+    .recenter svg { width:22px; height:22px; }
+    .recenter.busy { opacity:0.6; }
+    /* Style the Leaflet attribution to be tiny in the corner */
+    .leaflet-control-attribution { background:rgba(255,255,255,0.72) !important; font-size:9px !important; padding:1px 5px !important; }
+    /* Google-Maps-style live "me" dot (blue with soft white halo) */
+    .me-dot { width:16px; height:16px; border-radius:8px; background:#3B82F6; border:3px solid #FFFFFF; box-shadow:0 0 0 4px rgba(59,130,246,0.25); }
+    /* Selected pin */
+    .pick-pin svg { width:36px; height:44px; filter:drop-shadow(0 3px 4px rgba(15,23,42,0.35)); }
     .card { background:#FFFFFF; border-top:1px solid #E2E8F0; padding:12px 14px; padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
     .picked { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
     .picked-icon { width:28px; height:28px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
@@ -124,6 +137,9 @@ export function LocationPickerModal({
       <div id="results" class="results"></div>
     </div>
     <div id="map"></div>
+    <div id="recenter" class="recenter" title="My location">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1A365D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" fill="#1A365D"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    </div>
     <div class="card">
       <div class="picked">
         <div class="picked-icon">
@@ -156,8 +172,39 @@ export function LocationPickerModal({
 
     const startLat = ${start.lat};
     const startLng = ${start.lng};
-    const map = L.map('map', { zoomControl: true, attributionControl: false }).setView([startLat, startLng], 14);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([startLat, startLng], 15);
+    // ---- Satellite basemap + labels overlay ---------------------------
+    // We combine two FREE tile services to mimic Google Maps' "hybrid"
+    // look without needing a paid API key:
+    //   1. ESRI World Imagery for the satellite photography
+    //   2. CartoDB "voyager_only_labels" for road names & place labels
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Imagery &copy; Esri, Maxar &nbsp;|&nbsp; Labels &copy; OpenStreetMap',
+    }).addTo(map);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      pane: 'overlayPane',
+      opacity: 1,
+    }).addTo(map);
+
+    // Live "me" dot (Google-Maps-style blue puck with halo)
+    let meMarker = null;
+    function updateMeMarker(lat, lng) {
+      const icon = L.divIcon({ className: 'me-dot-wrap', html: '<div class="me-dot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
+      if (!meMarker) meMarker = L.marker([lat, lng], { icon, interactive: false, keyboard: false }).addTo(map);
+      else meMarker.setLatLng([lat, lng]);
+    }
+
+    // Selected pin uses a custom teardrop SVG so it stands out on satellite
+    const pinIcon = L.divIcon({
+      className: 'pick-pin',
+      html: '<svg viewBox="0 0 32 40"><path d="M16 0C7.16 0 0 7.16 0 16c0 11.2 16 24 16 24s16-12.8 16-24C32 7.16 24.84 0 16 0z" fill="#EF4444"/><circle cx="16" cy="16" r="6" fill="#FFFFFF"/></svg>',
+      iconSize: [36, 44],
+      iconAnchor: [18, 42],
+    });
+
     let marker = null;
     let currentPick = null;
     const $ = (id) => document.getElementById(id);
@@ -174,7 +221,7 @@ export function LocationPickerModal({
     function setPick(lat, lng, addressHint) {
       const p = { lat: Number(lat), lng: Number(lng) };
       if (!marker) {
-        marker = L.marker(p, { draggable: true }).addTo(map);
+        marker = L.marker(p, { draggable: true, icon: pinIcon }).addTo(map);
         marker.on('dragend', () => {
           const ll = marker.getLatLng();
           setPick(ll.lat, ll.lng, null);
@@ -182,7 +229,7 @@ export function LocationPickerModal({
       } else {
         marker.setLatLng(p);
       }
-      map.setView(p, Math.max(map.getZoom(), 15));
+      map.setView(p, Math.max(map.getZoom(), 16));
       currentPick = { lat: p.lat, lng: p.lng, address: addressHint || currentPick?.address || '' };
       $('pickedCoords').textContent = fmtCoord(p.lat) + ', ' + fmtCoord(p.lng);
       $('saveBtn').disabled = false;
@@ -278,11 +325,39 @@ export function LocationPickerModal({
       if (!navigator.geolocation) { toast('GPS not available'); btn.classList.remove('busy'); return; }
       navigator.geolocation.getCurrentPosition((p) => {
         btn.classList.remove('busy');
+        updateMeMarker(p.coords.latitude, p.coords.longitude);
         setPick(p.coords.latitude, p.coords.longitude, null);
       }, () => { btn.classList.remove('busy'); toast('Location permission denied'); }, { enableHighAccuracy: false, timeout: 10000 });
     });
 
+    // Right-side recenter button — pans to the last known "me" location,
+    // or requests a fresh fix if we don't have one yet. Distinct from
+    // "Locate" which also drops the selection pin at your feet.
+    function recenter() {
+      const btn = $('recenter');
+      btn.classList.add('busy');
+      if (meMarker) {
+        map.setView(meMarker.getLatLng(), 17, { animate: true });
+        btn.classList.remove('busy');
+        return;
+      }
+      if (!navigator.geolocation) { toast('GPS not available'); btn.classList.remove('busy'); return; }
+      navigator.geolocation.getCurrentPosition((p) => {
+        updateMeMarker(p.coords.latitude, p.coords.longitude);
+        map.setView([p.coords.latitude, p.coords.longitude], 17, { animate: true });
+        btn.classList.remove('busy');
+      }, () => { btn.classList.remove('busy'); toast('Turn on Location to recenter'); }, { enableHighAccuracy: false, timeout: 10000 });
+    }
+    $('recenter').addEventListener('click', recenter);
+
     map.on('click', (e) => setPick(e.latlng.lat, e.latlng.lng, null));
+
+    // Silently paint the blue "me" dot at startup so the map looks alive.
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((p) => {
+        updateMeMarker(p.coords.latitude, p.coords.longitude);
+      }, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+    }
 
     $('saveBtn').addEventListener('click', () => {
       if (!currentPick) return;
