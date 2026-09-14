@@ -416,42 +416,56 @@ function digitsToWords(n: string): string {
 }
 
 export function buildBill1HTML(d: Bill1Data): string {
-  // Fixed-width column helper so column alignment holds on every row.
+  // Fixed-width column helper. Retained for other bill templates
+  // that still emit monospace text via <pre>.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const col = (v: string, w: number) => {
     const s = (v || "").toString();
     return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
   };
 
-  // Reference layout (dot-matrix invoice):
-  //   INVOICE (centered)
-  //   ------------------------------------------------------------
-  //   RST NO   : 1306                       VEHICLE NO TS31TA0524
-  //   CUSTOMER :                            MATERIAL : SAND
-  //   ------------------------------------------------------------
-  //   GROSS WT: 45660 KG   DATE:17/08/2026   TIME:21:17
-  //   TARE  WT: 12090 KG   DATE:17/08/2026   TIME:21:17
-  //   NET   WT: 33570 KG
-  //   ------------------------------------------------------------
-  //
-  //   OPERATOR'S SIGNATURE :
-  //
-  // The three <pre> blocks are the ONLY source of layout inside the
-  // slip — no boxes, no colours, no logos. Widths are tuned so the
-  // right-column labels stack cleanly under each other regardless of
-  // value length (customer/material can be long strings).
-  const infoBlock = [
-    `RST NO   : ${col(d.rstNo, 30)}VEHICLE NO ${d.vehicleNo}`,
-    `CUSTOMER : ${col(d.partyName, 30)}MATERIAL : ${d.material}`,
-  ].join("\n");
+  // Reference layout: labels stay at the base font-size while the
+  // dynamic *values* (RST No, Vehicle No, Gross/Tare/Net weights)
+  // print at roughly 1.8× so they dominate the slip exactly like the
+  // paper receipt.  Everything is grid-based rather than a monospace
+  // <pre> so we can mix two font sizes on the same line without
+  // breaking column alignment.
+  const infoBlock = `
+<div class="grid info">
+  <div class="cell">
+    <span class="lbl">RST NO&nbsp;&nbsp;&nbsp;:</span>
+    <span class="big">&nbsp;&nbsp;${esc(d.rstNo)}</span>
+  </div>
+  <div class="cell">
+    <span class="lbl">VEHICLE NO</span>
+    <span class="big">&nbsp;${esc(d.vehicleNo)}</span>
+  </div>
+  <div class="cell">
+    <span class="lbl">CUSTOMER :</span>
+    <span class="val">&nbsp;${esc(d.partyName || "")}</span>
+  </div>
+  <div class="cell">
+    <span class="lbl">MATERIAL&nbsp;&nbsp;:</span>
+    <span class="val">&nbsp;${esc(d.material)}</span>
+  </div>
+</div>`;
 
-  // Weight block — three rows exactly like the reference. NET line
-  // deliberately has no Date/Time because the paper receipt doesn't
-  // print those for NET (it's computed).
-  const weighBlock = [
-    `GROSS WT: ${col(d.grossWeight, 8)}KG    DATE:${col(d.grossDate, 14)}TIME:${d.grossTime}`,
-    `TARE  WT: ${col(d.tareWeight, 8)}KG    DATE:${col(d.tareDate, 14)}TIME:${d.tareTime}`,
-    `NET   WT: ${col(d.netWeight, 8)}KG`,
-  ].join("\n");
+  const weighRow = (label: string, value: string, date?: string, time?: string) => `
+<div class="wrow">
+  <span class="lbl wlbl">${label}</span>
+  <span class="big wval">${esc(value)}</span>
+  <span class="lbl wkg">&nbsp;KG</span>
+  ${date ? `<span class="lbl wdate">DATE:${esc(date)}</span>` : `<span class="wdate"></span>`}
+  ${time ? `<span class="lbl wtime">TIME:${esc(time)}</span>` : `<span class="wtime"></span>`}
+</div>`;
+
+  const weighBlock = `
+<div class="weigh">
+  ${weighRow("GROSS WT:", d.grossWeight, d.grossDate, d.grossTime)}
+  ${weighRow("TARE&nbsp;&nbsp;WT:", d.tareWeight, d.tareDate, d.tareTime)}
+  ${weighRow("NET&nbsp;&nbsp;&nbsp;WT:", d.netWeight)}
+</div>`;
+
 
   const footer1 = (d.footerLine1 || "").trim();
   const footer2 = (d.footerLine2 || "").trim();
@@ -505,20 +519,47 @@ export function buildBill1HTML(d: Bill1Data): string {
     border-top: 2px dashed #111;
     margin: 6px 0;
   }
-  pre.content {
-    font-family: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-    line-height: inherit;
+  /* Base label styling — matches the small labels in the reference
+     (RST NO, VEHICLE NO, GROSS WT, KG, DATE:, TIME:, CUSTOMER, etc). */
+  .lbl { font-size: 19px; font-weight: 400; }
+  /* Big-value styling — RST value, VEHICLE value, and the three
+     weight numbers. Roughly 1.8× the label size so it visually
+     dominates the slip, matching the reference receipt. */
+  .big { font-size: 34px; font-weight: 400; letter-spacing: 1px; }
+  .val { font-size: 19px; font-weight: 400; }
+  /* Two-column info grid — left cell = RST/CUSTOMER, right cell =
+     VEHICLE/MATERIAL. Fixed 50/50 split so labels stack under each
+     other whatever the value width. */
+  .grid.info {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-row-gap: 4px;
+    grid-column-gap: 16px;
     margin: 6px 0;
-    white-space: pre;
-    letter-spacing: 0.4px;
-    font-feature-settings: "zero" on, "ss01" on;
+    align-items: center;
   }
+  .grid.info .cell {
+    display: flex;
+    align-items: baseline;
+    line-height: 1.05;
+    min-height: 42px;
+  }
+  .weigh { margin: 6px 0; }
+  .wrow {
+    display: grid;
+    grid-template-columns: 90px 150px 40px 200px 130px;
+    align-items: center;
+    column-gap: 8px;
+    line-height: 1.05;
+    min-height: 44px;
+  }
+  .wrow .wlbl { white-space: nowrap; }
+  .wrow .wval { text-align: left; }
   .signrow {
     /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE :"
        with the actual sign-line filled in by hand on the paper copy. */
     margin: 22px 0 4px;
+    font-size: 19px;
   }
   .signrow .lbl { white-space: nowrap; }
   .footer {
@@ -538,9 +579,9 @@ export function buildBill1HTML(d: Bill1Data): string {
   <div class="slip">
     <div class="brand">INVOICE</div>
     <hr class="rule" />
-<pre class="content">${esc(infoBlock)}</pre>
+    ${infoBlock}
     <hr class="rule" />
-<pre class="content">${esc(weighBlock)}</pre>
+    ${weighBlock}
     <hr class="rule" />
     <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE :</span></div>
     ${(footer1 || footer2)

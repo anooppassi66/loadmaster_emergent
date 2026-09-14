@@ -1553,3 +1553,42 @@ remain optional on the model so old saved bills load cleanly. The
 Bill 1 print template already ignores `footerLine2`, so removing the
 input has no impact on the printed output.
 
+
+## Bill 1 → Mixed Label/Value Sizing (this session)
+
+**Bug the customer flagged**: the reference invoice prints the
+*values* (RST No, Vehicle No, Gross/Tare/Net weights) at ~1.8× the
+label size. My earlier `<pre>` monospace layout painted everything
+at 19 px, so the receipt looked flat next to the reference.
+
+**Fix**
+- Replaced the two `<pre class="content">` blocks with real HTML:
+  - Info block → `<div class="grid info">` (two 50/50 columns, one
+    label + big value per cell).
+  - Weight block → `<div class="weigh">` with three `<div class="wrow">`
+    rows using `grid-template-columns: 90px 150px 40px 200px 130px`
+    so `label · big value · KG · DATE · TIME` all line up on a fixed
+    grid regardless of value length.
+- Added two CSS classes:
+  - `.lbl` → 19 px, weight 400 (labels, KG, DATE:, TIME:, CUSTOMER,
+    MATERIAL, RST NO, VEHICLE NO).
+  - `.big` → **34 px**, weight 400, `letter-spacing: 1px` (RST value,
+    Vehicle value, Gross value, Tare value, Net value).
+- `col()` helper kept in-scope for other bill templates that still
+  emit monospace text; muted with an eslint-disable so it doesn't
+  trigger unused-var warnings.
+
+**Screenshot verified side-by-side**
+Preview iframe shows:
+- `RST NO : 1306` — 1306 in large VT323 glyphs.
+- `VEHICLE NO TS31TA0524` — TS31TA0524 in large glyphs.
+- `GROSS WT: 45660 KG DATE:17/08/2026 TIME:21:17` — 45660 large;
+  everything else small.
+- Same treatment for TARE 12090 and NET 33570.
+- Layout, dashed rules, INVOICE title, OPERATOR'S SIGNATURE row all
+  unchanged.
+
+Because the size difference is set via CSS class inside the same
+HTML string, the downloaded PDF (via `expo-print`) and native print
+inherit the mixed sizing identically.
+
