@@ -19,6 +19,7 @@ import {
   formatCurrency,
   formatDate,
   getCustomer,
+  getMyAdminScope,
   listDrivers,
   listMaterials,
   listPaymentsForCustomer,
@@ -39,6 +40,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
+import { apiGetBusinessSettings } from "../../src/api";
 import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 
@@ -71,6 +73,19 @@ export default function CustomerLedgerScreen() {
     { open: false, date: "", note: "" },
   );
 
+  // Business branding (loaded from admin's business_settings)
+  const [brandName, setBrandName] = useState<string>("GSM Suppliers");
+  const [brandLogo, setBrandLogo] = useState<string>("");
+
+  // Date range filter for the ledger (also drives the PDF export)
+  type FilterMode = "all" | "last_month" | "last_year" | "custom";
+  const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [filterFrom, setFilterFrom] = useState<string>(""); // DD-MM-YYYY
+  const [filterTo, setFilterTo] = useState<string>(""); // DD-MM-YYYY
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftFrom, setDraftFrom] = useState<string>("");
+  const [draftTo, setDraftTo] = useState<string>("");
+
   const load = useCallback(async () => {
     if (!id) return;
     const [c, t, p, m, v, dr] = await Promise.all([
@@ -87,6 +102,15 @@ export default function CustomerLedgerScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    // Best-effort: fetch admin business branding for PDF header/footer
+    try {
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
+      if (s?.businessName) setBrandName(s.businessName);
+      if (s?.logo) setBrandLogo(s.logo);
+    } catch {
+      /* offline / no settings — keep defaults */
+    }
   }, [id]);
 
   useFocusEffect(
@@ -95,35 +119,147 @@ export default function CustomerLedgerScreen() {
     }, [load]),
   );
 
+  // --- Date filter helpers ---------------------------------------------------
+  // DD-MM-YYYY <-> YYYY-MM-DD conversion
+  const ddmmyyyyToIsoDate = (s: string): string | null => {
+    const m = (s || "").match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (!m) return null;
+    const dd = m[1].padStart(2, "0");
+    const mm = m[2].padStart(2, "0");
+    return `${m[3]}-${mm}-${dd}`;
+  };
+  const isoToDdmmyyyy = (iso: string): string => {
+    const d = iso.slice(0, 10);
+    const [y, mo, da] = d.split("-");
+    if (!y || !mo || !da) return "";
+    return `${da}-${mo}-${y}`;
+  };
+
+  // Compute the effective filter window as [fromIso, toIso] inclusive.
+  // Returns null when "all" is selected (no filter applied).
+  const filterWindow = useMemo<{ fromIso: string; toIso: string } | null>(() => {
+    if (filterMode === "all") return null;
+    const now = new Date();
+    if (filterMode === "last_month") {
+      const y = now.getFullYear();
+      const m = now.getMonth(); // 0-based; last month is m-1 (with wrap to prev year)
+      const first = new Date(y, m - 1, 1);
+      const last = new Date(y, m, 0); // day 0 of current month = last day of prev month
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return {
+        fromIso: `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}`,
+        toIso: `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`,
+      };
+    }
+    if (filterMode === "last_year") {
+      const y = now.getFullYear() - 1;
+      return { fromIso: `${y}-01-01`, toIso: `${y}-12-31` };
+    }
+    // custom
+    const fromIso = ddmmyyyyToIsoDate(filterFrom);
+    const toIso = ddmmyyyyToIsoDate(filterTo);
+    if (!fromIso || !toIso) return null;
+    return { fromIso, toIso };
+  }, [filterMode, filterFrom, filterTo]);
+
+  const inWindow = (isoDate: string): boolean => {
+    if (!filterWindow) return true;
+    const d = (isoDate || "").slice(0, 10);
+    return d >= filterWindow.fromIso && d <= filterWindow.toIso;
+  };
+
+  const filteredTrips = useMemo(
+    () => trips.filter((t) => inWindow(t.date)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trips, filterWindow],
+  );
+  const filteredPayments = useMemo(
+    () => payments.filter((p) => inWindow(p.date)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [payments, filterWindow],
+  );
+
+  const filterChipLabel = (m: FilterMode): string => {
+    if (m === "all") return "All";
+    if (m === "last_month") return "Last Month";
+    if (m === "last_year") return "Last Year";
+    return "Custom";
+  };
+
+  const activeRangeText = useMemo(() => {
+    if (!filterWindow) return "All time";
+    return `${formatDate(filterWindow.fromIso)} → ${formatDate(filterWindow.toIso)}`;
+  }, [filterWindow]);
+
+  const openCustomFilter = () => {
+    // Seed the draft with current custom values (or today for both)
+    const today = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const todayStr = `${pad(today.getDate())}-${pad(today.getMonth() + 1)}-${today.getFullYear()}`;
+    setDraftFrom(filterFrom || todayStr);
+    setDraftTo(filterTo || todayStr);
+    setFilterModalOpen(true);
+  };
+
+  const applyCustomFilter = () => {
+    // Basic validation — both dates must parse and from <= to
+    const f = ddmmyyyyToIsoDate(draftFrom);
+    const t = ddmmyyyyToIsoDate(draftTo);
+    if (!f || !t) {
+      setFilterModalOpen(false);
+      return;
+    }
+    if (f > t) {
+      // Swap silently to avoid confusing empty results
+      setFilterFrom(isoToDdmmyyyy(t));
+      setFilterTo(isoToDdmmyyyy(f));
+    } else {
+      setFilterFrom(draftFrom);
+      setFilterTo(draftTo);
+    }
+    setFilterMode("custom");
+    setFilterModalOpen(false);
+  };
+
+  const clearFilter = () => {
+    setFilterMode("all");
+    setFilterFrom("");
+    setFilterTo("");
+  };
+
   const rows: Row[] = useMemo(() => {
     const combined: Row[] = [
-      ...trips.map((t) => ({ kind: "trip" as const, ...t })),
-      ...payments.map((p) => ({ kind: "payment" as const, ...p })),
+      ...filteredTrips.map((t) => ({ kind: "trip" as const, ...t })),
+      ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
     ];
     return combined.sort((a, b) => (a.date < b.date ? -1 : 1));
-  }, [trips, payments]);
+  }, [filteredTrips, filteredPayments]);
 
   const totals = useMemo(() => {
-    const opening = Number(customer?.openingBalance || 0);
-    const advance = Number(customer?.advancePayment || 0);
-    const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
-    const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
+    // When "All time" is active, opening + advance are included as usual.
+    // When a date filter is active, opening/advance are excluded so the summary
+    // reflects only the selected window's activity.
+    const opening = filterWindow ? 0 : Number(customer?.openingBalance || 0);
+    const advance = filterWindow ? 0 : Number(customer?.advancePayment || 0);
+    const totalDebit = filteredTrips.reduce((s, t) => s + t.amount, 0);
+    const totalCredit = filteredPayments.reduce((s, p) => s + p.amount, 0);
     return {
       opening,
       advance,
       totalDebit,
       totalCredit,
       net: opening + totalDebit - advance - totalCredit,
-      tripCount: trips.length,
+      tripCount: filteredTrips.length,
     };
-  }, [trips, payments, customer]);
+  }, [filteredTrips, filteredPayments, customer, filterWindow]);
 
   const dateRange = useMemo(() => {
+    if (filterWindow) return activeRangeText;
     if (rows.length === 0) return "—";
     const first = rows[0].date;
     const last = rows[rows.length - 1].date;
     return `${formatDate(first)} → ${formatDate(last)}`;
-  }, [rows]);
+  }, [rows, filterWindow, activeRangeText]);
 
   const materialName = (mid: string, denorm?: string) =>
     materials.find((m) => m.id === mid)?.name || denorm || "—";
@@ -134,15 +270,27 @@ export default function CustomerLedgerScreen() {
 
   const onSharePdf = async () => {
     if (!customer) return;
+    // If a filter is active, hide the customer's opening/advance from the PDF
+    // so the PDF matches what's on-screen.
+    const custForPdf: Customer = filterWindow
+      ? { ...customer, openingBalance: 0, advancePayment: 0 }
+      : customer;
     const html = buildLedgerHTML({
-      customer,
-      trips,
-      payments,
+      brandName,
+      brandLogo,
+      customer: custForPdf,
+      trips: filteredTrips,
+      payments: filteredPayments,
       materials,
       vehicles,
       drivers,
     });
-    const summary = buildStatementSummary({ customer, trips, payments });
+    const summary = buildStatementSummary({
+      brandName,
+      customer: custForPdf,
+      trips: filteredTrips,
+      payments: filteredPayments,
+    });
     try {
       await shareToWhatsApp({
         html,
@@ -327,6 +475,80 @@ export default function CustomerLedgerScreen() {
               </Text>
               <Text style={styles.followUpClear}>Clear</Text>
             </Pressable>
+          ) : null}
+
+          {/* Date range filter chips */}
+          <View style={styles.filterRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterChipsRow}
+            >
+              {(["all", "last_month", "last_year", "custom"] as FilterMode[]).map(
+                (m) => {
+                  const active = filterMode === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      testID={`ledger-filter-${m}`}
+                      onPress={() => {
+                        if (m === "custom") {
+                          openCustomFilter();
+                        } else {
+                          setFilterMode(m);
+                          if (m === "all") {
+                            setFilterFrom("");
+                            setFilterTo("");
+                          }
+                        }
+                      }}
+                      style={[
+                        styles.filterChip,
+                        active && styles.filterChipActive,
+                      ]}
+                      hitSlop={4}
+                    >
+                      <Ionicons
+                        name={
+                          m === "all"
+                            ? "infinite"
+                            : m === "last_month"
+                              ? "calendar-outline"
+                              : m === "last_year"
+                                ? "calendar"
+                                : "options-outline"
+                        }
+                        size={13}
+                        color={active ? "#FFFFFF" : colors.brand}
+                      />
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {filterChipLabel(m)}
+                      </Text>
+                    </Pressable>
+                  );
+                },
+              )}
+            </ScrollView>
+          </View>
+          {filterWindow ? (
+            <View style={styles.filterActiveBar} testID="ledger-filter-active">
+              <Ionicons name="funnel" size={12} color={colors.brand} />
+              <Text style={styles.filterActiveText} numberOfLines={1}>
+                {activeRangeText}
+              </Text>
+              <Pressable
+                onPress={clearFilter}
+                hitSlop={6}
+                testID="ledger-filter-clear"
+              >
+                <Text style={styles.filterActiveClear}>Clear</Text>
+              </Pressable>
+            </View>
           ) : null}
 
           <View style={styles.netHeroCard}>
@@ -688,6 +910,78 @@ export default function CustomerLedgerScreen() {
               >
                 <Ionicons name="notifications" size={14} color="#FFFFFF" />
                 <Text style={styles.modalBtnPrimaryText}>Mark</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+
+      {/* Custom date range modal */}
+      <Modal
+        visible={filterModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterModalOpen(false)}
+      >
+        <Pressable
+          testID="filter-backdrop"
+          onPress={() => setFilterModalOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={styles.modalCard}
+          >
+            <View style={styles.modalHeader}>
+              <View
+                style={[
+                  styles.modalIconWrap,
+                  { backgroundColor: colors.brandTertiary },
+                ]}
+              >
+                <Ionicons name="funnel" size={20} color={colors.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Filter by Date Range</Text>
+                <Text style={styles.modalSub}>
+                  Pick a custom From/To to filter the ledger
+                </Text>
+              </View>
+            </View>
+
+            <DateField
+              testID="filter-from"
+              label="From"
+              value={draftFrom}
+              onChange={setDraftFrom}
+            />
+            <View style={{ height: spacing.xs }} />
+            <DateField
+              testID="filter-to"
+              label="To"
+              value={draftTo}
+              onChange={setDraftTo}
+            />
+
+            <View style={[styles.modalActions, { marginTop: spacing.md }]}>
+              <Pressable
+                testID="filter-cancel"
+                onPress={() => setFilterModalOpen(false)}
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="filter-apply"
+                onPress={applyCustomFilter}
+                style={[
+                  styles.modalBtn,
+                  { backgroundColor: colors.brand },
+                ]}
+              >
+                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                <Text style={styles.modalBtnPrimaryText}>Apply</Text>
               </Pressable>
             </View>
           </Pressable>
@@ -1223,6 +1517,62 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     textDecorationLine: "underline",
     marginLeft: 4,
+  },
+  filterRow: {
+    marginBottom: spacing.sm,
+  },
+  filterChipsRow: {
+    gap: 8,
+    paddingRight: 4,
+  },
+  filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  filterChipActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  filterChipText: {
+    color: colors.brand,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  filterChipTextActive: {
+    color: "#FFFFFF",
+  },
+  filterActiveBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: spacing.md,
+  },
+  filterActiveText: {
+    flex: 1,
+    color: colors.brand,
+    fontSize: 12,
+    fontWeight: "700",
+    fontFamily: monoFont,
+  },
+  filterActiveClear: {
+    color: colors.brand,
+    fontSize: 11,
+    fontWeight: "900",
+    textDecorationLine: "underline",
   },
   modalBackdrop: {
     flex: 1,
