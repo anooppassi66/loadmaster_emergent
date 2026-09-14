@@ -86,20 +86,21 @@ export function LocationPickerModal({
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <style>
     html,body { margin:0; padding:0; height:100%; width:100%; font-family:-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif; background:#F1F5F9; }
-    #app { display:flex; flex-direction:column; height:100vh; }
-    .search-wrap { position:relative; padding:10px 12px; background:#FFFFFF; border-bottom:1px solid #E2E8F0; box-shadow:0 1px 2px rgba(15,23,42,0.03); }
+    #app { display:flex; flex-direction:column; height:100vh; position:relative; }
+    .search-wrap { position:relative; padding:10px 12px; background:#FFFFFF; border-bottom:1px solid #E2E8F0; box-shadow:0 1px 2px rgba(15,23,42,0.03); z-index:9000; }
     .search-input { width:100%; box-sizing:border-box; padding:12px 44px 12px 14px; border:1px solid #E2E8F0; border-radius:12px; font-size:14px; outline:none; background:#F8FAFC; color:#0F172A; }
     .search-input:focus { border-color:#1A365D; background:#FFFFFF; }
     .locate-btn { position:absolute; top:16px; right:20px; width:34px; height:34px; border-radius:17px; background:#EFF6FF; border:1px solid #BFDBFE; display:flex; align-items:center; justify-content:center; cursor:pointer; }
     .locate-btn svg { width:16px; height:16px; }
     .locate-btn.busy { opacity:0.6; }
-    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; max-height:220px; overflow-y:auto; z-index:20; box-shadow:0 8px 24px rgba(15,23,42,0.12); display:none; }
+    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; max-height:260px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; }
     .results.open { display:block; }
-    .result-row { padding:10px 12px; border-bottom:1px solid #F1F5F9; cursor:pointer; font-size:13px; color:#0F172A; }
+    .result-row { padding:12px; border-bottom:1px solid #F1F5F9; cursor:pointer; font-size:13px; color:#0F172A; }
     .result-row:last-child { border-bottom:none; }
-    .result-row:hover { background:#F8FAFC; }
-    .result-row .sub { font-size:11px; color:#64748B; margin-top:2px; }
-    #map { flex:1; }
+    .result-row:active, .result-row:hover { background:#F0F9FF; }
+    .result-row .sub { font-size:11px; color:#64748B; margin-top:3px; }
+    #map { flex:1; position:relative; z-index:1; }
+    .leaflet-top, .leaflet-bottom { z-index:800 !important; }
     .card { background:#FFFFFF; border-top:1px solid #E2E8F0; padding:12px 14px; padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
     .picked { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
     .picked-icon { width:28px; height:28px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
@@ -211,17 +212,21 @@ export function LocationPickerModal({
     function scheduleSearch(q) {
       clearTimeout(searchTimer);
       const s = q.trim();
-      if (s.length < 3) { $('results').classList.remove('open'); return; }
-      searchTimer = setTimeout(() => runSearch(s), 350);
+      if (s.length < 2) { $('results').classList.remove('open'); return; }
+      searchTimer = setTimeout(() => runSearch(s), 300);
     }
     async function runSearch(q) {
       try {
-        const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=' + encodeURIComponent(q);
+        $('results').innerHTML = '<div class="result-row"><div class="sub">Searching…</div></div>';
+        $('results').classList.add('open');
+        const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&q=' + encodeURIComponent(q);
         const r = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+        if (!r.ok) throw new Error('http ' + r.status);
         const list = await r.json();
         renderResults(list);
       } catch (e) {
-        toast('Search unavailable offline');
+        $('results').innerHTML = '<div class="result-row"><div class="sub">Search failed. Check internet and try again.</div></div>';
+        $('results').classList.add('open');
       }
     }
     function renderResults(list) {
@@ -232,12 +237,16 @@ export function LocationPickerModal({
         return;
       }
       el.innerHTML = list.map((it, idx) => {
-        const label = (it.display_name || '').split(',').slice(0, 2).join(',');
-        const sub = (it.display_name || '').split(',').slice(2).join(',').trim();
+        const parts = (it.display_name || '').split(',');
+        const label = parts.slice(0, 2).join(',').trim();
+        const sub = parts.slice(2).join(',').trim();
         return '<div class="result-row" data-i="' + idx + '"><div>' + label + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
       }).join('');
       Array.from(el.querySelectorAll('.result-row')).forEach((row) => {
-        row.addEventListener('click', () => {
+        // Use mousedown/touchstart so the click fires before the input's
+        // blur handler collapses the dropdown.
+        const fire = (ev) => {
+          ev.preventDefault();
           const i = Number(row.getAttribute('data-i'));
           const chosen = list[i];
           if (!chosen) return;
@@ -246,13 +255,22 @@ export function LocationPickerModal({
           setPick(lat, lng, chosen.display_name);
           $('results').classList.remove('open');
           $('search').value = chosen.display_name;
-        });
+          $('search').blur();
+        };
+        row.addEventListener('mousedown', fire);
+        row.addEventListener('touchstart', fire);
       });
       el.classList.add('open');
     }
 
     $('search').addEventListener('input', (e) => scheduleSearch(e.target.value));
-    $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 180));
+    $('search').addEventListener('focus', (e) => {
+      // Re-open if we already have suggestions and user re-focuses.
+      const val = e.target.value.trim();
+      if (val.length >= 2 && $('results').innerHTML.trim()) $('results').classList.add('open');
+    });
+    // Close on blur with a delay so touchstart on a row has time to fire.
+    $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 220));
 
     $('locate').addEventListener('click', () => {
       const btn = $('locate');
