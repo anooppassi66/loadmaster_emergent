@@ -279,48 +279,52 @@ export default function NotificationsScreen() {
                   pressed && { opacity: 0.9 },
                 ]}
               >
-                <View
-                  style={[
-                    styles.inAppIcon,
-                    n.kind === "draft_trip_created" && {
-                      backgroundColor: "#FEF3C7",
-                    },
-                    n.kind === "followup_cleared" && {
-                      backgroundColor: "#DCFCE7",
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      n.kind === "draft_trip_created"
-                        ? "document-text"
-                        : "checkmark-done"
-                    }
-                    size={16}
-                    color={
-                      n.kind === "draft_trip_created" ? "#B45309" : colors.success
-                    }
-                  />
+                <View style={styles.inAppCardInner}>
+                  <View
+                    style={[
+                      styles.inAppIcon,
+                      n.kind === "draft_trip_created" && {
+                        backgroundColor: "#FEF3C7",
+                      },
+                      n.kind === "followup_cleared" && {
+                        backgroundColor: "#DCFCE7",
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        n.kind === "draft_trip_created"
+                          ? "document-text"
+                          : "checkmark-done"
+                      }
+                      size={16}
+                      color={
+                        n.kind === "draft_trip_created"
+                          ? "#B45309"
+                          : colors.success
+                      }
+                    />
+                  </View>
+                  <View style={styles.inAppCardText}>
+                    <Text style={styles.inAppTitle} numberOfLines={1}>
+                      {n.title}
+                    </Text>
+                    <Text style={styles.inAppBody} numberOfLines={2}>
+                      {n.body}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation?.();
+                      onDismissInAppNotification(n.id);
+                    }}
+                    hitSlop={8}
+                    testID={`inapp-dismiss-${n.id}`}
+                    style={styles.inAppDismiss}
+                  >
+                    <Ionicons name="close" size={14} color={colors.muted} />
+                  </Pressable>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.inAppTitle} numberOfLines={1}>
-                    {n.title}
-                  </Text>
-                  <Text style={styles.inAppBody} numberOfLines={2}>
-                    {n.body}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    onDismissInAppNotification(n.id);
-                  }}
-                  hitSlop={8}
-                  testID={`inapp-dismiss-${n.id}`}
-                  style={styles.inAppDismiss}
-                >
-                  <Ionicons name="close" size={14} color={colors.muted} />
-                </Pressable>
               </Pressable>
             ))}
           </View>
@@ -814,15 +818,21 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   inAppCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     marginBottom: spacing.sm,
+  },
+  inAppCardInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  inAppCardText: {
+    flex: 1,
+    minWidth: 0,
   },
   inAppCardDraft: {
     borderColor: "#FDE68A",
