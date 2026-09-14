@@ -565,10 +565,20 @@ export function isPublishedTrip(t: Trip): boolean {
 export async function listPublishedTrips(): Promise<Trip[]> {
   return (await listTrips()).filter(isPublishedTrip);
 }
-/** Trips saved without a bill photo — used by the reminder feed. */
+/**
+ * Trips saved without a bill photo — used by the reminder feed.
+ *
+ * SCOPE: only returns trips created by the currently signed-in user so
+ * supervisors are not distracted by other supervisors' pending photos
+ * and admins are not spammed by trips they didn't personally create.
+ * Falls back to tenant-wide when there's no session (rare / seed data).
+ */
 export async function listTripsMissingBillPhoto(): Promise<Trip[]> {
   const list = await listPublishedTrips();
-  return list.filter((t) => !t.billPhoto);
+  const me = await getCurrentUser();
+  const missing = list.filter((t) => !t.billPhoto);
+  if (!me) return missing;
+  return missing.filter((t) => (t.createdByUserId || null) === me.id);
 }
 export async function listDraftTrips(): Promise<Trip[]> {
   return (await listTrips()).filter((t) => t.status === "draft");
