@@ -128,6 +128,36 @@ async function writeList<T>(key: string, list: T[]): Promise<void> {
   }
 }
 
+/**
+ * Rough estimate of how much on-device storage the app is currently using
+ * across all `gsm:*` keys. Bytes are approximated as `value.length` since
+ * both `localStorage` (web) and `AsyncStorage` (native, SQLite-backed on
+ * Android) store UTF-16 strings; this gives a good upper bound for
+ * displaying a "used / limit" chip on the Settings screen.
+ *
+ * `limitBytes` is a soft ~5 MB cap that matches the strict web quota so
+ * users see consistent numbers on both platforms.
+ */
+export async function getStorageUsage(): Promise<{
+  usedBytes: number;
+  limitBytes: number;
+  byKey: { key: string; bytes: number }[];
+}> {
+  const limitBytes = 5 * 1024 * 1024; // ~5 MB soft cap
+  const keys = await AsyncStorage.getAllKeys();
+  const gsmKeys = keys.filter((k) => k.startsWith("gsm:"));
+  const pairs = await AsyncStorage.multiGet(gsmKeys);
+  let usedBytes = 0;
+  const byKey: { key: string; bytes: number }[] = [];
+  for (const [k, v] of pairs) {
+    const bytes = v ? v.length : 0;
+    usedBytes += bytes;
+    byKey.push({ key: k, bytes });
+  }
+  byKey.sort((a, b) => b.bytes - a.bytes);
+  return { usedBytes, limitBytes, byKey };
+}
+
 // ------------------ Customers ------------------
 export async function listCustomers(): Promise<Customer[]> {
   const list = await readList<Customer>(K.customers);

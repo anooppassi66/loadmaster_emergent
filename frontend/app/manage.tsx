@@ -1,15 +1,90 @@
-import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { signOut } from "../src/store";
+import { clearAllBillPhotos, getStorageUsage, signOut } from "../src/store";
 import { hasAccess, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { useToast } from "../src/Toast";
 import { colors, radius, spacing } from "../src/theme";
 
 export default function ManageScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user: me, refresh: refreshAuth } = useAuth();
+  const toast = useToast();
+
+  // --- Storage health ---
+  const [storage, setStorage] = useState<{
+    usedBytes: number;
+    limitBytes: number;
+    top?: { key: string; bytes: number };
+  }>({ usedBytes: 0, limitBytes: 5 * 1024 * 1024 });
+
+  const loadStorage = useCallback(async () => {
+    try {
+      const u = await getStorageUsage();
+      setStorage({
+        usedBytes: u.usedBytes,
+        limitBytes: u.limitBytes,
+        top: u.byKey[0],
+      });
+    } catch {
+      /* noop */
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadStorage();
+    }, [loadStorage]),
+  );
+
+  const pct = Math.min(
+    100,
+    Math.round((storage.usedBytes / storage.limitBytes) * 100),
+  );
+  const tone: "ok" | "warn" | "danger" =
+    pct < 60 ? "ok" : pct < 85 ? "warn" : "danger";
+  const barBg =
+    tone === "ok" ? "#DCFCE7" : tone === "warn" ? "#FEF3C7" : "#FEE2E2";
+  const barFill =
+    tone === "ok" ? colors.success : tone === "warn" ? "#B45309" : colors.error;
+  const chipBg =
+    tone === "ok"
+      ? colors.successBg
+      : tone === "warn"
+        ? "#FEF3C7"
+        : colors.errorBg;
+  const chipFg =
+    tone === "ok" ? colors.success : tone === "warn" ? "#B45309" : colors.error;
+
+  const onFreeSpace = () => {
+    Alert.alert(
+      "Free up space",
+      "This removes every saved bill photo across your trips. Trip amounts and details stay intact — only the attached photos are cleared. Continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear all bill photos",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const removed = await clearAllBillPhotos();
+              toast.success(
+                removed > 0
+                  ? `Removed ${removed} bill photo${removed === 1 ? "" : "s"}`
+                  : "No bill photos to remove",
+              );
+              await loadStorage();
+            } catch (e: any) {
+              toast.error(e?.message || "Couldn't clear photos");
+            }
+          },
+        },
+      ],
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -21,6 +96,44 @@ export default function ManageScreen() {
           paddingBottom: insets.bottom + spacing.xl,
         }}
       >
+        {/* Storage Health */}
+        <View style={styles.storageCard} testID="manage-storage-card">
+          <View style={styles.storageHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.storageLabel}>Device Storage</Text>
+              <Text style={styles.storageSub}>
+                {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)} used
+                {storage.top && storage.top.bytes > 0
+                  ? ` · Largest: ${prettyKey(storage.top.key)}`
+                  : ""}
+              </Text>
+            </View>
+            <View style={[styles.chip, { backgroundColor: chipBg }]}>
+              <Text style={[styles.chipText, { color: chipFg }]}>{pct}%</Text>
+            </View>
+          </View>
+          <View style={[styles.bar, { backgroundColor: barBg }]}>
+            <View
+              style={[
+                styles.barFill,
+                { width: `${pct}%`, backgroundColor: barFill },
+              ]}
+            />
+          </View>
+          {pct >= 60 ? (
+            <Pressable
+              testID="manage-free-space"
+              onPress={onFreeSpace}
+              style={({ pressed }) => [
+                styles.freeBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.freeBtnText}>Free up space</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
         <Row
           icon="👤"
           label="My Profile"
@@ -210,7 +323,79 @@ function Row({
   );
 }
 
+// Format bytes as "X.X MB" / "X KB" for the storage chip.
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// Turn "gsm:trips" → "Trips" for a friendlier hint label.
+function prettyKey(k: string): string {
+  const cleaned = k.replace(/^gsm:/, "").replace(/_/g, " ");
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
 const styles = StyleSheet.create({
+  storageCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  storageHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  storageLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  storageSub: {
+    fontSize: 11.5,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginLeft: 8,
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+  },
+  bar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  freeBtn: {
+    marginTop: spacing.sm + 2,
+    alignSelf: "flex-start",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  freeBtnText: {
+    color: colors.brand,
+    fontWeight: "800",
+    fontSize: 12,
+    letterSpacing: 0.3,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
