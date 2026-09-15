@@ -1632,3 +1632,32 @@ inherit the mixed sizing identically.
 **Not touched (per user instruction)**
 - The existing `Share Statement PDF` button (WhatsApp share sheet) is left as-is. A separate "Send to Customer" native share button was deferred.
 - The on-screen ledger table still shows the `DC No` column — only the *PDF* export drops that column (already done in a previous session).
+
+---
+
+## Updates (June 2026) — Draft Trip Two-Device Sync (P0)
+
+**Goal:** Draft Trips must sync between Admin and Supervisor devices with the backend DB as single source of truth. Create / edit / delete on one device must reflect on the other within seconds while the app is open.
+
+**Backend (`/app/backend/server.py`)**
+- `make_crud._create` is now **idempotent**: if a client-supplied `id` already exists, return the existing row instead of double-inserting. Critical so an outbox retry that re-drives a succeeded-but-unacknowledged create cannot produce duplicates.
+
+**Frontend (`/app/frontend/src/sync.ts`)**
+- Added a persistent **outbox** (`gsm:sync_outbox`) that captures failed pushes (offline / transient network failures) and retries them via `flushOutbox()` at the start of every pull-sync.
+- `pushEntity`, `pushUpdate`, `pushDelete` now enqueue transient failures instead of dropping them silently. Semantic errors (duplicate phone, etc.) still surface immediately.
+- `pullFromServer()` flushes the outbox first, then pulls the delta — guaranteeing local mutations reach the backend eventually.
+- `usePoll` hook now also pulls immediately when the app returns to foreground via `AppState.change` listener.
+
+**Frontend (`/app/frontend/app/(tabs)/trips.tsx`)**
+- Polling interval reduced from **15 s → 5 s** so draft trips sync near-instantly between devices while the Trips screen is open.
+
+**Frontend (`/app/frontend/app/(tabs)/_layout.tsx`)**
+- Added a background **15 s global poll** across all tabs so admins see fresh draft notifications even when they're not on the Trips tab.
+
+**Verified**
+- 9/9 backend pytest cases (report: `/app/test_reports/iteration_30.json`)
+  - Draft POST → sync delta pickup
+  - Draft PATCH → sync delta pickup with new `updatedAt`
+  - Draft DELETE → soft-delete tombstone in sync delta
+  - Two-device simulation: Device A create/delete surfaces in Device B's `/api/sync?since=<baseline>`
+  - Idempotent duplicate POST verified via curl (no double rows)

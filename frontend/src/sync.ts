@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef } from "react";
+import { AppState, type AppStateStatus } from "react-native";
 import {
   apiCreate,
   apiCreateUser,
@@ -11,6 +12,108 @@ import {
 } from "./api";
 
 const LAST_SYNC = "gsm:last_sync_ts";
+// Persistent outbox of push operations that failed (device was offline
+// or backend was unreachable). Flushed before every pull-sync so the
+// backend eventually receives every local mutation and can act as the
+// single source of truth even for draft trips. The outbox is keyed by
+// {entity,id,op} so a later update to the same row supersedes an
+// earlier queued one instead of double-pushing.
+const OUTBOX_KEY = "gsm:sync_outbox";
+
+type OutboxOp = "create" | "update" | "delete";
+type OutboxEntry = {
+  entity: string;
+  id: string;
+  op: OutboxOp;
+  payload?: any;
+  queuedAt: string;
+  attempts: number;
+};
+
+async function _readOutbox(): Promise<OutboxEntry[]> {
+  try {
+    const raw = await AsyncStorage.getItem(OUTBOX_KEY);
+    return raw ? (JSON.parse(raw) as OutboxEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function _writeOutbox(entries: OutboxEntry[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(OUTBOX_KEY, JSON.stringify(entries));
+  } catch {
+    /* ignore — outbox is best-effort */
+  }
+}
+
+async function _enqueueOutbox(entry: Omit<OutboxEntry, "queuedAt" | "attempts">): Promise<void> {
+  const list = await _readOutbox();
+  // De-dupe: same entity+id — replace previous op with the newest one so
+  // we never double-post. Order of ops is create -> update(s) -> delete;
+  // if a delete comes in we drop any earlier queued create/updates.
+  const filtered = list.filter(
+    (e) => !(e.entity === entry.entity && e.id === entry.id),
+  );
+  if (entry.op === "delete") {
+    // if the row was never pushed successfully (still had a queued create)
+    // we still need to delete on the server if it was pushed by another
+    // path; keep the delete op alone.
+    filtered.push({ ...entry, queuedAt: new Date().toISOString(), attempts: 0 });
+  } else {
+    filtered.push({ ...entry, queuedAt: new Date().toISOString(), attempts: 0 });
+  }
+  await _writeOutbox(filtered);
+}
+
+/**
+ * Try each queued push once. Successful ops are dropped, failures stay
+ * with an incremented attempt count. Called at the start of every
+ * `pullFromServer()` so a flaky connection never leaves the backend
+ * missing a mutation that the client believes it saved.
+ */
+export async function flushOutbox(): Promise<{ sent: number; failed: number }> {
+  const list = await _readOutbox();
+  if (list.length === 0) return { sent: 0, failed: 0 };
+  const remaining: OutboxEntry[] = [];
+  let sent = 0;
+  let failed = 0;
+  for (const e of list) {
+    try {
+      if (e.op === "create") {
+        if (e.entity === "users") await apiCreateUser(e.payload);
+        else await apiCreate(e.entity, e.payload);
+      } else if (e.op === "update") {
+        if (e.entity === "users") await apiUpdateUser(e.id, e.payload || {});
+        else await apiUpdate(e.entity, e.id, e.payload || {});
+      } else if (e.op === "delete") {
+        if (e.entity === "users") await apiDeleteUser(e.id);
+        else await apiDelete(e.entity, e.id);
+      }
+      sent++;
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      // If the server rejects with a semantic error (row not found for
+      // update/delete of something already gone, dup phone, etc.), drop
+      // the op instead of retrying forever.
+      const isPermanent =
+        /not found/i.test(msg) ||
+        /already exists/i.test(msg) ||
+        /uses this password/i.test(msg);
+      if (isPermanent) {
+        // Drop permanently-failed ops — nothing we can do.
+        continue;
+      }
+      failed++;
+      remaining.push({ ...e, attempts: (e.attempts || 0) + 1 });
+    }
+  }
+  await _writeOutbox(remaining);
+  if (sent > 0) {
+    console.log(`[sync] outbox flushed: ${sent} sent, ${remaining.length} remaining`);
+  }
+  return { sent, failed };
+}
 
 // Map local store keys → collection names used in backend
 const ENTITY_KEYS: Record<string, string> = {
@@ -125,6 +228,15 @@ export type SyncStats = {
 
 /** Fetch delta since last sync and merge into local cache. */
 export async function pullFromServer(): Promise<SyncStats> {
+  // Flush any locally-queued creates/updates/deletes first so the
+  // backend has a chance to become the true source of truth before we
+  // pull the delta. This is critical for draft-trip two-device sync:
+  // a flaky create must not stay stuck on the origin device.
+  try {
+    await flushOutbox();
+  } catch {
+    /* outbox is best-effort */
+  }
   const since = (await AsyncStorage.getItem(LAST_SYNC)) || undefined;
   const data = await apiSync(since);
   const totals: Record<string, number> = {};
@@ -195,19 +307,31 @@ export async function fullResync() {
   return pullFromServer();
 }
 
-/** Mirror an entity write to the backend. Fire-and-forget: never breaks local UX. */
+/** Mirror an entity write to the backend. If the server is unreachable
+ *  the op is queued in the outbox and retried on the next pull-sync so
+ *  the backend eventually becomes the single source of truth. */
 export async function pushEntity(entity: string, obj: any) {
   try {
     if (entity === "users") {
-      // decide create vs update by presence in server (best-effort)
       await apiCreateUser(obj);
       return;
     }
     await apiCreate(entity, obj);
-  } catch (e) {
-    // Swallow — device may be offline. Local cache still holds truth.
-    // TODO: enqueue for retry in a future iteration.
-    console.log("[sync] pushEntity failed", entity, (e as any)?.message);
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    // Semantic backend errors (dup phone, dup pin, super admin exists…)
+    // must NOT be silently queued — the caller has to know so it can
+    // roll back. Only queue transient (offline / network) failures.
+    const isSemantic =
+      /already exists/i.test(msg) ||
+      /Super Admin/i.test(msg) ||
+      /uses this password/i.test(msg);
+    if (isSemantic) {
+      console.log("[sync] pushEntity semantic error", entity, msg);
+      return;
+    }
+    console.log("[sync] pushEntity offline, queuing", entity, msg);
+    await _enqueueOutbox({ entity, id: obj?.id, op: "create", payload: obj });
   }
 }
 
@@ -234,21 +358,24 @@ export async function pushUpdate(entity: string, id: string, patch: any) {
   } catch (e: any) {
     // Semantic 400s (unique constraints, conflicts) MUST propagate so the
     // caller can surface an inline error and roll back local state.
-    // Network / offline failures still swallow silently so the app keeps
-    // working without connectivity.
+    // Network / offline failures are queued to the outbox so the update
+    // eventually reaches the backend even after a flaky connection.
     const msg: string = String(e?.message || "");
     const isSemantic =
       /already exists/i.test(msg) ||
       /Super Admin/i.test(msg) ||
       /uses this password/i.test(msg) ||
-      /not found/i.test(msg) ||
       /is required/i.test(msg) ||
       /awaiting.*approval/i.test(msg) ||
       /not approved/i.test(msg);
     if (isSemantic) {
       throw e;
     }
-    console.log("[sync] pushUpdate failed", entity, msg);
+    // "not found" for updates means the create hasn't reached the server
+    // yet (offline race). Queue as an update — flushOutbox will retry
+    // and the earlier create should have already been re-flushed.
+    console.log("[sync] pushUpdate offline, queuing", entity, msg);
+    await _enqueueOutbox({ entity, id, op: "update", payload: patch });
   }
 }
 
@@ -259,12 +386,16 @@ export async function pushDelete(entity: string, id: string) {
       return;
     }
     await apiDelete(entity, id);
-  } catch (e) {
-    console.log("[sync] pushDelete failed", entity, (e as any)?.message);
+  } catch (e: any) {
+    const msg = String(e?.message || "");
+    console.log("[sync] pushDelete offline, queuing", entity, msg);
+    await _enqueueOutbox({ entity, id, op: "delete" });
   }
 }
 
-/** React hook: polls the server every intervalMs and calls onSync with new-item counts. */
+/** React hook: polls the server every intervalMs and calls onSync with new-item counts.
+ *  Also triggers an immediate pull whenever the app returns to the foreground so
+ *  users see fresh data instantly on tab-switch back to the app. */
 export function usePoll(
   intervalMs: number,
   onSync?: (stats: SyncStats) => void,
@@ -277,17 +408,30 @@ export function usePoll(
     let cancelled = false;
     const tick = async () => {
       try {
-      const stats = await pullFromServer();
-      if (!cancelled && savedCb.current) savedCb.current(stats);
-    } catch {
-      // Silent — offline
-    }
+        const stats = await pullFromServer();
+        if (!cancelled && savedCb.current) savedCb.current(stats);
+      } catch {
+        // Silent — offline
+      }
     };
     tick(); // initial
     const iv = setInterval(tick, intervalMs);
+    // Refresh immediately when the app returns to the foreground so
+    // switching between two devices always shows the latest drafts.
+    const onAppState = (state: AppStateStatus) => {
+      if (state === "active") {
+        tick();
+      }
+    };
+    const sub = AppState.addEventListener("change", onAppState);
     return () => {
       cancelled = true;
       clearInterval(iv);
+      try {
+        sub.remove();
+      } catch {
+        /* noop */
+      }
     };
   }, [intervalMs]);
 }

@@ -53,8 +53,9 @@ export default function TripsScreen() {
   const isSupervisor = me?.role === "supervisor";
   const toast = useToast();
 
-  // 15-second delta sync: pulls fresh trips from the backend and shows a toast
-  usePoll(15000, (stats) => {
+  // 5-second delta sync: draft trips must sync near-instantly between
+  // Admin and Supervisor devices — backend is the single source of truth.
+  usePoll(5000, (stats) => {
     if (stats.totals.trips > 0 || stats.totals.customers > 0) {
       load();
       if (stats.totals.trips > 0 && !isSupervisor) {

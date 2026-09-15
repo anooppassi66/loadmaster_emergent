@@ -1164,8 +1164,20 @@ def make_crud(name: str, collection: str, ModelCls):
             # generic 500 (server bug) so the frontend can surface field
             # errors clearly.
             raise HTTPException(status_code=422, detail=ve.errors())
-        await db[collection].insert_one(obj.model_dump())
-        return obj.model_dump()
+        payload = obj.model_dump()
+        # IDEMPOTENT: if a client-supplied `id` already exists on the
+        # server (e.g. the outbox is replaying a create whose original
+        # response was lost to a flaky connection), just return the
+        # existing row instead of double-inserting. This is critical for
+        # the two-device draft trip sync — an offline-retry MUST never
+        # create a duplicate.
+        existing = await db[collection].find_one({"id": payload["id"]})
+        if existing:
+            return strip_mongo_id(existing)
+        await db[collection].insert_one(payload)
+        # `insert_one` mutates `payload` in-place with the Mongo _id, so
+        # strip it before returning (FastAPI can't serialize ObjectId).
+        return strip_mongo_id(payload)
 
     @api.patch(f"/{name}/{{oid}}", name=f"update_{name}")
     async def _update(
