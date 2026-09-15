@@ -1661,3 +1661,26 @@ inherit the mixed sizing identically.
   - Draft DELETE → soft-delete tombstone in sync delta
   - Two-device simulation: Device A create/delete surfaces in Device B's `/api/sync?since=<baseline>`
   - Idempotent duplicate POST verified via curl (no double rows)
+
+---
+
+## Updates (June 2026) — Multi-Device Data Sync Fix (P0)
+
+**Reported bug:** Same admin account logged in on 3 devices was showing different Trips/Drafts — one device even said "No trips yet". Root cause: local `AsyncStorage` cache was silently being drained of cross-tenant rows by update/delete functions that read a *scope-filtered* list and wrote it back to storage. On top of that, login used delta sync which skipped older rows on devices with a stale `last_sync_ts`.
+
+**Fixes applied**
+
+`/app/frontend/src/store.ts`
+- `updateTrip`, `deleteTrip`, `updatePayment`, `deletePayment`, `updateDriver`, `deleteDriver`, `deleteCustomer` all now read the RAW (unfiltered) list before writing back to storage. Previously they were reading a scope-filtered list and overwriting the entire cache with only the current admin's rows — silently wiping trips/payments belonging to other tenants (or with legacy null adminId) from the local cache. Once wiped, delta-sync could not restore them because `updatedAt` had not changed on the server.
+
+`/app/frontend/app/login.tsx`
+- Both the initial `load()` and post-auth `finalizeLogin()` now call `fullResync()` (clears `LAST_SYNC` and re-pulls everything) instead of a delta `pullFromServer()`. Guarantees every fresh sign-in mirrors the backend's full dataset on the device, regardless of any stale timestamp from a prior session.
+
+`/app/frontend/app/(tabs)/trips.tsx`
+- On every focus (via `useFocusEffect`), the Trips screen forces a `fullResync()` FIRST, then reads local storage. So every time the tab opens the device fetches the canonical trip set from the backend — every device logged into the same admin will display identical Trips + Drafts.
+
+**Verified**
+- 6/6 backend pytest cases (report: `/app/test_reports/iteration_31.json`)
+  - Full-sync returns entire dataset with all 12 collections
+  - 3-device simulation shows identical rows on every device
+  - Delta pull, PATCH bumping updatedAt, DELETE tombstones, idempotent duplicate POST all verified

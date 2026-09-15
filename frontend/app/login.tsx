@@ -23,7 +23,7 @@ import {
   updateUser,
   verifyLogin,
 } from "../src/store";
-import { pullFromServer } from "../src/sync";
+import { fullResync } from "../src/sync";
 import { apiSend2fa, apiVerify2fa } from "../src/api";
 import { getDeviceId } from "../src/deviceId";
 import { useAuth } from "../src/auth";
@@ -77,9 +77,12 @@ export default function LoginScreen() {
   }, [twoFa.open, twoFa.secondsLeft]);
 
   const load = useCallback(async () => {
-    // Pull latest users from server so multi-device login works.
+    // Pull latest users from server so multi-device login works. Use
+    // a FULL resync (ignore last-sync timestamp) — a stale timestamp
+    // from a prior session on this device would return only the delta
+    // and skip existing users, making a valid phone appear "unknown".
     try {
-      await pullFromServer();
+      await fullResync();
     } catch {
       // offline — fall back to local cache
     }
@@ -98,8 +101,11 @@ export default function LoginScreen() {
       await commitSignIn(u);
       await AsyncStorage.setItem("gsm:last_login_phone", u.phone);
       // Full data pull after login so local cache mirrors the cloud
+      // exactly — every trip / payment / customer created on any other
+      // device becomes visible immediately, regardless of when this
+      // device last synced. Backend DB is the single source of truth.
       try {
-        await pullFromServer();
+        await fullResync();
       } catch {
         /* offline is ok */
       }

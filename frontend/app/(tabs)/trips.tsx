@@ -28,7 +28,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { usePoll } from "../../src/sync";
+import { fullResync, usePoll } from "../../src/sync";
 import { useToast } from "../../src/Toast";
 
 const MONTHS = [
@@ -128,7 +128,20 @@ export default function TripsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      // On every entry into the Trips screen force a FULL resync
+      // (ignore last-sync timestamp) so this device pulls every trip
+      // for the current admin scope from the backend. This is the
+      // guarantee that all devices logged into the same account show
+      // identical Trips + Drafts, regardless of how stale their local
+      // last-sync timestamp is. Local storage is only an offline cache.
+      (async () => {
+        try {
+          await fullResync();
+        } catch {
+          /* offline — fall back to local cache */
+        }
+        await load();
+      })();
     }, [load]),
   );
 

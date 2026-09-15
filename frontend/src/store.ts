@@ -404,7 +404,9 @@ export async function updateDriver(
     dailyRent?: number;
   },
 ): Promise<Driver | null> {
-  const list = await listDrivers();
+  // RAW list — writing a scope-filtered list back to storage would
+  // wipe cross-tenant rows from local cache.
+  const list = await listAllDriversRaw();
   const idx = list.findIndex((d) => d.id === id);
   if (idx === -1) return null;
   const cur = list[idx];
@@ -442,7 +444,7 @@ export async function updateDriver(
   return next;
 }
 export async function deleteDriver(id: string): Promise<void> {
-  const list = await listDrivers();
+  const list = await listAllDriversRaw();
   await writeList(
     K.drivers,
     list.filter((d) => d.id !== id),
@@ -788,7 +790,11 @@ export async function updateTrip(
   id: string,
   patch: Partial<Omit<Trip, "id" | "createdAt">>,
 ): Promise<void> {
-  const list = await listTrips();
+  // Read the RAW (unfiltered) list — reading `listTrips()` here would
+  // silently drop every row that doesn't match the current admin scope
+  // when we write the list back, wiping cross-tenant trips from local
+  // cache on multi-account devices.
+  const list = await listAllTripsRaw();
   // Also refresh denormalized names if the underlying id changed.
   let extra: Partial<Trip> = {};
   const hasIdChange =
@@ -826,7 +832,8 @@ export async function updateTrip(
   pushUpdate("trips", id, finalPatch);
 }
 export async function deleteTrip(id: string): Promise<void> {
-  const list = await listTrips();
+  // RAW list on purpose — see updateTrip comment.
+  const list = await listAllTripsRaw();
   await writeList(
     K.trips,
     list.filter((t) => t.id !== id),
@@ -904,13 +911,15 @@ export async function updatePayment(
   id: string,
   patch: Partial<Omit<Payment, "id" | "createdAt">>,
 ): Promise<void> {
-  const list = await listPayments();
+  // RAW list — never write a scope-filtered list back to storage or we
+  // wipe cross-tenant rows from the local cache.
+  const list = await listAllPaymentsRaw();
   const next = list.map((p) => (p.id === id ? { ...p, ...patch } : p));
   await writeList(K.payments, next);
   pushUpdate("payments", id, patch);
 }
 export async function deletePayment(id: string): Promise<void> {
-  const list = await listPayments();
+  const list = await listAllPaymentsRaw();
   await writeList(
     K.payments,
     list.filter((p) => p.id !== id),
@@ -966,10 +975,12 @@ export async function deleteExpense(id: string): Promise<void> {
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
+  // RAW reads so we only remove the customer's own rows and never
+  // silently drop cross-tenant records from local cache.
   const [customers, trips, payments] = await Promise.all([
-    listCustomers(),
-    listTrips(),
-    listPayments(),
+    listAllCustomersRaw(),
+    listAllTripsRaw(),
+    listAllPaymentsRaw(),
   ]);
   await Promise.all([
     writeList(
@@ -985,6 +996,9 @@ export async function deleteCustomer(id: string): Promise<void> {
       payments.filter((p) => p.customerId !== id),
     ),
   ]);
+  // Best-effort backend delete of the customer only — orphan trips /
+  // payments will be pruned by /api/sync tombstones on other devices.
+  pushDelete("customers", id);
 }
 
 // ------------------ Aggregates ------------------

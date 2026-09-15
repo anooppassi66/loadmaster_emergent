@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 31 backend-only verification of the multi-device Trip sync fixes. 6/6 pytest cases pass against localhost:8001 (verified /api/health first). All review-request scenarios covered: (1) GET /api/sync (no since) returns FULL dataset — every expected collection key present (users, customers, materials, vehicles, drivers, trips, payments, expenses, attendances, quotes, purchase_bills, supervisor_ledger) plus serverTime, all lists, no _id leaks; (2) 3-device simulation — created Trip A (published), B (draft), C (published), Device1 full pull sees all 3, Device2 delta-pull since older_ts sees all 3, Device3 full pull returns identical intersection with Device1; draft B carries status='draft' on all devices; (3) PATCH /api/trips/{id} — updatedAt strictly bumps (>), delta since baseline reflects new amount; (4) DELETE /api/trips/{id} — soft delete returns {ok:true}, disappears from /api/trips, appears in /api/sync?since=<baseline> with deleted=true and same id (tombstone); (5) Idempotent POST — same fixed id posted twice returns 200 both times with identical trip, /api/sync shows exactly 1 row for that id (make_crud._create does find_one on client id and returns existing row on collision); (6) Cleanup — all TEST_-prefixed trips/customers/materials soft-deleted, verified they no longer appear in /api/trips live list. No Mongo _id leaked in any response. Runs are xdist-parallel-safe (each test creates its own trip ids via the seed fixture list).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_31_multidev_sync.py",
+    "/app/test_reports/pytest/iteration_31.xml"
+  ],
+  "action_items": [
+    "None on the backend — API contract for multi-device sync is solid. Frontend fixes in this session (fullResync on login + Trips focus, raw-list reads in update/delete for cross-tenant safety) rely entirely on GET /api/sync returning the full dataset and PATCH/DELETE bumping updatedAt with tombstones — all confirmed. Main agent can device-test the frontend flows directly."
+  ],
+  "critical_code_review_comments": [
+    "server.py:1152-1180 (_create) — client-supplied `id` is honored, and an existing row with the same id short-circuits with strip_mongo_id(existing). This is what makes the outbox retry / user-typed multidev id idempotent. Note: it does NOT merge fields on collision — the incoming body's fields are ignored if a row already exists. That is the intended semantics for a 'retry of a lost POST' but the frontend must not use POST to update rows (use PATCH). Already the case.",
+    "server.py:1197-1208 (_delete) — soft delete only. /api/sync (server.py:1273-1299) does NOT filter deleted rows, so tombstones flow through the delta correctly. Verified in TestDeleteTombstone.",
+    "server.py:1142-1150 (_list) — filters {deleted: {$ne: true}} so /api/trips shows only live rows. Correct separation between /api/trips (live) and /api/sync (delta including tombstones).",
+    "server.py:1273-1299 /api/sync — uses {updatedAt: {$gt: since}} (strict >). Python isoformat() carries microseconds so back-to-back mutations remain distinguishable. Delta correctness holds.",
+    "server.py:1183-1195 (_update) — pops client-sent id/createdAt, sets updatedAt=now_iso(), then $sets the remaining body verbatim. No allowlist of fields, so a buggy client could inject arbitrary keys into a trip row. Non-blocking for the current review but a hardening opportunity (Pydantic-validated PATCH bodies).",
+    "server.py:1273-1299 /api/sync returns EVERY tenant's rows (no adminId scoping in the query). The multi-device bug root cause called out in the review request (frontend writing scope-filtered lists back to AsyncStorage) is a client-side problem — the backend correctly returns all rows and lets the client filter. The frontend fixes are the correct place to solve it."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_31_multidev_sync.py",
+    "/app/test_reports/pytest/iteration_31.xml",
+    "/app/test_reports/iteration_31.json"
+  ],
+  "success_rate": {
+    "backend": "100% (6/6 pytest cases pass, xdist parallel, 3.70s)",
+    "frontend": "not tested — backend-only per review request"
+  },
+  "seed_data_creation": "Per-module TEST_i31 customer + material created with UUID ids; all trips created by tests are appended to seed['created_trip_ids'] and soft-deleted in the module teardown + explicit cleanup test. Nothing permanent remains.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "If /api/sync, make_crud._create, or make_crud._delete are touched again, re-run `pytest backend/tests/test_iteration_31_multidev_sync.py -v`. The suite is xdist-parallel-safe. It uses localhost:8001 by default (falls back to EXPO_PUBLIC_BACKEND_URL if localhost health check fails). Combined with iteration_30 (draft-trip lifecycle), the multi-device backend contract is fully covered. NOTE: /api/sync returns cross-tenant rows by design — do NOT add adminId filtering there without also updating the frontend outbox/pull logic.",
+  "rca_of_issue": "Backend contract that the multi-device fix depends on is intact — full-set /api/sync, tombstones, idempotent POST all verified. Root cause of the user-reported bug is client-side (scope-filtered writes back to AsyncStorage + delta-only login sync) and has been addressed in /app/frontend/src/store.ts, /app/frontend/app/login.tsx, and /app/frontend/app/(tabs)/trips.tsx per the review request. Those frontend changes are not backend-testable but they rely on exactly the API behavior confirmed here."
+}
