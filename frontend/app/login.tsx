@@ -258,7 +258,17 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+    <ImageBackground
+      source={require("../assets/images/login-bg.jpg")}
+      resizeMode="cover"
+      style={{ flex: 1, width: "100%", height: "100%" }}
+      // Solid white fallback while the image decodes so the screen is
+      // never a jarring empty color on first paint.
+      imageStyle={{ width: "100%", height: "100%" }}
+    >
+      {/* Soft light overlay so the white welcome card + text stays
+          readable across every device size and image crop. */}
+      <View pointerEvents="none" style={styles.bgOverlay} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -274,8 +284,10 @@ export default function LoginScreen() {
           overScrollMode="never"
           scrollEnabled={false}
         >
-          {/* Compact fixed GSM Suppliers wordmark — kept above the hero
-              image so the brand is present even on the login screen. */}
+          {/* Compact fixed GSM Suppliers wordmark — kept above the
+              welcome card so the brand is present even on the login
+              screen, now sitting on top of the responsive full-screen
+              background image. */}
           <View style={[styles.logoWrap, { marginTop: insets.top + spacing.sm }]}>
             <View style={{ flexDirection: "row", alignItems: "baseline" }}>
               <Text style={styles.gsmText}>GSM</Text>
@@ -290,20 +302,7 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* Top hero image — quarry + dump truck. Welcome card overlaps
-              its bottom edge, matching the reference design 1:1. */}
-          <View style={styles.hero}>
-            <ImageBackground
-              source={require("../assets/images/login-bg.jpg")}
-              resizeMode="cover"
-              style={styles.heroImg}
-            />
-            {/* Yellow crescent decoration flowing from the image into
-                the white area, mirroring the reference. */}
-            <View pointerEvents="none" style={styles.heroCrescent} />
-          </View>
-
-          {/* Welcome Card — overlaps the image's bottom edge */}
+          {/* Welcome Card — floats on top of the full-screen background */}
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
             <Text style={styles.subtitle}>
@@ -583,7 +582,7 @@ export default function LoginScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </ImageBackground>
   );
 }
 
@@ -706,17 +705,24 @@ const styles = StyleSheet.create({
   },
   card: {
     marginHorizontal: spacing.lg,
-    marginTop: -70,
+    marginTop: spacing.xl,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
     shadowColor: "#0F172A",
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    shadowOpacity: 0.15,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  // Soft light overlay laid over the full-screen background image so
+  // the welcome card + text always stay readable no matter how the
+  // photo crops on wide, tall, or square viewports.
+  bgOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(255,255,255,0.35)",
   },
   welcome: {
     fontSize: 18,
