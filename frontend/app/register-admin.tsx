@@ -515,8 +515,11 @@ export default function RegisterAdminScreen() {
               }}
               style={({ pressed }) => [
                 styles.otpPrimaryBtn,
+                // The shared otpPrimaryBtn is built for a two-button row
+                // (flex: 1). Used standalone here, we must reset flex so
+                // the text isn't stretched off-center and remains visible.
+                { flex: 0, alignSelf: "stretch", marginTop: 6 },
                 pressed && { opacity: 0.9 },
-                { marginTop: 6 },
               ]}
             >
               <Text style={styles.otpPrimaryBtnText}>Back to Login</Text>
