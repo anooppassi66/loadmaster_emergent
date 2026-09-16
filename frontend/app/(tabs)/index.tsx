@@ -540,17 +540,6 @@ export default function HomeScreen() {
                 bgColor="#D1FAE5"
               />
             ) : null}
-            {hasAccess(me, "canAccessCustomers") ? (
-              <ActionTile
-                testID="home-action-add-customer"
-                iconSet="ion"
-                iconName="person-add"
-                label="New Customer"
-                onPress={() => router.push("/add-customer")}
-                iconColor="#3B82F6"
-                bgColor="#DBEAFE"
-              />
-            ) : null}
             <ActionTile
               testID="home-action-manage"
               iconSet="ion"
@@ -571,6 +560,17 @@ export default function HomeScreen() {
                 bgColor="#CCFBF1"
               />
             ) : null}
+            {hasRoleAtLeast(me?.role, "admin") ? (
+              <ActionTile
+                testID="home-action-users"
+                iconSet="ion"
+                iconName="people"
+                label="Users"
+                onPress={() => router.push("/users")}
+                iconColor="#2563EB"
+                bgColor="#DBEAFE"
+              />
+            ) : null}
             {hasAccess(me, "canAccessExpenses") ? (
               <ActionTile
                 testID="home-action-expenses"
@@ -579,7 +579,7 @@ export default function HomeScreen() {
                 label="Expenses"
                 onPress={() => router.push("/add-expense")}
                 iconColor="#DC2626"
-                bgColor="#EDE9FE"
+                bgColor="#FEE2E2"
               />
             ) : null}
           </View>
@@ -888,14 +888,10 @@ function ActionTile({
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionTile,
-        { backgroundColor: bgColor },
-        pressed && { opacity: 0.85 },
-      ]}
+      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.actionIconWrap}>
-        <IconCmp name={iconName as any} size={34} color={iconColor} />
+      <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
+        <IconCmp name={iconName as any} size={38} color={iconColor} />
       </View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
@@ -1218,33 +1214,31 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 3 columns per row. `columnGap` sets the horizontal breathing
-    // room between tiles; `rowGap` matches so the grid reads clean.
-    columnGap: spacing.sm,
-    rowGap: spacing.sm,
+    // 3 columns per row. Vertical gap is generous because the labels
+    // sit below each tile — matches the reference.
+    columnGap: spacing.md,
+    rowGap: spacing.lg,
   },
   actionTile: {
-    // Each tile IS the pastel coloured card. Icon sits at the top,
-    // label at the bottom — matches the reference exactly.
-    // `width: "31.5%"` + gaps produces a compact 3-column layout that
-    // is slightly smaller than the previous version, per request.
-    width: "31.5%",
+    // Column wrapper — icon-in-pastel-square on top, plain-text label
+    // underneath. `width: "30%"` + `columnGap` yields three columns
+    // with a hair of breathing room on standard phones.
+    width: "30%",
+    alignItems: "center",
+    gap: 10,
+  },
+  actionIcon: {
+    // The pastel rounded square from the reference. Sized off the
+    // tile width so it stays square on every device.
+    width: "100%",
     aspectRatio: 1,
     borderRadius: 20,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  actionIconWrap: {
-    // Empty transparent wrapper — the pastel colour comes from the
-    // tile itself, not from a nested pill.
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  actionIcon: {
-    // Legacy style retained for backward-compat; no longer used by
-    // the new tile design where the entire tile is the coloured card.
+  actionIconWrap: {
+    // Legacy — kept so the earlier tile variant compiles even if the
+    // codebase gets partially rebuilt from cache.
     display: "none" as any,
   },
   actionIconText: {
@@ -1252,10 +1246,10 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     color: colors.onSurface,
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     textAlign: "center",
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   customerRow: {
     flexDirection: "row",
