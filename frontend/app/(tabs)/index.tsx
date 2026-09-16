@@ -521,12 +521,11 @@ export default function HomeScreen() {
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
                 testID="home-action-add-trip"
-                iconSet="mdi"
-                iconName="truck"
+                iconSet="ion"
+                iconName="add"
                 label="Add Trip"
                 onPress={() => router.push("/add-trip")}
-                iconColor="#EF4444"
-                bgColor="#FEE2E2"
+                iconColor="#DC2626"
               />
             ) : null}
             {hasAccess(me, "canAccessPayments") ? (
@@ -536,8 +535,17 @@ export default function HomeScreen() {
                 iconName="currency-inr"
                 label="Add Payment"
                 onPress={() => router.push("/add-payment")}
-                iconColor="#10B981"
-                bgColor="#D1FAE5"
+                iconColor="#16A34A"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessCustomers") ? (
+              <ActionTile
+                testID="home-action-add-customer"
+                iconSet="ion"
+                iconName="person"
+                label="New Customer"
+                onPress={() => router.push("/add-customer")}
+                iconColor="#2563EB"
               />
             ) : null}
             <ActionTile
@@ -546,8 +554,7 @@ export default function HomeScreen() {
               iconName="menu"
               label="Manage"
               onPress={() => router.push("/manage")}
-              iconColor="#F59E0B"
-              bgColor="#FEF3C7"
+              iconColor="#3B82F6"
             />
             {hasRoleAtLeast(me?.role, "admin") ? (
               <ActionTile
@@ -557,18 +564,6 @@ export default function HomeScreen() {
                 label="Advance Give"
                 onPress={() => router.push("/supervisor-advances")}
                 iconColor="#14B8A6"
-                bgColor="#CCFBF1"
-              />
-            ) : null}
-            {hasRoleAtLeast(me?.role, "admin") ? (
-              <ActionTile
-                testID="home-action-users"
-                iconSet="ion"
-                iconName="people"
-                label="Users"
-                onPress={() => router.push("/users")}
-                iconColor="#2563EB"
-                bgColor="#DBEAFE"
               />
             ) : null}
             {hasAccess(me, "canAccessExpenses") ? (
@@ -579,7 +574,6 @@ export default function HomeScreen() {
                 label="Expenses"
                 onPress={() => router.push("/add-expense")}
                 iconColor="#DC2626"
-                bgColor="#FEE2E2"
               />
             ) : null}
           </View>
@@ -879,19 +873,27 @@ function ActionTile({
   iconName: string;
   label: string;
   onPress: () => void;
+  /** SOLID accent colour for the icon square (e.g. #EF4444). */
   iconColor: string;
-  bgColor: string;
+  /** Kept for backward-compat with the pastel variant; not used
+   *  by the new white-card + solid-icon-square design. */
+  bgColor?: string;
   testID?: string;
 }) {
   const IconCmp: any = iconSet === "ion" ? Ionicons : MaterialCommunityIcons;
+  // `bgColor` is intentionally unread — the new tile draws a solid
+  // coloured square around a white icon glyph, so the pastel
+  // background prop is no longer needed. Kept in the signature so
+  // existing call-sites don't have to change.
+  void bgColor;
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
-        <IconCmp name={iconName as any} size={28} color={iconColor} />
+      <View style={[styles.actionIcon, { backgroundColor: iconColor }]}>
+        <IconCmp name={iconName as any} size={24} color="#FFFFFF" />
       </View>
       <Text style={styles.actionLabel} numberOfLines={2}>
         {label}
@@ -1214,20 +1216,40 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // Fixed 3-column layout. `space-around` centres each row with
-    // equal gaps on both edges; the 28% tile width guarantees that a
-    // 4th tile can never squeeze into the same row (28×4 = 112 → wraps
-    // cleanly to the next row).
+    // Fixed 3-column layout via `space-around` + 28% tile width.
+    // With 6 tiles this yields a clean 3 × 2 matrix on every phone.
     justifyContent: "space-around",
     rowGap: spacing.md,
   },
   actionTile: {
-    // 28% × 3 = 84% + `space-around` gaps → exactly three tiles per
-    // row on every phone. Prevents the "4 in row 1, 2 in row 2" bug
-    // that came from 25% widths.
-    width: "28%",
+    // White bordered card — matches the latest reference. Each card
+    // is a self-contained panel with a subtle border, a solid coloured
+    // icon square anchored top-centre, and a centred label below.
+    width: "30%",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
     alignItems: "center",
-    gap: 8,
+    gap: 10,
+  },
+  actionIcon: {
+    // Solid colour square with a white icon glyph inside — replaces
+    // the earlier pastel background variant. Compact 46 × 46 so three
+    // cards fit comfortably in a row on every Android device.
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionIconWrap: {
+    display: "none" as any,
+  },
+  actionIconText: {
+    display: "none" as any,
   },
   actionLabel: {
     color: colors.onSurface,
@@ -1236,23 +1258,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     letterSpacing: 0.1,
     lineHeight: 16,
-  },
-  actionIcon: {
-    // Pastel rounded square. Trimmed radius (16 → 18) so the tile
-    // stays soft but reads tighter with the smaller icon.
-    width: "100%",
-    aspectRatio: 1,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionIconWrap: {
-    // Legacy — kept so the earlier tile variant compiles even if the
-    // codebase gets partially rebuilt from cache.
-    display: "none" as any,
-  },
-  actionIconText: {
-    display: "none" as any,
   },
   customerRow: {
     flexDirection: "row",
