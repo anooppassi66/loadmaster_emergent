@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  ImageBackground,
+  Dimensions,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,7 +15,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   commitSignIn,
@@ -31,10 +31,8 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { User } from "../src/types";
 
-// Login screen branding is intentionally FIXED to "GSM Suppliers".
-// It does NOT read from Business Settings, so the app's identity screen
-// always shows the same logo/name to users regardless of admin changes.
-const BRAND_TAGLINE = "GOOD SERVICE & MATERIALS";
+// Login screen no longer renders a wordmark or tagline — the
+// LoadMaster hero image is the sole branding element at the top.
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -274,17 +272,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ImageBackground
-      source={require("../assets/images/login-bg.jpg")}
-      resizeMode="cover"
-      style={{ flex: 1, width: "100%", height: "100%" }}
-      // Solid white fallback while the image decodes so the screen is
-      // never a jarring empty color on first paint.
-      imageStyle={{ width: "100%", height: "100%" }}
-    >
-      {/* Soft light overlay so the white welcome card + text stays
-          readable across every device size and image crop. */}
-      <View pointerEvents="none" style={styles.bgOverlay} />
+    <View style={{ flex: 1, width: "100%", height: "100%", backgroundColor: "#FFFFFF" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
@@ -299,57 +287,27 @@ export default function LoginScreen() {
           bounces={false}
           overScrollMode="never"
         >
-          {/* Compact fixed GSM Suppliers wordmark — kept above the
-              welcome card so the brand is present even on the login
-              screen, now sitting on top of the responsive full-screen
-              background image. */}
-          <View style={[styles.logoWrap, { marginTop: insets.top + spacing.sm }]}>
-            <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-              <Text style={styles.gsmText}>GSM</Text>
-              <Text style={[styles.suppliersText, { marginLeft: 8 }]}>
-                SUPPLIERS
-              </Text>
-            </View>
-            <View style={styles.tagWrap}>
-              <View style={styles.tagLine} />
-              <Text style={styles.tagText}>{BRAND_TAGLINE}</Text>
-              <View style={styles.tagLine} />
-            </View>
-          </View>
+          {/* LoadMaster hero image — replaces the old GSM SUPPLIERS
+              banner (wordmark + materials strip + "Your Construction
+              Partner" script). Sits flush against the top so the truck
+              artwork reads as the login header. Height is derived from
+              the screen width using the source image's native ratio so
+              it renders correctly on every phone size. */}
+          {(() => {
+            const w = Dimensions.get("window").width;
+            // Source image is 1214 x 785 → width / height ≈ 1.547.
+            const h = Math.round(w / 1.547);
+            return (
+              <Image
+                source={require("../assets/images/loadmaster-hero.jpg")}
+                resizeMode="cover"
+                style={[styles.heroImage, { width: w, height: h, marginTop: insets.top }]}
+              />
+            );
+          })()}
 
-          {/* Material grades strip — matches the reference login art.
-              Purely decorative; not clickable. Uses `flexWrap` so on
-              narrow devices it wraps to two lines instead of clipping. */}
-          <View style={styles.materialsStrip}>
-            {[
-              "ROBO SAND",
-              "20MM",
-              "10MM",
-              "40MM",
-              "6MM",
-              "GSB/MIX",
-              "RIVER SAND",
-            ].map((m, i, arr) => (
-              <View
-                key={m}
-                style={{ flexDirection: "row", alignItems: "center" }}
-              >
-                <Text style={styles.materialChip}>{m}</Text>
-                {i < arr.length - 1 ? (
-                  <View style={styles.materialSep} />
-                ) : null}
-              </View>
-            ))}
-          </View>
-
-          {/* Script tagline — "Your Construction Partner" with the
-              yellow underline swoosh from the reference. */}
-          <View style={styles.scriptTagWrap}>
-            <Text style={styles.scriptTag}>Your Construction Partner</Text>
-            <View style={styles.scriptTagSwoosh} />
-          </View>
-
-          {/* Welcome Card — floats on top of the full-screen background */}
+          {/* Welcome Card — sits directly below the hero image now that
+              the decorative wordmark & materials strip are gone. */}
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
             <Text style={styles.subtitle}>Sign in to continue</Text>
@@ -514,37 +472,10 @@ export default function LoginScreen() {
 
           <View style={{ flex: 1, minHeight: spacing.md }} />
 
-          {/* "Let's Build Together" script tag — right-aligned inline
-              between the card and the features strip so it never sits
-              on top of the Register button on small screens. */}
-          <View pointerEvents="none" style={styles.bottomScriptWrap}>
-            <Text style={styles.bottomScriptText}>
-              {"Let's Build\nTogether"}
-            </Text>
-            <View style={styles.bottomScriptSwoosh} />
-          </View>
-
-          {/* Illuminated bottom feature strip */}
-          <View style={[styles.features, { paddingBottom: insets.bottom + 8 }]}>
-            <View style={styles.featCell}>
-              <View style={styles.featIcon}>
-                <MaterialCommunityIcons name="office-building" size={16} color="#0F172A" />
-              </View>
-              <Text style={styles.featLabel}>Quality{"\n"}Materials</Text>
-            </View>
-            <View style={styles.featCell}>
-              <View style={styles.featIcon}>
-                <MaterialCommunityIcons name="truck-fast-outline" size={16} color="#0F172A" />
-              </View>
-              <Text style={styles.featLabel}>On-Time{"\n"}Delivery</Text>
-            </View>
-            <View style={styles.featCell}>
-              <View style={styles.featIcon}>
-                <Ionicons name="people-outline" size={16} color="#0F172A" />
-              </View>
-              <Text style={styles.featLabel}>Trusted{"\n"}Partner</Text>
-            </View>
-          </View>
+          {/* "Let's Build Together" script tag + Quality Materials /
+              On-Time Delivery / Trusted Partner strip have been
+              removed per the latest design. Only the LoadMaster hero
+              image, the Welcome card, and the Register button remain. */}
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -661,7 +592,7 @@ export default function LoginScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </ImageBackground>
+    </View>
   );
 }
 
@@ -784,7 +715,7 @@ const styles = StyleSheet.create({
   },
   card: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     backgroundColor: "#FFFFFF",
     borderRadius: 20,
     paddingHorizontal: spacing.lg,
@@ -795,6 +726,13 @@ const styles = StyleSheet.create({
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
+  },
+  // LoadMaster hero image at the top of the login screen. Replaces the
+  // old GSM SUPPLIERS wordmark + materials strip. Width and height are
+  // set inline from `Dimensions.get('window').width` so the truck reads
+  // at its intended landscape proportions on every phone.
+  heroImage: {
+    backgroundColor: "#FFFFFF",
   },
   // Soft light overlay laid over the full-screen background image so
   // the welcome card + text always stay readable no matter how the
