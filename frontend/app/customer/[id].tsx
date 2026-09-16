@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -71,6 +73,13 @@ export default function CustomerLedgerScreen() {
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  // Full-screen preview of the statement HTML. Users tap "View PDF" to
+  // open it, review the ledger, then tap "Share to Customer" inside
+  // the preview to send the same PDF over WhatsApp.
+  const [pdfPreview, setPdfPreview] = useState<{ open: boolean; html: string }>({
+    open: false,
+    html: "",
+  });
   const [followUpModal, setFollowUpModal] = useState<{ open: boolean; date: string; note: string }>(
     { open: false, date: "", note: "" },
   );
@@ -272,14 +281,19 @@ export default function CustomerLedgerScreen() {
       ? vehicles.find((v) => v.id === vid)?.number || denorm || ""
       : denorm || "";
 
-  const onSharePdf = async () => {
-    if (!customer) return;
-    // If a filter is active, hide the customer's opening/advance from the PDF
-    // so the PDF matches what's on-screen.
+  /**
+   * Builds the ledger HTML that both the preview and the WhatsApp share
+   * path use. Kept in one place so the customer sees the exact same
+   * document you just previewed on screen.
+   */
+  const buildCurrentLedgerHtml = () => {
+    if (!customer) return "";
+    // If a filter is active, hide the customer's opening/advance from
+    // the PDF so it matches what's on screen.
     const custForPdf: Customer = filterWindow
       ? { ...customer, openingBalance: 0, advancePayment: 0 }
       : customer;
-    const html = buildLedgerHTML({
+    return buildLedgerHTML({
       brandName,
       brandLogo,
       customer: custForPdf,
@@ -289,6 +303,22 @@ export default function CustomerLedgerScreen() {
       vehicles,
       drivers,
     });
+  };
+
+  /** Open the on-screen PDF preview. From there the user can share it. */
+  const onOpenPreview = () => {
+    if (!customer) return;
+    const html = buildCurrentLedgerHtml();
+    setPdfPreview({ open: true, html });
+  };
+
+  /** Share the currently-previewed statement to the customer over WhatsApp. */
+  const onShareFromPreview = async () => {
+    if (!customer) return;
+    const custForPdf: Customer = filterWindow
+      ? { ...customer, openingBalance: 0, advancePayment: 0 }
+      : customer;
+    const html = pdfPreview.html || buildCurrentLedgerHtml();
     const summary = buildStatementSummary({
       brandName,
       customer: custForPdf,
@@ -306,6 +336,34 @@ export default function CustomerLedgerScreen() {
       console.log("Share PDF error", e);
     }
   };
+
+  const onSharePdf = async () => {
+    // Legacy direct-share path — retained for reference. The customer
+    // ledger now opens the on-screen preview via `onOpenPreview` first
+    // and shares from within the preview via `onShareFromPreview`.
+    if (!customer) return;
+    const custForPdf: Customer = filterWindow
+      ? { ...customer, openingBalance: 0, advancePayment: 0 }
+      : customer;
+    const html = buildCurrentLedgerHtml();
+    const summary = buildStatementSummary({
+      brandName,
+      customer: custForPdf,
+      trips: filteredTrips,
+      payments: filteredPayments,
+    });
+    try {
+      await shareToWhatsApp({
+        html,
+        summary,
+        phone: customer.phone,
+        filename: `${customer.name}-statement.pdf`,
+      });
+    } catch (e) {
+      console.log("Share PDF error", e);
+    }
+  };
+  void onSharePdf;
 
   const onEditRow = (row: Row) => {
     if (row.kind === "trip") {
@@ -659,12 +717,12 @@ export default function CustomerLedgerScreen() {
           ) : null}
 
           <Pressable
-            testID="ledger-share-pdf-btn"
-            onPress={onSharePdf}
+            testID="ledger-view-pdf-btn"
+            onPress={onOpenPreview}
             style={styles.shareCta}
           >
-            <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
-            <Text style={styles.shareCtaText}>Share Statement PDF</Text>
+            <Ionicons name="document-text" size={20} color={colors.brand} />
+            <Text style={styles.shareCtaText}>View PDF</Text>
           </Pressable>
         </View>
 
@@ -1025,11 +1083,11 @@ export default function CustomerLedgerScreen() {
         actions={[
           {
             key: "share",
-            label: "Share Statement PDF",
+            label: "View Statement PDF",
             icon: "⇪",
             tone: "brand",
             testID: "menu-share-pdf",
-            onPress: onSharePdf,
+            onPress: onOpenPreview,
           },
           {
             key: "followup",
@@ -1148,7 +1206,158 @@ export default function CustomerLedgerScreen() {
         visible={!!billPreview}
         onClose={() => setBillPreview(undefined)}
       />
+
+      {/* Full-screen Statement PDF preview */}
+      <PdfPreviewModal
+        visible={pdfPreview.open}
+        html={pdfPreview.html}
+        title={`${customer?.name || "Customer"} · Statement`}
+        onClose={() => setPdfPreview({ open: false, html: "" })}
+        onShare={onShareFromPreview}
+      />
     </View>
+  );
+}
+
+/**
+ * PdfPreviewModal — full-screen HTML preview of the customer's
+ * statement. Uses a native WebView on iOS/Android and a scaled
+ * <iframe> on web so the same document renders identically on every
+ * platform. The footer holds a single primary action —
+ * "Share to Customer" — that hands the same HTML to `shareToWhatsApp`
+ * so the customer receives EXACTLY the document that was on screen.
+ */
+function PdfPreviewModal({
+  visible,
+  html,
+  title,
+  onClose,
+  onShare,
+}: {
+  visible: boolean;
+  html: string;
+  title: string;
+  onClose: () => void;
+  onShare: () => void | Promise<void>;
+}) {
+  const insets = useSafeAreaInsets();
+  const [sharing, setSharing] = useState(false);
+  const handleShare = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      await onShare();
+    } finally {
+      setSharing(false);
+    }
+  };
+  return (
+    <Modal
+      animationType="slide"
+      visible={visible}
+      onRequestClose={onClose}
+      presentationStyle="fullScreen"
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.surfaceSecondary,
+          paddingTop: insets.top,
+        }}
+      >
+        <View style={styles.pdfPreviewHead}>
+          <Pressable
+            testID="ledger-pdf-preview-close"
+            onPress={onClose}
+            hitSlop={8}
+            style={styles.pdfPreviewClose}
+          >
+            <Ionicons name="close" size={22} color={colors.onSurface} />
+          </Pressable>
+          <Text style={styles.pdfPreviewTitle} numberOfLines={1}>
+            {title}
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
+        {Platform.OS === "web" ? (
+          (<LedgerWebFrame html={html} />) as any
+        ) : (
+          <WebView
+            originWhitelist={["*"]}
+            source={{ html }}
+            style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+          />
+        )}
+        <View
+          style={[
+            styles.pdfPreviewFooter,
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
+          <Pressable
+            testID="ledger-pdf-share-btn"
+            onPress={handleShare}
+            disabled={sharing}
+            style={({ pressed }) => [
+              styles.pdfShareBtn,
+              (pressed || sharing) && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+            <Text style={styles.pdfShareBtnText}>
+              {sharing ? "Preparing…" : "Share to Customer"}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Web-only fallback: renders the ledger HTML inside a scaled <iframe>
+ *  so a phone-sized preview keeps the same page layout as the native
+ *  WebView. Mirrors the pattern used on the Create Bill screen. */
+function LedgerWebFrame({ html }: { html: string }) {
+  const [scale, setScale] = useState(1);
+  const containerRef = (node: any) => {
+    if (!node) return;
+    const applyScale = () => {
+      const w = node.clientWidth || 390;
+      setScale(Math.min(1, w / 720));
+    };
+    applyScale();
+    const RO: any = (globalThis as any).ResizeObserver;
+    if (RO) {
+      const ro = new RO(applyScale);
+      ro.observe(node);
+    }
+  };
+  return (
+    // @ts-ignore -- web div
+    <div
+      ref={containerRef}
+      style={{
+        flex: 1,
+        width: "100%",
+        height: "100%",
+        overflow: "auto",
+        background: "#ffffff",
+      }}
+    >
+      {/* @ts-ignore -- native <iframe> on web */}
+      <iframe
+        srcDoc={html}
+        title="Statement Preview"
+        style={{
+          border: "none",
+          width: 720,
+          height: 900,
+          background: "#ffffff",
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+      />
+    </div>
   );
 }
 
@@ -1404,6 +1613,54 @@ const styles = StyleSheet.create({
   },
   shareCtaIcon: { color: colors.brand, fontSize: 16, fontWeight: "800" },
   shareCtaText: { color: colors.brand, fontWeight: "800" },
+  pdfPreviewHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  pdfPreviewClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pdfPreviewTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+    paddingHorizontal: spacing.sm,
+  },
+  pdfPreviewFooter: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  pdfShareBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    backgroundColor: "#25D366",
+    paddingVertical: 14,
+    borderRadius: radius.md,
+  },
+  pdfShareBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: 0.2,
+  },
   tableWrap: {
     marginHorizontal: spacing.lg,
     borderWidth: 1,
