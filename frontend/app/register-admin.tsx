@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Dimensions,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -12,6 +11,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -39,6 +39,32 @@ export default function RegisterAdminScreen() {
   const router = useRouter();
   const toast = useToast();
   const insets = useSafeAreaInsets();
+
+  // Responsive geometry mirrors the Login screen so both auth flows
+  // scale consistently across every Android/iOS device. Register has
+  // more fields than Login, so we KEEP the internal ScrollView (8
+  // inputs cannot fit on a 4.5" phone without one) — but the hero
+  // image, card overlap, paddings, input heights, button heights and
+  // font sizes all scale off the current viewport.
+  const { width: winW, height: winH } = useWindowDimensions();
+  const layout = useMemo(() => {
+    const usableH = Math.max(winH - insets.top - insets.bottom, 480);
+    const s = Math.max(0.72, Math.min(1.05, usableH / 760));
+    const heroH = Math.min(usableH * 0.30, winW / 1.547);
+    return {
+      s,
+      heroH,
+      cardOverlap: Math.round(28 * s),
+      cardPad: Math.round(20 * s),
+      inputH: Math.round(48 * s),
+      buttonH: Math.round(52 * s),
+      gap: Math.round(12 * s),
+      titleSize: Math.round(24 * s),
+      subtitleSize: Math.round(13 * s),
+      inputFontSize: Math.round(15 * s),
+      labelSize: Math.round(12 * s),
+    };
+  }, [winW, winH, insets.top, insets.bottom]);
 
   const [businessName, setBusinessName] = useState("");
   const [name, setName] = useState("");
@@ -189,43 +215,58 @@ export default function RegisterAdminScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView
-          contentContainerStyle={{
-            paddingBottom: spacing.xl + insets.bottom,
+        {/* Fixed hero image — sits at the top just like on the Login
+            screen. Bounded to 30% of usable height so the form has
+            plenty of room below. */}
+        <Image
+          source={require("../assets/images/loadmaster-hero.jpg")}
+          resizeMode="cover"
+          style={{
+            width: winW,
+            height: layout.heroH + insets.top,
+            paddingTop: insets.top,
+            backgroundColor: "#FFFFFF",
           }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* LoadMaster hero image — mirrors the Login screen so both
-              flows share the same branding. Height is derived from
-              screen width using the source image's native ratio
-              (1214×785) so the truck reads proportionally on every
-              phone size. */}
-          {(() => {
-            const w = Dimensions.get("window").width;
-            const h = Math.round(w / 1.547);
-            return (
-              <Image
-                source={require("../assets/images/loadmaster-hero.jpg")}
-                resizeMode="cover"
-                style={[styles.heroImage, { width: w, height: h, marginTop: insets.top }]}
-              />
-            );
-          })()}
+        />
 
-          <View style={{ paddingHorizontal: spacing.lg }}>
+        {/* Card holding the register form. Overlaps the hero image
+            with a small negative margin so it curls under the truck
+            (same treatment as the Login card). ScrollView is nested
+            inside so the 8+ fields can still scroll on short screens
+            without breaking the fixed-hero design. */}
+        <View
+          style={[
+            styles.card,
+            {
+              marginTop: -layout.cardOverlap,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              flex: 1,
+            },
+          ]}
+        >
+          <ScrollView
+            contentContainerStyle={{
+              paddingHorizontal: layout.cardPad,
+              paddingTop: layout.cardPad,
+              paddingBottom: insets.bottom + spacing.xl,
+            }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             <Pressable
               testID="register-admin-back"
               onPress={() => router.back()}
               hitSlop={12}
               style={styles.backChip}
             >
-              <Ionicons name="chevron-back" size={18} color={colors.onSurface} />
+              <Ionicons name="chevron-back" size={Math.round(18 * layout.s)} color={colors.onSurface} />
             </Pressable>
 
-          <View style={styles.card}>
-            <Text style={styles.title}>User Registration</Text>
-            <Text style={styles.subtitle}>Create your account to get started</Text>
+            <Text style={[styles.title, { fontSize: layout.titleSize }]}>User Registration</Text>
+            <Text style={[styles.subtitle, { fontSize: layout.subtitleSize, marginBottom: layout.gap + 4 }]}>
+              Create your account to get started
+            </Text>
 
             <IconField
               testID="ra-business"
@@ -390,9 +431,8 @@ export default function RegisterAdminScreen() {
               </Text>
               <View style={styles.footerLine} />
             </View>
-          </View>
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </View>
       </KeyboardAvoidingView>
 
       <ActionSheet
@@ -623,33 +663,29 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
   card: {
+    // Now the OUTER wrapper — full width, rounded top corners, with a
+    // shadow that lifts it off the hero image. Bottom corners stay
+    // flush with the safe-area boundary.
     backgroundColor: colors.surface,
-    borderRadius: 24,
-    padding: spacing.xl,
-    // Soft shadow so the card visually pops off the pale-blue backdrop.
     shadowColor: "#0F172A",
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 3,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 8,
   },
   title: {
-    fontSize: 26,
     fontWeight: "900",
     color: colors.onSurface,
     textAlign: "center",
     letterSpacing: -0.4,
   },
   subtitle: {
-    marginTop: 6,
-    fontSize: 13,
+    marginTop: 4,
     color: colors.muted,
     textAlign: "center",
-    marginBottom: spacing.xl,
     fontWeight: "500",
   },
   fieldLabel: {
