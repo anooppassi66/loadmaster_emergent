@@ -540,17 +540,6 @@ export default function HomeScreen() {
                 bgColor="#D1FAE5"
               />
             ) : null}
-            {hasAccess(me, "canAccessCustomers") ? (
-              <ActionTile
-                testID="home-action-add-customer"
-                iconSet="ion"
-                iconName="person-add"
-                label="New Customer"
-                onPress={() => router.push("/add-customer")}
-                iconColor="#3B82F6"
-                bgColor="#DBEAFE"
-              />
-            ) : null}
             <ActionTile
               testID="home-action-manage"
               iconSet="ion"
@@ -560,17 +549,6 @@ export default function HomeScreen() {
               iconColor="#F59E0B"
               bgColor="#FEF3C7"
             />
-            {hasAccess(me, "canMarkAttendance") ? (
-              <ActionTile
-                testID="home-action-attendance"
-                iconSet="ion"
-                iconName="calendar"
-                label="Attendance"
-                onPress={() => router.push("/attendance")}
-                iconColor="#7C3AED"
-                bgColor="#EDE9FE"
-              />
-            ) : null}
             {hasRoleAtLeast(me?.role, "admin") ? (
               <ActionTile
                 testID="home-action-advance-give"
@@ -915,7 +893,7 @@ function ActionTile({
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
-        <IconCmp name={iconName as any} size={30} color={iconColor} />
+        <IconCmp name={iconName as any} size={38} color={iconColor} />
       </View>
       <Text style={styles.actionLabel} numberOfLines={2}>
         {label}
@@ -1238,40 +1216,37 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 4 tiles per row on standard phones, cleanly wraps to a second
-    // row for the remaining 4. Column & row gap are equal so the grid
-    // reads as a proper 4×2 matrix.
-    columnGap: spacing.sm,
+    // 3 columns per row. With 6 tiles this renders as a clean 3×2
+    // matrix; on wider grids it scales to 3×3 automatically because
+    // every tile is a % width.
+    columnGap: spacing.md,
     rowGap: spacing.lg,
   },
   actionTile: {
-    // 4 columns → each cell is ~25% minus gaps. Small screens keep the
-    // same layout because everything below (icon + label) scales with
-    // the tile width, not with fixed pixels.
-    width: "23%",
+    // 3 columns → each cell is ~31% of the section width, gaps taken
+    // from `columnGap`. The label + tile scale together via % width.
+    width: "31%",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
   },
   actionIcon: {
-    // Perfectly-square rounded tile that matches the reference.
-    // aspectRatio keeps the tile square across every device width.
+    // Rounded square that matches the reference. `aspectRatio: 1`
+    // keeps the tile perfectly square on every phone width.
     width: "100%",
     aspectRatio: 1,
-    borderRadius: 18,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
   actionIconText: {
-    // Retained for legacy references — no longer rendered by ActionTile
-    // which now uses a real icon glyph.
     display: "none" as any,
   },
   actionLabel: {
     color: colors.onSurface,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "700",
     textAlign: "center",
-    lineHeight: 14,
+    lineHeight: 16,
   },
   customerRow: {
     flexDirection: "row",
