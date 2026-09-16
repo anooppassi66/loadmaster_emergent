@@ -331,6 +331,12 @@ export type SyncStats = {
   serverTime: string;
   totals: Record<string, number>;
   newTrips: any[];
+  /** True when this is the first pull after login / fresh install /
+   *  fullResync(). Existing rows returned by this call are considered
+   *  the initial baseline — screens must NOT show "N new trips synced"
+   *  style toasts for them. Only subsequent polls (isInitial=false)
+   *  represent true cross-device deltas. */
+  isInitial: boolean;
 };
 
 /** Fetch delta since last sync and merge into local cache. */
@@ -345,6 +351,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     /* outbox is best-effort */
   }
   const since = (await AsyncStorage.getItem(LAST_SYNC)) || undefined;
+  const isInitial = !since;
   const data = await apiSync(since);
   const totals: Record<string, number> = {};
   const isFullSync = !since;
@@ -406,7 +413,7 @@ export async function pullFromServer(): Promise<SyncStats> {
   // every mounted screen must re-read to stay consistent.
   const anyChanged = Object.values(totals).some((n) => n > 0);
   if (anyChanged) emitSync();
-  return { serverTime: data.serverTime, totals, newTrips };
+  return { serverTime: data.serverTime, totals, newTrips, isInitial };
 }
 
 // Wired by the auth layer — see setSyncOnDisabled().

@@ -57,10 +57,24 @@ export default function TripsScreen() {
 
   // 5-second delta sync: draft trips must sync near-instantly between
   // Admin and Supervisor devices — backend is the single source of truth.
+  //
+  // IMPORTANT: `stats.isInitial === true` on the very first pull after
+  // login / fresh install / fullResync(). The rows returned by that
+  // pull are the account's *baseline* (they existed before this
+  // device/account started tracking), so we MUST NOT toast
+  // "N new trips synced" for them — otherwise a brand-new Admin who
+  // logs in for the first time sees "16 new trips synced" for the
+  // pre-existing tenant data, which reads like 16 new events just
+  // happened. Only genuine cross-device deltas (isInitial=false)
+  // deserve the toast.
   usePoll(5000, (stats) => {
     if (stats.totals.trips > 0 || stats.totals.customers > 0) {
       load();
-      if (stats.totals.trips > 0 && !isSupervisor) {
+      if (
+        stats.totals.trips > 0 &&
+        !isSupervisor &&
+        !stats.isInitial
+      ) {
         toast.show(`📥 ${stats.totals.trips} new trip${stats.totals.trips > 1 ? "s" : ""} synced`);
       }
     }
