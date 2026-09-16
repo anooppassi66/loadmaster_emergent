@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  ImageBackground,
+  Dimensions,
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -183,42 +184,44 @@ export default function RegisterAdminScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.brandTertiary }}>
-      <ImageBackground
-        source={require("../assets/images/registration-bg.jpg")}
-        resizeMode="cover"
-        style={StyleSheet.absoluteFill}
-        imageStyle={{ opacity: 0.35 }}
-      />
-      {/* Soft blue overlay to keep card readable against any image */}
-      <View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: "rgba(219, 234, 254, 0.55)" },
-        ]}
-      />
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
         <ScrollView
           contentContainerStyle={{
-            paddingTop: insets.top + spacing.md,
-            paddingHorizontal: spacing.lg,
             paddingBottom: spacing.xl + insets.bottom,
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Pressable
-            testID="register-admin-back"
-            onPress={() => router.back()}
-            hitSlop={12}
-            style={styles.backChip}
-          >
-            <Ionicons name="chevron-back" size={18} color={colors.onSurface} />
-          </Pressable>
+          {/* LoadMaster hero image — mirrors the Login screen so both
+              flows share the same branding. Height is derived from
+              screen width using the source image's native ratio
+              (1214×785) so the truck reads proportionally on every
+              phone size. */}
+          {(() => {
+            const w = Dimensions.get("window").width;
+            const h = Math.round(w / 1.547);
+            return (
+              <Image
+                source={require("../assets/images/loadmaster-hero.jpg")}
+                resizeMode="cover"
+                style={[styles.heroImage, { width: w, height: h, marginTop: insets.top }]}
+              />
+            );
+          })()}
+
+          <View style={{ paddingHorizontal: spacing.lg }}>
+            <Pressable
+              testID="register-admin-back"
+              onPress={() => router.back()}
+              hitSlop={12}
+              style={styles.backChip}
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.onSurface} />
+            </Pressable>
 
           <View style={styles.card}>
             <Text style={styles.title}>User Registration</Text>
@@ -387,6 +390,7 @@ export default function RegisterAdminScreen() {
               </Text>
               <View style={styles.footerLine} />
             </View>
+          </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -602,6 +606,13 @@ function IconField(props: {
 }
 
 const styles = StyleSheet.create({
+  // LoadMaster hero image at the top — mirrors the Login screen so both
+  // flows share the same branding. Width & height are set inline from
+  // `Dimensions.get('window').width` so the truck renders at its native
+  // landscape proportions on every phone.
+  heroImage: {
+    backgroundColor: "#FFFFFF",
+  },
   backChip: {
     alignSelf: "flex-start",
     width: 36,
@@ -612,6 +623,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
   card: {
