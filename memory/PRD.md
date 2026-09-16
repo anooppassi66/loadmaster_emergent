@@ -1754,3 +1754,19 @@ Added a self-service "Trusted Devices" section to the Super Admin **Profile** sc
 - `src/api.ts`: added `apiListTrustedDevices` / `apiRevokeTrustedDevice` helpers + `TrustedDeviceInfo` type. `apiVerify2fa` now takes an optional `deviceLabel`.
 - `app/login.tsx`: derives a friendly device label from `navigator.userAgent` on web (`"Windows · Chrome"`, `"Mac · Safari"`, `"Android · Chrome"` etc.) or `Platform.OS + version` on native, and passes it through to `/2fa/verify`.
 - `app/profile.tsx` (Super Admin only): new "Trusted Devices" card sitting above "Purge Deleted Data". Shows every entry with an OS-appropriate icon, human-friendly label, last-seen timestamp, a **This device** badge for the current install, and a red **Remove** button. Removing the current device signs the user out and bounces to Login. Removing any other device forces a fresh 2FA challenge the next time it signs in.
+
+---
+
+## Updates (June 2026) — Trusted Device Labels Backfill
+
+**Problem:** Existing users had trusted devices from before we captured `deviceLabel`, so the new Trusted Devices section rendered every entry — including the current device — as "Unknown device".
+
+**Fix**
+- Backend: new `POST /api/2fa/trusted-devices/{userId}/{deviceId}/touch` endpoint accepts `{ label }` and back-fills `trustedDeviceMeta` (label + firstSeenAt + lastSeenAt) for a device that is already trusted. No 2FA required — the user is already authenticated and the device is already in the trust list.
+- Shared helper `getDeviceLabel()` (in `src/deviceId.ts`) now derives a friendly label from `navigator.userAgent` on web or `Platform.OS + Platform.Version` on native — reused by both login (`/2fa/verify`) and profile (`/touch`).
+- `apiTouchTrustedDevice()` added to `src/api.ts`.
+- Profile screen calls `apiTouchTrustedDevice` on every load so the CURRENT device's row switches from "Unknown device" → "Windows · Chrome" (or the equivalent) immediately. Falls back to a plain list if the device isn't in trustedDevices anymore.
+
+**Verified**
+- Backend curl: added a legacy device, called touch with `"Windows · Chrome"`, verified list now shows the label + fresh timestamps.
+- Live browser test: seeded session as Super Admin Sandeep on his existing device — Profile → Trusted Devices now shows **"Linux · Chrome" · THIS DEVICE · Last used 9/16/2026** for the current install; other legacy devices remain as "Unknown device" until their next sign-in updates them.

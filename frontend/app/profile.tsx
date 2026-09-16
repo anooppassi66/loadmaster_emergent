@@ -21,9 +21,10 @@ import {
   apiPurgeDeleted,
   apiRevokeTrustedDevice,
   apiSignInEvents,
+  apiTouchTrustedDevice,
 } from "../src/api";
 import type { SignInEvent, TrustedDeviceInfo } from "../src/api";
-import { getDeviceId } from "../src/deviceId";
+import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
@@ -263,17 +264,29 @@ export default function ProfileScreen() {
 
   // Load & refresh the Super Admin's trusted device list. Also
   // resolves the current device id so we can badge / lock the entry
-  // representing this browser or install.
+  // representing this browser or install. Simultaneously back-fills
+  // the label for the CURRENT device so legacy trusted entries stop
+  // rendering as "Unknown device" the moment the user visits Profile.
   const loadTrustedDevices = useMemo(
     () => async () => {
       if (!me || me.role !== "super_admin") return;
       setTrustedLoading(true);
       try {
-        const [resp, deviceId] = await Promise.all([
-          apiListTrustedDevices(me.id),
-          getDeviceId(),
-        ]);
+        const deviceId = await getDeviceId();
+        const label = getDeviceLabel();
         setCurrentDeviceId(deviceId);
+        let resp;
+        try {
+          // Touch first so the returned list already carries the fresh
+          // label + lastSeenAt for this device — one round-trip instead
+          // of list + patch.
+          resp = await apiTouchTrustedDevice(me.id, deviceId, label);
+        } catch {
+          // If the device isn't trusted (edge case: someone revoked it
+          // from another tab), fall back to a plain list. UI will then
+          // show only the OTHER trusted devices.
+          resp = await apiListTrustedDevices(me.id);
+        }
         setTrustedDevices(resp.devices || []);
       } catch (e: any) {
         // Silent — the section falls back to "no devices" state.

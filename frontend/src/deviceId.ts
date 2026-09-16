@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 
 /**
  * Stable per-device identifier used by the Super Admin 2FA flow.
@@ -37,4 +38,45 @@ export async function getDeviceId(): Promise<string> {
   await AsyncStorage.setItem(K_DEVICE_ID, fresh);
   _cached = fresh;
   return fresh;
+}
+
+/**
+ * Derive a friendly, human-readable label for the current device — used
+ * both when a Super Admin verifies 2FA on a new device and when the
+ * Profile screen back-fills labels for legacy trusted entries.
+ *
+ *   Web:    "Windows · Chrome" / "Mac · Safari" / "Android · Chrome" …
+ *   Native: "iOS 17.2" / "Android 34" …
+ *
+ * Returns "Unknown device" as a safe fallback so the label field is
+ * always populated.
+ */
+export function getDeviceLabel(): string {
+  try {
+    if (Platform.OS === "web" && typeof navigator !== "undefined") {
+      const ua = navigator.userAgent || "";
+      const os =
+        /Windows/i.test(ua) ? "Windows"
+        : /Mac OS X|Macintosh/i.test(ua) ? "Mac"
+        : /Android/i.test(ua) ? "Android"
+        : /iPhone|iPad|iPod/i.test(ua) ? "iOS"
+        : /Linux/i.test(ua) ? "Linux"
+        : "Web";
+      const browser =
+        /Edg\//i.test(ua) ? "Edge"
+        : /Chrome\//i.test(ua) ? "Chrome"
+        : /Safari\//i.test(ua) ? "Safari"
+        : /Firefox\//i.test(ua) ? "Firefox"
+        : "Browser";
+      return `${os} · ${browser}`;
+    }
+    const platformName =
+      Platform.OS === "ios" ? "iOS"
+      : Platform.OS === "android" ? "Android"
+      : "Native";
+    const version = Platform.Version ? ` ${Platform.Version}` : "";
+    return `${platformName}${version}`.trim();
+  } catch {
+    return "Unknown device";
+  }
 }

@@ -1774,6 +1774,51 @@ async def list_trusted_devices(user_id: str):
     return {"devices": out}
 
 
+class TrustedDeviceLabelIn(BaseModel):
+    label: str
+
+
+@api.post("/2fa/trusted-devices/{user_id}/{device_id}/touch")
+async def touch_trusted_device(
+    user_id: str, device_id: str, payload: TrustedDeviceLabelIn
+):
+    """Refresh the label + lastSeenAt for a device that is already in a
+    user's trustedDevices list. Backfills a friendly label for legacy
+    entries (originally trusted before we captured deviceLabel), and
+    keeps the timestamp in sync when the Super Admin views their
+    Profile. No 2FA required — the caller must already be signed in.
+
+    Silently no-ops when the device is not currently trusted (protects
+    against a race where the device was revoked from another tab)."""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    trusted: List[str] = user.get("trustedDevices") or []
+    if device_id not in trusted:
+        # Nothing to do — the device isn't trusted so we don't store
+        # any metadata for it.
+        return await list_trusted_devices(user_id)
+    label = (payload.label or "").strip() or "Unknown device"
+    ts = now_iso()
+    meta = (user.get("trustedDeviceMeta") or {})
+    prev = meta.get(device_id) or {}
+    first_seen = prev.get("firstSeenAt") or ts
+    await db.users.update_one(
+        {"id": user_id},
+        {
+            "$set": {
+                f"trustedDeviceMeta.{device_id}": {
+                    "label": label,
+                    "firstSeenAt": first_seen,
+                    "lastSeenAt": ts,
+                },
+                "updatedAt": ts,
+            }
+        },
+    )
+    return await list_trusted_devices(user_id)
+
+
 @api.delete("/2fa/trusted-devices/{user_id}/{device_id}")
 async def revoke_trusted_device(user_id: str, device_id: str):
     """Revoke a specific trusted device. Next sign-in from that device

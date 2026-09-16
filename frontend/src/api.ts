@@ -111,6 +111,21 @@ export const apiRevokeTrustedDevice = (userId: string, deviceId: string) =>
     )}`,
   );
 
+// Refresh (or back-fill) the label + lastSeenAt for a device that's
+// already in trustedDevices. Called from the Super Admin's Profile
+// screen so legacy entries stop rendering as "Unknown device".
+export const apiTouchTrustedDevice = (
+  userId: string,
+  deviceId: string,
+  label: string,
+) =>
+  api.post<{ devices: TrustedDeviceInfo[] }>(
+    `/2fa/trusted-devices/${encodeURIComponent(userId)}/${encodeURIComponent(
+      deviceId,
+    )}/touch`,
+    { label },
+  );
+
 // Forgot PIN
 export const apiForgotStart = (role: string | null, phone: string) =>
   api.post<{ question: string }>("/forgot-pin/start", {
