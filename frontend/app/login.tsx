@@ -1,17 +1,16 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Dimensions,
   Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -39,6 +38,42 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { refresh, markSessionUnlocked } = useAuth();
+
+  // Responsive geometry — every dimension on the login screen scales
+  // off the current viewport so the entire page ALWAYS fits on one
+  // screen without scrolling. Baseline of 844 (iPhone 14 height) so
+  // the reference design matches on that device; every other phone
+  // gets a proportional squeeze/stretch.
+  const { width: winW, height: winH } = useWindowDimensions();
+  const layout = useMemo(() => {
+    const usableH = Math.max(
+      winH - insets.top - insets.bottom,
+      480 /* absolute floor so ultra-small screens don't collapse to zero */,
+    );
+    // Scale factor keyed off height (never grow above 1.05 so tablets
+    // don't pixelate the hero, never shrink below 0.72 so text stays
+    // legible on 4.5" devices).
+    const s = Math.max(0.72, Math.min(1.05, usableH / 760));
+    // Hero image: bounded so it never exceeds ~42% of usable height
+    // and never overflows the horizontal width. Keeps the truck fully
+    // visible even on very tall foldables.
+    const heroH = Math.min(usableH * 0.42, winW / 1.547);
+    // The card's negative overlap onto the hero image — matches the
+    // curl-under look in the reference.
+    const cardOverlap = Math.round(28 * s);
+    return {
+      s,
+      heroH,
+      cardOverlap,
+      cardPad: Math.round(20 * s),
+      inputH: Math.round(52 * s),
+      buttonH: Math.round(52 * s),
+      gap: Math.round(12 * s),
+      titleSize: Math.round(28 * s),
+      subtitleSize: Math.round(14 * s),
+      inputFontSize: Math.round(16 * s),
+    };
+  }, [winW, winH, insets.top, insets.bottom]);
 
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
@@ -272,211 +307,229 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={{ flex: 1, width: "100%", height: "100%", backgroundColor: "#FFFFFF" }}>
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <ScrollView
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingBottom: insets.bottom + spacing.md,
+        {/* Hero image — occupies a bounded slice of the viewport so the
+            card underneath always fits on one screen. Absolutely no
+            scrolling: the whole page is a flex column. */}
+        <Image
+          source={require("../assets/images/loadmaster-hero.jpg")}
+          resizeMode="cover"
+          style={{
+            width: winW,
+            height: layout.heroH + insets.top,
+            paddingTop: insets.top,
+            backgroundColor: "#FFFFFF",
           }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-          overScrollMode="never"
+        />
+
+        {/* Welcome card — flex:1 so it consumes every remaining pixel
+            of the viewport (minus safe-area bottom). Pulled up by
+            `cardOverlap` so it curls under the truck exactly like the
+            reference design. Content inside the card is a flex column
+            with a single `flex:1` spacer between the register block
+            and the bottom edge, keeping proportions clean on every
+            screen size — no scroll needed. */}
+        <View
+          style={[
+            styles.card,
+            {
+              marginTop: -layout.cardOverlap,
+              paddingHorizontal: layout.cardPad,
+              paddingTop: layout.cardPad,
+              paddingBottom: Math.max(insets.bottom + 8, layout.cardPad),
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              flex: 1,
+            },
+          ]}
         >
-          {/* LoadMaster hero image — replaces the old GSM SUPPLIERS
-              banner (wordmark + materials strip + "Your Construction
-              Partner" script). Sits flush against the top so the truck
-              artwork reads as the login header. Height is derived from
-              the screen width using the source image's native ratio so
-              it renders correctly on every phone size. */}
-          {(() => {
-            const w = Dimensions.get("window").width;
-            // Source image is 1214 x 785 → width / height ≈ 1.547.
-            const h = Math.round(w / 1.547);
-            return (
-              <Image
-                source={require("../assets/images/loadmaster-hero.jpg")}
-                resizeMode="cover"
-                style={[styles.heroImage, { width: w, height: h, marginTop: insets.top }]}
-              />
-            );
-          })()}
+          <Text style={[styles.welcome, { fontSize: layout.titleSize }]}>
+            Welcome
+          </Text>
+          <Text style={[styles.subtitle, { fontSize: layout.subtitleSize }]}>
+            Sign in to continue
+          </Text>
 
-          {/* Welcome Card — sits directly below the hero image now that
-              the decorative wordmark & materials strip are gone. */}
-          <View style={styles.card}>
-            <Text style={styles.welcome}>Welcome</Text>
-            <Text style={styles.subtitle}>Sign in to continue</Text>
-
-            {/* Phone */}
-            <View
-              style={[
-                styles.inputRow,
-                { marginTop: 4 },
-                errors.phone || errors.form ? { borderColor: colors.error } : null,
-              ]}
-            >
-              <View style={styles.iconLeft}>
-                <Ionicons name="call-outline" size={20} color="#0F172A" />
-              </View>
-              <TextInput
-                testID="login-phone"
-                value={phone}
-                onChangeText={(t) => {
-                  setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                  if (errors.phone || errors.form)
-                    setErrors((e) => ({ ...e, phone: undefined, form: undefined }));
-                }}
-                placeholder="10-digit phone number"
-                placeholderTextColor="#94A3B8"
-                keyboardType="number-pad"
-                maxLength={10}
-                style={styles.textInput}
-                autoComplete="tel"
-              />
+          {/* Phone */}
+          <View
+            style={[
+              styles.inputRow,
+              {
+                marginTop: layout.gap + 4,
+                height: layout.inputH,
+                paddingHorizontal: 14,
+              },
+              errors.phone || errors.form ? { borderColor: colors.error } : null,
+            ]}
+          >
+            <View style={styles.iconLeft}>
+              <Ionicons name="call-outline" size={Math.round(20 * layout.s)} color="#0F172A" />
             </View>
-            {errors.phone ? (
-              <Text style={styles.errText}>{errors.phone}</Text>
-            ) : null}
+            <TextInput
+              testID="login-phone"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                if (errors.phone || errors.form)
+                  setErrors((e) => ({ ...e, phone: undefined, form: undefined }));
+              }}
+              placeholder="10-digit phone number"
+              placeholderTextColor="#94A3B8"
+              keyboardType="number-pad"
+              maxLength={10}
+              style={[styles.textInput, { fontSize: layout.inputFontSize }]}
+              autoComplete="tel"
+            />
+          </View>
+          {errors.phone ? (
+            <Text style={styles.errText}>{errors.phone}</Text>
+          ) : null}
 
-            {/* PIN */}
-            <View
-              style={[
-                styles.inputRow,
-                { marginTop: spacing.md, backgroundColor: "#F1F5F9", borderColor: "#E2E8F0" },
-                errors.pin || errors.form ? { borderColor: colors.error } : null,
-              ]}
-            >
-              <View style={styles.iconLeft}>
-                <Ionicons name="lock-closed-outline" size={20} color="#0F172A" />
-              </View>
-              <TextInput
-                testID="login-pin"
-                value={pin}
-                onChangeText={(t) => {
-                  setPin(t.replace(/[^\d]/g, "").slice(0, 4));
-                  if (errors.pin || errors.form)
-                    setErrors((e) => ({ ...e, pin: undefined, form: undefined }));
-                }}
-                placeholder="4-digit PIN"
-                placeholderTextColor="#94A3B8"
-                keyboardType="number-pad"
-                secureTextEntry={!showPin}
-                maxLength={4}
-                style={styles.textInput}
-              />
-              <Pressable
-                onPress={() => setShowPin((v) => !v)}
-                hitSlop={8}
-                style={styles.eyeBtn}
-                testID="login-toggle-pin"
-              >
-                <Ionicons
-                  name={showPin ? "eye-outline" : "eye-off-outline"}
-                  size={18}
-                  color="#64748B"
-                />
-              </Pressable>
+          {/* PIN */}
+          <View
+            style={[
+              styles.inputRow,
+              {
+                marginTop: layout.gap,
+                height: layout.inputH,
+                paddingHorizontal: 14,
+                backgroundColor: "#F1F5F9",
+                borderColor: "#E2E8F0",
+              },
+              errors.pin || errors.form ? { borderColor: colors.error } : null,
+            ]}
+          >
+            <View style={styles.iconLeft}>
+              <Ionicons name="lock-closed-outline" size={Math.round(20 * layout.s)} color="#0F172A" />
             </View>
-            {errors.pin ? (
-              <Text style={styles.errText}>{errors.pin}</Text>
-            ) : null}
-            {errors.form ? (
-              <Text style={[styles.errText, { marginTop: 6 }]}>{errors.form}</Text>
-            ) : null}
-
+            <TextInput
+              testID="login-pin"
+              value={pin}
+              onChangeText={(t) => {
+                setPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                if (errors.pin || errors.form)
+                  setErrors((e) => ({ ...e, pin: undefined, form: undefined }));
+              }}
+              placeholder="4-digit PIN"
+              placeholderTextColor="#94A3B8"
+              keyboardType="number-pad"
+              secureTextEntry={!showPin}
+              maxLength={4}
+              style={[styles.textInput, { fontSize: layout.inputFontSize }]}
+            />
             <Pressable
-              testID="login-submit"
-              onPress={onLogin}
-              disabled={busy}
-              style={({ pressed }) => [
-                styles.loginBtn,
-                pressed && { opacity: 0.9 },
-                busy && { opacity: 0.7 },
-              ]}
-            >
-              <Text style={styles.loginBtnText}>
-                {busy ? "Signing in…" : "Login"}
-              </Text>
-              {!busy ? (
-                <Ionicons
-                  name="arrow-forward"
-                  size={20}
-                  color="#FFFFFF"
-                  style={{ marginLeft: 10 }}
-                />
-              ) : null}
-            </Pressable>
-
-            <Pressable
-              testID="login-forgot"
-              onPress={() => router.push("/forgot-pin")}
+              onPress={() => setShowPin((v) => !v)}
               hitSlop={8}
-              style={{ alignSelf: "flex-end", marginTop: 10 }}
+              style={styles.eyeBtn}
+              testID="login-toggle-pin"
             >
-              <Text style={styles.forgotText}>Forgot PIN?</Text>
+              <Ionicons
+                name={showPin ? "eye-outline" : "eye-off-outline"}
+                size={Math.round(18 * layout.s)}
+                color="#64748B"
+              />
             </Pressable>
+          </View>
+          {errors.pin ? (
+            <Text style={styles.errText}>{errors.pin}</Text>
+          ) : null}
+          {errors.form ? (
+            <Text style={[styles.errText, { marginTop: 6 }]}>{errors.form}</Text>
+          ) : null}
 
-            {/* "New here?" divider — thin lines flanking the label. */}
-            <View style={styles.newHereWrap}>
-              <View style={styles.newHereLine} />
-              <Text style={styles.newHereText}>New here?</Text>
-              <View style={styles.newHereLine} />
-            </View>
-
-            {!anyUser ? (
-              <Pressable
-                testID="login-open-onboarding"
-                onPress={() => router.replace("/onboarding")}
-                style={({ pressed }) => [
-                  styles.registerBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name="person-add-outline"
-                  size={18}
-                  color={colors.error}
-                />
-                <Text style={styles.registerBtnText}>
-                  Create Super Admin
-                </Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                testID="login-open-register-admin"
-                onPress={() => router.push("/register-admin")}
-                style={({ pressed }) => [
-                  styles.registerBtn,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name="person-add-outline"
-                  size={18}
-                  color={colors.error}
-                />
-                <Text style={styles.registerBtnText}>Register as Admin</Text>
-              </Pressable>
-            )}
-
-            <Text style={styles.registerHint}>
-              New user? Register here to create your account and get
-              started with GSM Suppliers.
+          <Pressable
+            testID="login-submit"
+            onPress={onLogin}
+            disabled={busy}
+            style={({ pressed }) => [
+              styles.loginBtn,
+              { marginTop: layout.gap + 4, height: layout.buttonH },
+              pressed && { opacity: 0.9 },
+              busy && { opacity: 0.7 },
+            ]}
+          >
+            <Text style={[styles.loginBtnText, { fontSize: Math.round(17 * layout.s) }]}>
+              {busy ? "Signing in…" : "Login"}
             </Text>
+            {!busy ? (
+              <Ionicons
+                name="arrow-forward"
+                size={Math.round(20 * layout.s)}
+                color="#FFFFFF"
+                style={{ marginLeft: 10 }}
+              />
+            ) : null}
+          </Pressable>
+
+          <Pressable
+            testID="login-forgot"
+            onPress={() => router.push("/forgot-pin")}
+            hitSlop={8}
+            style={{ alignSelf: "flex-end", marginTop: 8 }}
+          >
+            <Text style={[styles.forgotText, { fontSize: Math.round(13 * layout.s) }]}>
+              Forgot PIN?
+            </Text>
+          </Pressable>
+
+          {/* "New here?" divider — thin lines flanking the label. */}
+          <View style={[styles.newHereWrap, { marginTop: layout.gap + 2 }]}>
+            <View style={styles.newHereLine} />
+            <Text style={[styles.newHereText, { fontSize: Math.round(12 * layout.s) }]}>
+              New here?
+            </Text>
+            <View style={styles.newHereLine} />
           </View>
 
-          <View style={{ flex: 1, minHeight: spacing.md }} />
+          {!anyUser ? (
+            <Pressable
+              testID="login-open-onboarding"
+              onPress={() => router.replace("/onboarding")}
+              style={({ pressed }) => [
+                styles.registerBtn,
+                { marginTop: layout.gap, height: layout.buttonH },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name="person-add-outline"
+                size={Math.round(18 * layout.s)}
+                color={colors.error}
+              />
+              <Text style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}>
+                Create Super Admin
+              </Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              testID="login-open-register-admin"
+              onPress={() => router.push("/register-admin")}
+              style={({ pressed }) => [
+                styles.registerBtn,
+                { marginTop: layout.gap, height: layout.buttonH },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name="person-add-outline"
+                size={Math.round(18 * layout.s)}
+                color={colors.error}
+              />
+              <Text style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}>
+                Register as Admin
+              </Text>
+            </Pressable>
+          )}
 
-          {/* "Let's Build Together" script tag + Quality Materials /
-              On-Time Delivery / Trusted Partner strip have been
-              removed per the latest design. Only the LoadMaster hero
-              image, the Welcome card, and the Register button remain. */}
-        </ScrollView>
+          {/* Flex spacer pushes the register block toward the bottom
+              safe-area edge on tall phones without letting it collide
+              with the buttons above on short phones. */}
+          <View style={{ flex: 1 }} />
+        </View>
       </KeyboardAvoidingView>
 
       {/* Super Admin 2FA modal — appears after phone+PIN pass and the
@@ -714,17 +767,15 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   card: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
+    // No horizontal margin — the card is full width in the responsive
+    // layout. Overlaps the hero image via negative `marginTop` applied
+    // inline. Rounded top corners only; the bottom sits flush with the
+    // safe-area boundary of the phone.
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
     shadowColor: "#0F172A",
     shadowOpacity: 0.15,
     shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: -6 },
     elevation: 8,
   },
   // LoadMaster hero image at the top of the login screen. Replaces the
@@ -742,7 +793,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.35)",
   },
   welcome: {
-    fontSize: 18,
     fontWeight: "900",
     color: "#0F172A",
     textAlign: "center",
@@ -750,16 +800,13 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 2,
-    fontSize: 11,
     color: "#475569",
     textAlign: "center",
-    marginBottom: spacing.md,
+    marginBottom: 4,
   },
   inputRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 50,
-    paddingHorizontal: 12,
     borderRadius: 12,
     backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
@@ -788,8 +835,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   loginBtn: {
-    marginTop: spacing.md,
-    height: 52,
     borderRadius: 12,
     backgroundColor: "#DC2626",
     flexDirection: "row",
@@ -803,7 +848,6 @@ const styles = StyleSheet.create({
   },
   loginBtnText: {
     color: "#FFFFFF",
-    fontSize: 17,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
@@ -863,7 +907,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.md,
   },
   newHereLine: {
     flex: 1,
@@ -873,13 +916,10 @@ const styles = StyleSheet.create({
   newHereText: {
     marginHorizontal: 10,
     color: "#64748B",
-    fontSize: 13,
     fontWeight: "700",
   },
   // Outlined red "Register as Admin" button below the divider
   registerBtn: {
-    marginTop: spacing.md,
-    height: 48,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: "#DC2626",
@@ -891,7 +931,6 @@ const styles = StyleSheet.create({
   },
   registerBtnText: {
     color: "#0F172A",
-    fontSize: 15,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
