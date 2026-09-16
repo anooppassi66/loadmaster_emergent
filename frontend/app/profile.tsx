@@ -15,8 +15,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
 import { signOut, updateUser } from "../src/store";
-import { apiPatchBusinessSettings, apiPurgeDeleted, apiSignInEvents } from "../src/api";
-import type { SignInEvent } from "../src/api";
+import {
+  apiListTrustedDevices,
+  apiPatchBusinessSettings,
+  apiPurgeDeleted,
+  apiRevokeTrustedDevice,
+  apiSignInEvents,
+} from "../src/api";
+import type { SignInEvent, TrustedDeviceInfo } from "../src/api";
+import { getDeviceId } from "../src/deviceId";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
@@ -56,6 +63,13 @@ export default function ProfileScreen() {
   const [purging, setPurging] = useState(false);
   const [events, setEvents] = useState<SignInEvent[]>([]);
   const [showNewPin, setShowNewPin] = useState(false);
+  // Super-Admin only — the list of trusted devices for the "Trusted
+  // Devices" section. `currentDeviceId` lets the UI badge the current
+  // device and prevent the user from accidentally revoking themselves.
+  const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceInfo[]>([]);
+  const [trustedLoading, setTrustedLoading] = useState(false);
+  const [currentDeviceId, setCurrentDeviceId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   // Displayed PIN after "Regenerate" so the user can note it down / copy it.
   const [suggestedPinDialog, setSuggestedPinDialog] = useState<string | null>(
     null,
@@ -245,6 +259,82 @@ export default function ProfileScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // Load & refresh the Super Admin's trusted device list. Also
+  // resolves the current device id so we can badge / lock the entry
+  // representing this browser or install.
+  const loadTrustedDevices = useMemo(
+    () => async () => {
+      if (!me || me.role !== "super_admin") return;
+      setTrustedLoading(true);
+      try {
+        const [resp, deviceId] = await Promise.all([
+          apiListTrustedDevices(me.id),
+          getDeviceId(),
+        ]);
+        setCurrentDeviceId(deviceId);
+        setTrustedDevices(resp.devices || []);
+      } catch (e: any) {
+        // Silent — the section falls back to "no devices" state.
+        console.log("[profile] trusted devices load failed", e?.message);
+      } finally {
+        setTrustedLoading(false);
+      }
+    },
+    [me],
+  );
+
+  useEffect(() => {
+    loadTrustedDevices();
+  }, [loadTrustedDevices]);
+
+  const onRevokeDevice = (dev: TrustedDeviceInfo) => {
+    if (!me) return;
+    const isCurrent = dev.id === currentDeviceId;
+    const label = dev.label || "this device";
+    Alert.alert(
+      isCurrent ? "Sign out this device?" : "Remove trusted device?",
+      isCurrent
+        ? `${label} will be signed out and asked for a fresh 2FA email code next time. Continue?`
+        : `${label} will need to complete a fresh 2FA email code next time it signs in as Super Admin.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: isCurrent ? "Sign Out & Remove" : "Remove",
+          style: "destructive",
+          onPress: async () => {
+            setRevokingId(dev.id);
+            try {
+              const resp = await apiRevokeTrustedDevice(me.id, dev.id);
+              setTrustedDevices(resp.devices || []);
+              toast.show(
+                isCurrent
+                  ? "Device removed — signing out"
+                  : `Removed ${label}`,
+              );
+              if (isCurrent) {
+                // Give the toast a beat, then bounce out.
+                setTimeout(async () => {
+                  try {
+                    await signOut();
+                  } finally {
+                    router.replace("/login");
+                  }
+                }, 600);
+              }
+            } catch (e: any) {
+              toast.show(
+                e?.message || "Failed to remove device",
+                "error",
+              );
+            } finally {
+              setRevokingId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const onPurgeDeleted = () => {
@@ -581,6 +671,125 @@ export default function ProfileScreen() {
           ) : null}
 
           {me.role === "super_admin" ? (
+            <View style={styles.trustedCard}>
+              <View style={styles.trustedHeader}>
+                <View style={styles.trustedIconWrap}>
+                  <Ionicons
+                    name="shield-checkmark-outline"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.trustedTitle}>Trusted Devices</Text>
+                  <Text style={styles.trustedHint}>
+                    Devices that skip the email 2FA code. Remove any you
+                    no longer recognise.
+                  </Text>
+                </View>
+                <Pressable
+                  testID="profile-trusted-refresh"
+                  onPress={loadTrustedDevices}
+                  hitSlop={8}
+                  disabled={trustedLoading}
+                >
+                  <Ionicons
+                    name="refresh"
+                    size={18}
+                    color={trustedLoading ? colors.muted : colors.brandPrimary}
+                  />
+                </Pressable>
+              </View>
+              {trustedDevices.length === 0 ? (
+                <Text style={styles.trustedEmpty}>
+                  {trustedLoading
+                    ? "Loading trusted devices…"
+                    : "No trusted devices yet. The next device you sign in from will appear here after verifying its 2FA code."}
+                </Text>
+              ) : (
+                <View style={{ marginTop: spacing.sm }}>
+                  {trustedDevices.map((d) => {
+                    const isCurrent = d.id === currentDeviceId;
+                    const seen = d.lastSeenAt || d.firstSeenAt;
+                    return (
+                      <View
+                        key={d.id}
+                        testID={`trusted-device-${d.id}`}
+                        style={styles.trustedRow}
+                      >
+                        <View style={styles.trustedRowIcon}>
+                          <Ionicons
+                            name={
+                              /iphone|ios|mac/i.test(d.label)
+                                ? "phone-portrait-outline"
+                                : /android/i.test(d.label)
+                                  ? "logo-android"
+                                  : /windows|linux|web/i.test(d.label)
+                                    ? "desktop-outline"
+                                    : "hardware-chip-outline"
+                            }
+                            size={18}
+                            color={colors.brand}
+                          />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              gap: 6,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <Text
+                              style={styles.trustedRowTitle}
+                              numberOfLines={1}
+                            >
+                              {d.label || "Unknown device"}
+                            </Text>
+                            {isCurrent ? (
+                              <View style={styles.currentBadge}>
+                                <Text style={styles.currentBadgeText}>
+                                  This device
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.trustedRowSub} numberOfLines={1}>
+                            {seen
+                              ? `Last used ${new Date(seen).toLocaleString()}`
+                              : "First seen unknown"}
+                          </Text>
+                        </View>
+                        <Pressable
+                          testID={`revoke-device-${d.id}`}
+                          onPress={() => onRevokeDevice(d)}
+                          disabled={revokingId === d.id}
+                          hitSlop={8}
+                          style={({ pressed }) => [
+                            styles.revokeBtn,
+                            revokingId === d.id && { opacity: 0.5 },
+                            pressed && { opacity: 0.85 },
+                          ]}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={14}
+                            color={colors.error}
+                          />
+                          <Text style={styles.revokeBtnText}>
+                            {revokingId === d.id ? "…" : "Remove"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {me.role === "super_admin" ? (
             <View style={styles.purgeCard}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Ionicons name="trash-outline" size={16} color={colors.error} />
@@ -901,6 +1110,106 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.errorBg,
     backgroundColor: "#FEF2F2",
+  },
+  // Trusted device manager (Super Admin only) — sits above the Purge
+  // card in the profile scroll. Soft brand-tinted card so it's clearly
+  // a security section without competing with the destructive Purge.
+  trustedCard: {
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  trustedHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  trustedIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#EFF6FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  trustedTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  trustedHint: {
+    marginTop: 3,
+    fontSize: 11.5,
+    color: colors.onSurfaceSecondary,
+    lineHeight: 15,
+  },
+  trustedEmpty: {
+    marginTop: spacing.sm,
+    fontSize: 12,
+    color: colors.muted,
+    lineHeight: 16,
+  },
+  trustedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  trustedRowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trustedRowTitle: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  trustedRowSub: {
+    marginTop: 2,
+    fontSize: 10.5,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  currentBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: "#DBEAFE",
+  },
+  currentBadgeText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  revokeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.error,
+    backgroundColor: colors.surface,
+  },
+  revokeBtnText: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.error,
+    letterSpacing: 0.3,
   },
   purgeTitle: {
     fontSize: 13,

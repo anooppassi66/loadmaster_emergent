@@ -237,6 +237,12 @@ class User(BaseModel):
     # today, but stored on every user so we can expand later without a
     # migration.
     trustedDevices: Optional[List[str]] = None
+    # Optional per-device metadata keyed by deviceId. Keeps the
+    # human-friendly label, firstSeenAt, lastSeenAt so the Super Admin
+    # can review + remove trusted devices from Profile. Backfilled on
+    # every 2FA verify; older devices without metadata are still shown
+    # in the list with a generic label.
+    trustedDeviceMeta: Optional[Dict[str, Any]] = None
 
 
 class UserCreate(BaseModel):
@@ -1647,6 +1653,11 @@ class TwoFaVerifyIn(BaseModel):
     userId: str
     deviceId: str
     code: str
+    # Optional human-readable label so the Profile → Trusted Devices
+    # list can show something better than a raw UUID. Frontend sends
+    # e.g. "iPhone · Safari" or "Android · Chrome" derived from
+    # navigator.userAgent / Platform.OS.
+    deviceLabel: Optional[str] = None
 
 
 @api.post("/2fa/send")
@@ -1704,18 +1715,84 @@ async def verify_2fa_code(payload: TwoFaVerifyIn):
     if (payload.code or "").strip() != entry["code"]:
         raise HTTPException(status_code=400, detail="Incorrect verification code")
     _2FA_STORE.pop(key, None)
-    # Trust this device from now on.
+    # Trust this device from now on. Also record human-readable
+    # metadata (label + first/last-seen timestamps) so the Super Admin
+    # can review + remove trusted devices from Profile.
+    label = (payload.deviceLabel or "").strip() or "Unknown device"
+    ts = now_iso()
+    # `$addToSet` handles trustedDevices without duplication. For the
+    # metadata map we `$set` firstSeenAt only if this device isn't
+    # already there — driven by a two-step upsert-ish pattern below to
+    # keep it a single roundtrip on the majority path.
+    existing_user = await db.users.find_one({"id": payload.userId})
+    meta = (existing_user or {}).get("trustedDeviceMeta") or {}
+    prev = meta.get(payload.deviceId) or {}
+    first_seen = prev.get("firstSeenAt") or ts
+    new_meta_entry = {
+        "label": label,
+        "firstSeenAt": first_seen,
+        "lastSeenAt": ts,
+    }
     await db.users.update_one(
         {"id": payload.userId},
         {
             "$addToSet": {"trustedDevices": payload.deviceId},
-            "$set": {"updatedAt": now_iso()},
+            "$set": {
+                f"trustedDeviceMeta.{payload.deviceId}": new_meta_entry,
+                "updatedAt": ts,
+            },
         },
     )
     updated = await db.users.find_one({"id": payload.userId})
     if not updated:
         raise HTTPException(status_code=404, detail="User not found")
     return {"ok": True, "user": strip_mongo_id(updated)}
+
+
+@api.get("/2fa/trusted-devices/{user_id}")
+async def list_trusted_devices(user_id: str):
+    """List every trusted device for a user together with the metadata
+    captured on 2FA verify. Used by the Super Admin Profile screen."""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    devices: List[str] = user.get("trustedDevices") or []
+    meta: Dict[str, Any] = user.get("trustedDeviceMeta") or {}
+    out: List[Dict[str, Any]] = []
+    for did in devices:
+        m = meta.get(did) or {}
+        out.append(
+            {
+                "id": did,
+                "label": m.get("label") or "Unknown device",
+                "firstSeenAt": m.get("firstSeenAt"),
+                "lastSeenAt": m.get("lastSeenAt"),
+            }
+        )
+    # Newest last-seen first so the current device typically bubbles up.
+    out.sort(key=lambda d: (d.get("lastSeenAt") or ""), reverse=True)
+    return {"devices": out}
+
+
+@api.delete("/2fa/trusted-devices/{user_id}/{device_id}")
+async def revoke_trusted_device(user_id: str, device_id: str):
+    """Revoke a specific trusted device. Next sign-in from that device
+    forces a fresh 2FA email challenge. Returns the updated list so the
+    UI can update without a round-trip."""
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    ts = now_iso()
+    await db.users.update_one(
+        {"id": user_id},
+        {
+            "$pull": {"trustedDevices": device_id},
+            "$unset": {f"trustedDeviceMeta.{device_id}": ""},
+            "$set": {"updatedAt": ts},
+        },
+    )
+    # Return the fresh list in the same shape as list_trusted_devices.
+    return await list_trusted_devices(user_id)
 
 
 

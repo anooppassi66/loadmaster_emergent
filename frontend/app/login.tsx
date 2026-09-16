@@ -228,11 +228,46 @@ export default function LoginScreen() {
     setTwoFa((s) => ({ ...s, verifying: true, err: undefined }));
     try {
       const deviceId = await getDeviceId();
+      // Compose a friendly device label so the Super Admin's Trusted
+      // Devices list in Profile shows something better than a raw
+      // UUID. On web we mine `navigator.userAgent`; on native we fall
+      // back to Platform.OS + version.
+      let deviceLabel = "Unknown device";
+      try {
+        if (Platform.OS === "web" && typeof navigator !== "undefined") {
+          const ua = navigator.userAgent || "";
+          const os =
+            /Windows/i.test(ua) ? "Windows"
+            : /Mac OS X|Macintosh/i.test(ua) ? "Mac"
+            : /Android/i.test(ua) ? "Android"
+            : /iPhone|iPad|iPod/i.test(ua) ? "iOS"
+            : /Linux/i.test(ua) ? "Linux"
+            : "Web";
+          const browser =
+            /Edg\//i.test(ua) ? "Edge"
+            : /Chrome\//i.test(ua) ? "Chrome"
+            : /Safari\//i.test(ua) ? "Safari"
+            : /Firefox\//i.test(ua) ? "Firefox"
+            : "Browser";
+          deviceLabel = `${os} · ${browser}`;
+        } else {
+          deviceLabel = `${
+            Platform.OS === "ios" ? "iOS" : Platform.OS === "android" ? "Android" : "Native"
+          } ${Platform.Version || ""}`.trim();
+        }
+      } catch {
+        /* keep default */
+      }
       // apiVerify2fa returns the updated user (with the new deviceId
       // appended to trustedDevices). We echo the change into the local
       // store so subsequent sign-ins on the same device skip 2FA even
       // when offline.
-      const resp = await apiVerify2fa(twoFa.user.id, deviceId, twoFa.code);
+      const resp = await apiVerify2fa(
+        twoFa.user.id,
+        deviceId,
+        twoFa.code,
+        deviceLabel,
+      );
       const serverUser = resp.user as User;
       try {
         await updateUser(serverUser.id, {

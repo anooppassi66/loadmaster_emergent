@@ -80,12 +80,36 @@ export const apiSend2fa = (userId: string, deviceId: string) =>
     "/2fa/send",
     { userId, deviceId },
   );
-export const apiVerify2fa = (userId: string, deviceId: string, code: string) =>
+export const apiVerify2fa = (
+  userId: string,
+  deviceId: string,
+  code: string,
+  deviceLabel?: string,
+) =>
   api.post<{ ok: boolean; user: any }>("/2fa/verify", {
     userId,
     deviceId,
     code,
+    deviceLabel,
   });
+
+// Trusted device manager — Super Admin Profile
+export type TrustedDeviceInfo = {
+  id: string;
+  label: string;
+  firstSeenAt: string | null;
+  lastSeenAt: string | null;
+};
+export const apiListTrustedDevices = (userId: string) =>
+  api.get<{ devices: TrustedDeviceInfo[] }>(
+    `/2fa/trusted-devices/${encodeURIComponent(userId)}`,
+  );
+export const apiRevokeTrustedDevice = (userId: string, deviceId: string) =>
+  api.del<{ devices: TrustedDeviceInfo[] }>(
+    `/2fa/trusted-devices/${encodeURIComponent(userId)}/${encodeURIComponent(
+      deviceId,
+    )}`,
+  );
 
 // Forgot PIN
 export const apiForgotStart = (role: string | null, phone: string) =>

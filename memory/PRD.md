@@ -1737,3 +1737,20 @@ Home also re-runs `load()` when the callback identity changes (auth context hydr
 - Live browser test — logged in on a fresh localStorage as babu (admin), stayed on Home. A backend `POST /api/customers` created "SyncVerify" — appeared in the DOM within 5.5 s automatically, no user interaction.
 
 **Note:** Base64 photos still live on the backend and can be fetched on-demand; only the local cache copy strips them once quota is hit.
+
+---
+
+## Updates (June 2026) — Trusted Device Manager (P2)
+
+Added a self-service "Trusted Devices" section to the Super Admin **Profile** screen so the account owner can review every device that has cleared 2FA and revoke any one they no longer recognise.
+
+**Backend (`server.py`)**
+- New field on the `User` model: `trustedDeviceMeta: Optional[Dict[str, Any]]` — a map keyed by deviceId with `{ label, firstSeenAt, lastSeenAt }`. Backfilled on every `/2fa/verify` call.
+- `POST /api/2fa/verify` now accepts an optional `deviceLabel` and writes it (plus first/last-seen timestamps) into `trustedDeviceMeta.<deviceId>`.
+- `GET /api/2fa/trusted-devices/{userId}` — returns the merged list `[{ id, label, firstSeenAt, lastSeenAt }]` sorted by newest last-seen. Legacy devices without metadata still surface with a "Unknown device" placeholder.
+- `DELETE /api/2fa/trusted-devices/{userId}/{deviceId}` — atomic `$pull` from `trustedDevices` + `$unset` in `trustedDeviceMeta`; returns the fresh list.
+
+**Frontend**
+- `src/api.ts`: added `apiListTrustedDevices` / `apiRevokeTrustedDevice` helpers + `TrustedDeviceInfo` type. `apiVerify2fa` now takes an optional `deviceLabel`.
+- `app/login.tsx`: derives a friendly device label from `navigator.userAgent` on web (`"Windows · Chrome"`, `"Mac · Safari"`, `"Android · Chrome"` etc.) or `Platform.OS + version` on native, and passes it through to `/2fa/verify`.
+- `app/profile.tsx` (Super Admin only): new "Trusted Devices" card sitting above "Purge Deleted Data". Shows every entry with an OS-appropriate icon, human-friendly label, last-seen timestamp, a **This device** badge for the current install, and a red **Remove** button. Removing the current device signs the user out and bounces to Login. Removing any other device forces a fresh 2FA challenge the next time it signs in.
