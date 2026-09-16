@@ -566,14 +566,14 @@ export default function HomeScreen() {
                 iconColor="#14B8A6"
               />
             ) : null}
-            {hasAccess(me, "canAccessExpenses") ? (
+            {hasRoleAtLeast(me?.role, "admin") ? (
               <ActionTile
-                testID="home-action-expenses"
-                iconSet="mdi"
-                iconName="receipt"
-                label="Expenses"
-                onPress={() => router.push("/add-expense")}
-                iconColor="#DC2626"
+                testID="home-action-users"
+                iconSet="ion"
+                iconName="people"
+                label="Users"
+                onPress={() => router.push("/users")}
+                iconColor="#2563EB"
               />
             ) : null}
           </View>
