@@ -891,7 +891,7 @@ function ActionTile({
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
-        <IconCmp name={iconName as any} size={38} color={iconColor} />
+        <IconCmp name={iconName as any} size={30} color={iconColor} />
       </View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
@@ -1214,25 +1214,26 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 3 columns per row. Vertical gap is generous because the labels
-    // sit below each tile — matches the reference.
-    columnGap: spacing.md,
-    rowGap: spacing.lg,
+    // 3 columns per row. Slightly wider column gap so the smaller
+    // tiles still breathe on standard phones.
+    columnGap: spacing.lg,
+    rowGap: spacing.md,
   },
   actionTile: {
     // Column wrapper — icon-in-pastel-square on top, plain-text label
-    // underneath. `width: "30%"` + `columnGap` yields three columns
-    // with a hair of breathing room on standard phones.
-    width: "30%",
+    // underneath. `width: "28%"` gives a slightly more compact tile
+    // than the previous `30%` per request. `columnGap` between tiles
+    // absorbs the extra 6% so the row still fits three columns.
+    width: "28%",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
   actionIcon: {
-    // The pastel rounded square from the reference. Sized off the
-    // tile width so it stays square on every device.
+    // Pastel rounded square. Trimmed radius (16 → 18) so the tile
+    // stays soft but reads tighter with the smaller icon.
     width: "100%",
     aspectRatio: 1,
-    borderRadius: 20,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1246,7 +1247,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     color: colors.onSurface,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
     textAlign: "center",
     letterSpacing: 0.1,
