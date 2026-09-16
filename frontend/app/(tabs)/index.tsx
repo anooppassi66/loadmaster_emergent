@@ -891,7 +891,7 @@ function ActionTile({
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
-        <IconCmp name={iconName as any} size={30} color={iconColor} />
+        <IconCmp name={iconName as any} size={28} color={iconColor} />
       </View>
       <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
@@ -1221,10 +1221,9 @@ const styles = StyleSheet.create({
   },
   actionTile: {
     // Column wrapper — icon-in-pastel-square on top, plain-text label
-    // underneath. `width: "28%"` gives a slightly more compact tile
-    // than the previous `30%` per request. `columnGap` between tiles
-    // absorbs the extra 6% so the row still fits three columns.
-    width: "28%",
+    // underneath. `width: "25%"` per latest request — the smallest
+    // tile size we've settled on for a tighter, more compact grid.
+    width: "25%",
     alignItems: "center",
     gap: 8,
   },
