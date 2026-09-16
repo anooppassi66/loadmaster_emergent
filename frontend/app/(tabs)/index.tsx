@@ -1214,20 +1214,18 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 3 columns per row. `justifyContent: "space-around"` centres the
-    // whole row so the tiles sit visually balanced across the width
-    // (equal spacing on both sides — matches the request to align
-    // the grid centre). Row gap stays comfortable for the labels
-    // that now allow 2 lines.
+    // Fixed 3-column layout. `space-around` centres each row with
+    // equal gaps on both edges; the 28% tile width guarantees that a
+    // 4th tile can never squeeze into the same row (28×4 = 112 → wraps
+    // cleanly to the next row).
     justifyContent: "space-around",
     rowGap: spacing.md,
   },
   actionTile: {
-    // 25% tile with `space-around` above → each row has three tiles
-    // centred with balanced gaps. `numberOfLines={2}` on the label
-    // handles longer names like "Add Payment" or "Advance Give"
-    // without truncation.
-    width: "25%",
+    // 28% × 3 = 84% + `space-around` gaps → exactly three tiles per
+    // row on every phone. Prevents the "4 in row 1, 2 in row 2" bug
+    // that came from 25% widths.
+    width: "28%",
     alignItems: "center",
     gap: 8,
   },
