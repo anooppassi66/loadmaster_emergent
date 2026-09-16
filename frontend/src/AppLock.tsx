@@ -12,6 +12,7 @@ import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";
 import { signOut } from "./store";
 import { useRouter } from "expo-router";
+import { isAppLockEnabled } from "./appLockSetting";
 
 /**
  * AppLockGate — cold-start lock backed by an in-memory session flag.
@@ -38,8 +39,35 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   } = useAuth();
   const router = useRouter();
 
-  // Whether the lock overlay should be shown right now.
-  const locked = ready && !!user && !sessionUnlocked;
+  // Per-user "App Lock enabled" preference read from AsyncStorage.
+  // `null` = still loading — treat as enabled to fail-safe. Read every
+  // time the user changes so profile toggle updates immediately on
+  // the next cold-start (and current session too, via effect below).
+  const [lockEnabled, setLockEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!user) {
+      setLockEnabled(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const enabled = await isAppLockEnabled(user.id);
+      if (!cancelled) {
+        setLockEnabled(enabled);
+        // If the user disabled it, mark the session unlocked so we
+        // don't briefly flash the PIN keypad on cold-start.
+        if (!enabled) markSessionUnlocked();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, markSessionUnlocked, user]);
+
+  // Whether the lock overlay should be shown right now. Skipped
+  // entirely when the user has disabled App Lock in Profile.
+  const locked =
+    ready && !!user && lockEnabled !== false && !sessionUnlocked;
 
   // PIN entry state.
   const [pin, setPin] = useState("");

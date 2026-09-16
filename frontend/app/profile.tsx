@@ -23,6 +23,7 @@ import {
 } from "../src/api";
 import type { SignInEvent, TrustedDeviceInfo } from "../src/api";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
+import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
@@ -69,6 +70,10 @@ export default function ProfileScreen() {
   const [trustedLoading, setTrustedLoading] = useState(false);
   const [currentDeviceId, setCurrentDeviceId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  // Per-user App Lock preference. Default `true` so the security
+  // feature stays opt-out. Loaded on mount from AsyncStorage.
+  const [appLockEnabled, setAppLockEnabledState] = useState(true);
+  const [appLockBusy, setAppLockBusy] = useState(false);
   // Displayed PIN after "Regenerate" so the user can note it down / copy it.
   const [suggestedPinDialog, setSuggestedPinDialog] = useState<string | null>(
     null,
@@ -299,6 +304,49 @@ export default function ProfileScreen() {
   useEffect(() => {
     loadTrustedDevices();
   }, [loadTrustedDevices]);
+
+  // Load the App Lock preference the moment the profile mounts (or the
+  // signed-in user changes). Stored per-user in AsyncStorage.
+  useEffect(() => {
+    if (!me) return;
+    let cancelled = false;
+    (async () => {
+      const enabled = await isAppLockEnabled(me.id);
+      if (!cancelled) setAppLockEnabledState(enabled);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [me?.id, me]);
+
+  const onToggleAppLock = () => {
+    if (!me || appLockBusy) return;
+    const next = !appLockEnabled;
+    const apply = async () => {
+      setAppLockBusy(true);
+      try {
+        await setAppLockEnabled(me.id, next);
+        setAppLockEnabledState(next);
+        toast.show(next ? "App Lock turned on" : "App Lock turned off");
+      } catch (e: any) {
+        toast.show(e?.message || "Failed to update App Lock", "error");
+      } finally {
+        setAppLockBusy(false);
+      }
+    };
+    if (!next) {
+      // Turning OFF is a security-sensitive downgrade — confirm first.
+      confirmDestructive(
+        "Turn off App Lock?",
+        "The app will open straight to your dashboard without asking for your PIN. Anyone with access to this device will be able to see your data. Continue?",
+        apply,
+        { confirmLabel: "Turn Off", cancelLabel: "Cancel" },
+      );
+    } else {
+      // Turning ON is safe — no confirmation needed.
+      apply();
+    }
+  };
 
   const onRevokeDevice = (dev: TrustedDeviceInfo) => {
     if (!me) return;
@@ -637,6 +685,56 @@ export default function ProfileScreen() {
               Make a change to enable Save.
             </Text>
           ) : null}
+
+          {/* App Lock toggle — available to every role. Stored per-user
+              in AsyncStorage so the choice doesn't leak between accounts
+              sharing a device. */}
+          <View style={styles.trustedCard}>
+            <View style={styles.trustedHeader}>
+              <View style={styles.trustedIconWrap}>
+                <Ionicons
+                  name={
+                    appLockEnabled
+                      ? "lock-closed-outline"
+                      : "lock-open-outline"
+                  }
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.trustedTitle}>App Lock (PIN)</Text>
+                <Text style={styles.trustedHint}>
+                  {appLockEnabled
+                    ? "You'll be asked for your 4-digit PIN each time the app opens."
+                    : "PIN prompt is off — the app opens straight to your dashboard."}
+                </Text>
+              </View>
+              <Pressable
+                testID="profile-applock-toggle"
+                onPress={onToggleAppLock}
+                disabled={appLockBusy}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.appLockSwitch,
+                  appLockEnabled
+                    ? styles.appLockSwitchOn
+                    : styles.appLockSwitchOff,
+                  appLockBusy && { opacity: 0.5 },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.appLockKnob,
+                    appLockEnabled
+                      ? styles.appLockKnobOn
+                      : styles.appLockKnobOff,
+                  ]}
+                />
+              </Pressable>
+            </View>
+          </View>
 
           {me.role === "super_admin" ? (
             <View style={styles.trustedCard}>
@@ -1060,6 +1158,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  // Custom pill switch for the App Lock toggle — matches iOS style but
+  // works identically on Android/web via a manual Pressable + knob.
+  appLockSwitch: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    padding: 2,
+    justifyContent: "center",
+  },
+  appLockSwitchOn: {
+    backgroundColor: colors.brandPrimary,
+  },
+  appLockSwitchOff: {
+    backgroundColor: "#CBD5E1",
+  },
+  appLockKnob: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  appLockKnobOn: {
+    alignSelf: "flex-end",
+  },
+  appLockKnobOff: {
+    alignSelf: "flex-start",
   },
   trustedHeader: {
     flexDirection: "row",
