@@ -318,12 +318,42 @@ export default function LoginScreen() {
             </View>
           </View>
 
+          {/* Material grades strip — matches the reference login art.
+              Purely decorative; not clickable. Uses `flexWrap` so on
+              narrow devices it wraps to two lines instead of clipping. */}
+          <View style={styles.materialsStrip}>
+            {[
+              "ROBO SAND",
+              "20MM",
+              "10MM",
+              "40MM",
+              "6MM",
+              "GSB/MIX",
+              "RIVER SAND",
+            ].map((m, i, arr) => (
+              <View
+                key={m}
+                style={{ flexDirection: "row", alignItems: "center" }}
+              >
+                <Text style={styles.materialChip}>{m}</Text>
+                {i < arr.length - 1 ? (
+                  <View style={styles.materialSep} />
+                ) : null}
+              </View>
+            ))}
+          </View>
+
+          {/* Script tagline — "Your Construction Partner" with the
+              yellow underline swoosh from the reference. */}
+          <View style={styles.scriptTagWrap}>
+            <Text style={styles.scriptTag}>Your Construction Partner</Text>
+            <View style={styles.scriptTagSwoosh} />
+          </View>
+
           {/* Welcome Card — floats on top of the full-screen background */}
           <View style={styles.card}>
             <Text style={styles.welcome}>Welcome</Text>
-            <Text style={styles.subtitle}>
-              Sign in with your phone number and 4-digit PIN
-            </Text>
+            <Text style={styles.subtitle}>Sign in to continue</Text>
 
             {/* Phone */}
             <View
@@ -415,48 +445,72 @@ export default function LoginScreen() {
               <Text style={styles.loginBtnText}>
                 {busy ? "Signing in…" : "Login"}
               </Text>
+              {!busy ? (
+                <Ionicons
+                  name="arrow-forward"
+                  size={20}
+                  color="#FFFFFF"
+                  style={{ marginLeft: 10 }}
+                />
+              ) : null}
             </Pressable>
 
             <Pressable
               testID="login-forgot"
               onPress={() => router.push("/forgot-pin")}
               hitSlop={8}
-              style={{ alignSelf: "center", marginTop: 12 }}
+              style={{ alignSelf: "flex-end", marginTop: 10 }}
             >
               <Text style={styles.forgotText}>Forgot PIN?</Text>
             </Pressable>
 
-            <View style={styles.taglineWrap}>
-              <View style={styles.taglineLine} />
-              <Text style={styles.tagline}>
-                Let&apos;s build a better tomorrow together
-              </Text>
-              <View style={styles.taglineLine} />
+            {/* "New here?" divider — thin lines flanking the label. */}
+            <View style={styles.newHereWrap}>
+              <View style={styles.newHereLine} />
+              <Text style={styles.newHereText}>New here?</Text>
+              <View style={styles.newHereLine} />
             </View>
 
             {!anyUser ? (
               <Pressable
                 testID="login-open-onboarding"
                 onPress={() => router.replace("/onboarding")}
-                hitSlop={8}
-                style={{ alignSelf: "center", marginTop: spacing.md }}
+                style={({ pressed }) => [
+                  styles.registerBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
               >
-                <Text style={styles.linkText}>
-                  First time here? Create Super Admin
+                <Ionicons
+                  name="person-add-outline"
+                  size={18}
+                  color={colors.error}
+                />
+                <Text style={styles.registerBtnText}>
+                  Create Super Admin
                 </Text>
               </Pressable>
             ) : (
               <Pressable
                 testID="login-open-register-admin"
                 onPress={() => router.push("/register-admin")}
-                hitSlop={8}
-                style={{ alignSelf: "center", marginTop: spacing.md }}
+                style={({ pressed }) => [
+                  styles.registerBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
               >
-                <Text style={styles.linkText}>
-                  New here? Register as Admin
-                </Text>
+                <Ionicons
+                  name="person-add-outline"
+                  size={18}
+                  color={colors.error}
+                />
+                <Text style={styles.registerBtnText}>Register as Admin</Text>
               </Pressable>
             )}
+
+            <Text style={styles.registerHint}>
+              New user? Register here to create your account and get
+              started with GSM Suppliers.
+            </Text>
           </View>
 
           <View style={{ flex: 1 }} />
@@ -484,6 +538,20 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* "Let's Build Together" script tag pinned to the bottom-right,
+          floating ABOVE the features strip so it doesn't collide with
+          the "Trusted Partner" cell. Purely decorative. */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.bottomScriptWrap,
+          { bottom: insets.bottom + 110 },
+        ]}
+      >
+        <Text style={styles.bottomScriptText}>{"Let's Build\nTogether"}</Text>
+        <View style={styles.bottomScriptSwoosh} />
+      </View>
 
       {/* Super Admin 2FA modal — appears after phone+PIN pass and the
           device isn't yet in the trustedDevices list. Verifying the
@@ -788,9 +856,10 @@ const styles = StyleSheet.create({
   },
   loginBtn: {
     marginTop: spacing.md,
-    height: 48,
+    height: 52,
     borderRadius: 12,
     backgroundColor: "#DC2626",
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#DC2626",
@@ -801,10 +870,108 @@ const styles = StyleSheet.create({
   },
   loginBtnText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "900",
     letterSpacing: 0.5,
   },
+  // Material grades strip below the wordmark — reference: ROBO SAND |
+  // 20MM | 10MM | 40MM | 6MM | GSB/MIX | RIVER SAND
+  materialsStrip: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginTop: 8,
+    paddingHorizontal: spacing.lg,
+    columnGap: 4,
+    rowGap: 4,
+  },
+  materialChip: {
+    color: colors.onSurface,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  materialSep: {
+    width: 1,
+    height: 12,
+    backgroundColor: "#94A3B8",
+    marginHorizontal: 6,
+  },
+  // "Your Construction Partner" script tag + yellow swoosh underline
+  scriptTagWrap: {
+    alignSelf: "center",
+    alignItems: "center",
+    marginTop: 12,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  scriptTag: {
+    color: colors.onSurface,
+    fontSize: 22,
+    fontStyle: "italic",
+    fontWeight: "700",
+    // On iOS "cursive" isn't real but React Native falls back safely;
+    // web uses the browser's script family.
+    fontFamily: Platform.select({
+      web: "'Brush Script MT', 'Segoe Script', cursive",
+      default: undefined,
+    }),
+  },
+  scriptTagSwoosh: {
+    marginTop: 2,
+    height: 3,
+    width: 180,
+    borderRadius: 2,
+    backgroundColor: "#FBBF24",
+  },
+  // "New here?" horizontal divider inside the welcome card
+  newHereWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: spacing.md,
+  },
+  newHereLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "#E2E8F0",
+  },
+  newHereText: {
+    marginHorizontal: 10,
+    color: "#64748B",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  // Outlined red "Register as Admin" button below the divider
+  registerBtn: {
+    marginTop: spacing.md,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#DC2626",
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  registerBtnText: {
+    color: "#0F172A",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  registerHint: {
+    marginTop: 10,
+    textAlign: "center",
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "600",
+    lineHeight: 17,
+    paddingHorizontal: 8,
+  },
+  // Retained for legacy references — no longer rendered.
   taglineWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -834,6 +1001,31 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     textDecorationLine: "underline",
+  },
+  // Bottom-right script tag "Let's Build Together" with yellow swoosh
+  bottomScriptWrap: {
+    position: "absolute",
+    right: spacing.md,
+    alignItems: "flex-end",
+  },
+  bottomScriptText: {
+    color: colors.onSurface,
+    fontSize: 18,
+    fontStyle: "italic",
+    fontWeight: "700",
+    textAlign: "right",
+    lineHeight: 22,
+    fontFamily: Platform.select({
+      web: "'Brush Script MT', 'Segoe Script', cursive",
+      default: undefined,
+    }),
+  },
+  bottomScriptSwoosh: {
+    marginTop: 2,
+    height: 3,
+    width: 120,
+    borderRadius: 2,
+    backgroundColor: "#FBBF24",
   },
   registerText: {
     color: colors.onSurface,
