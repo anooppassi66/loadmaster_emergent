@@ -298,7 +298,6 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           bounces={false}
           overScrollMode="never"
-          scrollEnabled={false}
         >
           {/* Compact fixed GSM Suppliers wordmark — kept above the
               welcome card so the brand is present even on the login
@@ -513,7 +512,17 @@ export default function LoginScreen() {
             </Text>
           </View>
 
-          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minHeight: spacing.md }} />
+
+          {/* "Let's Build Together" script tag — right-aligned inline
+              between the card and the features strip so it never sits
+              on top of the Register button on small screens. */}
+          <View pointerEvents="none" style={styles.bottomScriptWrap}>
+            <Text style={styles.bottomScriptText}>
+              {"Let's Build\nTogether"}
+            </Text>
+            <View style={styles.bottomScriptSwoosh} />
+          </View>
 
           {/* Illuminated bottom feature strip */}
           <View style={[styles.features, { paddingBottom: insets.bottom + 8 }]}>
@@ -538,20 +547,6 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* "Let's Build Together" script tag pinned to the bottom-right,
-          floating ABOVE the features strip so it doesn't collide with
-          the "Trusted Partner" cell. Purely decorative. */}
-      <View
-        pointerEvents="none"
-        style={[
-          styles.bottomScriptWrap,
-          { bottom: insets.bottom + 110 },
-        ]}
-      >
-        <Text style={styles.bottomScriptText}>{"Let's Build\nTogether"}</Text>
-        <View style={styles.bottomScriptSwoosh} />
-      </View>
 
       {/* Super Admin 2FA modal — appears after phone+PIN pass and the
           device isn't yet in the trustedDevices list. Verifying the
@@ -1002,11 +997,16 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textDecorationLine: "underline",
   },
-  // Bottom-right script tag "Let's Build Together" with yellow swoosh
+  // Bottom-right script tag "Let's Build Together" with yellow swoosh.
+  // Sits inline between the welcome card and the features strip so it
+  // stays clear of the Register button on every screen size (no more
+  // absolute overlaps).
   bottomScriptWrap: {
-    position: "absolute",
-    right: spacing.md,
+    alignSelf: "flex-end",
     alignItems: "flex-end",
+    marginRight: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
   },
   bottomScriptText: {
     color: colors.onSurface,
