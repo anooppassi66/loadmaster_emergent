@@ -773,6 +773,22 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pendingAdminCard: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignItems: "flex-start",
+    padding: spacing.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.lg,
+    // Deep blue like the brand hero — high-contrast so it's unmistakable
+    // when the Super Admin lands here.
+    backgroundColor: colors.brand,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
+  },
   inAppSection: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
@@ -856,23 +872,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.muted,
     lineHeight: 14,
-  },
-
-    flexDirection: "row",
-    gap: spacing.sm,
-    alignItems: "flex-start",
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-    borderRadius: radius.lg,
-    // Deep blue like the brand hero — high-contrast so it's unmistakable
-    // when the Super Admin lands here.
-    backgroundColor: colors.brand,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
   },
   pendingAdminIcon: {
     width: 40,
