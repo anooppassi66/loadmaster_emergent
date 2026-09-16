@@ -540,6 +540,17 @@ export default function HomeScreen() {
                 bgColor="#D1FAE5"
               />
             ) : null}
+            {hasAccess(me, "canAccessCustomers") ? (
+              <ActionTile
+                testID="home-action-add-customer"
+                iconSet="ion"
+                iconName="person-add"
+                label="New Customer"
+                onPress={() => router.push("/add-customer")}
+                iconColor="#3B82F6"
+                bgColor="#DBEAFE"
+              />
+            ) : null}
             <ActionTile
               testID="home-action-manage"
               iconSet="ion"
@@ -560,17 +571,6 @@ export default function HomeScreen() {
                 bgColor="#CCFBF1"
               />
             ) : null}
-            {hasRoleAtLeast(me?.role, "admin") ? (
-              <ActionTile
-                testID="home-action-users"
-                iconSet="ion"
-                iconName="people"
-                label="Users"
-                onPress={() => router.push("/users")}
-                iconColor="#2563EB"
-                bgColor="#DBEAFE"
-              />
-            ) : null}
             {hasAccess(me, "canAccessExpenses") ? (
               <ActionTile
                 testID="home-action-expenses"
@@ -579,7 +579,7 @@ export default function HomeScreen() {
                 label="Expenses"
                 onPress={() => router.push("/add-expense")}
                 iconColor="#DC2626"
-                bgColor="#FEE2E2"
+                bgColor="#EDE9FE"
               />
             ) : null}
           </View>
@@ -879,9 +879,7 @@ function ActionTile({
   iconName: string;
   label: string;
   onPress: () => void;
-  /** Tint applied to the icon glyph (bold, brand-coloured). */
   iconColor: string;
-  /** Soft pastel background behind the icon — matches the reference. */
   bgColor: string;
   testID?: string;
 }) {
@@ -890,12 +888,16 @@ function ActionTile({
     <Pressable
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [
+        styles.actionTile,
+        { backgroundColor: bgColor },
+        pressed && { opacity: 0.85 },
+      ]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
-        <IconCmp name={iconName as any} size={38} color={iconColor} />
+      <View style={styles.actionIconWrap}>
+        <IconCmp name={iconName as any} size={34} color={iconColor} />
       </View>
-      <Text style={styles.actionLabel} numberOfLines={2}>
+      <Text style={styles.actionLabel} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -1216,27 +1218,34 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 3 columns per row. With 6 tiles this renders as a clean 3×2
-    // matrix; on wider grids it scales to 3×3 automatically because
-    // every tile is a % width.
-    columnGap: spacing.md,
-    rowGap: spacing.lg,
+    // 3 columns per row. `columnGap` sets the horizontal breathing
+    // room between tiles; `rowGap` matches so the grid reads clean.
+    columnGap: spacing.sm,
+    rowGap: spacing.sm,
   },
   actionTile: {
-    // 3 columns → each cell is ~31% of the section width, gaps taken
-    // from `columnGap`. The label + tile scale together via % width.
-    width: "31%",
-    alignItems: "center",
-    gap: 10,
-  },
-  actionIcon: {
-    // Rounded square that matches the reference. `aspectRatio: 1`
-    // keeps the tile perfectly square on every phone width.
-    width: "100%",
+    // Each tile IS the pastel coloured card. Icon sits at the top,
+    // label at the bottom — matches the reference exactly.
+    // `width: "31.5%"` + gaps produces a compact 3-column layout that
+    // is slightly smaller than the previous version, per request.
+    width: "31.5%",
     aspectRatio: 1,
-    borderRadius: 22,
+    borderRadius: 20,
+    paddingVertical: spacing.md,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  actionIconWrap: {
+    // Empty transparent wrapper — the pastel colour comes from the
+    // tile itself, not from a nested pill.
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actionIcon: {
+    // Legacy style retained for backward-compat; no longer used by
+    // the new tile design where the entire tile is the coloured card.
+    display: "none" as any,
   },
   actionIconText: {
     display: "none" as any,
@@ -1244,9 +1253,9 @@ const styles = StyleSheet.create({
   actionLabel: {
     color: colors.onSurface,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
     textAlign: "center",
-    lineHeight: 16,
+    letterSpacing: 0.2,
   },
   customerRow: {
     flexDirection: "row",
