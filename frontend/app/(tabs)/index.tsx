@@ -893,7 +893,7 @@ function ActionTile({
       <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
         <IconCmp name={iconName as any} size={28} color={iconColor} />
       </View>
-      <Text style={styles.actionLabel} numberOfLines={1}>
+      <Text style={styles.actionLabel} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
@@ -1214,18 +1214,30 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // 3 columns per row. Slightly wider column gap so the smaller
-    // tiles still breathe on standard phones.
-    columnGap: spacing.lg,
+    // 3 columns per row. `justifyContent: "space-around"` centres the
+    // whole row so the tiles sit visually balanced across the width
+    // (equal spacing on both sides — matches the request to align
+    // the grid centre). Row gap stays comfortable for the labels
+    // that now allow 2 lines.
+    justifyContent: "space-around",
     rowGap: spacing.md,
   },
   actionTile: {
-    // Column wrapper — icon-in-pastel-square on top, plain-text label
-    // underneath. `width: "25%"` per latest request — the smallest
-    // tile size we've settled on for a tighter, more compact grid.
+    // 25% tile with `space-around` above → each row has three tiles
+    // centred with balanced gaps. `numberOfLines={2}` on the label
+    // handles longer names like "Add Payment" or "Advance Give"
+    // without truncation.
     width: "25%",
     alignItems: "center",
     gap: 8,
+  },
+  actionLabel: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
+    letterSpacing: 0.1,
+    lineHeight: 16,
   },
   actionIcon: {
     // Pastel rounded square. Trimmed radius (16 → 18) so the tile
@@ -1243,13 +1255,6 @@ const styles = StyleSheet.create({
   },
   actionIconText: {
     display: "none" as any,
-  },
-  actionLabel: {
-    color: colors.onSurface,
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-    letterSpacing: 0.1,
   },
   customerRow: {
     flexDirection: "row",
