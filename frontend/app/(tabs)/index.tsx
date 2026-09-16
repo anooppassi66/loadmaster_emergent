@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import {
   formatCurrency,
   formatDate,
@@ -40,7 +41,7 @@ import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
-import { useAuth, hasAccess } from "../../src/auth";
+import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 export default function HomeScreen() {
@@ -510,44 +511,99 @@ export default function HomeScreen() {
 
         {isSearching ? null : (
           <>
-        {/* Quick actions */}
+        {/* Quick actions — 4-column × 2-row grid with soft pastel tiles.
+            Each visible tile checks its permission gate first; hidden
+            tiles are silently skipped so the grid stays symmetrical
+            for any role. */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
                 testID="home-action-add-trip"
-                icon="＋"
+                iconSet="mdi"
+                iconName="truck"
                 label="Add Trip"
                 onPress={() => router.push("/add-trip")}
-                tone={colors.error}
+                iconColor="#EF4444"
+                bgColor="#FEE2E2"
               />
             ) : null}
             {hasAccess(me, "canAccessPayments") ? (
               <ActionTile
                 testID="home-action-add-payment"
-                icon="₹"
+                iconSet="mdi"
+                iconName="currency-inr"
                 label="Add Payment"
                 onPress={() => router.push("/add-payment")}
-                tone={colors.success}
+                iconColor="#10B981"
+                bgColor="#D1FAE5"
               />
             ) : null}
             {hasAccess(me, "canAccessCustomers") ? (
               <ActionTile
                 testID="home-action-add-customer"
-                icon="♟"
+                iconSet="ion"
+                iconName="person-add"
                 label="New Customer"
                 onPress={() => router.push("/add-customer")}
-                tone={colors.brandPrimary}
+                iconColor="#3B82F6"
+                bgColor="#DBEAFE"
               />
             ) : null}
             <ActionTile
               testID="home-action-manage"
-              icon="☰"
+              iconSet="ion"
+              iconName="menu"
               label="Manage"
               onPress={() => router.push("/manage")}
-              tone={colors.info}
+              iconColor="#F59E0B"
+              bgColor="#FEF3C7"
             />
+            {hasAccess(me, "canMarkAttendance") ? (
+              <ActionTile
+                testID="home-action-attendance"
+                iconSet="ion"
+                iconName="calendar"
+                label="Attendance"
+                onPress={() => router.push("/attendance")}
+                iconColor="#7C3AED"
+                bgColor="#EDE9FE"
+              />
+            ) : null}
+            {hasRoleAtLeast(me?.role, "admin") ? (
+              <ActionTile
+                testID="home-action-advance-give"
+                iconSet="mdi"
+                iconName="hand-coin-outline"
+                label="Advance Give"
+                onPress={() => router.push("/supervisor-advances")}
+                iconColor="#14B8A6"
+                bgColor="#CCFBF1"
+              />
+            ) : null}
+            {hasRoleAtLeast(me?.role, "admin") ? (
+              <ActionTile
+                testID="home-action-users"
+                iconSet="ion"
+                iconName="people"
+                label="Users"
+                onPress={() => router.push("/users")}
+                iconColor="#2563EB"
+                bgColor="#DBEAFE"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessExpenses") ? (
+              <ActionTile
+                testID="home-action-expenses"
+                iconSet="mdi"
+                iconName="receipt"
+                label="Expenses"
+                onPress={() => router.push("/add-expense")}
+                iconColor="#DC2626"
+                bgColor="#FEE2E2"
+              />
+            ) : null}
           </View>
         </View>
 
@@ -833,28 +889,37 @@ function MetricCell({
 }
 
 function ActionTile({
-  icon,
+  iconSet,
+  iconName,
   label,
   onPress,
-  tone,
+  iconColor,
+  bgColor,
   testID,
 }: {
-  icon: string;
+  iconSet: "ion" | "mdi";
+  iconName: string;
   label: string;
   onPress: () => void;
-  tone: string;
+  /** Tint applied to the icon glyph (bold, brand-coloured). */
+  iconColor: string;
+  /** Soft pastel background behind the icon — matches the reference. */
+  bgColor: string;
   testID?: string;
 }) {
+  const IconCmp: any = iconSet === "ion" ? Ionicons : MaterialCommunityIcons;
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: tone }]}>
-        <Text style={styles.actionIconText}>{icon}</Text>
+      <View style={[styles.actionIcon, { backgroundColor: bgColor }]}>
+        <IconCmp name={iconName as any} size={30} color={iconColor} />
       </View>
-      <Text style={styles.actionLabel}>{label}</Text>
+      <Text style={styles.actionLabel} numberOfLines={2}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -1173,34 +1238,40 @@ const styles = StyleSheet.create({
   actionsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.md,
+    // 4 tiles per row on standard phones, cleanly wraps to a second
+    // row for the remaining 4. Column & row gap are equal so the grid
+    // reads as a proper 4×2 matrix.
+    columnGap: spacing.sm,
+    rowGap: spacing.lg,
   },
   actionTile: {
-    width: "47%",
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingVertical: spacing.lg,
+    // 4 columns → each cell is ~25% minus gaps. Small screens keep the
+    // same layout because everything below (icon + label) scales with
+    // the tile width, not with fixed pixels.
+    width: "23%",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: 8,
   },
   actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    // Perfectly-square rounded tile that matches the reference.
+    // aspectRatio keeps the tile square across every device width.
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
   actionIconText: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "800",
+    // Retained for legacy references — no longer rendered by ActionTile
+    // which now uses a real icon glyph.
+    display: "none" as any,
   },
   actionLabel: {
     color: colors.onSurface,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 14,
   },
   customerRow: {
     flexDirection: "row",
