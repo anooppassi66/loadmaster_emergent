@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  AppState,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,7 +14,7 @@ import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";
 import { signOut } from "./store";
 import { useRouter } from "expo-router";
-import { isAppLockEnabled } from "./appLockSetting";
+import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
 
 /**
  * AppLockGate — cold-start lock backed by an in-memory session flag.
@@ -36,6 +38,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     refresh,
     sessionUnlocked,
     markSessionUnlocked,
+    resetSessionUnlocked,
   } = useAuth();
   const router = useRouter();
 
@@ -44,6 +47,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // time the user changes so profile toggle updates immediately on
   // the next cold-start (and current session too, via effect below).
   const [lockEnabled, setLockEnabled] = useState<boolean | null>(null);
+
+  // Load the current setting whenever the signed-in user changes.
   useEffect(() => {
     if (!user) {
       setLockEnabled(null);
@@ -54,8 +59,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       const enabled = await isAppLockEnabled(user.id);
       if (!cancelled) {
         setLockEnabled(enabled);
-        // If the user disabled it, mark the session unlocked so we
-        // don't briefly flash the PIN keypad on cold-start.
+        // If the user has disabled App Lock, don't briefly flash the
+        // PIN keypad on cold-start.
         if (!enabled) markSessionUnlocked();
       }
     })();
@@ -63,6 +68,73 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [user?.id, markSessionUnlocked, user]);
+
+  // Live subscription to Profile-side toggle changes. The moment the
+  // user flips App Lock on/off in Profile we want the gate to
+  // react instantly — no reload needed.
+  //   - Turning ON: reset the unlocked flag so the PIN prompt appears
+  //     on the next screen change.
+  //   - Turning OFF: mark the session unlocked so the current view
+  //     stays accessible.
+  useEffect(() => {
+    const unsub = subscribeAppLockChange((uid, enabled) => {
+      if (!user || uid !== user.id) return;
+      setLockEnabled(enabled);
+      if (enabled) resetSessionUnlocked();
+      else markSessionUnlocked();
+    });
+    return unsub;
+  }, [user?.id, user, markSessionUnlocked, resetSessionUnlocked]);
+
+  // Re-lock the session whenever the app returns to the foreground.
+  //   - Native (AppState): fires on iOS/Android when the OS resumes
+  //     the app from background/inactive. Guards against long-lived
+  //     JS processes on Android that would otherwise keep the session
+  //     unlocked for hours.
+  //   - Web (visibilitychange): fires when the user switches back to
+  //     the browser tab. Ensures Localhost/Web Preview also re-prompts
+  //     for the PIN when the tab regains focus.
+  // We only re-lock when App Lock is actually enabled AND the current
+  // session has previously been unlocked — otherwise this would spam
+  // the PIN prompt when the app first launches.
+  const wasUnlockedRef = useRef(sessionUnlocked);
+  useEffect(() => {
+    wasUnlockedRef.current = sessionUnlocked;
+  }, [sessionUnlocked]);
+
+  useEffect(() => {
+    if (!user || lockEnabled !== true) return;
+    const relock = () => {
+      // Only re-lock if the user had explicitly unlocked this session.
+      // Prevents double-lock on the initial launch where sessionUnlocked
+      // is still false.
+      if (wasUnlockedRef.current) resetSessionUnlocked();
+    };
+    const sub = AppState.addEventListener("change", (state) => {
+      // When the app moves from background/inactive → active, force
+      // a re-lock. The App Lock overlay will render immediately.
+      if (state === "active") relock();
+    });
+    let removeVisibility: (() => void) | undefined;
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      const onVis = () => {
+        if (document.visibilityState === "visible") relock();
+      };
+      document.addEventListener("visibilitychange", onVis);
+      // Also re-lock on window focus for browsers that don't emit
+      // visibilitychange reliably (e.g., some in-app webviews).
+      const onFocus = () => relock();
+      window.addEventListener("focus", onFocus);
+      removeVisibility = () => {
+        document.removeEventListener("visibilitychange", onVis);
+        window.removeEventListener("focus", onFocus);
+      };
+    }
+    return () => {
+      sub.remove();
+      if (removeVisibility) removeVisibility();
+    };
+  }, [user?.id, user, lockEnabled, resetSessionUnlocked]);
 
   // Whether the lock overlay should be shown right now. Skipped
   // entirely when the user has disabled App Lock in Profile.

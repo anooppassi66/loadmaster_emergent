@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User, UserPermissions, UserRole } from "./types";
 import { SUPERVISOR_KEY_REQUIRES } from "./types";
 import { getCurrentUser } from "./store";
@@ -16,6 +16,10 @@ type AuthCtx = {
   /** Called by the Login screen after a successful sign-in and by the
    *  App Lock gate after the correct PIN is entered. */
   markSessionUnlocked: () => void;
+  /** Called by the App Lock gate when the app foregrounds / a browser
+   *  tab becomes visible again, so that a re-locked session forces the
+   *  PIN prompt without needing a full JS reload. */
+  resetSessionUnlocked: () => void;
 };
 
 const Ctx = createContext<AuthCtx>({
@@ -25,6 +29,7 @@ const Ctx = createContext<AuthCtx>({
   setUser: () => {},
   sessionUnlocked: false,
   markSessionUnlocked: () => {},
+  resetSessionUnlocked: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -35,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // App Lock re-prompt after the OS kills the process.
   const [sessionUnlocked, setSessionUnlocked] = useState(false);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const u = await getCurrentUser();
     setUser(u);
     // Keep the API layer's actor id in sync so every backend call
@@ -44,9 +49,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Signing out (u === null) also clears the unlocked flag so a
     // subsequent sign-in starts locked again on cold restart.
     if (!u) setSessionUnlocked(false);
-  };
+  }, []);
 
-  const markSessionUnlocked = () => setSessionUnlocked(true);
+  const markSessionUnlocked = useCallback(() => setSessionUnlocked(true), []);
+  const resetSessionUnlocked = useCallback(() => setSessionUnlocked(false), []);
 
   useEffect(() => {
     (async () => {
@@ -56,7 +62,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setReady(true);
       }
     })();
-  }, []);
+  }, [refresh]);
 
   const value = useMemo<AuthCtx>(
     () => ({
@@ -66,8 +72,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser,
       sessionUnlocked,
       markSessionUnlocked,
+      resetSessionUnlocked,
     }),
-    [user, ready, sessionUnlocked],
+    [user, ready, sessionUnlocked, refresh, markSessionUnlocked, resetSessionUnlocked],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

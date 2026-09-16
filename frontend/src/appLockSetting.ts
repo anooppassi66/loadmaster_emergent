@@ -11,6 +11,28 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  */
 const KEY = "gsm:app_lock_disabled_users";
 
+/** Lightweight event bus so the AppLockGate can re-evaluate the
+ *  preference the instant the Profile toggle flips — no reload needed. */
+type ChangeListener = (userId: string, enabled: boolean) => void;
+const _listeners = new Set<ChangeListener>();
+
+export function subscribeAppLockChange(fn: ChangeListener): () => void {
+  _listeners.add(fn);
+  return () => {
+    _listeners.delete(fn);
+  };
+}
+
+function _emit(userId: string, enabled: boolean): void {
+  _listeners.forEach((fn) => {
+    try {
+      fn(userId, enabled);
+    } catch {
+      /* subscriber errors must not break the writer */
+    }
+  });
+}
+
 async function _readSet(): Promise<Set<string>> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
@@ -49,4 +71,7 @@ export async function setAppLockEnabled(
     s.add(userId);
   }
   await _writeSet(s);
+  // Notify the AppLockGate synchronously so the current session
+  // becomes locked/unlocked without waiting for a reload.
+  _emit(userId, enabled);
 }
