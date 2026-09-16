@@ -65,6 +65,18 @@ export default function CustomersScreen() {
     );
   }, [rows, query]);
 
+  // Compact counters shown just under the header — a quick glance at
+  // the size of the customer base and how many need attention.
+  //   Total     — every customer visible to the current scope
+  //   Active    — customers with at least one trip (real business)
+  //   Follow-up — customers explicitly flagged for a call/visit
+  const counts = useMemo(() => {
+    const total = rows.length;
+    const active = rows.filter((r) => (r.tripCount || 0) > 0).length;
+    const followUps = rows.filter((r) => r.customer.followUp).length;
+    return { total, active, followUps };
+  }, [rows]);
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -138,6 +150,28 @@ export default function CustomersScreen() {
         </View>
       </View>
       <View style={styles.searchWrap}>
+        <View style={styles.countsRow}>
+          <View style={[styles.countChip, styles.countChipTotal]}>
+            <Text style={styles.countValue}>{counts.total}</Text>
+            <Text style={styles.countLabel}>Total</Text>
+          </View>
+          <View style={[styles.countChip, styles.countChipActive]}>
+            <Text style={[styles.countValue, styles.countValueActive]}>
+              {counts.active}
+            </Text>
+            <Text style={[styles.countLabel, styles.countLabelActive]}>
+              Active
+            </Text>
+          </View>
+          <View style={[styles.countChip, styles.countChipFollow]}>
+            <Text style={[styles.countValue, styles.countValueFollow]}>
+              {counts.followUps}
+            </Text>
+            <Text style={[styles.countLabel, styles.countLabelFollow]}>
+              Follow-up
+            </Text>
+          </View>
+        </View>
         <TextInput
           testID="customers-search"
           value={query}
@@ -329,6 +363,61 @@ const styles = StyleSheet.create({
   },
   addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  // Compact chip strip showing Total / Active / Follow-up counts —
+  // sits directly above the search bar so it's the first thing users
+  // see when they open the tab.
+  countsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  countChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  countChipTotal: {
+    backgroundColor: "#EFF6FF",
+    borderColor: "#BFDBFE",
+  },
+  countChipActive: {
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+  },
+  countChipFollow: {
+    backgroundColor: "#FFF7ED",
+    borderColor: "#FED7AA",
+  },
+  countValue: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.brand,
+    letterSpacing: -0.3,
+  },
+  countValueActive: {
+    color: "#047857",
+  },
+  countValueFollow: {
+    color: "#B45309",
+  },
+  countLabel: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    color: colors.brand,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  countLabelActive: {
+    color: "#047857",
+  },
+  countLabelFollow: {
+    color: "#B45309",
+  },
   search: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
