@@ -40,10 +40,22 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-image.png",
-          "imageWidth": 220,
+          "image": "./assets/images/icon.png",
+          "imageWidth": 100,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF"
+          "backgroundColor": "#FFFFFF",
+          "android": {
+            "image": "./assets/images/icon.png",
+            "imageWidth": 100,
+            "resizeMode": "contain",
+            "backgroundColor": "#FFFFFF"
+          },
+          "ios": {
+            "image": "./assets/images/icon.png",
+            "imageWidth": 100,
+            "resizeMode": "contain",
+            "backgroundColor": "#FFFFFF"
+          }
         }
       ],
       "expo-font",

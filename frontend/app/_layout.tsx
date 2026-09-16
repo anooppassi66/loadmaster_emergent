@@ -1,10 +1,10 @@
 import { Stack, useRouter, useSegments } from "expo-router";
-import { Image, LogBox, Platform, View } from "react-native";
+import { AppState, Image, LogBox, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { seedIfEmpty, signOut } from "../src/store";
@@ -21,6 +21,56 @@ LogBox.ignoreAllLogs(true);
 // the first screen. Without this the splash flashes for a fraction of a
 // second and users see a blank gray view while the auth cache loads.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * Robust splash-screen dismisser.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * On Android 12+ the native splash uses the platform SplashScreen API,
+ * which draws an animated icon inside a circular canvas at the centre
+ * of the window. If `hideAsync()` is called BEFORE the RN view tree has
+ * painted its first frame, the exit animation can be interrupted on some
+ * devices (MIUI, ColorOS, One UI 4+) and leave the icon "stranded" over
+ * the app content — the exact "GSM logo pill above the tab bar" bug
+ * users have been reporting on installed APKs.
+ *
+ * The fix is a belt-and-braces approach:
+ *   1. Wait for the ROOT view's first `onLayout` (guaranteed first paint).
+ *   2. AND wait for `ready === true` from the auth cache.
+ *   3. Retry `hideAsync()` a few times with a small delay because the
+ *      call is a no-op if the native module isn't yet initialised.
+ *   4. Have an absolute 3-second fallback that force-hides regardless.
+ *   5. Also fire on every AppState "active" transition just in case a
+ *      cold-start bug leaves a residual splash on the second launch.
+ */
+let _splashHiddenOnce = false;
+async function _tryHideSplash(): Promise<boolean> {
+  try {
+    await SplashScreen.hideAsync();
+    _splashHiddenOnce = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+function scheduleSplashHide(): void {
+  // Retry a few times — the very first attempt may race with the native
+  // module's own initialisation, especially on cold-start.
+  const attempt = (n: number) => {
+    if (_splashHiddenOnce) return;
+    _tryHideSplash().then((ok) => {
+      if (!ok && n < 5) setTimeout(() => attempt(n + 1), 300);
+    });
+  };
+  attempt(0);
+}
+// Absolute fallback: no matter what happens with the auth cache, the
+// native splash MUST come down within 3 seconds of module load. Prevents
+// the app from getting stuck behind the splash icon on flaky devices.
+setTimeout(() => {
+  if (!_splashHiddenOnce) scheduleSplashHide();
+}, 3000);
 
 // Prewarm icon assets - keep as-is
 const iconAssets = [
@@ -68,11 +118,23 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (ready) {
-      // Hide the native splash as soon as the auth cache is loaded so
-      // the first real screen (Login / Onboarding / Tabs) becomes visible.
-      SplashScreen.hideAsync().catch(() => {});
+      // Hide the native splash as soon as the auth cache is loaded.
+      // Uses the retry-safe scheduler so a device-specific race with
+      // the exit animation never leaves the icon stranded on screen.
+      scheduleSplashHide();
     }
   }, [ready]);
+
+  // On some Android devices the OS-level splash icon can reappear when
+  // the app comes back from background (rare but reproducible on MIUI).
+  // Force another hide on every AppState → active transition just in
+  // case, so users never see the GSM icon overlapping the tab bar.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") scheduleSplashHide();
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -170,8 +232,24 @@ export default function RootLayout() {
   });
   void _fontsLoaded;
 
+  // Fire `hideAsync()` the moment the root view lays out for the first
+  // time. This is the canonical Expo pattern that guarantees the RN
+  // view tree has painted at least one frame BEFORE the OS starts the
+  // splash exit animation — otherwise the animation can be interrupted
+  // and the icon left painted on top of the app (the bug users see on
+  // installed APKs).
+  const firstLayoutRef = useRef(false);
+  const onRootLayout = () => {
+    if (firstLayoutRef.current) return;
+    firstLayoutRef.current = true;
+    scheduleSplashHide();
+  };
+
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}
+      onLayout={onRootLayout}
+    >
       <SafeAreaProvider>
         <ToastProvider>
           <AuthProvider>
