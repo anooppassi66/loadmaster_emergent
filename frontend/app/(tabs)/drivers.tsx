@@ -21,6 +21,7 @@ import type { Attendance, Driver, Trip } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
+import { useSyncedLoader } from "../../src/sync";
 
 function todayKey(): string {
   const d = new Date();
@@ -61,6 +62,9 @@ export default function DriversScreen() {
       load();
     }, [load]),
   );
+  // Live multi-device sync: refetch whenever any device pushes a change
+  // (new driver, attendance mark, published trip revenue update, etc.).
+  useSyncedLoader(load);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

@@ -9,10 +9,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { apiList } from "../../src/api";
 import {
   deleteTrip,
   formatCurrency,
   formatDate,
+  getMyAdminScope,
   getSupervisorBalance,
   listCustomers,
   listDrivers,
@@ -28,7 +30,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { fullResync, usePoll } from "../../src/sync";
+import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
 import { useToast } from "../../src/Toast";
 
 const MONTHS = [
@@ -87,14 +89,32 @@ export default function TripsScreen() {
   } | null>(null);
 
   const load = useCallback(async () => {
-    const [t, c, m, v, dr, us] = await Promise.all([
-      listTrips(),
+    // SERVER-FIRST: fetch trips directly from the backend so every
+    // device logged into the same admin displays the EXACT same list.
+    // Local cache is only a fallback for offline. This eliminates every
+    // divergence caused by stale AsyncStorage on a given device.
+    let serverTrips: Trip[] | null = null;
+    try {
+      const raw = await apiList<Trip>("trips");
+      // Scope-filter client side using the same rule as getMyAdminScope():
+      //   super_admin → sees everything
+      //   admin      → sees trips whose adminId matches their own user id
+      //   supervisor → sees trips whose adminId matches their creator (admin)
+      const scope = await getMyAdminScope();
+      serverTrips = scope === null
+        ? raw
+        : raw.filter((t) => (t as any).adminId === scope);
+    } catch {
+      serverTrips = null; // fall through to local cache
+    }
+    const [c, m, v, dr, us] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listUsers(),
     ]);
+    const t = serverTrips ?? (await listTrips());
     // Primary sort: newest-created first. If both share a createdAt (or one
     // is missing), fall back to the trip's business date. Guarantees a fresh
     // save lands at the top of the Trips tab regardless of trip date.
@@ -144,6 +164,10 @@ export default function TripsScreen() {
       })();
     }, [load]),
   );
+  // Live multi-device sync: when any device approves/rejects/edits a
+  // trip, our poll fires the bus and every mounted trips screen
+  // refetches automatically.
+  useSyncedLoader(load);
 
   // For supervisors: count their own pending drafts (drives the bell badge)
   // and detect when one of their drafts flips to published (drives the

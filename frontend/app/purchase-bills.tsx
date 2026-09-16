@@ -23,6 +23,7 @@ import {
 } from "../src/store";
 import type { PurchaseBill } from "../src/types";
 import { useToast } from "../src/Toast";
+import { useSyncedLoader } from "../src/sync";
 
 type Tab = "pending" | "filed";
 
@@ -43,6 +44,8 @@ export default function PurchaseBillsScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

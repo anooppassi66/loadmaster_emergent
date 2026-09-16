@@ -32,6 +32,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { DateField } from "../src/DateField";
 import { useAuth } from "../src/auth";
 import { colors, monoFont, radius, spacing } from "../src/theme";
+import { useSyncedLoader } from "../src/sync";
 import {
   currentGstMonth,
   dismissGstReminder,
@@ -122,6 +123,8 @@ export default function NotificationsScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const flagged = useMemo(() => {
     const list = all.filter((cb) => cb.customer.followUp);

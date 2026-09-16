@@ -25,6 +25,7 @@ import {
   shareBillToWhatsApp,
 } from "../src/bills";
 import { sharePdf } from "../src/pdf";
+import { useSyncedLoader } from "../src/sync";
 
 /**
  * My Bills — history of every saved bill. Each row shows the ticket,
@@ -105,6 +106,8 @@ export default function BillsScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

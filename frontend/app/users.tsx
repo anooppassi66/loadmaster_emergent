@@ -19,7 +19,7 @@ import {
   setUserDisabled,
   updateUser,
 } from "../src/store";
-import { fullResync } from "../src/sync";
+import { fullResync, useSyncedLoader } from "../src/sync";
 import { apiCleanupUsers } from "../src/api";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import {
@@ -186,6 +186,8 @@ export default function UsersScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const reset = () => {
     setName("");

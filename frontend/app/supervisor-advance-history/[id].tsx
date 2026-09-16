@@ -12,6 +12,7 @@ import type { SupervisorLedgerRow } from "../../src/store";
 import type { User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
+import { useSyncedLoader } from "../../src/sync";
 
 /**
  * Full history of Advance-Received rows for a given supervisor, grouped
@@ -43,6 +44,8 @@ export default function SupervisorAdvanceHistoryScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const totalAdvanced = rows.reduce((s, r) => s + Math.max(0, r.amount), 0);
 

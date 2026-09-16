@@ -44,6 +44,7 @@ import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings } from "../../src/api";
 import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+import { useSyncedLoader } from "../../src/sync";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -119,6 +120,8 @@ export default function CustomerLedgerScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   // --- Date filter helpers ---------------------------------------------------
   // DD-MM-YYYY <-> YYYY-MM-DD conversion

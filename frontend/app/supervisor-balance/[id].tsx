@@ -30,6 +30,7 @@ import type { SupervisorLedgerType, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
+import { useSyncedLoader } from "../../src/sync";
 
 /**
  * Detail page for a single supervisor's advance & expense ledger.
@@ -87,6 +88,8 @@ export default function SupervisorBalanceDetailScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   // Local calendar day in YYYY-MM-DD so both the main page filter and
   // the "today" chip in the header always agree with what the device

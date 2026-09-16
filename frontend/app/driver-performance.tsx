@@ -13,6 +13,7 @@ import type { DriverSummary } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { pickAvatarColor } from "../src/CustomerCard";
+import { useSyncedLoader } from "../src/sync";
 
 export default function DriverPerformanceScreen() {
   const insets = useSafeAreaInsets();
@@ -33,6 +34,8 @@ export default function DriverPerformanceScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const totalRevenue = rows.reduce((s, d) => s + d.revenue, 0);
   const totalExpenses = rows.reduce((s, d) => s + d.expenses, 0);

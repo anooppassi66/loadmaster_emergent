@@ -1684,3 +1684,56 @@ inherit the mixed sizing identically.
   - Full-sync returns entire dataset with all 12 collections
   - 3-device simulation shows identical rows on every device
   - Delta pull, PATCH bumping updatedAt, DELETE tombstones, idempotent duplicate POST all verified
+
+---
+
+## Updates (June 2026) — Trips Screen Server-First Fetch (P0)
+
+**Reported bug (recurrence):** After the initial multi-device sync fix, Device 2 was still showing "No trips yet" while Device 1 clearly displayed the trip. The root cause was: even after `fullResync()`, the local AsyncStorage cache on Device 2 could be out-of-sync due to a race between the login-time sync and the initial screen render, and the Trips screen was reading from that stale cache.
+
+**Fix — bypass local cache for Trips display**
+
+`/app/frontend/app/(tabs)/trips.tsx`
+- `load()` now fetches trips DIRECTLY from the backend via `apiList<Trip>("trips")` on every focus. This is the **single source of truth** for the Trips screen.
+- Trips are filtered client-side using `getMyAdminScope()` to preserve tenant scoping (admin → own id, supervisor → creator's id, super_admin → all).
+- Local cache (`listTrips()`) is used only as an offline fallback when the API call fails.
+- `useFocusEffect` still runs `fullResync()` first so the cache also stays warm for other screens.
+
+**Verified**
+- 5/5 backend pytest cases (report `/app/test_reports/iteration_32.json`)
+  - GET /api/trips returns full set regardless of scope
+  - POST persists adminId correctly
+  - PATCH bumps `updatedAt` and preserves adminId
+  - DELETE returns `{ok:true}`, hides from GET /api/trips, surfaces tombstone via /api/sync
+- Live browser test on a fresh localStorage (simulating Device 2): logged in as babu, navigated to Trips → all 3 of his trips (cc DC50 / cc DC99 / dd DC8) rendered correctly.
+
+**Note:** The Home tab's TOTAL TRIPS counter still reads from the local cache and may show 0 on first cold-start until the delta poll fills it. This is a separate follow-up.
+
+---
+
+## Updates (June 2026) — Comprehensive Multi-Device Sync (P0)
+
+**Goal:** Any action (add / edit / delete / approve / reject / payment / status change / supervisor wallet advance) taken on Device A must automatically appear on Devices B, C… within seconds — for every role (Super Admin, Admin, Supervisor).
+
+**Architecture**
+
+`/app/frontend/src/sync.ts` — new global sync event bus
+- `subscribeSync(cb)` / `emitSync()` / `useSyncedData()` / `useSyncedLoader(load)`.
+- `pullFromServer()` fires `emitSync()` whenever the delta contains ≥ 1 row.
+- `pushEntity`, `pushEntitySync`, `pushUpdate`, `pushDelete` fire `emitSync()` on success.
+- `writeCache` now handles `QuotaExceededError` on web: retries with heavy binary fields (`billPhoto`, `logo`, `brandLogo`, `avatar`, `photo`) stripped from the local cache copy. This is the root cause of the earlier "trips missing on some devices" bug — a full sync would blow the ~5 MB `localStorage` quota on the trips write and abort every subsequent collection.
+- The merge loop is now try/wrapped per-collection so a single failure never cascades.
+
+`/app/frontend/app/(tabs)/_layout.tsx` — global multi-device poll every **5 s** (was 15 s).
+
+Screens wired to `useSyncedLoader(load)` — refetch instantly when the bus fires:
+- Tab: `index` (Home), `trips`, `customers`, `drivers`, `pnl`
+- Non-tab: `notifications`, `users`, `attendance`, `supervisor-advances`, `missing-bills`, `purchase-bills`, `quotes-history`, `bills`, `driver-performance`, `customer/[id]`, `driver/[id]`, `supervisor-advance-history/[id]`, `supervisor-balance/[id]`, `supervisor-transaction-history/[id]`
+
+Home also re-runs `load()` when the callback identity changes (auth context hydration) so it never gets stuck on the pre-auth state.
+
+**Verified**
+- 9/9 backend pytest cases (`iteration_33.json`): approval sync (draft → published), supervisor wallet (advance + settlement), payment CRUD + tombstone, customer follow-up edit, cross-entity multi-op (expense + driver + vehicle), idempotency on `/api/trips` and `/api/payments`, `/api/sync` shape sanity, cleanup verification.
+- Live browser test — logged in on a fresh localStorage as babu (admin), stayed on Home. A backend `POST /api/customers` created "SyncVerify" — appeared in the DOM within 5.5 s automatically, no user interaction.
+
+**Note:** Base64 photos still live on the backend and can be fetched on-demand; only the local cache copy strips them once quota is hit.

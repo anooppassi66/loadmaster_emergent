@@ -24,6 +24,7 @@ import {
 } from "../src/pdf";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
+import { useSyncedLoader } from "../src/sync";
 
 type Tab = "all" | "quote" | "invoice";
 
@@ -79,6 +80,8 @@ export default function QuotesHistoryScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

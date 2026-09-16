@@ -27,6 +27,7 @@ import type { SupervisorLedgerType, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
+import { useSyncedLoader } from "../../src/sync";
 
 type TxnType = "all" | "advance" | "settlement" | "trip" | "expense";
 type PayMode = "all" | "cash" | "upi" | "bank" | "cheque" | "other";
@@ -102,6 +103,8 @@ export default function SupervisorTransactionHistoryScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {

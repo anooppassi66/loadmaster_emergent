@@ -21,6 +21,7 @@ import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { CustomerCard } from "../../src/CustomerCard";
 import { useAuth } from "../../src/auth";
+import { useSyncedLoader } from "../../src/sync";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
@@ -50,6 +51,9 @@ export default function CustomersScreen() {
       load();
     }, [load]),
   );
+  // Live multi-device sync: refetch whenever any device pushes a change
+  // (new customer, updated follow-up flag, payment received, etc.).
+  useSyncedLoader(load);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -29,6 +29,7 @@ import {
   sharePdf,
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
+import { useSyncedLoader } from "../../src/sync";
 
 type Range = "7d" | "30d" | "all";
 
@@ -55,6 +56,9 @@ export default function PnLScreen() {
       load();
     }, [load]),
   );
+  // Live multi-device sync: P&L totals rebuild on every server change
+  // (a payment on Device 2 must immediately update P&L on Device 1).
+  useSyncedLoader(load);
 
   const currentMonthKey = useMemo(() => {
     const d = new Date();

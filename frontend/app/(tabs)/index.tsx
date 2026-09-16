@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -42,6 +42,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
+import { fullResync, useSyncedLoader } from "../../src/sync";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -150,9 +151,25 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      // Full resync on every focus so the Home dashboard mirrors the
+      // cloud regardless of local cache staleness. Then load().
+      (async () => {
+        try { await fullResync(); } catch { /* offline */ }
+        await load();
+      })();
     }, [load]),
   );
+  // Re-run load whenever the `load` callback identity changes (e.g. the
+  // auth context finishes hydrating and `me` transitions from undefined
+  // → the signed-in user). Without this, Home stays stuck on the pre-auth
+  // state until the next poll tick or tab-focus.
+  useEffect(() => {
+    load();
+  }, [load]);
+  // Multi-device live sync: refetch instantly when any device pushes a
+  // change (Admin approves a supervisor's trip, Wallet advance added on
+  // another device, new customer, payment, etc.).
+  useSyncedLoader(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

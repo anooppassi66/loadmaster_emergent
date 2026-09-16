@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import {
   apiCreate,
@@ -10,6 +10,79 @@ import {
   apiUpdate,
   apiUpdateUser,
 } from "./api";
+
+// ---------------------------------------------------------------------------
+// GLOBAL SYNC EVENT BUS
+// ---------------------------------------------------------------------------
+// Every screen that shows database-driven data subscribes to this bus and
+// re-fetches whenever it fires. The bus fires when:
+//   1. `pullFromServer()` picks up any change from the backend (poll tick,
+//      focus refresh, foreground event, etc.), OR
+//   2. Any local CRUD helper in the store layer successfully pushes / writes
+//      a mutation (add / edit / delete / approve / reject / status change /
+//      payment / wallet entry, etc.).
+//
+// This is what makes multi-device sync feel "instant": once Device 2's
+// change lands in the backend, Device 1's next poll tick emits the event
+// and every mounted screen refetches automatically — without any user
+// action, screen switch, or hard refresh.
+type SyncListener = () => void;
+const _syncListeners = new Set<SyncListener>();
+let _syncVersion = 0;
+
+/** Register a callback to be notified whenever the local data cache
+ *  becomes potentially stale. Returns an unsubscribe function.        */
+export function subscribeSync(cb: SyncListener): () => void {
+  _syncListeners.add(cb);
+  return () => {
+    _syncListeners.delete(cb);
+  };
+}
+
+/** Fire the sync event bus. Called after a successful pull with changes
+ *  OR after a successful local mutation.                                */
+export function emitSync(): void {
+  _syncVersion++;
+  _syncListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      /* listener errors must never break the emitter */
+    }
+  });
+}
+
+/** React hook returning a version counter that bumps whenever the sync
+ *  bus fires. Screens do:
+ *    const v = useSyncedData();
+ *    useEffect(() => { load(); }, [load, v]);
+ *  so their loader re-runs automatically on every server change.       */
+export function useSyncedData(): number {
+  const [v, setV] = useState(_syncVersion);
+  useEffect(() => {
+    const unsub = subscribeSync(() => setV((x) => x + 1));
+    return unsub;
+  }, []);
+  return v;
+}
+
+/** Convenience hook: subscribe a `load` callback to the sync event bus.
+ *  Every time the bus fires (poll returned a change on any device, or a
+ *  local mutation succeeded), the callback runs. Use this in tandem with
+ *  the screen's existing `useFocusEffect(load)` so both focus AND
+ *  cross-device changes trigger the same refresh. */
+export function useSyncedLoader(load: () => void | Promise<void>): void {
+  useEffect(() => {
+    const unsub = subscribeSync(() => {
+      try {
+        load();
+      } catch {
+        /* swallow — the loader owns its own error handling */
+      }
+    });
+    return unsub;
+  }, [load]);
+}
 
 const LAST_SYNC = "gsm:last_sync_ts";
 // Persistent outbox of push operations that failed (device was offline
@@ -134,7 +207,41 @@ const ENTITY_KEYS: Record<string, string> = {
 async function writeCache(entity: string, rows: any[]) {
   const key = ENTITY_KEYS[entity];
   if (!key) return;
-  await AsyncStorage.setItem(key, JSON.stringify(rows));
+  // Web AsyncStorage is backed by localStorage which has a hard ~5 MB
+  // quota. A single dataset with a few base64 bill photos can blow past
+  // that and throw QuotaExceededError, silently breaking sync of every
+  // subsequent collection in the loop. Two-stage retry:
+  //   1. Try the payload as-is (fast path).
+  //   2. On failure, strip heavy binary fields (billPhoto / logo /
+  //      brandLogo / avatar) and retry. Photos remain safely on the
+  //      backend and are fetched on-demand — the trip list only needs
+  //      the metadata to render.
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(rows));
+    return;
+  } catch {
+    /* fall through to stripped retry */
+  }
+  try {
+    const HEAVY = new Set(["billPhoto", "logo", "brandLogo", "avatar", "photo"]);
+    const slim = rows.map((r) => {
+      if (!r || typeof r !== "object") return r;
+      const copy: any = {};
+      for (const [k, v] of Object.entries(r)) {
+        if (HEAVY.has(k) && typeof v === "string" && v.length > 512) {
+          continue; // drop only the huge ones — small SVGs stay
+        }
+        copy[k] = v;
+      }
+      return copy;
+    });
+    await AsyncStorage.setItem(key, JSON.stringify(slim));
+  } catch (e) {
+    // Even stripped down we can't write. Log & continue — pullFromServer
+    // must NOT abort mid-loop or every collection after this one goes
+    // out of sync across devices.
+    console.log(`[sync] writeCache ${entity} failed`, (e as any)?.message);
+  }
 }
 async function readCache(entity: string): Promise<any[]> {
   const key = ENTITY_KEYS[entity];
@@ -255,11 +362,21 @@ export async function pullFromServer(): Promise<SyncStats> {
     "purchase_bills",
     "supervisor_ledger",
   ]) {
-    totals[key] = await mergeIntoCache(
-      key,
-      (data as any)[key],
-      isFullSync,
-    );
+    // Isolate each collection so a single failure (quota, JSON, network)
+    // doesn't cascade and leave every later collection stale. This is
+    // the root cause of the "trips missing on some devices" bug —
+    // trips came after drivers in the loop and a QuotaExceededError on
+    // trips wiped out every subsequent collection's sync.
+    try {
+      totals[key] = await mergeIntoCache(
+        key,
+        (data as any)[key],
+        isFullSync,
+      );
+    } catch (e) {
+      console.log(`[sync] merge ${key} failed`, (e as any)?.message);
+      totals[key] = 0;
+    }
   }
   await AsyncStorage.setItem(LAST_SYNC, data.serverTime);
   // Post-sync safety: if the currently signed-in user (or their parent
@@ -285,6 +402,10 @@ export async function pullFromServer(): Promise<SyncStats> {
     /* noop */
   }
   const newTrips = (data.trips || []).filter((t: any) => totals.trips > 0);
+  // Any collection returning >0 rows means a device change landed and
+  // every mounted screen must re-read to stay consistent.
+  const anyChanged = Object.values(totals).some((n) => n > 0);
+  if (anyChanged) emitSync();
   return { serverTime: data.serverTime, totals, newTrips };
 }
 
@@ -314,9 +435,11 @@ export async function pushEntity(entity: string, obj: any) {
   try {
     if (entity === "users") {
       await apiCreateUser(obj);
-      return;
+    } else {
+      await apiCreate(entity, obj);
     }
-    await apiCreate(entity, obj);
+    // Local mutation succeeded — notify every mounted screen to refetch.
+    emitSync();
   } catch (e: any) {
     const msg = String(e?.message || "");
     // Semantic backend errors (dup phone, dup pin, super admin exists…)
@@ -343,18 +466,20 @@ export async function pushEntity(entity: string, obj: any) {
 export async function pushEntitySync(entity: string, obj: any) {
   if (entity === "users") {
     await apiCreateUser(obj);
-    return;
+  } else {
+    await apiCreate(entity, obj);
   }
-  await apiCreate(entity, obj);
+  emitSync();
 }
 
 export async function pushUpdate(entity: string, id: string, patch: any) {
   try {
     if (entity === "users") {
       await apiUpdateUser(id, patch);
-      return;
+    } else {
+      await apiUpdate(entity, id, patch);
     }
-    await apiUpdate(entity, id, patch);
+    emitSync();
   } catch (e: any) {
     // Semantic 400s (unique constraints, conflicts) MUST propagate so the
     // caller can surface an inline error and roll back local state.
@@ -383,9 +508,10 @@ export async function pushDelete(entity: string, id: string) {
   try {
     if (entity === "users") {
       await apiDeleteUser(id);
-      return;
+    } else {
+      await apiDelete(entity, id);
     }
-    await apiDelete(entity, id);
+    emitSync();
   } catch (e: any) {
     const msg = String(e?.message || "");
     console.log("[sync] pushDelete offline, queuing", entity, msg);

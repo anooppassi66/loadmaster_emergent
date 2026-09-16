@@ -26,6 +26,7 @@ import {
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
+import { useSyncedLoader } from "../src/sync";
 
 /**
  * "Manage → Advances" screen. Lists every supervisor under the current
@@ -70,6 +71,8 @@ export default function SupervisorAdvancesScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

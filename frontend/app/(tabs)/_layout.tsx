@@ -3,12 +3,13 @@ import { BottomTabBar } from "../../src/BottomTabBar";
 import { usePoll } from "../../src/sync";
 
 export default function TabsLayout() {
-  // Background delta-sync across every tab so admins pick up new draft
-  // trips created by supervisors (and vice versa) even when they aren't
-  // on the Trips screen. The Trips screen itself polls faster (5s) via
-  // its own usePoll — this global 15s tick just keeps the shared state
-  // fresh and refreshes AppState on foreground.
-  usePoll(15000);
+  // GLOBAL multi-device sync: poll the backend every 5 seconds across
+  // every tab so any action taken on another device (approval, wallet
+  // top-up, new customer, payment, driver change, etc.) reaches this
+  // device within seconds. When the poll picks up any change it fires
+  // the sync event bus, and every mounted screen auto-refetches via
+  // `useSyncedData()`.
+  usePoll(5000);
   return (
     <Tabs
       screenOptions={{ headerShown: false }}

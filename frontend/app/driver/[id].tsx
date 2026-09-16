@@ -37,6 +37,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { AttendanceCard } from "../../src/AttendanceCard";
 import { useAuth } from "../../src/auth";
+import { useSyncedLoader } from "../../src/sync";
 import {
   buildSalarySlipHTML,
   buildSalarySlipSummary,
@@ -102,6 +103,8 @@ export default function DriverDetailsScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const stats = useMemo(() => {
     const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);

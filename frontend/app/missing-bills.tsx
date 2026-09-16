@@ -15,6 +15,7 @@ import type { Trip } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button } from "../src/ui";
+import { useSyncedLoader } from "../src/sync";
 
 /**
  * Reminder feed: every trip that was saved without a bill photo. Tapping a
@@ -35,6 +36,8 @@ export default function MissingBillsScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const onRefresh = async () => {
     setRefreshing(true);

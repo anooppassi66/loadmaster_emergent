@@ -19,6 +19,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { useAuth } from "../src/auth";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { pickAvatarColor } from "../src/CustomerCard";
+import { useSyncedLoader } from "../src/sync";
 
 /** Driver picker → tap opens /attendance/[id]. Accessible to admins, super-admins,
  *  and supervisors with the `canMarkAttendance` permission. */
@@ -41,6 +42,8 @@ export default function AttendanceListScreen() {
       load();
     }, [load]),
   );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
 
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
