@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -28,6 +27,7 @@ import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { ActionSheet } from "../src/ActionSheet";
+import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { SECURITY_QUESTIONS } from "../src/types";
@@ -306,47 +306,39 @@ export default function ProfileScreen() {
     if (!me) return;
     const isCurrent = dev.id === currentDeviceId;
     const label = dev.label || "this device";
-    Alert.alert(
+    confirmDestructive(
       isCurrent ? "Sign out this device?" : "Remove trusted device?",
       isCurrent
         ? `${label} will be signed out and asked for a fresh 2FA email code next time. Continue?`
         : `${label} will need to complete a fresh 2FA email code next time it signs in as Super Admin.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: isCurrent ? "Sign Out & Remove" : "Remove",
-          style: "destructive",
-          onPress: async () => {
-            setRevokingId(dev.id);
-            try {
-              const resp = await apiRevokeTrustedDevice(me.id, dev.id);
-              setTrustedDevices(resp.devices || []);
-              toast.show(
-                isCurrent
-                  ? "Device removed — signing out"
-                  : `Removed ${label}`,
-              );
-              if (isCurrent) {
-                // Give the toast a beat, then bounce out.
-                setTimeout(async () => {
-                  try {
-                    await signOut();
-                  } finally {
-                    router.replace("/login");
-                  }
-                }, 600);
+      async () => {
+        setRevokingId(dev.id);
+        try {
+          const resp = await apiRevokeTrustedDevice(me.id, dev.id);
+          setTrustedDevices(resp.devices || []);
+          toast.show(
+            isCurrent ? "Device removed — signing out" : `Removed ${label}`,
+          );
+          if (isCurrent) {
+            // Give the toast a beat, then bounce out.
+            setTimeout(async () => {
+              try {
+                await signOut();
+              } finally {
+                router.replace("/login");
               }
-            } catch (e: any) {
-              toast.show(
-                e?.message || "Failed to remove device",
-                "error",
-              );
-            } finally {
-              setRevokingId(null);
-            }
-          },
-        },
-      ],
+            }, 600);
+          }
+        } catch (e: any) {
+          toast.show(e?.message || "Failed to remove device", "error");
+        } finally {
+          setRevokingId(null);
+        }
+      },
+      {
+        confirmLabel: isCurrent ? "Sign Out & Remove" : "Remove",
+        cancelLabel: "Cancel",
+      },
     );
   };
 
@@ -354,34 +346,25 @@ export default function ProfileScreen() {
     // Two-step confirm — this action is irreversible and clears
     // rows from the database that other devices haven't picked up
     // via /sync yet.
-    Alert.alert(
+    confirmDestructive(
       "Purge deleted data?",
       "This permanently removes every soft-deleted record from the server. Records already visible on this device stay untouched. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Purge",
-          style: "destructive",
-          onPress: async () => {
-            setPurging(true);
-            try {
-              const r = await apiPurgeDeleted();
-              toast.show(
-                r.total > 0
-                  ? `Permanently removed ${r.total} record${r.total === 1 ? "" : "s"}`
-                  : "Nothing to purge — trash is already empty",
-              );
-            } catch (e: any) {
-              toast.show(
-                e?.message || "Failed to purge deleted records",
-                "error",
-              );
-            } finally {
-              setPurging(false);
-            }
-          },
-        },
-      ],
+      async () => {
+        setPurging(true);
+        try {
+          const r = await apiPurgeDeleted();
+          toast.show(
+            r.total > 0
+              ? `Permanently removed ${r.total} record${r.total === 1 ? "" : "s"}`
+              : "Nothing to purge — trash is already empty",
+          );
+        } catch (e: any) {
+          toast.show(e?.message || "Failed to purge deleted records", "error");
+        } finally {
+          setPurging(false);
+        }
+      },
+      { confirmLabel: "Purge", cancelLabel: "Cancel" },
     );
   };
 
