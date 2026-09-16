@@ -17,7 +17,6 @@ import { signOut, updateUser } from "../src/store";
 import {
   apiListTrustedDevices,
   apiPatchBusinessSettings,
-  apiPurgeDeleted,
   apiRevokeTrustedDevice,
   apiSignInEvents,
   apiTouchTrustedDevice,
@@ -61,7 +60,6 @@ export default function ProfileScreen() {
   const [secA, setSecA] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [purging, setPurging] = useState(false);
   const [events, setEvents] = useState<SignInEvent[]>([]);
   const [showNewPin, setShowNewPin] = useState(false);
   // Super-Admin only — the list of trusted devices for the "Trusted
@@ -339,32 +337,6 @@ export default function ProfileScreen() {
         confirmLabel: isCurrent ? "Sign Out & Remove" : "Remove",
         cancelLabel: "Cancel",
       },
-    );
-  };
-
-  const onPurgeDeleted = () => {
-    // Two-step confirm — this action is irreversible and clears
-    // rows from the database that other devices haven't picked up
-    // via /sync yet.
-    confirmDestructive(
-      "Purge deleted data?",
-      "This permanently removes every soft-deleted record from the server. Records already visible on this device stay untouched. This cannot be undone.",
-      async () => {
-        setPurging(true);
-        try {
-          const r = await apiPurgeDeleted();
-          toast.show(
-            r.total > 0
-              ? `Permanently removed ${r.total} record${r.total === 1 ? "" : "s"}`
-              : "Nothing to purge — trash is already empty",
-          );
-        } catch (e: any) {
-          toast.show(e?.message || "Failed to purge deleted records", "error");
-        } finally {
-          setPurging(false);
-        }
-      },
-      { confirmLabel: "Purge", cancelLabel: "Cancel" },
     );
   };
 
@@ -782,35 +754,6 @@ export default function ProfileScreen() {
                   })}
                 </View>
               )}
-            </View>
-          ) : null}
-
-          {me.role === "super_admin" ? (
-            <View style={styles.purgeCard}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Ionicons name="trash-outline" size={16} color={colors.error} />
-                <Text style={styles.purgeTitle}>Permanently clear deleted data</Text>
-              </View>
-              <Text style={styles.purgeHint}>
-                Anything you delete from any screen is soft-hidden so the
-                tombstone can reach other devices. Tap Purge to
-                permanently wipe those hidden rows from the server —
-                they will never come back on refresh, sync, or restart.
-              </Text>
-              <Pressable
-                testID="profile-purge"
-                onPress={onPurgeDeleted}
-                disabled={purging}
-                style={({ pressed }) => [
-                  styles.purgeBtn,
-                  purging && { opacity: 0.6 },
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Text style={styles.purgeBtnText}>
-                  {purging ? "Purging…" : "Purge Deleted Data"}
-                </Text>
-              </Pressable>
             </View>
           ) : null}
         </ScrollView>
