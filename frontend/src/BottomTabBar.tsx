@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
+import { useToast } from "./Toast";
 import type { UserPermissions } from "./types";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
@@ -39,6 +40,15 @@ const TAB_PERMISSION: Record<string, keyof UserPermissions | undefined> = {
   index: undefined, // Home is always available
 };
 
+// Human-friendly reason strings shown in the toast when a supervisor
+// taps a bottom-tab their admin hasn't unlocked yet.
+const TAB_DISABLED_REASON: Record<string, string> = {
+  trips: "Ask your admin to grant Trips access.",
+  customers: "Ask your admin to grant Customers access.",
+  drivers: "Ask your admin to grant Drivers access.",
+  pnl: "Ask your admin to grant Dashboard Analytics access.",
+};
+
 // Yellow used only for the raised center action; stays the same in light and
 // dark themes so the badge always reads as a distinct create-action.
 const CREATE_BILL_YELLOW = "#F5B301";
@@ -47,20 +57,35 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const router = useRouter();
+  const toast = useToast();
 
+  // Show every tab the user's role is entitled to. Denied per-tab
+  // permissions no longer HIDE the tab — instead we mark it disabled
+  // so the layout stays stable and the user gets a clear reason when
+  // they tap it. This matches the same pattern used on the Home
+  // Quick Actions grid.
   const visibleRoutes = state.routes
     .filter((r) => ICONS[r.name])
-    .filter((r) => canAccessTab(user?.role, r.name))
-    .filter((r) => {
-      const permKey = TAB_PERMISSION[r.name];
-      return !permKey || hasAccess(user, permKey);
-    });
+    .filter((r) => canAccessTab(user?.role, r.name));
 
-  // "Create Bill" is a permissioned action. If the current user has
-  // canCreateBill === false, we hide the raised FAB and rebalance the
-  // remaining tabs to a normal 4-in-a-row layout. Undefined defaults
-  // to true so legacy accounts don't accidentally lose it on upgrade.
-  const canShowCreateBill = hasAccess(user, "canCreateBill" as any);
+  const isTabDisabled = (routeName: string): boolean => {
+    const permKey = TAB_PERMISSION[routeName];
+    if (!permKey) return false;
+    return !hasAccess(user, permKey);
+  };
+
+  // "Create Bill" is a permissioned action. When the current user has
+  // canCreateBill === false, we keep the raised FAB VISIBLE but render
+  // it in a disabled style — tapping it surfaces a toast instead of
+  // opening the flow. Undefined defaults to true so legacy accounts
+  // don't accidentally lose it on upgrade.
+  const createBillEnabled = hasAccess(user, "canCreateBill" as any);
+  // The FAB is always drawn for roles that have the "Create Bill"
+  // capability in their entitlement space (admin/super_admin/supervisor).
+  // We use `canAccessTab === true` for `index` as a proxy for "the user
+  // is signed in as one of our roles" so the FAB never appears on the
+  // login-less screens.
+  const showCreateBillSlot = canAccessTab(user?.role, "index");
 
   // Split visible tabs around a centered slot for the raised "Create Bill"
   // action. `Math.ceil` keeps the extra tab on the left when odd, matching
@@ -74,7 +99,16 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     const focused = state.index === routeIndex;
     const iconCfg = ICONS[route.name];
     const label = LABELS[route.name] || route.name;
+    const disabled = isTabDisabled(route.name);
     const onPress = () => {
+      if (disabled) {
+        toast.show(
+          TAB_DISABLED_REASON[route.name] ||
+            "Not allowed. Ask your admin to enable this.",
+          "info",
+        );
+        return;
+      }
       const event = navigation.emit({
         type: "tabPress",
         target: route.key,
@@ -84,54 +118,74 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         navigation.navigate(route.name as never);
       }
     };
+    // Colour scheme:
+    //   focused (and enabled) → brand primary
+    //   disabled              → soft grey (visually inert)
+    //   otherwise             → muted (idle tab)
+    const iconColor = disabled
+      ? colors.borderStrong || "#CBD5E1"
+      : focused
+        ? colors.brandPrimary
+        : colors.muted;
+    const textColor = disabled
+      ? colors.borderStrong || "#CBD5E1"
+      : focused
+        ? colors.brandPrimary
+        : colors.muted;
     return (
       <Pressable
         key={route.key}
         testID={`tab-${route.name}`}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityState={focused ? { selected: true } : {}}
+        accessibilityState={
+          disabled
+            ? { disabled: true }
+            : focused
+              ? { selected: true }
+              : {}
+        }
         accessibilityLabel={label}
         style={styles.item}
       >
         <View
           style={[
             styles.pill,
-            focused && {
-              backgroundColor: colors.brandTertiary,
-            },
+            focused && !disabled
+              ? { backgroundColor: colors.brandTertiary }
+              : null,
           ]}
         >
           {iconCfg.set === "mdi" ? (
             <MaterialCommunityIcons
-              name={focused ? iconCfg.active : iconCfg.inactive}
+              name={focused && !disabled ? iconCfg.active : iconCfg.inactive}
               size={22}
-              color={focused ? colors.brandPrimary : colors.muted}
+              color={iconColor}
             />
           ) : (
             <Ionicons
-              name={focused ? iconCfg.active : iconCfg.inactive}
+              name={focused && !disabled ? iconCfg.active : iconCfg.inactive}
               size={22}
-              color={focused ? colors.brandPrimary : colors.muted}
+              color={iconColor}
             />
           )}
         </View>
-        <Text
-          style={[
-            styles.label,
-            {
-              color: focused ? colors.brandPrimary : colors.muted,
-            },
-          ]}
-        >
+        <Text style={[styles.label, { color: textColor }]}>
           {label}
         </Text>
-        {focused ? <View style={styles.underline} /> : null}
+        {focused && !disabled ? <View style={styles.underline} /> : null}
       </Pressable>
     );
   };
 
   const onCreateBill = () => {
+    if (!createBillEnabled) {
+      toast.show(
+        "Ask your admin to grant the Create Bill permission.",
+        "info",
+      );
+      return;
+    }
     router.push("/create-bill");
   };
 
@@ -145,7 +199,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
       ]}
     >
       <View style={styles.inner}>
-        {canShowCreateBill ? (
+        {showCreateBillSlot ? (
           <>
             {leftRoutes.map(renderTab)}
             {/* Reserved space so the raised button doesn't overlap other tabs */}
@@ -156,7 +210,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
           visibleRoutes.map(renderTab)
         )}
       </View>
-      {canShowCreateBill ? (
+      {showCreateBillSlot ? (
         <View
           pointerEvents="box-none"
           style={[
@@ -169,15 +223,34 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
             onPress={onCreateBill}
             accessibilityRole="button"
             accessibilityLabel="Create Bill"
-            style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}
+            accessibilityState={createBillEnabled ? {} : { disabled: true }}
+            style={({ pressed }) => [
+              pressed && createBillEnabled
+                ? { transform: [{ scale: 0.96 }] }
+                : null,
+            ]}
           >
-            <View style={styles.centerRing}>
+            <View
+              style={[
+                styles.centerRing,
+                createBillEnabled
+                  ? null
+                  : { borderColor: "#CBD5E1", opacity: 0.55 },
+              ]}
+            >
               <MaterialCommunityIcons
                 name="file-document-plus-outline"
                 size={26}
-                color={colors.brandPrimary}
+                color={createBillEnabled ? colors.brandPrimary : "#94A3B8"}
               />
-              <Text style={styles.centerLabel}>Create Bill</Text>
+              <Text
+                style={[
+                  styles.centerLabel,
+                  createBillEnabled ? null : { color: "#94A3B8" },
+                ]}
+              >
+                Create Bill
+              </Text>
             </View>
           </Pressable>
         </View>
