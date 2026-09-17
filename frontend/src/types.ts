@@ -302,7 +302,14 @@ export type User = {
   id: string;
   name: string;
   phone: string;
-  pin: string; // 4-digit
+  /** Legacy plaintext 4-digit PIN. Kept optional for backward-compat
+   *  with older locally-cached records that haven't been re-synced
+   *  after the bcrypt migration. New writes always populate `pinHash`
+   *  instead and this field is silently pruned server-side. */
+  pin?: string;
+  /** Bcrypt hash of the 4-digit PIN. Preferred field for both online
+   *  (server) and offline (bcryptjs on-device) sign-in verification. */
+  pinHash?: string;
   role: UserRole;
   /** ID of the user who created this user (usually an admin creating a supervisor). */
   createdBy?: string | null;

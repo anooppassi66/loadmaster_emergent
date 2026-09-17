@@ -129,7 +129,10 @@ export default function UsersScreen() {
       if (editing) {
         setName(editing.name);
         setPhone(editing.phone);
-        setPin(editing.pin);
+        // PIN is stored as bcrypt hash now — never pre-fill it; the
+        // admin must type a new 4-digit PIN if they want to change it,
+        // otherwise leaving it blank keeps the existing one.
+        setPin("");
         // Keep the real role — including super_admin — so the edit doesn't
         // silently downgrade the Super Admin.
         setRole(editing.role === "supervisor" ? "supervisor" : "admin");
@@ -207,7 +210,12 @@ export default function UsersScreen() {
     if (!name.trim()) errs.name = "Enter name";
     if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
       errs.phone = "Enter a 10-digit phone";
-    if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
+    // On edit, PIN is optional — leave blank to keep the existing PIN.
+    // On create, a 4-digit PIN is required.
+    const pinChanged = pin.trim().length > 0;
+    if (!editId && !/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
+    if (editId && pinChanged && !/^\d{4}$/.test(pin))
+      errs.pin = "PIN must be 4 digits";
     // Answer required only on create; on edit it's optional (only to change it)
     if (!editId && !secA.trim())
       errs.secA = "Recovery answer required so they can reset their PIN";
@@ -222,7 +230,8 @@ export default function UsersScreen() {
         await updateUser(editId, {
           name: name.trim(),
           phone: phone.trim(),
-          pin: pin.trim(),
+          // Only send `pin` when the admin actually typed a new one.
+          ...(pinChanged ? { pin: pin.trim() } : {}),
           role: effectiveRole,
           // Persist permissions for both supervisors AND admins so Super
           // Admin's per-Admin toggles stick. Super admin has full access

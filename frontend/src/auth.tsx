@@ -97,7 +97,10 @@ export function hasRoleAtLeast(role: UserRole | undefined, min: UserRole): boole
 export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
   if (!role) return false;
   if (role === "supervisor") {
-    return tab === "trips" || tab === "drivers";
+    // Supervisors have their own Home dashboard (wallet advance + quick
+    // actions grid) plus Trips and Drivers tabs. Customers/P&L stay
+    // off-limits.
+    return tab === "index" || tab === "trips" || tab === "drivers";
   }
   // Admin & super_admin: everything except the supervisor-only drivers tab
   // (they use the Manage screen for driver management).

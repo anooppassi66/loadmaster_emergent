@@ -21,6 +21,7 @@ import {
   getAllCustomerBalances,
   getDashboardTotals,
   getMyAdminScope,
+  getSupervisorBalance,
   listAdmins,
   listMaterials,
   listPayments,
@@ -77,6 +78,13 @@ export default function HomeScreen() {
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
+  // Supervisor-only: remaining wallet balance shown as an "Advance"
+  // card above the Quick Actions. Populated only when the current
+  // user is a supervisor; ignored for admins/super admins.
+  const [supAdvance, setSupAdvance] = useState<{
+    total: number;
+    remaining: number;
+  }>({ total: 0, remaining: 0 });
 
   const load = useCallback(async () => {
     const [t, c, trips, pays, mats, vehs, ads, active] = await Promise.all([
@@ -129,6 +137,20 @@ export default function HomeScreen() {
     } catch {
       setInAppNotifCount(0);
     }
+    // Supervisor-only: pull the remaining wallet balance so the
+    // "Advance" card at the top of the Quick Actions section can
+    // show a live number. Zeroed out for admin/super_admin so the
+    // card is only rendered for supervisors.
+    if (me?.role === "supervisor" && me?.id) {
+      try {
+        const bal = await getSupervisorBalance(me.id);
+        setSupAdvance({ total: bal.totalAdvance, remaining: bal.remaining });
+      } catch {
+        setSupAdvance({ total: 0, remaining: 0 });
+      }
+    } else {
+      setSupAdvance({ total: 0, remaining: 0 });
+    }
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
@@ -148,7 +170,7 @@ export default function HomeScreen() {
     } catch {
       // ignore — keep defaults
     }
-  }, [me?.role, me?.businessName]);
+  }, [me?.role, me?.businessName, me?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -352,47 +374,51 @@ export default function HomeScreen() {
             </Pressable>
           ) : null}
 
-          <View style={styles.netCard}>
-            <Text style={styles.netLabel}>Net Balance</Text>
-            <Text
-              style={[
-                styles.netAmount,
-                { color: totals.net >= 0 ? colors.error : colors.success },
-              ]}
-              testID="home-net-balance"
-            >
-              {formatCurrency(totals.net)}
-            </Text>
-            <Text style={styles.netHint}>
-              {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
-            </Text>
-          </View>
+          {me?.role !== "supervisor" ? (
+            <View style={styles.netCard}>
+              <Text style={styles.netLabel}>Net Balance</Text>
+              <Text
+                style={[
+                  styles.netAmount,
+                  { color: totals.net >= 0 ? colors.error : colors.success },
+                ]}
+                testID="home-net-balance"
+              >
+                {formatCurrency(totals.net)}
+              </Text>
+              <Text style={styles.netHint}>
+                {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
+              </Text>
+            </View>
+          ) : null}
 
-          <View style={styles.heroRow}>
-            <MetricCell
-              icon="arrow-down-circle"
-              label="Total Debit"
-              suffix="(-)"
-              value={formatCurrency(totals.totalDebit)}
-              tone="danger"
-              testID="home-total-debit"
-            />
-            <MetricCell
-              icon="arrow-up-circle"
-              label="Total Credit"
-              suffix="(+)"
-              value={formatCurrency(totals.totalCredit)}
-              tone="success"
-              testID="home-total-credit"
-            />
-            <MetricCell
-              icon="cube"
-              label="Total Trips"
-              value={String(totals.tripCount)}
-              tone="light"
-              testID="home-trip-count"
-            />
-          </View>
+          {me?.role !== "supervisor" ? (
+            <View style={styles.heroRow}>
+              <MetricCell
+                icon="arrow-down-circle"
+                label="Total Debit"
+                suffix="(-)"
+                value={formatCurrency(totals.totalDebit)}
+                tone="danger"
+                testID="home-total-debit"
+              />
+              <MetricCell
+                icon="arrow-up-circle"
+                label="Total Credit"
+                suffix="(+)"
+                value={formatCurrency(totals.totalCredit)}
+                tone="success"
+                testID="home-total-credit"
+              />
+              <MetricCell
+                icon="cube"
+                label="Total Trips"
+                value={String(totals.tripCount)}
+                tone="light"
+                testID="home-trip-count"
+              />
+            </View>
+          ) : null}
         </LinearGradient>
 
         {/* Search bar */}
@@ -510,7 +536,103 @@ export default function HomeScreen() {
         ) : null}
 
         {isSearching ? null : (
+        <>
+        {/* Supervisor: compact Advance/Wallet card + supervisor-specific
+            Quick Actions (Add Trip, New Customer, Attendance, Expenses,
+            Add Material, Add Vehicle, Add Driver). Admins/Super Admins
+            see the classic Quick Actions grid below. */}
+        {me?.role === "supervisor" ? (
           <>
+            <View style={styles.section}>
+              <Pressable
+                testID="home-supervisor-advance"
+                onPress={() => router.push("/supervisor-advances")}
+                style={({ pressed }) => [
+                  styles.supAdvanceCard,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <View style={styles.supAdvanceIcon}>
+                  <MaterialCommunityIcons
+                    name="hand-coin-outline"
+                    size={22}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.supAdvanceLabel}>Advance Remaining</Text>
+                  <Text style={styles.supAdvanceValue}>
+                    ₹{Math.round(supAdvance.remaining).toLocaleString("en-IN")}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+              </Pressable>
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Quick Actions</Text>
+              <View style={styles.actionsGrid}>
+                <ActionTile
+                  testID="home-sup-add-trip"
+                  iconSet="ion"
+                  iconName="add"
+                  label="Add Trip"
+                  onPress={() => router.push("/add-trip")}
+                  iconColor="#DC2626"
+                />
+                <ActionTile
+                  testID="home-sup-add-customer"
+                  iconSet="ion"
+                  iconName="person"
+                  label="Add Customer"
+                  onPress={() => router.push("/add-customer")}
+                  iconColor="#2563EB"
+                />
+                <ActionTile
+                  testID="home-sup-attendance"
+                  iconSet="ion"
+                  iconName="calendar"
+                  label="Attendance"
+                  onPress={() => router.push("/attendance")}
+                  iconColor="#7C3AED"
+                />
+                <ActionTile
+                  testID="home-sup-expenses"
+                  iconSet="mdi"
+                  iconName="receipt"
+                  label="Expenses"
+                  onPress={() => router.push("/add-expense")}
+                  iconColor="#DC2626"
+                />
+                <ActionTile
+                  testID="home-sup-add-material"
+                  iconSet="mdi"
+                  iconName="cube-outline"
+                  label="Add Material"
+                  onPress={() => router.push("/add-material")}
+                  iconColor="#F59E0B"
+                />
+                <ActionTile
+                  testID="home-sup-add-vehicle"
+                  iconSet="mdi"
+                  iconName="truck"
+                  label="Add Vehicle"
+                  onPress={() => router.push("/add-vehicle")}
+                  iconColor="#0EA5E9"
+                />
+                <ActionTile
+                  testID="home-sup-add-driver"
+                  iconSet="ion"
+                  iconName="person-add"
+                  label="Add Driver"
+                  onPress={() => router.push("/add-driver")}
+                  iconColor="#14B8A6"
+                />
+              </View>
+            </View>
+          </>
+        ) : (
+        <>
         {/* Quick actions — 4-column × 2-row grid with soft pastel tiles.
             Each visible tile checks its permission gate first; hidden
             tiles are silently skipped so the grid stays symmetrical
@@ -578,6 +700,8 @@ export default function HomeScreen() {
             ) : null}
           </View>
         </View>
+        </>
+        )}
 
         {/* Follow-ups moved to dedicated /notifications screen */}
 
@@ -585,7 +709,9 @@ export default function HomeScreen() {
             tap the Trips tab or "View all" on other cards to reach the full
             trip list. */}
 
-        {/* Recent payments (last 3) */}
+        {me?.role !== "supervisor" ? (
+        <>
+        {/* Recent payments (last 3) — Admin/Super Admin only */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Recent Payments</Text>
@@ -700,6 +826,8 @@ export default function HomeScreen() {
         </View>
 
         {/* Manage rows moved to /manage screen (Quick Actions → Manage) */}
+        </>
+        ) : null}
           </>
         )}
       </ScrollView>
@@ -1250,6 +1378,39 @@ const styles = StyleSheet.create({
   },
   actionIconText: {
     display: "none" as any,
+  },
+  // Supervisor-only "Advance Remaining" card that sits above the
+  // supervisor's Quick Actions on the Home tab. Tap to open the full
+  // supervisor advances screen.
+  supAdvanceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  supAdvanceIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: "#14B8A6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  supAdvanceLabel: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  supAdvanceValue: {
+    color: colors.onSurface,
+    fontSize: 22,
+    fontWeight: "900",
+    marginTop: 2,
   },
   actionLabel: {
     color: colors.onSurface,

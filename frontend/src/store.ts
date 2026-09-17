@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
+import { hashPinLocal, verifyPinLocal } from "./pinHash";
 
 const K = {
   customers: "gsm:customers",
@@ -1413,18 +1414,24 @@ export async function addUser(input: {
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
   }
-  if (list.some((u) => u.role === input.role && u.pin === input.pin.trim())) {
+  if (list.some((u) => u.role === input.role && verifyPinLocal(input.pin, u))) {
     throw new Error(
       `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
     );
   }
   const q = (input.securityQuestion || "").trim() || undefined;
   const a = (input.securityAnswer || "").trim();
+  // Hash the PIN locally so the client's cache stays in the same shape
+  // the server persists (bcrypt). We still send the plaintext `pin` on
+  // the wire so the backend can enforce cross-tenant uniqueness — TLS
+  // protects it in transit.
+  const pinPlain = input.pin.trim();
+  const pinHashed = hashPinLocal(pinPlain);
   const u: User = {
     id: uid(),
     name: input.name.trim(),
     phone: input.phone.trim(),
-    pin: input.pin.trim(),
+    pinHash: pinHashed,
     role: input.role,
     createdAt: new Date().toISOString(),
     disabled: false,
@@ -1446,6 +1453,11 @@ export async function addUser(input: {
   try {
     await pushEntitySync("users", {
       ...u,
+      // Also send the plaintext PIN so the backend can enforce the
+      // "one PIN per role" uniqueness rule (impossible from a hash
+      // alone). Backend re-hashes; the plaintext is dropped after
+      // insertion.
+      pin: pinPlain,
       securityAnswer: q && a ? a : undefined,
     });
   } catch (err: any) {
@@ -1475,25 +1487,42 @@ export async function updateUser(
   const target = list.find((u) => u.id === id);
   if (!target) return;
   const nextRole = patch.role ?? target.role;
-  const nextPin = (patch.pin ?? target.pin).trim();
-  // Enforce unique PIN within the same role on update as well
-  if (
-    list.some(
-      (u) => u.id !== id && u.role === nextRole && u.pin === nextPin,
-    )
-  ) {
-    throw new Error(
-      `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+  // If the patch changes the PIN, verify uniqueness across the target
+  // role using bcrypt-aware comparison, then hash locally so the cached
+  // record matches what the backend will store.
+  let pinPlainForWire: string | undefined;
+  const localPatch: Record<string, any> = { ...patch };
+  if (typeof patch.pin === "string" && patch.pin.trim()) {
+    const newPinPlain = patch.pin.trim();
+    const dup = list.find(
+      (u) => u.id !== id && u.role === nextRole && verifyPinLocal(newPinPlain, u),
     );
+    if (dup) {
+      throw new Error(
+        `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+      );
+    }
+    pinPlainForWire = newPinPlain;
+    localPatch.pinHash = hashPinLocal(newPinPlain);
+    // Drop the plaintext from what we persist locally.
+    delete localPatch.pin;
   }
-  const next = list.map((u) => (u.id === id ? { ...u, ...patch } : u));
+  const next = list.map((u) => (u.id === id ? { ...u, ...localPatch, pin: undefined } : u));
   await writeList(K.users, next);
   // Push to backend. If it rejects with a semantic 400 (dup phone / dup
   // pin), roll back the local mutation and re-throw so the UI can surface
   // an inline error. Silent failures (offline / network) keep the local
   // write so the app stays usable.
   try {
-    await pushUpdate("users", id, patch);
+    // Send `pin` (plaintext) on the wire when the PIN changed so the
+    // backend can enforce uniqueness; omit it otherwise. We also send
+    // `pinHash` so an offline backend still has *something* to store.
+    const wirePatch: Record<string, any> = { ...patch };
+    if (pinPlainForWire) {
+      wirePatch.pin = pinPlainForWire;
+      wirePatch.pinHash = localPatch.pinHash;
+    }
+    await pushUpdate("users", id, wirePatch);
   } catch (err: any) {
     await writeList(K.users, list); // rollback
     throw err;
@@ -1638,7 +1667,7 @@ export async function verifyLogin(
   }
   const u = await getUserByPhone(phone);
   // Deny if phone unknown OR pin doesn't match — do NOT reveal which one is wrong.
-  if (!u || u.pin !== trimmedPin) {
+  if (!u || !verifyPinLocal(trimmedPin, u)) {
     await _recordLoginFail(normalizedPhone);
     const nowRemainingMs = await _lockoutRemaining(normalizedPhone);
     if (nowRemainingMs > 0) {
@@ -1679,13 +1708,14 @@ export async function signInByRole(
   pin: string,
 ): Promise<User> {
   const list = await listUsers();
+  const trimmed = pin.trim();
   const match = list.find(
-    (u) => u.role === role && u.pin === pin.trim() && !u.disabled,
+    (u) => u.role === role && verifyPinLocal(trimmed, u) && !u.disabled,
   );
   if (!match) {
     // Distinguish disabled vs wrong pin for better UX
     const disabled = list.find(
-      (u) => u.role === role && u.pin === pin.trim() && u.disabled,
+      (u) => u.role === role && verifyPinLocal(trimmed, u) && u.disabled,
     );
     if (disabled) {
       throw new Error("This account is disabled. Contact your admin.");

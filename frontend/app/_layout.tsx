@@ -158,17 +158,23 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
       // Signed in
       if (user.role === "supervisor") {
-        // Supervisors see Trips + Drivers tabs, plus a few permission-gated
-        // side routes. Customers tab and per-customer ledger are hidden;
-        // follow-ups are managed via the Notifications page directly.
+        // Supervisors see Home + Trips + Drivers tabs, plus a few
+        // permission-gated side routes. Customers tab and per-customer
+        // ledger are hidden; follow-ups are managed via the
+        // Notifications page directly.
         const second = segments[1] as string | undefined;
         if (isAuthScreen) {
-          router.replace("/(tabs)/trips");
+          router.replace("/(tabs)");
           return;
         }
         if (first === "(tabs)") {
-          if (!second || (second !== "trips" && second !== "drivers")) {
-            router.replace("/(tabs)/trips");
+          if (
+            second &&
+            second !== "index" &&
+            second !== "trips" &&
+            second !== "drivers"
+          ) {
+            router.replace("/(tabs)");
           }
           return;
         }
@@ -203,7 +209,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           attendance: perms?.canMarkAttendance !== false,
         };
         if (first && allowedTop[first] === true) return;
-        router.replace("/(tabs)/trips");
+        router.replace("/(tabs)");
         return;
       }
       // Admin / Super Admin

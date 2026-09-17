@@ -231,7 +231,12 @@ class User(BaseModel):
     id: str = Field(default_factory=new_id)
     name: str
     phone: str
-    pin: str
+    # Legacy plaintext PIN. NEW writes hash into `pinHash` and unset
+    # this field. Kept optional so records mid-migration validate.
+    pin: Optional[str] = None
+    # Bcrypt hash of the 4-digit PIN. Preferred field for authentication
+    # once the startup migration has run on this database.
+    pinHash: Optional[str] = None
     role: str  # "super_admin" | "admin" | "supervisor"
     createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
@@ -264,7 +269,8 @@ class User(BaseModel):
 class UserCreate(BaseModel):
     name: str
     phone: str
-    pin: str
+    pin: Optional[str] = None
+    pinHash: Optional[str] = None
     role: str
     createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
@@ -279,6 +285,7 @@ class UserPatch(BaseModel):
     name: Optional[str] = None
     phone: Optional[str] = None
     pin: Optional[str] = None
+    pinHash: Optional[str] = None
     role: Optional[str] = None
     createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
@@ -538,6 +545,72 @@ def verify_answer(answer: str, stored_hash: str) -> bool:
         return False
 
 
+# ---------- PIN hashing (4-digit user PIN) ----------
+#
+# PINs are stored as bcrypt hashes in the `pinHash` field. The legacy
+# plaintext `pin` field is kept transiently for backward compatibility
+# during the one-time migration and is removed as soon as a hash exists.
+# Both the server-side comparisons and the client's offline sign-in use
+# bcrypt.checkpw, so we never rely on plaintext at rest.
+
+def hash_pin(pin: str) -> str:
+    material = (pin or "").strip().encode("ascii")
+    return bcrypt.hashpw(material, bcrypt.gensalt(rounds=10)).decode("ascii")
+
+
+def verify_pin(pin: str, stored_hash: str) -> bool:
+    try:
+        material = (pin or "").strip().encode("ascii")
+        return bcrypt.checkpw(material, stored_hash.encode("ascii"))
+    except Exception:
+        return False
+
+
+def user_matches_pin(user_doc: Dict[str, Any], pin: str) -> bool:
+    """Verify a candidate PIN against a user document. Prefers `pinHash`
+    (bcrypt) when present; falls back to the legacy plaintext `pin` field
+    so that clients still authenticate correctly the very first time after
+    the app upgrades, before the startup migration has run on the target
+    database."""
+    ph = user_doc.get("pinHash")
+    if ph:
+        return verify_pin(pin, ph)
+    legacy = user_doc.get("pin")
+    if legacy is not None:
+        return (pin or "").strip() == str(legacy).strip()
+    return False
+
+
+async def _find_user_by_role_and_pin(
+    role: str, pin: str, exclude_id: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Return a user in `role` whose PIN matches `pin`, or None. Iterates
+    the (small) set of users per role and verifies each with bcrypt —
+    exact-hash lookups are impossible because every salt differs. Used to
+    enforce the "one PIN per role" uniqueness rule.
+    """
+    query: Dict[str, Any] = {"role": role}
+    if exclude_id is not None:
+        query["id"] = {"$ne": exclude_id}
+    async for u in db.users.find(query):
+        if user_matches_pin(u, pin):
+            return u
+    return None
+
+
+def serialize_user_public(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a copy of a user document safe to send over the wire.
+    Strips the legacy plaintext `pin` field but keeps `pinHash` so that
+    clients can still perform bcrypt-based offline sign-in on cached
+    users. `securityAnswerHash` is also kept out to reduce attack
+    surface — clients never need it because the recovery flow is
+    server-side."""
+    clean = strip_mongo_id(doc)
+    clean.pop("pin", None)
+    clean.pop("securityAnswerHash", None)
+    return clean
+
+
 # Simple in-memory rate limiter (per-process, MVP)
 _reset_attempts: Dict[str, Dict[str, Any]] = {}
 _reset_tokens: Dict[str, Dict[str, Any]] = {}
@@ -597,13 +670,16 @@ async def bootstrap(body: BootstrapIn):
     """First-time setup: create the very first Super Admin."""
     if await db.users.count_documents({}) > 0:
         raise HTTPException(400, "Users already exist. Use /users to add more.")
+    if not re.fullmatch(r"\d{4}", (body.pin or "").strip()):
+        raise HTTPException(400, "PIN must be exactly 4 digits")
     q = (body.securityQuestion or "").strip() or None
     a = (body.securityAnswer or "").strip()
     ah = hash_answer(a) if q and a else None
     u = User(
         name=body.name,
         phone=body.phone,
-        pin=body.pin,
+        pin=None,
+        pinHash=hash_pin(body.pin),
         role="super_admin",
         securityQuestion=q,
         securityAnswerHash=ah,
@@ -611,8 +687,10 @@ async def bootstrap(body: BootstrapIn):
     )
     doc = u.model_dump()
     doc["phoneNorm"] = norm_phone(body.phone)
+    # Never persist the plaintext `pin` field even as None.
+    doc.pop("pin", None)
     await db.users.insert_one(doc)
-    return strip_mongo_id(doc)
+    return serialize_user_public(doc)
 
 
 def _empty_business_settings() -> Dict[str, Any]:
@@ -816,11 +894,16 @@ async def signin(body: SignInIn):
     if locked:
         await _log(None, False, "Locked")
         raise HTTPException(429, locked)
-    match = await db.users.find_one({"phoneNorm": p, "pin": body.pin.strip()})
-    if not match:
+    # Fetch the user by phone first, then verify the PIN with bcrypt
+    # (falling back to the legacy plaintext `pin` field on records that
+    # haven't been touched by the startup migration yet). Never look up
+    # by `{phoneNorm, pin}` — that would only work for un-hashed users.
+    candidate = await db.users.find_one({"phoneNorm": p})
+    if not candidate or not user_matches_pin(candidate, body.pin):
         _record_fail(lock_key)
         await _log(None, False, "Wrong PIN")
         raise HTTPException(401, "Phone number and PIN do not match")
+    match = candidate
     status = (match.get("status") or "active").lower()
     if status == "pending":
         await _log(match["id"], False, "Pending")
@@ -839,7 +922,7 @@ async def signin(body: SignInIn):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
     _clear_fails(lock_key)
     await _log(match["id"], True, "OK")
-    return strip_mongo_id(match)
+    return serialize_user_public(match)
 
 
 @api.get("/signin-events")
@@ -966,9 +1049,9 @@ async def forgot_reset(body: ForgotResetIn):
     user = await db.users.find_one({"id": entry["userId"]})
     if not user:
         raise HTTPException(404, "User not found")
-    # Prevent duplicate PIN within role
-    dup = await db.users.find_one(
-        {"role": user["role"], "pin": new_pin, "id": {"$ne": user["id"]}},
+    # Prevent duplicate PIN within role — bcrypt-aware lookup.
+    dup = await _find_user_by_role_and_pin(
+        user["role"], new_pin, exclude_id=user["id"]
     )
     if dup:
         raise HTTPException(
@@ -977,7 +1060,10 @@ async def forgot_reset(body: ForgotResetIn):
         )
     await db.users.update_one(
         {"id": user["id"]},
-        {"$set": {"pin": new_pin, "updatedAt": now_iso()}},
+        {
+            "$set": {"pinHash": hash_pin(new_pin), "updatedAt": now_iso()},
+            "$unset": {"pin": ""},
+        },
     )
     entry["used"] = True
     _reset_tokens[body.resetToken] = entry
@@ -989,7 +1075,7 @@ async def forgot_reset(body: ForgotResetIn):
 @api.get("/users")
 async def list_users():
     users = await db.users.find({}).sort("createdAt", 1).to_list(1000)
-    return [strip_mongo_id(u) for u in users]
+    return [serialize_user_public(u) for u in users]
 
 
 @api.post("/users")
@@ -1002,20 +1088,38 @@ async def create_user(body: UserCreate):
                 400,
                 "A Super Admin already exists. Only one Super Admin is allowed.",
             )
+    # Validate the incoming PIN — regardless of whether the client sent
+    # it as `pin` (legacy) or `pinHash` (already hashed on-device).
+    raw_pin = (body.pin or "").strip()
+    incoming_hash = (body.pinHash or "").strip()
+    if raw_pin:
+        if not re.fullmatch(r"\d{4}", raw_pin):
+            raise HTTPException(400, "PIN must be exactly 4 digits")
+    elif not incoming_hash:
+        raise HTTPException(400, "PIN is required")
     # Prevent duplicate phone (data hygiene: one phone → one account)
     p = norm_phone(body.phone)
     dup_phone = await db.users.find_one({"phoneNorm": p})
     if dup_phone:
         raise HTTPException(400, "A user with this phone already exists")
-    # Prevent duplicate pin within role
-    dup_pin = await db.users.find_one({"role": body.role, "pin": body.pin.strip()})
-    if dup_pin:
-        raise HTTPException(400, f"Another {body.role.replace('_', ' ')} already uses this password.")
+    # Prevent duplicate pin within role. Only enforced when the caller
+    # supplied a plaintext PIN — a pre-hashed `pinHash` cannot be
+    # compared against other hashed users without the plaintext.
+    if raw_pin:
+        dup_pin = await _find_user_by_role_and_pin(body.role, raw_pin)
+        if dup_pin:
+            raise HTTPException(
+                400,
+                f"Another {body.role.replace('_', ' ')} already uses this password.",
+            )
     payload = body.model_dump()
     q = (payload.pop("securityQuestion", None) or "").strip() or None
     a = (payload.pop("securityAnswer", None) or "").strip()
     payload["securityQuestion"] = q
     payload["securityAnswerHash"] = hash_answer(a) if q and a else None
+    # Always store the hash — never the plaintext PIN.
+    payload["pinHash"] = incoming_hash or hash_pin(raw_pin)
+    payload.pop("pin", None)
     # HIERARCHY: for supervisors, clip requested permissions to the
     # creator admin's own permissions so a supervisor can never be
     # created with more access than its parent admin.
@@ -1029,6 +1133,7 @@ async def create_user(body: UserCreate):
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
+    doc.pop("pin", None)
     await db.users.insert_one(doc)
     # If a new Admin just landed in "pending" state (self-registration via
     # OTP), fire off a heads-up email to the Super Admin so they get
@@ -1040,7 +1145,7 @@ async def create_user(body: UserCreate):
             asyncio.create_task(_notify_super_admin_new_admin(doc))
         except Exception as e:
             logging.warning("Could not schedule Super Admin notif: %s", e)
-    return strip_mongo_id(doc)
+    return serialize_user_public(doc)
 
 
 @api.patch("/users/{uid}")
@@ -1065,12 +1170,25 @@ async def update_user(uid: str, body: UserPatch):
         if dup:
             raise HTTPException(400, "A user with this phone already exists")
         patch["phoneNorm"] = new_norm
-    if "pin" in patch or "role" in patch:
-        new_pin = patch.get("pin", target["pin"]).strip()
+    if "pin" in patch or "pinHash" in patch or "role" in patch:
         new_role = patch.get("role", target["role"])
-        dup = await db.users.find_one({"role": new_role, "pin": new_pin, "id": {"$ne": uid}})
-        if dup:
-            raise HTTPException(400, f"Another {new_role.replace('_', ' ')} already uses this password.")
+        raw_pin = (patch.pop("pin", None) or "").strip() if "pin" in patch else ""
+        incoming_hash = (patch.pop("pinHash", None) or "").strip() if "pinHash" in patch else ""
+        if raw_pin:
+            if not re.fullmatch(r"\d{4}", raw_pin):
+                raise HTTPException(400, "PIN must be exactly 4 digits")
+            # Bcrypt-aware duplicate check across the target role.
+            dup = await _find_user_by_role_and_pin(new_role, raw_pin, exclude_id=uid)
+            if dup:
+                raise HTTPException(
+                    400,
+                    f"Another {new_role.replace('_', ' ')} already uses this password.",
+                )
+            patch["pinHash"] = hash_pin(raw_pin)
+        elif incoming_hash:
+            patch["pinHash"] = incoming_hash
+        # Always drop the legacy plaintext field from the persisted doc.
+        # We use a two-step $set/$unset dance below.
     # HIERARCHY: when a supervisor's permissions are being patched, clip
     # them to the parent admin's permissions so admins cannot ever grant a
     # supervisor more than they have themselves.
@@ -1085,7 +1203,14 @@ async def update_user(uid: str, body: UserPatch):
                     parent.get("permissions") or {},
                 )
     patch["updatedAt"] = now_iso()
-    await db.users.update_one({"id": uid}, {"$set": patch})
+    # If we set a new pinHash, also unset the legacy plaintext `pin`.
+    if "pinHash" in patch:
+        await db.users.update_one(
+            {"id": uid},
+            {"$set": patch, "$unset": {"pin": ""}},
+        )
+    else:
+        await db.users.update_one({"id": uid}, {"$set": patch})
     # HIERARCHY: when an admin's permissions change, cascade the clip to
     # every supervisor under that admin so revocations propagate.
     if "permissions" in patch and target_role == "admin":
@@ -1147,7 +1272,7 @@ async def update_user(uid: str, body: UserPatch):
                     )
             except Exception as e:
                 logger.warning("business_settings sync failed for %s: %s", uid, e)
-    return strip_mongo_id(updated)
+    return serialize_user_public(updated)
 
 
 @api.delete("/users/{uid}")
@@ -1369,9 +1494,13 @@ async def sync(since: Optional[str] = None):
         rows = await db[coll].find(q).to_list(5000)
         return [strip_mongo_id(r) for r in rows]
 
+    async def _fetch_users() -> List[Dict[str, Any]]:
+        rows = await db.users.find(q).to_list(5000)
+        return [serialize_user_public(r) for r in rows]
+
     return {
         "serverTime": now_iso(),
-        "users": await _fetch("users"),
+        "users": await _fetch_users(),
         "customers": await _fetch("customers"),
         "materials": await _fetch("materials"),
         "vehicles": await _fetch("vehicles"),
@@ -2043,3 +2172,60 @@ async def _enforce_single_super_admin():
 @app.on_event("shutdown")
 async def _shutdown():
     client.close()
+
+
+@app.on_event("startup")
+async def _migrate_plaintext_pins_to_hash():
+    """One-time migration: every user record still holding a plaintext
+    `pin` field is upgraded to a bcrypt `pinHash` and the `pin` field is
+    unset. Idempotent — records that already have a `pinHash` are left
+    alone. Runs at startup so a redeploy immediately closes the
+    plaintext-PIN gap in Mongo without operator action.
+
+    NOTE: bcrypt hashing 10 rounds is CPU-bound and blocks the loop.
+    We yield after every user so a large tenant migration doesn't
+    stall the event loop for other requests.
+    """
+    import asyncio
+
+    migrated = 0
+    skipped = 0
+    async for u in db.users.find({"pin": {"$exists": True, "$ne": None}}):
+        existing_hash = (u.get("pinHash") or "").strip()
+        plaintext = (u.get("pin") or "").strip()
+        if existing_hash:
+            # Already migrated — just clear the residual plaintext.
+            await db.users.update_one(
+                {"id": u["id"]},
+                {"$unset": {"pin": ""}},
+            )
+            skipped += 1
+            continue
+        if not plaintext:
+            await db.users.update_one(
+                {"id": u["id"]},
+                {"$unset": {"pin": ""}},
+            )
+            continue
+        try:
+            new_hash = hash_pin(plaintext)
+        except Exception as e:
+            logger.warning("Could not hash PIN for user %s: %s", u.get("id"), e)
+            continue
+        await db.users.update_one(
+            {"id": u["id"]},
+            {
+                "$set": {"pinHash": new_hash, "updatedAt": now_iso()},
+                "$unset": {"pin": ""},
+            },
+        )
+        migrated += 1
+        # Yield control between users so the event loop isn't
+        # monopolised by bcrypt rounds during a bulk migration.
+        await asyncio.sleep(0)
+    if migrated or skipped:
+        logger.info(
+            "PIN hash migration: %d hashed, %d already-hashed cleaned up.",
+            migrated,
+            skipped,
+        )

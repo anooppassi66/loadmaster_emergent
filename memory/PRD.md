@@ -1770,3 +1770,42 @@ Added a self-service "Trusted Devices" section to the Super Admin **Profile** sc
 **Verified**
 - Backend curl: added a legacy device, called touch with `"Windows · Chrome"`, verified list now shows the label + fresh timestamps.
 - Live browser test: seeded session as Super Admin Sandeep on his existing device — Profile → Trusted Devices now shows **"Linux · Chrome" · THIS DEVICE · Last used 9/16/2026** for the current install; other legacy devices remain as "Unknown device" until their next sign-in updates them.
+
+
+---
+
+## Updates (June 2026) — Bcrypt PIN Hashing & Supervisor Home
+
+**Security: Plaintext PINs replaced with bcrypt hashes end-to-end.**
+
+Previously every user record stored their 4-digit sign-in PIN as plaintext in Mongo (`user.pin`). A single DB dump would have leaked every credential. Now:
+
+- Backend (`server.py`)
+  - New helpers `hash_pin` / `verify_pin` / `user_matches_pin` / `_find_user_by_role_and_pin` (bcrypt with 10 rounds — matches the salt cost already used for security-question answers).
+  - `User` model: `pin` is `Optional[str]` (kept only for migration input) and a new `pinHash: Optional[str]` field is the source of truth.
+  - `serialize_user_public()` strips `pin` and `securityAnswerHash` from every user response but preserves `pinHash` so clients can perform offline sign-in.
+  - `/api/signin` now looks the user up by `phoneNorm` and verifies the PIN with `bcrypt.checkpw` (with a legacy plaintext fallback that only fires if the migration hasn't run yet).
+  - `/api/users` (POST/PATCH), `/api/bootstrap`, `/api/forgot-pin/reset`, and `/api/sync` all hash on write, strip on read, and drop the legacy `pin` field via `$unset` after every mutation.
+  - Duplicate-PIN uniqueness (one PIN per role) is now enforced via `_find_user_by_role_and_pin`, iterating the small set of users in the role and verifying each with `bcrypt.checkpw`.
+  - `@app.on_event("startup")` `_migrate_plaintext_pins_to_hash` idempotently hashes every `pin` still present in Mongo, unsets the plaintext, and yields between rows so the migration can't stall the event loop.
+
+- Frontend (`bcryptjs` 3.0.3)
+  - New `src/pinHash.ts` exports `hashPinLocal` and `verifyPinLocal` using `bcryptjs.hashSync` / `compareSync` (pure JS, works on Hermes and Expo Web).
+  - `User` type now carries `pinHash?: string` alongside a legacy-optional `pin?: string`; new records only write `pinHash`.
+  - `store.addUser`: hashes locally, stores `pinHash`, and pushes the plaintext PIN to the backend once so the server can enforce cross-tenant uniqueness before persisting its own hash.
+  - `store.updateUser`: bcrypt-aware duplicate check within the same role; rehashes locally and sends both plaintext (uniqueness) and `pinHash` (fallback) on the wire.
+  - `store.verifyLogin` and `store.signInByRole` now compare via `verifyPinLocal`, giving offline sign-in the same guarantees as the online path.
+  - `app/profile.tsx`: "Current PIN is incorrect" and "Pick a PIN different from the current one" checks now use `verifyPinLocal(pin, me)` — the plaintext PIN is never compared to a stored value.
+  - `app/users.tsx`: edit flow no longer pre-fills the PIN field (impossible from a hash) and only sends `pin` when the admin actually typed a new one.
+
+- Migration audit: 8 users migrated cleanly; 0 plaintext PINs remain in Mongo after startup. Verified with Sign-in as Super Admin (`9666888937` / `1111`), Admin (`9666505054` / `9666`), and Supervisor (`9666622222` / `2222`), plus wrong-PIN → 401, PIN-change → old fails / new works, duplicate-PIN → 400.
+
+**Supervisor Home dashboard is now reachable from the tab bar.**
+
+The previous session added a supervisor branch to `(tabs)/index.tsx` (Wallet Advance card + 7-tile Quick Actions) but `canAccessTab` still restricted supervisors to Trips + Drivers, so the branch was unreachable. Fixes:
+
+- `src/auth.tsx`: `canAccessTab` now includes `index` for supervisors → the bottom nav shows **Home · Trips · Drivers** with the Create Bill FAB in the middle.
+- `app/_layout.tsx`: auth redirect points supervisors at `/(tabs)` (Home) after login instead of `/(tabs)/trips`. The whitelist of supervisor-reachable tabs was extended to include `index`.
+- `app/(tabs)/index.tsx`: for supervisors the hero renders only business branding + notifications bell (no Net Balance / Total Debit / Total Credit / Total Trips), and the "Recent Payments" + "Customers" sections are hidden. Supervisors see exactly what the client asked for — Advance Remaining pill on top and the 7-tile Quick Actions grid: Add Trip, Add Customer, Attendance, Expenses, Add Material, Add Vehicle, Add Driver.
+
+Files changed: `backend/server.py`, `backend/requirements.txt` (no change — bcrypt was already present), `frontend/package.json`, `frontend/src/pinHash.ts` (new), `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/src/auth.tsx`, `frontend/app/(tabs)/index.tsx`, `frontend/app/_layout.tsx`, `frontend/app/profile.tsx`, `frontend/app/users.tsx`, `memory/test_credentials.md`.

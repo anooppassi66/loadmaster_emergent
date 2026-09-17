@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 34 backend regression for the plaintext-PIN → bcrypt migration. 13/13 pytest cases green in 4.65s against localhost:8001 (single worker due to shared in-memory rate limiter). Every one of the 9 review-request scenarios is covered: (1) Sign-in bcrypt path — POST /api/signin succeeds for super_admin (Sandeep 9666888937/1111), admin (Ravindar 9666505054/9666), supervisor (Giri 9666622222/2222); every response body has NO `pin` key and `pinHash` starts with `$2`. (2) Wrong PIN returns 401 with the exact 'Phone number and PIN do not match' message. (3) Rate limiter — 5 consecutive wrong PINs against a fresh phone (9000000001) flips the 6th attempt to 429 'Too many failed attempts. Try again in ~15 min.'; verified using an unused phone so we never lock out a real credential. (4) POST /api/users with `pin:5678` returns a supervisor whose payload has NO `pin` field and `pinHash` starts with `$2`; sign-in with the new phone/pin works and cleanup DELETE succeeds. (5) PATCH /api/users/{uid} with `{pin:4321}` rotates cleanly — old pin → 401, new pin → 200; response drops plaintext pin. (6) Duplicate-PIN uniqueness — a second admin with the same PIN as an existing admin gets 400 'Another admin already uses this password.'; a supervisor with the same PIN as that admin is accepted (cross-role). (7) Startup migration idempotency — GET /api/sync returns 8 users, every one has `pinHash`, none has `pin`; direct Mongo count on `users.pin` = 0. (8) Forgot-PIN flow — start → verify (case-insensitive answer) → reset with a fresh 4-digit PIN; old PIN 401, new PIN 200. Test uses a freshly created supervisor with known answer 'Biryani' to avoid touching Giri's real security answer. (9) Bootstrap endpoint — POST /api/bootstrap with users already present returns 400 'Users already exist. Use /users to add more.' No second super_admin was created. Post-run assertions: TEST_i34* leftovers = 0, total users still 8, `users.pin` count still 0, Giri still signs in with `2222` (credentials file remains accurate).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_34_pin_bcrypt.py",
+    "/app/test_reports/pytest/iteration_34.xml"
+  ],
+  "action_items": [
+    "None — the bcrypt PIN migration is fully green on the backend. Main agent can proceed with any frontend verification (offline sign-in via bcryptjs.compareSync) with confidence that the API contract is stable.",
+    "Optional hardening (non-blocking): server.py:889 rejects malformed PINs with 401 BEFORE hitting the rate-limit lookup, so a bot can spam the endpoint with garbage input without being throttled. Consider running _record_fail even on bad-format attempts, or add a coarser global limiter."
+  ],
+  "critical_code_review_comments": [
+    "server.py:569-581 (user_matches_pin) — legacy plaintext fallback is still live. Correct for a one-boot transition, but now that the migration reports 0 plaintext rows this branch is dead code; can be removed once you confirm no other Mongo instance (staging, backups being restored) still has plaintext pins.",
+    "server.py:584-598 (_find_user_by_role_and_pin) — iterates every user in a role and bcrypt-verifies each; O(n) per create/patch. Fine at current 8-user scale; if the tenant count grows past a few hundred admins per role, batch this or drop the uniqueness rule for a stronger 'display name' policy.",
+    "server.py:601-611 (serialize_user_public) — pops `pin` and `securityAnswerHash` but still returns `pinHash`. The frontend needs the hash for offline bcryptjs.compareSync (per the design note), so this is intentional; just document it clearly in the API contract so nobody accidentally strips pinHash for 'security' reasons.",
+    "server.py:889 (signin) — 401 on bad input is emitted BEFORE the _is_locked / _record_fail path. Bots can send `{phone:'x',pin:''}` to keep probing without ever tripping the rate limiter. Low severity but worth tightening.",
+    "server.py:1173-1189 (patch update_user) — if the client sends BOTH `pin` and `pinHash`, only `pin` is honored (incoming_hash is discarded because raw_pin != ''). Behavior is fine, but silently ignoring a hash the client also sent could confuse an offline device that queued both fields. Document precedence.",
+    "server.py:614-618 — rate limiter is a per-process in-memory dict. Multiple gunicorn workers or a container restart would reset it. Not an issue at current uvicorn single-worker setup but call it out before scaling."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_34_pin_bcrypt.py",
+    "/app/test_reports/pytest/iteration_34.xml",
+    "/app/test_reports/iteration_34.json"
+  ],
+  "success_rate": {
+    "backend": "100% (13/13 pytest cases pass, 4.65s)",
+    "frontend": "not tested — backend-only per review request"
+  },
+  "seed_data_creation": "Per-test throwaway users prefixed with TEST_i34_ (each test uses a fresh uuid4 tag for phone + name so xdist-safe). Every test hard-deletes its own users on exit and a final test_zzz_cleanup_created_users test verifies the module-level tracker is empty. Post-run Mongo state: 8 users (same as before), 0 rows with a `pin` field, Giri restored to PIN 2222.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Re-run with `pytest backend/tests/test_iteration_34_pin_bcrypt.py -v`. The rate-limit test uses phone 9000000001 which will remain locked for ~15 min in the backend's in-memory _reset_attempts dict after each run — that's expected and never touches production credentials. If iteration_35 needs to test signin flows against fresh phones inside 15 min, either pick a different fake phone or restart the backend (`sudo supervisorctl restart backend`) which clears the dict. Nothing else to remember; migration is idempotent so subsequent restarts will report `PIN hash migration: 0 hashed, 0 already-hashed cleaned up`.",
+  "rca_of_issue": "No bugs found. This iteration confirms the migration is complete and safe: (a) hash_pin/verify_pin round-trip cleanly; (b) user_matches_pin correctly prefers pinHash while keeping the plaintext fallback for a one-boot transition; (c) serialize_user_public strips `pin` on EVERY endpoint that returns a user (signin, users list, users POST/PATCH, sync); (d) startup migration is idempotent — zero plaintext PINs remain in Mongo and no user document contains a `pin` field; (e) forgot-pin reset writes a fresh bcrypt hash and $unsets the legacy field atomically; (f) POST /users and PATCH /users continue to enforce role-scoped PIN uniqueness through the bcrypt-aware _find_user_by_role_and_pin helper; (g) rate limiter still throttles brute-force attempts at 5 wrong PINs per phone. All acceptance criteria in the review request are met."
+}

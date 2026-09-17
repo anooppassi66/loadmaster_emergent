@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
 import { signOut, updateUser } from "../src/store";
+import { verifyPinLocal } from "../src/pinHash";
 import {
   apiListTrustedDevices,
   apiPatchBusinessSettings,
@@ -187,12 +188,12 @@ export default function ProfileScreen() {
     if (pinChanged) {
       if (!/^\d{4}$/.test(newPin)) errs.newPin = "PIN must be 4 digits";
       if (newPin !== confirmPin) errs.confirmPin = "PINs do not match";
-      if (newPin === me.pin) errs.newPin = "Pick a PIN different from the current one";
+      if (verifyPinLocal(newPin, me)) errs.newPin = "Pick a PIN different from the current one";
     }
     if (requiresCurrentPin) {
       if (!/^\d{4}$/.test(currentPin))
         errs.currentPin = "Enter your current 4-digit PIN";
-      else if (currentPin !== me.pin)
+      else if (!verifyPinLocal(currentPin, me))
         errs.currentPin = "Current PIN is incorrect";
     }
     if (answerChanged && !secA.trim())
