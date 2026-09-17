@@ -120,6 +120,44 @@ async function _writeOutbox(entries: OutboxEntry[]): Promise<void> {
   }
 }
 
+/**
+ * Purge every queued outbox operation that references a given customer
+ * (either the customer row itself, or a linked trip/payment/quote/
+ * purchase_bill created for that customer). Called from `deleteCustomer`
+ * so a customer that's already been deleted can never be re-uploaded by
+ * a stale offline mutation still sitting in the queue.
+ *
+ * @param customerId       The customer id being deleted.
+ * @param linkedIds        Ids of trips/payments/quotes/etc. that were
+ *                         also removed locally and must NOT be re-
+ *                         pushed to the server.
+ */
+export async function purgeOutboxForCustomer(
+  customerId: string,
+  linkedIds: string[],
+): Promise<void> {
+  const list = await _readOutbox();
+  if (list.length === 0) return;
+  const linkedSet = new Set(linkedIds);
+  const filtered = list.filter((e) => {
+    // Drop any op that would recreate/update the customer itself.
+    if (e.entity === "customers" && e.id === customerId) return false;
+    // Drop any op targeting a linked child row.
+    if (linkedSet.has(e.id)) return false;
+    // Drop any op whose payload still carries the deleted customerId
+    // (e.g. a queued trip create for the deleted customer).
+    const p: any = e.payload;
+    if (p && p.customerId === customerId) return false;
+    return true;
+  });
+  if (filtered.length !== list.length) {
+    console.log(
+      `[sync] purged ${list.length - filtered.length} outbox op(s) for deleted customer ${customerId}`,
+    );
+    await _writeOutbox(filtered);
+  }
+}
+
 async function _enqueueOutbox(entry: Omit<OutboxEntry, "queuedAt" | "attempts">): Promise<void> {
   const list = await _readOutbox();
   // De-dupe: same entity+id — replace previous op with the newest one so
@@ -386,6 +424,52 @@ export async function pullFromServer(): Promise<SyncStats> {
     }
   }
   await AsyncStorage.setItem(LAST_SYNC, data.serverTime);
+
+  // ─── Cascade-prune orphaned local rows ───────────────────────────
+  // When a customer is deleted the server hard-deletes every linked
+  // trip/payment/quote/purchase_bill AND tombstones the customer row.
+  // Other devices only ever see the customer tombstone via /api/sync
+  // (the linked rows are already gone from the server so /sync can't
+  // return them). Any linked rows still cached locally on this device
+  // must be pruned now — otherwise a delete performed on Device A
+  // would leave orphan trips on Device B forever.
+  //
+  // Also runs on the initial full-sync so a fresh install can never
+  // resurrect linked rows that were left in an old backup.
+  try {
+    const incomingCustomers: any[] = (data as any).customers || [];
+    const deletedCustomerIds = new Set<string>(
+      incomingCustomers.filter((c) => c?.deleted === true).map((c) => c.id),
+    );
+    if (deletedCustomerIds.size > 0) {
+      const cascade = async (
+        cacheKey: string,
+        fk: string = "customerId",
+      ) => {
+        try {
+          const raw = await AsyncStorage.getItem(cacheKey);
+          if (!raw) return;
+          const rows: any[] = JSON.parse(raw);
+          if (!Array.isArray(rows) || rows.length === 0) return;
+          const kept = rows.filter((r) => !deletedCustomerIds.has(r?.[fk]));
+          if (kept.length !== rows.length) {
+            await AsyncStorage.setItem(cacheKey, JSON.stringify(kept));
+          }
+        } catch {
+          /* best-effort */
+        }
+      };
+      await Promise.all([
+        cascade("gsm:trips"),
+        cascade("gsm:payments"),
+        cascade("gsm:quotes"),
+        cascade("gsm:purchase_bills"),
+      ]);
+    }
+  } catch {
+    /* cascade prune is best-effort — merge already succeeded */
+  }
+
   // Post-sync safety: if the currently signed-in user (or their parent
   // admin) has just been disabled by the Super Admin, fire the hook so
   // the app forces sign-out. This keeps devices that were already

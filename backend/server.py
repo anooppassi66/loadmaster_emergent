@@ -1232,6 +1232,71 @@ def make_crud(name: str, collection: str, ModelCls):
     return _list, _create, _update, _delete
 
 
+# ─────────────────────────────────────────────────────────────────────
+# CUSTOMER CASCADE DELETE — REGISTERED BEFORE `make_crud("customers")`
+# ─────────────────────────────────────────────────────────────────────
+# FastAPI uses first-match routing, so this DELETE handler MUST be
+# declared before `make_crud("customers", ...)` (which registers its
+# own soft-delete DELETE). Deleting a customer permanently removes
+# every record that references them:
+#   • Trips  (customerId)
+#   • Payments (customerId)
+#   • Quotes / Invoices (customerId)
+#   • Purchase Bills (customerId)
+#
+# The customer row itself is REPLACED with a tombstone
+# (`{id, deleted: true, deletedAt: now, updatedAt: now}`) so offline
+# devices still holding the customer in their local cache learn of the
+# deletion via /api/sync and drop their cached copies (including
+# cascade-pruning linked rows client-side).
+
+# Collections that must be swept when a customer is deleted. Each entry
+# is (collection_name, foreign_key). Keep in sync with any new customer-
+# linked collection added later.
+_CUSTOMER_LINKED_COLLECTIONS: List[tuple] = [
+    ("trips", "customerId"),
+    ("payments", "customerId"),
+    ("quotes", "customerId"),
+    ("purchase_bills", "customerId"),
+]
+
+
+@api.delete("/customers/{oid}", name="delete_customer_cascade")
+async def _delete_customer_cascade(
+    oid: str,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    """Delete a customer AND cascade-delete every row that references
+    them. Linked rows (trips, payments, quotes, purchase_bills) are
+    HARD-deleted because there is no possible reason to resurrect a
+    trip whose customer no longer exists. The customer row is kept as
+    a tombstone so other devices' /api/sync delta learns of the
+    deletion and can prune their local caches.
+    """
+    del actor  # auth already validated by dependency
+    now = now_iso()
+    counts: Dict[str, int] = {}
+    for coll, fk in _CUSTOMER_LINKED_COLLECTIONS:
+        res = await db[coll].delete_many({fk: oid})
+        counts[coll] = res.deleted_count or 0
+
+    await db.customers.update_one(
+        {"id": oid},
+        {
+            "$set": {
+                "id": oid,
+                "deleted": True,
+                "deletedAt": now,
+                "updatedAt": now,
+            }
+        },
+        upsert=True,
+    )
+
+    logger.info("Cascade-deleted customer %s: %s", oid, counts)
+    return {"ok": True, "customerId": oid, "cascadeDeleted": counts}
+
+
 make_crud("customers", "customers", Customer)
 make_crud("materials", "materials", Material)
 make_crud("vehicles", "vehicles", Vehicle)

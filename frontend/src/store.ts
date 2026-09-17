@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
-import { pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
+import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 
 const K = {
   customers: "gsm:customers",
@@ -975,29 +975,75 @@ export async function deleteExpense(id: string): Promise<void> {
 }
 
 export async function deleteCustomer(id: string): Promise<void> {
+  // Cascade-delete every locally-cached row linked to this customer so
+  // nothing lingers on-device. The backend performs the authoritative
+  // cascade (hard-delete of trips/payments/quotes/purchase_bills +
+  // customer tombstone) via DELETE /api/customers/{id}, but we also
+  // do it locally so the UI reflects the deletion instantly.
+  //
   // RAW reads so we only remove the customer's own rows and never
   // silently drop cross-tenant records from local cache.
-  const [customers, trips, payments] = await Promise.all([
+  const [customers, trips, payments, quotes, purchaseBills] = await Promise.all([
     listAllCustomersRaw(),
     listAllTripsRaw(),
     listAllPaymentsRaw(),
+    readList<QuoteRecord>(K.quotes),
+    readList<PurchaseBill>(K.purchaseBills),
   ]);
+
+  // Collect ids of every child row we're about to drop — the outbox
+  // must forget any queued create/update for these ids too, otherwise
+  // a stale offline mutation could recreate an orphan trip/payment.
+  const linkedIds: string[] = [];
+  const filteredTrips = trips.filter((t) => {
+    if (t.customerId === id) {
+      if (t.id) linkedIds.push(t.id);
+      return false;
+    }
+    return true;
+  });
+  const filteredPayments = payments.filter((p) => {
+    if (p.customerId === id) {
+      if (p.id) linkedIds.push(p.id);
+      return false;
+    }
+    return true;
+  });
+  const filteredQuotes = quotes.filter((q: any) => {
+    if (q.customerId === id) {
+      if (q.id) linkedIds.push(q.id);
+      return false;
+    }
+    return true;
+  });
+  const filteredPurchaseBills = purchaseBills.filter((b: any) => {
+    if (b.customerId === id) {
+      if (b.id) linkedIds.push(b.id);
+      return false;
+    }
+    return true;
+  });
+
   await Promise.all([
     writeList(
       K.customers,
       customers.filter((c) => c.id !== id),
     ),
-    writeList(
-      K.trips,
-      trips.filter((t) => t.customerId !== id),
-    ),
-    writeList(
-      K.payments,
-      payments.filter((p) => p.customerId !== id),
-    ),
+    writeList(K.trips, filteredTrips),
+    writeList(K.payments, filteredPayments),
+    writeList(K.quotes, filteredQuotes),
+    writeList(K.purchaseBills, filteredPurchaseBills),
   ]);
-  // Best-effort backend delete of the customer only — orphan trips /
-  // payments will be pruned by /api/sync tombstones on other devices.
+
+  // Purge any queued outbox ops for this customer OR its linked rows.
+  // If we don't do this, an offline queued create for a trip against
+  // the deleted customer would be pushed on next flush and recreate an
+  // orphan on the server.
+  await purgeOutboxForCustomer(id, linkedIds);
+
+  // Server-side cascade delete — hard-deletes every linked trip /
+  // payment / quote / purchase bill and tombstones the customer so
+  // other devices learn of the deletion via /api/sync.
   pushDelete("customers", id);
 }
 
