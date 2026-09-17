@@ -26,6 +26,22 @@ db = client[os.environ["DB_NAME"]]
 app = FastAPI(title="GSM Suppliers API")
 api = APIRouter(prefix="/api")
 
+# ─────────────────────────────────────────────────────────────────────
+# Kubernetes health probe — MUST be registered BEFORE anything else so
+# it stays reachable even if a later import, startup event, or router
+# registration throws. The deployment ingress hits plain `/health`
+# (no `/api` prefix) and `/api/health` (through the app ingress) —
+# both return 200 immediately with no DB dependency.
+# ─────────────────────────────────────────────────────────────────────
+@app.get("/health")
+async def _health_root() -> Dict[str, str]:  # noqa: E501 — kept adjacent to app init
+    return {"status": "ok"}
+
+
+@app.get("/api/health")
+async def _health_api() -> Dict[str, str]:
+    return {"status": "ok"}
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("gsm")
 
@@ -1847,17 +1863,9 @@ async def revoke_trusted_device(user_id: str, device_id: str):
 app.include_router(api)
 
 
-# Kubernetes liveness/readiness probe — plain `/health` (no /api prefix)
-# so the deployment ingress can hit it directly without matching the
-# frontend rules.
-@app.get("/health")
-async def _health():
-    return {"status": "ok"}
-
-
-@api.get("/health")
-async def _api_health():
-    return {"status": "ok"}
+# Kubernetes health probe is registered at the very top of this file
+# (right after `app = FastAPI(...)`) so it stays reachable even if a
+# later import or startup event throws. See `_health_root` / `_health_api`.
 
 
 app.add_middleware(
