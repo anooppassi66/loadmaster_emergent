@@ -628,6 +628,22 @@ export default function HomeScreen() {
                   onPress={() => router.push("/add-driver")}
                   iconColor="#14B8A6"
                 />
+                <ActionTile
+                  testID="home-sup-purchase-bills"
+                  iconSet="mdi"
+                  iconName="file-document-outline"
+                  label="Purchase Bills"
+                  onPress={() => router.push("/purchase-bills")}
+                  iconColor="#0891B2"
+                />
+                <ActionTile
+                  testID="home-sup-my-profile"
+                  iconSet="ion"
+                  iconName="person-circle"
+                  label="My Profile"
+                  onPress={() => router.push("/profile")}
+                  iconColor="#6366F1"
+                />
               </View>
             </View>
           </>
