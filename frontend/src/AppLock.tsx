@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -201,7 +200,12 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     <View style={{ flex: 1 }}>
       {children}
       <View style={styles.lockRoot}>
-        <BrandMask compact />
+        {/* Solid white sheet — no GSM logo behind the PIN card so the
+            loading/lock screen reads as a clean minimal surface. */}
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: "#FFFFFF" }]}
+        />
         <View style={styles.lockCenter}>
           <View style={styles.lockCard}>
             <View style={styles.iconWrap}>
@@ -356,27 +360,17 @@ function Keypad({
  * Full-screen white sheet with the GSM Suppliers logo — used both as
  * the recents-preview mask and as the background of the lock screen.
  */
+/**
+ * BrandMask — deprecated. Previously drew the full-screen GSM
+ * SUPPLIERS logo behind the App Lock PIN pad and the recents preview.
+ * Removed per user request so the loading/lock screen has no logo.
+ * Kept as a no-op stub to preserve import compatibility.
+ */
 function BrandMask({ compact = false }: { compact?: boolean }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        { backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-      ]}
-    >
-      <Image
-        source={require("../assets/images/logo.png")}
-        style={{
-          width: compact ? 120 : 180,
-          height: compact ? 120 : 180,
-          borderRadius: 24,
-        }}
-        resizeMode="contain"
-      />
-    </View>
-  );
+  void compact;
+  return null;
 }
+void BrandMask;
 
 const styles = StyleSheet.create({
   lockRoot: {
