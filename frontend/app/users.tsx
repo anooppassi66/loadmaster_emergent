@@ -495,12 +495,13 @@ export default function UsersScreen() {
             />
             <Field
               testID="user-pin"
-              label="4-digit PIN"
+              label={editId ? "New 4-digit PIN (optional)" : "4-digit PIN"}
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
                 setErrors((e) => ({ ...e, pin: undefined }));
               }}
+              placeholder={editId ? "Leave blank to keep current PIN" : "e.g. 1234"}
               keyboardType="number-pad"
               secureTextEntry={!showPin}
               maxLength={4}
@@ -521,6 +522,13 @@ export default function UsersScreen() {
                 </Pressable>
               }
             />
+            {editId ? (
+              <Text style={styles.pinHint}>
+                🔒 PINs are stored securely (bcrypt) and can&apos;t be
+                shown once saved. Type a new 4-digit PIN only if you want
+                to change it — leave blank to keep the existing one.
+              </Text>
+            ) : null}
             <SelectRow
               testID="user-role"
               label="Role"
@@ -1846,6 +1854,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.muted,
     marginTop: 2,
+  },
+  pinHint: {
+    fontSize: 12,
+    color: colors.muted,
+    lineHeight: 17,
+    marginTop: -8,
+    marginBottom: 8,
+    paddingHorizontal: 2,
   },
   permRow: {
     flexDirection: "row",
