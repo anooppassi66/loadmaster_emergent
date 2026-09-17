@@ -12,6 +12,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";
 import { signOut } from "./store";
+import { verifyPinLocal } from "./pinHash";
 import { useRouter } from "expo-router";
 import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
 
@@ -166,7 +167,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const tryUnlock = (candidate: string) => {
     if (!user) return;
     if (candidate.length !== 4) return;
-    if (candidate === (user.pin || "")) {
+    // Compare against the user's bcrypt hash (or legacy plaintext PIN
+    // if the local cache hasn't caught up with the migration yet).
+    if (verifyPinLocal(candidate, user)) {
       markSessionUnlocked();
       setPin("");
       setAttempts(0);
