@@ -243,6 +243,14 @@ const s = StyleSheet.create({
   fieldInput: {
     flex: 1,
     fontSize: 16,
+    // On RN Web (Emergent preview) TextInput renders as an <input>
+    // which shows the browser's default black focus outline. Set
+    // outlineWidth to 0 so the field's own rounded border is the
+    // only focus indicator. `outline*` keys are ignored on native.
+    // @ts-expect-error - web-only style
+    outlineWidth: 0,
+    // @ts-expect-error - web-only style
+    outlineStyle: "none",
     color: colors.onSurface,
     paddingVertical: 14,
   },

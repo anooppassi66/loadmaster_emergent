@@ -197,37 +197,36 @@ export default function AddDriverScreen() {
             autoFocus
             error={errors.name}
           />
-          <View style={styles.phoneRow}>
-            <View style={{ flex: 1 }}>
-              <Field
-                testID="add-driver-phone"
-                label="Phone (optional)"
-                placeholder="10-digit mobile number"
-                value={phone}
-                onChangeText={(t) => {
-                  setPhone(t.replace(/\D/g, "").slice(0, 10));
-                  if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
-                }}
-                keyboardType="phone-pad"
-                maxLength={10}
-                mono
-                error={errors.phone}
-              />
-            </View>
-            <Pressable
-              testID="add-driver-pick-contact"
-              onPress={onPickContact}
-              style={({ pressed }) => [
-                styles.contactBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Pick from Contacts"
-            >
-              <Ionicons name="person-circle" size={20} color="#FFFFFF" />
-              <Text style={styles.contactBtnText}>Contacts</Text>
-            </Pressable>
-          </View>
+          <Field
+            testID="add-driver-phone"
+            label="Phone (optional)"
+            placeholder="10-digit mobile number"
+            value={phone}
+            onChangeText={(t) => {
+              setPhone(t.replace(/\D/g, "").slice(0, 10));
+              if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
+            }}
+            keyboardType="phone-pad"
+            maxLength={10}
+            mono
+            error={errors.phone}
+            right={
+              <Pressable
+                testID="add-driver-pick-contact"
+                onPress={onPickContact}
+                style={({ pressed }) => [
+                  styles.contactBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Pick from Contacts"
+                hitSlop={6}
+              >
+                <Ionicons name="person-circle" size={18} color="#FFFFFF" />
+                <Text style={styles.contactBtnText}>Contacts</Text>
+              </Pressable>
+            }
+          />
 
           {/* Driver Type toggle */}
           <Text style={styles.fieldLabel}>DRIVER TYPE</Text>
@@ -445,15 +444,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
     backgroundColor: colors.brandPrimary,
-    paddingHorizontal: spacing.md,
-    height: 46,
-    borderRadius: 10,
-    marginBottom: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginLeft: spacing.xs,
   },
   contactBtnText: {
     color: "#FFFFFF",
     fontWeight: "700",
-    fontSize: 13,
+    fontSize: 12,
   },
   section: {
     color: colors.muted,
