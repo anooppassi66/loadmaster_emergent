@@ -579,6 +579,8 @@ export default function HomeScreen() {
                   label="Add Trip"
                   onPress={() => router.push("/add-trip")}
                   iconColor="#DC2626"
+                  disabled={!hasAccess(me, "canAccessTrips")}
+                  disabledReason="Ask your admin to grant Trips access."
                 />
                 <ActionTile
                   testID="home-sup-add-customer"
@@ -587,6 +589,8 @@ export default function HomeScreen() {
                   label="Add Customer"
                   onPress={() => router.push("/add-customer")}
                   iconColor="#2563EB"
+                  disabled={!hasAccess(me, "canAddCustomer")}
+                  disabledReason="Ask your admin to grant the Add Customer permission."
                 />
                 <ActionTile
                   testID="home-sup-attendance"
@@ -595,6 +599,8 @@ export default function HomeScreen() {
                   label="Attendance"
                   onPress={() => router.push("/attendance")}
                   iconColor="#7C3AED"
+                  disabled={!hasAccess(me, "canMarkAttendance")}
+                  disabledReason="Ask your admin to grant the Attendance permission."
                 />
                 <ActionTile
                   testID="home-sup-expenses"
@@ -603,6 +609,8 @@ export default function HomeScreen() {
                   label="Expenses"
                   onPress={() => router.push("/add-expense")}
                   iconColor="#DC2626"
+                  disabled={!hasAccess(me, "canAddExpense")}
+                  disabledReason="Ask your admin to grant the Expenses permission."
                 />
                 <ActionTile
                   testID="home-sup-add-material"
@@ -611,6 +619,8 @@ export default function HomeScreen() {
                   label="Add Material"
                   onPress={() => router.push("/add-material")}
                   iconColor="#F59E0B"
+                  disabled={!hasAccess(me, "canAccessMaterials")}
+                  disabledReason="Ask your admin to grant Materials access."
                 />
                 <ActionTile
                   testID="home-sup-add-vehicle"
@@ -619,6 +629,8 @@ export default function HomeScreen() {
                   label="Add Vehicle"
                   onPress={() => router.push("/add-vehicle")}
                   iconColor="#0EA5E9"
+                  disabled={!hasAccess(me, "canAddVehicle")}
+                  disabledReason="Ask your admin to grant the Add Vehicle permission."
                 />
                 <ActionTile
                   testID="home-sup-add-driver"
@@ -627,6 +639,8 @@ export default function HomeScreen() {
                   label="Add Driver"
                   onPress={() => router.push("/add-driver")}
                   iconColor="#14B8A6"
+                  disabled={!hasAccess(me, "canAddDriver")}
+                  disabledReason="Ask your admin to grant the Add Driver permission."
                 />
                 <ActionTile
                   testID="home-sup-purchase-bills"
@@ -1011,6 +1025,8 @@ function ActionTile({
   onPress,
   iconColor,
   bgColor,
+  disabled,
+  disabledReason,
   testID,
 }: {
   iconSet: "ion" | "mdi";
@@ -1022,24 +1038,56 @@ function ActionTile({
   /** Kept for backward-compat with the pastel variant; not used
    *  by the new white-card + solid-icon-square design. */
   bgColor?: string;
+  /** When true, the tile stays visible in the same position but is
+   *  greyed out and taps show `disabledReason` via a toast instead
+   *  of navigating anywhere. */
+  disabled?: boolean;
+  disabledReason?: string;
   testID?: string;
 }) {
   const IconCmp: any = iconSet === "ion" ? Ionicons : MaterialCommunityIcons;
+  const toast = useToast();
   // `bgColor` is intentionally unread — the new tile draws a solid
   // coloured square around a white icon glyph, so the pastel
   // background prop is no longer needed. Kept in the signature so
   // existing call-sites don't have to change.
   void bgColor;
+  const handlePress = () => {
+    if (disabled) {
+      toast.show(
+        disabledReason ||
+          "Not allowed. Ask your admin to enable this permission.",
+        "info",
+      );
+      return;
+    }
+    onPress();
+  };
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
-      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.85 }]}
+      onPress={handlePress}
+      style={({ pressed }) => [
+        styles.actionTile,
+        pressed && !disabled ? { opacity: 0.85 } : null,
+        disabled ? styles.actionTileDisabled : null,
+      ]}
     >
-      <View style={[styles.actionIcon, { backgroundColor: iconColor }]}>
+      <View
+        style={[
+          styles.actionIcon,
+          { backgroundColor: disabled ? "#CBD5E1" : iconColor },
+        ]}
+      >
         <IconCmp name={iconName as any} size={24} color="#FFFFFF" />
       </View>
-      <Text style={styles.actionLabel} numberOfLines={2}>
+      <Text
+        style={[
+          styles.actionLabel,
+          disabled ? styles.actionLabelDisabled : null,
+        ]}
+        numberOfLines={2}
+      >
         {label}
       </Text>
     </Pressable>
@@ -1388,6 +1436,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actionTileDisabled: {
+    opacity: 0.55,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  actionLabelDisabled: {
+    color: colors.muted,
   },
   actionIconWrap: {
     display: "none" as any,
