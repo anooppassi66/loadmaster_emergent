@@ -13,7 +13,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Attach a photo of the bill to a trip",
         "NSPhotoLibraryUsageDescription": "Attach a bill photo from your library",
-        "NSLocationWhenInUseUsageDescription": "Pin loading points & delivery sites on your trips"
+        "NSLocationWhenInUseUsageDescription": "Pin loading points & delivery sites on your trips",
+        "NSContactsUsageDescription": "Pick a customer or driver phone number"
       }
     },
     "android": {
@@ -27,7 +28,8 @@
         "READ_EXTERNAL_STORAGE",
         "READ_MEDIA_IMAGES",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "READ_CONTACTS"
       ]
     },
     "web": {
@@ -70,6 +72,12 @@
         {
           "photosPermission": "Attach a bill photo from your library",
           "cameraPermission": "Take a photo of the bill"
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pick a customer or driver phone number"
         }
       ],
       [

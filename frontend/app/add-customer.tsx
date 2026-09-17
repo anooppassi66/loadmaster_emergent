@@ -1,10 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +25,12 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
 import type { User } from "../src/types";
+import {
+  openAppSettings,
+  PermissionSettingsError,
+  pickPhoneContact,
+} from "../src/pickPhoneContact";
+import Ionicons from "@react-native-vector-icons/ionicons";
 
 type Errors = Partial<Record<"name" | "phone", string>>;
 
@@ -65,6 +74,32 @@ export default function AddCustomerScreen() {
       setOwnerAdminId(c.adminId || null);
     })();
   }, [params.editId]);
+
+  const onPickContact = async () => {
+    try {
+      const c = await pickPhoneContact();
+      setPhone(c.phone);
+      // Auto-fill the customer name only when the user hasn't typed
+      // anything yet — never overwrite what they've already entered.
+      if (!name.trim() && c.name) setName(c.name);
+      if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
+      toast.success(`Imported ${c.name || "contact"}`);
+    } catch (err: any) {
+      if (err instanceof PermissionSettingsError) {
+        Alert.alert(
+          "Contacts blocked",
+          err.message,
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => openAppSettings() },
+          ],
+          { cancelable: true },
+        );
+        return;
+      }
+      toast.show(err?.message || "Couldn't pick a contact.", "info");
+    }
+  };
 
   const onSave = async () => {
     const e: Errors = {};
@@ -154,20 +189,37 @@ export default function AddCustomerScreen() {
             autoFocus={!editing}
             error={errors.name}
           />
-          <Field
-            testID="add-customer-phone"
-            label="Phone Number"
-            placeholder="10-digit mobile number"
-            value={phone}
-            onChangeText={(t) => {
-              setPhone(t.replace(/\D/g, "").slice(0, 10));
-              if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
-            }}
-            keyboardType="phone-pad"
-            maxLength={10}
-            mono
-            error={errors.phone}
-          />
+          <View style={styles.phoneRow}>
+            <View style={{ flex: 1 }}>
+              <Field
+                testID="add-customer-phone"
+                label="Phone Number"
+                placeholder="10-digit mobile number"
+                value={phone}
+                onChangeText={(t) => {
+                  setPhone(t.replace(/\D/g, "").slice(0, 10));
+                  if (errors.phone) setErrors((p) => ({ ...p, phone: undefined }));
+                }}
+                keyboardType="phone-pad"
+                maxLength={10}
+                mono
+                error={errors.phone}
+              />
+            </View>
+            <Pressable
+              testID="add-customer-pick-contact"
+              onPress={onPickContact}
+              style={({ pressed }) => [
+                styles.contactBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Pick from Contacts"
+            >
+              <Ionicons name="person-circle" size={20} color="#FFFFFF" />
+              <Text style={styles.contactBtnText}>Contacts</Text>
+            </Pressable>
+          </View>
           <Field
             testID="add-customer-address"
             label="Address (optional)"
@@ -230,5 +282,29 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: 1,
+  },
+  phoneRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: spacing.sm,
+  },
+  contactBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.md,
+    height: 46,
+    borderRadius: 10,
+    // Sits at the bottom of the row so it aligns with the Field's input
+    // box (not the label). Small bottom-offset compensates for the
+    // Field's error-line reserve.
+    marginBottom: 2,
+  },
+  contactBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 13,
   },
 });
