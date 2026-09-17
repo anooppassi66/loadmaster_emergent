@@ -220,10 +220,9 @@ export default function AddDriverScreen() {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Pick from Contacts"
-                hitSlop={6}
+                hitSlop={8}
               >
-                <Ionicons name="person-circle" size={18} color="#FFFFFF" />
-                <Text style={styles.contactBtnText}>Contacts</Text>
+                <Ionicons name="person-circle" size={22} color="#FFFFFF" />
               </Pressable>
             }
           />
@@ -439,20 +438,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   contactBtn: {
-    flexDirection: "row",
+    // Icon-only circular button that sits inside the phone Field's
+    // right slot.
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.brandPrimary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
     marginLeft: spacing.xs,
   },
   contactBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 12,
+    display: "none",
   },
   section: {
     color: colors.muted,
