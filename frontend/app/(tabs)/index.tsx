@@ -548,24 +548,30 @@ export default function HomeScreen() {
                 testID="home-supervisor-advance"
                 onPress={() => router.push("/supervisor-advances")}
                 style={({ pressed }) => [
-                  styles.supAdvanceCard,
-                  pressed && { opacity: 0.9 },
+                  styles.walletCard,
+                  pressed && { opacity: 0.92 },
                 ]}
               >
-                <View style={styles.supAdvanceIcon}>
+                <View style={styles.walletBadge}>
                   <MaterialCommunityIcons
-                    name="hand-coin-outline"
-                    size={22}
-                    color="#FFFFFF"
+                    name="wallet-outline"
+                    size={26}
+                    color="#2563EB"
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.supAdvanceLabel}>Advance Remaining</Text>
-                  <Text style={styles.supAdvanceValue}>
-                    ₹{Math.round(supAdvance.remaining).toLocaleString("en-IN")}
+                  <Text style={styles.walletLabel}>MY WALLET</Text>
+                  <Text style={styles.walletValue}>
+                    ₹
+                    {Math.round(supAdvance.remaining).toLocaleString("en-IN")}
+                    .00
+                  </Text>
+                  <Text style={styles.walletHint}>
+                    Advance received ₹
+                    {Math.round(supAdvance.total).toLocaleString("en-IN")}.00
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+                <Ionicons name="chevron-forward" size={22} color="#2563EB" />
               </Pressable>
             </View>
 
@@ -1450,9 +1456,51 @@ const styles = StyleSheet.create({
   actionIconText: {
     display: "none" as any,
   },
-  // Supervisor-only "Advance Remaining" card that sits above the
-  // supervisor's Quick Actions on the Home tab. Tap to open the full
-  // supervisor advances screen.
+  // Supervisor-only "MY WALLET" card that sits above the supervisor's
+  // Quick Actions on the Home tab. Light-blue pastel background with
+  // a white circular wallet badge — matches the client's mock.
+  walletCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: "#EFF6FF",
+    borderColor: "#DBEAFE",
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  walletBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  walletLabel: {
+    color: "#2563EB",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  walletValue: {
+    color: "#1D4ED8",
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 2,
+    fontVariant: ["tabular-nums"],
+  },
+  walletHint: {
+    color: "#3B82F6",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  // Legacy supervisor advance card — kept for reference but no longer
+  // referenced by the JSX; the new walletCard/walletBadge/... styles
+  // above have replaced it.
   supAdvanceCard: {
     flexDirection: "row",
     alignItems: "center",
