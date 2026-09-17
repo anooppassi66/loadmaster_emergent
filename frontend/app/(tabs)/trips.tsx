@@ -461,38 +461,10 @@ export default function TripsScreen() {
               ) : null}
             </Pressable>
           ) : null}
-          {isSupervisor && me?.permissions?.canAddExpense !== false ? (
-            <Pressable
-              testID="trips-add-expense-btn"
-              onPress={() => router.push("/add-expense")}
-              style={({ pressed }) => [
-                styles.iconAction,
-                pressed && { opacity: 0.75 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons name="cash-outline" size={20} color={colors.success} />
-            </Pressable>
-          ) : null}
-          {(!isSupervisor ||
-            me?.permissions?.canMarkAttendance !== false) &&
-          me ? (
-            <Pressable
-              testID="trips-attendance-btn"
-              onPress={() => router.push("/attendance")}
-              style={({ pressed }) => [
-                styles.iconAction,
-                pressed && { opacity: 0.75 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons
-                name="calendar-outline"
-                size={20}
-                color={colors.brandPrimary}
-              />
-            </Pressable>
-          ) : null}
+          {/* Expense + Attendance shortcuts removed per user request
+              (Sep 2026). Both are still reachable from the supervisor
+              Home Quick Actions grid — the top-bar is intentionally
+              lean now. */}
           <Pressable
             testID="trips-add-btn"
             onPress={() => router.push("/add-trip")}
