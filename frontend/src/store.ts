@@ -1421,16 +1421,16 @@ export async function addUser(input: {
   }
   const q = (input.securityQuestion || "").trim() || undefined;
   const a = (input.securityAnswer || "").trim();
-  // Hash the PIN locally so the client's cache stays in the same shape
-  // the server persists (bcrypt). We still send the plaintext `pin` on
-  // the wire so the backend can enforce cross-tenant uniqueness — TLS
-  // protects it in transit.
+  // Store BOTH the plaintext PIN (so Super Admins can view it in the
+  // Users editor) and its bcrypt hash (so offline sign-in remains
+  // secure). The server persists both fields too.
   const pinPlain = input.pin.trim();
   const pinHashed = hashPinLocal(pinPlain);
   const u: User = {
     id: uid(),
     name: input.name.trim(),
     phone: input.phone.trim(),
+    pin: pinPlain,
     pinHash: pinHashed,
     role: input.role,
     createdAt: new Date().toISOString(),
@@ -1504,10 +1504,11 @@ export async function updateUser(
     }
     pinPlainForWire = newPinPlain;
     localPatch.pinHash = hashPinLocal(newPinPlain);
-    // Drop the plaintext from what we persist locally.
-    delete localPatch.pin;
+    // Retain the plaintext locally too — Super Admins can view it in
+    // the Users editor to help staff recover a forgotten PIN.
+    localPatch.pin = newPinPlain;
   }
-  const next = list.map((u) => (u.id === id ? { ...u, ...localPatch, pin: undefined } : u));
+  const next = list.map((u) => (u.id === id ? { ...u, ...localPatch } : u));
   await writeList(K.users, next);
   // Push to backend. If it rejects with a semantic 400 (dup phone / dup
   // pin), roll back the local mutation and re-throw so the UI can surface

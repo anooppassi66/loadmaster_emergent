@@ -129,10 +129,11 @@ export default function UsersScreen() {
       if (editing) {
         setName(editing.name);
         setPhone(editing.phone);
-        // PIN is stored as bcrypt hash now — never pre-fill it; the
-        // admin must type a new 4-digit PIN if they want to change it,
-        // otherwise leaving it blank keeps the existing one.
-        setPin("");
+        // Pre-fill the PIN if we still have the plaintext on-device
+        // (small-business ledger app: Super Admins routinely help users
+        // recover forgotten PINs). If it's blank the admin can either
+        // leave it blank to keep the existing PIN, or type a new one.
+        setPin(editing.pin || "");
         // Keep the real role — including super_admin — so the edit doesn't
         // silently downgrade the Super Admin.
         setRole(editing.role === "supervisor" ? "supervisor" : "admin");
@@ -495,7 +496,7 @@ export default function UsersScreen() {
             />
             <Field
               testID="user-pin"
-              label={editId ? "New 4-digit PIN (optional)" : "4-digit PIN"}
+              label={editId ? "4-digit PIN" : "4-digit PIN"}
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
@@ -522,11 +523,11 @@ export default function UsersScreen() {
                 </Pressable>
               }
             />
-            {editId ? (
+            {editId && !pin ? (
               <Text style={styles.pinHint}>
-                🔒 PINs are stored securely (bcrypt) and can&apos;t be
-                shown once saved. Type a new 4-digit PIN only if you want
-                to change it — leave blank to keep the existing one.
+                🔒 This user hasn&apos;t re-saved their PIN yet, so it
+                isn&apos;t visible here. Type a new 4-digit PIN to reset
+                it — the new one will be visible from now on.
               </Text>
             ) : null}
             <SelectRow

@@ -600,13 +600,15 @@ async def _find_user_by_role_and_pin(
 
 def serialize_user_public(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Return a copy of a user document safe to send over the wire.
-    Strips the legacy plaintext `pin` field but keeps `pinHash` so that
-    clients can still perform bcrypt-based offline sign-in on cached
-    users. `securityAnswerHash` is also kept out to reduce attack
-    surface — clients never need it because the recovery flow is
-    server-side."""
+    Keeps the 4-digit `pin` alongside `pinHash` so Super Admins can
+    view/reset a user's PIN from the Users editor (this app is used by
+    trusted small-business staff who routinely help forgetful drivers
+    log back in — recoverable PINs are an explicit product requirement).
+    Sign-in and offline lock use `pinHash` for verification; the raw
+    `pin` is never used for authentication. `securityAnswerHash` is
+    still kept out of the response — clients never need it because the
+    recovery flow is server-side."""
     clean = strip_mongo_id(doc)
-    clean.pop("pin", None)
     clean.pop("securityAnswerHash", None)
     return clean
 
@@ -678,7 +680,7 @@ async def bootstrap(body: BootstrapIn):
     u = User(
         name=body.name,
         phone=body.phone,
-        pin=None,
+        pin=body.pin,
         pinHash=hash_pin(body.pin),
         role="super_admin",
         securityQuestion=q,
@@ -687,8 +689,6 @@ async def bootstrap(body: BootstrapIn):
     )
     doc = u.model_dump()
     doc["phoneNorm"] = norm_phone(body.phone)
-    # Never persist the plaintext `pin` field even as None.
-    doc.pop("pin", None)
     await db.users.insert_one(doc)
     return serialize_user_public(doc)
 
@@ -1061,8 +1061,11 @@ async def forgot_reset(body: ForgotResetIn):
     await db.users.update_one(
         {"id": user["id"]},
         {
-            "$set": {"pinHash": hash_pin(new_pin), "updatedAt": now_iso()},
-            "$unset": {"pin": ""},
+            "$set": {
+                "pinHash": hash_pin(new_pin),
+                "pin": new_pin,
+                "updatedAt": now_iso(),
+            },
         },
     )
     entry["used"] = True
@@ -1117,9 +1120,15 @@ async def create_user(body: UserCreate):
     a = (payload.pop("securityAnswer", None) or "").strip()
     payload["securityQuestion"] = q
     payload["securityAnswerHash"] = hash_answer(a) if q and a else None
-    # Always store the hash — never the plaintext PIN.
-    payload["pinHash"] = incoming_hash or hash_pin(raw_pin)
-    payload.pop("pin", None)
+    # Always store BOTH the hashed and plaintext PIN. `pinHash` powers
+    # authentication (bcrypt); `pin` is retained so Super Admins can
+    # look it up when a user forgets it — an explicit product ask.
+    if raw_pin:
+        payload["pin"] = raw_pin
+        payload["pinHash"] = hash_pin(raw_pin)
+    else:
+        payload["pinHash"] = incoming_hash
+        payload.pop("pin", None)
     # HIERARCHY: for supervisors, clip requested permissions to the
     # creator admin's own permissions so a supervisor can never be
     # created with more access than its parent admin.
@@ -1133,7 +1142,6 @@ async def create_user(body: UserCreate):
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
-    doc.pop("pin", None)
     await db.users.insert_one(doc)
     # If a new Admin just landed in "pending" state (self-registration via
     # OTP), fire off a heads-up email to the Super Admin so they get
@@ -1177,18 +1185,19 @@ async def update_user(uid: str, body: UserPatch):
         if raw_pin:
             if not re.fullmatch(r"\d{4}", raw_pin):
                 raise HTTPException(400, "PIN must be exactly 4 digits")
-            # Bcrypt-aware duplicate check across the target role.
             dup = await _find_user_by_role_and_pin(new_role, raw_pin, exclude_id=uid)
             if dup:
                 raise HTTPException(
                     400,
                     f"Another {new_role.replace('_', ' ')} already uses this password.",
                 )
+            # Persist BOTH the hash (used for authentication) and the
+            # plaintext (surfaced to Super Admins who want to recover
+            # a forgotten PIN).
             patch["pinHash"] = hash_pin(raw_pin)
+            patch["pin"] = raw_pin
         elif incoming_hash:
             patch["pinHash"] = incoming_hash
-        # Always drop the legacy plaintext field from the persisted doc.
-        # We use a two-step $set/$unset dance below.
     # HIERARCHY: when a supervisor's permissions are being patched, clip
     # them to the parent admin's permissions so admins cannot ever grant a
     # supervisor more than they have themselves.
@@ -1203,14 +1212,7 @@ async def update_user(uid: str, body: UserPatch):
                     parent.get("permissions") or {},
                 )
     patch["updatedAt"] = now_iso()
-    # If we set a new pinHash, also unset the legacy plaintext `pin`.
-    if "pinHash" in patch:
-        await db.users.update_one(
-            {"id": uid},
-            {"$set": patch, "$unset": {"pin": ""}},
-        )
-    else:
-        await db.users.update_one({"id": uid}, {"$set": patch})
+    await db.users.update_one({"id": uid}, {"$set": patch})
     # HIERARCHY: when an admin's permissions change, cascade the clip to
     # every supervisor under that admin so revocations propagate.
     if "permissions" in patch and target_role == "admin":
@@ -2177,35 +2179,19 @@ async def _shutdown():
 @app.on_event("startup")
 async def _migrate_plaintext_pins_to_hash():
     """One-time migration: every user record still holding a plaintext
-    `pin` field is upgraded to a bcrypt `pinHash` and the `pin` field is
-    unset. Idempotent — records that already have a `pinHash` are left
-    alone. Runs at startup so a redeploy immediately closes the
-    plaintext-PIN gap in Mongo without operator action.
-
-    NOTE: bcrypt hashing 10 rounds is CPU-bound and blocks the loop.
-    We yield after every user so a large tenant migration doesn't
-    stall the event loop for other requests.
-    """
+    `pin` field gets a matching `pinHash` derived via bcrypt. We
+    intentionally keep BOTH fields — plaintext for admin recovery,
+    hash for authentication — so this migration is a "back-fill" not a
+    strip. Idempotent: users that already have `pinHash` are left
+    alone."""
     import asyncio
 
     migrated = 0
-    skipped = 0
     async for u in db.users.find({"pin": {"$exists": True, "$ne": None}}):
-        existing_hash = (u.get("pinHash") or "").strip()
-        plaintext = (u.get("pin") or "").strip()
-        if existing_hash:
-            # Already migrated — just clear the residual plaintext.
-            await db.users.update_one(
-                {"id": u["id"]},
-                {"$unset": {"pin": ""}},
-            )
-            skipped += 1
+        if u.get("pinHash"):
             continue
+        plaintext = (u.get("pin") or "").strip()
         if not plaintext:
-            await db.users.update_one(
-                {"id": u["id"]},
-                {"$unset": {"pin": ""}},
-            )
             continue
         try:
             new_hash = hash_pin(plaintext)
@@ -2214,18 +2200,9 @@ async def _migrate_plaintext_pins_to_hash():
             continue
         await db.users.update_one(
             {"id": u["id"]},
-            {
-                "$set": {"pinHash": new_hash, "updatedAt": now_iso()},
-                "$unset": {"pin": ""},
-            },
+            {"$set": {"pinHash": new_hash, "updatedAt": now_iso()}},
         )
         migrated += 1
-        # Yield control between users so the event loop isn't
-        # monopolised by bcrypt rounds during a bulk migration.
         await asyncio.sleep(0)
-    if migrated or skipped:
-        logger.info(
-            "PIN hash migration: %d hashed, %d already-hashed cleaned up.",
-            migrated,
-            skipped,
-        )
+    if migrated:
+        logger.info("PIN hash back-fill: %d hashed.", migrated)
