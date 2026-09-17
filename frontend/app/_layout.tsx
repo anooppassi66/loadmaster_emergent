@@ -171,8 +171,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           if (
             second &&
             second !== "index" &&
-            second !== "trips" &&
-            second !== "drivers"
+            second !== "trips"
           ) {
             router.replace("/(tabs)");
           }
