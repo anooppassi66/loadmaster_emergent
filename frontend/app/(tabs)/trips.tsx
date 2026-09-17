@@ -15,7 +15,6 @@ import {
   formatCurrency,
   formatDate,
   getMyAdminScope,
-  getSupervisorBalance,
   listCustomers,
   listDrivers,
   listMaterials,
@@ -94,13 +93,9 @@ export default function TripsScreen() {
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
-  // Supervisor's own wallet snapshot — powers the "My Wallet" card that
-  // is rendered above the trip list. Kept null until the first load so
-  // the card can show a skeleton amount without flashing "₹0".
-  const [walletSnap, setWalletSnap] = useState<{
-    remaining: number;
-    totalAdvance: number;
-  } | null>(null);
+  // (Removed) Supervisor's "My Wallet" snapshot state — the card was
+  // removed from the Trips screen on Sep 2026. The same wallet, with a
+  // richer pastel design, now lives on the supervisor Home tab.
 
   const load = useCallback(async () => {
     // SERVER-FIRST: fetch trips directly from the backend so every
@@ -145,20 +140,10 @@ export default function TripsScreen() {
     setVehicles(v);
     setDrivers(dr);
     setUsers(us);
-    // Only supervisors have a personal advance balance to display.
-    if (isSupervisor && me?.id) {
-      try {
-        const snap = await getSupervisorBalance(me.id);
-        setWalletSnap({
-          remaining: snap.remaining,
-          totalAdvance: snap.totalAdvance,
-        });
-      } catch {
-        // Silent fail — the card will simply not appear if the balance
-        // can't be computed (fresh install, no ledger yet, etc).
-      }
-    }
-  }, [isSupervisor, me?.id]);
+    // Supervisor wallet snapshot no longer fetched here — the Home tab
+    // renders its own richer wallet card and calls `getSupervisorBalance`
+    // there.
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -584,35 +569,10 @@ export default function TripsScreen() {
         />
       </View>
 
-      {isSupervisor && walletSnap ? (
-        <Pressable
-          testID="trips-my-wallet-card"
-          onPress={() => router.push(`/supervisor-balance/${me!.id}`)}
-          style={({ pressed }) => [
-            styles.walletCard,
-            pressed && { opacity: 0.9 },
-          ]}
-        >
-          <View style={styles.walletIconWrap}>
-            <Ionicons name="wallet" size={22} color={colors.brandPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.walletLbl}>My Wallet</Text>
-            <Text
-              style={[
-                styles.walletAmt,
-                walletSnap.remaining < 0 && { color: colors.danger },
-              ]}
-            >
-              {formatCurrency(walletSnap.remaining)}
-            </Text>
-            <Text style={styles.walletSub}>
-              Advance received {formatCurrency(walletSnap.totalAdvance)}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-      ) : null}
+      {/* "My Wallet" card removed from Trips (Sep 2026). The full
+          wallet with the same styling now lives on the supervisor
+          Home tab; the Trips list stays focused on drafts/approved
+          trips only. */}
 
       <SectionList
         sections={sections}
