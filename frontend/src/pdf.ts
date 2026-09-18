@@ -1372,13 +1372,12 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
 <style>
   * { box-sizing: border-box; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 24px; }
-  .head { display:flex; align-items:center; justify-content: space-between; margin-bottom: 12px; }
-  .brand { display:flex; align-items:center; gap: 12px; }
-  .brand img { height: 44px; }
-  .brand-name { font-weight: 900; font-size: 22px; letter-spacing: 0.6px; color: #1E293B; }
-  .project { flex:1; text-align: center; }
-  .project h2 { margin: 0; color: #0F172A; font-size: 15px; font-weight: 800; }
-  .date-box { border: 1px solid #111; padding: 6px 10px; font-weight: 700; font-size: 12px; white-space: nowrap; }
+  .head { text-align: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #0F172A; }
+  .head .logo-wrap { margin-bottom: 6px; }
+  .head .logo-wrap img { height: 52px; }
+  .brand-name { font-weight: 900; font-size: 26px; letter-spacing: 0.6px; color: #0F172A; margin: 0; }
+  .project h2 { margin: 4px 0 0 0; color: #0F172A; font-size: 15px; font-weight: 700; }
+  .date-box { display: inline-block; margin-top: 10px; border: 1px solid #111; padding: 6px 14px; font-weight: 700; font-size: 12px; white-space: nowrap; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; table-layout: fixed; }
   th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; }
   th { background: #F3F4F6; font-weight: 700; text-align: left; }
@@ -1395,10 +1394,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
 </head>
 <body>
   <div class="head">
-    <div class="brand">
-      ${input.brandLogo ? `<img src="${esc(input.brandLogo)}" alt="logo"/>` : ""}
-      <div class="brand-name">${esc(brand)}</div>
-    </div>
+    ${input.brandLogo ? `<div class="logo-wrap"><img src="${esc(input.brandLogo)}" alt="logo"/></div>` : ""}
+    <div class="brand-name">${esc(brand)}</div>
     <div class="project"><h2>${esc(input.projectTitle)}</h2></div>
     <div class="date-box">${esc(input.dateRangeLabel)}</div>
   </div>
