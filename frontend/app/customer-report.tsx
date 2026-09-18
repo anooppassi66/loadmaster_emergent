@@ -479,55 +479,68 @@ export default function CustomerReportScreen() {
 
         {/* Table */}
         <View style={styles.tableWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-            <View>
-              <View style={styles.tHeader}>
-                <THead label="S.NO" w={44} align="center" />
-                <THead label="DC No" w={140} />
-                <THead label="Invoice Date" w={100} />
-                <THead label="Customer" w={140} />
-                <THead label="Description of Item" w={160} />
-                <THead label="UOM" w={48} align="center" />
-                <THead label="DC / Invoice Qty" w={100} align="right" />
-                <THead label="Received Qty" w={100} align="right" />
-                <THead label="Vehicle No" w={110} />
-              </View>
-              {rows.length === 0 ? (
-                <View style={styles.emptyRow}>
-                  <Text style={styles.emptyText}>
-                    {selectedCustomer
-                      ? "No trips found for this customer in the selected period."
-                      : "Pick a customer above to view their report."}
-                  </Text>
-                </View>
-              ) : (
-                rows.map((r, idx) => (
-                  <View key={r.id} style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}>
-                    <TCell w={44} align="center" text={String(idx + 1)} />
-                    <TCell w={140} text={r.dcNo || "—"} mono />
-                    <TCell w={100} text={r.invoiceDate} mono />
-                    <TCell w={140} text={r.customerName} />
-                    <TCell w={160} text={r.itemName} />
-                    <TCell w={48} align="center" text={r.uom} />
-                    <TCell w={100} align="right" mono text={fmtQty(r.invoiceQty)} />
-                    <TCell w={100} align="right" mono text={fmtQty(r.receivedQty)} />
-                    <TCell w={110} text={r.vehicleNo || "—"} mono />
-                  </View>
-                ))
-              )}
-              {/* Totals row */}
-              {rows.length > 0 ? (
-                <View style={[styles.tRow, styles.tRowTotal]}>
-                  <TCell w={44 + 140 + 100 + 140 + 160 + 48} align="right" text="TOTAL" weight="800" />
-                  <TCell w={100} align="right" mono weight="800" text={fmtQty(totals.invoiceQty)} />
-                  <TCell w={100} align="right" mono weight="800" text={fmtQty(totals.receivedQty)} />
-                  <TCell w={110} text="" />
-                </View>
-              ) : null}
+          <View style={styles.tHeader}>
+            <THead label="S.No" flex={0.5} align="center" />
+            <THead label="DC No" flex={1} />
+            <THead label="Inv. Date" flex={1.1} />
+            <THead label="Customer" flex={1.3} />
+            <THead label="Item" flex={1.3} />
+            <THead label="UOM" flex={0.6} align="center" />
+            <THead label="DC Qty" flex={1} align="right" />
+            <THead label="Rec. Qty" flex={1} align="right" />
+            <THead label="Vehicle" flex={1.2} />
+          </View>
+          {rows.length === 0 ? (
+            <View style={styles.emptyRow}>
+              <Text style={styles.emptyText}>
+                {selectedCustomer
+                  ? "No trips found for this customer in the selected period."
+                  : "Pick a customer above to view their report."}
+              </Text>
             </View>
-          </ScrollView>
+          ) : (
+            rows.map((r, idx) => (
+              <View
+                key={r.id}
+                style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}
+              >
+                <TCell flex={0.5} align="center" text={String(idx + 1)} />
+                <TCell flex={1} text={r.dcNo || "—"} mono />
+                <TCell flex={1.1} text={r.invoiceDate} mono />
+                <TCell flex={1.3} text={r.customerName} />
+                <TCell flex={1.3} text={r.itemName} />
+                <TCell flex={0.6} align="center" text={r.uom} />
+                <TCell flex={1} align="right" mono text={fmtQty(r.invoiceQty)} />
+                <TCell flex={1} align="right" mono text={fmtQty(r.receivedQty)} />
+                <TCell flex={1.2} text={r.vehicleNo || "—"} mono />
+              </View>
+            ))
+          )}
+          {/* Totals row */}
           {rows.length > 0 ? (
-            <Text style={styles.scrollHint}>Swipe horizontally to see all columns →</Text>
+            <View style={[styles.tRow, styles.tRowTotal]}>
+              <TCell
+                flex={0.5 + 1 + 1.1 + 1.3 + 1.3 + 0.6}
+                align="right"
+                text="TOTAL"
+                weight="800"
+              />
+              <TCell
+                flex={1}
+                align="right"
+                mono
+                weight="800"
+                text={fmtQty(totals.invoiceQty)}
+              />
+              <TCell
+                flex={1}
+                align="right"
+                mono
+                weight="800"
+                text={fmtQty(totals.receivedQty)}
+              />
+              <TCell flex={1.2} text="" />
+            </View>
           ) : null}
         </View>
 
@@ -536,24 +549,24 @@ export default function CustomerReportScreen() {
           <View style={styles.summaryWrap}>
             <Text style={styles.summaryHeading}>Material-wise Summary</Text>
             <View style={styles.summaryHeader}>
-              <SumCell text="Material" w={140} bold />
-              <SumCell text="No. of Loads" w={100} align="right" bold />
-              <SumCell text="Total Qty (MT)" w={120} align="right" bold />
+              <SumCell text="Material" flex={1.5} bold />
+              <SumCell text="No. of Loads" flex={1} align="right" bold />
+              <SumCell text="Total Qty (MT)" flex={1.2} align="right" bold />
             </View>
             {materialSummary.map((m, idx) => (
               <View
                 key={m.label + idx}
                 style={[styles.summaryRow, idx % 2 === 1 && styles.tRowAlt]}
               >
-                <SumCell text={m.label} w={140} />
-                <SumCell text={String(m.loads)} w={100} align="right" mono />
-                <SumCell text={fmtQty(m.totalQty)} w={120} align="right" mono />
+                <SumCell text={m.label} flex={1.5} />
+                <SumCell text={String(m.loads)} flex={1} align="right" mono />
+                <SumCell text={fmtQty(m.totalQty)} flex={1.2} align="right" mono />
               </View>
             ))}
             <View style={[styles.summaryRow, styles.tRowTotal]}>
-              <SumCell text="GRAND TOTAL" w={140} bold />
-              <SumCell text={String(grandTotals.loads)} w={100} align="right" mono bold />
-              <SumCell text={fmtQty(grandTotals.totalQty)} w={120} align="right" mono bold />
+              <SumCell text="GRAND TOTAL" flex={1.5} bold />
+              <SumCell text={String(grandTotals.loads)} flex={1} align="right" mono bold />
+              <SumCell text={fmtQty(grandTotals.totalQty)} flex={1.2} align="right" mono bold />
             </View>
           </View>
         ) : null}
@@ -647,15 +660,15 @@ export default function CustomerReportScreen() {
 // --- Small in-file table cell components ---
 function THead({
   label,
-  w,
+  flex,
   align,
 }: {
   label: string;
-  w: number;
+  flex: number;
   align?: "left" | "right" | "center";
 }) {
   return (
-    <View style={[styles.thCell, { width: w }]}>
+    <View style={[styles.thCell, { flex }]}>
       <Text
         style={[
           styles.thText,
@@ -671,20 +684,20 @@ function THead({
 }
 
 function TCell({
-  w,
+  flex,
   text,
   align,
   mono,
   weight,
 }: {
-  w: number;
+  flex: number;
   text: string;
   align?: "left" | "right" | "center";
   mono?: boolean;
   weight?: "400" | "600" | "700" | "800";
 }) {
   return (
-    <View style={[styles.tdCell, { width: w }]}>
+    <View style={[styles.tdCell, { flex }]}>
       <Text
         style={[
           styles.tdText,
@@ -702,20 +715,20 @@ function TCell({
 }
 
 function SumCell({
-  w,
+  flex,
   text,
   align,
   bold,
   mono,
 }: {
-  w: number;
+  flex: number;
   text: string;
   align?: "left" | "right" | "center";
   bold?: boolean;
   mono?: boolean;
 }) {
   return (
-    <View style={[styles.tdCell, { width: w }]}>
+    <View style={[styles.tdCell, { flex }]}>
       <Text
         style={[
           styles.tdText,
@@ -830,10 +843,11 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: "#111",
     paddingVertical: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 3,
+    minWidth: 0,
   },
   thText: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: "800",
     color: "#111",
     textTransform: "uppercase",
@@ -853,11 +867,12 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: "#111",
     paddingVertical: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 3,
     justifyContent: "center",
+    minWidth: 0,
   },
   tdText: {
-    fontSize: 12,
+    fontSize: 10,
     color: "#111",
   },
   emptyRow: {
