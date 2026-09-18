@@ -29,6 +29,7 @@ import {
   Switch,
   Text,
   View,
+  Image,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -48,6 +49,7 @@ import {
   listUsers,
   listVehicles,
 } from "../src/store";
+import { apiGetBusinessSettings } from "../src/api";
 import type { Customer, Material, Trip, User, Vehicle } from "../src/types";
 import {
   buildCustomerReportHTML,
@@ -136,6 +138,9 @@ export default function CustomerReportScreen() {
   const [trips, setTrips] = useState<Trip[]>([]);
   // Admin (tenant owner) whose `businessName` becomes the report brand.
   const [brandName, setBrandName] = useState<string>("GSM Suppliers");
+  // Company logo (base64 data URI or remote URL) — shown on the PDF
+  // above the brand name and also on the on-screen report banner.
+  const [brandLogo, setBrandLogo] = useState<string | undefined>(undefined);
 
   // Filters
   const [customerId, setCustomerId] = useState<string | null>(null);
@@ -212,6 +217,19 @@ export default function CustomerReportScreen() {
     if (!admin) admin = users.find((u: User) => u.role === "super_admin");
     const raw = (admin?.businessName || admin?.name || "").trim();
     if (raw) setBrandName(raw);
+    // Pull the logo (and any richer business info) from the same
+    // business-settings API so it stays in sync with what the Admin
+    // saves in the Business Settings screen. Failure is silent — the
+    // report still renders without a logo.
+    try {
+      const s = await apiGetBusinessSettings(adminId || undefined);
+      if (s?.logo) setBrandLogo(s.logo);
+      if (s?.businessName && (s.businessName || "").trim()) {
+        setBrandName(s.businessName.trim());
+      }
+    } catch {
+      // Offline or scope not yet available — just skip
+    }
   }, []);
 
   useEffect(() => {
@@ -366,6 +384,7 @@ export default function CustomerReportScreen() {
   const reportInput = useCallback(
     () => ({
       brandName,
+      brandLogo,
       projectTitle,
       dateRangeLabel,
       rows: rows.map((r) => ({
@@ -383,7 +402,7 @@ export default function CustomerReportScreen() {
       grandTotals,
       visibleColumns: colVis,
     }),
-    [brandName, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis],
+    [brandName, brandLogo, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis],
   );
 
   const guardEmpty = (): boolean => {
@@ -538,9 +557,17 @@ export default function CustomerReportScreen() {
           ) : null}
         </View>
 
-        {/* Report header banner — matches client mock (big blue
-            business name, dark subtitle with customer, dotted date). */}
+        {/* Report header banner — matches client mock (centered logo,
+            business name, subtitle with customer, and date pill). */}
         <View style={styles.reportHeader}>
+          {brandLogo ? (
+            <Image
+              source={{ uri: brandLogo }}
+              style={styles.reportLogo}
+              resizeMode="contain"
+              accessibilityLabel="Company logo"
+            />
+          ) : null}
           <Text style={styles.reportBrand} numberOfLines={2}>
             {brandName}
           </Text>
@@ -983,6 +1010,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
     alignItems: "center",
+  },
+  reportLogo: {
+    width: 72,
+    height: 72,
+    marginBottom: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 8,
   },
   reportBrand: {
     fontSize: 28,
