@@ -1389,15 +1389,15 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   .brand-name { font-weight: 900; font-size: 26px; letter-spacing: 0.6px; color: #0F172A; margin: 0; text-align: left; }
   .project h2 { margin: 4px 0 0 0; color: #0F172A; font-size: 15px; font-weight: 700; }
   .date-box { display: inline-block; margin-top: 10px; border: 1px solid #111; padding: 6px 14px; font-weight: 700; font-size: 12px; white-space: nowrap; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; table-layout: fixed; }
-  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; text-align: center; }
-  th { background: #F3F4F6; font-weight: 700; text-align: center; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 15px; table-layout: fixed; }
+  th, td { border: 1px solid #111; padding: 8px 8px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; text-align: center; font-size: 15px; line-height: 1.35; }
+  th { background: #F3F4F6; font-weight: 700; text-align: center; font-size: 14px; }
   .c-center { text-align: center; }
   .c-right { text-align: right; }
-  .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", monospace; }
-  tr.total-row td { background: #FEF9C3; font-weight: 800; }
-  h3 { margin: 18px 0 6px; font-size: 13px; }
-  .summary-tbl { max-width: 480px; }
+  .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", monospace; font-size: 15px; }
+  tr.total-row td { background: #FEF9C3; font-weight: 800; font-size: 15px; }
+  h3 { margin: 20px 0 8px; font-size: 15px; }
+  .summary-tbl { max-width: 520px; }
   .summary-tbl th { background: #E5E7EB; }
   .summary-tbl tr.grand td { background: #FEF08A; font-weight: 900; }
   .sign-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 48px; }
