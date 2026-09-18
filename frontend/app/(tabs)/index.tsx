@@ -546,7 +546,7 @@ export default function HomeScreen() {
             <View style={styles.section}>
               <Pressable
                 testID="home-supervisor-advance"
-                onPress={() => router.push("/supervisor-advances")}
+                onPress={() => router.push(`/supervisor-balance/${me!.id}`)}
                 style={({ pressed }) => [
                   styles.walletCard,
                   pressed && { opacity: 0.92 },
