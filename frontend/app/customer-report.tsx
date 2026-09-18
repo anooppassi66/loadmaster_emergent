@@ -22,12 +22,15 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -54,6 +57,29 @@ import {
 } from "../src/pdf";
 
 type ReportKind = "monthly" | "weekly" | "custom";
+
+/** Which optional data columns are visible on-screen AND in the PDF.
+ *  Non-toggleable columns (S.No, Invoice Date, Customer, Item, UOM)
+ *  are always shown so the report stays readable. */
+type ColVisibility = {
+  dcNo: boolean;
+  invoiceQty: boolean;
+  receivedQty: boolean;
+  vehicleNo: boolean;
+};
+const DEFAULT_COL_VIS: ColVisibility = {
+  dcNo: true,
+  invoiceQty: true,
+  receivedQty: true,
+  vehicleNo: true,
+};
+const COL_VIS_KEY = "gsm:customer-report:visible-cols";
+const TOGGLEABLE_COLS: { key: keyof ColVisibility; label: string }[] = [
+  { key: "dcNo", label: "DC No" },
+  { key: "invoiceQty", label: "DC / Invoice Qty" },
+  { key: "receivedQty", label: "Received Qty" },
+  { key: "vehicleNo", label: "Vehicle No" },
+];
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -126,6 +152,43 @@ export default function CustomerReportScreen() {
   const [weekAnchor, setWeekAnchor] = useState(fmtDmy(today));
   const [fromDate, setFromDate] = useState(fmtDmy(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [toDate, setToDate] = useState(fmtDmy(today));
+
+  // Column visibility (persisted per install so the user's last
+  // preference is remembered across sessions).
+  const [colVis, setColVis] = useState<ColVisibility>(DEFAULT_COL_VIS);
+  const [showColsModal, setShowColsModal] = useState(false);
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(COL_VIS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setColVis({ ...DEFAULT_COL_VIS, ...(parsed || {}) });
+        }
+      } catch {
+        // fall back to defaults silently
+      }
+    })();
+  }, []);
+  const setColVisAndSave = useCallback((next: ColVisibility) => {
+    setColVis(next);
+    AsyncStorage.setItem(COL_VIS_KEY, JSON.stringify(next)).catch(() => {});
+  }, []);
+  const toggleCol = useCallback(
+    (key: keyof ColVisibility) => {
+      // Guard: don't let the user hide every optional column.
+      // Keep at least one toggle-able column visible so the table is meaningful.
+      const nextVal = !colVis[key];
+      const next = { ...colVis, [key]: nextVal };
+      const anyVisible = TOGGLEABLE_COLS.some((c) => next[c.key]);
+      if (!anyVisible) {
+        toast.show("At least one optional column must remain visible.", "info");
+        return;
+      }
+      setColVisAndSave(next);
+    },
+    [colVis, setColVisAndSave, toast],
+  );
 
   const load = useCallback(async () => {
     const [c, m, v, t, users, adminId] = await Promise.all([
@@ -316,8 +379,9 @@ export default function CustomerReportScreen() {
       totals,
       materialSummary,
       grandTotals,
+      visibleColumns: colVis,
     }),
-    [brandName, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals],
+    [brandName, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis],
   );
 
   const guardEmpty = (): boolean => {
@@ -484,6 +548,22 @@ export default function CustomerReportScreen() {
           <Text style={styles.reportDate}>{dateRangeLabel}</Text>
         </View>
 
+        {/* Table header row with Columns toggle button */}
+        <View style={styles.tableTopBar}>
+          <Text style={styles.tableTopBarTitle}>Trip Details</Text>
+          <Pressable
+            testID="report-cols-toggle"
+            onPress={() => setShowColsModal(true)}
+            style={({ pressed }) => [
+              styles.colsBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="options" size={16} color={colors.brandPrimary} />
+            <Text style={styles.colsBtnText}>Columns</Text>
+          </Pressable>
+        </View>
+
         {/* Table — horizontal scroll on phones so each column is wide
             enough to render its data without cell-wrap. Same styled
             header (blue) + yellow totals row you approved. */}
@@ -492,14 +572,18 @@ export default function CustomerReportScreen() {
             <View>
               <View style={styles.tHeader}>
                 <THead label="S.No" w={44} align="center" />
-                <THead label="DC No" w={90} />
+                {colVis.dcNo ? <THead label="DC No" w={90} /> : null}
                 <THead label="Invoice Date" w={110} align="center" />
                 <THead label="Customer" w={140} />
                 <THead label="Item" w={130} />
                 <THead label="UOM" w={54} align="center" />
-                <THead label="DC Qty" w={90} align="right" />
-                <THead label="Rec. Qty" w={90} align="right" />
-                <THead label="Vehicle No" w={120} />
+                {colVis.invoiceQty ? (
+                  <THead label="DC Qty" w={90} align="right" />
+                ) : null}
+                {colVis.receivedQty ? (
+                  <THead label="Rec. Qty" w={90} align="right" />
+                ) : null}
+                {colVis.vehicleNo ? <THead label="Vehicle No" w={120} /> : null}
               </View>
               {rows.length === 0 ? (
                 <View style={styles.emptyRow}>
@@ -516,51 +600,63 @@ export default function CustomerReportScreen() {
                     style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}
                   >
                     <TCell w={44} align="center" text={String(idx + 1)} />
-                    <TCell w={90} text={r.dcNo || "—"} mono />
+                    {colVis.dcNo ? (
+                      <TCell w={90} text={r.dcNo || "—"} mono />
+                    ) : null}
                     <TCell w={110} align="center" text={r.invoiceDate} mono />
                     <TCell w={140} text={r.customerName} />
                     <TCell w={130} text={r.itemName} />
                     <TCell w={54} align="center" text={r.uom} />
-                    <TCell
-                      w={90}
-                      align="right"
-                      mono
-                      text={fmtQty(r.invoiceQty)}
-                    />
-                    <TCell
-                      w={90}
-                      align="right"
-                      mono
-                      text={fmtQty(r.receivedQty)}
-                    />
-                    <TCell w={120} text={r.vehicleNo || "—"} mono />
+                    {colVis.invoiceQty ? (
+                      <TCell
+                        w={90}
+                        align="right"
+                        mono
+                        text={fmtQty(r.invoiceQty)}
+                      />
+                    ) : null}
+                    {colVis.receivedQty ? (
+                      <TCell
+                        w={90}
+                        align="right"
+                        mono
+                        text={fmtQty(r.receivedQty)}
+                      />
+                    ) : null}
+                    {colVis.vehicleNo ? (
+                      <TCell w={120} text={r.vehicleNo || "—"} mono />
+                    ) : null}
                   </View>
                 ))
               )}
-              {rows.length > 0 ? (
+              {rows.length > 0 && (colVis.invoiceQty || colVis.receivedQty) ? (
                 <View style={[styles.tRow, styles.tRowTotal]}>
                   {/* Empty leading cells so the TOTAL word sits right
                       before the quantity columns and each border
                       aligns with the header cells above. */}
                   <TCell w={44} text="" />
-                  <TCell w={90} text="" />
+                  {colVis.dcNo ? <TCell w={90} text="" /> : null}
                   <TCell w={110} text="" />
                   <TCell w={140} text="" />
                   <TCell w={130} text="" />
                   <TCell w={54} text="TOTAL" weight="800" />
-                  <TCell
-                    w={90}
-                    mono
-                    weight="800"
-                    text={fmtQty(totals.invoiceQty)}
-                  />
-                  <TCell
-                    w={90}
-                    mono
-                    weight="800"
-                    text={fmtQty(totals.receivedQty)}
-                  />
-                  <TCell w={120} text="" />
+                  {colVis.invoiceQty ? (
+                    <TCell
+                      w={90}
+                      mono
+                      weight="800"
+                      text={fmtQty(totals.invoiceQty)}
+                    />
+                  ) : null}
+                  {colVis.receivedQty ? (
+                    <TCell
+                      w={90}
+                      mono
+                      weight="800"
+                      text={fmtQty(totals.receivedQty)}
+                    />
+                  ) : null}
+                  {colVis.vehicleNo ? <TCell w={120} text="" /> : null}
                 </View>
               ) : null}
             </View>
@@ -681,6 +777,51 @@ export default function CustomerReportScreen() {
         }}
         testID="picker-year"
       />
+
+      {/* Columns visibility modal */}
+      <Modal
+        visible={showColsModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowColsModal(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setShowColsModal(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Ionicons name="options" size={18} color={colors.brandPrimary} />
+              <Text style={styles.modalTitle}>Column Visibility</Text>
+            </View>
+            <Text style={styles.modalHint}>
+              Toggle which columns appear on-screen and in the PDF export.
+            </Text>
+            {TOGGLEABLE_COLS.map((c) => (
+              <View key={c.key} style={styles.toggleRow}>
+                <Text style={styles.toggleLabel}>{c.label}</Text>
+                <Switch
+                  testID={`col-toggle-${c.key}`}
+                  value={colVis[c.key]}
+                  onValueChange={() => toggleCol(c.key)}
+                  trackColor={{ false: "#CBD5E1", true: colors.brandPrimary }}
+                  thumbColor={"#FFFFFF"}
+                />
+              </View>
+            ))}
+            <Pressable
+              testID="col-modal-close"
+              onPress={() => setShowColsModal(false)}
+              style={({ pressed }) => [
+                styles.modalDoneBtn,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -863,13 +1004,102 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   tableWrap: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     marginHorizontal: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: "#94A3B8",
     borderRadius: 12,
     overflow: "hidden",
+  },
+  tableTopBar: {
+    marginTop: spacing.md,
+    marginHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  tableTopBarTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  colsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  colsBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: spacing.md,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  modalHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginBottom: spacing.sm,
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  toggleLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.onSurface,
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  modalDoneBtn: {
+    marginTop: spacing.md,
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  modalDoneText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
+    letterSpacing: 0.3,
   },
   cardsWrap: {
     marginTop: spacing.md,

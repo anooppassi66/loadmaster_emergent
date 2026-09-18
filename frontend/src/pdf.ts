@@ -1174,6 +1174,14 @@ export type CustomerReportInput = {
     loads: number;
     totalQty: number;
   };
+  /** Column visibility toggles from the report screen. All default to
+   *  true when this field is omitted so older callers keep working. */
+  visibleColumns?: {
+    dcNo?: boolean;
+    invoiceQty?: boolean;
+    receivedQty?: boolean;
+    vehicleNo?: boolean;
+  };
 };
 
 function fmtQty(n: number): string {
@@ -1184,22 +1192,170 @@ function fmtQty(n: number): string {
 
 export function buildCustomerReportHTML(input: CustomerReportInput): string {
   const brand = input.brandName || "GSM Suppliers";
-  const rowsHtml = input.rows
+  // Resolve column visibility (defaults to all-on so older callers behave
+  // identically). "S.No / Invoice Date / Customer / Item / UOM" are always
+  // shown; only the four optional columns can be hidden.
+  const vc = {
+    dcNo: input.visibleColumns?.dcNo ?? true,
+    invoiceQty: input.visibleColumns?.invoiceQty ?? true,
+    receivedQty: input.visibleColumns?.receivedQty ?? true,
+    vehicleNo: input.visibleColumns?.vehicleNo ?? true,
+  };
+
+  // Build the header cells + a body-cell function per column, in
+  // display order. This is used to keep the table, TOTAL row and
+  // colspan math consistent when columns are toggled off.
+  type Col = {
+    header: string;
+    align?: "center" | "right" | "left";
+    mono?: boolean;
+    cell: (r: CustomerReportRow, i: number) => string;
+    /** What to show in the yellow total row for this column.
+     *  `undefined` = empty cell. */
+    total?: string;
+    /** Approximate width hint used to distribute column widths when
+     *  fewer columns are visible (matches the on-screen widths). */
+    widthHint: number;
+  };
+  const cols: Col[] = [
+    {
+      header: "S.NO",
+      align: "center",
+      widthHint: 40,
+      cell: (_r, i) => String(i + 1),
+    },
+    ...(vc.dcNo
+      ? ([
+          {
+            header: "DC No",
+            widthHint: 90,
+            cell: (r) => esc(r.dcNo || "-"),
+          },
+        ] as Col[])
+      : []),
+    {
+      header: "Invoice Date",
+      align: "center",
+      widthHint: 90,
+      cell: (r) => esc(r.invoiceDate),
+    },
+    {
+      header: "Name of Customer",
+      widthHint: 140,
+      cell: (r) => esc(r.customerName),
+    },
+    {
+      header: "Description of Item",
+      widthHint: 130,
+      cell: (r) => esc(r.itemName),
+    },
+    {
+      header: "Uom",
+      align: "center",
+      widthHint: 50,
+      cell: (r) => esc(r.uom),
+      total: "TOTAL",
+    },
+    ...(vc.invoiceQty
+      ? ([
+          {
+            header: "DC/Invoice QTY",
+            align: "right",
+            mono: true,
+            widthHint: 90,
+            cell: (r) => fmtQty(r.invoiceQty),
+            total: fmtQty(input.totals.invoiceQty),
+          },
+        ] as Col[])
+      : []),
+    ...(vc.receivedQty
+      ? ([
+          {
+            header: "Received QTY",
+            align: "right",
+            mono: true,
+            widthHint: 90,
+            cell: (r) => fmtQty(r.receivedQty),
+            total: fmtQty(input.totals.receivedQty),
+          },
+        ] as Col[])
+      : []),
+    ...(vc.vehicleNo
+      ? ([
+          {
+            header: "Vehicle No",
+            widthHint: 100,
+            cell: (r) => esc(r.vehicleNo || "-"),
+          },
+        ] as Col[])
+      : []),
+  ];
+
+  // Distribute the row width proportionally so column widths adapt when
+  // some columns are hidden — keeps the layout clean, professional
+  // and prevents unnecessary horizontal scrolling in the PDF.
+  const totalHint = cols.reduce((s, c) => s + c.widthHint, 0);
+  const colWidthPct = (c: Col) =>
+    `${((c.widthHint / totalHint) * 100).toFixed(2)}%`;
+
+  const alignClass = (a?: "center" | "right" | "left") =>
+    a === "center" ? "c-center" : a === "right" ? "c-right" : "";
+
+  const headerHtml = cols
     .map(
-      (r, i) => `
-      <tr>
-        <td class="c-center">${i + 1}</td>
-        <td>${esc(r.dcNo || "-")}</td>
-        <td>${esc(r.invoiceDate)}</td>
-        <td>${esc(r.customerName)}</td>
-        <td>${esc(r.itemName)}</td>
-        <td class="c-center">${esc(r.uom)}</td>
-        <td class="c-right mono">${fmtQty(r.invoiceQty)}</td>
-        <td class="c-right mono">${fmtQty(r.receivedQty)}</td>
-        <td>${esc(r.vehicleNo || "-")}</td>
-      </tr>`,
+      (c) =>
+        `<th class="${alignClass(c.align)}" style="width: ${colWidthPct(c)};">${esc(c.header)}</th>`,
     )
     .join("");
+
+  const rowsHtml = input.rows
+    .map(
+      (r, i) =>
+        `<tr>${cols
+          .map(
+            (c) =>
+              `<td class="${alignClass(c.align)} ${c.mono ? "mono" : ""}">${c.cell(r, i)}</td>`,
+          )
+          .join("")}</tr>`,
+    )
+    .join("");
+
+  // Total row — merge leading label-columns into a single right-aligned
+  // "TOTAL" cell that ends right before the first visible quantity column.
+  const showTotalRow =
+    input.rows.length > 0 && (vc.invoiceQty || vc.receivedQty);
+  let totalRowHtml = "";
+  if (showTotalRow) {
+    // Find the index of the first column that has a numeric total value
+    // (invoiceQty or receivedQty). We span every column before it with a
+    // single "TOTAL" cell right-aligned.
+    const firstTotalIdx = cols.findIndex(
+      (c) => c.header === "DC/Invoice QTY" || c.header === "Received QTY",
+    );
+    const leading = firstTotalIdx; // cols before totals
+    const cells: string[] = [];
+    if (leading > 0) {
+      cells.push(
+        `<td colspan="${leading}" class="c-right">TOTAL</td>`,
+      );
+    }
+    for (let i = leading; i < cols.length; i++) {
+      const c = cols[i];
+      if (c.header === "DC/Invoice QTY") {
+        cells.push(
+          `<td class="c-right mono">${fmtQty(input.totals.invoiceQty)}</td>`,
+        );
+      } else if (c.header === "Received QTY") {
+        cells.push(
+          `<td class="c-right mono">${fmtQty(input.totals.receivedQty)}</td>`,
+        );
+      } else {
+        cells.push(`<td></td>`);
+      }
+    }
+    totalRowHtml = `<tr class="total-row">${cells.join("")}</tr>`;
+  }
+
   const summaryHtml = input.materialSummary
     .map(
       (m) => `
@@ -1223,8 +1379,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   .project { flex:1; text-align: center; }
   .project h2 { margin: 0; color: #1D4ED8; font-size: 15px; }
   .date-box { border: 1px solid #111; padding: 6px 10px; font-weight: 700; font-size: 12px; white-space: nowrap; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
-  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; table-layout: fixed; }
+  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; }
   th { background: #F3F4F6; font-weight: 700; text-align: left; }
   .c-center { text-align: center; }
   .c-right { text-align: right; }
@@ -1248,26 +1404,14 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   </div>
   <table>
     <thead>
-      <tr>
-        <th class="c-center" style="width: 40px;">S.NO</th>
-        <th>DC No</th>
-        <th>Invoice Date</th>
-        <th>Name of Customer</th>
-        <th>Description of Item</th>
-        <th class="c-center">Uom</th>
-        <th class="c-right">DC/Invoice QTY</th>
-        <th class="c-right">Received QTY</th>
-        <th>Vehicle No</th>
-      </tr>
+      <tr>${headerHtml}</tr>
     </thead>
     <tbody>
-      ${rowsHtml || `<tr><td colspan="9" class="c-center" style="padding:12px; color:#64748B;">No trips found for the selected filters.</td></tr>`}
-      <tr class="total-row">
-        <td colspan="6" class="c-right">TOTAL</td>
-        <td class="c-right mono">${fmtQty(input.totals.invoiceQty)}</td>
-        <td class="c-right mono">${fmtQty(input.totals.receivedQty)}</td>
-        <td></td>
-      </tr>
+      ${
+        rowsHtml ||
+        `<tr><td colspan="${cols.length}" class="c-center" style="padding:12px; color:#64748B;">No trips found for the selected filters.</td></tr>`
+      }
+      ${totalRowHtml}
     </tbody>
   </table>
   <h3>Material-wise Summary</h3>
