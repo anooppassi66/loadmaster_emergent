@@ -350,11 +350,13 @@ export default function CustomerReportScreen() {
   }, [materialSummary]);
 
   const projectTitle = useMemo(() => {
-    // Format: "<Business Name> and Materials Details Received – <Customer>"
-    // Example: "Prasara Aggregates and Materials Details Received – Raji"
-    const base = `${brandName} and Materials Details Received`;
+    // Middle header text (previously included the business name in
+    // blue). Simplified per user request to only show "Materials
+    // Details Received – <Customer>" so the header doesn't repeat
+    // the brand which already sits on the left.
+    const base = `Materials Details Received`;
     return selectedCustomer ? `${base} – ${selectedCustomer.name}` : base;
-  }, [brandName, selectedCustomer]);
+  }, [selectedCustomer]);
 
   const dateRangeLabel = useMemo(
     () => `DATE : ${fmtDotted(window.from)} to ${fmtDotted(window.to)}`,

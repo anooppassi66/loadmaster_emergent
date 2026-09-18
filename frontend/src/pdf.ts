@@ -1377,7 +1377,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   .brand img { height: 44px; }
   .brand-name { font-weight: 900; font-size: 22px; letter-spacing: 0.6px; color: #1E293B; }
   .project { flex:1; text-align: center; }
-  .project h2 { margin: 0; color: #1D4ED8; font-size: 15px; }
+  .project h2 { margin: 0; color: #0F172A; font-size: 15px; font-weight: 800; }
   .date-box { border: 1px solid #111; padding: 6px 10px; font-weight: 700; font-size: 12px; white-space: nowrap; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; table-layout: fixed; }
   th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; }
