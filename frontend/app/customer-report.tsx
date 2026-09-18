@@ -284,10 +284,10 @@ export default function CustomerReportScreen() {
   }, [materialSummary]);
 
   const projectTitle = useMemo(() => {
-    // Format: "<Business Name> Aggregate Details Received – <Customer>"
-    // Example: "GSM Suppliers Aggregate Details Received – Raji"
+    // Format: "<Business Name> Aggregate and Materials Details Received – <Customer>"
+    // Example: "Prasara Aggregates Aggregate and Materials Details Received – Raji"
     // When no customer is picked yet, drop the trailing separator.
-    const base = `${brandName} Aggregate Details Received`;
+    const base = `${brandName} Aggregate and Materials Details Received`;
     return selectedCustomer ? `${base} – ${selectedCustomer.name}` : base;
   }, [brandName, selectedCustomer]);
 
