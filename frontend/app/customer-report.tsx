@@ -902,13 +902,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-  scrollHint: {
-    fontSize: 11,
-    color: colors.muted,
-    textAlign: "center",
-    paddingVertical: 6,
-    backgroundColor: colors.surfaceTertiary,
-  },
   summaryWrap: {
     marginTop: spacing.md,
     marginHorizontal: spacing.md,
