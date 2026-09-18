@@ -670,18 +670,18 @@ export default function CustomerReportScreen() {
             <View>
               <View style={styles.tHeader}>
                 <THead label="S.No" w={44} align="center" />
-                {colVis.dcNo ? <THead label="DC No" w={90} /> : null}
+                {colVis.dcNo ? <THead label="DC No" w={90} align="center" /> : null}
                 <THead label="Invoice Date" w={110} align="center" />
-                <THead label="Customer" w={140} />
-                <THead label="Item" w={130} />
+                <THead label="Customer" w={140} align="center" />
+                <THead label="Item" w={130} align="center" />
                 <THead label="UOM" w={54} align="center" />
                 {colVis.invoiceQty ? (
-                  <THead label="DC Qty" w={90} align="right" />
+                  <THead label="DC Qty" w={90} align="center" />
                 ) : null}
                 {colVis.receivedQty ? (
-                  <THead label="Rec. Qty" w={90} align="right" />
+                  <THead label="Rec. Qty" w={90} align="center" />
                 ) : null}
-                {colVis.vehicleNo ? <THead label="Vehicle No" w={120} /> : null}
+                {colVis.vehicleNo ? <THead label="Vehicle No" w={120} align="center" /> : null}
               </View>
               {rows.length === 0 ? (
                 <View style={styles.emptyRow}>
@@ -699,16 +699,16 @@ export default function CustomerReportScreen() {
                   >
                     <TCell w={44} align="center" text={String(idx + 1)} />
                     {colVis.dcNo ? (
-                      <TCell w={90} text={r.dcNo || "—"} mono />
+                      <TCell w={90} align="center" text={r.dcNo || "—"} mono />
                     ) : null}
                     <TCell w={110} align="center" text={r.invoiceDate} mono />
-                    <TCell w={140} text={r.customerName} />
-                    <TCell w={130} text={r.itemName} />
+                    <TCell w={140} align="center" text={r.customerName} />
+                    <TCell w={130} align="center" text={r.itemName} />
                     <TCell w={54} align="center" text={r.uom} />
                     {colVis.invoiceQty ? (
                       <TCell
                         w={90}
-                        align="right"
+                        align="center"
                         mono
                         text={fmtQty(r.invoiceQty)}
                       />
@@ -716,13 +716,13 @@ export default function CustomerReportScreen() {
                     {colVis.receivedQty ? (
                       <TCell
                         w={90}
-                        align="right"
+                        align="center"
                         mono
                         text={fmtQty(r.receivedQty)}
                       />
                     ) : null}
                     {colVis.vehicleNo ? (
-                      <TCell w={120} text={r.vehicleNo || "—"} mono />
+                      <TCell w={120} align="center" text={r.vehicleNo || "—"} mono />
                     ) : null}
                   </View>
                 ))
@@ -732,15 +732,16 @@ export default function CustomerReportScreen() {
                   {/* Empty leading cells so the TOTAL word sits right
                       before the quantity columns and each border
                       aligns with the header cells above. */}
-                  <TCell w={44} text="" />
-                  {colVis.dcNo ? <TCell w={90} text="" /> : null}
-                  <TCell w={110} text="" />
-                  <TCell w={140} text="" />
-                  <TCell w={130} text="" />
-                  <TCell w={54} text="TOTAL" weight="800" />
+                  <TCell w={44} align="center" text="" />
+                  {colVis.dcNo ? <TCell w={90} align="center" text="" /> : null}
+                  <TCell w={110} align="center" text="" />
+                  <TCell w={140} align="center" text="" />
+                  <TCell w={130} align="center" text="" />
+                  <TCell w={54} align="center" text="TOTAL" weight="800" />
                   {colVis.invoiceQty ? (
                     <TCell
                       w={90}
+                      align="center"
                       mono
                       weight="800"
                       text={fmtQty(totals.invoiceQty)}
@@ -749,12 +750,13 @@ export default function CustomerReportScreen() {
                   {colVis.receivedQty ? (
                     <TCell
                       w={90}
+                      align="center"
                       mono
                       weight="800"
                       text={fmtQty(totals.receivedQty)}
                     />
                   ) : null}
-                  {colVis.vehicleNo ? <TCell w={120} text="" /> : null}
+                  {colVis.vehicleNo ? <TCell w={120} align="center" text="" /> : null}
                 </View>
               ) : null}
             </View>
@@ -771,24 +773,24 @@ export default function CustomerReportScreen() {
           <View style={styles.summaryWrap}>
             <Text style={styles.summaryHeading}>Material-wise Summary</Text>
             <View style={styles.summaryHeader}>
-              <SumCell text="Material" flex={1.5} bold />
-              <SumCell text="No. of Loads" flex={1} align="right" bold />
-              <SumCell text="Total Qty (MT)" flex={1.2} align="right" bold />
+              <SumCell text="Material" flex={1.5} align="center" bold />
+              <SumCell text="No. of Loads" flex={1} align="center" bold />
+              <SumCell text="Total Qty (MT)" flex={1.2} align="center" bold />
             </View>
             {materialSummary.map((m, idx) => (
               <View
                 key={m.label + idx}
                 style={[styles.summaryRow, idx % 2 === 1 && styles.tRowAlt]}
               >
-                <SumCell text={m.label} flex={1.5} />
-                <SumCell text={String(m.loads)} flex={1} align="right" mono />
-                <SumCell text={fmtQty(m.totalQty)} flex={1.2} align="right" mono />
+                <SumCell text={m.label} flex={1.5} align="center" />
+                <SumCell text={String(m.loads)} flex={1} align="center" mono />
+                <SumCell text={fmtQty(m.totalQty)} flex={1.2} align="center" mono />
               </View>
             ))}
             <View style={[styles.summaryRow, styles.tRowTotal]}>
-              <SumCell text="GRAND TOTAL" flex={1.5} bold />
-              <SumCell text={String(grandTotals.loads)} flex={1} align="right" mono bold />
-              <SumCell text={fmtQty(grandTotals.totalQty)} flex={1.2} align="right" mono bold />
+              <SumCell text="GRAND TOTAL" flex={1.5} align="center" bold />
+              <SumCell text={String(grandTotals.loads)} flex={1} align="center" mono bold />
+              <SumCell text={fmtQty(grandTotals.totalQty)} flex={1.2} align="center" mono bold />
             </View>
           </View>
         ) : null}
