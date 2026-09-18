@@ -29,7 +29,6 @@ import {
   Switch,
   Text,
   View,
-  Image,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -53,9 +52,7 @@ import { apiGetBusinessSettings } from "../src/api";
 import type { Customer, Material, Trip, User, Vehicle } from "../src/types";
 import {
   buildCustomerReportHTML,
-  buildCustomerReportSummary,
   sharePdf,
-  shareToWhatsApp,
 } from "../src/pdf";
 
 type ReportKind = "monthly" | "weekly" | "custom";
@@ -477,25 +474,6 @@ export default function CustomerReportScreen() {
     await sharePdf(html, `${selectedCustomer!.name}-report.pdf`);
   };
   const onDownloadPdf = onPrint; // same flow on both platforms
-  const onShareCustomer = async () => {
-    if (guardEmpty()) return;
-    const html = buildCustomerReportHTML(reportInput());
-    const summary = buildCustomerReportSummary(reportInput());
-    try {
-      if (selectedCustomer?.phone) {
-        await shareToWhatsApp({
-          html,
-          summary,
-          phone: selectedCustomer.phone,
-          filename: `${selectedCustomer.name}-report.pdf`,
-        });
-      } else {
-        await sharePdf(html, `${selectedCustomer!.name}-report.pdf`);
-      }
-    } catch (e: any) {
-      toast.show(e?.message || "Could not share report.", "error");
-    }
-  };
 
   // Build year options for the year picker (5 back + this year).
   const yearOptions = useMemo(() => {
@@ -611,22 +589,12 @@ export default function CustomerReportScreen() {
           ) : null}
         </View>
 
-        {/* Report header banner — logo beside brand name, subtitle
-            with customer, and date pill below. */}
+        {/* Report header banner — brand name, subtitle with customer,
+            and date pill. Logo lives only on the PDF export. */}
         <View style={styles.reportHeader}>
-          <View style={styles.reportBrandRow}>
-            {brandLogo ? (
-              <Image
-                source={{ uri: brandLogo }}
-                style={styles.reportLogo}
-                resizeMode="contain"
-                accessibilityLabel="Company logo"
-              />
-            ) : null}
-            <Text style={styles.reportBrand} numberOfLines={2}>
-              {brandName}
-            </Text>
-          </View>
+          <Text style={styles.reportBrand} numberOfLines={2}>
+            {brandName}
+          </Text>
           <Text style={styles.reportSub} numberOfLines={2}>
             Materials Details Received{selectedCustomer ? ` – ${selectedCustomer.name}` : ""}
           </Text>
@@ -818,19 +786,6 @@ export default function CustomerReportScreen() {
         >
           <Ionicons name="download" size={18} color="#FFFFFF" />
           <Text style={styles.footerBtnText}>PDF</Text>
-        </Pressable>
-        <View style={{ width: spacing.sm }} />
-        <Pressable
-          testID="report-share"
-          onPress={onShareCustomer}
-          style={({ pressed }) => [
-            styles.footerBtn,
-            { backgroundColor: "#25D366" },
-            pressed && { opacity: 0.9 },
-          ]}
-        >
-          <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-          <Text style={styles.footerBtnText}>Share</Text>
         </Pressable>
       </View>
 
@@ -1179,8 +1134,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   reportBrand: {
-    fontSize: 28,
-    fontWeight: "900",
+    fontSize: 20,
+    fontWeight: "800",
     color: "#1E3A8A",
     textAlign: "center",
     letterSpacing: 0.3,
