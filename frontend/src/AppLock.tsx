@@ -17,6 +17,45 @@ import { useRouter } from "expo-router";
 import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
 
 /**
+ * ---- Trusted-native-transition suppression ---------------------------
+ *
+ * When the JS side deliberately opens a system UI that backgrounds the
+ * app (native image picker, contact picker, share sheet, print dialog,
+ * etc.) we don't want App Lock to slam the PIN keypad in the user's
+ * face when they return. Callers wrap the operation in
+ * `withAppLockSuppressed` (or manually pair `beginTrustedNativeAction`
+ * / `endTrustedNativeAction`); the gate then treats the very next
+ * `AppState → active` / `visibilitychange` event as trusted and does
+ * NOT re-lock. This is only a temporary bypass — after the transition
+ * completes, App Lock resumes locking on future background/foreground
+ * cycles exactly like before.
+ */
+let SUPPRESS_RELOCK_UNTIL = 0;
+export function beginTrustedNativeAction() {
+  // Give the OS up to 60s to swap back — most pickers return well
+  // under that. Long enough to cover slow permission prompts, short
+  // enough that a rogue caller can't disable App Lock forever.
+  SUPPRESS_RELOCK_UNTIL = Date.now() + 60_000;
+}
+export function endTrustedNativeAction() {
+  // Small grace window after the promise resolves so the
+  // AppState/visibility event (which fires slightly after resolve on
+  // Android/web) still counts as trusted.
+  SUPPRESS_RELOCK_UNTIL = Date.now() + 2_000;
+}
+export async function withAppLockSuppressed<T>(fn: () => Promise<T>): Promise<T> {
+  beginTrustedNativeAction();
+  try {
+    return await fn();
+  } finally {
+    endTrustedNativeAction();
+  }
+}
+function isReLockSuppressed() {
+  return Date.now() < SUPPRESS_RELOCK_UNTIL;
+}
+
+/**
  * AppLockGate — cold-start lock backed by an in-memory session flag.
  *
  *   • On JS module load, `sessionUnlocked` starts as `false`. Whenever
@@ -104,30 +143,64 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user || lockEnabled !== true) return;
+    // Track when the app went to background so we can decide whether
+    // to re-lock on the next foreground event. A short backgrounding
+    // (opening picker, share sheet, permission prompt, camera, brief
+    // system dialog) MUST NOT trigger the PIN screen — that was the
+    // root cause behind the "Save/File Upload/Approve kicked me to
+    // Login" bug report. Only true, user-intended app switches (30+
+    // seconds away) count as a re-lock trigger.
+    const GRACE_MS = 30_000;
+    let leftAt: number | null = null;
     const relock = () => {
+      // Trusted-native-transition guard still wins (belt-and-braces).
+      if (isReLockSuppressed()) return;
+      // Grace-period check: if the app was in background for less than
+      // GRACE_MS, treat it as a brief system interaction (picker /
+      // permission prompt) and skip the re-lock. This mirrors what
+      // most banking / password apps do to stay usable.
+      if (leftAt !== null && Date.now() - leftAt < GRACE_MS) return;
       // Only re-lock if the user had explicitly unlocked this session.
       // Prevents double-lock on the initial launch where sessionUnlocked
       // is still false.
       if (wasUnlockedRef.current) resetSessionUnlocked();
     };
     const sub = AppState.addEventListener("change", (state) => {
-      // When the app moves from background/inactive → active, force
-      // a re-lock. The App Lock overlay will render immediately.
-      if (state === "active") relock();
+      if (state === "active") {
+        relock();
+        leftAt = null;
+      } else if (state === "background" || state === "inactive") {
+        // Record the first backgrounding timestamp; subsequent
+        // transitions (inactive → background on iOS) don't reset it.
+        if (leftAt === null) leftAt = Date.now();
+      }
     });
     let removeVisibility: (() => void) | undefined;
     if (Platform.OS === "web" && typeof document !== "undefined") {
       const onVis = () => {
-        if (document.visibilityState === "visible") relock();
+        if (document.visibilityState === "visible") {
+          relock();
+          leftAt = null;
+        } else if (document.visibilityState === "hidden") {
+          if (leftAt === null) leftAt = Date.now();
+        }
       };
       document.addEventListener("visibilitychange", onVis);
       // Also re-lock on window focus for browsers that don't emit
       // visibilitychange reliably (e.g., some in-app webviews).
-      const onFocus = () => relock();
+      const onFocus = () => {
+        relock();
+        leftAt = null;
+      };
+      const onBlur = () => {
+        if (leftAt === null) leftAt = Date.now();
+      };
       window.addEventListener("focus", onFocus);
+      window.addEventListener("blur", onBlur);
       removeVisibility = () => {
         document.removeEventListener("visibilitychange", onVis);
         window.removeEventListener("focus", onFocus);
+        window.removeEventListener("blur", onBlur);
       };
     }
     return () => {

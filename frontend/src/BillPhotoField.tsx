@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { colors, radius, spacing } from "./theme";
+import { withAppLockSuppressed } from "./AppLock";
 
 async function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -150,10 +151,12 @@ export function BillPhotoField({
     }
     setBusy(true);
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.7,
-      });
+      const res = await withAppLockSuppressed(() =>
+        ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+        }),
+      );
       if (res.canceled) return;
       const asset = res.assets?.[0];
       if (!asset?.uri) return;
@@ -176,7 +179,9 @@ export function BillPhotoField({
     }
     setBusy(true);
     try {
-      const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+      const res = await withAppLockSuppressed(() =>
+        ImagePicker.launchCameraAsync({ quality: 0.7 }),
+      );
       if (res.canceled) return;
       const asset = res.assets?.[0];
       if (!asset?.uri) return;

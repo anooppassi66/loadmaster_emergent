@@ -23,6 +23,7 @@ import {
   apiPatchBusinessSettings,
 } from "../src/api";
 import { getMyAdminScope } from "../src/store";
+import { withAppLockSuppressed } from "../src/AppLock";
 
 async function pickAndCompress(
   fromCamera = false,
@@ -178,7 +179,14 @@ export default function BusinessSettingsScreen() {
   const pickLogo = async (fromCamera = false) => {
     setBusy(true);
     try {
-      const b64 = await pickAndCompress(fromCamera);
+      // Wrap the native picker in the App Lock trusted-transition
+      // guard so the app doesn't slam the PIN keypad in the user's
+      // face when they return from the OS gallery/camera. Without
+      // this, backgrounding for the picker triggers the usual
+      // re-lock and the save flow gets interrupted (the user then
+      // sees the PIN prompt and thinks the logo save "kicked them
+      // out to Login").
+      const b64 = await withAppLockSuppressed(() => pickAndCompress(fromCamera));
       if (!b64) {
         // user cancelled or permission denied — stay silent
         return;

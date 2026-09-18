@@ -10,6 +10,7 @@
 
 import * as Contacts from "expo-contacts";
 import { Platform, Linking } from "react-native";
+import { beginTrustedNativeAction, endTrustedNativeAction } from "./AppLock";
 
 export type PickedContact = {
   name: string;
@@ -80,6 +81,10 @@ export async function pickPhoneContact(): Promise<PickedContact> {
   // filtered `getContactsAsync` call on platforms where the picker API
   // isn't available.
   let contact: Contacts.Contact | null = null;
+  // Suppress App Lock re-lock across the native picker round-trip
+  // (opening the OS contact picker backgrounds the app; the return
+  // to foreground would otherwise slam the PIN keypad onto the user).
+  beginTrustedNativeAction();
   try {
     // Available in expo-contacts >= 12; guarded so older versions don't crash.
     const anyContacts = Contacts as unknown as {
@@ -90,6 +95,8 @@ export async function pickPhoneContact(): Promise<PickedContact> {
     }
   } catch {
     contact = null;
+  } finally {
+    endTrustedNativeAction();
   }
   if (!contact) {
     // Fallback: fetch contacts with phone numbers and let the caller

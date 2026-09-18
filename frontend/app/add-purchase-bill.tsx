@@ -16,6 +16,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { withAppLockSuppressed } from "../src/AppLock";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
@@ -170,10 +171,12 @@ export default function AddPurchaseBillScreen() {
     }
     setSaving(true);
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.7,
-      });
+      const res = await withAppLockSuppressed(() =>
+        ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+        }),
+      );
       if (res.canceled || !res.assets?.[0]) return;
       const asset = res.assets[0];
       if (!asset.uri) return;

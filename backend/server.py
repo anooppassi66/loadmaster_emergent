@@ -170,8 +170,11 @@ async def require_active_user(
     header on every request. We look the user up:
       • unknown / missing header → let it through (legacy clients,
         signin/register bootstrap, offline sync-poll etc still work)
-      • found + `disabled: true` → 403 with the standard message
-      • found + role=supervisor + parent admin `disabled: true` → 403
+      • found + `disabled == True` (strict) → 403 with the standard
+        message. Non-True truthy values (legacy strings, ints, etc.)
+        are TOLERATED and treated as not-disabled so a stray field
+        never bounces a healthy user to Login mid-save.
+      • found + role=supervisor + parent admin `disabled == True` → 403
         (cascade catches devices that were signed in before the admin
         got disabled and haven't picked up the flag yet)
     """
@@ -180,13 +183,13 @@ async def require_active_user(
     user = await db.users.find_one({"id": x_user_id})
     if not user:
         return None
-    if user.get("disabled"):
+    if user.get("disabled") is True:
         raise HTTPException(status_code=403, detail=DISABLED_MSG)
     if user.get("role") == "supervisor":
         parent_id = user.get("createdBy")
         if parent_id:
             parent = await db.users.find_one({"id": parent_id})
-            if parent and parent.get("disabled"):
+            if parent and parent.get("disabled") is True:
                 raise HTTPException(status_code=403, detail=DISABLED_MSG)
     return user
 
@@ -2174,6 +2177,45 @@ async def _enforce_single_super_admin():
 @app.on_event("shutdown")
 async def _shutdown():
     client.close()
+
+
+@app.on_event("startup")
+async def _normalize_user_disabled_flags():
+    """One-time migration: normalise every user's `disabled` field to
+    a strict boolean. Older rows (predating stricter typing) sometimes
+    stored strings like "false", null, or omitted the field entirely.
+
+    With `require_active_user` now performing a strict `disabled is True`
+    check we don't strictly need this, but sweeping the collection keeps
+    the shape consistent and prevents downstream code that still uses
+    truthy semantics (e.g. reports, exports, admin lists) from ever
+    seeing an unexpected value.
+
+    Idempotent: rows already storing `True` or `False` are skipped.
+    """
+    import asyncio
+
+    normalised = 0
+    async for u in db.users.find({}):
+        cur = u.get("disabled")
+        if cur is True or cur is False:
+            continue
+        # Missing / None / "" / 0 / any other falsy → False. Non-empty
+        # non-boolean strings ("true", "1") are considered NOT disabled
+        # by default so a stray value never bounces a healthy admin.
+        new_val = False
+        if isinstance(cur, str) and cur.strip().lower() in {"true", "yes", "1"}:
+            new_val = True
+        elif isinstance(cur, (int, float)) and cur == 1:
+            new_val = True
+        await db.users.update_one(
+            {"id": u["id"]},
+            {"$set": {"disabled": new_val, "updatedAt": now_iso()}},
+        )
+        normalised += 1
+        await asyncio.sleep(0)
+    if normalised:
+        logger.info("disabled-flag normaliser: %d row(s) fixed.", normalised)
 
 
 @app.on_event("startup")

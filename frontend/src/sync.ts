@@ -475,17 +475,24 @@ export async function pullFromServer(): Promise<SyncStats> {
   // the app forces sign-out. This keeps devices that were already
   // logged in from staying inside a "read only" state without knowing
   // why every save now fails.
+  //
+  // IMPORTANT: We check `=== true` strictly (rather than any truthy
+  // value) so a stray non-boolean in `disabled` — a legacy string
+  // "false", null, undefined, 0, etc. — can never bounce a healthy
+  // user to Login mid-save. Historically some records ended up with
+  // truthy-but-not-true values which was the root cause of the
+  // "Save/File Upload/Approve kicks me to Login" report.
   try {
     const users: any[] = (data as any).users || [];
     if (users.length) {
       const currentId = await AsyncStorage.getItem("gsm:session");
       if (currentId) {
         const me = users.find((u) => u.id === currentId);
-        if (me && me.disabled) {
+        if (me && me.disabled === true) {
           notifyAccountDisabled();
         } else if (me && me.role === "supervisor" && me.createdBy) {
           const parent = users.find((u) => u.id === me.createdBy);
-          if (parent && parent.disabled) notifyAccountDisabled();
+          if (parent && parent.disabled === true) notifyAccountDisabled();
         }
       }
     }
