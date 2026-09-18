@@ -38,7 +38,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
-import { SelectRow } from "../src/ui";
+import { SelectRow, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import {
   formatDate,
@@ -60,6 +60,20 @@ import {
 
 type ReportKind = "monthly" | "weekly" | "custom";
 
+/** Custom labels/names shown under the signature lines on the PDF. */
+type Signatures = {
+  leftLabel: string;
+  leftName: string;
+  rightLabel: string;
+  rightName: string;
+};
+const DEFAULT_SIGNATURES: Signatures = {
+  leftLabel: "Prepared by",
+  leftName: "",
+  rightLabel: "Received by",
+  rightName: "",
+};
+
 /** Which optional data columns are visible on-screen AND in the PDF.
  *  Non-toggleable columns (S.No, Invoice Date, Customer, Item, UOM)
  *  are always shown so the report stays readable. */
@@ -76,6 +90,7 @@ const DEFAULT_COL_VIS: ColVisibility = {
   vehicleNo: true,
 };
 const COL_VIS_KEY = "gsm:customer-report:visible-cols";
+const SIG_KEY = "gsm:customer-report:signatures";
 const TOGGLEABLE_COLS: { key: keyof ColVisibility; label: string }[] = [
   { key: "dcNo", label: "DC No" },
   { key: "invoiceQty", label: "DC / Invoice Qty" },
@@ -162,13 +177,23 @@ export default function CustomerReportScreen() {
   // preference is remembered across sessions).
   const [colVis, setColVis] = useState<ColVisibility>(DEFAULT_COL_VIS);
   const [showColsModal, setShowColsModal] = useState(false);
+  // Custom signature labels/names shown at the bottom of the PDF.
+  const [sigs, setSigs] = useState<Signatures>(DEFAULT_SIGNATURES);
+  const [showSigModal, setShowSigModal] = useState(false);
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(COL_VIS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
+        const [rawCols, rawSig] = await Promise.all([
+          AsyncStorage.getItem(COL_VIS_KEY),
+          AsyncStorage.getItem(SIG_KEY),
+        ]);
+        if (rawCols) {
+          const parsed = JSON.parse(rawCols);
           setColVis({ ...DEFAULT_COL_VIS, ...(parsed || {}) });
+        }
+        if (rawSig) {
+          const parsed = JSON.parse(rawSig);
+          setSigs({ ...DEFAULT_SIGNATURES, ...(parsed || {}) });
         }
       } catch {
         // fall back to defaults silently
@@ -194,6 +219,22 @@ export default function CustomerReportScreen() {
     },
     [colVis, setColVisAndSave, toast],
   );
+
+  /** Update a single signature field and persist. */
+  const setSigField = useCallback(
+    (key: keyof Signatures, value: string) => {
+      setSigs((prev) => {
+        const next = { ...prev, [key]: value };
+        AsyncStorage.setItem(SIG_KEY, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
+    },
+    [],
+  );
+  const resetSigs = useCallback(() => {
+    setSigs(DEFAULT_SIGNATURES);
+    AsyncStorage.setItem(SIG_KEY, JSON.stringify(DEFAULT_SIGNATURES)).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     const [c, m, v, t, users, adminId] = await Promise.all([
@@ -401,8 +442,21 @@ export default function CustomerReportScreen() {
       materialSummary,
       grandTotals,
       visibleColumns: colVis,
+      // Signature labels/names shown at the bottom of the PDF.
+      // Empty strings fall back to the built-in defaults inside the
+      // PDF builder so we don't force blanks onto the page.
+      signatures: {
+        left: {
+          label: sigs.leftLabel,
+          name: sigs.leftName,
+        },
+        right: {
+          label: sigs.rightLabel,
+          name: sigs.rightName,
+        },
+      },
     }),
-    [brandName, brandLogo, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis],
+    [brandName, brandLogo, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals, colVis, sigs],
   );
 
   const guardEmpty = (): boolean => {
@@ -557,40 +611,55 @@ export default function CustomerReportScreen() {
           ) : null}
         </View>
 
-        {/* Report header banner — matches client mock (centered logo,
-            business name, subtitle with customer, and date pill). */}
+        {/* Report header banner — logo beside brand name, subtitle
+            with customer, and date pill below. */}
         <View style={styles.reportHeader}>
-          {brandLogo ? (
-            <Image
-              source={{ uri: brandLogo }}
-              style={styles.reportLogo}
-              resizeMode="contain"
-              accessibilityLabel="Company logo"
-            />
-          ) : null}
-          <Text style={styles.reportBrand} numberOfLines={2}>
-            {brandName}
-          </Text>
+          <View style={styles.reportBrandRow}>
+            {brandLogo ? (
+              <Image
+                source={{ uri: brandLogo }}
+                style={styles.reportLogo}
+                resizeMode="contain"
+                accessibilityLabel="Company logo"
+              />
+            ) : null}
+            <Text style={styles.reportBrand} numberOfLines={2}>
+              {brandName}
+            </Text>
+          </View>
           <Text style={styles.reportSub} numberOfLines={2}>
             Materials Details Received{selectedCustomer ? ` – ${selectedCustomer.name}` : ""}
           </Text>
           <Text style={styles.reportDate}>{dateRangeLabel}</Text>
         </View>
 
-        {/* Table header row with Columns toggle button */}
+        {/* Table header row with Columns + Signature toggle buttons */}
         <View style={styles.tableTopBar}>
           <Text style={styles.tableTopBarTitle}>Trip Details</Text>
-          <Pressable
-            testID="report-cols-toggle"
-            onPress={() => setShowColsModal(true)}
-            style={({ pressed }) => [
-              styles.colsBtn,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="options" size={16} color={colors.brandPrimary} />
-            <Text style={styles.colsBtnText}>Columns</Text>
-          </Pressable>
+          <View style={styles.tableTopBarActions}>
+            <Pressable
+              testID="report-sig-toggle"
+              onPress={() => setShowSigModal(true)}
+              style={({ pressed }) => [
+                styles.colsBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="create" size={16} color={colors.brandPrimary} />
+              <Text style={styles.colsBtnText}>Signatures</Text>
+            </Pressable>
+            <Pressable
+              testID="report-cols-toggle"
+              onPress={() => setShowColsModal(true)}
+              style={({ pressed }) => [
+                styles.colsBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="options" size={16} color={colors.brandPrimary} />
+              <Text style={styles.colsBtnText}>Columns</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Table — horizontal scroll on phones so each column is wide
@@ -851,6 +920,89 @@ export default function CustomerReportScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      {/* Signature Names modal — lets the admin customise the two
+          labels/names printed under the signature lines at the
+          bottom of the PDF (e.g. "Driver / John", "Accountant / MS"). */}
+      <Modal
+        visible={showSigModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSigModal(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setShowSigModal(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Ionicons name="create" size={18} color={colors.brandPrimary} />
+              <Text style={styles.modalTitle}>Signature Names</Text>
+            </View>
+            <Text style={styles.modalHint}>
+              These show under the signature lines on the PDF. Leave the name
+              blank to only show the role label.
+            </Text>
+            <Text style={styles.sigSection}>Left Signature</Text>
+            <Field
+              testID="sig-left-label"
+              label="Role / Label"
+              value={sigs.leftLabel}
+              onChangeText={(v) => setSigField("leftLabel", v)}
+              placeholder="Prepared by"
+              maxLength={40}
+            />
+            <Field
+              testID="sig-left-name"
+              label="Name (optional)"
+              value={sigs.leftName}
+              onChangeText={(v) => setSigField("leftName", v)}
+              placeholder="e.g. Accountant / John Doe"
+              maxLength={60}
+            />
+            <Text style={styles.sigSection}>Right Signature</Text>
+            <Field
+              testID="sig-right-label"
+              label="Role / Label"
+              value={sigs.rightLabel}
+              onChangeText={(v) => setSigField("rightLabel", v)}
+              placeholder="Received by"
+              maxLength={40}
+            />
+            <Field
+              testID="sig-right-name"
+              label="Name (optional)"
+              value={sigs.rightName}
+              onChangeText={(v) => setSigField("rightName", v)}
+              placeholder="e.g. Driver / Site Supervisor"
+              maxLength={60}
+            />
+            <View style={styles.sigActionsRow}>
+              <Pressable
+                testID="sig-modal-reset"
+                onPress={resetSigs}
+                style={({ pressed }) => [
+                  styles.sigResetBtn,
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.sigResetText}>Reset</Text>
+              </Pressable>
+              <View style={{ width: spacing.sm }} />
+              <Pressable
+                testID="sig-modal-close"
+                onPress={() => setShowSigModal(false)}
+                style={({ pressed }) => [
+                  styles.modalDoneBtn,
+                  { flex: 1 },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.modalDoneText}>Done</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1011,10 +1163,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
   },
+  reportBrandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  },
   reportLogo: {
-    width: 72,
-    height: 72,
-    marginBottom: 8,
+    width: 56,
+    height: 56,
     backgroundColor: "#FFFFFF",
     borderRadius: 8,
   },
@@ -1054,6 +1212,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  tableTopBarActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   tableTopBarTitle: {
     fontSize: 13,
@@ -1136,6 +1299,35 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 14,
     letterSpacing: 0.3,
+  },
+  sigSection: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginTop: spacing.sm,
+    marginBottom: 6,
+  },
+  sigActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: spacing.md,
+  },
+  sigResetBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sigResetText: {
+    color: colors.onSurface,
+    fontWeight: "700",
+    fontSize: 14,
   },
   cardsWrap: {
     marginTop: spacing.md,
