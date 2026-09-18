@@ -469,10 +469,14 @@ export default function CustomerReportScreen() {
           ) : null}
         </View>
 
-        {/* Report header banner */}
+        {/* Report header banner — matches client mock (big blue
+            business name, dark subtitle with customer, dotted date). */}
         <View style={styles.reportHeader}>
-          <Text style={styles.reportTitle} numberOfLines={2}>
-            {projectTitle}
+          <Text style={styles.reportBrand} numberOfLines={2}>
+            {brandName}
+          </Text>
+          <Text style={styles.reportSub} numberOfLines={2}>
+            Materials Details Received{selectedCustomer ? ` – ${selectedCustomer.name}` : ""}
           </Text>
           <Text style={styles.reportDate}>{dateRangeLabel}</Text>
         </View>
@@ -805,74 +809,87 @@ const styles = StyleSheet.create({
   reportHeader: {
     marginHorizontal: spacing.md,
     marginTop: spacing.md,
-    padding: spacing.md,
+    paddingVertical: spacing.md + 4,
+    paddingHorizontal: spacing.md,
     backgroundColor: "#FEF9C3",
-    borderColor: "#111",
+    borderColor: "#F5D74A",
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 14,
+    alignItems: "center",
   },
-  reportTitle: {
-    fontSize: 15,
+  reportBrand: {
+    fontSize: 28,
     fontWeight: "900",
-    color: "#1D4ED8",
+    color: "#1E3A8A",
+    textAlign: "center",
+    letterSpacing: 0.3,
+  },
+  reportSub: {
+    marginTop: 4,
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#0F172A",
     textAlign: "center",
   },
   reportDate: {
-    marginTop: 6,
-    fontSize: 12,
-    fontWeight: "700",
+    marginTop: 8,
+    fontSize: 13,
+    fontWeight: "500",
     color: "#111",
     textAlign: "center",
   },
   tableWrap: {
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     marginHorizontal: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#111",
-    borderRadius: radius.md,
+    borderColor: "#D1D5DB",
+    borderRadius: 12,
     overflow: "hidden",
   },
   tHeader: {
     flexDirection: "row",
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#DBEAFE",
     borderBottomWidth: 1,
-    borderBottomColor: "#111",
+    borderBottomColor: "#D1D5DB",
   },
   thCell: {
     borderRightWidth: 1,
-    borderRightColor: "#111",
-    paddingVertical: 6,
-    paddingHorizontal: 3,
+    borderRightColor: "#D1D5DB",
+    paddingVertical: 10,
+    paddingHorizontal: 4,
     minWidth: 0,
   },
   thText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "800",
-    color: "#111",
+    color: "#1E293B",
     textTransform: "uppercase",
+    letterSpacing: 0.4,
   },
   tRow: {
     flexDirection: "row",
     borderBottomWidth: 1,
-    borderBottomColor: "#111",
+    borderBottomColor: "#E5E7EB",
+    minHeight: 44,
+    alignItems: "center",
   },
   tRowAlt: {
-    backgroundColor: "#FAFAFA",
+    backgroundColor: "#FFFFFF",
   },
   tRowTotal: {
     backgroundColor: "#FEF08A",
   },
   tdCell: {
     borderRightWidth: 1,
-    borderRightColor: "#111",
-    paddingVertical: 6,
-    paddingHorizontal: 3,
+    borderRightColor: "#E5E7EB",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     justifyContent: "center",
     minWidth: 0,
   },
   tdText: {
-    fontSize: 10,
+    fontSize: 11,
     color: "#111",
   },
   emptyRow: {
@@ -897,9 +914,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.md,
     marginBottom: spacing.md,
     backgroundColor: colors.surface,
-    borderColor: "#111",
+    borderColor: "#D1D5DB",
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 12,
     overflow: "hidden",
   },
   summaryHeading: {
@@ -908,19 +925,21 @@ const styles = StyleSheet.create({
     color: "#1D4ED8",
     padding: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: "#111",
-    backgroundColor: "#F3F4F6",
+    borderBottomColor: "#D1D5DB",
+    backgroundColor: "#DBEAFE",
   },
   summaryHeader: {
     flexDirection: "row",
-    backgroundColor: "#E5E7EB",
+    backgroundColor: "#FEF08A",
     borderBottomWidth: 1,
-    borderBottomColor: "#111",
+    borderBottomColor: "#D1D5DB",
   },
   summaryRow: {
     flexDirection: "row",
     borderBottomWidth: 1,
-    borderBottomColor: "#111",
+    borderBottomColor: "#E5E7EB",
+    minHeight: 42,
+    alignItems: "center",
   },
   footer: {
     flexDirection: "row",
