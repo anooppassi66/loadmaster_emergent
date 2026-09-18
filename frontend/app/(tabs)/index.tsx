@@ -734,6 +734,14 @@ export default function HomeScreen() {
                 iconColor="#2563EB"
               />
             ) : null}
+            <ActionTile
+              testID="home-action-reports"
+              iconSet="mdi"
+              iconName="file-chart-outline"
+              label="Reports"
+              onPress={() => router.push("/customer-report")}
+              iconColor="#0891B2"
+            />
           </View>
         </View>
         </>

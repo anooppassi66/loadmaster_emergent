@@ -1133,3 +1133,178 @@ export function buildQuoteSummary(input: QuoteInput): string {
     .join("\n");
 }
 
+
+
+// ---------------- Customer Aggregate/Material Received Report ----------------
+
+/**
+ * One row of the customer report table (mirrors the on-screen columns).
+ * Row order and totals are computed by the caller — this builder only
+ * lays out the HTML/CSS in a print-friendly way (A4 landscape, black
+ * border grid, right-aligned quantities, highlighted totals row).
+ */
+export type CustomerReportRow = {
+  dcNo: string;
+  invoiceDate: string; // human-formatted (e.g. "20-08-2026")
+  customerName: string;
+  itemName: string;
+  uom: string;
+  invoiceQty: number;
+  receivedQty: number;
+  vehicleNo: string;
+};
+
+export type CustomerReportInput = {
+  brandName?: string;
+  brandLogo?: string;
+  projectTitle: string; // e.g. "Yashoda Project Aggregate Details Received - MMS"
+  dateRangeLabel: string; // e.g. "DATE : 20.08.2026 to 13.09.2026"
+  rows: CustomerReportRow[];
+  totals: {
+    invoiceQty: number;
+    receivedQty: number;
+  };
+  /** Per-material summary at the bottom (10MM, 20MM, Robo Sand, …). */
+  materialSummary: Array<{
+    label: string;
+    loads: number;
+    totalQty: number;
+  }>;
+  grandTotals: {
+    loads: number;
+    totalQty: number;
+  };
+};
+
+function fmtQty(n: number): string {
+  // Two-decimal MT weight; strip trailing zeros for whole tonnage rows.
+  const s = (Math.round(n * 100) / 100).toFixed(2);
+  return s;
+}
+
+export function buildCustomerReportHTML(input: CustomerReportInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const rowsHtml = input.rows
+    .map(
+      (r, i) => `
+      <tr>
+        <td class="c-center">${i + 1}</td>
+        <td>${esc(r.dcNo || "-")}</td>
+        <td>${esc(r.invoiceDate)}</td>
+        <td>${esc(r.customerName)}</td>
+        <td>${esc(r.itemName)}</td>
+        <td class="c-center">${esc(r.uom)}</td>
+        <td class="c-right mono">${fmtQty(r.invoiceQty)}</td>
+        <td class="c-right mono">${fmtQty(r.receivedQty)}</td>
+        <td>${esc(r.vehicleNo || "-")}</td>
+      </tr>`,
+    )
+    .join("");
+  const summaryHtml = input.materialSummary
+    .map(
+      (m) => `
+      <tr>
+        <td>${esc(m.label)}</td>
+        <td class="c-right mono">${m.loads}</td>
+        <td class="c-right mono">${fmtQty(m.totalQty)}</td>
+      </tr>`,
+    )
+    .join("");
+  return `<!doctype html>
+<html><head><meta charset="utf-8"/>
+<title>${esc(brand)} — ${esc(input.projectTitle)}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 24px; }
+  .head { display:flex; align-items:center; justify-content: space-between; margin-bottom: 12px; }
+  .brand { display:flex; align-items:center; gap: 12px; }
+  .brand img { height: 44px; }
+  .brand-name { font-weight: 900; font-size: 22px; letter-spacing: 0.6px; color: #1E293B; }
+  .project { flex:1; text-align: center; }
+  .project h2 { margin: 0; color: #1D4ED8; font-size: 15px; }
+  .date-box { border: 1px solid #111; padding: 6px 10px; font-weight: 700; font-size: 12px; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; }
+  th { background: #F3F4F6; font-weight: 700; text-align: left; }
+  .c-center { text-align: center; }
+  .c-right { text-align: right; }
+  .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", monospace; }
+  tr.total-row td { background: #FEF9C3; font-weight: 800; }
+  h3 { margin: 18px 0 6px; font-size: 13px; }
+  .summary-tbl { max-width: 480px; }
+  .summary-tbl th { background: #E5E7EB; }
+  .summary-tbl tr.grand td { background: #FEF08A; font-weight: 900; }
+  .foot { margin-top: 18px; font-size: 11px; color: #64748B; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">
+      ${input.brandLogo ? `<img src="${esc(input.brandLogo)}" alt="logo"/>` : ""}
+      <div class="brand-name">${esc(brand)}</div>
+    </div>
+    <div class="project"><h2>${esc(input.projectTitle)}</h2></div>
+    <div class="date-box">${esc(input.dateRangeLabel)}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="c-center" style="width: 40px;">S.NO</th>
+        <th>DC / GATE PASS NO</th>
+        <th>DC/Invoice Date</th>
+        <th>Name of Customer</th>
+        <th>Description of Item</th>
+        <th class="c-center">Uom</th>
+        <th class="c-right">DC/Invoice QTY</th>
+        <th class="c-right">Received QTY</th>
+        <th>Vehicle No</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || `<tr><td colspan="9" class="c-center" style="padding:12px; color:#64748B;">No trips found for the selected filters.</td></tr>`}
+      <tr class="total-row">
+        <td colspan="6" class="c-right">TOTAL</td>
+        <td class="c-right mono">${fmtQty(input.totals.invoiceQty)}</td>
+        <td class="c-right mono">${fmtQty(input.totals.receivedQty)}</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h3>Material-wise Summary</h3>
+  <table class="summary-tbl">
+    <thead>
+      <tr>
+        <th>Material</th>
+        <th class="c-right">No. of Loads</th>
+        <th class="c-right">Total Qty (MT)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${summaryHtml}
+      <tr class="grand">
+        <td>GRAND TOTAL</td>
+        <td class="c-right mono">${input.grandTotals.loads}</td>
+        <td class="c-right mono">${fmtQty(input.grandTotals.totalQty)}</td>
+      </tr>
+    </tbody>
+  </table>
+  <div class="foot">Generated by ${esc(brand)} — Customer Aggregate Report</div>
+</body></html>`;
+}
+
+/** Plain-text one-liner used when sharing the report via WhatsApp. */
+export function buildCustomerReportSummary(input: CustomerReportInput): string {
+  const lines = [
+    `${input.brandName || "GSM Suppliers"} — ${input.projectTitle}`,
+    input.dateRangeLabel,
+    "",
+    `Total Loads: ${input.grandTotals.loads}`,
+    `Total Received: ${fmtQty(input.grandTotals.totalQty)} MT`,
+    "",
+    "Material-wise:",
+    ...input.materialSummary.map(
+      (m) => `• ${m.label}: ${m.loads} loads (${fmtQty(m.totalQty)} MT)`,
+    ),
+  ];
+  return lines.join("\n");
+}

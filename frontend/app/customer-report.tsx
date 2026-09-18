@@ -1,0 +1,933 @@
+// Customer Reports screen.
+//
+// A read-only aggregate view of trip/load data for a single customer,
+// filterable by Monthly / Weekly / Custom date range. The data comes
+// directly from the existing trips store — this screen never writes
+// anything, so multi-device sync just works via the existing polling
+// engine. Cancelled trips are excluded (we only include `published`
+// or legacy trips with no `status` set; drafts stay out until an
+// admin approves them).
+//
+// The columns match the client's spreadsheet reference:
+//   S.No | DC/Gate Pass No | DC/Invoice Date | Name of Customer |
+//   Description of Item | UOM | DC/Invoice Qty | Received Qty |
+//   Vehicle No
+//
+// Below the table we also render a material-wise summary (No. of
+// Loads + Total Qty in MT) plus a grand total. The whole thing can
+// be sent to the OS print dialog, saved as PDF, or shared to the
+// customer over WhatsApp with a one-line summary.
+
+import { useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { ScreenHeader } from "../src/ScreenHeader";
+import { colors, monoFont, radius, spacing } from "../src/theme";
+import { PickerModal } from "../src/Picker";
+import { DateField } from "../src/DateField";
+import { SelectRow } from "../src/ui";
+import { useToast } from "../src/Toast";
+import {
+  formatDate,
+  getMyAdminScope,
+  listCustomers,
+  listMaterials,
+  listTrips,
+  listUsers,
+  listVehicles,
+} from "../src/store";
+import type { Customer, Material, Trip, User, Vehicle } from "../src/types";
+import {
+  buildCustomerReportHTML,
+  buildCustomerReportSummary,
+  sharePdf,
+  shareToWhatsApp,
+} from "../src/pdf";
+
+type ReportKind = "monthly" | "weekly" | "custom";
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** DD-MM-YYYY → Date (matching DateField's on-wire format). */
+function parseDmy(s: string): Date | null {
+  const m = (s || "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (!m) return null;
+  const d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, "0");
+}
+function fmtDmy(d: Date): string {
+  return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+}
+function fmtDotted(d: Date): string {
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+/** Return the Monday of the ISO week that contains `d`. */
+function startOfWeek(d: Date): Date {
+  const c = new Date(d);
+  const day = c.getDay();
+  const diff = (day + 6) % 7; // Monday = 0
+  c.setDate(c.getDate() - diff);
+  c.setHours(0, 0, 0, 0);
+  return c;
+}
+function endOfWeek(d: Date): Date {
+  const s = startOfWeek(d);
+  const e = new Date(s);
+  e.setDate(s.getDate() + 6);
+  e.setHours(23, 59, 59, 999);
+  return e;
+}
+
+function fmtQty(n: number): string {
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+export default function CustomerReportScreen() {
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const router = useRouter();
+
+  // Master data
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  // Admin (tenant owner) whose `businessName` becomes the report brand.
+  const [brandName, setBrandName] = useState<string>("GSM Suppliers");
+
+  // Filters
+  const [customerId, setCustomerId] = useState<string | null>(null);
+  const [showCustomerPicker, setShowCustomerPicker] = useState(false);
+  const [kind, setKind] = useState<ReportKind>("monthly");
+  // `today` is captured ONCE on mount so filter defaults don't drift
+  // between renders. useMemo below can then safely list it in deps.
+  const today = useMemo(() => new Date(), []);
+  const [month, setMonth] = useState(today.getMonth()); // 0-11
+  const [year, setYear] = useState(today.getFullYear());
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [showYearPicker, setShowYearPicker] = useState(false);
+  // Weekly range anchor: DateField DD-MM-YYYY of any day in the week
+  const [weekAnchor, setWeekAnchor] = useState(fmtDmy(today));
+  const [fromDate, setFromDate] = useState(fmtDmy(new Date(today.getFullYear(), today.getMonth(), 1)));
+  const [toDate, setToDate] = useState(fmtDmy(today));
+
+  const load = useCallback(async () => {
+    const [c, m, v, t, users, adminId] = await Promise.all([
+      listCustomers(),
+      listMaterials(),
+      listVehicles(),
+      listTrips(),
+      listUsers(),
+      getMyAdminScope(),
+    ]);
+    setCustomers(c);
+    setMaterials(m);
+    setVehicles(v);
+    setTrips(t);
+    // Resolve the tenant admin's businessName so the report banner reads
+    // "<Business Name> Aggregate Details Received – <Customer>" instead
+    // of a canned "GSM Suppliers" fallback. Super admin viewing without
+    // an active tenant falls back to the app name.
+    let admin: User | undefined;
+    if (adminId) admin = users.find((u: User) => u.id === adminId);
+    if (!admin) admin = users.find((u: User) => u.role === "super_admin");
+    const raw = (admin?.businessName || admin?.name || "").trim();
+    if (raw) setBrandName(raw);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === customerId) || null,
+    [customers, customerId],
+  );
+
+  // Compute the active [from, to] window from the current filter state.
+  const window = useMemo((): { from: Date; to: Date; label: string } => {
+    if (kind === "monthly") {
+      const from = new Date(year, month, 1, 0, 0, 0, 0);
+      const to = new Date(year, month + 1, 0, 23, 59, 59, 999);
+      return {
+        from,
+        to,
+        label: `${MONTHS[month]} ${year}`,
+      };
+    }
+    if (kind === "weekly") {
+      const anchor = parseDmy(weekAnchor) || today;
+      const from = startOfWeek(anchor);
+      const to = endOfWeek(anchor);
+      return { from, to, label: `${fmtDotted(from)} – ${fmtDotted(to)}` };
+    }
+    const from = parseDmy(fromDate) || new Date(0);
+    const toParsed = parseDmy(toDate) || new Date();
+    const to = new Date(
+      toParsed.getFullYear(),
+      toParsed.getMonth(),
+      toParsed.getDate(),
+      23,
+      59,
+      59,
+      999,
+    );
+    return { from, to, label: `${fmtDotted(from)} – ${fmtDotted(to)}` };
+  }, [kind, month, year, weekAnchor, fromDate, toDate, today]);
+
+  // Filter trips to the selected customer + date window.
+  // Exclude drafts (only include published trips).
+  const filteredTrips = useMemo(() => {
+    if (!customerId) return [];
+    const fromMs = window.from.getTime();
+    const toMs = window.to.getTime();
+    return trips
+      .filter((t) => t.customerId === customerId)
+      .filter((t) => (t.status || "published") === "published")
+      .filter((t) => {
+        const ts = new Date(t.date).getTime();
+        return ts >= fromMs && ts <= toMs;
+      })
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }, [trips, customerId, window]);
+
+  const rows = useMemo(
+    () =>
+      filteredTrips.map((t) => {
+        const mat = materials.find((m) => m.id === t.materialId);
+        const veh = t.vehicleId ? vehicles.find((v) => v.id === t.vehicleId) : null;
+        return {
+          id: t.id,
+          dcNo: t.dcNo || "",
+          invoiceDate: formatDate(t.date),
+          customerName: selectedCustomer?.name || t.customerName || "",
+          itemName: mat?.name || t.materialName || "—",
+          uom: "MT",
+          invoiceQty: Number(t.quantity || 0),
+          receivedQty: Number(t.quantity || 0),
+          vehicleNo: veh?.number || t.vehicleNumber || "",
+        };
+      }),
+    [filteredTrips, materials, vehicles, selectedCustomer],
+  );
+
+  const totals = useMemo(() => {
+    return rows.reduce(
+      (a, r) => {
+        a.invoiceQty += r.invoiceQty;
+        a.receivedQty += r.receivedQty;
+        return a;
+      },
+      { invoiceQty: 0, receivedQty: 0 },
+    );
+  }, [rows]);
+
+  // Material-wise summary: iterate materials in the master list so
+  // material order is stable (10MM before 20MM, etc.), plus append any
+  // materials that only exist as denormalized names on trips.
+  const materialSummary = useMemo(() => {
+    const byId = new Map<string, { label: string; loads: number; totalQty: number }>();
+    // Seed with every material in the master list so zero-load rows
+    // still show up if the user wants a complete matrix. Empty rows
+    // are pruned right after.
+    materials.forEach((m) =>
+      byId.set(m.id, { label: m.name, loads: 0, totalQty: 0 }),
+    );
+    // A separate map keyed by name for legacy trips whose materialId
+    // no longer resolves to a master row.
+    const byName = new Map<string, { label: string; loads: number; totalQty: number }>();
+    filteredTrips.forEach((t) => {
+      const mat = materials.find((m) => m.id === t.materialId);
+      if (mat) {
+        const cell = byId.get(mat.id)!;
+        cell.loads += 1;
+        cell.totalQty += Number(t.quantity || 0);
+      } else {
+        const key = (t.materialName || "Other").trim() || "Other";
+        const cell = byName.get(key) || { label: key, loads: 0, totalQty: 0 };
+        cell.loads += 1;
+        cell.totalQty += Number(t.quantity || 0);
+        byName.set(key, cell);
+      }
+    });
+    const out = [...byId.values(), ...byName.values()].filter(
+      (r) => r.loads > 0,
+    );
+    return out;
+  }, [materials, filteredTrips]);
+
+  const grandTotals = useMemo(() => {
+    return materialSummary.reduce(
+      (a, m) => {
+        a.loads += m.loads;
+        a.totalQty += m.totalQty;
+        return a;
+      },
+      { loads: 0, totalQty: 0 },
+    );
+  }, [materialSummary]);
+
+  const projectTitle = useMemo(() => {
+    // Format: "<Business Name> Aggregate Details Received – <Customer>"
+    // Example: "GSM Suppliers Aggregate Details Received – Raji"
+    // When no customer is picked yet, drop the trailing separator.
+    const base = `${brandName} Aggregate Details Received`;
+    return selectedCustomer ? `${base} – ${selectedCustomer.name}` : base;
+  }, [brandName, selectedCustomer]);
+
+  const dateRangeLabel = useMemo(
+    () => `DATE : ${fmtDotted(window.from)} to ${fmtDotted(window.to)}`,
+    [window],
+  );
+
+  const reportInput = useCallback(
+    () => ({
+      brandName,
+      projectTitle,
+      dateRangeLabel,
+      rows: rows.map((r) => ({
+        dcNo: r.dcNo,
+        invoiceDate: r.invoiceDate,
+        customerName: r.customerName,
+        itemName: r.itemName,
+        uom: r.uom,
+        invoiceQty: r.invoiceQty,
+        receivedQty: r.receivedQty,
+        vehicleNo: r.vehicleNo,
+      })),
+      totals,
+      materialSummary,
+      grandTotals,
+    }),
+    [brandName, projectTitle, dateRangeLabel, rows, totals, materialSummary, grandTotals],
+  );
+
+  const guardEmpty = (): boolean => {
+    if (!selectedCustomer) {
+      toast.show("Pick a customer first.", "info");
+      return true;
+    }
+    if (rows.length === 0) {
+      toast.show("No trips in this period — nothing to export.", "info");
+      return true;
+    }
+    return false;
+  };
+
+  const onPrint = async () => {
+    if (guardEmpty()) return;
+    const html = buildCustomerReportHTML(reportInput());
+    await sharePdf(html, `${selectedCustomer!.name}-report.pdf`);
+  };
+  const onDownloadPdf = onPrint; // same flow on both platforms
+  const onShareCustomer = async () => {
+    if (guardEmpty()) return;
+    const html = buildCustomerReportHTML(reportInput());
+    const summary = buildCustomerReportSummary(reportInput());
+    try {
+      if (selectedCustomer?.phone) {
+        await shareToWhatsApp({
+          html,
+          summary,
+          phone: selectedCustomer.phone,
+          filename: `${selectedCustomer.name}-report.pdf`,
+        });
+      } else {
+        await sharePdf(html, `${selectedCustomer!.name}-report.pdf`);
+      }
+    } catch (e: any) {
+      toast.show(e?.message || "Could not share report.", "error");
+    }
+  };
+
+  // Build year options for the year picker (5 back + this year).
+  const yearOptions = useMemo(() => {
+    const cur = new Date().getFullYear();
+    const out: number[] = [];
+    for (let y = cur - 4; y <= cur + 1; y++) out.push(y);
+    return out;
+  }, []);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <ScreenHeader
+        title="Customer Report"
+        subtitle="Monthly / Weekly / Custom date range"
+      />
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
+      >
+        {/* Filter card */}
+        <View style={styles.filterCard}>
+          <SelectRow
+            testID="report-pick-customer"
+            label="Customer"
+            value={selectedCustomer?.name}
+            placeholder="Pick a customer"
+            onPress={() => setShowCustomerPicker(true)}
+          />
+
+          <Text style={styles.filterLabel}>Report Type</Text>
+          <View style={styles.segment}>
+            {(
+              [
+                { key: "monthly", label: "Monthly" },
+                { key: "weekly", label: "Weekly" },
+                { key: "custom", label: "Custom" },
+              ] as { key: ReportKind; label: string }[]
+            ).map((s) => (
+              <Pressable
+                key={s.key}
+                testID={`report-kind-${s.key}`}
+                onPress={() => setKind(s.key)}
+                style={[
+                  styles.segmentBtn,
+                  kind === s.key && styles.segmentBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    kind === s.key && styles.segmentTextActive,
+                  ]}
+                >
+                  {s.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {kind === "monthly" ? (
+            <View style={styles.row2}>
+              <View style={{ flex: 1 }}>
+                <SelectRow
+                  testID="report-month"
+                  label="Month"
+                  value={MONTHS[month]}
+                  onPress={() => setShowMonthPicker(true)}
+                />
+              </View>
+              <View style={{ width: spacing.sm }} />
+              <View style={{ flex: 1 }}>
+                <SelectRow
+                  testID="report-year"
+                  label="Year"
+                  value={String(year)}
+                  onPress={() => setShowYearPicker(true)}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {kind === "weekly" ? (
+            <>
+              <DateField
+                testID="report-week-anchor"
+                label="Any day in the week"
+                value={weekAnchor}
+                onChange={setWeekAnchor}
+              />
+              <Text style={styles.hint}>Showing {window.label}</Text>
+            </>
+          ) : null}
+
+          {kind === "custom" ? (
+            <View style={styles.row2}>
+              <View style={{ flex: 1 }}>
+                <DateField
+                  testID="report-from"
+                  label="From"
+                  value={fromDate}
+                  onChange={setFromDate}
+                />
+              </View>
+              <View style={{ width: spacing.sm }} />
+              <View style={{ flex: 1 }}>
+                <DateField
+                  testID="report-to"
+                  label="To"
+                  value={toDate}
+                  onChange={setToDate}
+                />
+              </View>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Report header banner */}
+        <View style={styles.reportHeader}>
+          <Text style={styles.reportTitle} numberOfLines={2}>
+            {projectTitle}
+          </Text>
+          <Text style={styles.reportDate}>{dateRangeLabel}</Text>
+        </View>
+
+        {/* Table */}
+        <View style={styles.tableWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+            <View>
+              <View style={styles.tHeader}>
+                <THead label="S.NO" w={44} align="center" />
+                <THead label="DC / Gate Pass No" w={140} />
+                <THead label="DC / Invoice Date" w={100} />
+                <THead label="Customer" w={140} />
+                <THead label="Description of Item" w={160} />
+                <THead label="UOM" w={48} align="center" />
+                <THead label="DC / Invoice Qty" w={100} align="right" />
+                <THead label="Received Qty" w={100} align="right" />
+                <THead label="Vehicle No" w={110} />
+              </View>
+              {rows.length === 0 ? (
+                <View style={styles.emptyRow}>
+                  <Text style={styles.emptyText}>
+                    {selectedCustomer
+                      ? "No trips found for this customer in the selected period."
+                      : "Pick a customer above to view their report."}
+                  </Text>
+                </View>
+              ) : (
+                rows.map((r, idx) => (
+                  <View key={r.id} style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}>
+                    <TCell w={44} align="center" text={String(idx + 1)} />
+                    <TCell w={140} text={r.dcNo || "—"} mono />
+                    <TCell w={100} text={r.invoiceDate} mono />
+                    <TCell w={140} text={r.customerName} />
+                    <TCell w={160} text={r.itemName} />
+                    <TCell w={48} align="center" text={r.uom} />
+                    <TCell w={100} align="right" mono text={fmtQty(r.invoiceQty)} />
+                    <TCell w={100} align="right" mono text={fmtQty(r.receivedQty)} />
+                    <TCell w={110} text={r.vehicleNo || "—"} mono />
+                  </View>
+                ))
+              )}
+              {/* Totals row */}
+              {rows.length > 0 ? (
+                <View style={[styles.tRow, styles.tRowTotal]}>
+                  <TCell w={44 + 140 + 100 + 140 + 160 + 48} align="right" text="TOTAL" weight="800" />
+                  <TCell w={100} align="right" mono weight="800" text={fmtQty(totals.invoiceQty)} />
+                  <TCell w={100} align="right" mono weight="800" text={fmtQty(totals.receivedQty)} />
+                  <TCell w={110} text="" />
+                </View>
+              ) : null}
+            </View>
+          </ScrollView>
+          {rows.length > 0 ? (
+            <Text style={styles.scrollHint}>Swipe horizontally to see all columns →</Text>
+          ) : null}
+        </View>
+
+        {/* Material summary */}
+        {rows.length > 0 ? (
+          <View style={styles.summaryWrap}>
+            <Text style={styles.summaryHeading}>Material-wise Summary</Text>
+            <View style={styles.summaryHeader}>
+              <SumCell text="Material" w={140} bold />
+              <SumCell text="No. of Loads" w={100} align="right" bold />
+              <SumCell text="Total Qty (MT)" w={120} align="right" bold />
+            </View>
+            {materialSummary.map((m, idx) => (
+              <View
+                key={m.label + idx}
+                style={[styles.summaryRow, idx % 2 === 1 && styles.tRowAlt]}
+              >
+                <SumCell text={m.label} w={140} />
+                <SumCell text={String(m.loads)} w={100} align="right" mono />
+                <SumCell text={fmtQty(m.totalQty)} w={120} align="right" mono />
+              </View>
+            ))}
+            <View style={[styles.summaryRow, styles.tRowTotal]}>
+              <SumCell text="GRAND TOTAL" w={140} bold />
+              <SumCell text={String(grandTotals.loads)} w={100} align="right" mono bold />
+              <SumCell text={fmtQty(grandTotals.totalQty)} w={120} align="right" mono bold />
+            </View>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      {/* Action bar */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <Pressable
+          testID="report-print"
+          onPress={onPrint}
+          style={({ pressed }) => [styles.footerBtn, pressed && { opacity: 0.9 }]}
+        >
+          <Ionicons name="print" size={18} color="#FFFFFF" />
+          <Text style={styles.footerBtnText}>Print</Text>
+        </Pressable>
+        <View style={{ width: spacing.sm }} />
+        <Pressable
+          testID="report-download-pdf"
+          onPress={onDownloadPdf}
+          style={({ pressed }) => [
+            styles.footerBtn,
+            { backgroundColor: colors.brandPrimary },
+            pressed && { opacity: 0.9 },
+          ]}
+        >
+          <Ionicons name="download" size={18} color="#FFFFFF" />
+          <Text style={styles.footerBtnText}>PDF</Text>
+        </Pressable>
+        <View style={{ width: spacing.sm }} />
+        <Pressable
+          testID="report-share"
+          onPress={onShareCustomer}
+          style={({ pressed }) => [
+            styles.footerBtn,
+            { backgroundColor: "#25D366" },
+            pressed && { opacity: 0.9 },
+          ]}
+        >
+          <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+          <Text style={styles.footerBtnText}>Share</Text>
+        </Pressable>
+      </View>
+
+      {/* Modals */}
+      <PickerModal
+        visible={showCustomerPicker}
+        onClose={() => setShowCustomerPicker(false)}
+        title="Pick Customer"
+        emptyText="No customers yet"
+        options={customers.map((c) => ({
+          id: c.id,
+          label: c.name,
+          hint: c.phone || undefined,
+        }))}
+        onSelect={(id) => {
+          setCustomerId(id);
+          setShowCustomerPicker(false);
+        }}
+        onAddNew={() => {
+          setShowCustomerPicker(false);
+          router.push("/add-customer");
+        }}
+        testID="picker-customer"
+      />
+      <PickerModal
+        visible={showMonthPicker}
+        onClose={() => setShowMonthPicker(false)}
+        title="Pick Month"
+        options={MONTHS.map((m, i) => ({ id: String(i), label: m }))}
+        onSelect={(id) => {
+          setMonth(parseInt(id, 10));
+          setShowMonthPicker(false);
+        }}
+        testID="picker-month"
+      />
+      <PickerModal
+        visible={showYearPicker}
+        onClose={() => setShowYearPicker(false)}
+        title="Pick Year"
+        options={yearOptions.map((y) => ({ id: String(y), label: String(y) }))}
+        onSelect={(id) => {
+          setYear(parseInt(id, 10));
+          setShowYearPicker(false);
+        }}
+        testID="picker-year"
+      />
+    </View>
+  );
+}
+
+// --- Small in-file table cell components ---
+function THead({
+  label,
+  w,
+  align,
+}: {
+  label: string;
+  w: number;
+  align?: "left" | "right" | "center";
+}) {
+  return (
+    <View style={[styles.thCell, { width: w }]}>
+      <Text
+        style={[
+          styles.thText,
+          align === "right" && { textAlign: "right" },
+          align === "center" && { textAlign: "center" },
+        ]}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function TCell({
+  w,
+  text,
+  align,
+  mono,
+  weight,
+}: {
+  w: number;
+  text: string;
+  align?: "left" | "right" | "center";
+  mono?: boolean;
+  weight?: "400" | "600" | "700" | "800";
+}) {
+  return (
+    <View style={[styles.tdCell, { width: w }]}>
+      <Text
+        style={[
+          styles.tdText,
+          mono && { fontFamily: monoFont },
+          align === "right" && { textAlign: "right" },
+          align === "center" && { textAlign: "center" },
+          weight && { fontWeight: weight },
+        ]}
+        numberOfLines={2}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+function SumCell({
+  w,
+  text,
+  align,
+  bold,
+  mono,
+}: {
+  w: number;
+  text: string;
+  align?: "left" | "right" | "center";
+  bold?: boolean;
+  mono?: boolean;
+}) {
+  return (
+    <View style={[styles.tdCell, { width: w }]}>
+      <Text
+        style={[
+          styles.tdText,
+          mono && { fontFamily: monoFont },
+          align === "right" && { textAlign: "right" },
+          align === "center" && { textAlign: "center" },
+          bold && { fontWeight: "800" },
+        ]}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+// Suppress unused-import warning for Linking (kept for future WhatsApp
+// direct-open path).
+void Linking;
+
+const styles = StyleSheet.create({
+  filterCard: {
+    backgroundColor: colors.surface,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  filterLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    marginBottom: 6,
+    marginTop: spacing.sm,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  hint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: -6,
+    marginBottom: spacing.sm,
+  },
+  segment: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: 10,
+    padding: 4,
+    marginBottom: spacing.md,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: colors.brandPrimary,
+  },
+  segmentText: {
+    fontWeight: "700",
+    fontSize: 13,
+    color: colors.muted,
+  },
+  segmentTextActive: {
+    color: "#FFFFFF",
+  },
+  row2: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  reportHeader: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    backgroundColor: "#FEF9C3",
+    borderColor: "#111",
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
+  reportTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#1D4ED8",
+    textAlign: "center",
+  },
+  reportDate: {
+    marginTop: 6,
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#111",
+    textAlign: "center",
+  },
+  tableWrap: {
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: "#111",
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  tHeader: {
+    flexDirection: "row",
+    backgroundColor: "#F3F4F6",
+    borderBottomWidth: 1,
+    borderBottomColor: "#111",
+  },
+  thCell: {
+    borderRightWidth: 1,
+    borderRightColor: "#111",
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
+  thText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#111",
+    textTransform: "uppercase",
+  },
+  tRow: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#111",
+  },
+  tRowAlt: {
+    backgroundColor: "#FAFAFA",
+  },
+  tRowTotal: {
+    backgroundColor: "#FEF08A",
+  },
+  tdCell: {
+    borderRightWidth: 1,
+    borderRightColor: "#111",
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    justifyContent: "center",
+  },
+  tdText: {
+    fontSize: 12,
+    color: "#111",
+  },
+  emptyRow: {
+    padding: spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyText: {
+    color: colors.muted,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  scrollHint: {
+    fontSize: 11,
+    color: colors.muted,
+    textAlign: "center",
+    paddingVertical: 6,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  summaryWrap: {
+    marginTop: spacing.md,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderColor: "#111",
+    borderWidth: 1,
+    borderRadius: radius.md,
+    overflow: "hidden",
+  },
+  summaryHeading: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#1D4ED8",
+    padding: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: "#111",
+    backgroundColor: "#F3F4F6",
+  },
+  summaryHeader: {
+    flexDirection: "row",
+    backgroundColor: "#E5E7EB",
+    borderBottomWidth: 1,
+    borderBottomColor: "#111",
+  },
+  summaryRow: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#111",
+  },
+  footer: {
+    flexDirection: "row",
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+  },
+  footerBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.brand || "#1D4ED8",
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  footerBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+});
