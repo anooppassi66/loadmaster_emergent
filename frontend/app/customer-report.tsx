@@ -483,8 +483,8 @@ export default function CustomerReportScreen() {
             <View>
               <View style={styles.tHeader}>
                 <THead label="S.NO" w={44} align="center" />
-                <THead label="DC / Gate Pass No" w={140} />
-                <THead label="DC / Invoice Date" w={100} />
+                <THead label="DC No" w={140} />
+                <THead label="Invoice Date" w={100} />
                 <THead label="Customer" w={140} />
                 <THead label="Description of Item" w={160} />
                 <THead label="UOM" w={48} align="center" />

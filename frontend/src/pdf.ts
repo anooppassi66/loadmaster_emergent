@@ -1250,8 +1250,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     <thead>
       <tr>
         <th class="c-center" style="width: 40px;">S.NO</th>
-        <th>DC / GATE PASS NO</th>
-        <th>DC/Invoice Date</th>
+        <th>DC No</th>
+        <th>Invoice Date</th>
         <th>Name of Customer</th>
         <th>Description of Item</th>
         <th class="c-center">Uom</th>
