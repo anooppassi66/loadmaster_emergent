@@ -1228,6 +1228,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       ? ([
           {
             header: "DC No",
+            align: "center",
             widthHint: 90,
             cell: (r) => esc(r.dcNo || "-"),
           },
@@ -1241,11 +1242,13 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     },
     {
       header: "Name of Customer",
+      align: "center",
       widthHint: 140,
       cell: (r) => esc(r.customerName),
     },
     {
       header: "Description of Item",
+      align: "center",
       widthHint: 130,
       cell: (r) => esc(r.itemName),
     },
@@ -1260,7 +1263,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       ? ([
           {
             header: "DC/Invoice QTY",
-            align: "right",
+            align: "center",
             mono: true,
             widthHint: 90,
             cell: (r) => fmtQty(r.invoiceQty),
@@ -1272,7 +1275,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       ? ([
           {
             header: "Received QTY",
-            align: "right",
+            align: "center",
             mono: true,
             widthHint: 90,
             cell: (r) => fmtQty(r.receivedQty),
@@ -1284,6 +1287,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       ? ([
           {
             header: "Vehicle No",
+            align: "center",
             widthHint: 100,
             cell: (r) => esc(r.vehicleNo || "-"),
           },
@@ -1320,7 +1324,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     )
     .join("");
 
-  // Total row — merge leading label-columns into a single right-aligned
+  // Total row — merge leading label-columns into a single centered
   // "TOTAL" cell that ends right before the first visible quantity column.
   const showTotalRow =
     input.rows.length > 0 && (vc.invoiceQty || vc.receivedQty);
@@ -1336,18 +1340,18 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     const cells: string[] = [];
     if (leading > 0) {
       cells.push(
-        `<td colspan="${leading}" class="c-right">TOTAL</td>`,
+        `<td colspan="${leading}" class="c-center">TOTAL</td>`,
       );
     }
     for (let i = leading; i < cols.length; i++) {
       const c = cols[i];
       if (c.header === "DC/Invoice QTY") {
         cells.push(
-          `<td class="c-right mono">${fmtQty(input.totals.invoiceQty)}</td>`,
+          `<td class="c-center mono">${fmtQty(input.totals.invoiceQty)}</td>`,
         );
       } else if (c.header === "Received QTY") {
         cells.push(
-          `<td class="c-right mono">${fmtQty(input.totals.receivedQty)}</td>`,
+          `<td class="c-center mono">${fmtQty(input.totals.receivedQty)}</td>`,
         );
       } else {
         cells.push(`<td></td>`);
@@ -1360,9 +1364,9 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     .map(
       (m) => `
       <tr>
-        <td>${esc(m.label)}</td>
-        <td class="c-right mono">${m.loads}</td>
-        <td class="c-right mono">${fmtQty(m.totalQty)}</td>
+        <td class="c-center">${esc(m.label)}</td>
+        <td class="c-center mono">${m.loads}</td>
+        <td class="c-center mono">${fmtQty(m.totalQty)}</td>
       </tr>`,
     )
     .join("");
@@ -1379,8 +1383,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   .project h2 { margin: 4px 0 0 0; color: #0F172A; font-size: 15px; font-weight: 700; }
   .date-box { display: inline-block; margin-top: 10px; border: 1px solid #111; padding: 6px 14px; font-weight: 700; font-size: 12px; white-space: nowrap; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; table-layout: fixed; }
-  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; }
-  th { background: #F3F4F6; font-weight: 700; text-align: left; }
+  th, td { border: 1px solid #111; padding: 4px 6px; vertical-align: middle; word-wrap: break-word; overflow-wrap: anywhere; text-align: center; }
+  th { background: #F3F4F6; font-weight: 700; text-align: center; }
   .c-center { text-align: center; }
   .c-right { text-align: right; }
   .mono { font-variant-numeric: tabular-nums; font-family: "Courier New", monospace; }
@@ -1416,16 +1420,16 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     <thead>
       <tr>
         <th>Material</th>
-        <th class="c-right">No. of Loads</th>
-        <th class="c-right">Total Qty (MT)</th>
+        <th>No. of Loads</th>
+        <th>Total Qty (MT)</th>
       </tr>
     </thead>
     <tbody>
       ${summaryHtml}
       <tr class="grand">
         <td>GRAND TOTAL</td>
-        <td class="c-right mono">${input.grandTotals.loads}</td>
-        <td class="c-right mono">${fmtQty(input.grandTotals.totalQty)}</td>
+        <td class="mono">${input.grandTotals.loads}</td>
+        <td class="mono">${fmtQty(input.grandTotals.totalQty)}</td>
       </tr>
     </tbody>
   </table>
