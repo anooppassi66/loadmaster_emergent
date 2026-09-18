@@ -219,7 +219,10 @@ export default function CustomerReportScreen() {
           customerName: selectedCustomer?.name || t.customerName || "",
           itemName: mat?.name || t.materialName || "—",
           uom: "MT",
-          invoiceQty: Number(t.quantity || 0),
+          // DC Qty comes strictly from Purchase Qty (falls back to
+          // 0 when the trip has no purchase side recorded).
+          invoiceQty: Number(t.purchaseQuantity ?? 0),
+          // Received Qty is the Sale Qty (delivered to customer).
           receivedQty: Number(t.quantity || 0),
           vehicleNo: veh?.number || t.vehicleNumber || "",
         };
@@ -536,22 +539,23 @@ export default function CustomerReportScreen() {
               )}
               {rows.length > 0 ? (
                 <View style={[styles.tRow, styles.tRowTotal]}>
-                  <TCell
-                    w={44 + 90 + 110 + 140 + 130 + 54}
-                    align="right"
-                    text="TOTAL"
-                    weight="800"
-                  />
+                  {/* Empty leading cells so the TOTAL word sits right
+                      before the quantity columns and each border
+                      aligns with the header cells above. */}
+                  <TCell w={44} text="" />
+                  <TCell w={90} text="" />
+                  <TCell w={110} text="" />
+                  <TCell w={140} text="" />
+                  <TCell w={130} text="" />
+                  <TCell w={54} text="TOTAL" weight="800" />
                   <TCell
                     w={90}
-                    align="right"
                     mono
                     weight="800"
                     text={fmtQty(totals.invoiceQty)}
                   />
                   <TCell
                     w={90}
-                    align="right"
                     mono
                     weight="800"
                     text={fmtQty(totals.receivedQty)}
