@@ -481,70 +481,90 @@ export default function CustomerReportScreen() {
           <Text style={styles.reportDate}>{dateRangeLabel}</Text>
         </View>
 
-        {/* Table */}
+        {/* Table — horizontal scroll on phones so each column is wide
+            enough to render its data without cell-wrap. Same styled
+            header (blue) + yellow totals row you approved. */}
         <View style={styles.tableWrap}>
-          <View style={styles.tHeader}>
-            <THead label="S.No" flex={0.5} align="center" />
-            <THead label="DC No" flex={1} />
-            <THead label="Inv. Date" flex={1.1} />
-            <THead label="Customer" flex={1.3} />
-            <THead label="Item" flex={1.3} />
-            <THead label="UOM" flex={0.6} align="center" />
-            <THead label="DC Qty" flex={1} align="right" />
-            <THead label="Rec. Qty" flex={1} align="right" />
-            <THead label="Vehicle" flex={1.2} />
-          </View>
-          {rows.length === 0 ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>
-                {selectedCustomer
-                  ? "No trips found for this customer in the selected period."
-                  : "Pick a customer above to view their report."}
-              </Text>
-            </View>
-          ) : (
-            rows.map((r, idx) => (
-              <View
-                key={r.id}
-                style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}
-              >
-                <TCell flex={0.5} align="center" text={String(idx + 1)} />
-                <TCell flex={1} text={r.dcNo || "—"} mono />
-                <TCell flex={1.1} text={r.invoiceDate} mono />
-                <TCell flex={1.3} text={r.customerName} />
-                <TCell flex={1.3} text={r.itemName} />
-                <TCell flex={0.6} align="center" text={r.uom} />
-                <TCell flex={1} align="right" mono text={fmtQty(r.invoiceQty)} />
-                <TCell flex={1} align="right" mono text={fmtQty(r.receivedQty)} />
-                <TCell flex={1.2} text={r.vehicleNo || "—"} mono />
+          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+            <View>
+              <View style={styles.tHeader}>
+                <THead label="S.No" w={44} align="center" />
+                <THead label="DC No" w={90} />
+                <THead label="Invoice Date" w={110} align="center" />
+                <THead label="Customer" w={140} />
+                <THead label="Item" w={130} />
+                <THead label="UOM" w={54} align="center" />
+                <THead label="DC Qty" w={90} align="right" />
+                <THead label="Rec. Qty" w={90} align="right" />
+                <THead label="Vehicle No" w={120} />
               </View>
-            ))
-          )}
-          {/* Totals row */}
-          {rows.length > 0 ? (
-            <View style={[styles.tRow, styles.tRowTotal]}>
-              <TCell
-                flex={0.5 + 1 + 1.1 + 1.3 + 1.3 + 0.6}
-                align="right"
-                text="TOTAL"
-                weight="800"
-              />
-              <TCell
-                flex={1}
-                align="right"
-                mono
-                weight="800"
-                text={fmtQty(totals.invoiceQty)}
-              />
-              <TCell
-                flex={1}
-                align="right"
-                mono
-                weight="800"
-                text={fmtQty(totals.receivedQty)}
-              />
-              <TCell flex={1.2} text="" />
+              {rows.length === 0 ? (
+                <View style={styles.emptyRow}>
+                  <Text style={styles.emptyText}>
+                    {selectedCustomer
+                      ? "No trips found for this customer in the selected period."
+                      : "Pick a customer above to view their report."}
+                  </Text>
+                </View>
+              ) : (
+                rows.map((r, idx) => (
+                  <View
+                    key={r.id}
+                    style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}
+                  >
+                    <TCell w={44} align="center" text={String(idx + 1)} />
+                    <TCell w={90} text={r.dcNo || "—"} mono />
+                    <TCell w={110} align="center" text={r.invoiceDate} mono />
+                    <TCell w={140} text={r.customerName} />
+                    <TCell w={130} text={r.itemName} />
+                    <TCell w={54} align="center" text={r.uom} />
+                    <TCell
+                      w={90}
+                      align="right"
+                      mono
+                      text={fmtQty(r.invoiceQty)}
+                    />
+                    <TCell
+                      w={90}
+                      align="right"
+                      mono
+                      text={fmtQty(r.receivedQty)}
+                    />
+                    <TCell w={120} text={r.vehicleNo || "—"} mono />
+                  </View>
+                ))
+              )}
+              {rows.length > 0 ? (
+                <View style={[styles.tRow, styles.tRowTotal]}>
+                  <TCell
+                    w={44 + 90 + 110 + 140 + 130 + 54}
+                    align="right"
+                    text="TOTAL"
+                    weight="800"
+                  />
+                  <TCell
+                    w={90}
+                    align="right"
+                    mono
+                    weight="800"
+                    text={fmtQty(totals.invoiceQty)}
+                  />
+                  <TCell
+                    w={90}
+                    align="right"
+                    mono
+                    weight="800"
+                    text={fmtQty(totals.receivedQty)}
+                  />
+                  <TCell w={120} text="" />
+                </View>
+              ) : null}
             </View>
+          </ScrollView>
+          {rows.length > 0 ? (
+            <Text style={styles.scrollHint}>
+              ← Swipe left/right to see all columns →
+            </Text>
           ) : null}
         </View>
 
@@ -661,18 +681,18 @@ export default function CustomerReportScreen() {
   );
 }
 
-// --- Small in-file table cell components ---
+// --- Small in-file components ---
 function THead({
   label,
-  flex,
+  w,
   align,
 }: {
   label: string;
-  flex: number;
+  w: number;
   align?: "left" | "right" | "center";
 }) {
   return (
-    <View style={[styles.thCell, { flex }]}>
+    <View style={[styles.thCell, { width: w }]}>
       <Text
         style={[
           styles.thText,
@@ -688,20 +708,20 @@ function THead({
 }
 
 function TCell({
-  flex,
+  w,
   text,
   align,
   mono,
   weight,
 }: {
-  flex: number;
+  w: number;
   text: string;
   align?: "left" | "right" | "center";
   mono?: boolean;
   weight?: "400" | "600" | "700" | "800";
 }) {
   return (
-    <View style={[styles.tdCell, { flex }]}>
+    <View style={[styles.tdCell, { width: w }]}>
       <Text
         style={[
           styles.tdText,
@@ -847,6 +867,124 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: "hidden",
   },
+  cardsWrap: {
+    marginTop: spacing.md,
+    marginHorizontal: spacing.md,
+    gap: spacing.sm,
+  },
+  tripCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  emptyCard: {
+    padding: spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tripCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    backgroundColor: "#DBEAFE",
+    borderBottomWidth: 1,
+    borderBottomColor: "#D1D5DB",
+  },
+  snoBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#1E3A8A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  snoText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+  },
+  tripDcNo: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#0F172A",
+    fontVariant: ["tabular-nums"],
+  },
+  tripDate: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#0F172A",
+    fontVariant: ["tabular-nums"],
+  },
+  tripCardBody: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  tripFieldRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  tripFieldLabel: {
+    width: 72,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  tripFieldValue: {
+    flex: 1,
+    fontSize: 13,
+    color: "#0F172A",
+    fontWeight: "600",
+  },
+  qtyRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+    paddingTop: 8,
+  },
+  qtyCell: {
+    flex: 1,
+  },
+  qtyLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  qtyValue: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0F172A",
+    fontFamily: monoFont,
+    marginTop: 2,
+  },
+  qtyUom: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  tripCardTotal: {
+    backgroundColor: "#FEF08A",
+    borderColor: "#F5D74A",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+  },
+  totalLabel: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: "#0F172A",
+    letterSpacing: 0.6,
+  },
   tHeader: {
     flexDirection: "row",
     backgroundColor: "#DBEAFE",
@@ -889,8 +1027,17 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   tdText: {
-    fontSize: 11,
+    fontSize: 12,
     color: "#111",
+  },
+  scrollHint: {
+    fontSize: 11,
+    color: colors.muted,
+    textAlign: "center",
+    paddingVertical: 6,
+    backgroundColor: "#F8FAFC",
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
   },
   emptyRow: {
     padding: spacing.lg,
