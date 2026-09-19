@@ -72,8 +72,14 @@ export default function AddTripScreen() {
   const [existingStatus, setExistingStatus] = useState<"new" | "loading" | "draft" | "published" | undefined>(undefined);
   // "approve mode" = admin opens a draft to approve it
   const isApproveMode = editing && existingStatus === "draft" && !isSupervisor;
-  // For supervisors editing their own draft, keep sale hidden
-  const hideSale = isSupervisor;
+  // Hide Sale inputs whenever the trip is still in the Loading step
+  // (status "new" from the Create-New-Trip flow, or "loading" once the
+  // admin starts the loading step). Sale details only surface after the
+  // load is captured (draft → publish). Supervisors never see sale at all.
+  const isLoadingStep =
+    editing &&
+    (existingStatus === "new" || existingStatus === "loading");
+  const hideSale = isSupervisor || isLoadingStep;
 
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
@@ -628,20 +634,24 @@ export default function AddTripScreen() {
         title={
           isApproveMode
             ? "Approve Trip"
-            : editing
-              ? "Edit Trip"
-              : isSupervisor
-                ? "Add Trip (Draft)"
-                : "Add Trip"
+            : isLoadingStep
+              ? "Loading"
+              : editing
+                ? "Edit Trip"
+                : isSupervisor
+                  ? "Add Trip (Draft)"
+                  : "Add Trip"
         }
         subtitle={
           isApproveMode
             ? "Enter Sale Qty & Rate to publish"
-            : isSupervisor
-              ? "Sale details will be added by Admin"
-              : editing
-                ? "Update delivery details"
-                : "Log a new delivery"
+            : isLoadingStep
+              ? "Capture load details — sale added later"
+              : isSupervisor
+                ? "Sale details will be added by Admin"
+                : editing
+                  ? "Update delivery details"
+                  : "Log a new delivery"
         }
       />
       <KeyboardAvoidingView
