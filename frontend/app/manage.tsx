@@ -141,13 +141,6 @@ export default function ManageScreen() {
           testID="manage-profile"
           onPress={() => router.push("/profile")}
         />
-        <Row
-          icon="📋"
-          label="Orders"
-          hint="New / Pending / Loading / Draft / Cancelled"
-          testID="manage-orders"
-          onPress={() => router.push("/orders")}
-        />
         {hasAccess(me, "canAccessMaterials") ? (
           <Row
             icon="▤"
