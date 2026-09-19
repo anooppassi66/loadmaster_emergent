@@ -49,9 +49,24 @@ function todayISOdate(): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * Local-timezone YYYY-MM-DD for a trip. Using `Date` and formatting via
+ * local getters (instead of slicing the raw ISO) prevents UTC-boundary
+ * bugs — a trip saved at `2026-06-19T18:30:00.000Z` (midnight IST on
+ * the 20th) was previously bucketed as the 19th and landed in Pending
+ * the moment IST rolled past midnight. Also tolerates missing / invalid
+ * dates by returning today's date (so a freshly-created trip never
+ * "disappears" into Pending because of a save-time race).
+ */
 function tripDateISO(t: Trip): string {
-  const raw = t.date || "";
-  return raw.slice(0, 10); // "YYYY-MM-DD"
+  const raw = (t.date || "").trim();
+  if (!raw) return todayISOdate();
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return todayISOdate();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export default function OrdersScreen() {
@@ -90,8 +105,13 @@ export default function OrdersScreen() {
     for (const t of trips) {
       if (t.status === "cancelled") {
         b.cancelled.push(t);
-      } else if (t.status === "new") {
-        if (tripDateISO(t) < today) b.pending.push(t);
+      } else if (t.status === "new" || t.status === "loading") {
+        // "loading" means the admin already tapped Loading Order in
+        // Add Trip but hasn't saved a full Draft yet — still an
+        // in-flight new trip from the overview's perspective, so we
+        // bucket it exactly like "new".
+        const d = tripDateISO(t);
+        if (d < today) b.pending.push(t);
         else b.new.push(t);
       }
     }
@@ -284,7 +304,7 @@ function TripCard({
         </Text>
       </View>
       {onCancel ? (
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 6 }}>
+        <View style={styles.actionRow}>
           <Pressable
             testID={`trip-cancel-${trip.id}`}
             onPress={(e) => {
@@ -298,6 +318,26 @@ function TripCard({
           >
             <Ionicons name="close-circle" size={14} color="#B91C1C" />
             <Text style={styles.smallCancelText}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            testID={`trip-loading-${trip.id}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+            style={({ pressed }) => [
+              styles.smallPrimary,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons
+              name={trip.status === "loading" ? "sync-outline" : "arrow-forward"}
+              size={14}
+              color="#FFFFFF"
+            />
+            <Text style={styles.smallPrimaryText}>
+              {trip.status === "loading" ? "Continue Loading" : "Loading"}
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -368,6 +408,28 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
+  actionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    marginTop: 8,
+    gap: 8,
+  },
+  smallPrimary: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  smallPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
   fab: {
     position: "absolute",
     right: spacing.md,
