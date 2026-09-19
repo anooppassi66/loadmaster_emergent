@@ -75,18 +75,6 @@ export default function AddTripScreen() {
   // For supervisors editing their own draft, keep sale hidden
   const hideSale = isSupervisor;
 
-  // Two-phase Add Trip flow (per "Create New Trip → Loading → Draft"
-  // spec). `phase === "core"` shows ONLY Customer / Date / Material /
-  // Site Location + a "Create New Trip" button. Once the trip exists
-  // and the user taps the Loading CTA (or opens a `new` trip from the
-  // notification), phase flips to "full" which reveals every other
-  // field: DC No, Loading Point + delivery, bill photo, purchase side,
-  // sale side, vehicle and driver.
-  //
-  // Editing an already-loaded / draft / published trip starts directly
-  // in "full" so the existing edit UX is untouched.
-  const [phase, setPhase] = useState<"core" | "full">(editing ? "full" : "core");
-
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
@@ -208,15 +196,6 @@ export default function AddTripScreen() {
       // Admin is approving a draft when they are NOT the supervisor and trip is draft.
       const approvingNow = isDraft && !isSupervisor;
       setExistingStatus((t.status as any) || "published");
-      // Trips created via the quick 4-field form (status="new") open
-      // in the "core" phase so the user can still edit the 4 fields
-      // and then tap Loading to reveal the rest. Every other status
-      // keeps the existing "full" edit form.
-      if (t.status === "new") {
-        setPhase("core");
-      } else {
-        setPhase("full");
-      }
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
@@ -472,63 +451,6 @@ export default function AddTripScreen() {
   };
 
   const onSave = async () => {
-    // Phase-CORE save path — only 4 fields are captured:
-    //   Customer, Trip Date, Material, Site Location.
-    // Creates (or updates) the trip with status = "new" and fires
-    // an in-app notification so Admin/Supervisor can pick it up and
-    // complete the Loading step later on the SAME trip id.
-    if (phase === "core") {
-      const eCore: Errors = {};
-      if (!customerId) eCore.customer = "Pick a customer";
-      if (!materialId) eCore.material = "Pick a material";
-      if (!siteLandmark.trim()) eCore.siteLocation = "Enter the site location";
-      if (!parseDate(dateText)) eCore.date = "Pick a valid date";
-      setErrors(eCore);
-      if (Object.keys(eCore).length > 0) {
-        toast.error(
-          eCore.customer ||
-            eCore.material ||
-            eCore.siteLocation ||
-            eCore.date ||
-            "Please fill required fields",
-        );
-        return;
-      }
-      const isoCore = parseDate(dateText)!;
-      const corePayload: any = {
-        customerId: customerId!,
-        materialId: materialId!,
-        siteLandmark: siteLandmark.trim(),
-        siteLocation: siteLandmark.trim(),
-        // Placeholders for fields still to be captured in the Loading
-        // step — the Trip model requires them but the Loading step will
-        // overwrite these before the trip becomes a draft.
-        dcNo: "",
-        quantity: 0,
-        rate: 0,
-        amount: 0,
-        date: isoCore,
-        status: "new" as const,
-      };
-      setSaving(true);
-      try {
-        if (editing && params.editId) {
-          await updateTrip(params.editId, corePayload);
-          toast.success("Trip updated.");
-        } else {
-          corePayload.createdByUserId = me?.id || null;
-          await addTrip(corePayload);
-          toast.success("Trip created. Notification sent.");
-        }
-        router.back();
-      } catch (err: any) {
-        toast.error(err?.message || "Could not save trip.");
-      } finally {
-        setSaving(false);
-      }
-      return;
-    }
-
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) {
@@ -741,20 +663,18 @@ export default function AddTripScreen() {
           />
           <DateField
             testID="add-trip-date"
-            label="Trip Date"
+            label="DC Date"
             value={dateText}
             onChange={setDateText}
           />
-          {phase === "full" ? (
-            <Field
-              testID="add-trip-dcno"
-              label="DC / No"
-              placeholder="Delivery challan number"
-              value={dcNo}
-              onChangeText={setDcNo}
-              keyboardType="number-pad"
-            />
-          ) : null}
+          <Field
+            testID="add-trip-dcno"
+            label="DC / No"
+            placeholder="Delivery challan number"
+            value={dcNo}
+            onChangeText={setDcNo}
+            keyboardType="number-pad"
+          />
           <SelectRow
             testID="add-trip-material"
             label="Material"
@@ -776,22 +696,6 @@ export default function AddTripScreen() {
             error={errors.siteLocation}
           />
 
-          {phase === "core" && editing && existingStatus === "new" ? (
-            <Pressable
-              testID="add-trip-open-loading"
-              onPress={() => setPhase("full")}
-              style={({ pressed }) => [
-                styles.loadingCta,
-                pressed && { opacity: 0.88 },
-              ]}
-            >
-              <Ionicons name="download" size={18} color="#FFFFFF" />
-              <Text style={styles.loadingCtaText}>Loading</Text>
-            </Pressable>
-          ) : null}
-
-          {phase === "full" ? (
-            <>
           {/* --- GPS-based distance section --------------------------- */}
           <View style={styles.gpsRow}>
             <View style={styles.gpsCol}>
@@ -1108,8 +1012,6 @@ export default function AddTripScreen() {
             onPress={() => setShowDriver(true)}
             error={errors.driver}
           />
-            </>
-          ) : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -1117,19 +1019,15 @@ export default function AddTripScreen() {
             label={
               saving
                 ? "Saving..."
-                : phase === "core"
-                  ? editing && existingStatus === "new"
-                    ? "Update Trip"
-                    : "Create New Trip"
-                  : isApproveMode
-                    ? "Approve & Publish"
-                    : editing
-                      ? existingStatus === "new"
-                        ? "Save & Move to Draft"
-                        : "Update Trip"
-                      : isSupervisor
-                        ? "Save as Draft"
-                        : "Save Trip"
+                : isApproveMode
+                  ? "Approve & Publish"
+                  : editing
+                    ? existingStatus === "new"
+                      ? "Save & Move to Draft"
+                      : "Update Trip"
+                    : isSupervisor
+                      ? "Save as Draft"
+                      : "Save Trip"
             }
             onPress={onSave}
             disabled={saving}
