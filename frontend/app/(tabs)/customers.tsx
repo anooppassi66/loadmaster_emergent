@@ -32,6 +32,21 @@ export default function CustomersScreen() {
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
+  // Sort + Filter UI state — bottom sheets, one open at a time.
+  type SortKey = "recent" | "oldest" | "name" | "highest" | "least";
+  const [sortBy, setSortBy] = useState<SortKey>("recent");
+  const [sortOpen, setSortOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  // Filter dimensions — each is independent. `null`/"all" mean off.
+  const [filterBalance, setFilterBalance] = useState<
+    "all" | "owes" | "advance" | "settled"
+  >("all");
+  const [filterFollowUp, setFilterFollowUp] = useState<"all" | "flagged">(
+    "all",
+  );
+  const [filterActivity, setFilterActivity] = useState<
+    "all" | "active" | "inactive"
+  >("all");
 
   const load = useCallback(async () => {
     const r = await getAllCustomerBalances();
@@ -57,13 +72,81 @@ export default function CustomersScreen() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.customer.name.toLowerCase().includes(q) ||
-        (r.customer.phone || "").toLowerCase().includes(q),
-    );
-  }, [rows, query]);
+    let list = q
+      ? rows.filter(
+          (r) =>
+            r.customer.name.toLowerCase().includes(q) ||
+            (r.customer.phone || "").toLowerCase().includes(q),
+        )
+      : rows.slice();
+    // ── Filter by ──────────────────────────────────────────────────
+    if (filterBalance !== "all") {
+      list = list.filter((r) => {
+        if (filterBalance === "owes") return r.net > 0;
+        if (filterBalance === "advance") return r.net < 0;
+        return r.net === 0;
+      });
+    }
+    if (filterFollowUp === "flagged") {
+      list = list.filter((r) => r.customer.followUp);
+    }
+    if (filterActivity === "active") {
+      list = list.filter((r) => (r.tripCount || 0) > 0);
+    } else if (filterActivity === "inactive") {
+      list = list.filter((r) => (r.tripCount || 0) === 0);
+    }
+    // ── Sort by ────────────────────────────────────────────────────
+    list.sort((a, b) => {
+      switch (sortBy) {
+        case "name":
+          return a.customer.name.localeCompare(b.customer.name);
+        case "oldest": {
+          const ca = a.customer.createdAt || "";
+          const cb = b.customer.createdAt || "";
+          if (ca === cb) return a.customer.name.localeCompare(b.customer.name);
+          return ca < cb ? -1 : 1;
+        }
+        case "highest":
+          return Math.abs(b.net) - Math.abs(a.net);
+        case "least":
+          return Math.abs(a.net) - Math.abs(b.net);
+        case "recent":
+        default: {
+          const ca = a.customer.createdAt || "";
+          const cb = b.customer.createdAt || "";
+          if (ca === cb) return a.customer.name.localeCompare(b.customer.name);
+          return ca < cb ? 1 : -1;
+        }
+      }
+    });
+    return list;
+  }, [
+    rows,
+    query,
+    sortBy,
+    filterBalance,
+    filterFollowUp,
+    filterActivity,
+  ]);
+
+  const sortLabel: Record<typeof sortBy, string> = {
+    recent: "Most Recent",
+    highest: "Highest Amount",
+    name: "By Name (A-Z)",
+    oldest: "Oldest",
+    least: "Least Amount",
+  };
+
+  const activeFilterCount =
+    (filterBalance !== "all" ? 1 : 0) +
+    (filterFollowUp !== "all" ? 1 : 0) +
+    (filterActivity !== "all" ? 1 : 0);
+
+  const resetFilters = useCallback(() => {
+    setFilterBalance("all");
+    setFilterFollowUp("all");
+    setFilterActivity("all");
+  }, []);
 
   // Compact counters shown just under the header — a quick glance at
   // the size of the customer base and how many need attention.
@@ -172,14 +255,129 @@ export default function CustomersScreen() {
             </Text>
           </View>
         </View>
-        <TextInput
-          testID="customers-search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search customers"
-          placeholderTextColor={colors.muted}
-          style={styles.search}
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            testID="customers-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search customers"
+            placeholderTextColor={colors.muted}
+            style={styles.search}
+          />
+          <Pressable
+            testID="customers-sort-btn"
+            onPress={() => setSortOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              sortBy !== "recent" && styles.iconBtnActive,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons
+              name="swap-vertical"
+              size={18}
+              color={
+                sortBy !== "recent"
+                  ? colors.brandPrimary
+                  : colors.onSurfaceSecondary
+              }
+            />
+          </Pressable>
+          <Pressable
+            testID="customers-filter-btn"
+            onPress={() => setFilterOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              activeFilterCount > 0 && styles.iconBtnActive,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={18}
+              color={
+                activeFilterCount > 0
+                  ? colors.brandPrimary
+                  : colors.onSurfaceSecondary
+              }
+            />
+            {activeFilterCount > 0 ? (
+              <View style={styles.iconBtnBadge}>
+                <Text style={styles.iconBtnBadgeText}>
+                  {activeFilterCount}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+        {sortBy !== "recent" || activeFilterCount > 0 ? (
+          <View style={styles.appliedRow}>
+            {sortBy !== "recent" ? (
+              <View style={styles.appliedChip}>
+                <Ionicons
+                  name="swap-vertical"
+                  size={11}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.appliedChipText}>
+                  Sort: {sortLabel[sortBy]}
+                </Text>
+                <Pressable
+                  testID="customers-clear-sort"
+                  onPress={() => setSortBy("recent")}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="close"
+                    size={11}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              </View>
+            ) : null}
+            {filterBalance !== "all" ? (
+              <AppliedChip
+                label={`Balance: ${
+                  filterBalance === "owes"
+                    ? "Owes me"
+                    : filterBalance === "advance"
+                      ? "In advance"
+                      : "Settled"
+                }`}
+                onClear={() => setFilterBalance("all")}
+                testID="chip-balance"
+              />
+            ) : null}
+            {filterFollowUp === "flagged" ? (
+              <AppliedChip
+                label="Follow-up: Flagged"
+                onClear={() => setFilterFollowUp("all")}
+                testID="chip-followup"
+              />
+            ) : null}
+            {filterActivity !== "all" ? (
+              <AppliedChip
+                label={`Activity: ${filterActivity === "active" ? "Active" : "No trips"}`}
+                onClear={() => setFilterActivity("all")}
+                testID="chip-activity"
+              />
+            ) : null}
+            {activeFilterCount > 0 ? (
+              <Pressable
+                testID="customers-reset-all"
+                onPress={resetFilters}
+                style={({ pressed }) => [
+                  styles.resetAllBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.resetAllText}>Reset filters</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
 
       <FlatList
@@ -306,6 +504,168 @@ export default function CustomersScreen() {
           },
         ]}
       />
+
+      {/* Sort By — single-select radio-style sheet */}
+      <ActionSheet
+        testID="customers-sort-sheet"
+        visible={sortOpen}
+        onClose={() => setSortOpen(false)}
+        title="Sort by"
+        subtitle={`Current: ${sortLabel[sortBy]}`}
+        actions={(
+          [
+            ["recent", "Most Recent", "🕒"],
+            ["highest", "Highest Amount", "💰"],
+            ["name", "By Name (A-Z)", "🔤"],
+            ["oldest", "Oldest", "📜"],
+            ["least", "Least Amount", "🪙"],
+          ] as [SortKey, string, string][]
+        ).map(([key, label, icon]) => ({
+          key,
+          label: sortBy === key ? `${label} ✓` : label,
+          icon,
+          tone: (sortBy === key ? "brand" : "default") as
+            | "brand"
+            | "default",
+          testID: `sort-${key}`,
+          onPress: () => setSortBy(key),
+        }))}
+      />
+
+      {/* Filter By — 3 dimensions, each independent. */}
+      <ActionSheet
+        testID="customers-filter-sheet"
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filter by"
+        subtitle={
+          activeFilterCount > 0
+            ? `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} applied`
+            : "Narrow the list by category"
+        }
+        actions={[
+          {
+            key: "bal-all",
+            label:
+              filterBalance === "all"
+                ? "Balance: All ✓"
+                : "Balance: All",
+            icon: "⚖️",
+            tone: filterBalance === "all" ? "brand" : "default",
+            testID: "filter-balance-all",
+            onPress: () => setFilterBalance("all"),
+          },
+          {
+            key: "bal-owes",
+            label:
+              filterBalance === "owes"
+                ? "Balance: Owes me ✓"
+                : "Balance: Owes me",
+            icon: "🟥",
+            tone: filterBalance === "owes" ? "brand" : "default",
+            testID: "filter-balance-owes",
+            onPress: () => setFilterBalance("owes"),
+          },
+          {
+            key: "bal-adv",
+            label:
+              filterBalance === "advance"
+                ? "Balance: In advance ✓"
+                : "Balance: In advance",
+            icon: "🟩",
+            tone: filterBalance === "advance" ? "brand" : "default",
+            testID: "filter-balance-advance",
+            onPress: () => setFilterBalance("advance"),
+          },
+          {
+            key: "bal-settled",
+            label:
+              filterBalance === "settled"
+                ? "Balance: Settled ✓"
+                : "Balance: Settled",
+            icon: "⚪️",
+            tone: filterBalance === "settled" ? "brand" : "default",
+            testID: "filter-balance-settled",
+            onPress: () => setFilterBalance("settled"),
+          },
+          {
+            key: "fu-flag",
+            label:
+              filterFollowUp === "flagged"
+                ? "Follow-up: Flagged ✓"
+                : "Follow-up: Flagged only",
+            icon: "⭐",
+            tone: filterFollowUp === "flagged" ? "brand" : "default",
+            testID: "filter-followup-flagged",
+            onPress: () =>
+              setFilterFollowUp(
+                filterFollowUp === "flagged" ? "all" : "flagged",
+              ),
+          },
+          {
+            key: "act-active",
+            label:
+              filterActivity === "active"
+                ? "Activity: Active (has trips) ✓"
+                : "Activity: Active (has trips)",
+            icon: "🚚",
+            tone: filterActivity === "active" ? "brand" : "default",
+            testID: "filter-activity-active",
+            onPress: () =>
+              setFilterActivity(
+                filterActivity === "active" ? "all" : "active",
+              ),
+          },
+          {
+            key: "act-inactive",
+            label:
+              filterActivity === "inactive"
+                ? "Activity: No trips yet ✓"
+                : "Activity: No trips yet",
+            icon: "🆕",
+            tone: filterActivity === "inactive" ? "brand" : "default",
+            testID: "filter-activity-inactive",
+            onPress: () =>
+              setFilterActivity(
+                filterActivity === "inactive" ? "all" : "inactive",
+              ),
+          },
+          ...(activeFilterCount > 0
+            ? [
+                {
+                  key: "reset",
+                  label: "Reset all filters",
+                  icon: "♻️",
+                  tone: "danger" as const,
+                  testID: "filter-reset-all",
+                  onPress: resetFilters,
+                },
+              ]
+            : []),
+        ]}
+      />
+    </View>
+  );
+}
+
+/** Removable chip used in the applied-filter row above the list. */
+function AppliedChip({
+  label,
+  onClear,
+  testID,
+}: {
+  label: string;
+  onClear: () => void;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.appliedChip}>
+      <Text style={styles.appliedChipText} numberOfLines={1}>
+        {label}
+      </Text>
+      <Pressable testID={testID} onPress={onClear} hitSlop={8}>
+        <Ionicons name="close" size={11} color={colors.brandPrimary} />
+      </Pressable>
     </View>
   );
 }
@@ -419,6 +779,7 @@ const styles = StyleSheet.create({
     color: "#B45309",
   },
   search: {
+    flex: 1,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
@@ -427,6 +788,77 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 14,
     color: colors.onSurface,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  iconBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  iconBtnBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconBtnBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  appliedRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  appliedChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandPrimary,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 260,
+  },
+  appliedChipText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  resetAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  resetAllText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#DC2626",
+    textDecorationLine: "underline",
   },
   empty: { padding: spacing.xl, alignItems: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.onSurface },
