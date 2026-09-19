@@ -202,7 +202,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           "supervisor-balance": true,
           "supervisor-advance-history": true,
           "supervisor-transaction-history": true,
-          orders: true,
+          "trip-overview": true,
           "create-new-trip": true,
           profile: true,
           "create-bill": perms?.canCreateBill !== false,
@@ -304,7 +304,7 @@ export default function RootLayout() {
                 <Stack.Screen name="supervisor-advance-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="supervisor-transaction-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="customer-report" options={{ presentation: "card" }} />
-                <Stack.Screen name="orders" options={{ presentation: "card" }} />
+                <Stack.Screen name="trip-overview" options={{ presentation: "card" }} />
                 <Stack.Screen name="create-new-trip" options={{ presentation: "card" }} />
               </Stack>
               </RecoveryGate>

@@ -593,7 +593,7 @@ export default function HomeScreen() {
                   iconSet="mdi"
                   iconName="clipboard-list-outline"
                   label="Trip Overview"
-                  onPress={() => router.push("/orders")}
+                  onPress={() => router.push("/trip-overview")}
                   iconColor="#7C3AED"
                   disabled={!hasAccess(me, "canAccessTrips")}
                   disabledReason="Ask your admin to grant Trips access."
@@ -712,7 +712,7 @@ export default function HomeScreen() {
                 iconSet="mdi"
                 iconName="clipboard-list-outline"
                 label="Trip Overview"
-                onPress={() => router.push("/orders")}
+                onPress={() => router.push("/trip-overview")}
                 iconColor="#7C3AED"
               />
             ) : null}

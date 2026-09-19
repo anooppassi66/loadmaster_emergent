@@ -69,7 +69,7 @@ function tripDateISO(t: Trip): string {
   return `${y}-${m}-${day}`;
 }
 
-export default function OrdersScreen() {
+export default function TripOverviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -166,7 +166,7 @@ export default function OrdersScreen() {
             return (
               <Pressable
                 key={t.key}
-                testID={`orders-tab-${t.key}`}
+                testID={`trip-overview-tab-${t.key}`}
                 onPress={() => setActive(t.key)}
                 style={[
                   styles.tab,
@@ -218,7 +218,7 @@ export default function OrdersScreen() {
       </ScrollView>
 
       <Pressable
-        testID="orders-fab-create"
+        testID="trip-overview-fab-create"
         onPress={() => router.push("/create-new-trip")}
         style={({ pressed }) => [
           styles.fab,
