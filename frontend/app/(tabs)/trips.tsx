@@ -26,6 +26,7 @@ import {
 import type { Customer, Driver, Material, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
+import { PickerModal } from "../../src/Picker";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -85,6 +86,19 @@ export default function TripsScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [query, setQuery] = useState("");
+  // ── Filter By ──────────────────────────────────────────────────────
+  // Each dimension is single-select; `null` means "all". Filters apply
+  // ON TOP of the search query and the supervisor draft/approved toggle.
+  const [filterCustomerId, setFilterCustomerId] = useState<string | null>(null);
+  const [filterMaterialId, setFilterMaterialId] = useState<string | null>(null);
+  const [filterVehicleId, setFilterVehicleId] = useState<string | null>(null);
+  const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "published">("all");
+  const [filterMonth, setFilterMonth] = useState<string | null>(null); // "YYYY-MM"
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterPicker, setFilterPicker] = useState<
+    "customer" | "material" | "vehicle" | "driver" | "month" | null
+  >(null);
   // Supervisor-only view mode: toggle between their pending drafts and
   // their recently approved trip history.
   const [supervisorView, setSupervisorView] = useState<"drafts" | "approved">(
@@ -245,6 +259,32 @@ export default function TripsScreen() {
     } else {
       scoped = opTrips;
     }
+    // Apply structured "Filter by" selections BEFORE search — search
+    // then further narrows results. Each dimension is independent.
+    if (filterCustomerId) {
+      scoped = scoped.filter((t) => t.customerId === filterCustomerId);
+    }
+    if (filterMaterialId) {
+      scoped = scoped.filter((t) => t.materialId === filterMaterialId);
+    }
+    if (filterVehicleId) {
+      scoped = scoped.filter((t) => t.vehicleId === filterVehicleId);
+    }
+    if (filterDriverId) {
+      scoped = scoped.filter((t) => t.driverId === filterDriverId);
+    }
+    if (filterStatus !== "all") {
+      scoped = scoped.filter((t) =>
+        filterStatus === "draft"
+          ? t.status === "draft"
+          : t.status === "published" || !t.status,
+      );
+    }
+    if (filterMonth) {
+      scoped = scoped.filter(
+        (t) => (t.date || "").slice(0, 7) === filterMonth,
+      );
+    }
     const q = query.trim().toLowerCase();
     if (!q) return scoped;
     return scoped.filter((t) => {
@@ -280,7 +320,59 @@ export default function TripsScreen() {
         yr.includes(q)
       );
     });
-  }, [query, trips, customers, materials, vehicles, drivers, isSupervisor, supervisorView, me?.id]);
+  }, [
+    query,
+    trips,
+    customers,
+    materials,
+    vehicles,
+    drivers,
+    isSupervisor,
+    supervisorView,
+    me?.id,
+    filterCustomerId,
+    filterMaterialId,
+    filterVehicleId,
+    filterDriverId,
+    filterStatus,
+    filterMonth,
+  ]);
+
+  // Distinct months (YYYY-MM) present in the loaded trip set — used to
+  // build the "Month" picker without hard-coding a year range.
+  const monthOptions = useMemo(() => {
+    const s = new Set<string>();
+    for (const t of trips) {
+      const k = (t.date || "").slice(0, 7);
+      if (k) s.add(k);
+    }
+    return Array.from(s)
+      .sort((a, b) => (a < b ? 1 : -1))
+      .map((k) => {
+        const [y, m] = k.split("-");
+        const idx = Number(m) - 1;
+        const name = idx >= 0 && idx < 12 ? MONTHS[idx] : m;
+        return { id: k, label: `${name} ${y}` };
+      });
+  }, [trips]);
+
+  // Count of active filter dimensions (excluding search + supervisor toggle).
+  const activeFilterCount =
+    (filterCustomerId ? 1 : 0) +
+    (filterMaterialId ? 1 : 0) +
+    (filterVehicleId ? 1 : 0) +
+    (filterDriverId ? 1 : 0) +
+    (filterStatus !== "all" ? 1 : 0) +
+    (filterMonth ? 1 : 0);
+
+  const resetFilters = useCallback(() => {
+    setFilterCustomerId(null);
+    setFilterMaterialId(null);
+    setFilterVehicleId(null);
+    setFilterDriverId(null);
+    setFilterStatus("all");
+    setFilterMonth(null);
+  }, []);
 
   const sections = useMemo(() => {
     // Group by YYYY-MM, sorted newest first.
@@ -570,14 +662,97 @@ export default function TripsScreen() {
         </View>
       ) : null}
       <View style={styles.searchWrap}>
-        <TextInput
-          testID="trips-search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search customer / DC / material / vehicle / month"
-          placeholderTextColor={colors.muted}
-          style={styles.search}
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            testID="trips-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search customer / DC / material / vehicle / month"
+            placeholderTextColor={colors.muted}
+            style={styles.search}
+          />
+          <Pressable
+            testID="trips-filter-btn"
+            onPress={() => setFilterOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.filterBtn,
+              activeFilterCount > 0 && styles.filterBtnActive,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={18}
+              color={
+                activeFilterCount > 0
+                  ? colors.brandPrimary
+                  : colors.onSurfaceSecondary
+              }
+            />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+        {activeFilterCount > 0 ? (
+          <View style={styles.filterChipsRow}>
+            {filterCustomerId ? (
+              <FilterChip
+                label={`Customer: ${customers.find((c) => c.id === filterCustomerId)?.name || "—"}`}
+                onClear={() => setFilterCustomerId(null)}
+                testID="chip-customer"
+              />
+            ) : null}
+            {filterMaterialId ? (
+              <FilterChip
+                label={`Material: ${materials.find((m) => m.id === filterMaterialId)?.name || "—"}`}
+                onClear={() => setFilterMaterialId(null)}
+                testID="chip-material"
+              />
+            ) : null}
+            {filterVehicleId ? (
+              <FilterChip
+                label={`Vehicle: ${vehicles.find((v) => v.id === filterVehicleId)?.number || "—"}`}
+                onClear={() => setFilterVehicleId(null)}
+                testID="chip-vehicle"
+              />
+            ) : null}
+            {filterDriverId ? (
+              <FilterChip
+                label={`Driver: ${drivers.find((d) => d.id === filterDriverId)?.name || "—"}`}
+                onClear={() => setFilterDriverId(null)}
+                testID="chip-driver"
+              />
+            ) : null}
+            {filterStatus !== "all" ? (
+              <FilterChip
+                label={`Status: ${filterStatus === "draft" ? "Draft" : "Published"}`}
+                onClear={() => setFilterStatus("all")}
+                testID="chip-status"
+              />
+            ) : null}
+            {filterMonth ? (
+              <FilterChip
+                label={`Month: ${monthOptions.find((m) => m.id === filterMonth)?.label || filterMonth}`}
+                onClear={() => setFilterMonth(null)}
+                testID="chip-month"
+              />
+            ) : null}
+            <Pressable
+              testID="chip-reset-all"
+              onPress={resetFilters}
+              style={({ pressed }) => [
+                styles.resetAllBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.resetAllText}>Reset all</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       {/* "My Wallet" card removed from Trips (Sep 2026). The full
@@ -866,6 +1041,211 @@ export default function TripsScreen() {
         visible={!!billPreview}
         onClose={() => setBillPreview(undefined)}
       />
+
+      {/* Filter By — bottom sheet with categories. Tapping a category
+          opens a scoped picker; the sheet then re-appears (state kept)
+          so the user can stack multiple filters in one go. */}
+      <ActionSheet
+        testID="trips-filter-sheet"
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filter by"
+        subtitle={
+          activeFilterCount > 0
+            ? `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} applied`
+            : "Narrow the list by category"
+        }
+        actions={[
+          {
+            key: "status-all",
+            label:
+              filterStatus === "all"
+                ? "Status: All ✓"
+                : "Status: All",
+            icon: "🧾",
+            tone: filterStatus === "all" ? "brand" : "default",
+            testID: "filter-status-all",
+            onPress: () => setFilterStatus("all"),
+          },
+          {
+            key: "status-draft",
+            label:
+              filterStatus === "draft"
+                ? "Status: Draft ✓"
+                : "Status: Draft",
+            icon: "⏳",
+            tone: filterStatus === "draft" ? "brand" : "default",
+            testID: "filter-status-draft",
+            onPress: () => setFilterStatus("draft"),
+          },
+          {
+            key: "status-published",
+            label:
+              filterStatus === "published"
+                ? "Status: Published ✓"
+                : "Status: Published",
+            icon: "✅",
+            tone: filterStatus === "published" ? "brand" : "default",
+            testID: "filter-status-published",
+            onPress: () => setFilterStatus("published"),
+          },
+          {
+            key: "customer",
+            label: filterCustomerId
+              ? `Customer: ${customers.find((c) => c.id === filterCustomerId)?.name || "—"}`
+              : "Customer",
+            icon: "👤",
+            testID: "filter-open-customer",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("customer"), 150);
+            },
+          },
+          {
+            key: "material",
+            label: filterMaterialId
+              ? `Material: ${materials.find((m) => m.id === filterMaterialId)?.name || "—"}`
+              : "Material",
+            icon: "📦",
+            testID: "filter-open-material",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("material"), 150);
+            },
+          },
+          {
+            key: "vehicle",
+            label: filterVehicleId
+              ? `Vehicle: ${vehicles.find((v) => v.id === filterVehicleId)?.number || "—"}`
+              : "Vehicle",
+            icon: "🚚",
+            testID: "filter-open-vehicle",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("vehicle"), 150);
+            },
+          },
+          {
+            key: "driver",
+            label: filterDriverId
+              ? `Driver: ${drivers.find((d) => d.id === filterDriverId)?.name || "—"}`
+              : "Driver",
+            icon: "🧑‍✈️",
+            testID: "filter-open-driver",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("driver"), 150);
+            },
+          },
+          {
+            key: "month",
+            label: filterMonth
+              ? `Month: ${monthOptions.find((m) => m.id === filterMonth)?.label || filterMonth}`
+              : "Month",
+            icon: "📅",
+            testID: "filter-open-month",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("month"), 150);
+            },
+          },
+          ...(activeFilterCount > 0
+            ? [
+                {
+                  key: "reset",
+                  label: "Reset all filters",
+                  icon: "♻️",
+                  tone: "danger" as const,
+                  testID: "filter-reset-all",
+                  onPress: resetFilters,
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <PickerModal
+        visible={filterPicker === "customer"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Customer"
+        options={customers.map((c) => ({ id: c.id, label: c.name }))}
+        onSelect={(id) => {
+          setFilterCustomerId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-filter-customer"
+      />
+      <PickerModal
+        visible={filterPicker === "material"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Material"
+        options={materials.map((m) => ({ id: m.id, label: m.name }))}
+        onSelect={(id) => {
+          setFilterMaterialId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-filter-material"
+      />
+      <PickerModal
+        visible={filterPicker === "vehicle"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Vehicle"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        onSelect={(id) => {
+          setFilterVehicleId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-filter-vehicle"
+      />
+      <PickerModal
+        visible={filterPicker === "driver"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Driver"
+        options={drivers.map((d) => ({ id: d.id, label: d.name }))}
+        onSelect={(id) => {
+          setFilterDriverId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-filter-driver"
+      />
+      <PickerModal
+        visible={filterPicker === "month"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Month"
+        options={monthOptions}
+        onSelect={(id) => {
+          setFilterMonth(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-filter-month"
+      />
+    </View>
+  );
+}
+
+/** Removable chip used in the applied-filters row above the list. */
+function FilterChip({
+  label,
+  onClear,
+  testID,
+}: {
+  label: string;
+  onClear: () => void;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.filterChip}>
+      <Text style={styles.filterChipText} numberOfLines={1}>
+        {label}
+      </Text>
+      <Pressable
+        testID={testID}
+        onPress={onClear}
+        hitSlop={8}
+        style={styles.filterChipClose}
+      >
+        <Ionicons name="close" size={12} color={colors.brandPrimary} />
+      </Pressable>
     </View>
   );
 }
@@ -1029,6 +1409,85 @@ const styles = StyleSheet.create({
     lineHeight: 10,
   },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  filterBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  filterChipsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  filterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandPrimary,
+    borderWidth: 1,
+    paddingLeft: 8,
+    paddingRight: 4,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 260,
+  },
+  filterChipText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  filterChipClose: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resetAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  resetAllText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.error,
+    textDecorationLine: "underline",
+  },
   segmentWrap: {
     flexDirection: "row",
     marginHorizontal: spacing.lg,
@@ -1086,6 +1545,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   search: {
+    flex: 1,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
