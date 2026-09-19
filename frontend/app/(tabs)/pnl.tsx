@@ -22,6 +22,13 @@ import {
   listVehicles,
 } from "../../src/store";
 import type { DayPnL } from "../../src/store";
+import type {
+  Customer,
+  Driver,
+  Material,
+  Trip,
+  Vehicle,
+} from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import {
@@ -30,6 +37,8 @@ import {
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
+import { ActionSheet } from "../../src/ActionSheet";
+import { PickerModal } from "../../src/Picker";
 
 type Range = "7d" | "30d" | "all";
 
@@ -45,10 +54,41 @@ export default function PnLScreen() {
   const [days, setDays] = useState<DayPnL[]>([]);
   const [range, setRange] = useState<Range>("30d");
   const [busyReport, setBusyReport] = useState(false);
+  // Raw source data for on-the-fly Filter By re-aggregation.
+  const [rawTrips, setRawTrips] = useState<Trip[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  // Filter By state — single-select per dimension, `null` = off.
+  const [filterCustomerId, setFilterCustomerId] = useState<string | null>(null);
+  const [filterMaterialId, setFilterMaterialId] = useState<string | null>(null);
+  const [filterVehicleId, setFilterVehicleId] = useState<string | null>(null);
+  const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterPicker, setFilterPicker] = useState<
+    "customer" | "material" | "vehicle" | "driver" | null
+  >(null);
 
   const load = useCallback(async () => {
-    const d = await getDailyPnL();
+    const [d, t, _e, cs, ms, vs, ds] = await Promise.all([
+      getDailyPnL(),
+      listPublishedTrips(),
+      listExpenses(),
+      listCustomers(),
+      listMaterials(),
+      listVehicles(),
+      listDrivers(),
+    ]);
     setDays(d);
+    setRawTrips(t);
+    setCustomers(cs);
+    setMaterials(ms);
+    setVehicles(vs);
+    setDrivers(ds);
+    // _e is fetched to keep the data warm for future features but
+    // currently P&L uses the pre-aggregated `days` for expenses.
+    void _e;
   }, []);
 
   useFocusEffect(
@@ -106,16 +146,87 @@ export default function PnLScreen() {
     }
   }, [buildReportInputs, currentMonthKey, toast]);
 
+  // Rebuild daily P&L from raw trips + expenses when any filter is on;
+  // otherwise use the pre-aggregated `days` from getDailyPnL (fast path).
+  const anyFilterActive = !!(
+    filterCustomerId ||
+    filterMaterialId ||
+    filterVehicleId ||
+    filterDriverId
+  );
+  const daysScoped = useMemo(() => {
+    if (!anyFilterActive) return days;
+    // Filter trips first
+    const trips = rawTrips.filter((t) => {
+      if (filterCustomerId && t.customerId !== filterCustomerId) return false;
+      if (filterMaterialId && t.materialId !== filterMaterialId) return false;
+      if (filterVehicleId && t.vehicleId !== filterVehicleId) return false;
+      if (filterDriverId && t.driverId !== filterDriverId) return false;
+      return true;
+    });
+    // Aggregate mimicking store.getDailyPnL logic. Expenses aren't tied
+    // to a customer/material/vehicle/driver so we suppress them the
+    // moment any trip filter is applied — otherwise expense-only days
+    // would swamp the filtered view with zero-revenue "loss" rows.
+    const map = new Map<string, DayPnL>();
+    const ensure = (key: string) => {
+      if (!map.has(key)) {
+        map.set(key, {
+          date: key,
+          revenue: 0,
+          cogs: 0,
+          grossProfit: 0,
+          expenses: 0,
+          netProfit: 0,
+          tripCount: 0,
+        });
+      }
+      return map.get(key)!;
+    };
+    const toKey = (iso: string) => {
+      const d = new Date(iso);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+    for (const t of trips) {
+      const day = ensure(toKey(t.date));
+      day.revenue += Number(t.amount) || 0;
+      if (t.purchaseQuantity != null && t.purchaseRate != null) {
+        day.cogs += Number(t.purchaseQuantity) * Number(t.purchaseRate);
+      } else if (t.costPerUnit && t.quantity) {
+        day.cogs += Number(t.costPerUnit) * Number(t.quantity);
+      }
+      day.tripCount += 1;
+    }
+    for (const day of map.values()) {
+      day.grossProfit = day.revenue - day.cogs;
+      day.netProfit = day.grossProfit - day.expenses;
+    }
+    return [...map.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
+  }, [
+    anyFilterActive,
+    days,
+    rawTrips,
+    filterCustomerId,
+    filterMaterialId,
+    filterVehicleId,
+    filterDriverId,
+  ]);
+
   const filtered = useMemo(() => {
-    if (range === "all") return days;
+    if (range === "all") return daysScoped;
     const now = new Date();
     const cutoff = new Date(
       now.getFullYear(),
       now.getMonth(),
       now.getDate() - (range === "7d" ? 6 : 29),
     );
-    return days.filter((d) => new Date(d.date + "T00:00:00") >= cutoff);
-  }, [days, range]);
+    return daysScoped.filter(
+      (d) => new Date(d.date + "T00:00:00") >= cutoff,
+    );
+  }, [daysScoped, range]);
 
   const rangeTotals = useMemo(() => {
     return filtered.reduce(
@@ -139,6 +250,18 @@ export default function PnLScreen() {
   }, [filtered]);
 
   const isPositive = rangeTotals.netProfit >= 0;
+
+  const activeFilterCount =
+    (filterCustomerId ? 1 : 0) +
+    (filterMaterialId ? 1 : 0) +
+    (filterVehicleId ? 1 : 0) +
+    (filterDriverId ? 1 : 0);
+  const resetFilters = useCallback(() => {
+    setFilterCustomerId(null);
+    setFilterMaterialId(null);
+    setFilterVehicleId(null);
+    setFilterDriverId(null);
+  }, []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
@@ -230,37 +353,110 @@ export default function PnLScreen() {
           </View>
         </View>
 
-        {/* Range chips */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.chipsRow}
-          contentContainerStyle={styles.chipsContent}
-        >
-          {(["7d", "30d", "all"] as Range[]).map((r) => (
-            <Pressable
-              key={r}
-              testID={`pnl-range-${r}`}
-              onPress={() => setRange(r)}
-              style={[
-                styles.chip,
-                range === r && {
-                  backgroundColor: colors.brand,
-                  borderColor: colors.brand,
-                },
-              ]}
-            >
-              <Text
+        {/* Range chips + Filter By */}
+        <View style={styles.rangeRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipsRow}
+            contentContainerStyle={styles.chipsContent}
+          >
+            {(["7d", "30d", "all"] as Range[]).map((r) => (
+              <Pressable
+                key={r}
+                testID={`pnl-range-${r}`}
+                onPress={() => setRange(r)}
                 style={[
-                  styles.chipText,
-                  range === r && { color: colors.onBrand },
+                  styles.chip,
+                  range === r && {
+                    backgroundColor: colors.brand,
+                    borderColor: colors.brand,
+                  },
                 ]}
               >
-                {rangeLabel(r)}
-              </Text>
+                <Text
+                  style={[
+                    styles.chipText,
+                    range === r && { color: colors.onBrand },
+                  ]}
+                >
+                  {rangeLabel(r)}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Pressable
+            testID="pnl-filter-btn"
+            onPress={() => setFilterOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.filterBtn,
+              activeFilterCount > 0 && styles.filterBtnActive,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={18}
+              color={
+                activeFilterCount > 0
+                  ? colors.brand
+                  : colors.onSurfaceSecondary
+              }
+            />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+
+        {activeFilterCount > 0 ? (
+          <View style={styles.appliedRow}>
+            {filterCustomerId ? (
+              <AppliedChip
+                label={`Customer: ${customers.find((c) => c.id === filterCustomerId)?.name || "—"}`}
+                onClear={() => setFilterCustomerId(null)}
+                testID="chip-customer"
+              />
+            ) : null}
+            {filterMaterialId ? (
+              <AppliedChip
+                label={`Material: ${materials.find((m) => m.id === filterMaterialId)?.name || "—"}`}
+                onClear={() => setFilterMaterialId(null)}
+                testID="chip-material"
+              />
+            ) : null}
+            {filterVehicleId ? (
+              <AppliedChip
+                label={`Vehicle: ${vehicles.find((v) => v.id === filterVehicleId)?.number || "—"}`}
+                onClear={() => setFilterVehicleId(null)}
+                testID="chip-vehicle"
+              />
+            ) : null}
+            {filterDriverId ? (
+              <AppliedChip
+                label={`Driver: ${drivers.find((d) => d.id === filterDriverId)?.name || "—"}`}
+                onClear={() => setFilterDriverId(null)}
+                testID="chip-driver"
+              />
+            ) : null}
+            <Pressable
+              testID="pnl-reset-filters"
+              onPress={resetFilters}
+              style={({ pressed }) => [
+                styles.resetAllBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.resetAllText}>Reset filters</Text>
             </Pressable>
-          ))}
-        </ScrollView>
+            <Text style={styles.appliedNote}>
+              Expenses excluded while filtering
+            </Text>
+          </View>
+        ) : null}
 
         {/* Breakdown card */}
         <View style={styles.section}>
@@ -298,6 +494,148 @@ export default function PnLScreen() {
 
         {/* Driver Performance section moved to /driver-performance */}
       </ScrollView>
+
+      {/* Filter By — bottom sheet with category shortcuts. */}
+      <ActionSheet
+        testID="pnl-filter-sheet"
+        visible={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filter by"
+        subtitle={
+          activeFilterCount > 0
+            ? `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} applied`
+            : "Slice P&L by trip attribute"
+        }
+        actions={[
+          {
+            key: "customer",
+            label: filterCustomerId
+              ? `Customer: ${customers.find((c) => c.id === filterCustomerId)?.name || "—"}`
+              : "Customer",
+            icon: "👤",
+            testID: "filter-open-customer",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("customer"), 150);
+            },
+          },
+          {
+            key: "material",
+            label: filterMaterialId
+              ? `Material: ${materials.find((m) => m.id === filterMaterialId)?.name || "—"}`
+              : "Material",
+            icon: "📦",
+            testID: "filter-open-material",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("material"), 150);
+            },
+          },
+          {
+            key: "vehicle",
+            label: filterVehicleId
+              ? `Vehicle: ${vehicles.find((v) => v.id === filterVehicleId)?.number || "—"}`
+              : "Vehicle",
+            icon: "🚚",
+            testID: "filter-open-vehicle",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("vehicle"), 150);
+            },
+          },
+          {
+            key: "driver",
+            label: filterDriverId
+              ? `Driver: ${drivers.find((d) => d.id === filterDriverId)?.name || "—"}`
+              : "Driver",
+            icon: "🧑‍✈️",
+            testID: "filter-open-driver",
+            onPress: () => {
+              setFilterOpen(false);
+              setTimeout(() => setFilterPicker("driver"), 150);
+            },
+          },
+          ...(activeFilterCount > 0
+            ? [
+                {
+                  key: "reset",
+                  label: "Reset all filters",
+                  icon: "♻️",
+                  tone: "danger" as const,
+                  testID: "filter-reset-all",
+                  onPress: resetFilters,
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <PickerModal
+        visible={filterPicker === "customer"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Customer"
+        options={customers.map((c) => ({ id: c.id, label: c.name }))}
+        onSelect={(id) => {
+          setFilterCustomerId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-pnl-customer"
+      />
+      <PickerModal
+        visible={filterPicker === "material"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Material"
+        options={materials.map((m) => ({ id: m.id, label: m.name }))}
+        onSelect={(id) => {
+          setFilterMaterialId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-pnl-material"
+      />
+      <PickerModal
+        visible={filterPicker === "vehicle"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Vehicle"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        onSelect={(id) => {
+          setFilterVehicleId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-pnl-vehicle"
+      />
+      <PickerModal
+        visible={filterPicker === "driver"}
+        onClose={() => setFilterPicker(null)}
+        title="Filter by Driver"
+        options={drivers.map((d) => ({ id: d.id, label: d.name }))}
+        onSelect={(id) => {
+          setFilterDriverId(id);
+          setFilterPicker(null);
+        }}
+        testID="picker-pnl-driver"
+      />
+    </View>
+  );
+}
+
+/** Removable chip used in the applied-filters row. */
+function AppliedChip({
+  label,
+  onClear,
+  testID,
+}: {
+  label: string;
+  onClear: () => void;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.appliedChip}>
+      <Text style={styles.appliedChipText} numberOfLines={1}>
+        {label}
+      </Text>
+      <Pressable testID={testID} onPress={onClear} hitSlop={8}>
+        <Ionicons name="close" size={11} color={colors.brand} />
+      </Pressable>
     </View>
   );
 }
@@ -456,12 +794,93 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "800",
   },
-  chipsRow: { marginTop: spacing.md, marginBottom: spacing.sm },
+  chipsRow: { marginTop: spacing.md, marginBottom: spacing.sm, flex: 1 },
   chipsContent: {
     paddingHorizontal: spacing.lg,
     gap: spacing.sm,
     flexDirection: "row",
     alignItems: "center",
+  },
+  rangeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingRight: spacing.lg,
+    gap: spacing.sm,
+  },
+  filterBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: spacing.md - 4,
+  },
+  filterBtnActive: {
+    borderColor: colors.brand,
+    backgroundColor: colors.brandTertiary,
+  },
+  filterBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  appliedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  appliedChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brand,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 260,
+  },
+  appliedChipText: {
+    color: colors.brand,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  resetAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  resetAllText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.error,
+    textDecorationLine: "underline",
+  },
+  appliedNote: {
+    fontSize: 10,
+    color: colors.muted,
+    fontStyle: "italic",
+    marginLeft: 4,
+    flexBasis: "100%",
   },
   chip: {
     flexShrink: 0,
