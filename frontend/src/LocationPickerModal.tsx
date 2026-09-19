@@ -23,7 +23,7 @@ export type LocationPickerResult = {
 /**
  * Full-screen bottom-sheet map picker built on **free**, no-key stacks:
  *
- *   • Leaflet + OpenStreetMap tiles for the map rendering
+ *   • Leaflet + Carto Voyager tiles for the map rendering
  *   • Nominatim (OpenStreetMap) for text address search & reverse geocoding
  *
  * Rendered inside a `WebView` so the same code works on Android, iOS and
@@ -111,7 +111,8 @@ export function LocationPickerModal({
     .recenter.busy { opacity:0.6; }
     /* Style the Leaflet attribution to be tiny in the corner */
     .leaflet-control-attribution { background:rgba(255,255,255,0.72) !important; font-size:9px !important; padding:1px 5px !important; }
-    /* Google-Maps-style live "me" dot (blue with soft white halo) */
+    /* In-app "my location" dot (blue with soft white halo). Simpler
+       than Google's spinner-dot, and visually distinct. */
     .me-dot { width:16px; height:16px; border-radius:8px; background:#3B82F6; border:3px solid #FFFFFF; box-shadow:0 0 0 4px rgba(59,130,246,0.25); }
     /* Selected pin */
     .pick-pin svg { width:36px; height:44px; filter:drop-shadow(0 3px 4px rgba(15,23,42,0.35)); }
@@ -174,28 +175,18 @@ export function LocationPickerModal({
     const startLat = ${start.lat};
     const startLng = ${start.lng};
     const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([startLat, startLng], 15);
-    // ---- Bilingual (local + English) light basemap --------------------
-    // We layer two free tile services so the map shows BOTH the native
-    // script (e.g. Telugu "మియాపూర్") *and* the English transliteration
-    // ("Miyapur") — mimicking Google Maps' bilingual look in India.
-    //
-    //   • Base = OpenStreetMap Standard renders the primary "name" tag
-    //     which in India is the native script (Telugu / Hindi / etc.)
-    //   • Overlay = Carto "Voyager only labels" adds English place and
-    //     road labels on top with a soft halo
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      subdomains: 'abc',
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+    // ---- Clean single-source basemap (Carto Voyager) ---------------
+    // We deliberately avoid the Google-Maps dual-label aesthetic; this
+    // single layer renders clear bilingual English + native-script
+    // labels directly, giving the app its own map identity.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
       subdomains: 'abcd',
-      pane: 'overlayPane',
-      opacity: 1,
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
     }).addTo(map);
 
-    // Live "me" dot (Google-Maps-style blue puck with halo)
+    // Live "me" dot (blue puck with white halo, not Google's pulsing
+    // spinner — keeps the UI visually distinct and cheap to render)
     let meMarker = null;
     function updateMeMarker(lat, lng) {
       const icon = L.divIcon({ className: 'me-dot-wrap', html: '<div class="me-dot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });

@@ -442,31 +442,10 @@ export default function PnLScreen() {
           </View>
         </View>
 
-        {/* Vehicle ROI shortcut — compact card linking to the dedicated
-            dashboard where operators can spot idle / low-profit trucks. */}
-        <Pressable
-          testID="pnl-vehicle-roi"
-          onPress={() => router.push("/vehicle-roi")}
-          style={({ pressed }) => [
-            styles.linkCard,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <View style={styles.linkIcon}>
-            <Ionicons name="car-sport" size={20} color={colors.brand} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.linkTitle}>Vehicle ROI</Text>
-            <Text style={styles.linkHint}>
-              Per-truck profit · idle days · trip count
-            </Text>
-          </View>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.muted}
-          />
-        </Pressable>
+        {/* Vehicle ROI shortcut moved to Manage → Vehicle ROI. Kept
+            here as a comment so future contributors know where it
+            lives now. */}
+
 
         {/* Range chips + Filter By */}
         <View style={styles.rangeRow}>

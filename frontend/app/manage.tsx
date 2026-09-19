@@ -159,6 +159,15 @@ export default function ManageScreen() {
             onPress={() => router.push("/add-vehicle")}
           />
         ) : null}
+        {hasAccess(me, "canAccessVehicles") && hasAccess(me, "canViewDashboardAnalytics") ? (
+          <Row
+            icon="📊"
+            label="Vehicle ROI"
+            hint="Per-truck profit, cost & idle days"
+            testID="manage-vehicle-roi"
+            onPress={() => router.push("/vehicle-roi")}
+          />
+        ) : null}
         {hasAccess(me, "canAccessVehicles") ? (
           <Row
             icon="📍"
