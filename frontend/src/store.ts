@@ -1268,6 +1268,73 @@ export async function getDriverSummaries(): Promise<DriverSummary[]> {
   });
 }
 
+/**
+ * Per-vehicle ROI aggregate used by the Vehicle ROI dashboard.
+ *   revenue  = sum of trip.amount (sale side)
+ *   cogs     = sum of purchaseQty × purchaseRate (or legacy fallback)
+ *   netProfit = revenue - cogs (business expenses aren't attributable
+ *               to a single vehicle in the current schema, so they're
+ *               left out on purpose — the P&L page still reflects them).
+ *   lastTripDate = ISO of the vehicle's most recent trip (or null)
+ *   idleDays = whole days between last trip and today; null if none
+ */
+export type VehicleSummary = {
+  vehicle: Vehicle;
+  tripCount: number;
+  revenue: number;
+  cogs: number;
+  netProfit: number;
+  lastTripDate: string | null;
+  idleDays: number | null;
+};
+
+export async function getVehicleSummaries(): Promise<VehicleSummary[]> {
+  const [vehicles, trips] = await Promise.all([
+    listVehicles(),
+    listPublishedTrips(),
+  ]);
+  const now = Date.now();
+  return vehicles.map((v) => {
+    const vTrips = trips.filter((t) => t.vehicleId === v.id);
+    const revenue = vTrips.reduce(
+      (s, t) => s + (Number(t.amount) || 0),
+      0,
+    );
+    const cogs = vTrips.reduce((s, t) => {
+      if (t.purchaseQuantity != null && t.purchaseRate != null) {
+        return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+      }
+      if (t.costPerUnit != null && t.quantity != null) {
+        return s + Number(t.costPerUnit) * Number(t.quantity);
+      }
+      return s;
+    }, 0);
+    const netProfit = revenue - cogs;
+    // Newest trip → idle days
+    let lastTripDate: string | null = null;
+    for (const t of vTrips) {
+      if (!lastTripDate || t.date > lastTripDate) lastTripDate = t.date;
+    }
+    let idleDays: number | null = null;
+    if (lastTripDate) {
+      const d = new Date(lastTripDate);
+      if (!isNaN(d.getTime())) {
+        const diffMs = now - d.getTime();
+        idleDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+      }
+    }
+    return {
+      vehicle: v,
+      tripCount: vTrips.length,
+      revenue,
+      cogs,
+      netProfit,
+      lastTripDate,
+      idleDays,
+    };
+  });
+}
+
 // ------------------ Seed ------------------
 export async function seedIfEmpty(): Promise<void> {
   const seeded = await AsyncStorage.getItem(K.seeded);

@@ -33,6 +33,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import {
   buildBusinessReportHTML,
+  buildFilteredPnLHTML,
   sharePdf,
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
@@ -145,6 +146,94 @@ export default function PnLScreen() {
       setBusyReport(false);
     }
   }, [buildReportInputs, currentMonthKey, toast]);
+
+  /**
+   * Build a PDF that mirrors the on-screen P&L filters — same trip
+   * scope + same date range. Trips that pass the current filter (and
+   * fall inside the selected 7d / 30d / All time window) are listed
+   * with per-trip revenue, cost and profit. Called from the "PDF"
+   * button that appears in the applied-filters row.
+   */
+  const openFilteredPdf = useCallback(async () => {
+    setBusyReport(true);
+    try {
+      // Reuse the same date-window logic used for on-screen filtered
+      // days so the PDF matches exactly what the user is looking at.
+      const now = new Date();
+      const cutoff =
+        range === "all"
+          ? null
+          : new Date(
+              now.getFullYear(),
+              now.getMonth(),
+              now.getDate() - (range === "7d" ? 6 : 29),
+            );
+      const scoped = rawTrips.filter((t) => {
+        if (filterCustomerId && t.customerId !== filterCustomerId) return false;
+        if (filterMaterialId && t.materialId !== filterMaterialId) return false;
+        if (filterVehicleId && t.vehicleId !== filterVehicleId) return false;
+        if (filterDriverId && t.driverId !== filterDriverId) return false;
+        if (cutoff) {
+          const td = new Date(t.date);
+          if (isNaN(td.getTime()) || td < cutoff) return false;
+        }
+        return true;
+      });
+      const html = buildFilteredPnLHTML({
+        rangeLabel: rangeLabel(range),
+        filters: {
+          customer:
+            (filterCustomerId &&
+              customers.find((c) => c.id === filterCustomerId)?.name) ||
+            undefined,
+          material:
+            (filterMaterialId &&
+              materials.find((m) => m.id === filterMaterialId)?.name) ||
+            undefined,
+          vehicle:
+            (filterVehicleId &&
+              vehicles.find((v) => v.id === filterVehicleId)?.number) ||
+            undefined,
+          driver:
+            (filterDriverId &&
+              drivers.find((d) => d.id === filterDriverId)?.name) ||
+            undefined,
+        },
+        trips: scoped,
+        customers,
+        materials,
+        vehicles,
+        drivers,
+      });
+      const bits: string[] = [];
+      if (filterCustomerId)
+        bits.push(
+          customers.find((c) => c.id === filterCustomerId)?.name || "customer",
+        );
+      if (filterVehicleId)
+        bits.push(
+          vehicles.find((v) => v.id === filterVehicleId)?.number || "vehicle",
+        );
+      const name = bits.length ? bits.join("-") : "filtered";
+      await sharePdf(html, `PnL-${name}.pdf`.replace(/\s+/g, "_"));
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to open filtered PDF", "error");
+    } finally {
+      setBusyReport(false);
+    }
+  }, [
+    range,
+    rawTrips,
+    filterCustomerId,
+    filterMaterialId,
+    filterVehicleId,
+    filterDriverId,
+    customers,
+    materials,
+    vehicles,
+    drivers,
+    toast,
+  ]);
 
   // Rebuild daily P&L from raw trips + expenses when any filter is on;
   // otherwise use the pre-aggregated `days` from getDailyPnL (fast path).
@@ -353,6 +442,32 @@ export default function PnLScreen() {
           </View>
         </View>
 
+        {/* Vehicle ROI shortcut — compact card linking to the dedicated
+            dashboard where operators can spot idle / low-profit trucks. */}
+        <Pressable
+          testID="pnl-vehicle-roi"
+          onPress={() => router.push("/vehicle-roi")}
+          style={({ pressed }) => [
+            styles.linkCard,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <View style={styles.linkIcon}>
+            <Ionicons name="car-sport" size={20} color={colors.brand} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.linkTitle}>Vehicle ROI</Text>
+            <Text style={styles.linkHint}>
+              Per-truck profit · idle days · trip count
+            </Text>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={colors.muted}
+          />
+        </Pressable>
+
         {/* Range chips + Filter By */}
         <View style={styles.rangeRow}>
           <ScrollView
@@ -451,6 +566,20 @@ export default function PnLScreen() {
               ]}
             >
               <Text style={styles.resetAllText}>Reset filters</Text>
+            </Pressable>
+            <Pressable
+              testID="pnl-filtered-pdf"
+              onPress={openFilteredPdf}
+              disabled={busyReport}
+              style={({ pressed }) => [
+                styles.filteredPdfBtn,
+                (pressed || busyReport) && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="document-text" size={12} color="#FFFFFF" />
+              <Text style={styles.filteredPdfText}>
+                {busyReport ? "Preparing…" : "Filtered PDF"}
+              </Text>
             </Pressable>
             <Text style={styles.appliedNote}>
               Expenses excluded while filtering
@@ -874,6 +1003,51 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.error,
     textDecorationLine: "underline",
+  },
+  filteredPdfBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  filteredPdfText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  linkCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  linkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  linkTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  linkHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
   },
   appliedNote: {
     fontSize: 10,

@@ -761,6 +761,160 @@ export function buildBusinessReportSummary(input: BusinessReportInput): string {
 }
 
 
+// ---------------- Filtered P&L Report ----------------
+//
+// Generates a PDF that mirrors the P&L page filters — one document
+// scoped to a specific Customer / Material / Vehicle / Driver (any
+// combination) plus a date range. Every trip that matches is listed
+// with its revenue, purchase cost and per-trip profit so the operator
+// can hand over an itemised statement.
+
+export type FilteredPnLInput = {
+  rangeLabel: string; // "Last 7 days" / "Last 30 days" / "All time" / custom
+  filters: {
+    customer?: string;
+    material?: string;
+    vehicle?: string;
+    driver?: string;
+  };
+  trips: Trip[]; // already scope-filtered
+  customers: Customer[];
+  materials: Material[];
+  vehicles: Vehicle[];
+  drivers: Driver[];
+  brandName?: string;
+};
+
+export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const trips = [...input.trips].sort((a, b) => (a.date < b.date ? -1 : 1));
+
+  const custName = (id: string) =>
+    input.customers.find((c) => c.id === id)?.name || "—";
+  const matName = (id: string) =>
+    input.materials.find((m) => m.id === id)?.name || "—";
+  const vehNum = (id?: string | null) =>
+    id ? input.vehicles.find((v) => v.id === id)?.number || "" : "";
+  const drvName = (id?: string | null) =>
+    id ? input.drivers.find((d) => d.id === id)?.name || "" : "";
+
+  const tripCost = (t: Trip) => {
+    if (t.purchaseQuantity != null && t.purchaseRate != null) {
+      return Number(t.purchaseQuantity) * Number(t.purchaseRate);
+    }
+    if (t.costPerUnit != null && t.quantity != null) {
+      return Number(t.costPerUnit) * Number(t.quantity);
+    }
+    return 0;
+  };
+
+  const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  const cogs = trips.reduce((s, t) => s + tripCost(t), 0);
+  const netProfit = revenue - cogs;
+
+  const filterBits: string[] = [];
+  if (input.filters.customer) filterBits.push(`👤 ${input.filters.customer}`);
+  if (input.filters.material) filterBits.push(`📦 ${input.filters.material}`);
+  if (input.filters.vehicle) filterBits.push(`🚚 ${input.filters.vehicle}`);
+  if (input.filters.driver) filterBits.push(`🧑‍✈️ ${input.filters.driver}`);
+  const filterLine =
+    filterBits.length > 0 ? filterBits.join("  ·  ") : "All trips";
+
+  const rows =
+    trips.length === 0
+      ? `<tr><td colspan="8" style="text-align:center;color:#94A3B8;padding:16px;">No matching trips for this filter</td></tr>`
+      : trips
+          .map((t) => {
+            const cost = tripCost(t);
+            const profit = (Number(t.amount) || 0) - cost;
+            const pTone = profit >= 0 ? "credit" : "debit";
+            return `<tr>
+              <td>${esc(formatDate(t.date))}</td>
+              <td>${esc(t.dcNo || "")}</td>
+              <td>${esc(custName(t.customerId))}</td>
+              <td>${esc(matName(t.materialId))}</td>
+              <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? " · " + drvName(t.driverId) : ""))}</td>
+              <td class="num">${t.quantity}</td>
+              <td class="num">${esc(formatCurrency(Number(t.amount) || 0))}</td>
+              <td class="num">${esc(formatCurrency(cost))}</td>
+              <td class="num ${pTone}">${esc(formatCurrency(profit))}</td>
+            </tr>`;
+          })
+          .join("");
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Filtered P&amp;L — ${esc(filterLine)}</title>
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  body { margin: 0; color: #0F172A; background: #fff; }
+  .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
+  .container { padding: 20px 24px; }
+  h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
+  .sub { text-align: center; color: #475569; font-size: 12px; margin-bottom: 4px; }
+  .filters { text-align: center; color: #1A365D; font-weight: 800; font-size: 13px; margin-bottom: 14px; }
+  .hero { display: table; width: 100%; border-radius: 10px; margin-bottom: 18px; background: ${netProfit >= 0 ? "#F0FDF4" : "#FEF2F2"}; border: 1px solid ${netProfit >= 0 ? "#BBF7D0" : "#FECACA"}; }
+  .hero .cell { display: table-cell; padding: 14px 8px; text-align: center; vertical-align: middle; border-right: 1px solid rgba(255,255,255,0.4); }
+  .hero .cell:last-child { border-right: 0; }
+  .hero .label { font-size: 10px; color: #475569; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
+  .hero .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .val.revenue { color: #16A34A; }
+  .val.cogs { color: #B45309; }
+  .val.net { color: ${netProfit >= 0 ? "#16A34A" : "#DC2626"}; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; white-space: nowrap; font-weight: 700; }
+  td.debit { color: #DC2626; }
+  td.credit { color: #16A34A; }
+  .footer { margin-top: 24px; text-align: center; color: #94A3B8; font-size: 11px; }
+  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  @media print { .save-btn { display: none; } }
+</style>
+</head>
+<body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  <div class="brand-bar">🏗 ${esc(brand)}</div>
+  <div class="container">
+    <h1>Filtered P&amp;L Statement</h1>
+    <div class="sub">${esc(input.rangeLabel)} · ${trips.length} trip${trips.length === 1 ? "" : "s"}</div>
+    <div class="filters">${esc(filterLine)}</div>
+
+    <div class="hero">
+      <div class="cell"><div class="label">Revenue</div><div class="val revenue">${esc(formatCurrency(revenue))}</div></div>
+      <div class="cell"><div class="label">Cost of Goods</div><div class="val cogs">${esc(formatCurrency(cogs))}</div></div>
+      <div class="cell"><div class="label">${netProfit >= 0 ? "Net Profit" : "Net Loss"}</div><div class="val net">${esc(formatCurrency(Math.abs(netProfit)))}</div></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>DC</th>
+          <th>Customer</th>
+          <th>Material</th>
+          <th>Vehicle / Driver</th>
+          <th style="text-align:right">Qty</th>
+          <th style="text-align:right">Revenue</th>
+          <th style="text-align:right">Cost</th>
+          <th style="text-align:right">Profit</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+
+    <div class="footer">PDF generated by ${esc(brand)} · ${esc(formatDate(new Date().toISOString()))}</div>
+  </div>
+</body>
+</html>`;
+}
+
+
+
+
 // ---------------- GST Quote ----------------
 
 export type QuoteItem = {

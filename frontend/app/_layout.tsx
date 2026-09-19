@@ -305,6 +305,7 @@ export default function RootLayout() {
                 <Stack.Screen name="supervisor-transaction-history/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="customer-report" options={{ presentation: "card" }} />
                 <Stack.Screen name="trip-overview" options={{ presentation: "card" }} />
+                <Stack.Screen name="vehicle-roi" options={{ presentation: "card" }} />
                 <Stack.Screen name="create-new-trip" options={{ presentation: "card" }} />
               </Stack>
               </RecoveryGate>
