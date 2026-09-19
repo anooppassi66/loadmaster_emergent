@@ -782,6 +782,28 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   list.push(t);
   await writeList(K.trips, list);
   pushEntity("trips", t);
+  // In-app notification when the quick 4-field "Create New Trip" form
+  // is used (status === "new"). Both Admin and Supervisor roles see
+  // the card and tapping it deep-links back to the same Add Trip page
+  // (?editId=…) so the Loading step happens on the SAME trip id.
+  if (t.status === "new") {
+    try {
+      const me = await getCurrentUser();
+      const roles: ("admin" | "supervisor")[] = ["admin", "supervisor"];
+      for (const role of roles) {
+        await pushSystemNotification({
+          kind: "new_trip_created",
+          title: "New Trip",
+          body: `${t.customerName || "Customer"} · ${t.materialName || "Material"} · ${(t.siteLocation || t.deliveryAddress || "-") as string}`,
+          href: `/add-trip?editId=${t.id}`,
+          targetRole: role,
+          excludeUserIds: me?.id ? [me.id] : undefined,
+        });
+      }
+    } catch {
+      // Non-critical — the trip is already saved.
+    }
+  }
   return t;
 }
 export async function getTrip(id: string): Promise<Trip | undefined> {
@@ -2140,7 +2162,7 @@ export async function listSupervisorBalanceCards(): Promise<
 // tidy without needing a background job.
 // ============================================================
 
-export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created";
+export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created" | "new_trip_created";
 
 export type SystemNotification = {
   id: string;

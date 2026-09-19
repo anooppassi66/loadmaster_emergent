@@ -116,10 +116,19 @@ export type Trip = {
   driverId?: string | null;
   createdAt: string;
   // Draft workflow (Supervisor creates → Admin approves)
-  status?: "draft" | "published";
+  // Extended lifecycle for the "Create New Trip → Loading → Draft"
+  // flow. Trips created via the quick 4-field form start in `new`,
+  // become `loading` when the user opens the Loading step, then
+  // `draft` once loading details are saved (this is the state that
+  // the existing Draft Trips list shows).
+  status?: "new" | "loading" | "draft" | "published";
   createdByUserId?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
+  /** Free-form site label captured on the quick Create-New-Trip
+   *  form. Used to pre-fill the Delivery Location and shown on the
+   *  in-app notification card. */
+  siteLocation?: string | null;
   /**
    * How the purchase-side cash for this trip was funded:
    * - "advance": deducted from the supervisor's cash advance ledger.

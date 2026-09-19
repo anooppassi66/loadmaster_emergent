@@ -277,7 +277,9 @@ export default function NotificationsScreen() {
                   ? "📄"
                   : n.kind === "new_order_created"
                     ? "📦"
-                    : "✅";
+                    : n.kind === "new_trip_created"
+                      ? "🚚"
+                      : "✅";
               return (
                 <View
                   key={n.id}
@@ -285,6 +287,7 @@ export default function NotificationsScreen() {
                     styles.inAppCard,
                     n.kind === "draft_trip_created" && styles.inAppCardDraft,
                     n.kind === "new_order_created" && styles.inAppCardDraft,
+                    n.kind === "new_trip_created" && styles.inAppCardDraft,
                     n.kind === "followup_cleared" && styles.inAppCardResolved,
                   ]}
                   testID={`inapp-notif-${n.id}`}
