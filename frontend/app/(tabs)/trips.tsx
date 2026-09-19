@@ -218,6 +218,17 @@ export default function TripsScreen() {
   }, [myPendingDrafts, trips, isSupervisor, me?.id, toast]);
 
   const filtered = useMemo(() => {
+    // "All Trips" is the operational ledger — only trips that have
+    // actually been loaded (status: draft) or completed (published)
+    // should appear here. Trips still in the pre-loading stages
+    // (`new`, `loading`) live under Trip Overview until the driver
+    // logs the load, and cancelled trips stay in Trip Overview too.
+    const opTrips = trips.filter(
+      (t) =>
+        t.status !== "new" &&
+        t.status !== "loading" &&
+        t.status !== "cancelled",
+    );
     // Supervisors have a Drafts / Approved toggle. Drafts = anyone's
     // pending drafts in their scope (currently just theirs). Approved =
     // published trips they authored so they can see their published
@@ -226,13 +237,13 @@ export default function TripsScreen() {
     if (isSupervisor) {
       scoped =
         supervisorView === "drafts"
-          ? trips.filter((t) => t.status === "draft")
-          : trips.filter(
+          ? opTrips.filter((t) => t.status === "draft")
+          : opTrips.filter(
               (t) =>
                 t.status !== "draft" && t.createdByUserId === me?.id,
             );
     } else {
-      scoped = trips;
+      scoped = opTrips;
     }
     const q = query.trim().toLowerCase();
     if (!q) return scoped;
