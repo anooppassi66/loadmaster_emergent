@@ -2277,14 +2277,22 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 
 
+/** Cancel a trip — flips status to "cancelled" and stamps
+ *  `cancelledAt`. Used from the Trip Overview screen so New / Pending
+ *  trips created via the quick "Create New Trip" flow can be shelved
+ *  without going through the full delete cascade. */
+export async function cancelTrip(id: string, reason?: string): Promise<void> {
+  await updateTrip(id, {
+    status: "cancelled" as any,
+    cancelledAt: new Date().toISOString(),
+    cancelReason: (reason || "").trim() || null,
+  } as any);
+}
+
 // ============================================================
-// Orders — new lightweight booking entity.
-//
-// Kept independent from Trip so the existing Add Trip flow is
-// unaffected. Orders start in `new`, auto-transition to `pending`
-// the day AFTER `orderDate` if no action was taken, and move to
-// `loading` → `draft` once the user records purchase qty + bill photo.
-// A user can also mark the order `cancelled` at any point.
+// Orders — legacy stubs (kept only to avoid crashing older callers
+// that may still import them; the UI no longer surfaces Orders as a
+// separate entity, everything flows through Trips now).
 // ============================================================
 
 function todayISOdate(): string {

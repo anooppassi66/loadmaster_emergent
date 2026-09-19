@@ -121,7 +121,7 @@ export type Trip = {
   // become `loading` when the user opens the Loading step, then
   // `draft` once loading details are saved (this is the state that
   // the existing Draft Trips list shows).
-  status?: "new" | "loading" | "draft" | "published";
+  status?: "new" | "loading" | "draft" | "published" | "cancelled";
   createdByUserId?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
@@ -129,6 +129,8 @@ export type Trip = {
    *  form. Used to pre-fill the Delivery Location and shown on the
    *  in-app notification card. */
   siteLocation?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   /**
    * How the purchase-side cash for this trip was funded:
    * - "advance": deducted from the supervisor's cash advance ledger.

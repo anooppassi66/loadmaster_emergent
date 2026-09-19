@@ -589,6 +589,16 @@ export default function HomeScreen() {
                   disabledReason="Ask your admin to grant Trips access."
                 />
                 <ActionTile
+                  testID="home-sup-trip-overview"
+                  iconSet="mdi"
+                  iconName="clipboard-list-outline"
+                  label="Trip Overview"
+                  onPress={() => router.push("/orders")}
+                  iconColor="#7C3AED"
+                  disabled={!hasAccess(me, "canAccessTrips")}
+                  disabledReason="Ask your admin to grant Trips access."
+                />
+                <ActionTile
                   testID="home-sup-add-trip"
                   iconSet="ion"
                   iconName="add"
@@ -694,6 +704,16 @@ export default function HomeScreen() {
                 label="Create New Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor="#2563EB"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessTrips") ? (
+              <ActionTile
+                testID="home-action-trip-overview"
+                iconSet="mdi"
+                iconName="clipboard-list-outline"
+                label="Trip Overview"
+                onPress={() => router.push("/orders")}
+                iconColor="#7C3AED"
               />
             ) : null}
             {hasAccess(me, "canAccessTrips") ? (

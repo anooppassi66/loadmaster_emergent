@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,47 +14,57 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
-import { autoMovePendingOrders, bulkConvertReadyDrafts, isOrderReadyForTrip, listOrders } from "../src/store";
-import type { Order, OrderStatus } from "../src/types";
+import { cancelTrip, listTrips } from "../src/store";
+import type { Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
 /**
- * Orders dashboard — top-level list with status tabs.
+ * Trip Overview — three filtered lists of trips created via the
+ * quick "Create New Trip" flow (status="new") and beyond:
  *
- * Tabs: New Orders | Pending | Loading | Draft | Cancelled
+ *   • New       — status="new" and trip date ≥ today
+ *   • Pending   — status="new" and trip date < today (derived, not
+ *                 persisted — the underlying trip stays in `new`
+ *                 status so tapping opens Add Trip normally)
+ *   • Cancelled — status="cancelled"
  *
- * Each tab shows the count in the label. Tapping an order opens the
- * detail page where the user can act (Loading / Cancel / etc.). The
- * "pending" transition runs automatically on load so orders whose
- * `orderDate` is in the past bubble into the Pending tab without any
- * manual step.
+ * We derive Pending from `new + date-past` instead of storing a
+ * separate status so there's no auto-migration to run on old data
+ * and the same trip continues along the existing lifecycle when
+ * loaded.
  */
 
-type TabDef = { key: OrderStatus; label: string; color: string };
-const TABS: TabDef[] = [
+type TabKey = "new" | "pending" | "cancelled";
+const TABS: { key: TabKey; label: string; color: string }[] = [
   { key: "new", label: "New", color: "#2563EB" },
   { key: "pending", label: "Pending", color: "#F59E0B" },
-  { key: "loading", label: "Loading", color: "#7C3AED" },
-  { key: "draft", label: "Draft", color: "#64748B" },
-  { key: "completed", label: "Completed", color: "#16A34A" },
   { key: "cancelled", label: "Cancelled", color: "#B91C1C" },
 ];
+
+function todayISOdate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function tripDateISO(t: Trip): string {
+  const raw = t.date || "";
+  return raw.slice(0, 10); // "YYYY-MM-DD"
+}
 
 export default function OrdersScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [active, setActive] = useState<OrderStatus>("new");
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [active, setActive] = useState<TabKey>("new");
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    // Sweep stale "new" orders into "pending" first so counts and lists
-    // stay in sync with the wall clock. Cheap: single AsyncStorage
-    // read + rewrite when anything actually changes.
-    await autoMovePendingOrders();
-    const list = await listOrders();
-    setOrders(list);
+    const list = await listTrips();
+    setTrips(list);
   }, []);
 
   useFocusEffect(
@@ -72,64 +83,56 @@ export default function OrdersScreen() {
     }
   }, [load]);
 
-  const counts = useMemo(() => {
-    const c: Record<OrderStatus, number> = {
-      new: 0,
-      pending: 0,
-      loading: 0,
-      draft: 0,
-      completed: 0,
-      cancelled: 0,
-    };
-    for (const o of orders) {
-      if (c[o.status as OrderStatus] !== undefined) c[o.status as OrderStatus] += 1;
-    }
-    return c;
-  }, [orders]);
+  const today = todayISOdate();
 
-  const filtered = useMemo(
-    () => orders.filter((o) => o.status === active),
-    [orders, active],
-  );
-
-  // Count of draft orders that already have DC No + Sale details filled
-  // so a single "Complete Ready" tap can convert them all to trips.
-  const readyDrafts = useMemo(
-    () => (active === "draft" ? orders.filter((o) => o.status === "draft" && isOrderReadyForTrip(o)) : []),
-    [orders, active],
-  );
-
-  const onBulkComplete = useCallback(async () => {
-    if (readyDrafts.length === 0) return;
-    if (
-      typeof (globalThis as any).confirm === "function" &&
-      !(globalThis as any).confirm(
-        `Convert ${readyDrafts.length} ready draft(s) into trips?`,
-      )
-    ) {
-      return;
-    }
-    try {
-      const { converted, skipped } = await bulkConvertReadyDrafts();
-      if (converted > 0) {
-        toast.show(
-          `${converted} draft(s) converted to trip${converted === 1 ? "" : "s"}.${skipped ? ` (${skipped} skipped)` : ""}`,
-          "success",
-        );
-      } else {
-        toast.show("No draft orders are ready to complete yet.", "info");
+  const buckets = useMemo(() => {
+    const b: Record<TabKey, Trip[]> = { new: [], pending: [], cancelled: [] };
+    for (const t of trips) {
+      if (t.status === "cancelled") {
+        b.cancelled.push(t);
+      } else if (t.status === "new") {
+        if (tripDateISO(t) < today) b.pending.push(t);
+        else b.new.push(t);
       }
-      await load();
-    } catch (e: any) {
-      toast.show(e?.message || "Bulk complete failed.", "error");
     }
-  }, [readyDrafts.length, toast, load]);
+    // Sort newest first per bucket
+    for (const k of Object.keys(b) as TabKey[]) {
+      b[k].sort((a, c) => (c.createdAt || "").localeCompare(a.createdAt || ""));
+    }
+    return b;
+  }, [trips, today]);
+
+  const counts = { new: buckets.new.length, pending: buckets.pending.length, cancelled: buckets.cancelled.length };
+  const filtered = buckets[active];
+
+  const onCancel = useCallback(
+    (t: Trip) => {
+      const doIt = async () => {
+        try {
+          await cancelTrip(t.id);
+          toast.success("Trip cancelled.");
+          await load();
+        } catch (e: any) {
+          toast.error(e?.message || "Could not cancel.");
+        }
+      };
+      if (typeof (globalThis as any).confirm === "function") {
+        if ((globalThis as any).confirm("Cancel this trip?")) doIt();
+      } else {
+        Alert.alert("Cancel trip?", "The trip will move to Cancelled.", [
+          { text: "Keep", style: "cancel" },
+          { text: "Cancel Trip", style: "destructive", onPress: doIt },
+        ]);
+      }
+    },
+    [load, toast],
+  );
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title="Orders"
-        subtitle="Bookings, loading & cancellations"
+        title="Trip Overview"
+        subtitle="New · Pending · Cancelled"
         onBack={() => router.back()}
       />
       <View style={styles.tabsRow}>
@@ -150,12 +153,7 @@ export default function OrdersScreen() {
                   isActive && { backgroundColor: t.color, borderColor: t.color },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    isActive && { color: "#FFFFFF" },
-                  ]}
-                >
+                <Text style={[styles.tabLabel, isActive && { color: "#FFFFFF" }]}>
                   {t.label} ({counts[t.key]})
                 </Text>
               </Pressable>
@@ -163,59 +161,45 @@ export default function OrdersScreen() {
           })}
         </ScrollView>
       </View>
+
       <ScrollView
         contentContainerStyle={{
           padding: spacing.md,
           paddingBottom: insets.bottom + 120,
         }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {active === "draft" && readyDrafts.length > 0 ? (
-          <Pressable
-            testID="orders-bulk-complete"
-            onPress={onBulkComplete}
-            style={({ pressed }) => [
-              styles.bulkBanner,
-              pressed && { opacity: 0.9 },
-            ]}
-          >
-            <Ionicons name="rocket" size={20} color="#FFFFFF" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bulkTitle}>
-                Complete {readyDrafts.length} ready draft
-                {readyDrafts.length === 1 ? "" : "s"}
-              </Text>
-              <Text style={styles.bulkHint}>
-                Converts every draft with DC No + Sale details into a Trip.
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color="#FFFFFF" />
-          </Pressable>
-        ) : null}
         {filtered.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="cube-outline" size={40} color={colors.muted} />
             <Text style={styles.emptyTitle}>
-              No {TABS.find((t) => t.key === active)?.label} orders
+              No {TABS.find((t) => t.key === active)?.label} trips
             </Text>
             <Text style={styles.emptyHint}>
               {active === "new"
-                ? "Tap the + button to create a new order."
-                : `Orders will show up here when their status becomes "${TABS.find((t) => t.key === active)?.label}".`}
+                ? "Create a trip from the Create New Trip button on Home."
+                : active === "pending"
+                  ? "Trips whose date is in the past and haven't been loaded yet show up here."
+                  : "Trips you cancel will appear here for history."}
             </Text>
           </View>
         ) : (
-          filtered.map((o) => <OrderCard key={o.id} order={o} onPress={() => router.push(`/order-detail/${o.id}`)} />)
+          filtered.map((t) => (
+            <TripCard
+              key={t.id}
+              trip={t}
+              statusColor={TABS.find((x) => x.key === active)!.color}
+              statusLabel={active}
+              onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
+              onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
+            />
+          ))
         )}
       </ScrollView>
 
-      {/* Floating "+ Create Order" button, mirroring the Add Trip FAB
-          pattern used elsewhere in the app. */}
       <Pressable
         testID="orders-fab-create"
-        onPress={() => router.push("/create-order")}
+        onPress={() => router.push("/create-new-trip")}
         style={({ pressed }) => [
           styles.fab,
           { bottom: insets.bottom + 24 },
@@ -223,54 +207,100 @@ export default function OrdersScreen() {
         ]}
       >
         <Ionicons name="add" size={26} color="#FFFFFF" />
-        <Text style={styles.fabText}>Create Order</Text>
+        <Text style={styles.fabText}>Create New Trip</Text>
       </Pressable>
     </View>
   );
 }
 
-// -----------------------------------------------------------------------
-// Order Card
-// -----------------------------------------------------------------------
-
-function OrderCard({ order, onPress }: { order: Order; onPress: () => void }) {
-  const statusColor =
-    TABS.find((t) => t.key === (order.status as OrderStatus))?.color ||
-    colors.muted;
+function TripCard({
+  trip,
+  statusColor,
+  statusLabel,
+  onOpen,
+  onCancel,
+}: {
+  trip: Trip;
+  statusColor: string;
+  statusLabel: string;
+  onOpen: () => void;
+  onCancel?: () => void;
+}) {
   return (
     <Pressable
-      testID={`order-card-${order.id}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        pressed && { opacity: 0.9 },
-      ]}
+      testID={`trip-card-${trip.id}`}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
     >
       <View style={styles.cardHeader}>
         <Text style={styles.customer} numberOfLines={1}>
-          {order.customerName || "-"}
+          {trip.customerName || "-"}
         </Text>
         <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
-          <Text style={styles.statusText}>{order.status.toUpperCase()}</Text>
+          <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
         </View>
       </View>
       <View style={styles.rowLine}>
         <Ionicons name="cube-outline" size={14} color={colors.muted} />
-        <Text style={styles.rowText}>{order.materialName || "-"}</Text>
+        <Text style={styles.rowText}>{trip.materialName || "-"}</Text>
       </View>
       <View style={styles.rowLine}>
         <Ionicons name="location-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText} numberOfLines={2}>
-          {order.siteLocation || "—"}
+          {trip.siteLocation || trip.siteLandmark || trip.deliveryAddress || "—"}
         </Text>
       </View>
+      {(() => {
+        // If we already showed a landmark/site above, also surface the
+        // saved GPS delivery address on its own line (so ops see the
+        // exact map-picked address, not just the free-text landmark).
+        const primary = (
+          trip.siteLocation ||
+          trip.siteLandmark ||
+          trip.deliveryAddress ||
+          ""
+        )
+          .trim()
+          .toLowerCase();
+        const addr = (trip.deliveryAddress || "").trim();
+        if (!addr) return null;
+        if (addr.toLowerCase() === primary) return null;
+        return (
+          <View style={styles.rowLine}>
+            <Ionicons name="home-outline" size={14} color={colors.muted} />
+            <Text style={styles.rowText} numberOfLines={2}>
+              {addr}
+            </Text>
+          </View>
+        );
+      })()}
       <View style={styles.rowLine}>
         <Ionicons name="calendar-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText}>
-          Order Date: {order.orderDate}
-          {order.pendingSince ? `  ·  Pending Since: ${order.pendingSince}` : ""}
+          Trip Date: {tripDateISO(trip)}
+          {trip.cancelledAt
+            ? `  ·  Cancelled: ${new Date(trip.cancelledAt).toLocaleDateString("en-IN")}`
+            : ""}
         </Text>
       </View>
+      {onCancel ? (
+        <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 6 }}>
+          <Pressable
+            testID={`trip-cancel-${trip.id}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              onCancel();
+            }}
+            style={({ pressed }) => [
+              styles.smallCancel,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="close-circle" size={14} color="#B91C1C" />
+            <Text style={styles.smallCancelText}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -282,11 +312,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  tabsInner: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 8,
-  },
+  tabsInner: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 8 },
   tab: {
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -296,47 +322,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginRight: 8,
   },
-  tabLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.onSurface,
-  },
-  emptyCard: {
-    marginTop: spacing.xl,
-    alignItems: "center",
-    padding: spacing.lg,
-  },
-  bulkBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: "#16A34A",
-    padding: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-  },
-  bulkTitle: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 14,
-  },
-  bulkHint: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 12,
-    marginTop: 2,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.onSurface,
-    marginTop: 8,
-  },
-  emptyHint: {
-    fontSize: 13,
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 4,
-  },
+  tabLabel: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  emptyCard: { marginTop: spacing.xl, alignItems: "center", padding: spacing.lg },
+  emptyTitle: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginTop: 8 },
+  emptyHint: { fontSize: 13, color: colors.muted, textAlign: "center", marginTop: 4 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
@@ -358,27 +347,27 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 8,
   },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   statusText: {
     color: "#FFFFFF",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.6,
   },
-  rowLine: {
+  rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  rowText: { fontSize: 13, color: colors.onSurface, flex: 1 },
+  smallCancel: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
   },
-  rowText: {
-    fontSize: 13,
-    color: colors.onSurface,
-    flex: 1,
-  },
+  smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
   fab: {
     position: "absolute",
     right: spacing.md,

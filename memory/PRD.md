@@ -1809,3 +1809,25 @@ The previous session added a supervisor branch to `(tabs)/index.tsx` (Wallet Adv
 - `app/(tabs)/index.tsx`: for supervisors the hero renders only business branding + notifications bell (no Net Balance / Total Debit / Total Credit / Total Trips), and the "Recent Payments" + "Customers" sections are hidden. Supervisors see exactly what the client asked for — Advance Remaining pill on top and the 7-tile Quick Actions grid: Add Trip, Add Customer, Attendance, Expenses, Add Material, Add Vehicle, Add Driver.
 
 Files changed: `backend/server.py`, `backend/requirements.txt` (no change — bcrypt was already present), `frontend/package.json`, `frontend/src/pinHash.ts` (new), `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/src/auth.tsx`, `frontend/app/(tabs)/index.tsx`, `frontend/app/_layout.tsx`, `frontend/app/profile.tsx`, `frontend/app/users.tsx`, `memory/test_credentials.md`.
+
+---
+
+## 2026-06 Session — Address in Trip List, Snooze Follow-ups, Trip Date default
+
+Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
+
+### Delivery address surfaced in trip lists
+- **Trips tab (`app/(tabs)/trips.tsx`)** — each row now shows the saved GPS delivery address (`deliveryAddress`) on its own line under the free-text site landmark. Falls back to the customer's default address if the trip has no explicit delivery address. Suppressed when the landmark and address are identical to avoid duplication.
+- **Trip Overview (`app/orders.tsx`)** — TripCard shows the site landmark first (as before) and adds a second line for the map-picked delivery address whenever it differs from the primary line. Uses `home-outline` icon vs the existing `location-outline` so the two are visually distinct.
+
+### Snooze customer follow-ups (Admin / Super Admin only)
+- Added a small alarm-icon button next to the existing check (clear) button in the follow-ups list on `app/notifications.tsx`.
+- Tapping opens a bottom `ActionSheet` with four choices: **Tomorrow (+1 day)**, **In 3 days**, **Next week (+7 days)**, and **Pick a date…** (reuses the existing Edit Follow-up modal).
+- Snooze bumps `followUpAt` forward the chosen number of days at 09:00 local time and keeps `followUp=true` (so the flag stays visible in the list) — appends `" (snoozed)"` to the note idempotently so repeat snoozes don't stack.
+- Supervisors don't see the snooze button (they use the existing "edit" tap which they already have).
+
+### Bug — Trip Date in Create New Trip rendered blank
+- `create-new-trip.tsx` initialized `tripDate` as `YYYY-MM-DD` but `DateField` (see `src/DateField.tsx`) expects `DD-MM-YYYY` — its internal `parse()` rejected the value so the web `<input type="date">` rendered empty on first mount.
+- Fix: initialize with `DD-MM-YYYY` and convert to ISO (`YYYY-MM-DDT12:00:00.000Z`) only in the save handler.
+
+**Files changed:** `frontend/app/(tabs)/trips.tsx`, `frontend/app/orders.tsx`, `frontend/app/notifications.tsx`, `frontend/app/create-new-trip.tsx`.

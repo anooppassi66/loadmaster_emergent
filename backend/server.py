@@ -450,45 +450,6 @@ class PurchaseBill(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
-class Order(BaseModel):
-    """New "Order" entity — a lightweight booking that later becomes a
-    Trip once loading is completed. Lifecycle:
-      new → loading → draft            (happy path)
-      new → cancelled                  (admin cancels)
-      new → pending → loading → draft  (auto-transitioned after order date)
-      pending → cancelled
-      draft → completed                (converted into a Trip)
-    """
-    id: str = Field(default_factory=new_id)
-    adminId: Optional[str] = None            # tenant owner (Admin.id)
-    createdBy: Optional[str] = None          # user id who created it
-    customerId: str
-    customerName: str = ""                   # denormalised for list views
-    materialId: str
-    materialName: str = ""                   # denormalised for list views
-    siteLocation: str = ""                   # free-text
-    orderDate: str                           # "YYYY-MM-DD"
-    status: str = "new"                      # new|pending|loading|draft|completed|cancelled
-    pendingSince: Optional[str] = None       # "YYYY-MM-DD" when auto-moved
-    # Loading step outputs
-    purchaseQuantity: Optional[float] = None
-    purchaseRate: Optional[float] = None
-    purchaseBillPhoto: Optional[str] = None
-    loadedAt: Optional[str] = None
-    # Delivery step outputs (filled while order is in "draft" status)
-    dcNo: Optional[str] = None
-    saleQuantity: Optional[float] = None
-    saleRate: Optional[float] = None
-    vehicleId: Optional[str] = None
-    driverId: Optional[str] = None
-    deliveryLocation: Optional[str] = None
-    # Set once the order has been converted into a full Trip.
-    tripId: Optional[str] = None
-    completedAt: Optional[str] = None
-    cancelledAt: Optional[str] = None
-    cancelReason: Optional[str] = ""
-    createdAt: str = Field(default_factory=now_iso)
-    updatedAt: str = Field(default_factory=now_iso)
 
 
 
@@ -1480,7 +1441,6 @@ make_crud("attendances", "attendances", Attendance)
 make_crud("quotes", "quotes", Quote)
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
-make_crud("orders", "orders", Order)
 
 
 # Business collections that can hold soft-deleted rows — the purge
@@ -1560,7 +1520,6 @@ async def sync(since: Optional[str] = None):
         "quotes": await _fetch("quotes"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
-        "orders": await _fetch("orders"),
     }
 
 

@@ -721,6 +721,31 @@ export default function TripsScreen() {
                   </Text>
                 </View>
               ) : null}
+              {(() => {
+                // Show the saved delivery address (from the map picker or
+                // customer default). Fallback to the customer's address
+                // when the trip has no explicit delivery address, so ops
+                // always see WHERE the load is going. Skip if identical
+                // to the landmark already shown above.
+                const addr =
+                  (item.deliveryAddress || "").trim() ||
+                  (cust?.address || "").trim();
+                if (!addr) return null;
+                if (
+                  item.siteLandmark &&
+                  item.siteLandmark.trim().toLowerCase() ===
+                    addr.toLowerCase()
+                )
+                  return null;
+                return (
+                  <View style={styles.siteRow}>
+                    <Text style={styles.siteIcon}>🏠</Text>
+                    <Text style={styles.addrText} numberOfLines={2}>
+                      {addr}
+                    </Text>
+                  </View>
+                );
+              })()}
               {/* Compact 2-line detail block. Line 1: material / qty /
                   rate / km. Line 2: vehicle / driver / View Bill. */}
               <View style={styles.rowBottomLine}>
@@ -1105,6 +1130,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.onSurfaceSecondary,
     fontWeight: "600",
+  },
+  addrText: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "500",
+    lineHeight: 16,
   },
   createdBy: {
     marginTop: spacing.sm,

@@ -45,11 +45,14 @@ export default function CreateNewTripScreen() {
   const [materialId, setMaterialId] = useState<string | undefined>();
   const [siteLocation, setSiteLocation] = useState("");
   const [tripDate, setTripDate] = useState<string>(() => {
+    // DateField expects DD-MM-YYYY (see /app/frontend/src/DateField.tsx).
+    // Initializing with YYYY-MM-DD caused the field to render blank on
+    // web because the internal parse() rejected the format.
     const now = new Date();
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    return `${d}-${m}-${y}`;
   });
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [showMaterialPicker, setShowMaterialPicker] = useState(false);
@@ -83,6 +86,14 @@ export default function CreateNewTripScreen() {
       toast.error("Pick the trip date.");
       return;
     }
+    // tripDate is DD-MM-YYYY (from DateField). Convert to ISO for the
+    // backend / list sorting.
+    const dm = tripDate.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (!dm) {
+      toast.error("Trip date is invalid. Please re-pick.");
+      return;
+    }
+    const isoDate = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}T12:00:00.000Z`;
     setSaving(true);
     try {
       // Save a Trip with status="new" — the Add Trip page's default
@@ -98,7 +109,7 @@ export default function CreateNewTripScreen() {
         quantity: 0,
         rate: 0,
         amount: 0,
-        date: `${tripDate}T12:00:00.000Z`,
+        date: isoDate,
         status: "new",
       } as any);
       toast.success("Trip created. Notification sent.");

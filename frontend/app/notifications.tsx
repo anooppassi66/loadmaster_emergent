@@ -30,7 +30,9 @@ import type { CustomerBalance, SystemNotification } from "../src/store";
 import type { User } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { DateField } from "../src/DateField";
+import { ActionSheet } from "../src/ActionSheet";
 import { useAuth } from "../src/auth";
+import { useToast } from "../src/Toast";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
 import {
@@ -63,6 +65,7 @@ export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user: me } = useAuth();
+  const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
   const [all, setAll] = useState<CustomerBalance[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>("date");
@@ -80,6 +83,10 @@ export default function NotificationsScreen() {
     date: string;
     note: string;
   }>({ open: false, date: "", note: "" });
+  const [snoozeSheet, setSnoozeSheet] = useState<{
+    open: boolean;
+    row?: CustomerBalance;
+  }>({ open: false });
 
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
@@ -198,6 +205,39 @@ export default function NotificationsScreen() {
     await markNotificationRead(id);
     await load();
   };
+
+  /**
+   * Push a follow-up's reminder date out by `days` without clearing
+   * the flag. Preserves the existing note and appends " (snoozed)" so
+   * the admin can see the timeline at a glance.
+   */
+  const snoozeCustomer = useCallback(
+    async (customerId: string, days: number, label: string) => {
+      const cust = all.find((cb) => cb.customer.id === customerId)?.customer;
+      if (!cust) return;
+      const base = new Date();
+      base.setHours(9, 0, 0, 0); // reset to 9am for cleaner timestamps
+      base.setDate(base.getDate() + days);
+      const iso = base.toISOString();
+      const prevNote = (cust.followUpNote || "").trim();
+      const marker = "(snoozed)";
+      // Avoid stacking "(snoozed) (snoozed) (snoozed)" on repeated snoozes.
+      const nextNote = prevNote
+        ? prevNote.endsWith(marker)
+          ? prevNote
+          : `${prevNote} ${marker}`
+        : marker;
+      await updateCustomer(customerId, {
+        followUp: true,
+        followUpAt: iso,
+        followUpNote: nextNote,
+      });
+      await load();
+      setSnoozeSheet({ open: false });
+      toast.success(`Snoozed to ${label}`);
+    },
+    [all, load, toast],
+  );
 
   const onClearAllInApp = async () => {
     await markAllNotificationsRead();
@@ -675,6 +715,23 @@ export default function NotificationsScreen() {
                           <Ionicons name="call" size={16} color="#16A34A" />
                         </Pressable>
                       ) : null}
+                      {!isSupervisor ? (
+                        <Pressable
+                          testID={`row-snooze-${cb.customer.id}`}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            setSnoozeSheet({ open: true, row: cb });
+                          }}
+                          hitSlop={6}
+                          style={styles.actionBtn}
+                        >
+                          <Ionicons
+                            name="alarm-outline"
+                            size={16}
+                            color="#B45309"
+                          />
+                        </Pressable>
+                      ) : null}
                       <Pressable
                         testID={`row-clear-${cb.customer.id}`}
                         onPress={(e) => {
@@ -698,6 +755,77 @@ export default function NotificationsScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Snooze follow-up sheet (Admin/Super Admin). Bumps the reminder
+          date without clearing the flag so the customer stays in the
+          list, just tucked further down the schedule. */}
+      <ActionSheet
+        testID="notif-snooze-sheet"
+        visible={snoozeSheet.open}
+        onClose={() => setSnoozeSheet({ open: false })}
+        title="Snooze follow-up"
+        subtitle={
+          snoozeSheet.row
+            ? `${snoozeSheet.row.customer.name} — keeps the flag, pushes the date`
+            : undefined
+        }
+        actions={[
+          {
+            key: "1d",
+            label: "Tomorrow (+1 day)",
+            icon: "🌅",
+            testID: "snooze-1d",
+            onPress: () => {
+              if (snoozeSheet.row)
+                snoozeCustomer(
+                  snoozeSheet.row.customer.id,
+                  1,
+                  "tomorrow",
+                );
+            },
+          },
+          {
+            key: "3d",
+            label: "In 3 days",
+            icon: "📅",
+            testID: "snooze-3d",
+            onPress: () => {
+              if (snoozeSheet.row)
+                snoozeCustomer(
+                  snoozeSheet.row.customer.id,
+                  3,
+                  "in 3 days",
+                );
+            },
+          },
+          {
+            key: "1w",
+            label: "Next week (+7 days)",
+            icon: "🗓",
+            testID: "snooze-1w",
+            onPress: () => {
+              if (snoozeSheet.row)
+                snoozeCustomer(
+                  snoozeSheet.row.customer.id,
+                  7,
+                  "next week",
+                );
+            },
+          },
+          {
+            key: "pick",
+            label: "Pick a date…",
+            icon: "✏️",
+            tone: "brand",
+            testID: "snooze-pick",
+            onPress: () => {
+              const row = snoozeSheet.row;
+              setSnoozeSheet({ open: false });
+              if (row) openEditModal(row);
+            },
+          },
+        ]}
+      />
 
       {/* Edit follow-up modal (for supervisor use) */}
       <Modal
