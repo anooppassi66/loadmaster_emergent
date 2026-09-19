@@ -239,6 +239,7 @@ const ENTITY_KEYS: Record<string, string> = {
   quotes: "gsm:quotes",
   purchase_bills: "gsm:purchase_bills",
   supervisor_ledger: "gsm:supervisor_ledger",
+  orders: "gsm:orders",
   users: "gsm:users",
 };
 
@@ -406,6 +407,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     "quotes",
     "purchase_bills",
     "supervisor_ledger",
+    "orders",
   ]) {
     // Isolate each collection so a single failure (quota, JSON, network)
     // doesn't cascade and leave every later collection stale. This is

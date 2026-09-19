@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -15,6 +15,7 @@ const K = {
   attendances: "gsm:attendances",
   quotes: "gsm:quotes",
   purchaseBills: "gsm:purchase_bills",
+  orders: "gsm:orders",
   systemNotifications: "gsm:system_notifications",
   supervisorLedger: "gsm:supervisor_ledger",
   seeded: "gsm:seeded_v1",
@@ -2139,7 +2140,7 @@ export async function listSupervisorBalanceCards(): Promise<
 // tidy without needing a background job.
 // ============================================================
 
-export type SystemNotificationKind = "draft_trip_created" | "followup_cleared";
+export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created";
 
 export type SystemNotification = {
   id: string;
@@ -2251,5 +2252,305 @@ export async function markAllNotificationsRead(): Promise<void> {
     // Sequential is fine — the list is tiny (< 30 days).
     await markNotificationRead(n.id);
   }
+}
+
+
+// ============================================================
+// Orders — new lightweight booking entity.
+//
+// Kept independent from Trip so the existing Add Trip flow is
+// unaffected. Orders start in `new`, auto-transition to `pending`
+// the day AFTER `orderDate` if no action was taken, and move to
+// `loading` → `draft` once the user records purchase qty + bill photo.
+// A user can also mark the order `cancelled` at any point.
+// ============================================================
+
+function todayISOdate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Return every non-deleted order in this tenant. */
+export async function listOrders(): Promise<Order[]> {
+  const list = await readList<Order>(K.orders);
+  const scope = await getMyAdminScope();
+  const scoped = filterByAdminScope(list, scope);
+  // Newest first for the dashboard.
+  return scoped
+    .filter((o) => !(o as any).deleted)
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+
+export async function getOrder(id: string): Promise<Order | undefined> {
+  const list = await readList<Order>(K.orders);
+  return list.find((o) => o.id === id);
+}
+
+export async function addOrder(input: {
+  customerId: string;
+  materialId: string;
+  siteLocation: string;
+  orderDate: string;
+}): Promise<Order> {
+  const list = await readList<Order>(K.orders);
+  const scope = await getMyAdminScope();
+  const me = await getCurrentUser();
+  const [customers, materials] = await Promise.all([
+    listAllCustomersRaw(),
+    listAllMaterialsRaw(),
+  ]);
+  const cust = customers.find((c) => c.id === input.customerId);
+  const mat = materials.find((m) => m.id === input.materialId);
+  const order: Order = {
+    id: uid(),
+    adminId: scope,
+    createdBy: me?.id || null,
+    customerId: input.customerId,
+    customerName: cust?.name || "",
+    materialId: input.materialId,
+    materialName: mat?.name || "",
+    siteLocation: (input.siteLocation || "").trim(),
+    orderDate: input.orderDate,
+    status: "new",
+    pendingSince: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  list.push(order);
+  await writeList(K.orders, list);
+  pushEntity("orders", order);
+
+  // Fire an in-app notification so both Admin AND Supervisor see the
+  // new order card on their Notifications tab. We create two records —
+  // one targeted at "admin" role and one at "supervisor" role — so the
+  // existing role-scoped notification list picks them both up.
+  try {
+    const roles: ("admin" | "supervisor")[] = ["admin", "supervisor"];
+    for (const role of roles) {
+      await pushSystemNotification({
+        kind: "new_order_created",
+        title: "New Order",
+        body: `${cust?.name || "Customer"} · ${mat?.name || "Material"} · ${order.siteLocation || "-"}`,
+        href: `/order-detail/${order.id}`,
+        targetRole: role,
+        excludeUserIds: me?.id ? [me.id] : undefined,
+      });
+    }
+  } catch {
+    // Non-critical: still return the created order.
+  }
+  return order;
+}
+
+export async function updateOrder(
+  id: string,
+  patch: Partial<Omit<Order, "id" | "createdAt">>,
+): Promise<void> {
+  const list = await readList<Order>(K.orders);
+  const next = list.map((o) =>
+    o.id === id ? { ...o, ...patch, updatedAt: new Date().toISOString() } : o,
+  );
+  await writeList(K.orders, next);
+  pushUpdate("orders", id, patch);
+}
+
+/** Cancel an order — records the timestamp so the ORDER HISTORY view
+ *  can show when/why it was killed. */
+export async function cancelOrder(id: string, reason?: string): Promise<void> {
+  await updateOrder(id, {
+    status: "cancelled",
+    cancelledAt: new Date().toISOString(),
+    cancelReason: (reason || "").trim(),
+  });
+}
+
+/** Called when the user taps "Loading Order" on the detail page.
+ *  Just flips status to `loading`; the user then fills purchase qty +
+ *  photo and taps Done which calls `completeOrderLoading`. */
+export async function markOrderLoading(id: string): Promise<void> {
+  await updateOrder(id, { status: "loading" });
+}
+
+/** Complete the Loading step — validates that both purchase qty and
+ *  bill photo are present, then moves the order to `draft`. */
+export async function completeOrderLoading(
+  id: string,
+  input: { purchaseQuantity: number; purchaseBillPhoto: string },
+): Promise<void> {
+  if (!(input.purchaseQuantity > 0)) {
+    throw new Error("Enter a valid Purchase Quantity.");
+  }
+  if (!input.purchaseBillPhoto || !input.purchaseBillPhoto.trim()) {
+    throw new Error("Attach the Purchase Bill Photo.");
+  }
+  await updateOrder(id, {
+    status: "draft",
+    purchaseQuantity: input.purchaseQuantity,
+    purchaseBillPhoto: input.purchaseBillPhoto,
+    loadedAt: new Date().toISOString(),
+  });
+}
+
+/** Sweep every order whose `status === "new"` and `orderDate < today`
+ *  and move them to `pending`. Cheap enough to run on every app
+ *  boot + every time the Orders screen loads.
+ *
+ *  Idempotent — orders already in `pending`/other statuses are skipped. */
+export async function autoMovePendingOrders(): Promise<number> {
+  const today = todayISOdate();
+  const list = await readList<Order>(K.orders);
+  let moved = 0;
+  const next = list.map((o) => {
+    if (o.status === "new" && o.orderDate && o.orderDate < today) {
+      moved++;
+      return {
+        ...o,
+        status: "pending" as OrderStatus,
+        pendingSince: today,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return o;
+  });
+  if (moved > 0) {
+    await writeList(K.orders, next);
+    // Fire updates so other devices catch up. We patch minimally to
+    // reduce payload size on flaky connections.
+    for (const o of next) {
+      if (o.status === "pending" && o.pendingSince === today) {
+        pushUpdate("orders", o.id, {
+          status: o.status,
+          pendingSince: o.pendingSince,
+        });
+      }
+    }
+  }
+  return moved;
+}
+
+/** Convenience: returns counts by status for the Orders dashboard
+ *  tabs. Runs the pending sweep first so the numbers are fresh. */
+export async function getOrderCounts(): Promise<Record<OrderStatus, number>> {
+  await autoMovePendingOrders();
+  const orders = await listOrders();
+  const counts: Record<OrderStatus, number> = {
+    new: 0,
+    pending: 0,
+    loading: 0,
+    draft: 0,
+    completed: 0,
+    cancelled: 0,
+  };
+  for (const o of orders) {
+    if (counts[o.status as OrderStatus] !== undefined) {
+      counts[o.status as OrderStatus] += 1;
+    }
+  }
+  return counts;
+}
+
+/** Save the delivery-side details onto a Draft order. Called while the
+ *  admin/supervisor is filling in the delivery fields — kept as a
+ *  separate helper so partial saves don't accidentally flip status. */
+export async function updateOrderDelivery(
+  id: string,
+  patch: {
+    dcNo?: string;
+    saleQuantity?: number;
+    saleRate?: number;
+    vehicleId?: string | null;
+    driverId?: string | null;
+    deliveryLocation?: string;
+    purchaseRate?: number;
+  },
+): Promise<void> {
+  await updateOrder(id, patch as Partial<Order>);
+}
+
+/** Returns true when every field required to build a full Trip is
+ *  present on the order. Used to gate the "Complete → Trip" button and
+ *  the bulk-complete action on the Draft tab. */
+export function isOrderReadyForTrip(o: Order): boolean {
+  return (
+    !!o.dcNo &&
+    !!(o.saleQuantity && o.saleQuantity > 0) &&
+    !!(o.saleRate && o.saleRate > 0) &&
+    !!(o.purchaseQuantity && o.purchaseQuantity > 0)
+  );
+}
+
+/** Convert a single Draft order into a full Trip. Idempotent — if the
+ *  order already carries a `tripId`, that existing Trip id is returned
+ *  instead of creating a duplicate. */
+export async function convertOrderToTrip(id: string): Promise<Trip> {
+  const list = await readList<Order>(K.orders);
+  const order = list.find((o) => o.id === id);
+  if (!order) throw new Error("Order not found.");
+  if (order.tripId) {
+    // Return existing trip if already converted.
+    const trip = await getTrip(order.tripId);
+    if (trip) return trip;
+  }
+  if (!isOrderReadyForTrip(order)) {
+    throw new Error(
+      "Fill DC No, Sale Quantity and Sale Rate before completing.",
+    );
+  }
+  const saleQty = Number(order.saleQuantity || 0);
+  const saleRate = Number(order.saleRate || 0);
+  const trip = await addTrip({
+    customerId: order.customerId,
+    // Trip.date expects an ISO datetime — use orderDate at noon so
+    // it lands in the same calendar day regardless of timezone.
+    date: `${order.orderDate}T12:00:00.000Z`,
+    dcNo: (order.dcNo || "").trim(),
+    materialId: order.materialId,
+    quantity: saleQty,
+    rate: saleRate,
+    amount: saleQty * saleRate,
+    purchaseQuantity: Number(order.purchaseQuantity || 0) || undefined,
+    purchaseRate: Number(order.purchaseRate || 0) || undefined,
+    vehicleId: order.vehicleId || undefined,
+    driverId: order.driverId || undefined,
+    deliveryAddress: order.deliveryLocation || order.siteLocation || undefined,
+    billPhoto: order.purchaseBillPhoto || undefined,
+    status: "published",
+  } as any);
+  // Mark the order as completed and link the created trip.
+  await updateOrder(order.id, {
+    status: "completed",
+    tripId: trip.id,
+    completedAt: new Date().toISOString(),
+  });
+  return trip;
+}
+
+/** Bulk-convert every Draft order that has all required fields into
+ *  Trips in a single tap. Returns the count converted + count skipped
+ *  so the caller can show a summary toast. */
+export async function bulkConvertReadyDrafts(): Promise<{
+  converted: number;
+  skipped: number;
+}> {
+  const orders = await listOrders();
+  const drafts = orders.filter((o) => o.status === "draft");
+  let converted = 0;
+  let skipped = 0;
+  for (const o of drafts) {
+    if (!isOrderReadyForTrip(o)) {
+      skipped++;
+      continue;
+    }
+    try {
+      await convertOrderToTrip(o.id);
+      converted++;
+    } catch {
+      skipped++;
+    }
+  }
+  return { converted, skipped };
 }
 

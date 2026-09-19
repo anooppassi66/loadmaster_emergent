@@ -219,6 +219,7 @@ export type SyncResponse = {
   trips: any[];
   payments: any[];
   expenses: any[];
+  orders?: any[];
 };
 export const apiSync = (since?: string) =>
   api.get<SyncResponse>(`/sync${since ? `?since=${encodeURIComponent(since)}` : ""}`);

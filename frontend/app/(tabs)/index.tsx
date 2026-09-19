@@ -579,6 +579,26 @@ export default function HomeScreen() {
               <Text style={styles.sectionTitle}>Quick Actions</Text>
               <View style={styles.actionsGrid}>
                 <ActionTile
+                  testID="home-sup-create-order"
+                  iconSet="mdi"
+                  iconName="clipboard-plus-outline"
+                  label="Create Order"
+                  onPress={() => router.push("/create-order")}
+                  iconColor="#2563EB"
+                  disabled={!hasAccess(me, "canAccessTrips")}
+                  disabledReason="Ask your admin to grant Trips access."
+                />
+                <ActionTile
+                  testID="home-sup-orders"
+                  iconSet="mdi"
+                  iconName="clipboard-list-outline"
+                  label="Orders"
+                  onPress={() => router.push("/orders")}
+                  iconColor="#7C3AED"
+                  disabled={!hasAccess(me, "canAccessTrips")}
+                  disabledReason="Ask your admin to grant Trips access."
+                />
+                <ActionTile
                   testID="home-sup-add-trip"
                   iconSet="ion"
                   iconName="add"
@@ -676,6 +696,26 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
           <View style={styles.actionsGrid}>
+            {hasAccess(me, "canAccessTrips") ? (
+              <ActionTile
+                testID="home-action-create-order"
+                iconSet="mdi"
+                iconName="clipboard-plus-outline"
+                label="Create Order"
+                onPress={() => router.push("/create-order")}
+                iconColor="#2563EB"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessTrips") ? (
+              <ActionTile
+                testID="home-action-orders"
+                iconSet="mdi"
+                iconName="clipboard-list-outline"
+                label="Orders"
+                onPress={() => router.push("/orders")}
+                iconColor="#7C3AED"
+              />
+            ) : null}
             {hasAccess(me, "canAccessTrips") ? (
               <ActionTile
                 testID="home-action-add-trip"

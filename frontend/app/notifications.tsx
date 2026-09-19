@@ -272,13 +272,19 @@ export default function NotificationsScreen() {
               </Pressable>
             </View>
             {inAppNotifications.slice(0, 6).map((n) => {
-              const emoji = n.kind === "draft_trip_created" ? "📄" : "✅";
+              const emoji =
+                n.kind === "draft_trip_created"
+                  ? "📄"
+                  : n.kind === "new_order_created"
+                    ? "📦"
+                    : "✅";
               return (
                 <View
                   key={n.id}
                   style={[
                     styles.inAppCard,
                     n.kind === "draft_trip_created" && styles.inAppCardDraft,
+                    n.kind === "new_order_created" && styles.inAppCardDraft,
                     n.kind === "followup_cleared" && styles.inAppCardResolved,
                   ]}
                   testID={`inapp-notif-${n.id}`}

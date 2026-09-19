@@ -480,3 +480,56 @@ export type PurchaseBill = {
   createdAt: string;
   updatedAt?: string;
 };
+
+// ------------------------------------------------------------------
+// Order — lightweight booking placed by Admin/Supervisor. Becomes a
+// full Trip only once "Loading" is completed. Kept as a separate
+// entity from Trip so the existing Add Trip flow stays untouched.
+// ------------------------------------------------------------------
+
+export type OrderStatus =
+  | "new"        // freshly created, action still allowed the same day
+  | "pending"    // auto-transitioned the day after `orderDate` if no action
+  | "loading"    // "Loading Order" tapped but purchase details not saved yet
+  | "draft"      // purchase qty + bill photo saved (ready to become a Trip)
+  | "completed"  // converted to a Trip (kept for history)
+  | "cancelled";
+
+export type Order = {
+  id: string;
+  /** Tenant scope. Null for legacy / super-admin globals. */
+  adminId?: string | null;
+  /** User id (Admin or Supervisor) that placed the order. */
+  createdBy?: string | null;
+  customerId: string;
+  customerName?: string;      // denormalised for list rendering
+  materialId: string;
+  materialName?: string;      // denormalised for list rendering
+  siteLocation?: string;      // free-text site address
+  orderDate: string;          // "YYYY-MM-DD" — the date the user picked
+  status: OrderStatus;
+  /** "YYYY-MM-DD" — populated only when the order auto-moves to Pending
+   *  the day after `orderDate`. Once set, it stays with the order
+   *  even after loading so the detail page can show it forever. */
+  pendingSince?: string | null;
+  // Filled during "Loading Order" step
+  purchaseQuantity?: number | null;
+  purchaseRate?: number | null;
+  purchaseBillPhoto?: string | null;
+  loadedAt?: string | null;
+  // Filled during "Delivery details" step (Draft status)
+  dcNo?: string | null;
+  saleQuantity?: number | null;
+  saleRate?: number | null;
+  vehicleId?: string | null;
+  driverId?: string | null;
+  deliveryLocation?: string | null;
+  // Set once the Order has been converted into a full Trip.
+  tripId?: string | null;
+  completedAt?: string | null;
+  cancelledAt?: string | null;
+  cancelReason?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
