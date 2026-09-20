@@ -20,7 +20,6 @@ import {
   listMyUnreadNotifications,
   listPendingAdmins,
   listPendingPurchaseBills,
-  listTripsMissingBillPhoto,
   markAllNotificationsRead,
   markNotificationRead,
   pushSystemNotification,
@@ -71,7 +70,6 @@ export default function NotificationsScreen() {
   const [sortBy, setSortBy] = useState<SortKey>("date");
   const [gstDue, setGstDue] = useState(false);
   const [gstScope, setGstScope] = useState<string | null>(null);
-  const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
   const [inAppNotifications, setInAppNotifications] = useState<
@@ -91,10 +89,8 @@ export default function NotificationsScreen() {
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
     setAll(list);
-    // Bill photo reminder (available to Admin + Supervisor since supervisors
-    // often forget the photo when saving trips in the field).
-    const missing = await listTripsMissingBillPhoto();
-    setMissingBillCount(missing.length);
+    // Bill-photo reminder retired — the Add Trip form now REQUIRES a
+    // bill photo at save time, so trips can never be saved without one.
     // Purchase bill (GST return) reminder — admin-only.
     if (!isSupervisor) {
       const pend = await listPendingPurchaseBills();
@@ -166,7 +162,6 @@ export default function NotificationsScreen() {
   const hasReminderCards =
     pendingAdmins.length > 0 ||
     pendingPurchaseCount > 0 ||
-    missingBillCount > 0 ||
     inAppNotifications.length > 0 ||
     gstDue;
 
@@ -416,29 +411,6 @@ export default function NotificationsScreen() {
               <Text style={styles.pbMeta}>
                 {pendingPurchaseCount} pending · Tap to open →
               </Text>
-            </View>
-          </Pressable>
-        ) : null}
-        {missingBillCount > 0 ? (
-          <Pressable
-            testID="missing-bills-card"
-            onPress={() => router.push("/missing-bills")}
-            style={({ pressed }) => [
-              styles.billCard,
-              pressed && { opacity: 0.9 },
-            ]}
-          >
-            <View style={styles.billIcon}>
-              <Ionicons name="camera" size={20} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.billTitle}>Bill Photo Missing</Text>
-              <Text style={styles.billSub}>
-                {missingBillCount} saved trip
-                {missingBillCount === 1 ? " has" : "s have"} no bill photo yet.
-                Attach it so proof isn{"'"}t lost when it{"'"}s time to bill.
-              </Text>
-              <Text style={styles.billMeta}>Tap to review →</Text>
             </View>
           </Pressable>
         ) : null}
@@ -1113,38 +1085,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 3,
-  },
-  billCard: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    alignItems: "flex-start",
-    padding: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: "#B45309",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  billIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F59E0B",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  billTitle: { color: "#FFFFFF", fontWeight: "800", fontSize: 15, marginBottom: 2 },
-  billSub: { color: "rgba(255,255,255,0.9)", fontSize: 12, lineHeight: 17 },
-  billMeta: {
-    color: "rgba(255,255,255,0.85)",
-    fontSize: 11,
-    marginTop: 6,
-    fontWeight: "800",
-    letterSpacing: 0.4,
   },
   gstIcon: {
     width: 40,

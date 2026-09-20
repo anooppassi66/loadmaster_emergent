@@ -27,7 +27,6 @@ import {
   listPendingAdmins,
   listPublishedTrips,
   listPendingPurchaseBills,
-  listTripsMissingBillPhoto,
   listMyUnreadNotifications,
   listVehicles,
   setActiveTenantId,
@@ -69,7 +68,6 @@ export default function HomeScreen() {
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   const [gstReminderActive, setGstReminderActive] = useState(false);
-  const [missingBillCount, setMissingBillCount] = useState(0);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
@@ -123,7 +121,8 @@ export default function HomeScreen() {
     } else {
       setGstReminderActive(false);
     }
-    setMissingBillCount((await listTripsMissingBillPhoto()).length);
+    // Missing-bill reminder retired — bill photo is now required at
+    // save time on Add Trip, so this list is always empty.
     if (me?.role !== "supervisor") {
       const pend = await listPendingPurchaseBills();
       const today = new Date().getDate();
@@ -299,7 +298,6 @@ export default function HomeScreen() {
                 const total =
                   followUps +
                   (gstReminderActive ? 1 : 0) +
-                  (missingBillCount > 0 ? 1 : 0) +
                   (pendingPurchaseCount > 0 ? 1 : 0) +
                   pendingAdminCount +
                   inAppNotifCount;

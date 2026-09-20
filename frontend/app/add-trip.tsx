@@ -48,6 +48,7 @@ type Errors = Partial<Record<
   | "rate"
   | "purchaseQuantity"
   | "purchaseRate"
+  | "billPhoto"
   | "date"
   | "vehicle"
   | "driver"
@@ -467,6 +468,11 @@ export default function AddTripScreen() {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
     if (!materialId) e.material = "Please select a material";
+    // Bill photo is REQUIRED — a delivery without a bill photo can't be
+    // verified later, so we hard-block saving until the operator taps
+    // "Choose Photo". The missing-bill reminder feature was retired at
+    // the same time (no longer needed).
+    if (!billPhoto) e.billPhoto = "Attach the bill photo";
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
     if (!hideSale) {
       const q = parseFloat(qty);
@@ -474,20 +480,15 @@ export default function AddTripScreen() {
       if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
       if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
     }
-    if (purchaseQty && purchaseRate) {
+    // Purchase qty + rate are REQUIRED for every role — profit per trip
+    // is the core metric, and an empty purchase side breaks it.
+    {
       const pq = parseFloat(purchaseQty);
       const pr = parseFloat(purchaseRate);
-      if (isNaN(pq) || pq <= 0) e.purchaseQuantity = "Invalid";
-      if (isNaN(pr) || pr <= 0) e.purchaseRate = "Invalid";
-    } else if (purchaseQty && !purchaseRate) {
-      e.purchaseRate = "Enter rate";
-    } else if (!purchaseQty && purchaseRate) {
-      e.purchaseQuantity = "Enter quantity";
-    }
-    // Supervisor must at least enter purchase qty (so admin has quantity context)
-    if (isSupervisor) {
-      if (!purchaseQty || parseFloat(purchaseQty) <= 0)
+      if (!purchaseQty || isNaN(pq) || pq <= 0)
         e.purchaseQuantity = "Enter purchase quantity";
+      if (!purchaseRate || isNaN(pr) || pr <= 0)
+        e.purchaseRate = "Enter purchase rate";
     }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
@@ -512,6 +513,7 @@ export default function AddTripScreen() {
         "vehicle",
         "driver",
         "siteLocation",
+        "billPhoto",
         "quantity",
         "rate",
         "purchaseQuantity",
@@ -873,10 +875,19 @@ export default function AddTripScreen() {
           {/* ----------------------------------------------------------- */}
           <BillPhotoField
             testID="add-trip-bill-photo"
-            label="Bill Photo (optional)"
+            label="Bill Photo *"
             value={billPhoto}
-            onChange={setBillPhoto}
+            onChange={(uri) => {
+              setBillPhoto(uri);
+              if (uri && errors.billPhoto)
+                setErrors((e) => ({ ...e, billPhoto: undefined }));
+            }}
           />
+          {errors.billPhoto ? (
+            <Text style={styles.errorText} testID="add-trip-bill-photo-error">
+              {errors.billPhoto}
+            </Text>
+          ) : null}
 
           {/* Purchase section (entered first) */}
           <View style={styles.groupCard}>
@@ -924,7 +935,7 @@ export default function AddTripScreen() {
               </View>
             </View>
             <Text style={styles.groupHint}>
-              Optional — enter what you paid to track profit per trip.
+              Required — what you paid the seller. Used to track profit per trip.
             </Text>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
@@ -1311,6 +1322,13 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
+  errorText: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 6,
+    marginHorizontal: spacing.sm,
+  },
   gpsRow: {
     flexDirection: "row",
     alignItems: "flex-end",

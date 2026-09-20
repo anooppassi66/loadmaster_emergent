@@ -251,19 +251,22 @@ export function BillPhotoField({
           </View>
         </View>
       ) : (
-        <View style={s.buttons}>
+        /* Camera-first: the primary tap opens the camera immediately —
+           snapping the bill on-site is the dominant flow. Gallery stays
+           available as a small secondary link for saved screenshots. */
+        <View>
           <Pressable
             testID={`${testID}-camera`}
             onPress={pickFromCamera}
             disabled={busy}
             style={({ pressed }) => [
-              s.btn,
+              s.cameraPrimary,
               pressed && { opacity: 0.85 },
               busy && { opacity: 0.6 },
             ]}
           >
             <Text style={s.btnIcon}>📷</Text>
-            <Text style={s.btnText}>
+            <Text style={s.cameraPrimaryText}>
               {busy
                 ? "Compressing…"
                 : Platform.OS === "web"
@@ -276,15 +279,15 @@ export function BillPhotoField({
               testID={`${testID}-gallery`}
               onPress={pickFromLibrary}
               disabled={busy}
+              hitSlop={6}
               style={({ pressed }) => [
-                s.btn,
-                pressed && { opacity: 0.85 },
+                s.galleryLink,
+                pressed && { opacity: 0.7 },
                 busy && { opacity: 0.6 },
               ]}
             >
-              <Text style={s.btnIcon}>🖼</Text>
-              <Text style={s.btnText}>
-                {busy ? "Compressing…" : "From Gallery"}
+              <Text style={s.galleryLinkText}>
+                {busy ? "Compressing…" : "or pick from Gallery"}
               </Text>
             </Pressable>
           ) : null}
@@ -337,6 +340,35 @@ const s = StyleSheet.create({
     letterSpacing: 0.6,
   },
   buttons: { flexDirection: "row", gap: spacing.sm },
+  cameraPrimary: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    paddingVertical: 18,
+  },
+  cameraPrimaryText: {
+    color: colors.brand,
+    fontWeight: "800",
+    fontSize: 15,
+  },
+  galleryLink: {
+    alignSelf: "center",
+    marginTop: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  galleryLinkText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+  },
   btn: {
     flex: 1,
     flexDirection: "row",
