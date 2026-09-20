@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,13 +11,14 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
-import { addTrip, listCustomers, listMaterials } from "../src/store";
+import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
 import type { Customer, Material } from "../src/types";
 
 /**
@@ -57,12 +58,68 @@ export default function CreateNewTripScreen() {
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [showMaterialPicker, setShowMaterialPicker] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Site Location picker state — same dropdown-with-remove behaviour as
+  // the Add Trip page: previously-used sites, newest first, ✕ per row
+  // to drop stale entries, "Type new location…" for free text.
+  const [pastSites, setPastSites] = useState<string[]>([]);
+  const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
+  const [showSitePicker, setShowSitePicker] = useState(false);
+  const [siteTyped, setSiteTyped] = useState(false);
+  const hideSite = useCallback(
+    async (site: string) => {
+      const next = new Set(hiddenSites);
+      next.add(site.toLowerCase());
+      setHiddenSites(next);
+      setPastSites((p) =>
+        p.filter((s) => s.toLowerCase() !== site.toLowerCase()),
+      );
+      try {
+        await AsyncStorage.setItem(
+          "hidden_site_locations",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        /* non-fatal */
+      }
+    },
+    [hiddenSites],
+  );
 
   useEffect(() => {
     (async () => {
-      const [c, m] = await Promise.all([listCustomers(), listMaterials()]);
+      const [c, m, trips] = await Promise.all([
+        listCustomers(),
+        listMaterials(),
+        listTrips(),
+      ]);
       setCustomers(c);
       setMaterials(m);
+      // Distinct previously-used site locations, most recent first.
+      const seen = new Set<string>();
+      const sites: string[] = [];
+      const sorted = [...trips].sort((a, b) =>
+        (b.createdAt || b.date || "").localeCompare(
+          a.createdAt || a.date || "",
+        ),
+      );
+      for (const t of sorted) {
+        const s = (t.siteLandmark || t.siteLocation || "").trim();
+        if (!s) continue;
+        const key = s.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        sites.push(s);
+        if (sites.length >= 50) break;
+      }
+      let hidden: Set<string> = new Set();
+      try {
+        const raw = await AsyncStorage.getItem("hidden_site_locations");
+        if (raw) hidden = new Set(JSON.parse(raw));
+      } catch {
+        /* ignore corrupt cache */
+      }
+      setHiddenSites(hidden);
+      setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
     })();
   }, []);
 
@@ -156,15 +213,43 @@ export default function CreateNewTripScreen() {
               value={materialName || "Select material"}
               onPress={() => setShowMaterialPicker(true)}
             />
-            <Field
-              testID="new-trip-site"
-              label="Site Location (optional)"
-              placeholder="e.g. Site 3, Kondapur Circle"
-              value={siteLocation}
-              onChangeText={setSiteLocation}
-              multiline
-              numberOfLines={2}
-            />
+            {siteTyped ? (
+              <View>
+                <Field
+                  testID="new-trip-site"
+                  label="Site Location (optional)"
+                  placeholder="e.g. Site 3, Kondapur Circle"
+                  value={siteLocation}
+                  onChangeText={setSiteLocation}
+                  multiline
+                  numberOfLines={2}
+                />
+                {pastSites.length > 0 ? (
+                  <Pressable
+                    testID="new-trip-site-back-to-list"
+                    onPress={() => setSiteTyped(false)}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.siteBackLink,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Ionicons name="list" size={12} color={colors.brandPrimary} />
+                    <Text style={styles.siteBackLinkText}>
+                      Pick from recent locations
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <SelectRow
+                testID="new-trip-site"
+                label="Site Location (optional)"
+                value={siteLocation}
+                placeholder="Tap to pick a recent location"
+                onPress={() => setShowSitePicker(true)}
+              />
+            )}
           </View>
 
           <Pressable
@@ -199,6 +284,31 @@ export default function CreateNewTripScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {/* Site Location picker — previously-used locations, newest first.
+          "Type new…" switches the field into free-text mode. The ✕ per
+          row removes stale entries (persisted across sessions). */}
+      <PickerModal
+        visible={showSitePicker}
+        onClose={() => setShowSitePicker(false)}
+        title="Site Location"
+        options={[
+          { id: "__type_new__", label: "Type new location…" },
+          ...pastSites.map((s) => ({ id: s, label: s })),
+        ]}
+        onSelect={(id) => {
+          setShowSitePicker(false);
+          if (id === "__type_new__") {
+            setSiteTyped(true);
+            return;
+          }
+          setSiteLocation(id);
+          setSiteTyped(false);
+        }}
+        onRemoveOption={hideSite}
+        emptyText="No past locations yet — type a new one"
+        testID="picker-new-trip-site"
+      />
+
       <PickerModal
         visible={showCustomerPicker}
         onClose={() => setShowCustomerPicker(false)}
@@ -226,6 +336,20 @@ export default function CreateNewTripScreen() {
 }
 
 const styles = StyleSheet.create({
+  siteBackLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-end",
+    marginTop: 4,
+    marginRight: spacing.sm,
+    paddingVertical: 2,
+  },
+  siteBackLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+  },
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
   card: {
     backgroundColor: colors.surface,
