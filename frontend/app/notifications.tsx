@@ -289,6 +289,19 @@ export default function NotificationsScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+        {/* Badge legend — teaches new admins what the colored bell
+            badges on Home mean at a glance. Hidden once there is
+            literally nothing to remind about, to keep the empty state
+            clean. */}
+        {hasReminderCards || stats.count > 0 ? (
+          <View style={styles.legendRow} testID="notif-badge-legend">
+            <View style={[styles.legendDot, styles.legendDotAmber]} />
+            <Text style={styles.legendText}>Follow-ups</Text>
+            <View style={[styles.legendDot, styles.legendDotRed]} />
+            <Text style={styles.legendText}>GST · Bills · Approvals</Text>
+          </View>
+        ) : null}
+
         {/* In-app notifications (draft trip pings, follow-up cleared, etc.) */}
         {inAppNotifications.length > 0 ? (
           <View style={styles.inAppSection} testID="notif-inapp-section">
@@ -897,6 +910,33 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 3,
+  },
+  legendRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignSelf: "flex-start",
+  },
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  legendDotAmber: { backgroundColor: "#D97706" },
+  legendDotRed: { backgroundColor: "#DC2626" },
+  legendText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    marginRight: 6,
   },
   inAppSection: {
     marginHorizontal: spacing.lg,
