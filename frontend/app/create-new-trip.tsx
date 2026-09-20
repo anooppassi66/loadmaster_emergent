@@ -135,8 +135,11 @@ export default function CreateNewTripScreen() {
       toast.error("Pick a material.");
       return;
     }
-    // Site Location is OPTIONAL in the fast create flow — it can be
-    // filled in during the Loading step on Add Trip.
+    // Site Location is REQUIRED (matches Add Trip's validation).
+    if (!siteLocation.trim()) {
+      toast.error("Enter the site location.");
+      return;
+    }
     if (!tripDate) {
       toast.error("Pick the trip date.");
       return;
@@ -217,7 +220,7 @@ export default function CreateNewTripScreen() {
               <View>
                 <Field
                   testID="new-trip-site"
-                  label="Site Location (optional)"
+                  label="Site Location *"
                   placeholder="e.g. Site 3, Kondapur Circle"
                   value={siteLocation}
                   onChangeText={setSiteLocation}
@@ -244,7 +247,7 @@ export default function CreateNewTripScreen() {
             ) : (
               <SelectRow
                 testID="new-trip-site"
-                label="Site Location (optional)"
+                label="Site Location *"
                 value={siteLocation}
                 placeholder="Tap to pick a recent location"
                 onPress={() => setShowSitePicker(true)}
