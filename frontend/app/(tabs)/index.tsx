@@ -311,18 +311,18 @@ export default function HomeScreen() {
               const followUps = allCustomers.filter(
                 (cb) => cb.customer.followUp,
               ).length;
-              // Reminders that aren't follow-ups or new trips — GST
-              // due, pending purchase bills, admin approvals, in-app
-              // notifications.
+              // Reminders that aren't follow-ups — GST due, pending
+              // purchase bills, admin approvals, in-app notifications.
+              // New-trip count is NOT shown here (it already lives on
+              // the Trip Overview tile — per user feedback the blue
+              // bell badge looked noisy).
               const otherCount =
                 (gstReminderActive ? 1 : 0) +
                 (pendingPurchaseCount > 0 ? 1 : 0) +
                 pendingAdminCount +
                 inAppNotifCount;
-              // Split badges: amber = customer follow-ups, blue = trips
-              // awaiting loading, red = everything else. Each number
-              // means exactly one thing so the operator knows where to
-              // tap without guessing.
+              // Split badges: amber = customer follow-ups, red = other
+              // reminders. Each number means exactly one thing.
               return (
                 <View style={styles.bellBadgeRow} pointerEvents="none">
                   {followUps > 0 ? (
@@ -331,14 +331,6 @@ export default function HomeScreen() {
                       testID="bell-badge-followups"
                     >
                       <Text style={styles.bellBadgeText}>{followUps}</Text>
-                    </View>
-                  ) : null}
-                  {newTripCount > 0 ? (
-                    <View
-                      style={[styles.bellBadge, styles.bellBadgeTrips]}
-                      testID="bell-badge-trips"
-                    >
-                      <Text style={styles.bellBadgeText}>{newTripCount}</Text>
                     </View>
                   ) : null}
                   {otherCount > 0 ? (
@@ -1181,10 +1173,6 @@ const styles = StyleSheet.create({
   // Amber = customer follow-ups
   bellBadgeFollowUp: {
     backgroundColor: "#D97706",
-  },
-  // Blue = trips awaiting loading (matches Trip Overview's "New" tab)
-  bellBadgeTrips: {
-    backgroundColor: "#2563EB",
   },
   bellBadgeText: {
     color: "#FFFFFF",
