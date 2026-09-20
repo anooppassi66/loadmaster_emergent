@@ -770,7 +770,7 @@ export default function AddTripScreen() {
         >
           <SelectRow
             testID="add-trip-customer"
-            label="Customer"
+            label="Customer *"
             value={custName}
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
@@ -778,7 +778,7 @@ export default function AddTripScreen() {
           />
           <DateField
             testID="add-trip-date"
-            label="DC Date"
+            label="DC Date *"
             value={dateText}
             onChange={setDateText}
           />
@@ -792,7 +792,7 @@ export default function AddTripScreen() {
           />
           <SelectRow
             testID="add-trip-material"
-            label="Material"
+            label="Material *"
             value={matName}
             placeholder="Select material"
             onPress={() => setShowMat(true)}
@@ -804,7 +804,7 @@ export default function AddTripScreen() {
             <View>
               <Field
                 testID="add-trip-sitelocation"
-                label="Site Location"
+                label="Site Location *"
                 placeholder="Where is the delivery going?"
                 value={siteLandmark}
                 onChangeText={(t) => {
@@ -834,7 +834,7 @@ export default function AddTripScreen() {
           ) : (
             <SelectRow
               testID="add-trip-sitelocation"
-              label="Site Location"
+              label="Site Location *"
               value={siteLandmark}
               placeholder="Tap to pick a recent location"
               onPress={() => setShowSitePicker(true)}
@@ -1027,7 +1027,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-purchase-qty"
-                  label={weightUnit === "kg" ? "Quantity (KG)" : "Quantity (Ton)"}
+                  label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
                   placeholder="0.00"
                   value={purchaseQty}
                   onChangeText={(v) => {
@@ -1046,7 +1046,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-purchase-rate"
-                  label={weightUnit === "kg" ? "Rate (₹/KG)" : "Rate (₹/Ton)"}
+                  label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
                   placeholder="0.00"
                   value={purchaseRate}
                   onChangeText={(v) => {
@@ -1147,7 +1147,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-qty"
-                  label={weightUnit === "kg" ? "Quantity (KG)" : "Quantity (Ton)"}
+                  label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
                   placeholder="0.00"
                   value={qty}
                   onChangeText={(v) => {
@@ -1166,7 +1166,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-rate"
-                  label={weightUnit === "kg" ? "Rate (₹/KG)" : "Rate (₹/Ton)"}
+                  label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
                   placeholder="0.00"
                   value={rate}
                   onChangeText={(v) => {
@@ -1193,7 +1193,7 @@ export default function AddTripScreen() {
 
           <SelectRow
             testID="add-trip-vehicle"
-            label="Vehicle"
+            label="Vehicle *"
             value={vehNum}
             placeholder="Select vehicle"
             onPress={() => setShowVeh(true)}
@@ -1201,7 +1201,7 @@ export default function AddTripScreen() {
           />
           <SelectRow
             testID="add-trip-driver"
-            label="Driver"
+            label="Driver *"
             value={driverName}
             placeholder="Select driver"
             onPress={() => setShowDriver(true)}

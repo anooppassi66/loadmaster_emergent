@@ -197,19 +197,19 @@ export default function CreateNewTripScreen() {
           <View style={styles.card}>
             <SelectRow
               testID="new-trip-customer"
-              label="Customer"
+              label="Customer *"
               value={customerName || "Select customer"}
               onPress={() => setShowCustomerPicker(true)}
             />
             <DateField
               testID="new-trip-date"
-              label="Trip Date"
+              label="Trip Date *"
               value={tripDate}
               onChange={setTripDate}
             />
             <SelectRow
               testID="new-trip-material"
-              label="Material"
+              label="Material *"
               value={materialName || "Select material"}
               onPress={() => setShowMaterialPicker(true)}
             />
