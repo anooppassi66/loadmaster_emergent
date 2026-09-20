@@ -106,6 +106,47 @@ export default function AddTripScreen() {
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  // Weight unit toggle — affects how the user TYPES quantity + rate.
+  // Storage always stays metric-ton based (quantity in tons, rate in
+  // ₹/ton) so ledgers, P&L and PDFs remain comparable across trips.
+  const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
+  // Switch the display unit and convert the in-flight numbers in place
+  // so the user doesn't lose what they just typed.
+  const switchUnit = useCallback(
+    (next: "ton" | "kg") => {
+      if (next === weightUnit) return;
+      const qtyFactor = next === "kg" ? 1000 : 1 / 1000;
+      // Rate scales INVERSELY (₹/ton → ₹/kg divides by 1000) so the
+      // total amount (qty × rate) stays unchanged.
+      const rateFactor = next === "kg" ? 1 / 1000 : 1000;
+      const conv = (v: string, f: number) => {
+        const n = parseFloat(v);
+        if (isNaN(n) || n === 0) return v;
+        const r = n * f;
+        // Avoid float artefacts like 25.900000000000002
+        return String(Math.round(r * 10000) / 10000);
+      };
+      setPurchaseQty((v) => conv(v, qtyFactor));
+      setPurchaseRate((v) => conv(v, rateFactor));
+      setQty((v) => conv(v, qtyFactor));
+      setRate((v) => conv(v, rateFactor));
+      setWeightUnit(next);
+    },
+    [weightUnit],
+  );
+  // Convert a user-typed qty + rate pair to the stored ton-based pair.
+  const toTonPair = useCallback(
+    (q: string, r: string) => {
+      if (weightUnit === "ton") return { qty: q, rate: r };
+      const qn = parseFloat(q);
+      const rn = parseFloat(r);
+      return {
+        qty: isNaN(qn) ? "" : String(+(qn / 1000).toFixed(4)),
+        rate: isNaN(rn) ? "" : String(+(rn * 1000).toFixed(4)),
+      };
+    },
+    [weightUnit],
+  );
   // Payment source: whose cash paid the seller for this trip's purchase.
   // Only surfaced to supervisors — admins & super admins treat all trips
   // as "admin_paid" implicitly (no advance ledger to deduct from).
@@ -501,9 +542,12 @@ export default function AddTripScreen() {
             ? "draft"
             : existingStatus || "published"
           : "published";
-    const saleQty = hideSale ? 0 : parseFloat(qty);
-    const saleRate = hideSale ? 0 : parseFloat(rate);
     const amount = hideSale ? 0 : saleAmount;
+    // Weight unit toggle: convert the user-typed kg values into the
+    // canonical tons + ₹/ton pair before persisting. Storage always
+    // speaks tons so downstream ledgers/PDFs stay consistent.
+    const saleTons = toTonPair(qty, rate);
+    const purchaseTons = toTonPair(purchaseQty, purchaseRate);
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
@@ -520,11 +564,15 @@ export default function AddTripScreen() {
       deliveryLng: deliveryLng ?? null,
       deliveryAddress: deliveryAddress || null,
       distanceKm: distanceKm ?? null,
-      quantity: saleQty,
-      rate: saleRate,
+      quantity: hideSale ? 0 : parseFloat(saleTons.qty),
+      rate: hideSale ? 0 : parseFloat(saleTons.rate),
       amount,
-      purchaseQuantity: purchaseQty ? parseFloat(purchaseQty) : undefined,
-      purchaseRate: purchaseRate ? parseFloat(purchaseRate) : undefined,
+      purchaseQuantity: purchaseTons.qty
+        ? parseFloat(purchaseTons.qty)
+        : undefined,
+      purchaseRate: purchaseTons.rate
+        ? parseFloat(purchaseTons.rate)
+        : undefined,
       costPerUnit: undefined,
       date: iso,
       status,
@@ -832,8 +880,48 @@ export default function AddTripScreen() {
 
           {/* Purchase section (entered first) */}
           <View style={styles.groupCard}>
-            <View style={[styles.groupBadge, { backgroundColor: colors.warning }]}>
-              <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
+            <View style={styles.unitRow}>
+              <View style={[styles.groupBadge, { backgroundColor: colors.warning, marginBottom: 0 }]}>
+                <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
+              </View>
+              {/* Weight unit toggle — applied to BOTH purchase & sale so
+                  a supervisor thinking in KG doesn't have to switch twice. */}
+              <View style={styles.unitToggle} testID="weight-unit-toggle">
+                <Pressable
+                  testID="unit-ton"
+                  onPress={() => switchUnit("ton")}
+                  style={[
+                    styles.unitToggleBtn,
+                    weightUnit === "ton" && styles.unitToggleBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.unitToggleText,
+                      weightUnit === "ton" && styles.unitToggleTextActive,
+                    ]}
+                  >
+                    Metric Ton
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="unit-kg"
+                  onPress={() => switchUnit("kg")}
+                  style={[
+                    styles.unitToggleBtn,
+                    weightUnit === "kg" && styles.unitToggleBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.unitToggleText,
+                      weightUnit === "kg" && styles.unitToggleTextActive,
+                    ]}
+                  >
+                    KG
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <Text style={styles.groupHint}>
               Optional — enter what you paid to track profit per trip.
@@ -842,7 +930,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-purchase-qty"
-                  label="Quantity"
+                  label={weightUnit === "kg" ? "Quantity (KG)" : "Quantity (Ton)"}
                   placeholder="0.00"
                   value={purchaseQty}
                   onChangeText={(v) => {
@@ -861,7 +949,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-purchase-rate"
-                  label="Rate (₹)"
+                  label={weightUnit === "kg" ? "Rate (₹/KG)" : "Rate (₹/Ton)"}
                   placeholder="0.00"
                   value={purchaseRate}
                   onChangeText={(v) => {
@@ -962,7 +1050,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-qty"
-                  label="Quantity"
+                  label={weightUnit === "kg" ? "Quantity (KG)" : "Quantity (Ton)"}
                   placeholder="0.00"
                   value={qty}
                   onChangeText={(v) => {
@@ -981,7 +1069,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-rate"
-                  label="Rate (₹)"
+                  label={weightUnit === "kg" ? "Rate (₹/KG)" : "Rate (₹/Ton)"}
                   placeholder="0.00"
                   value={rate}
                   onChangeText={(v) => {
@@ -1383,6 +1471,37 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: "800",
     letterSpacing: 0.8,
+  },
+  unitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  unitToggle: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 999,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  unitToggleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  unitToggleBtnActive: {
+    backgroundColor: colors.brandPrimary,
+  },
+  unitToggleText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.3,
+  },
+  unitToggleTextActive: {
+    color: "#FFFFFF",
   },
   groupHint: {
     color: colors.muted,
