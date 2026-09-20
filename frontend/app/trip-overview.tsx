@@ -14,7 +14,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
-import { cancelTrip, listTrips } from "../src/store";
+import { cancelTrip, deleteTrip, listTrips, restoreTrip } from "../src/store";
 import type { Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
@@ -148,6 +148,54 @@ export default function TripOverviewScreen() {
     [load, toast],
   );
 
+  /** Permanently remove a cancelled trip (irreversible). */
+  const onDelete = useCallback(
+    (t: Trip) => {
+      const doIt = async () => {
+        try {
+          await deleteTrip(t.id);
+          toast.success("Trip deleted permanently.");
+          await load();
+        } catch (e: any) {
+          toast.error(e?.message || "Could not delete.");
+        }
+      };
+      if (typeof (globalThis as any).confirm === "function") {
+        if (
+          (globalThis as any).confirm(
+            "Permanently delete this cancelled trip? This cannot be undone.",
+          )
+        )
+          doIt();
+      } else {
+        Alert.alert(
+          "Delete permanently?",
+          "This removes the trip forever. There is no undo.",
+          [
+            { text: "Keep", style: "cancel" },
+            { text: "Delete", style: "destructive", onPress: doIt },
+          ],
+        );
+      }
+    },
+    [load, toast],
+  );
+
+  /** Bring a cancelled trip back to "new" and jump straight into the
+   *  Loading step (Add Trip screen) so the operator can complete it. */
+  const onReload = useCallback(
+    async (t: Trip) => {
+      try {
+        await restoreTrip(t.id);
+        toast.success("Trip re-opened — continue in Loading.");
+        router.push(`/add-trip?editId=${t.id}` as any);
+      } catch (e: any) {
+        toast.error(e?.message || "Could not reload.");
+      }
+    },
+    [router, toast],
+  );
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
@@ -200,7 +248,7 @@ export default function TripOverviewScreen() {
                 ? "Create a trip from the Create New Trip button on Home."
                 : active === "pending"
                   ? "Trips whose date is in the past and haven't been loaded yet show up here."
-                  : "Trips you cancel will appear here for history."}
+                  : "Trips you cancel appear here — Reload re-opens them for Loading, Delete removes them forever."}
             </Text>
           </View>
         ) : (
@@ -212,6 +260,8 @@ export default function TripOverviewScreen() {
               statusLabel={active}
               onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
               onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
+              onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
+              onReload={active === "cancelled" ? () => onReload(t) : undefined}
             />
           ))
         )}
@@ -239,12 +289,16 @@ function TripCard({
   statusLabel,
   onOpen,
   onCancel,
+  onDelete,
+  onReload,
 }: {
   trip: Trip;
   statusColor: string;
   statusLabel: string;
   onOpen: () => void;
   onCancel?: () => void;
+  onDelete?: () => void;
+  onReload?: () => void;
 }) {
   return (
     <Pressable
@@ -340,7 +394,41 @@ function TripCard({
             </Text>
           </Pressable>
         </View>
-      ) : null}
+      ) : (
+        /* Cancelled cards — Reload reopens the trip back at the Loading
+           step (status flips to "new" first so the overview re-buckets
+           it), Delete permanently removes the record. */
+        <View style={styles.actionRow}>
+          <Pressable
+            testID={`trip-delete-${trip.id}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              onDelete?.();
+            }}
+            style={({ pressed }) => [
+              styles.smallDelete,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+            <Text style={styles.smallDeleteText}>Delete</Text>
+          </Pressable>
+          <Pressable
+            testID={`trip-reload-${trip.id}`}
+            onPress={(e) => {
+              e.stopPropagation();
+              onReload?.();
+            }}
+            style={({ pressed }) => [
+              styles.smallPrimary,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="reload-outline" size={14} color="#FFFFFF" />
+            <Text style={styles.smallPrimaryText}>Reload</Text>
+          </Pressable>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -408,6 +496,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
+  smallDelete: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    backgroundColor: "#FEF2F2",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  smallDeleteText: { color: "#B91C1C", fontSize: 12, fontWeight: "800" },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",

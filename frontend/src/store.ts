@@ -2356,6 +2356,17 @@ export async function cancelTrip(id: string, reason?: string): Promise<void> {
   } as any);
 }
 
+/** Bring a cancelled trip back to "new" so it flows through the Loading
+ *  step again. Clears the cancellation stamp so Trip Overview buckets it
+ *  under New/Pending immediately. */
+export async function restoreTrip(id: string): Promise<void> {
+  await updateTrip(id, {
+    status: "new" as any,
+    cancelledAt: null,
+    cancelReason: null,
+  } as any);
+}
+
 // ============================================================
 // Orders — legacy stubs (kept only to avoid crashing older callers
 // that may still import them; the UI no longer surfaces Orders as a
