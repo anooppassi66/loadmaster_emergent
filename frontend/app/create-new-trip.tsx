@@ -78,10 +78,8 @@ export default function CreateNewTripScreen() {
       toast.error("Pick a material.");
       return;
     }
-    if (!siteLocation.trim()) {
-      toast.error("Enter the site location.");
-      return;
-    }
+    // Site Location is OPTIONAL in the fast create flow — it can be
+    // filled in during the Loading step on Add Trip.
     if (!tripDate) {
       toast.error("Pick the trip date.");
       return;
@@ -160,7 +158,7 @@ export default function CreateNewTripScreen() {
             />
             <Field
               testID="new-trip-site"
-              label="Site Location"
+              label="Site Location (optional)"
               placeholder="e.g. Site 3, Kondapur Circle"
               value={siteLocation}
               onChangeText={setSiteLocation}

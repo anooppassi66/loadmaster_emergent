@@ -96,8 +96,28 @@ export default function AddTripScreen() {
   // Location input opens this list so common sites are one tap away;
   // "Type new…" drops to a free-text field (siteTyped mode).
   const [pastSites, setPastSites] = useState<string[]>([]);
+  const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
   const [showSitePicker, setShowSitePicker] = useState(false);
   const [siteTyped, setSiteTyped] = useState(false);
+  /** Hide a saved site from the Site Location dropdown (user tapped the
+   *  ✕ on a stale/typo entry). Persisted so it stays gone next session. */
+  const hideSite = useCallback(
+    async (site: string) => {
+      const next = new Set(hiddenSites);
+      next.add(site.toLowerCase());
+      setHiddenSites(next);
+      setPastSites((p) => p.filter((s) => s.toLowerCase() !== site.toLowerCase()));
+      try {
+        await AsyncStorage.setItem(
+          "hidden_site_locations",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        /* non-fatal */
+      }
+    },
+    [hiddenSites],
+  );
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
@@ -209,7 +229,16 @@ export default function AddTripScreen() {
       sites.push(s);
       if (sites.length >= 50) break;
     }
-    setPastSites(sites);
+    // Drop entries the user previously removed from the dropdown.
+    let hidden: Set<string> = new Set();
+    try {
+      const raw = await AsyncStorage.getItem("hidden_site_locations");
+      if (raw) hidden = new Set(JSON.parse(raw));
+    } catch {
+      /* ignore corrupt cache */
+    }
+    setHiddenSites(hidden);
+    setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
     // If we just returned from an inline "+ Add New" picker flow, auto-select
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
@@ -1222,6 +1251,7 @@ export default function AddTripScreen() {
           setSiteTyped(false);
           setErrors((e) => ({ ...e, siteLocation: undefined }));
         }}
+        onRemoveOption={hideSite}
         emptyText="No past locations yet — type a new one"
         testID="add-trip-site-picker"
       />

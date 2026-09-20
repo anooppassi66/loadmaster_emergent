@@ -34,6 +34,7 @@ export function PickerModal({
   onSelect,
   emptyText,
   onAddNew,
+  onRemoveOption,
   headerAction,
   testID,
 }: {
@@ -44,6 +45,11 @@ export function PickerModal({
   onSelect: (id: string) => void;
   emptyText?: string;
   onAddNew?: () => void;
+  /** When provided, each option row shows a small ✕ that calls this
+   *  with the option's id — used for "remove from recent" lists like
+   *  saved site locations. Rows whose id starts with "__" (action
+   *  placeholders) never show the remove affordance. */
+  onRemoveOption?: (id: string) => void;
   headerAction?: PickerHeaderAction;
   testID?: string;
 }) {
@@ -137,11 +143,26 @@ export function PickerModal({
               }}
               style={({ pressed }) => [styles.item, pressed && { opacity: 0.85 }]}
             >
-              <Text testID={`picker-option-label-${item.id}`} style={[styles.itemLabel, { pointerEvents: "none" }]}>
-                {item.label}
-              </Text>
-              {item.hint ? (
-                <Text style={[styles.itemHint, { pointerEvents: "none" }]}>{item.hint}</Text>
+              <View style={{ flex: 1, pointerEvents: "none" }}>
+                <Text testID={`picker-option-label-${item.id}`} style={styles.itemLabel}>
+                  {item.label}
+                </Text>
+                {item.hint ? (
+                  <Text style={styles.itemHint}>{item.hint}</Text>
+                ) : null}
+              </View>
+              {onRemoveOption && !item.id.startsWith("__") ? (
+                <Pressable
+                  testID={`picker-remove-${item.id}`}
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    onRemoveOption(item.id);
+                  }}
+                  hitSlop={10}
+                  style={styles.itemRemove}
+                >
+                  <Text style={styles.itemRemoveText}>✕</Text>
+                </Pressable>
               ) : null}
             </Pressable>
           )}
@@ -240,6 +261,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   item: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 14,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
@@ -250,6 +273,20 @@ const styles = StyleSheet.create({
   },
   itemLabel: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
   itemHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  itemRemove: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    marginLeft: spacing.sm,
+  },
+  itemRemoveText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#B91C1C",
+  },
   addNew: {
     marginTop: spacing.sm,
     paddingVertical: 14,
