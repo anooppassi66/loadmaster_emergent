@@ -22,6 +22,7 @@ import {
   listDrivers,
   listLoadingPoints,
   listMaterials,
+  listTrips,
   listVehicles,
   pushSystemNotification,
   StorageQuotaError,
@@ -91,6 +92,12 @@ export default function AddTripScreen() {
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [siteLandmark, setSiteLandmark] = useState("");
+  // Previously-used site locations + picker state. Tapping the Site
+  // Location input opens this list so common sites are one tap away;
+  // "Type new…" drops to a free-text field (siteTyped mode).
+  const [pastSites, setPastSites] = useState<string[]>([]);
+  const [showSitePicker, setShowSitePicker] = useState(false);
+  const [siteTyped, setSiteTyped] = useState(false);
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
@@ -172,18 +179,37 @@ export default function AddTripScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
-    const [c, m, v, dr, lps] = await Promise.all([
+    const [c, m, v, dr, lps, trips] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listLoadingPoints(),
+      listTrips(),
     ]);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
     setLoadingPoints(lps);
+    // Distinct previously-used site locations, most recent first — used
+    // by the Site Location picker so operators re-pick common sites
+    // with one tap instead of re-typing.
+    const seen = new Set<string>();
+    const sites: string[] = [];
+    const sorted = [...trips].sort((a, b) =>
+      (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
+    );
+    for (const t of sorted) {
+      const s = (t.siteLandmark || t.siteLocation || "").trim();
+      if (!s) continue;
+      const key = s.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sites.push(s);
+      if (sites.length >= 50) break;
+    }
+    setPastSites(sites);
     // If we just returned from an inline "+ Add New" picker flow, auto-select
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
@@ -743,18 +769,49 @@ export default function AddTripScreen() {
             onPress={() => setShowMat(true)}
             error={errors.material}
           />
-          <Field
-            testID="add-trip-sitelocation"
-            label="Site Location"
-            placeholder="Where is the delivery going?"
-            value={siteLandmark}
-            onChangeText={(t) => {
-              setSiteLandmark(t);
-              if (errors.siteLocation)
-                setErrors((p) => ({ ...p, siteLocation: undefined }));
-            }}
-            error={errors.siteLocation}
-          />
+          {siteTyped ? (
+            /* Free-text mode — entered via "Type new…" in the picker.
+               A small link drops back to the recent-locations list. */
+            <View>
+              <Field
+                testID="add-trip-sitelocation"
+                label="Site Location"
+                placeholder="Where is the delivery going?"
+                value={siteLandmark}
+                onChangeText={(t) => {
+                  setSiteLandmark(t);
+                  if (errors.siteLocation)
+                    setErrors((p) => ({ ...p, siteLocation: undefined }));
+                }}
+                error={errors.siteLocation}
+              />
+              {pastSites.length > 0 ? (
+                <Pressable
+                  testID="add-trip-site-back-to-list"
+                  onPress={() => setSiteTyped(false)}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.siteBackLink,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="list" size={12} color={colors.brand} />
+                  <Text style={styles.siteBackLinkText}>
+                    Pick from recent locations
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <SelectRow
+              testID="add-trip-sitelocation"
+              label="Site Location"
+              value={siteLandmark}
+              placeholder="Tap to pick a recent location"
+              onPress={() => setShowSitePicker(true)}
+              error={errors.siteLocation}
+            />
+          )}
 
           {/* --- GPS-based distance section --------------------------- */}
           <View style={styles.gpsRow}>
@@ -1145,6 +1202,30 @@ export default function AddTripScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      {/* Site Location picker — previously-used locations, newest first.
+          "Type new…" switches the field into free-text mode. */}
+      <PickerModal
+        visible={showSitePicker}
+        onClose={() => setShowSitePicker(false)}
+        title="Site Location"
+        options={[
+          { id: "__type_new__", label: "Type new location…" },
+          ...pastSites.map((s) => ({ id: s, label: s })),
+        ]}
+        onSelect={(id) => {
+          setShowSitePicker(false);
+          if (id === "__type_new__") {
+            setSiteTyped(true);
+            return;
+          }
+          setSiteLandmark(id);
+          setSiteTyped(false);
+          setErrors((e) => ({ ...e, siteLocation: undefined }));
+        }}
+        emptyText="No past locations yet — type a new one"
+        testID="add-trip-site-picker"
+      />
+
       <PickerModal
         visible={showCust}
         onClose={() => setShowCust(false)}
@@ -1322,6 +1403,20 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
+  siteBackLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-end",
+    marginTop: 4,
+    marginRight: spacing.sm,
+    paddingVertical: 2,
+  },
+  siteBackLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brand,
+  },
   errorText: {
     color: colors.error,
     fontSize: 12,
