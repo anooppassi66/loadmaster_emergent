@@ -26,6 +26,7 @@ import {
   listPayments,
   listPendingAdmins,
   listPublishedTrips,
+  listTrips,
   listPendingPurchaseBills,
   listMyUnreadNotifications,
   listVehicles,
@@ -71,6 +72,9 @@ export default function HomeScreen() {
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
+  // Live count of trips in "new"/"loading" shown as a badge on the
+  // Trip Overview quick-action tile.
+  const [newTripCount, setNewTripCount] = useState(0);
   // Supervisor-only: remaining wallet balance shown as an "Advance"
   // card above the Quick Actions. Populated only when the current
   // user is a supervisor; ignored for admins/super admins.
@@ -104,6 +108,16 @@ export default function HomeScreen() {
     setAllPayments(pays);
     setAdmins(ads);
     setActiveTenantState(active);
+    // Count trips sitting in the pre-loading stages ("new" / "loading")
+    // so the Trip Overview quick-action tile can show a live badge.
+    // listTrips (all statuses) rather than listPublishedTrips since
+    // "new" trips are excluded from the published ledger by design.
+    const allTrips = await listTrips();
+    setNewTripCount(
+      allTrips.filter(
+        (tr) => tr.status === "new" || tr.status === "loading",
+      ).length,
+    );
     // Trips/materials/vehicles are still fetched for warm cache and
     // future use, but Home no longer renders them after the search
     // bar was removed (Sep 2026).
@@ -214,102 +228,120 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
+      {/* Fixed header — brand row stays pinned while the page scrolls.
+          For supervisors the sub-line shows their own name instead of
+          the generic "Business Ledger". */}
+      <LinearGradient
+        colors={[colors.brand, colors.surfaceInverse]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.fixedHeader}
+      >
+        <View style={styles.heroBrandRow}>
+          <Pressable
+            testID="home-logo-edit"
+            onPress={() =>
+              hasAccess(me, "canEditBranding")
+                ? setLogoSheetOpen(true)
+                : undefined
+            }
+            hitSlop={6}
+            style={styles.logoWrap}
+            disabled={!hasAccess(me, "canEditBranding")}
+          >
+            {logo && !logoFailed ? (
+              <Image
+                source={{ uri: logo }}
+                style={styles.heroLogo}
+                resizeMode="contain"
+                onError={() => setLogoFailed(true)}
+              />
+            ) : (
+              <View style={[styles.heroLogo, styles.logoPlaceholder]}>
+                <Ionicons
+                  name="image-outline"
+                  size={22}
+                  color="rgba(255,255,255,0.9)"
+                />
+              </View>
+            )}
+            {hasAccess(me, "canEditBranding") ? (
+              <View style={styles.logoEditBadge}>
+                <Ionicons name="pencil" size={10} color="#FFFFFF" />
+              </View>
+            ) : null}
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            {businessName ? (
+              <Text style={styles.heroBrand} numberOfLines={1}>
+                {businessName}
+              </Text>
+            ) : (
+              <Pressable
+                testID="home-name-edit"
+                onPress={() =>
+                  hasAccess(me, "canEditBranding")
+                    ? router.push("/business-settings")
+                    : undefined
+                }
+                disabled={!hasAccess(me, "canEditBranding")}
+              >
+                <Text
+                  style={[styles.heroBrand, styles.heroBrandPlaceholder]}
+                  numberOfLines={1}
+                >
+                  Your Business Name
+                </Text>
+              </Pressable>
+            )}
+            <Text style={styles.heroSub} numberOfLines={1}>
+              {me?.role === "supervisor"
+                ? `👷 ${me?.name || "Supervisor"}`
+                : "Business Ledger"}
+            </Text>
+          </View>
+          <Pressable
+            testID="home-followups-bell"
+            onPress={() => router.push("/notifications")}
+            hitSlop={8}
+            style={styles.bellBtn}
+          >
+            <Ionicons name="notifications" size={20} color="#FFFFFF" />
+            {(() => {
+              const followUps = allCustomers.filter(
+                (cb) => cb.customer.followUp,
+              ).length;
+              const total =
+                followUps +
+                (gstReminderActive ? 1 : 0) +
+                (pendingPurchaseCount > 0 ? 1 : 0) +
+                pendingAdminCount +
+                inAppNotifCount;
+              return total > 0 ? (
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>{total}</Text>
+                </View>
+              ) : null;
+            })()}
+          </Pressable>
+        </View>
+      </LinearGradient>
+
       <ScrollView
         contentContainerStyle={{ paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       >
-        {/* Hero */}
+        {/* Scrollable hero body — stats only (admin / super admin). The
+            brand row lives in the fixed header above so it never scrolls
+            away. Supervisors skip this block entirely so no empty dark
+            strip appears under the pinned header. */}
+        {me?.role !== "supervisor" ? (
         <LinearGradient
           colors={[colors.brand, colors.surfaceInverse]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
-          <View style={styles.heroBrandRow}>
-            <Pressable
-              testID="home-logo-edit"
-              onPress={() =>
-                hasAccess(me, "canEditBranding")
-                  ? setLogoSheetOpen(true)
-                  : undefined
-              }
-              hitSlop={6}
-              style={styles.logoWrap}
-              disabled={!hasAccess(me, "canEditBranding")}
-            >
-              {logo && !logoFailed ? (
-                <Image
-                  source={{ uri: logo }}
-                  style={styles.heroLogo}
-                  resizeMode="contain"
-                  onError={() => setLogoFailed(true)}
-                />
-              ) : (
-                <View style={[styles.heroLogo, styles.logoPlaceholder]}>
-                  <Ionicons
-                    name="image-outline"
-                    size={22}
-                    color="rgba(255,255,255,0.9)"
-                  />
-                </View>
-              )}
-              {hasAccess(me, "canEditBranding") ? (
-                <View style={styles.logoEditBadge}>
-                  <Ionicons name="pencil" size={10} color="#FFFFFF" />
-                </View>
-              ) : null}
-            </Pressable>
-            <View style={{ flex: 1 }}>
-              {businessName ? (
-                <Text style={styles.heroBrand} numberOfLines={1}>
-                  {businessName}
-                </Text>
-              ) : (
-                <Pressable
-                  testID="home-name-edit"
-                  onPress={() =>
-                    hasAccess(me, "canEditBranding")
-                      ? router.push("/business-settings")
-                      : undefined
-                  }
-                  disabled={!hasAccess(me, "canEditBranding")}
-                >
-                  <Text
-                    style={[styles.heroBrand, styles.heroBrandPlaceholder]}
-                    numberOfLines={1}
-                  >
-                    Your Business Name
-                  </Text>
-                </Pressable>
-              )}
-              <Text style={styles.heroSub}>Business Ledger</Text>
-            </View>
-            <Pressable
-              testID="home-followups-bell"
-              onPress={() => router.push("/notifications")}
-              hitSlop={8}
-              style={styles.bellBtn}
-            >
-              <Ionicons name="notifications" size={20} color="#FFFFFF" />
-              {(() => {
-                const followUps = allCustomers.filter(
-                  (cb) => cb.customer.followUp,
-                ).length;
-                const total =
-                  followUps +
-                  (gstReminderActive ? 1 : 0) +
-                  (pendingPurchaseCount > 0 ? 1 : 0) +
-                  pendingAdminCount +
-                  inAppNotifCount;
-                return total > 0 ? (
-                  <View style={styles.bellBadge}>
-                    <Text style={styles.bellBadgeText}>{total}</Text>
-                  </View>
-                ) : null;
-              })()}
-            </Pressable>
-          </View>
-
           {isSuperAdmin ? (
             <Pressable
               testID="home-tenant-switcher"
@@ -374,6 +406,7 @@ export default function HomeScreen() {
             </View>
           ) : null}
         </LinearGradient>
+        ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
             focused on the balance hero + quick actions; full search
@@ -438,6 +471,7 @@ export default function HomeScreen() {
                   label="Trip Overview"
                   onPress={() => router.push("/trip-overview")}
                   iconColor="#7C3AED"
+                  badge={newTripCount}
                   disabled={!hasAccess(me, "canAccessTrips")}
                   disabledReason="Ask your admin to grant Trips access."
                 />
@@ -557,6 +591,7 @@ export default function HomeScreen() {
                 label="Trip Overview"
                 onPress={() => router.push("/trip-overview")}
                 iconColor="#7C3AED"
+                badge={newTripCount}
               />
             ) : null}
             {hasAccess(me, "canAccessTrips") ? (
@@ -924,6 +959,7 @@ function ActionTile({
   disabled,
   disabledReason,
   testID,
+  badge,
 }: {
   iconSet: "ion" | "mdi";
   iconName: string;
@@ -940,6 +976,9 @@ function ActionTile({
   disabled?: boolean;
   disabledReason?: string;
   testID?: string;
+  /** Optional red count bubble pinned to the tile's top-right corner
+   *  (e.g. "3 new trips awaiting loading" on Trip Overview). */
+  badge?: number;
 }) {
   const IconCmp: any = iconSet === "ion" ? Ionicons : MaterialCommunityIcons;
   const toast = useToast();
@@ -977,6 +1016,11 @@ function ActionTile({
       >
         <IconCmp name={iconName as any} size={24} color="#FFFFFF" />
       </View>
+      {badge && badge > 0 ? (
+        <View style={styles.tileBadge} testID={testID ? `${testID}-badge` : undefined}>
+          <Text style={styles.tileBadgeText}>{badge}</Text>
+        </View>
+      ) : null}
       <Text
         style={[
           styles.actionLabel,
@@ -992,9 +1036,14 @@ function ActionTile({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceSecondary },
-  hero: {
+  fixedHeader: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  hero: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
@@ -1322,6 +1371,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     alignItems: "center",
     gap: 10,
+  },
+  tileBadge: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 5,
+    borderRadius: 10,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: colors.surface,
+  },
+  tileBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900",
+    lineHeight: 12,
   },
   actionIcon: {
     // Solid colour square with a white icon glyph inside — replaces
