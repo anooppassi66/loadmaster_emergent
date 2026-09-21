@@ -124,17 +124,25 @@ export default function CreateNewTripScreen() {
     })();
   }, []);
 
-  // When returning from the "+ Add Customer" flow (launched from the
-  // customer picker's Add New button), refresh the list and pre-select
-  // the freshly created customer so the form keeps its momentum.
+  // When returning from a "+ Add New" flow (launched from a picker's
+  // Add New button), refresh the relevant list and pre-select the
+  // freshly created record so the form keeps its momentum.
   useFocusEffect(
     useCallback(() => {
-      const id = consumeLastAdded("customer");
-      if (!id) return;
+      const newCust = consumeLastAdded("customer");
+      const newMat = consumeLastAdded("material");
+      if (!newCust && !newMat) return;
       (async () => {
-        const c = await listCustomers();
-        setCustomers(c);
-        if (c.some((x) => x.id === id)) setCustomerId(id);
+        if (newCust) {
+          const c = await listCustomers();
+          setCustomers(c);
+          if (c.some((x) => x.id === newCust)) setCustomerId(newCust);
+        }
+        if (newMat) {
+          const m = await listMaterials();
+          setMaterials(m);
+          if (m.some((x) => x.id === newMat)) setMaterialId(newMat);
+        }
       })();
     }, []),
   );
@@ -354,6 +362,12 @@ export default function CreateNewTripScreen() {
           setMaterialId(id);
           setShowMaterialPicker(false);
         }}
+        onAddNew={() =>
+          router.push({
+            pathname: "/add-material",
+            params: { pickerReturn: "1" },
+          } as any)
+        }
         testID="picker-new-trip-material"
       />
     </View>
