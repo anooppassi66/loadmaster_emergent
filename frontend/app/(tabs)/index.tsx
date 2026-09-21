@@ -378,28 +378,25 @@ export default function HomeScreen() {
             </Pressable>
           ) : null}
 
-          {me?.role !== "supervisor" ? (
-            <View style={styles.netCard}>
-              <Text style={styles.netLabel}>Net Balance</Text>
-              <Text
-                style={[
-                  styles.netAmount,
-                  { color: totals.net >= 0 ? colors.error : colors.success },
-                ]}
-                testID="home-net-balance"
-              >
-                {formatCurrency(totals.net)}
-              </Text>
-              <Text style={styles.netHint}>
-                {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
-              </Text>
-            </View>
-          ) : null}
+          <View style={styles.netCard}>
+            <Text style={styles.netLabel}>Net Balance</Text>
+            <Text
+              style={[
+                styles.netAmount,
+                { color: totals.net >= 0 ? colors.error : colors.success },
+              ]}
+              testID="home-net-balance"
+            >
+              {formatCurrency(totals.net)}
+            </Text>
+            <Text style={styles.netHint}>
+              {totals.net >= 0 ? "Customers will pay you" : "You will pay customers"}
+            </Text>
+          </View>
 
-          {me?.role !== "supervisor" ? (
-            <View style={styles.heroRow}>
-              <MetricCell
-                icon="arrow-down-circle"
+          <View style={styles.heroRow}>
+            <MetricCell
+              icon="arrow-down-circle"
                 label="Total Debit"
                 suffix="(-)"
                 value={formatCurrency(totals.totalDebit)}
@@ -421,8 +418,7 @@ export default function HomeScreen() {
                 tone="light"
                 testID="home-trip-count"
               />
-            </View>
-          ) : null}
+          </View>
         </LinearGradient>
         ) : null}
 

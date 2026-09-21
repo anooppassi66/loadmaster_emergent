@@ -40,6 +40,7 @@ import { DateField } from "../src/DateField";
 import { SelectRow, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 import {
+  formatCurrency,
   formatDate,
   getMyAdminScope,
   listCustomers,
@@ -78,12 +79,16 @@ type ColVisibility = {
   dcNo: boolean;
   invoiceQty: boolean;
   receivedQty: boolean;
+  rate: boolean;
+  total: boolean;
   vehicleNo: boolean;
 };
 const DEFAULT_COL_VIS: ColVisibility = {
   dcNo: true,
   invoiceQty: true,
   receivedQty: true,
+  rate: true,
+  total: true,
   vehicleNo: true,
 };
 const COL_VIS_KEY = "gsm:customer-report:visible-cols";
@@ -92,6 +97,8 @@ const TOGGLEABLE_COLS: { key: keyof ColVisibility; label: string }[] = [
   { key: "dcNo", label: "DC No" },
   { key: "invoiceQty", label: "DC / Invoice Qty" },
   { key: "receivedQty", label: "Received Qty" },
+  { key: "rate", label: "Rate" },
+  { key: "total", label: "Total" },
   { key: "vehicleNo", label: "Vehicle No" },
 ];
 
@@ -343,6 +350,9 @@ export default function CustomerReportScreen() {
           invoiceQty: Number(t.purchaseQuantity ?? 0),
           // Received Qty is the Sale Qty (delivered to customer).
           receivedQty: Number(t.quantity || 0),
+          // Rate (₹/MT, sale side) and line Total (₹) per trip.
+          rate: Number(t.rate || 0),
+          total: Number(t.amount || 0),
           vehicleNo: veh?.number || t.vehicleNumber || "",
         };
       }),
@@ -354,9 +364,10 @@ export default function CustomerReportScreen() {
       (a, r) => {
         a.invoiceQty += r.invoiceQty;
         a.receivedQty += r.receivedQty;
+        a.total += r.total;
         return a;
       },
-      { invoiceQty: 0, receivedQty: 0 },
+      { invoiceQty: 0, receivedQty: 0, total: 0 },
     );
   }, [rows]);
 
@@ -433,6 +444,8 @@ export default function CustomerReportScreen() {
         uom: r.uom,
         invoiceQty: r.invoiceQty,
         receivedQty: r.receivedQty,
+        rate: r.rate,
+        total: r.total,
         vehicleNo: r.vehicleNo,
       })),
       totals,
@@ -649,6 +662,8 @@ export default function CustomerReportScreen() {
                 {colVis.receivedQty ? (
                   <THead label="Rec. Qty" w={90} align="center" />
                 ) : null}
+                {colVis.rate ? <THead label="Rate" w={90} align="center" /> : null}
+                {colVis.total ? <THead label="Total" w={100} align="center" /> : null}
                 {colVis.vehicleNo ? <THead label="Vehicle No" w={120} align="center" /> : null}
               </View>
               {rows.length === 0 ? (
@@ -689,13 +704,29 @@ export default function CustomerReportScreen() {
                         text={fmtQty(r.receivedQty)}
                       />
                     ) : null}
+                    {colVis.rate ? (
+                      <TCell
+                        w={90}
+                        align="center"
+                        mono
+                        text={formatCurrency(r.rate)}
+                      />
+                    ) : null}
+                    {colVis.total ? (
+                      <TCell
+                        w={100}
+                        align="center"
+                        mono
+                        text={formatCurrency(r.total)}
+                      />
+                    ) : null}
                     {colVis.vehicleNo ? (
                       <TCell w={120} align="center" text={r.vehicleNo || "—"} mono />
                     ) : null}
                   </View>
                 ))
               )}
-              {rows.length > 0 && (colVis.invoiceQty || colVis.receivedQty) ? (
+              {rows.length > 0 && (colVis.invoiceQty || colVis.receivedQty || colVis.total) ? (
                 <View style={[styles.tRow, styles.tRowTotal]}>
                   {/* Empty leading cells so the TOTAL word sits right
                       before the quantity columns and each border
@@ -722,6 +753,16 @@ export default function CustomerReportScreen() {
                       mono
                       weight="800"
                       text={fmtQty(totals.receivedQty)}
+                    />
+                  ) : null}
+                  {colVis.rate ? <TCell w={90} align="center" text="" /> : null}
+                  {colVis.total ? (
+                    <TCell
+                      w={100}
+                      align="center"
+                      mono
+                      weight="800"
+                      text={formatCurrency(totals.total)}
                     />
                   ) : null}
                   {colVis.vehicleNo ? <TCell w={120} align="center" text="" /> : null}

@@ -1305,6 +1305,8 @@ export type CustomerReportRow = {
   uom: string;
   invoiceQty: number;
   receivedQty: number;
+  rate: number; // ₹/MT sale rate
+  total: number; // ₹ line total (qty × rate)
   vehicleNo: string;
 };
 
@@ -1317,6 +1319,7 @@ export type CustomerReportInput = {
   totals: {
     invoiceQty: number;
     receivedQty: number;
+    total: number; // ₹ grand total across rows
   };
   /** Per-material summary at the bottom (10MM, 20MM, Robo Sand, …). */
   materialSummary: Array<{
@@ -1334,6 +1337,8 @@ export type CustomerReportInput = {
     dcNo?: boolean;
     invoiceQty?: boolean;
     receivedQty?: boolean;
+    rate?: boolean;
+    total?: boolean;
     vehicleNo?: boolean;
   };
   /** Optional custom labels/names for the two signature slots at the
@@ -1360,6 +1365,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
     dcNo: input.visibleColumns?.dcNo ?? true,
     invoiceQty: input.visibleColumns?.invoiceQty ?? true,
     receivedQty: input.visibleColumns?.receivedQty ?? true,
+    rate: input.visibleColumns?.rate ?? true,
+    total: input.visibleColumns?.total ?? true,
     vehicleNo: input.visibleColumns?.vehicleNo ?? true,
   };
 
@@ -1444,6 +1451,31 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
           },
         ] as Col[])
       : []),
+    ...(vc.rate
+      ? ([
+          {
+            header: "Rate",
+            align: "center",
+            mono: true,
+            widthHint: 80,
+            cell: (r) => esc(formatCurrency(r.rate)),
+            // Rates don't sum meaningfully — total cell left blank.
+            total: "",
+          },
+        ] as Col[])
+      : []),
+    ...(vc.total
+      ? ([
+          {
+            header: "Total",
+            align: "center",
+            mono: true,
+            widthHint: 100,
+            cell: (r) => esc(formatCurrency(r.total)),
+            total: esc(formatCurrency(input.totals.total)),
+          },
+        ] as Col[])
+      : []),
     ...(vc.vehicleNo
       ? ([
           {
@@ -1488,7 +1520,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
   // Total row — merge leading label-columns into a single centered
   // "TOTAL" cell that ends right before the first visible quantity column.
   const showTotalRow =
-    input.rows.length > 0 && (vc.invoiceQty || vc.receivedQty);
+    input.rows.length > 0 && (vc.invoiceQty || vc.receivedQty || vc.total);
   let totalRowHtml = "";
   if (showTotalRow) {
     // Find the index of the first column that has a numeric total value
@@ -1513,6 +1545,10 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       } else if (c.header === "Received QTY") {
         cells.push(
           `<td class="c-center mono">${fmtQty(input.totals.receivedQty)}</td>`,
+        );
+      } else if (c.header === "Total") {
+        cells.push(
+          `<td class="c-center mono">${esc(formatCurrency(input.totals.total))}</td>`,
         );
       } else {
         cells.push(`<td></td>`);
