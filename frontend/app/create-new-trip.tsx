@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
 import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
+import { consumeLastAdded } from "../src/pickerHints";
 import type { Customer, Material } from "../src/types";
 
 /**
@@ -122,6 +123,21 @@ export default function CreateNewTripScreen() {
       setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
     })();
   }, []);
+
+  // When returning from the "+ Add Customer" flow (launched from the
+  // customer picker's Add New button), refresh the list and pre-select
+  // the freshly created customer so the form keeps its momentum.
+  useFocusEffect(
+    useCallback(() => {
+      const id = consumeLastAdded("customer");
+      if (!id) return;
+      (async () => {
+        const c = await listCustomers();
+        setCustomers(c);
+        if (c.some((x) => x.id === id)) setCustomerId(id);
+      })();
+    }, []),
+  );
 
   const customerName = customers.find((c) => c.id === customerId)?.name;
   const materialName = materials.find((m) => m.id === materialId)?.name;
@@ -321,6 +337,12 @@ export default function CreateNewTripScreen() {
           setCustomerId(id);
           setShowCustomerPicker(false);
         }}
+        onAddNew={() =>
+          router.push({
+            pathname: "/add-customer",
+            params: { pickerReturn: "1" },
+          } as any)
+        }
         testID="picker-new-trip-customer"
       />
       <PickerModal
