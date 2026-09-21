@@ -908,14 +908,13 @@ export default function TripsScreen() {
                 </View>
               ) : null}
               {(() => {
-                // Show the saved delivery address (from the map picker or
-                // customer default). Fallback to the customer's address
-                // when the trip has no explicit delivery address, so ops
-                // always see WHERE the load is going. Skip if identical
-                // to the landmark already shown above.
-                const addr =
-                  (item.deliveryAddress || "").trim() ||
-                  (cust?.address || "").trim();
+                // Show the trip's own saved delivery address (from the
+                // map picker) when present. The customer's default
+                // address is intentionally NOT shown here — per user
+                // feedback the 🏠 row should only reflect the trip's
+                // site/delivery address, not the customer's office
+                // address (was confusing on trips with no GPS pin).
+                const addr = (item.deliveryAddress || "").trim();
                 if (!addr) return null;
                 if (
                   item.siteLandmark &&
