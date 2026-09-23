@@ -1234,32 +1234,37 @@ export default function AddTripScreen() {
             onPress={() => setShowDriver(true)}
             error={errors.driver}
           />
-          {/* Driver bhatta — tied to the selected driver by name. On Save
-              it is written automatically as that driver's daily bhatta
-              record (driver_bhattas) for the trip date. */}
-          {driverId ? (
-            <View style={styles.allowanceBox}>
-              <Field
-                testID="add-trip-allowance"
-                label={
-                  driverName
-                    ? `Bhatta for ${driverName} (optional)`
-                    : "Driver Allowance (Bhatta, optional)"
-                }
-                placeholder="e.g. 200"
-                value={driverAllowance}
-                onChangeText={(v) =>
-                  setDriverAllowance(v.replace(/[^\d.]/g, ""))
-                }
-                keyboardType="decimal-pad"
-                mono
-              />
-              <Text style={styles.allowanceHint}>
-                Auto-added on Save under {driverName || "this driver"} for {dateText}.
-                Track it in Driver → Daily Bhatta.
-              </Text>
-            </View>
-          ) : null}
+          {/* Driver bhatta — always visible in the Driver section. It stays
+              disabled until a driver is picked; on Save the amount is written
+              automatically as that driver's daily bhatta record. */}
+          <View
+            style={[
+              styles.allowanceBox,
+              !driverId && styles.allowanceBoxDisabled,
+            ]}
+          >
+            <Field
+              testID="add-trip-allowance"
+              label={
+                driverName
+                  ? `Bhatta for ${driverName} (optional)`
+                  : "Bhatta (optional)"
+              }
+              placeholder={driverId ? "e.g. 200" : "Select driver first"}
+              value={driverAllowance}
+              editable={!!driverId}
+              onChangeText={(v) =>
+                setDriverAllowance(v.replace(/[^\d.]/g, ""))
+              }
+              keyboardType="decimal-pad"
+              mono
+            />
+            <Text style={styles.allowanceHint}>
+              {driverId
+                ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Daily Bhatta.`
+                : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
+            </Text>
+          </View>
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -1508,6 +1513,9 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     marginTop: spacing.xs,
     marginBottom: spacing.md,
+  },
+  allowanceBoxDisabled: {
+    opacity: 0.65,
   },
   allowanceHint: {
     fontSize: 11,

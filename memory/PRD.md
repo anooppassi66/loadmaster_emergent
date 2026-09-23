@@ -1841,4 +1841,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Save flow now returns the created bhatta details and appends a confirmation to the trip toast (e.g. `Bhatta ₹200.00 added for Ravi`).
 - Date key for the bhatta record is built from the visible `DD-MM-YYYY` field instead of slicing the ISO string, preventing IST users from landing on the previous UTC day.
 
+
+### Fix — Bhatta input looked missing on Add Trip
+- The bhatta field was previously rendered only after a driver was selected, which made the Driver section look broken on a fresh Add Trip form.
+- It now always renders below Driver, stays disabled with "Select driver first" until a driver is picked, then enables and labels itself `Bhatta for <Driver>`.
+
+**Files changed:** `frontend/app/add-trip.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
