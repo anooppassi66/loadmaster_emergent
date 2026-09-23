@@ -362,7 +362,10 @@ function computeSalary(input: SalarySlipInput) {
   const monthAtt = input.attendance.filter((a) =>
     a.date.startsWith(input.monthKey),
   );
-  const presentDays = monthAtt.filter((a) => a.status === "present").length;
+  // Payable days — half days count as 0.5.
+  const halfDays = monthAtt.filter((a) => a.status === "half").length;
+  const presentFull = monthAtt.filter((a) => a.status === "present").length;
+  const presentDays = presentFull + halfDays * 0.5;
   const absentDays = monthAtt.filter((a) => a.status === "absent").length;
   const earned = Math.round(presentDays * dailyRate);
   const balance = Math.max(earned - input.paidThisMonth, 0);
@@ -393,14 +396,24 @@ export function buildSalarySlipHTML(input: SalarySlipInput): string {
             const pay =
               a.status === "present"
                 ? formatCurrency(Math.round(c.dailyRate))
-                : "—";
+                : a.status === "half"
+                  ? formatCurrency(Math.round(c.dailyRate / 2))
+                  : "—";
             const tone =
               a.status === "present"
                 ? "color:#16A34A;font-weight:700;"
-                : "color:#DC2626;font-weight:700;";
+                : a.status === "half"
+                  ? "color:#B45309;font-weight:700;"
+                  : "color:#DC2626;font-weight:700;";
+            const label =
+              a.status === "present"
+                ? "Present"
+                : a.status === "half"
+                  ? "Half Day"
+                  : "Absent";
             return `<tr>
               <td>${esc(formatDate(a.date + "T00:00:00"))}</td>
-              <td style="${tone}">${a.status === "present" ? "Present" : "Absent"}</td>
+              <td style="${tone}">${label}</td>
               <td class="num">${pay}</td>
             </tr>`;
           })
@@ -464,8 +477,8 @@ export function buildSalarySlipHTML(input: SalarySlipInput): string {
 
     <div class="summary">
       <div class="cell">
-        <div class="label">Present</div>
-        <div class="val presence">${c.presentDays}</div>
+        <div class="label">Payable Days</div>
+        <div class="val presence">${Number.isInteger(c.presentDays) ? c.presentDays : c.presentDays.toFixed(1)}</div>
       </div>
       <div class="cell">
         <div class="label">Absent</div>
@@ -520,7 +533,7 @@ export function buildSalarySlipSummary(input: SalarySlipInput): string {
       : `Daily Rent: ${money(c.dailyRent)}`,
     `Per Present Day: ${money(Math.round(c.dailyRate))}`,
     line,
-    `Present: ${c.presentDays} day${c.presentDays === 1 ? "" : "s"}`,
+    `Payable: ${Number.isInteger(c.presentDays) ? c.presentDays : c.presentDays.toFixed(1)} day${c.presentDays === 1 ? "" : "s"}`,
     `Absent: ${c.absentDays} day${c.absentDays === 1 ? "" : "s"}`,
     `Earned: ${money(c.earned)}`,
     `Paid: ${money(input.paidThisMonth)}`,

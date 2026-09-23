@@ -139,11 +139,16 @@ export default function DriverDetailsScreen() {
   const salaryMonthly = driver?.monthlySalary || 0;
   const dailyRent = driver?.dailyRent || 0;
 
-  // Days present in the selected month → drives auto-earning calculation
+  // Payable days in the selected month — half days count 0.5. Drives
+  // the auto-earning calculation.
   const presentDaysThisMonth = useMemo(() => {
-    return attendance.filter(
-      (a) => a.date.startsWith(salaryMonth) && a.status === "present",
-    ).length;
+    return attendance
+      .filter(
+        (a) =>
+          a.date.startsWith(salaryMonth) &&
+          (a.status === "present" || a.status === "half"),
+      )
+      .reduce((s, a) => s + (a.status === "half" ? 0.5 : 1), 0);
   }, [attendance, salaryMonth]);
 
   // Per-day earned rate rules:
@@ -205,10 +210,13 @@ export default function DriverDetailsScreen() {
   const lifetimeEarned = useMemo(() => {
     const presentByMonth = new Map<string, number>();
     for (const a of attendance) {
-      if (a.status !== "present") continue;
+      if (a.status !== "present" && a.status !== "half") continue;
       const mk = (a.date || "").slice(0, 7);
       if (!mk) continue;
-      presentByMonth.set(mk, (presentByMonth.get(mk) || 0) + 1);
+      presentByMonth.set(
+        mk,
+        (presentByMonth.get(mk) || 0) + (a.status === "half" ? 0.5 : 1),
+      );
     }
     let total = 0;
     for (const [mk, days] of presentByMonth) {
@@ -259,9 +267,13 @@ export default function DriverDetailsScreen() {
       const paid = salaryExpenses
         .filter((e) => (e.date || "").startsWith(m.key))
         .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      const presentDays = attendance.filter(
-        (a) => a.date.startsWith(m.key) && a.status === "present",
-      ).length;
+      const presentDays = attendance
+        .filter(
+          (a) =>
+            a.date.startsWith(m.key) &&
+            (a.status === "present" || a.status === "half"),
+        )
+        .reduce((s, a) => s + (a.status === "half" ? 0.5 : 1), 0);
       // Use THIS month's divisor — not the currently-selected month's —
       // so a 31-day month and a 30-day month never share a rate.
       const earned = Math.round(presentDays * rateForMonth(m.key));
@@ -485,7 +497,10 @@ export default function DriverDetailsScreen() {
                 {dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
               </Text>
               <Text style={styles.salaryCellSub}>
-                {presentDaysThisMonth} present day
+                {Number.isInteger(presentDaysThisMonth)
+                  ? presentDaysThisMonth
+                  : presentDaysThisMonth.toFixed(1)}{" "}
+                payable day
                 {presentDaysThisMonth === 1 ? "" : "s"}
               </Text>
             </View>
@@ -732,8 +747,10 @@ export default function DriverDetailsScreen() {
                     <Text style={styles.historyMonth}>{h.label}</Text>
                     {hasTarget ? (
                       <Text style={styles.historySub}>
-                        {h.presentDays}d present · earned{" "}
-                        {formatCurrency(h.earned)}
+                        {Number.isInteger(h.presentDays)
+                          ? h.presentDays
+                          : h.presentDays.toFixed(1)}
+                        d payable · earned {formatCurrency(h.earned)}
                       </Text>
                     ) : null}
                   </View>

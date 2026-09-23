@@ -1,0 +1,46 @@
+{
+  "summary": "Half-Day Attendance feature VERIFIED end-to-end. Backend pytest 5/5 PASS: status='half' round-trips through POST/GET/PATCH/DELETE /api/attendances and /api/sync (offline resync) without being stripped; existing present/absent rows unaffected. Frontend 17/17 PASS at 390x844 as Super Admin on Kittu (mtr2cp48-fd1q9fb, salaried Rs 25,000/mo, Sept 2026 = 30 days, Rs 833/day): 4-tap cycle on unmarked 2026-09-08 verified step-by-step — tap1 Present (green, P5/DAYS5), tap2 Half Day (cell bg exactly rgb(245,158,11) amber, P4/H1/DAYS4.5, EARNED Rs 3,750.00 = 4.5 x 833.33), tap3 Absent (red rgb(220,38,38), A2/DAYS4), tap4 cleared (baseline P4/H0/A1/DAYS4, EARNED Rs 3,333.00). Stats row shows all 4 stats PRESENT/HALF/ABSENT/DAYS with fractional DAYS; salary card subtext shows '4.5 payable days'; history row shows 'Sept 2026 4.5d payable - earned Rs 3,750.00'; legend shows 'Half Day (1/2 pay)'. Attendance tab row for Kittu shows pills 'P 4  H 1  A 1'. Share Slip PDF preview opens in new tab: Payable Days 4.5, per-day row 'Half Day' at Rs 417 (half of Rs 833), Earned Rs 3,750.00, Balance Rs 3,750.00. No console errors. All test attendance rows cleaned up (UI cycle back to unmarked + pytest teardown); DB verified back to original state.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/attendances", "issue": "status is a plain str with no enum validation — any arbitrary string is accepted (e.g. 'holiday'). Frontend only sends present/half/absent so no user-facing impact; consider Literal['present','half','absent'] for hardening."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "global styles", "issue": "Carried over from iteration 37 (not re-verified, no console errors seen this run): 'shadow*' deprecation, pointerEvents prop deprecation, missing 'wallet' tab route in /app/frontend/app/(tabs)/_layout.tsx:19"}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_38.json",
+    "/app/test_reports/pytest/iteration_38.xml",
+    "/app/backend/tests/test_iteration_38_halfday_attendance.py",
+    "/tmp/halfday_driver_390x844.png",
+    "/tmp/halfday_attendance_list_390x844.png"
+  ],
+  "action_items": [
+    "None blocking — feature works correctly in both layers.",
+    "Optional: validate Attendance.status as an enum (present/half/absent) in backend model.",
+    "Optional: address carried-over deprecations (shadow* -> boxShadow, pointerEvents prop, 'wallet' tab route)."
+  ],
+  "critical_code_review_comments": [
+    "AttendanceCard.tsx:88-98 cycle logic correct: unmarked->present->half->absent->clear, disabled for future dates.",
+    "AttendanceCard.tsx:72-86 attStats: payableDays = present + half*0.5, rendered via toFixed(1) only when fractional (line 184) — no trailing '.0' for whole days.",
+    "driver/[id].tsx:144-151 (this month), 210-230 (lifetime), 270-280 (per-month history) all weight half at 0.5 with each month's own divisor — consistent with pdf.ts computeSalary (line 345-383). EARNED math verified: 4.5 x (25000/30) = 3750.",
+    "pdf.ts salary slip: Payable Days summary shows 4.5; per-day 'Half Day' row pays Math.round(dailyRate/2) = Rs 417 — matches UI.",
+    "Minor duplication: half-day weighting logic is re-implemented in 4 places (AttendanceCard, driver/[id] x2-3, pdf.ts) — a shared helper would reduce drift risk, but all currently agree.",
+    "backend server.py:428-437 Attendance.status is free-form str (no enum) — accepts anything."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_38_halfday_attendance.py (new reusable regression suite)"
+  ],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% (17/17)"},
+  "seed_data_creation": "No persistent seed. Pytest created 4 TEST_halfdrv_* attendance rows (Sept 10/11/12/13) and deleted all via session teardown — verified 0 TEST_ leftovers in DB. UI test marked 2026-09-08 on Kittu through the full cycle and cleared it back to unmarked; DB verified Kittu has exactly his original 5 rows (Sep 1-4 present, Sep 5 absent). Note: 4 pre-existing 'half' rows on other drivers (mtqplbzv-32smntc, mtqqbxdm-aiymet5, mue31fsd-d49xvql) exist in DB — NOT created by this test run (likely main agent's own dev verification); left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Half-day feature fully working. Login recipe unchanged: fresh browser -> goto base URL, wait ~8s fullResync, localStorage gsm:device_id=t1st-de44-4111-8111-111111111111 (trusted, skips 2FA), then login 9666888937/1111. Every page.goto reload triggers AppLock -> press [data-testid=applock-key-1] x4. AttendanceCard testIDs: driver-att-day-YYYY-MM-DD (calendar cells), driver-att-present/half/absent/days (stats), driver-att-month-YYYY-MM (month chips). Salary testIDs: driver-salary-earned/paid/advance/balance, driver-salary-history-YYYY-MM, driver-slip-pdf-btn / driver-slip-share-btn (on web opens blob preview in popup tab — use context.expect_page). Attendance list rows: att-driver-{id} with 'P n H n A n' pills. Today = 23 Sep 2026. Kittu mtr2cp48-fd1q9fb: Rs 25,000/mo day duty, Sep 1-4 present + Sep 5 absent = EARNED Rs 3,333.00 baseline; Rs 833/day (Sept=30d), half day = Rs 417. Backend attendance CRUD has no auth and no status-enum validation.",
+  "rca_of_issue": "No bug found. Feature verified as specified: unmarked -> Present (green) -> Half Day (amber #F59E0B, 1/2 pay) -> Absent (red) -> clear; DAYS = present + 0.5*half with decimal display; EARNED/lifetime/history/PDF all weight half days at 0.5; attendance list shows P/H/A pills."
+}

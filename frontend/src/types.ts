@@ -426,7 +426,7 @@ export type SupervisorLedgerEntry = {
   updatedAt?: string;
 };
 
-export type AttendanceStatus = "present" | "absent";
+export type AttendanceStatus = "present" | "half" | "absent";
 
 export type QuoteItemDTO = {
   name: string;
