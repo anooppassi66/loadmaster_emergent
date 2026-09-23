@@ -348,19 +348,17 @@ function computeSalary(input: SalarySlipInput) {
   const monthlySalary = Number(input.driver.monthlySalary || 0);
   const dailyRent = Number(input.driver.dailyRent || 0);
   // Duty rules (mirror driver/[id].tsx exactly):
-  //   • 24 Hours duty → salary ÷ 15 (double shifts, no multiplier)
-  //   • Night duty    → per-day rate × dutyMultiplier (default 1.5)
-  //   • Day duty      → plain rate
-  const dutyMult =
-    input.driver.dutyType === "night"
-      ? Math.max(1, Number(input.driver.dutyMultiplier) || 1)
-      : 1;
+  //   • Day / Night duty → monthly salary ÷ days in the month (30/31)
+  //   • 24 Hours duty    → monthly salary ÷ 15 (double shifts)
+  //   • Rent driver      → flat daily rent
+  const [yy, mm] = input.monthKey.split("-").map(Number);
+  const daysInMonth = new Date(yy, mm, 0).getDate();
   const dailyRate =
-    (type === "salaried"
+    type === "salaried"
       ? input.driver.dutyType === "24h"
         ? monthlySalary / 15
-        : monthlySalary / 30
-      : dailyRent) * dutyMult;
+        : monthlySalary / daysInMonth
+      : dailyRent;
   const monthAtt = input.attendance.filter((a) =>
     a.date.startsWith(input.monthKey),
   );

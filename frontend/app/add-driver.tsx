@@ -45,9 +45,6 @@ export default function AddDriverScreen() {
   const [phone, setPhone] = useState("");
   const [driverType, setDriverType] = useState<DType>("salaried");
   const [dutyType, setDutyType] = useState<DutyType>("day");
-  // Pay multiplier for 24h / night duty — applied to the per-day rate.
-  // Suggested default 1.5 for those shifts; plain "1" for day duty.
-  const [dutyMultiplier, setDutyMultiplier] = useState("1");
   const [salary, setSalary] = useState("");
   const [rent, setRent] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
@@ -84,11 +81,6 @@ export default function AddDriverScreen() {
         const dt = (d.driverType as DType) || "salaried";
         setDriverType(dt);
         setDutyType((d.dutyType as DutyType) || "day");
-        setDutyMultiplier(
-          typeof d.dutyMultiplier === "number" && d.dutyMultiplier > 0
-            ? String(d.dutyMultiplier)
-            : "1",
-        );
         setSalary(
           typeof d.monthlySalary === "number" && d.monthlySalary > 0
             ? String(d.monthlySalary)
@@ -144,18 +136,12 @@ export default function AddDriverScreen() {
     const salaryNum =
       driverType === "salaried" && salary ? Number(salary) : undefined;
     const rentNum = driverType === "rent" && rent ? Number(rent) : undefined;
-    // Duty multiplier only makes sense for 24h/night; store 1 for day.
-    const multNum =
-      dutyType === "day"
-        ? 1
-        : Math.max(1, Number(dutyMultiplier) || 1);
     if (editing && params.editId) {
       await updateDriver(params.editId, {
         name,
         phone,
         driverType,
         dutyType,
-        dutyMultiplier: multNum,
         monthlySalary: salaryNum,
         dailyRent: rentNum,
       });
@@ -168,7 +154,6 @@ export default function AddDriverScreen() {
       phone,
       driverType,
       dutyType,
-      dutyMultiplier: multNum,
       monthlySalary: salaryNum,
       dailyRent: rentNum,
     });
@@ -315,17 +300,7 @@ export default function AddDriverScreen() {
               <Pressable
                 key={key}
                 testID={`add-driver-duty-${key}`}
-                onPress={() => {
-                  setDutyType(key);
-                  // Night duty suggests ×1.5 on the per-day rate.
-                  // 24 Hours duty needs no multiplier — salary ÷ 15 is
-                  // applied automatically (double shifts).
-                  if (key === "night" && dutyMultiplier === "1") {
-                    setDutyMultiplier("1.5");
-                  } else if (key === "day" || key === "24h") {
-                    setDutyMultiplier("1");
-                  }
-                }}
+                onPress={() => setDutyType(key)}
                 style={[
                   styles.typeChip,
                   styles.dutyChip,
@@ -344,38 +319,11 @@ export default function AddDriverScreen() {
             ))}
           </View>
 
-          {dutyType === "night" ? (
-            <>
-              <Field
-                testID="add-driver-duty-multiplier"
-                label="Pay Multiplier (× per-day rate)"
-                placeholder="e.g. 1.5"
-                value={dutyMultiplier}
-                onChangeText={(t) =>
-                  setDutyMultiplier(t.replace(/[^\d.]/g, ""))
-                }
-                keyboardType="decimal-pad"
-                mono
-              />
-              <Text style={styles.hintText}>
-                {salary || rent
-                  ? (() => {
-                      const base =
-                        driverType === "salaried"
-                          ? Number(salary) / 30
-                          : Number(rent);
-                      const mult = Number(dutyMultiplier) || 1;
-                      if (!base || !mult) return "";
-                      return `₹${Math.round(base).toLocaleString("en-IN")}/day → ₹${Math.round(base * mult).toLocaleString("en-IN")}/day with ×${mult}`;
-                    })()
-                  : "Night duty usually pays 1.5× the day rate"}
-              </Text>
-            </>
-          ) : dutyType === "24h" ? (
+          {dutyType === "24h" ? (
             <Text style={styles.hintText}>
               {salary && driverType === "salaried" && Number(salary) > 0
                 ? `₹${Number(salary).toLocaleString("en-IN")} ÷ 15 → ₹${Math.round(Number(salary) / 15).toLocaleString("en-IN")} per Present day (24h duty)`
-                : "24 Hours duty: salary ÷ 15 per Present day (no multiplier)"}
+                : "24 Hours duty: salary ÷ 15 per Present day"}
             </Text>
           ) : null}
 
@@ -397,8 +345,10 @@ export default function AddDriverScreen() {
               />
               <Text style={styles.hintText}>
                 {salary && Number(salary) > 0
-                  ? `≈ ₹${Math.round(Number(salary) / 30).toLocaleString("en-IN")} per Present day (₹${Number(salary).toLocaleString("en-IN")} ÷ 30)`
-                  : "Divided by 30 → earned only on Present days"}
+                  ? dutyType === "24h"
+                    ? `≈ ₹${Math.round(Number(salary) / 15).toLocaleString("en-IN")} per Present day (24h: ÷ 15)`
+                    : `≈ ₹${Math.round(Number(salary) / 30).toLocaleString("en-IN")} per Present day (÷ days in month)`
+                  : "Day/Night duty: ÷ days in month · 24h duty: ÷ 15 — earned on Present days only"}
               </Text>
             </>
           ) : (

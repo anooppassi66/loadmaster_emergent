@@ -146,23 +146,24 @@ export default function DriverDetailsScreen() {
     ).length;
   }, [attendance, salaryMonth]);
 
-  // Duty multiplier — only NIGHT duty multiplies the per-day rate
-  // (×1.5 default). 24 Hours duty instead divides the monthly salary
-  // by 15 (double shifts) — per user rule "salary ÷ 15 only", no
-  // multiplier is applied on top.
-  const dutyMult =
-    driver?.dutyType === "night"
-      ? Math.max(1, Number(driver.dutyMultiplier) || 1)
-      : 1;
+  // Per-day earned rate rules:
+  //   • Day / Night duty → monthly salary ÷ days in the month (30/31)
+  //   • 24 Hours duty    → monthly salary ÷ 15 (double shifts)
+  //   • Rent driver      → flat daily rent
+  // Earned applies to Present days only.
+  const daysInMonth = (() => {
+    const [y, m] = salaryMonth.split("-").map(Number);
+    return new Date(y, m, 0).getDate(); // m is 1-based → last day of that month
+  })();
 
   const dailyRate =
-    (driverType === "salaried"
+    driverType === "salaried"
       ? salaryMonthly > 0
         ? driver?.dutyType === "24h"
           ? salaryMonthly / 15
-          : salaryMonthly / 30
+          : salaryMonthly / daysInMonth
         : 0
-      : dailyRent) * dutyMult;
+      : dailyRent;
 
   // Auto-earned this month = present days × daily rate
   const earnedThisMonth = Math.round(presentDaysThisMonth * dailyRate);
@@ -385,10 +386,10 @@ export default function DriverDetailsScreen() {
               <Text style={styles.salarySubtitle}>
                 {driverType === "salaried"
                   ? salaryMonthly > 0
-                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: salary ÷ 15)" : dutyMult > 1 ? ` (×${dutyMult} night rate)` : ""}`
+                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: ÷ 15)" : ` (÷ ${daysInMonth})`}`
                     : "No monthly salary set"
                   : dailyRent > 0
-                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} night rate)` : ""}`
+                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day`
                     : "No daily rent set"}
               </Text>
             </View>
