@@ -317,14 +317,12 @@ export default function AddDriverScreen() {
                 testID={`add-driver-duty-${key}`}
                 onPress={() => {
                   setDutyType(key);
-                  // Suggest a multiplier for the heavier shifts when the
-                  // current value is still the untouched default:
-                  //   24 Hours Duty → ×2, Night Duty → ×1.5, Day → ×1
-                  if (key === "24h" && dutyMultiplier === "1") {
-                    setDutyMultiplier("2");
-                  } else if (key === "night" && dutyMultiplier === "1") {
+                  // Night duty suggests ×1.5 on the per-day rate.
+                  // 24 Hours duty needs no multiplier — salary ÷ 15 is
+                  // applied automatically (double shifts).
+                  if (key === "night" && dutyMultiplier === "1") {
                     setDutyMultiplier("1.5");
-                  } else if (key === "day") {
+                  } else if (key === "day" || key === "24h") {
                     setDutyMultiplier("1");
                   }
                 }}
@@ -346,7 +344,7 @@ export default function AddDriverScreen() {
             ))}
           </View>
 
-          {dutyType !== "day" ? (
+          {dutyType === "night" ? (
             <>
               <Field
                 testID="add-driver-duty-multiplier"
@@ -370,9 +368,15 @@ export default function AddDriverScreen() {
                       if (!base || !mult) return "";
                       return `₹${Math.round(base).toLocaleString("en-IN")}/day → ₹${Math.round(base * mult).toLocaleString("en-IN")}/day with ×${mult}`;
                     })()
-                  : "24 Hours duty usually pays 2× and Night duty 1.5× the day rate"}
+                  : "Night duty usually pays 1.5× the day rate"}
               </Text>
             </>
+          ) : dutyType === "24h" ? (
+            <Text style={styles.hintText}>
+              {salary && driverType === "salaried" && Number(salary) > 0
+                ? `₹${Number(salary).toLocaleString("en-IN")} ÷ 15 → ₹${Math.round(Number(salary) / 15).toLocaleString("en-IN")} per Present day (24h duty)`
+                : "24 Hours duty: salary ÷ 15 per Present day (no multiplier)"}
+            </Text>
           ) : null}
 
           {driverType === "salaried" ? (

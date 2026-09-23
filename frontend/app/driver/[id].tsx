@@ -146,17 +146,21 @@ export default function DriverDetailsScreen() {
     ).length;
   }, [attendance, salaryMonth]);
 
-  // Duty multiplier — 24h / night duty drivers earn the per-day rate
-  // times this factor (defaults to 1 when unset or on day duty).
+  // Duty multiplier — only NIGHT duty multiplies the per-day rate
+  // (×1.5 default). 24 Hours duty instead divides the monthly salary
+  // by 15 (double shifts) — per user rule "salary ÷ 15 only", no
+  // multiplier is applied on top.
   const dutyMult =
-    driver?.dutyType && driver.dutyType !== "day"
+    driver?.dutyType === "night"
       ? Math.max(1, Number(driver.dutyMultiplier) || 1)
       : 1;
 
   const dailyRate =
     (driverType === "salaried"
       ? salaryMonthly > 0
-        ? salaryMonthly / 30
+        ? driver?.dutyType === "24h"
+          ? salaryMonthly / 15
+          : salaryMonthly / 30
         : 0
       : dailyRent) * dutyMult;
 
@@ -381,10 +385,10 @@ export default function DriverDetailsScreen() {
               <Text style={styles.salarySubtitle}>
                 {driverType === "salaried"
                   ? salaryMonthly > 0
-                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} ${driver?.dutyType === "24h" ? "24h" : "night"} rate)` : ""}`
+                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: salary ÷ 15)" : dutyMult > 1 ? ` (×${dutyMult} night rate)` : ""}`
                     : "No monthly salary set"
                   : dailyRent > 0
-                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} ${driver?.dutyType === "24h" ? "24h" : "night"} rate)` : ""}`
+                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} night rate)` : ""}`
                     : "No daily rent set"}
               </Text>
             </View>
