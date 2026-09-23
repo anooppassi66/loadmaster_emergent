@@ -317,9 +317,12 @@ export default function AddDriverScreen() {
                 testID={`add-driver-duty-${key}`}
                 onPress={() => {
                   setDutyType(key);
-                  // Suggest 1.5× for the heavier shifts when the current
-                  // value is still the untouched default.
-                  if (key !== "day" && dutyMultiplier === "1") {
+                  // Suggest a multiplier for the heavier shifts when the
+                  // current value is still the untouched default:
+                  //   24 Hours Duty → ×2, Night Duty → ×1.5, Day → ×1
+                  if (key === "24h" && dutyMultiplier === "1") {
+                    setDutyMultiplier("2");
+                  } else if (key === "night" && dutyMultiplier === "1") {
                     setDutyMultiplier("1.5");
                   } else if (key === "day") {
                     setDutyMultiplier("1");
@@ -367,7 +370,7 @@ export default function AddDriverScreen() {
                       if (!base || !mult) return "";
                       return `₹${Math.round(base).toLocaleString("en-IN")}/day → ₹${Math.round(base * mult).toLocaleString("en-IN")}/day with ×${mult}`;
                     })()
-                  : "24h / Night duty usually pays 1.5× the day rate"}
+                  : "24 Hours duty usually pays 2× and Night duty 1.5× the day rate"}
               </Text>
             </>
           ) : null}
