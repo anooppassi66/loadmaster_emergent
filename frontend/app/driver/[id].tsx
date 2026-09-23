@@ -433,12 +433,17 @@ export default function DriverDetailsScreen() {
             })}
           </ScrollView>
 
-          {/* Earned (auto from attendance) / Paid / Advance / Balance breakdown */}
+          {/* Earned (auto from attendance) / Paid / Advance / Balance —
+              2×2 grid so long amounts (₹52,000.00) never overlap on
+              narrow phones. Dividers dropped in favour of card spacing. */}
           <View style={styles.salaryRow}>
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>EARNED</Text>
               <Text
                 testID="driver-salary-earned"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
                 style={[styles.salaryCellValue, { color: colors.brandPrimary }]}
               >
                 {dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
@@ -448,21 +453,25 @@ export default function DriverDetailsScreen() {
                 {presentDaysThisMonth === 1 ? "" : "s"}
               </Text>
             </View>
-            <View style={styles.vDivSalary} />
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>PAID</Text>
               <Text
                 testID="driver-salary-paid"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
                 style={[styles.salaryCellValue, { color: colors.success }]}
               >
                 {formatCurrency(paidThisMonth)}
               </Text>
             </View>
-            <View style={styles.vDivSalary} />
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>ADVANCE</Text>
               <Text
                 testID="driver-salary-advance"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
                 style={[
                   styles.salaryCellValue,
                   { color: "#B45309" },
@@ -471,11 +480,13 @@ export default function DriverDetailsScreen() {
                 {formatCurrency(advanceThisMonth)}
               </Text>
             </View>
-            <View style={styles.vDivSalary} />
             <View style={styles.salaryCell}>
               <Text style={styles.salaryCellLabel}>BALANCE</Text>
               <Text
                 testID="driver-salary-balance"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
                 style={[
                   styles.salaryCellValue,
                   {
@@ -1052,20 +1063,23 @@ const styles = StyleSheet.create({
   },
   salaryRow: {
     flexDirection: "row",
-    alignItems: "center",
+    flexWrap: "wrap",
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    padding: spacing.xs,
     marginBottom: spacing.md,
+    gap: spacing.xs,
   },
   salaryCell: {
-    flex: 1,
+    // 2×2 grid — each cell takes half the row minus the gap so four
+    // amounts never collide, no matter how long the ₹ value gets.
+    width: "48.8%",
+    flexGrow: 1,
     alignItems: "center",
-  },
-  vDivSalary: {
-    width: 1,
-    height: 32,
-    backgroundColor: colors.divider,
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    paddingVertical: spacing.sm,
   },
   salaryCellLabel: {
     fontSize: 10,
