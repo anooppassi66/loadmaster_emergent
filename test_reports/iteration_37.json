@@ -1,0 +1,44 @@
+{
+  "summary": "BUG VERIFIED FIXED end-to-end: 24h dutyType now persists through both layers. Backend 6/6 pytest PASS (POST /api/drivers persists dutyType='24h', PATCH day<->24h round-trip, /api/sync carries dutyType, soft-delete cleanup). Frontend 7/7 PASS at 390x844 as Super Admin: Manage -> Drivers -> edit Kittu (salaried Rs 25,000/mo, 4 present days Sep 2026) -> set '24 Hours Duty' -> detail subtitle 'Rs 25,000/mo - Rs 1,667 per Present day (24h: / 15)', EARNED Rs 6,667.00 (4 x 1666.67). Full page reload (forces resync from backend, AppLock re-unlocked) still showed Rs 1,667 (24h: / 15) - proves dutyType survives the backend round-trip. Drivers list row shows 'Rs 25,000.00/mo - 24h' marker. Restored to 'Day Duty': subtitle 'Rs 833 per Present day (/ 30)' (Sept=30d), EARNED Rs 3,333.00 (4 x 833.33). Edit-form live hint 'Rs 25,000 / 15 -> Rs 1,667 per Present day (24h duty)' also correct. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "global styles", "issue": "Carried over from iterations 35/36 (not re-verified this run, error-only console capture showed none): 'shadow*' deprecation, pointerEvents prop deprecation, and missing 'wallet' tab route in /app/frontend/app/(tabs)/_layout.tsx:19"}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_37.json",
+    "/app/test_reports/pytest/iteration_37.xml",
+    "/app/backend/tests/test_iteration_37_dutytype.py",
+    "/root/.emergent/automation_output/20260923_123349/duty_24h_detail_390x844.png",
+    "/root/.emergent/automation_output/20260923_123349/drivers_list_24h_390x844.png",
+    "/root/.emergent/automation_output/20260923_123349/duty_day_detail_390x844.png"
+  ],
+  "action_items": [
+    "None blocking - bug fix verified correct in both layers.",
+    "Optional: address carried-over deprecations (shadow* -> boxShadow, pointerEvents prop -> style.pointerEvents, 'wallet' tab route).",
+    "Optional: split /app/frontend/app/driver/[id].tsx (1363 lines > 700 guideline)."
+  ],
+  "critical_code_review_comments": [
+    "store.ts addDriver (line ~369-382) and updateDriver (line ~407-429) now accept and persist dutyType - the local-storage drop is fixed.",
+    "server.py Driver model line 346: dutyType: Optional[str] = 'day' - sync no longer strips the field; /api/sync returns it per-driver.",
+    "driver/[id].tsx:160 rateForMonth applies salary/15 only when dutyType==='24h'; subtitle line 406 renders '(24h: / 15)' vs '(/ N)' correctly.",
+    "Note: legacy drivers created before this fix have dutyType undefined (treated as day duty) - expected, only becomes 24h after edit. Verified on Kittu whose dutyType was None initially.",
+    "Drivers tab remains hidden from the bottom tab bar even for Super Admin (canAccessTab filter in BottomTabBar.tsx) - Manage -> Drivers and deep links are the entry points; the /drivers route itself still renders when deep-linked."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_37_dutytype.py (new regression suite, reusable)"
+  ],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% (7/7)"},
+  "seed_data_creation": "Backend test creates TEST_Duty_{uuid} driver, exercises 24h->day->24h PATCH cycle, then soft-deletes it (auto-cleanup). No persistent seed added. Real driver Kittu (mtr2cp48-fd1q9fb) was toggled to 24h for verification and RESTORED to dutyType='day' (verified in DB after run).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login on fresh browser: wait ~8s after login screen appears (fullResync), set localStorage gsm:device_id=t1st-de44-4111-8111-111111111111 (trusted, bypasses 2FA), then submit 9666888937/1111. Every page.goto full reload triggers AppLock - unlock by pressing [data-testid=applock-key-1] four times. Drivers tab hidden from tab bar (super admin too) - use /manage -> manage-drivers or deep link /driver/{id} and /drivers. Kittu (mtr2cp48-fd1q9fb): salaried Rs 25,000/mo, dutyType='day', 4 present days Sep 2026 -> day EARNED Rs 3,333.00, 24h EARNED Rs 6,667.00. TEST_RateCheck (testratecheck00001) reserved for rate regression. Today = 23 Sep 2026 (30-day month).",
+  "rca_of_issue": "Original bug (reported by user): 24 Hours duty driver showed 'Rs 667 per Present day (/ 30)' instead of the /15 rate. Root cause was a double drop of dutyType: (1) frontend store.ts addDriver/updateDriver input/patch types omitted dutyType so it never reached local storage, (2) backend server.py Driver pydantic model lacked dutyType so the sync round-trip stripped it. Fix added dutyType to both layers. Verified: POST/PATCH /api/drivers persist dutyType='24h' (pytest 6/6), /api/sync returns it, UI edit -> save -> reload keeps the '24h: / 15' subtitle and correct EARNED (presentDays x salary/15), and drivers list shows the 24h marker."
+}

@@ -147,23 +147,28 @@ export default function DriverDetailsScreen() {
   }, [attendance, salaryMonth]);
 
   // Per-day earned rate rules:
-  //   • Day / Night duty → monthly salary ÷ days in the month (30/31)
+  //   • Day / Night duty → monthly salary ÷ days in THAT month (30/31)
   //   • 24 Hours duty    → monthly salary ÷ 15 (double shifts)
   //   • Rent driver      → flat daily rent
-  // Earned applies to Present days only.
+  // Earned applies to Present days only. Computed PER MONTH so the
+  // history table and lifetime totals use each month's own divisor
+  // (August ÷31 vs September ÷30).
+  const rateForMonth = useCallback(
+    (monthKey: string) => {
+      if (driverType === "rent") return dailyRent;
+      if (driverType !== "salaried" || salaryMonthly <= 0) return 0;
+      if (driver?.dutyType === "24h") return salaryMonthly / 15;
+      const [y, m] = monthKey.split("-").map(Number);
+      const dim = new Date(y, m, 0).getDate(); // last day of that month
+      return salaryMonthly / dim;
+    },
+    [driverType, salaryMonthly, dailyRent, driver?.dutyType],
+  );
   const daysInMonth = (() => {
     const [y, m] = salaryMonth.split("-").map(Number);
-    return new Date(y, m, 0).getDate(); // m is 1-based → last day of that month
+    return new Date(y, m, 0).getDate();
   })();
-
-  const dailyRate =
-    driverType === "salaried"
-      ? salaryMonthly > 0
-        ? driver?.dutyType === "24h"
-          ? salaryMonthly / 15
-          : salaryMonthly / daysInMonth
-        : 0
-      : dailyRent;
+  const dailyRate = rateForMonth(salaryMonth);
 
   // Auto-earned this month = present days × daily rate
   const earnedThisMonth = Math.round(presentDaysThisMonth * dailyRate);
@@ -194,13 +199,23 @@ export default function DriverDetailsScreen() {
     return salary + advance;
   }, [salaryExpenses, advanceExpenses]);
 
-  // Lifetime earned = sum of (present days × dailyRate) across every month
-  // that has attendance for this driver (current rate applies uniformly).
+  // Lifetime earned = sum over each month of (present days × that
+  // month's per-day rate). Grouping by month keeps the ÷30/÷31 divisor
+  // accurate for every historical month.
   const lifetimeEarned = useMemo(() => {
-    const totalPresent = attendance.filter((a) => a.status === "present")
-      .length;
-    return Math.round(totalPresent * dailyRate);
-  }, [attendance, dailyRate]);
+    const presentByMonth = new Map<string, number>();
+    for (const a of attendance) {
+      if (a.status !== "present") continue;
+      const mk = (a.date || "").slice(0, 7);
+      if (!mk) continue;
+      presentByMonth.set(mk, (presentByMonth.get(mk) || 0) + 1);
+    }
+    let total = 0;
+    for (const [mk, days] of presentByMonth) {
+      total += days * rateForMonth(mk);
+    }
+    return Math.round(total);
+  }, [attendance, rateForMonth]);
 
   // Positive → we still owe the driver. Negative → driver owes us
   // (i.e. outstanding advance that hasn't been worked off yet).
@@ -247,10 +262,12 @@ export default function DriverDetailsScreen() {
       const presentDays = attendance.filter(
         (a) => a.date.startsWith(m.key) && a.status === "present",
       ).length;
-      const earned = Math.round(presentDays * dailyRate);
+      // Use THIS month's divisor — not the currently-selected month's —
+      // so a 31-day month and a 30-day month never share a rate.
+      const earned = Math.round(presentDays * rateForMonth(m.key));
       return { ...m, paid, earned, presentDays };
     });
-  }, [monthOptions, salaryExpenses, attendance, dailyRate]);
+  }, [monthOptions, salaryExpenses, attendance, rateForMonth]);
 
   const custName = (cid?: string) =>
     customers.find((c) => c.id === cid)?.name || "Customer";

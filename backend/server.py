@@ -341,6 +341,9 @@ class Driver(BaseModel):
     driverType: Optional[str] = "salaried"  # "salaried" | "rent"
     monthlySalary: Optional[float] = 0
     dailyRent: Optional[float] = 0
+    # Shift pattern: "24h" | "day" | "night". Drives the per-day earned
+    # rule on the frontend (÷15 for 24h, ÷days-in-month otherwise).
+    dutyType: Optional[str] = "day"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

@@ -366,6 +366,7 @@ export async function addDriver(input: {
   name: string;
   phone?: string;
   driverType?: "salaried" | "rent";
+  dutyType?: "24h" | "day" | "night";
   monthlySalary?: number;
   dailyRent?: number;
 }): Promise<Driver> {
@@ -378,6 +379,7 @@ export async function addDriver(input: {
     name: input.name.trim(),
     phone: input.phone?.trim() || undefined,
     driverType: type,
+    dutyType: input.dutyType || "day",
     monthlySalary:
       type === "salaried" &&
       typeof input.monthlySalary === "number" &&
@@ -402,6 +404,7 @@ export async function updateDriver(
     name?: string;
     phone?: string;
     driverType?: "salaried" | "rent";
+    dutyType?: "24h" | "day" | "night";
     monthlySalary?: number;
     dailyRent?: number;
   },
@@ -422,6 +425,8 @@ export async function updateDriver(
         ? patch.phone.trim() || undefined
         : cur.phone,
     driverType: nextType,
+    dutyType:
+      patch.dutyType !== undefined ? patch.dutyType : cur.dutyType,
     monthlySalary:
       nextType === "salaried"
         ? patch.monthlySalary !== undefined
