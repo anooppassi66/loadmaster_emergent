@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Modal,
   Pressable,
   SectionList,
   StyleSheet,
@@ -27,6 +28,7 @@ import type { Customer, Driver, Material, Trip, User, Vehicle } from "../../src/
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
+import { DateField } from "../../src/DateField";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -95,6 +97,13 @@ export default function TripsScreen() {
   const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "published">("all");
   const [filterMonth, setFilterMonth] = useState<string | null>(null); // "YYYY-MM"
+  // Custom date range (DD-MM-YYYY strings, DateField format). When set,
+  // this overrides the Month filter — the two are mutually exclusive in
+  // the UI to avoid confusing double windows.
+  const [filterFrom, setFilterFrom] = useState<string>("");
+  const [filterTo, setFilterTo] = useState<string>("");
+  const [dateRangeOpen, setDateRangeOpen] = useState(false);
+  const [dateRangeDraft, setDateRangeDraft] = useState({ from: "", to: "" });
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterPicker, setFilterPicker] = useState<
     "customer" | "material" | "vehicle" | "driver" | "month" | null
@@ -285,6 +294,32 @@ export default function TripsScreen() {
         (t) => (t.date || "").slice(0, 7) === filterMonth,
       );
     }
+    // Custom date range — inclusive on both ends. Trip dates are ISO so
+    // we compare millisecond timestamps at day granularity.
+    if (filterFrom || filterTo) {
+      const toMs = (dmy: string, endOfDay: boolean) => {
+        const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        if (!m) return null;
+        return new Date(
+          parseInt(m[3], 10),
+          parseInt(m[2], 10) - 1,
+          parseInt(m[1], 10),
+          endOfDay ? 23 : 0,
+          endOfDay ? 59 : 0,
+          endOfDay ? 59 : 0,
+          endOfDay ? 999 : 0,
+        ).getTime();
+      };
+      const fromMs = filterFrom ? toMs(filterFrom, false) : null;
+      const toMsV = filterTo ? toMs(filterTo, true) : null;
+      scoped = scoped.filter((t) => {
+        const ts = new Date(t.date).getTime();
+        if (isNaN(ts)) return false;
+        if (fromMs != null && ts < fromMs) return false;
+        if (toMsV != null && ts > toMsV) return false;
+        return true;
+      });
+    }
     const q = query.trim().toLowerCase();
     if (!q) return scoped;
     return scoped.filter((t) => {
@@ -336,6 +371,8 @@ export default function TripsScreen() {
     filterDriverId,
     filterStatus,
     filterMonth,
+    filterFrom,
+    filterTo,
   ]);
 
   // Distinct months (YYYY-MM) present in the loaded trip set — used to
@@ -363,7 +400,8 @@ export default function TripsScreen() {
     (filterVehicleId ? 1 : 0) +
     (filterDriverId ? 1 : 0) +
     (filterStatus !== "all" ? 1 : 0) +
-    (filterMonth ? 1 : 0);
+    (filterMonth ? 1 : 0) +
+    (filterFrom || filterTo ? 1 : 0);
 
   const resetFilters = useCallback(() => {
     setFilterCustomerId(null);
@@ -372,6 +410,8 @@ export default function TripsScreen() {
     setFilterDriverId(null);
     setFilterStatus("all");
     setFilterMonth(null);
+    setFilterFrom("");
+    setFilterTo("");
   }, []);
 
   const sections = useMemo(() => {
@@ -739,6 +779,16 @@ export default function TripsScreen() {
                 label={`Month: ${monthOptions.find((m) => m.id === filterMonth)?.label || filterMonth}`}
                 onClear={() => setFilterMonth(null)}
                 testID="chip-month"
+              />
+            ) : null}
+            {filterFrom || filterTo ? (
+              <FilterChip
+                label={`Dates: ${filterFrom || "…"} → ${filterTo || "…"}`}
+                onClear={() => {
+                  setFilterFrom("");
+                  setFilterTo("");
+                }}
+                testID="chip-range"
               />
             ) : null}
             <Pressable
@@ -1148,6 +1198,20 @@ export default function TripsScreen() {
               setTimeout(() => setFilterPicker("month"), 150);
             },
           },
+          {
+            key: "range",
+            label:
+              filterFrom || filterTo
+                ? `Dates: ${filterFrom || "…"} → ${filterTo || "…"}`
+                : "Custom Date Range…",
+            icon: "🗓",
+            testID: "filter-open-range",
+            onPress: () => {
+              setFilterOpen(false);
+              setDateRangeDraft({ from: filterFrom, to: filterTo });
+              setTimeout(() => setDateRangeOpen(true), 150);
+            },
+          },
           ...(activeFilterCount > 0
             ? [
                 {
@@ -1214,10 +1278,122 @@ export default function TripsScreen() {
         options={monthOptions}
         onSelect={(id) => {
           setFilterMonth(id);
+          // Month and custom range are mutually exclusive — picking a
+          // month clears any custom window.
+          setFilterFrom("");
+          setFilterTo("");
           setFilterPicker(null);
         }}
         testID="picker-filter-month"
       />
+
+      {/* Custom date range — two DateFields + Apply. Setting a range
+          clears the Month filter so the two windows never overlap. */}
+      <Modal
+        visible={dateRangeOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDateRangeOpen(false)}
+      >
+        <Pressable
+          style={styles.rangeBackdrop}
+          onPress={() => setDateRangeOpen(false)}
+        />
+        <View style={styles.rangeCard} testID="trips-date-range-modal">
+          <Text style={styles.rangeTitle}>Custom Date Range</Text>
+          {/* Quick presets — one tap fills From/To and applies. */}
+          <View style={styles.presetRow}>
+            {(
+              [
+                ["today", "Today"],
+                ["thisWeek", "This Week"],
+                ["lastWeek", "Last Week"],
+              ] as const
+            ).map(([key, label]) => (
+              <Pressable
+                key={key}
+                testID={`trips-range-preset-${key}`}
+                onPress={() => {
+                  const fmt = (d: Date) =>
+                    `${String(d.getDate()).padStart(2, "0")}-${String(
+                      d.getMonth() + 1,
+                    ).padStart(2, "0")}-${d.getFullYear()}`;
+                  const now = new Date();
+                  let from = new Date(now);
+                  let to = new Date(now);
+                  if (key === "thisWeek") {
+                    // Monday → today
+                    from.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+                  } else if (key === "lastWeek") {
+                    // Previous Monday → Sunday
+                    const dow = (now.getDay() + 6) % 7;
+                    from = new Date(now);
+                    from.setDate(now.getDate() - dow - 7);
+                    to = new Date(from);
+                    to.setDate(from.getDate() + 6);
+                  }
+                  setFilterFrom(fmt(from));
+                  setFilterTo(fmt(to));
+                  setFilterMonth(null); // one window at a time
+                  setDateRangeOpen(false);
+                }}
+                style={({ pressed }) => [
+                  styles.presetChip,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.presetChipText}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <DateField
+            testID="trips-range-from"
+            label="From"
+            value={dateRangeDraft.from}
+            onChange={(v) => setDateRangeDraft((d) => ({ ...d, from: v }))}
+          />
+          <View style={{ height: spacing.md }} />
+          <DateField
+            testID="trips-range-to"
+            label="To"
+            value={dateRangeDraft.to}
+            onChange={(v) => setDateRangeDraft((d) => ({ ...d, to: v }))}
+          />
+          <View style={styles.rangeActions}>
+            <Pressable
+              testID="trips-range-clear"
+              onPress={() => {
+                setFilterFrom("");
+                setFilterTo("");
+                setDateRangeOpen(false);
+              }}
+              style={({ pressed }) => [
+                styles.rangeBtnGhost,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.rangeBtnGhostText}>Clear</Text>
+            </Pressable>
+            <Pressable
+              testID="trips-range-apply"
+              onPress={() => {
+                const from = dateRangeDraft.from.trim();
+                const to = dateRangeDraft.to.trim();
+                if (from || to) setFilterMonth(null); // one window at a time
+                setFilterFrom(from);
+                setFilterTo(to);
+                setDateRangeOpen(false);
+              }}
+              style={({ pressed }) => [
+                styles.rangeBtnPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.rangeBtnPrimaryText}>Apply</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1486,6 +1662,78 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.error,
     textDecorationLine: "underline",
+  },
+  rangeBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+  },
+  rangeCard: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    top: "25%",
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  rangeTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: spacing.md,
+  },
+  presetRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  presetChip: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  rangeActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  rangeBtnGhost: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rangeBtnGhostText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+  },
+  rangeBtnPrimary: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandPrimary,
+  },
+  rangeBtnPrimaryText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#FFFFFF",
   },
   segmentWrap: {
     flexDirection: "row",

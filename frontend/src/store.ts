@@ -1250,15 +1250,29 @@ export type DriverSummary = {
   expenses: number;
 };
 
-export async function getDriverSummaries(): Promise<DriverSummary[]> {
+export async function getDriverSummaries(opts?: {
+  fromISO?: string;
+  toISO?: string;
+}): Promise<DriverSummary[]> {
   const [drivers, trips, expenses] = await Promise.all([
     listDrivers(),
     listPublishedTrips(),
     listExpenses(),
   ]);
+  // Optional date window — used by Driver Performance quick ranges.
+  const from = opts?.fromISO ? new Date(opts.fromISO).getTime() : null;
+  const to = opts?.toISO ? new Date(opts.toISO).getTime() : null;
+  const inRange = (iso: string) => {
+    const ts = new Date(iso).getTime();
+    if (isNaN(ts)) return true;
+    if (from && ts < from) return false;
+    if (to && ts > to) return false;
+    return true;
+  };
+  const scopedTrips = trips.filter((t) => inRange(t.date));
   return drivers.map((d) => {
-    const dTrips = trips.filter((t) => t.driverId === d.id);
-    const dExp = expenses.filter((e) => e.driverId === d.id);
+    const dTrips = scopedTrips.filter((t) => t.driverId === d.id);
+    const dExp = expenses.filter((e) => e.driverId === d.id && inRange(e.date || ""));
     return {
       driver: d,
       tripCount: dTrips.length,

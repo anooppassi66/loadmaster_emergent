@@ -19,15 +19,48 @@ export default function DriverPerformanceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [rows, setRows] = useState<DriverSummary[]>([]);
+  // Quick range presets — same shortcuts as the Trips date-range modal.
+  type RangeKey = "all" | "today" | "thisWeek" | "lastWeek" | "month";
+  const [range, setRange] = useState<RangeKey>("all");
+
+  const rangeWindow = useCallback((): { fromISO?: string; toISO?: string } => {
+    const now = new Date();
+    switch (range) {
+      case "today": {
+        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return { fromISO: from.toISOString(), toISO: now.toISOString() };
+      }
+      case "thisWeek": {
+        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        from.setDate(from.getDate() - ((now.getDay() + 6) % 7)); // Monday
+        return { fromISO: from.toISOString(), toISO: now.toISOString() };
+      }
+      case "lastWeek": {
+        const dow = (now.getDay() + 6) % 7;
+        const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        from.setDate(from.getDate() - dow - 7);
+        const to = new Date(from);
+        to.setDate(from.getDate() + 6);
+        to.setHours(23, 59, 59, 999);
+        return { fromISO: from.toISOString(), toISO: to.toISOString() };
+      }
+      case "month": {
+        const from = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { fromISO: from.toISOString(), toISO: now.toISOString() };
+      }
+      default:
+        return {};
+    }
+  }, [range]);
 
   const load = useCallback(async () => {
-    const list = await getDriverSummaries();
+    const list = await getDriverSummaries(rangeWindow());
     // sort by revenue desc, then trip count
     list.sort(
       (a, b) => b.revenue - a.revenue || b.tripCount - a.tripCount,
     );
     setRows(list);
-  }, []);
+  }, [rangeWindow]);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,6 +111,18 @@ export default function DriverPerformanceScreen() {
           </Text>
           <Text style={styles.summaryHint}>
             {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips} trips
+            {range !== "all"
+              ? ` · ${
+                  (
+                    {
+                      today: "Today",
+                      thisWeek: "This Week",
+                      lastWeek: "Last Week",
+                      month: "This Month",
+                    } as Record<string, string>
+                  )[range]
+                }`
+              : ""}
           </Text>
           <View style={styles.summaryRow}>
             <SummaryCell
@@ -95,6 +140,43 @@ export default function DriverPerformanceScreen() {
             />
           </View>
         </View>
+
+        {/* Quick range chips — Today / This Week / Last Week / Month / All */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.rangeChipsRow}
+          contentContainerStyle={styles.rangeChipsContent}
+        >
+          {(
+            [
+              ["all", "All Time"],
+              ["today", "Today"],
+              ["thisWeek", "This Week"],
+              ["lastWeek", "Last Week"],
+              ["month", "This Month"],
+            ] as [RangeKey, string][]
+          ).map(([key, label]) => (
+            <Pressable
+              key={key}
+              testID={`dp-range-${key}`}
+              onPress={() => setRange(key)}
+              style={[
+                styles.rangeChip,
+                range === key && styles.rangeChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rangeChipText,
+                  range === key && styles.rangeChipTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
 
         {rows.length === 0 ? (
           <View style={styles.emptyCard}>
@@ -292,6 +374,38 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 12,
     marginTop: 4,
+  },
+  rangeChipsRow: {
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  rangeChipsContent: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  rangeChip: {
+    height: 32,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rangeChipActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  rangeChipText: {
+    color: colors.onSurfaceSecondary,
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  rangeChipTextActive: {
+    color: colors.onBrand,
   },
   summaryRow: {
     marginTop: spacing.lg,
