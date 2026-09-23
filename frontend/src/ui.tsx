@@ -1,4 +1,5 @@
 import React from "react";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   Pressable,
   StyleSheet,
@@ -201,6 +202,48 @@ function getChipPalette(tone: "neutral" | "success" | "danger" | "info" | "brand
       return { bg: colors.surfaceTertiary, fg: colors.onSurfaceTertiary, border: colors.border };
   }
 }
+
+/** Centered empty-list placeholder: icon + title + subtitle. */
+export function EmptyState({
+  icon,
+  title,
+  subtitle,
+  testID,
+}: {
+  icon?: string;
+  title: string;
+  subtitle?: string;
+  testID?: string;
+}) {
+  return (
+    <View style={emptyStyles.wrap} testID={testID}>
+      {icon ? (
+        <View style={emptyStyles.iconWrap}>
+          <Ionicons name={icon as any} size={28} color={colors.muted} />
+        </View>
+      ) : null}
+      <Text style={emptyStyles.title}>{title}</Text>
+      {subtitle ? <Text style={emptyStyles.subtitle}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+const emptyStyles = StyleSheet.create({
+  wrap: { alignItems: "center", paddingVertical: spacing.xl * 1.5, paddingHorizontal: spacing.lg },
+  iconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.md,
+  },
+  title: { fontSize: 15, fontWeight: "800", color: colors.onSurface, textAlign: "center" },
+  subtitle: { fontSize: 12.5, color: colors.muted, textAlign: "center", marginTop: 4, lineHeight: 18 },
+});
 
 const s = StyleSheet.create({
   btn: {

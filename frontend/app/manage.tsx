@@ -204,6 +204,15 @@ export default function ManageScreen() {
             onPress={() => router.push("/attendance")}
           />
         ) : null}
+        {hasAccess(me, "canAccessDrivers") ? (
+          <Row
+            icon="🪙"
+            label="Driver Allowances"
+            hint="Daily bhatta grid — pending & paid"
+            testID="manage-driver-allowances"
+            onPress={() => router.push("/driver-allowances")}
+          />
+        ) : null}
         {hasAccess(me, "canAccessExpenses") ? (
           <Row
             icon="💸"

@@ -1831,3 +1831,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix: initialize with `DD-MM-YYYY` and convert to ISO (`YYYY-MM-DDT12:00:00.000Z`) only in the save handler.
 
 **Files changed:** `frontend/app/(tabs)/trips.tsx`, `frontend/app/orders.tsx`, `frontend/app/notifications.tsx`, `frontend/app/create-new-trip.tsx`.
+
+
+---
+
+## 2026-09 Session — Add Trip Bhatta auto-entry clarification
+
+- `app/add-trip.tsx`: the inline driver allowance field now labels itself with the selected driver (`Bhatta for <Driver>`) and explains that the amount is auto-added on Save under that driver for the visible trip date.
+- Save flow now returns the created bhatta details and appends a confirmation to the trip toast (e.g. `Bhatta ₹200.00 added for Ravi`).
+- Date key for the bhatta record is built from the visible `DD-MM-YYYY` field instead of slicing the ISO string, preventing IST users from landing on the previous UTC day.
+
+**Files changed:** `frontend/app/add-trip.tsx`.

@@ -656,29 +656,38 @@ export default function AddTripScreen() {
     setSaving(true);
     // Optional driver allowance → write as its own daily bhatta record
     // keyed to the trip date. Best-effort: a failure here must not block
-    // the trip save.
-    const saveAllowance = async () => {
+    // the trip save. Returns the saved amount + driver name so the success
+    // toast can confirm exactly where the bhatta landed.
+    const saveAllowance = async (): Promise<{ amount: number; name: string } | null> => {
       const amt = parseFloat(driverAllowance);
-      if (!driverId || !driverAllowance || isNaN(amt) || amt <= 0) return;
+      if (!driverId || !driverAllowance || isNaN(amt) || amt <= 0) return null;
       try {
-        // `iso` is the trip's ISO datetime; bhatta needs YYYY-MM-DD.
-        const dayKey = iso.slice(0, 10);
+        // Build YYYY-MM-DD from the visible DD-MM-YYYY field (not from the
+        // ISO string) so IST users never land on the previous UTC day.
+        const m = dateText.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        const dayKey = m
+          ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+          : iso.slice(0, 10);
         await addBhatta({ driverId, date: dayKey, amount: amt });
+        return { amount: amt, name: driverName || "Driver" };
       } catch {
         /* bhatta is supplementary — trip save must not fail on this */
+        return null;
       }
     };
+    const bhattaToast = (saved: { amount: number; name: string } | null) =>
+      saved ? ` · Bhatta ${formatCurrency(saved.amount)} added for ${saved.name}` : "";
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
-        await saveAllowance();
+        const bhatta = await saveAllowance();
         toast.success(
-          isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully",
+          `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}`,
         );
         router.back();
       } else {
         const created = await addTrip(payload);
-        await saveAllowance();
+        const bhatta = await saveAllowance();
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.
         if (isSupervisor) {
@@ -698,9 +707,7 @@ export default function AddTripScreen() {
         }
         void created;
         toast.success(
-          isSupervisor
-            ? "Trip saved as DRAFT — pending admin approval"
-            : "Trip added successfully",
+          `${isSupervisor ? "Trip saved as DRAFT — pending admin approval" : "Trip added successfully"}${bhattaToast(bhatta)}`,
         );
         // Land on the Trips tab so the user immediately sees the fresh trip
         // at the top (Trips list is sorted newest-created first). Falling back
@@ -1227,14 +1234,18 @@ export default function AddTripScreen() {
             onPress={() => setShowDriver(true)}
             error={errors.driver}
           />
-          {/* Driver allowance (bhatta) — appears only once a driver is
-              picked. Saved as its own daily record (driver_bhattas)
-              keyed to the trip date when the trip is saved. */}
+          {/* Driver bhatta — tied to the selected driver by name. On Save
+              it is written automatically as that driver's daily bhatta
+              record (driver_bhattas) for the trip date. */}
           {driverId ? (
             <View style={styles.allowanceBox}>
               <Field
                 testID="add-trip-allowance"
-                label="Driver Allowance (Bhatta, optional)"
+                label={
+                  driverName
+                    ? `Bhatta for ${driverName} (optional)`
+                    : "Driver Allowance (Bhatta, optional)"
+                }
                 placeholder="e.g. 200"
                 value={driverAllowance}
                 onChangeText={(v) =>
@@ -1244,8 +1255,8 @@ export default function AddTripScreen() {
                 mono
               />
               <Text style={styles.allowanceHint}>
-                Saved as a separate daily entry for {driverName || "this driver"} —
-                visible under Driver → Daily Bhatta.
+                Auto-added on Save under {driverName || "this driver"} for {dateText}.
+                Track it in Driver → Daily Bhatta.
               </Text>
             </View>
           ) : null}
