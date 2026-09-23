@@ -1288,14 +1288,28 @@ export type VehicleSummary = {
   idleDays: number | null;
 };
 
-export async function getVehicleSummaries(): Promise<VehicleSummary[]> {
+export async function getVehicleSummaries(opts?: {
+  fromISO?: string;
+  toISO?: string;
+}): Promise<VehicleSummary[]> {
   const [vehicles, trips] = await Promise.all([
     listVehicles(),
     listPublishedTrips(),
   ]);
+  // Optional date window — used by the ROI dashboard's Filter sheet.
+  const from = opts?.fromISO ? new Date(opts.fromISO).getTime() : null;
+  const to = opts?.toISO ? new Date(opts.toISO).getTime() : null;
+  const inRange = (t: Trip) => {
+    const ts = new Date(t.date).getTime();
+    if (isNaN(ts)) return true;
+    if (from && ts < from) return false;
+    if (to && ts > to) return false;
+    return true;
+  };
+  const scoped = trips.filter(inRange);
   const now = Date.now();
   return vehicles.map((v) => {
-    const vTrips = trips.filter((t) => t.vehicleId === v.id);
+    const vTrips = scoped.filter((t) => t.vehicleId === v.id);
     const revenue = vTrips.reduce(
       (s, t) => s + (Number(t.amount) || 0),
       0,
