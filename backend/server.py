@@ -435,6 +435,19 @@ class Attendance(BaseModel):
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
+class DriverBhatta(BaseModel):
+    """Per-day driver allowance. One record per driver per date — the
+    frontend enforces the date uniqueness; never merged across dates."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    driverId: str
+    date: str  # YYYY-MM-DD
+    amount: float = 0
+    status: str = "pending"  # "pending" | "paid"
+    paidAt: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
 class PurchaseBill(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
@@ -1441,6 +1454,7 @@ make_crud("trips", "trips", Trip)
 make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)
 make_crud("attendances", "attendances", Attendance)
+make_crud("driver_bhattas", "driver_bhattas", DriverBhatta)
 make_crud("quotes", "quotes", Quote)
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
@@ -1458,6 +1472,7 @@ _PURGEABLE = [
     "payments",
     "expenses",
     "attendances",
+    "driver_bhattas",
     "quotes",
     "purchase_bills",
     "supervisor_ledger",
@@ -1520,6 +1535,7 @@ async def sync(since: Optional[str] = None):
         "payments": await _fetch("payments"),
         "expenses": await _fetch("expenses"),
         "attendances": await _fetch("attendances"),
+        "driver_bhattas": await _fetch("driver_bhattas"),
         "quotes": await _fetch("quotes"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),

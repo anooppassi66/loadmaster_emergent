@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -13,6 +13,7 @@ const K = {
   payments: "gsm:payments",
   expenses: "gsm:expenses",
   attendances: "gsm:attendances",
+  driverBhattas: "gsm:driver_bhattas",
   quotes: "gsm:quotes",
   purchaseBills: "gsm:purchase_bills",
   orders: "gsm:orders",
@@ -528,6 +529,116 @@ export async function setAttendance(
   await writeList(K.attendances, list);
   pushEntity("attendances", rec);
   return rec;
+}
+
+// ------------------ Driver Daily Bhatta ------------------
+// One record per driver per date (never merged). Status starts
+// "pending"; markBhattaPaid flips it and stamps paidAt.
+
+export async function listBhattas(driverId?: string): Promise<DriverBhatta[]> {
+  const scope = await getMyAdminScope();
+  const list = await readList<DriverBhatta>(K.driverBhattas);
+  return list
+    .filter(
+      (b) =>
+        (b.adminId ?? null) === scope &&
+        (!driverId || b.driverId === driverId),
+    )
+    .sort((a, b) => (a.date < b.date ? 1 : -1)); // newest date first
+}
+
+export async function addBhatta(input: {
+  driverId: string;
+  date: string; // YYYY-MM-DD
+  amount: number;
+}): Promise<DriverBhatta> {
+  const list = await readList<DriverBhatta>(K.driverBhattas);
+  const scope = await getMyAdminScope();
+  // If a record already exists for this exact date, treat it as an edit
+  // (update the amount) rather than creating a duplicate day entry.
+  const idx = list.findIndex(
+    (b) =>
+      b.driverId === input.driverId &&
+      b.date === input.date &&
+      (b.adminId ?? null) === scope,
+  );
+  if (idx !== -1) {
+    const cur = list[idx];
+    const next: DriverBhatta = {
+      ...cur,
+      amount: input.amount,
+      updatedAt: new Date().toISOString(),
+    };
+    list[idx] = next;
+    await writeList(K.driverBhattas, list);
+    pushUpdate("driver_bhattas", cur.id, {
+      amount: next.amount,
+      updatedAt: next.updatedAt,
+    });
+    return next;
+  }
+  const rec: DriverBhatta = {
+    id: uid(),
+    adminId: scope,
+    driverId: input.driverId,
+    date: input.date,
+    amount: input.amount,
+    status: "pending",
+    paidAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  list.push(rec);
+  await writeList(K.driverBhattas, list);
+  pushEntity("driver_bhattas", rec);
+  return rec;
+}
+
+export async function markBhattaPaid(id: string): Promise<DriverBhatta | null> {
+  const list = await readList<DriverBhatta>(K.driverBhattas);
+  const idx = list.findIndex((b) => b.id === id);
+  if (idx === -1) return null;
+  const now = new Date().toISOString();
+  const next: DriverBhatta = {
+    ...list[idx],
+    status: "paid",
+    paidAt: now,
+    updatedAt: now,
+  };
+  list[idx] = next;
+  await writeList(K.driverBhattas, list);
+  pushUpdate("driver_bhattas", id, {
+    status: "paid",
+    paidAt: now,
+    updatedAt: now,
+  });
+  return next;
+}
+
+export async function deleteBhatta(id: string): Promise<boolean> {
+  const list = await readList<DriverBhatta>(K.driverBhattas);
+  const idx = list.findIndex((b) => b.id === id);
+  if (idx === -1) return false;
+  list.splice(idx, 1);
+  await writeList(K.driverBhattas, list);
+  pushDelete("driver_bhattas", id);
+  return true;
+}
+
+/** Monthly bhatta totals for one driver (or all). */
+export async function getBhattaSummary(
+  driverId: string,
+  monthKey: string, // "YYYY-MM"
+): Promise<{ pending: number; paid: number; total: number }> {
+  const all = await listBhattas(driverId);
+  const month = all.filter((b) => (b.date || "").startsWith(monthKey));
+  const pending = month
+    .filter((b) => b.status !== "paid")
+    .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  const paid = month
+    .filter((b) => b.status === "paid")
+    .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  return { pending, paid, total: pending + paid };
 }
 
 // ------------------ Quotes / Invoices ------------------

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  addBhatta,
   addLoadingPoint,
   addTrip,
   clearAllBillPhotos,
@@ -89,6 +90,9 @@ export default function AddTripScreen() {
   const [materialId, setMaterialId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [driverId, setDriverId] = useState<string | null>(null);
+  // Optional daily bhatta (allowance) for the selected driver — written
+  // as a separate driver_bhattas record on save, keyed to the trip date.
+  const [driverAllowance, setDriverAllowance] = useState("");
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [siteLandmark, setSiteLandmark] = useState("");
@@ -650,15 +654,31 @@ export default function AddTripScreen() {
       payload.approvedAt = new Date().toISOString();
     }
     setSaving(true);
+    // Optional driver allowance → write as its own daily bhatta record
+    // keyed to the trip date. Best-effort: a failure here must not block
+    // the trip save.
+    const saveAllowance = async () => {
+      const amt = parseFloat(driverAllowance);
+      if (!driverId || !driverAllowance || isNaN(amt) || amt <= 0) return;
+      try {
+        // `iso` is the trip's ISO datetime; bhatta needs YYYY-MM-DD.
+        const dayKey = iso.slice(0, 10);
+        await addBhatta({ driverId, date: dayKey, amount: amt });
+      } catch {
+        /* bhatta is supplementary — trip save must not fail on this */
+      }
+    };
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
+        await saveAllowance();
         toast.success(
           isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully",
         );
         router.back();
       } else {
         const created = await addTrip(payload);
+        await saveAllowance();
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.
         if (isSupervisor) {
@@ -1207,6 +1227,28 @@ export default function AddTripScreen() {
             onPress={() => setShowDriver(true)}
             error={errors.driver}
           />
+          {/* Driver allowance (bhatta) — appears only once a driver is
+              picked. Saved as its own daily record (driver_bhattas)
+              keyed to the trip date when the trip is saved. */}
+          {driverId ? (
+            <View style={styles.allowanceBox}>
+              <Field
+                testID="add-trip-allowance"
+                label="Driver Allowance (Bhatta, optional)"
+                placeholder="e.g. 200"
+                value={driverAllowance}
+                onChangeText={(v) =>
+                  setDriverAllowance(v.replace(/[^\d.]/g, ""))
+                }
+                keyboardType="decimal-pad"
+                mono
+              />
+              <Text style={styles.allowanceHint}>
+                Saved as a separate daily entry for {driverName || "this driver"} —
+                visible under Driver → Daily Bhatta.
+              </Text>
+            </View>
+          ) : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -1446,6 +1488,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: colors.brand,
+  },
+  allowanceBox: {
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  allowanceHint: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 4,
+    marginHorizontal: spacing.sm,
   },
   errorText: {
     color: colors.error,

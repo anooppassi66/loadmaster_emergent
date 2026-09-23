@@ -473,6 +473,21 @@ export type Attendance = {
   createdAt: string;
 };
 
+// ---------------- Driver Daily Bhatta (per-day allowance) ----------------
+export type BhattaStatus = "pending" | "paid";
+
+export type DriverBhatta = {
+  id: string;
+  adminId?: string | null;
+  driverId: string;
+  date: string; // YYYY-MM-DD — one record per day, never merged
+  amount: number;
+  status: BhattaStatus;
+  paidAt?: string | null; // ISO timestamp when status flips to "paid"
+  createdAt?: string;
+  updatedAt?: string;
+};
+
 export type LedgerRow =
   | ({ type: "trip" } & Trip & { materialName?: string; vehicleNumber?: string })
   | ({ type: "payment" } & Payment);
