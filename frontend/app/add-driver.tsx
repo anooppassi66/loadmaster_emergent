@@ -32,6 +32,7 @@ import {
 import Ionicons from "@react-native-vector-icons/ionicons";
 
 type DType = "salaried" | "rent";
+type DutyType = "24h" | "day" | "night";
 
 export default function AddDriverScreen() {
   const router = useRouter();
@@ -43,6 +44,10 @@ export default function AddDriverScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [driverType, setDriverType] = useState<DType>("salaried");
+  const [dutyType, setDutyType] = useState<DutyType>("day");
+  // Pay multiplier for 24h / night duty — applied to the per-day rate.
+  // Suggested default 1.5 for those shifts; plain "1" for day duty.
+  const [dutyMultiplier, setDutyMultiplier] = useState("1");
   const [salary, setSalary] = useState("");
   const [rent, setRent] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
@@ -78,6 +83,12 @@ export default function AddDriverScreen() {
         setPhone(d.phone || "");
         const dt = (d.driverType as DType) || "salaried";
         setDriverType(dt);
+        setDutyType((d.dutyType as DutyType) || "day");
+        setDutyMultiplier(
+          typeof d.dutyMultiplier === "number" && d.dutyMultiplier > 0
+            ? String(d.dutyMultiplier)
+            : "1",
+        );
         setSalary(
           typeof d.monthlySalary === "number" && d.monthlySalary > 0
             ? String(d.monthlySalary)
@@ -133,11 +144,18 @@ export default function AddDriverScreen() {
     const salaryNum =
       driverType === "salaried" && salary ? Number(salary) : undefined;
     const rentNum = driverType === "rent" && rent ? Number(rent) : undefined;
+    // Duty multiplier only makes sense for 24h/night; store 1 for day.
+    const multNum =
+      dutyType === "day"
+        ? 1
+        : Math.max(1, Number(dutyMultiplier) || 1);
     if (editing && params.editId) {
       await updateDriver(params.editId, {
         name,
         phone,
         driverType,
+        dutyType,
+        dutyMultiplier: multNum,
         monthlySalary: salaryNum,
         dailyRent: rentNum,
       });
@@ -149,6 +167,8 @@ export default function AddDriverScreen() {
       name,
       phone,
       driverType,
+      dutyType,
+      dutyMultiplier: multNum,
       monthlySalary: salaryNum,
       dailyRent: rentNum,
     });
@@ -281,6 +301,76 @@ export default function AddDriverScreen() {
               </Text>
             </Pressable>
           </View>
+
+          {/* Duty shift — 24 Hours / Day / Night */}
+          <Text style={styles.fieldLabel}>DUTY</Text>
+          <View style={styles.typeRow}>
+            {(
+              [
+                ["24h", "24 Hours Duty", "🕛"],
+                ["day", "Day Duty", "☀️"],
+                ["night", "Night Duty", "🌙"],
+              ] as [DutyType, string, string][]
+            ).map(([key, label, icon]) => (
+              <Pressable
+                key={key}
+                testID={`add-driver-duty-${key}`}
+                onPress={() => {
+                  setDutyType(key);
+                  // Suggest 1.5× for the heavier shifts when the current
+                  // value is still the untouched default.
+                  if (key !== "day" && dutyMultiplier === "1") {
+                    setDutyMultiplier("1.5");
+                  } else if (key === "day") {
+                    setDutyMultiplier("1");
+                  }
+                }}
+                style={[
+                  styles.typeChip,
+                  styles.dutyChip,
+                  dutyType === key && styles.typeChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.dutyChipText,
+                    dutyType === key && styles.typeChipTextActive,
+                  ]}
+                >
+                  {icon} {label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {dutyType !== "day" ? (
+            <>
+              <Field
+                testID="add-driver-duty-multiplier"
+                label="Pay Multiplier (× per-day rate)"
+                placeholder="e.g. 1.5"
+                value={dutyMultiplier}
+                onChangeText={(t) =>
+                  setDutyMultiplier(t.replace(/[^\d.]/g, ""))
+                }
+                keyboardType="decimal-pad"
+                mono
+              />
+              <Text style={styles.hintText}>
+                {salary || rent
+                  ? (() => {
+                      const base =
+                        driverType === "salaried"
+                          ? Number(salary) / 30
+                          : Number(rent);
+                      const mult = Number(dutyMultiplier) || 1;
+                      if (!base || !mult) return "";
+                      return `₹${Math.round(base).toLocaleString("en-IN")}/day → ₹${Math.round(base * mult).toLocaleString("en-IN")}/day with ×${mult}`;
+                    })()
+                  : "24h / Night duty usually pays 1.5× the day rate"}
+              </Text>
+            </>
+          ) : null}
 
           {driverType === "salaried" ? (
             <>
@@ -497,6 +587,17 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   typeChipTextActive: { color: colors.onBrand },
+  // Duty chips — three across, single-line label
+  dutyChip: {
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+  dutyChipText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.onSurface,
+    textAlign: "center",
+  },
   typeChipHint: {
     fontSize: 10,
     color: colors.muted,

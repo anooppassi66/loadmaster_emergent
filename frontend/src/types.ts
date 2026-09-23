@@ -63,6 +63,12 @@ export type Driver = {
   driverType?: DriverType; // defaults to "salaried"
   monthlySalary?: number; // used when driverType === "salaried"
   dailyRent?: number; // used when driverType === "rent"
+  /** Shift pattern: "24h" | "day" | "night". Informational — surfaced on
+   *  the driver card/detail so ops know who covers which slot. */
+  dutyType?: "24h" | "day" | "night";
+  /** Pay multiplier applied to the per-day earned amount for 24h / night
+   *  duty drivers (e.g. 1.5 for night). Defaults to 1 when unset. */
+  dutyMultiplier?: number;
 };
 
 export type Trip = {

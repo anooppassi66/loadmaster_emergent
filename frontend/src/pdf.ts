@@ -347,7 +347,13 @@ function computeSalary(input: SalarySlipInput) {
     (input.driver.driverType as "salaried" | "rent") || "salaried";
   const monthlySalary = Number(input.driver.monthlySalary || 0);
   const dailyRent = Number(input.driver.dailyRent || 0);
-  const dailyRate = type === "salaried" ? monthlySalary / 30 : dailyRent;
+  // 24h / night duty drivers earn the per-day rate × their multiplier.
+  const dutyMult =
+    input.driver.dutyType && input.driver.dutyType !== "day"
+      ? Math.max(1, Number(input.driver.dutyMultiplier) || 1)
+      : 1;
+  const dailyRate =
+    (type === "salaried" ? monthlySalary / 30 : dailyRent) * dutyMult;
   const monthAtt = input.attendance.filter((a) =>
     a.date.startsWith(input.monthKey),
   );

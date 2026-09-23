@@ -224,6 +224,13 @@ export default function DriversScreen() {
                         : driver.monthlySalary
                           ? ` · ${formatCurrency(driver.monthlySalary)}/mo`
                           : ""}
+                      {driver.dutyType === "24h"
+                        ? " · 🕛 24h"
+                        : driver.dutyType === "night"
+                          ? " · 🌙 Night"
+                          : driver.dutyType === "day"
+                            ? " · ☀️ Day"
+                            : ""}
                     </Text>
                     <View style={styles.pillsRow}>
                       <View

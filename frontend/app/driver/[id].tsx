@@ -146,12 +146,19 @@ export default function DriverDetailsScreen() {
     ).length;
   }, [attendance, salaryMonth]);
 
+  // Duty multiplier — 24h / night duty drivers earn the per-day rate
+  // times this factor (defaults to 1 when unset or on day duty).
+  const dutyMult =
+    driver?.dutyType && driver.dutyType !== "day"
+      ? Math.max(1, Number(driver.dutyMultiplier) || 1)
+      : 1;
+
   const dailyRate =
-    driverType === "salaried"
+    (driverType === "salaried"
       ? salaryMonthly > 0
         ? salaryMonthly / 30
         : 0
-      : dailyRent;
+      : dailyRent) * dutyMult;
 
   // Auto-earned this month = present days × daily rate
   const earnedThisMonth = Math.round(presentDaysThisMonth * dailyRate);
@@ -363,14 +370,21 @@ export default function DriverDetailsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.salaryTitle}>
                 {driverType === "rent" ? "Rent Earnings" : "Monthly Salary"}
+                {driver?.dutyType === "24h"
+                  ? "  ·  🕛 24h"
+                  : driver?.dutyType === "night"
+                    ? "  ·  🌙 Night"
+                    : driver?.dutyType === "day"
+                      ? "  ·  ☀️ Day"
+                      : ""}
               </Text>
               <Text style={styles.salarySubtitle}>
                 {driverType === "salaried"
                   ? salaryMonthly > 0
-                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(salaryMonthly / 30).toLocaleString("en-IN")} per Present day`
+                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} ${driver?.dutyType === "24h" ? "24h" : "night"} rate)` : ""}`
                     : "No monthly salary set"
                   : dailyRent > 0
-                    ? `₹${dailyRent.toLocaleString("en-IN")} per Present day`
+                    ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${dutyMult > 1 ? ` (×${dutyMult} ${driver?.dutyType === "24h" ? "24h" : "night"} rate)` : ""}`
                     : "No daily rent set"}
               </Text>
             </View>
