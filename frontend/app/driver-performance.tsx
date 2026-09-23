@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,14 +15,38 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { pickAvatarColor } from "../src/CustomerCard";
 import { useSyncedLoader } from "../src/sync";
+import { DateField } from "../src/DateField";
 
 export default function DriverPerformanceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [rows, setRows] = useState<DriverSummary[]>([]);
-  // Quick range presets — same shortcuts as the Trips date-range modal.
-  type RangeKey = "all" | "today" | "thisWeek" | "lastWeek" | "month";
+  // Quick range presets — same shortcuts as the Trips date-range modal,
+  // plus a Custom From/To window.
+  type RangeKey = "all" | "today" | "thisWeek" | "lastWeek" | "month" | "custom";
   const [range, setRange] = useState<RangeKey>("all");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customDraft, setCustomDraft] = useState({ from: "", to: "" });
+
+  /** DD-MM-YYYY → ISO timestamp bounds (inclusive day window). */
+  const dmyBounds = useCallback(
+    (dmy: string, endOfDay: boolean): string | undefined => {
+      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return undefined;
+      return new Date(
+        parseInt(m[3], 10),
+        parseInt(m[2], 10) - 1,
+        parseInt(m[1], 10),
+        endOfDay ? 23 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 999 : 0,
+      ).toISOString();
+    },
+    [],
+  );
 
   const rangeWindow = useCallback((): { fromISO?: string; toISO?: string } => {
     const now = new Date();
@@ -48,10 +73,15 @@ export default function DriverPerformanceScreen() {
         const from = new Date(now.getFullYear(), now.getMonth(), 1);
         return { fromISO: from.toISOString(), toISO: now.toISOString() };
       }
+      case "custom":
+        return {
+          fromISO: customFrom ? dmyBounds(customFrom, false) : undefined,
+          toISO: customTo ? dmyBounds(customTo, true) : undefined,
+        };
       default:
         return {};
     }
-  }, [range]);
+  }, [range, customFrom, customTo, dmyBounds]);
 
   const load = useCallback(async () => {
     const list = await getDriverSummaries(rangeWindow());
@@ -113,14 +143,16 @@ export default function DriverPerformanceScreen() {
             {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips} trips
             {range !== "all"
               ? ` · ${
-                  (
-                    {
-                      today: "Today",
-                      thisWeek: "This Week",
-                      lastWeek: "Last Week",
-                      month: "This Month",
-                    } as Record<string, string>
-                  )[range]
+                  range === "custom"
+                    ? `${customFrom || "…"} → ${customTo || "…"}`
+                    : (
+                        {
+                          today: "Today",
+                          thisWeek: "This Week",
+                          lastWeek: "Last Week",
+                          month: "This Month",
+                        } as Record<string, string>
+                      )[range]
                 }`
               : ""}
           </Text>
@@ -155,12 +187,20 @@ export default function DriverPerformanceScreen() {
               ["thisWeek", "This Week"],
               ["lastWeek", "Last Week"],
               ["month", "This Month"],
+              ["custom", "Custom…"],
             ] as [RangeKey, string][]
           ).map(([key, label]) => (
             <Pressable
               key={key}
               testID={`dp-range-${key}`}
-              onPress={() => setRange(key)}
+              onPress={() => {
+                if (key === "custom") {
+                  setCustomDraft({ from: customFrom, to: customTo });
+                  setCustomOpen(true);
+                } else {
+                  setRange(key);
+                }
+              }}
               style={[
                 styles.rangeChip,
                 range === key && styles.rangeChipActive,
@@ -284,6 +324,62 @@ export default function DriverPerformanceScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Custom range modal — mirrors the Trips page date-range modal. */}
+      <Modal
+        visible={customOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCustomOpen(false)}
+      >
+        <Pressable
+          style={styles.customBackdrop}
+          onPress={() => setCustomOpen(false)}
+        />
+        <View style={styles.customCard} testID="dp-custom-range-modal">
+          <Text style={styles.customTitle}>Custom Date Range</Text>
+          <DateField
+            testID="dp-range-from"
+            label="From"
+            value={customDraft.from}
+            onChange={(v) => setCustomDraft((d) => ({ ...d, from: v }))}
+          />
+          <View style={{ height: spacing.md }} />
+          <DateField
+            testID="dp-range-to"
+            label="To"
+            value={customDraft.to}
+            onChange={(v) => setCustomDraft((d) => ({ ...d, to: v }))}
+          />
+          <View style={styles.customActions}>
+            <Pressable
+              testID="dp-range-cancel"
+              onPress={() => setCustomOpen(false)}
+              style={({ pressed }) => [
+                styles.customBtnGhost,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.customBtnGhostText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              testID="dp-range-apply"
+              onPress={() => {
+                setCustomFrom(customDraft.from.trim());
+                setCustomTo(customDraft.to.trim());
+                setRange("custom");
+                setCustomOpen(false);
+              }}
+              style={({ pressed }) => [
+                styles.customBtnPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.customBtnPrimaryText}>Apply</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -406,6 +502,59 @@ const styles = StyleSheet.create({
   },
   rangeChipTextActive: {
     color: colors.onBrand,
+  },
+  customBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+  },
+  customCard: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    top: "25%",
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  customTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginBottom: spacing.md,
+  },
+  customActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  customBtnGhost: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  customBtnGhostText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+  },
+  customBtnPrimary: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.brand,
+  },
+  customBtnPrimaryText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#FFFFFF",
   },
   summaryRow: {
     marginTop: spacing.lg,
