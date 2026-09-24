@@ -436,14 +436,17 @@ class Attendance(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 class DriverBhatta(BaseModel):
-    """Per-day driver allowance. One record per driver per date — the
-    frontend enforces the date uniqueness; never merged across dates."""
+    """Load-wise driver allowance. Multiple entries may share a date (one per
+    trip/load); trip-linked saves are idempotent by tripId so editing a trip
+    updates that load's bhatta instead of duplicating it."""
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
     driverId: str
     date: str  # YYYY-MM-DD
     amount: float = 0
     status: str = "pending"  # "pending" | "paid"
+    tripId: Optional[str] = None
+    tripLabel: Optional[str] = None
     paidAt: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)

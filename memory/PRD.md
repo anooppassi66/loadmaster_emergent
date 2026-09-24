@@ -1854,4 +1854,16 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `app/purchase-bills.tsx` Delete now uses `window.confirm` on web (Alert.alert is a no-op there) and keeps the native destructive dialog on phones; delete errors are toasted.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/src/types.ts`, `frontend/app/add-purchase-bill.tsx`, `frontend/app/purchase-bills.tsx`.
+
+---
+
+## 2026-09 Session — Load-wise Driver Bhatta
+
+- Bhatta is now **per trip/load**, not per date. `DriverBhatta` carries optional `tripId` + `tripLabel`; multiple loads for the same driver on the same date remain separate rows and are never merged by date.
+- Add Trip auto-creates the load's bhatta linked to the saved trip id (labelled `DC <no> · <customer>`). Re-saving/approving the same trip updates that same row via `tripId` instead of duplicating it.
+- Driver Details → Daily Bhatta shows Monthly Pending/Paid/Total plus selected-day Total/Pending/Paid/Loads, groups Pending and Paid/Cleared date-wise with each load row, and supports row Clear, row Delete (web-safe confirm), and **Clear Day** for all of that date's pending loads.
+- Driver Allowances grid gained the **Trip/Load** column and keeps same-date loads as separate rows; Manage routes to the existing screen (no duplicate bhatta screen).
+- Scope fix: Super Admin "All Tenants" sees admin-created bhattas; trip-linked lookup/day-clear are scope-safe. Verified by testing agent iterations 40-41 (backend 9/9 pytest + frontend flows).
+
+**Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/app/add-trip.tsx`, `frontend/app/driver/[id].tsx`, `frontend/app/driver-allowances.tsx`, `frontend/app/manage.tsx`, `frontend/app/_layout.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

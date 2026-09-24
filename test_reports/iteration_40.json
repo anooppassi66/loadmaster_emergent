@@ -1,0 +1,60 @@
+{
+  "summary": "Load-wise Driver Bhatta iteration tested end-to-end as Admin Ravi (9666505054) at 390x844. Backend 9/9 pytest PASS (test_iteration_41 file renamed iteration_40_bhatta_loadwise.xml: tripId/tripLabel round-trip, 2 loads same date stay separate, row-clear isolation, day-clear keeps history, trip-linked PATCH no-dup, delta+full /api/sync carry tripId/tripLabel, trips + purchase_bills DD-MM-YYYY regression). Frontend ALL PASS: (1) Add Trip with driver Pandu + bhatta 200 auto-created load-wise bhatta muez4p7m-tke6ilb linked to trip muez4p7i-5zc2ru3, label 'DC LW-001 · Lakescap', date from DD-MM-YYYY field (2026-09-24); second trip LW-002 same driver/day created SECOND separate row muez585i-e1yi767 (verified via API — no daily merge). (2) Allowance input readonly until driver picked, then editable with correct hint. (3) Driver detail Daily Bhatta card: month line (Pending/Paid/Monthly Total) and selected-day line (Total/Pending/Paid/Loads N) both exact; pending grouped date-wise with per-load rows showing Trip/Load labels + row Clear + day Clear Day; TWO manual same-date saves created TWO rows (PENDING 3->5, Loads 5->7); Clear Day flipped all 5 pending of 24-09-2026 to paid (Pending ₹0, Paid=Monthly Total ₹4,900) and history stayed as '24-09-2026 · 7 loads · Daily total ₹2,350' under PAID/CLEARED (11). (4) Trip-linked idempotency: edit trip LW-001, re-save bhatta 250 -> SAME row updated to 250, still exactly 1 row for that tripId (API-verified). (5) Driver Allowances grid has TRIP/LOAD column; same-date loads (LW-001, LW-002, DC 60, 2x Manual) all separate rows; Pending/Paid tabs + summary totals correct; empty Pending tab renders EmptyState without crash. (6) Manage -> Driver Allowances routes to /driver-allowances; duplicate app/driver-bhatta.tsx confirmed deleted. (7) Regression: trips list + purchase bills render normal DD-MM-YYYY dates, zero NaN. TWO MINOR ISSUES: edit-trip save shows 'GO_BACK not handled' toast on fresh-browser (router.back with no history, add-trip.tsx:696 — save still succeeds); carried-over listBhattas super-admin scope filter (store.ts:546) still unfixed from iter 39. All test data cleaned (2 trips + 4 bhattas deleted); main agent's DC 60 dev row restored to pending after Clear Day test.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "add-trip.tsx edit save", "issue": "After editing a trip and saving, toast 'The action GO_BACK was not handled by any navigator' appears when the tab has no back history (fresh browser deep-link to /add-trip?editId=...). router.back() at add-trip.tsx:696 should use router.replace('/(tabs)/trips') like the create path (line 729). Trip + bhatta update still persisted correctly — cosmetic/web-preview navigation issue.", "testID": "add-trip-save", "priority": "LOW"},
+      {"component": "store.ts listBhattas", "issue": "CARRIED OVER from iteration 39 (still unfixed at store.ts:546): `(b.adminId ?? null) === scope` hides admin/supervisor-created bhattas from Super Admin when no tenant selected; rest of app uses filterByAdminScope semantics. Not retested with Super Admin this run (2FA avoidance) — admin-scope behavior verified correct for Ravi.", "testID": "allowance-pending-total", "priority": "HIGH"},
+      {"component": "Delete confirmation (driver-allowances.tsx:90, driver/[id].tsx)", "issue": "CARRIED OVER: Alert.alert is a no-op on react-native-web — trash icon delete confirmation cannot fire in web preview. Native unaffected. Not retested this run.", "testID": "allowance-del-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/driver/[id]", "issues": ["Daily Bhatta card: Clear Day / Clear row buttons and trash icon are ~26-30px tall — below 44pt minimum touch target (carried over)", "Otherwise correct 8pt spacing, readable labels, good contrast at 390x844"]},
+      {"screen": "/driver-allowances", "issues": ["Trip/Load label truncated with ellipsis at 390px width (e.g. 'DC LW-0…') — acceptable given numberOfLines=1, but consider a wider column or wrap for long labels"]}
+    ],
+    "react_native_issues": [
+      {"component": "global styles", "issue": "Carried-over console warnings seen again: 'shadow*' style props deprecated (use boxShadow), props.pointerEvents deprecated (use style.pointerEvents), '[Layout children]: No route named \"wallet\" exists in nested children' — /app/frontend/app/(tabs)/_layout.tsx. No NEW react-native issues this iteration."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_40.json",
+    "/app/test_reports/pytest/iteration_40_bhatta_loadwise.xml",
+    "/app/backend/tests/test_iteration_41_bhatta_loadwise.py",
+    "/tmp/lw_driver_bhatta_card.png",
+    "/tmp/lw_driver_manual2.png",
+    "/tmp/lw_driver_after_clearday.png",
+    "/tmp/lw_grid_paid.png",
+    "/tmp/lw_grid_pending.png",
+    "/tmp/lw_purchase_bills.png",
+    "/tmp/lw_t2_result.png"
+  ],
+  "action_items": [
+    "Fix store.ts listBhattas/addBhatta dedupe/getBhattaSummary to use filterByAdminScope semantics so Super Admin sees all tenants' bhattas (carried over from iter 39, still open at store.ts:540-553).",
+    "Edit-trip save: replace router.back() with router.replace('/(tabs)/trips') (or canGoBack guard) at add-trip.tsx:696 to avoid GO_BACK toast on history-less sessions.",
+    "Optional: web fallback (window.confirm) for bhatta delete confirmations; Alert.alert is a no-op on react-native-web.",
+    "Optional: bump Clear Day / Clear row / trash touch targets to 44pt.",
+    "Optional: address carried-over deprecations (shadow* -> boxShadow, pointerEvents prop, 'wallet' tab route)."
+  ],
+  "critical_code_review_comments": [
+    "store.ts addBhatta (555-610): trip-linked idempotency by (driverId, tripId, scope) verified live — edit re-save updated same row, no dup. Manual entries always append — verified two same-date manual saves = two rows.",
+    "add-trip.tsx saveAllowance builds YYYY-MM-DD from the visible DD-MM-YYYY text field (not ISO slice) so IST users never land on previous UTC day — correct; bhatta is best-effort and never blocks trip save.",
+    "markBhattaDayPaid (store.ts:634) only touches same driver+date+scope pending rows — verified 5 cleared, 2 pre-existing paid rows of same date untouched, history intact.",
+    "Backend DriverBhatta model (server.py:438-452) carries tripId/tripLabel Optional[str]; make_crud + /api/sync include them (pytest-verified).",
+    "UI TEST NOTE: AppLock PIN = logged-in user's PIN (9666 for Ravi, NOT 1111) — wrong PIN twice signs the session out to login screen.",
+    "Add Trip required fields now include purchase qty+rate, bill photo, site location in addition to customer/material/vehicle/driver — future UI tests must fill all."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_41_bhatta_loadwise.py (new, 9 tests)",
+    "/app/test_reports/pytest/iteration_40_bhatta_loadwise.xml (9/9 pass)",
+    "/app/test_reports/iteration_40.json"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% (all 7 review-request flows pass; 1 low-priority cosmetic toast on edit-save)"},
+  "seed_data_creation": "No persistent seed. UI tests created trips muez4p7i-5zc2ru3 (LW-001) & muez585f-s8nwegy (LW-002) for customer Lakescap/driver Pandu (Ravi tenant) + 4 bhattas (2 trip-linked ₹200, 2 manual ₹100) — ALL soft-deleted and verified gone via API. Main agent's dev bhatta muez4y02-oqmjw78 (DC 60, ₹450) was flipped to paid by the Clear Day test and RESTORED to pending via PATCH. Driver Pandu, customer Lakescap, vehicle/material untouched. Pandu final state = 7 rows (pre-test baseline).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login Ravi: fill login-phone 9666505054 / login-pin 9666 -> poll home-net-balance. AppLock PIN = user's own PIN (applock-key-9,6,6,6 for Ravi; 1,1,1,1 for Super Admin). Every page.goto re-triggers AppLock. Picker options: [data-testid=picker-option-<id>], click via JS evaluate (real click often 'outside viewport'). DateField = native <input type=date> on web — fill ISO YYYY-MM-DD. Bill photo: expect_file_chooser on add-trip-bill-photo-camera with /tmp/test_bill.jpg (exists). Add Trip requires purchase qty/rate too. Ravi tenant IDs: driver Pandu muevs7yb-rvmg5kj, customer Lakescap mu6m61i5-6lbmz49, material 20MM mu6m6kzm-8f75gge, vehicle mtvgkkim-vy4nk20. Site location: picker-option-__type_new__ then fill add-trip-sitelocation. Grid testIDs: allowance-tab-pending/paid, allowance-row-<id>, allowance-pending/paid/grand-total. Driver card: driver-bhatta-amount/date/save, bhatta-day-paid-<YYYY-MM-DD>, bhatta-paid-<id>, bhatta-del-<id>. OPEN BUG: store.ts listBhattas super-admin scope filter (iter 39). Today = 24 Sep 2026.",
+  "rca_of_issue": "GO_BACK toast RCA: edit-mode save calls router.back() (add-trip.tsx:696); when /add-trip?editId is opened as the first page of a fresh browser session there is no history entry, so expo-router logs 'The action GO_BACK was not handled'. Create-mode already uses router.replace('/(tabs)/trips') — edit mode should do the same or guard with router.canGoBack(). No functional impact: updateTrip + addBhatta both ran before the navigation call."
+}

@@ -654,11 +654,13 @@ export default function AddTripScreen() {
       payload.approvedAt = new Date().toISOString();
     }
     setSaving(true);
-    // Optional driver allowance → write as its own daily bhatta record
-    // keyed to the trip date. Best-effort: a failure here must not block
-    // the trip save. Returns the saved amount + driver name so the success
-    // toast can confirm exactly where the bhatta landed.
-    const saveAllowance = async (): Promise<{ amount: number; name: string } | null> => {
+    // Optional driver bhatta → write as its own LOAD-wise record linked to
+    // this trip. Multiple trips for the same driver on the same date create
+    // separate rows; re-saving this trip updates its own row via tripId.
+    // Best-effort: a failure here must not block the trip save.
+    const saveAllowance = async (
+      tripId: string | null,
+    ): Promise<{ amount: number; name: string } | null> => {
       const amt = parseFloat(driverAllowance);
       if (!driverId || !driverAllowance || isNaN(amt) || amt <= 0) return null;
       try {
@@ -668,7 +670,14 @@ export default function AddTripScreen() {
         const dayKey = m
           ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
           : iso.slice(0, 10);
-        await addBhatta({ driverId, date: dayKey, amount: amt });
+        const loadLabel = `${dcNo ? `DC ${dcNo}` : "Load"}${custName ? ` · ${custName}` : ""}`;
+        await addBhatta({
+          driverId,
+          date: dayKey,
+          amount: amt,
+          tripId,
+          tripLabel: loadLabel,
+        });
         return { amount: amt, name: driverName || "Driver" };
       } catch {
         /* bhatta is supplementary — trip save must not fail on this */
@@ -680,14 +689,15 @@ export default function AddTripScreen() {
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
-        const bhatta = await saveAllowance();
+        const bhatta = await saveAllowance(params.editId);
         toast.success(
           `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}`,
         );
-        router.back();
+        if (router.canGoBack()) router.back();
+        else router.replace("/(tabs)/trips");
       } else {
         const created = await addTrip(payload);
-        const bhatta = await saveAllowance();
+        const bhatta = await saveAllowance(created.id);
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.
         if (isSupervisor) {

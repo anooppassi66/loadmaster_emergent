@@ -207,8 +207,8 @@ export default function ManageScreen() {
         {hasAccess(me, "canAccessDrivers") ? (
           <Row
             icon="🪙"
-            label="Driver Allowances"
-            hint="Daily bhatta grid — pending & paid"
+            label="Driver Daily Bhatta"
+            hint="Driver-wise daily bhatta · pending & paid"
             testID="manage-driver-allowances"
             onPress={() => router.push("/driver-allowances")}
           />

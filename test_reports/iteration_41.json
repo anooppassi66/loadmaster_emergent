@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 41 — focused retest of the three follow-up fixes to the load-wise Driver Bhatta feature (all verified PASS). (1) REGRESSION after scope fix: backend pytest 9/9 PASS (test_iteration_41_bhatta_loadwise.py -> iteration_41_bhatta_regression.xml): tripId/tripLabel round-trip, two loads same date stay separate, row-clear isolation, day-clear keeps history, trip-linked PATCH no-dup, delta+full sync carry fields, trips/purchase_bills regression. UI as Admin Ravi: created disposable trip TEST-LW-901 (muezpccy-u7in7zx) + trip-linked bhatta muezpcd3-9sybqcz ₹200 — separate row, no daily merge. (2) SUPER ADMIN SCOPE FIX: UI blocked by device-verification 2FA (6-digit email code actually sent via integration, not retrievable — anticipated by review request). Verified via store path: listBhattas now uses filterByAdminScope (store.ts:545, scope null returns ALL rows at store.ts:1929); addBhatta dedupe (store.ts:569) and markBhattaDayPaid (store.ts:645) both guarded with 'scope === null ||' so Super Admin 'All Tenants' sees/updates admin-created bhattas without duplicates; no remaining unguarded '(adminId ?? null) === scope' sites. API confirms backend serves all rows unscoped (10 rows, adminId set). (3) DELETE CONFIRM ON WEB: driver-allowances trash tap fired a REAL window.confirm ('Delete allowance entry? 27-01-2026 · Pandu · ₹250.00 will be permanently removed...'); DISMISS -> row kept; ACCEPT -> row deleted from grid and backend (GET confirms gone). driver/[id].tsx:278-283 has the identical globalThis.confirm fallback (code-verified, not UI-tested). (4) EDIT-TRIP GO_BACK FIX: fresh-session deep-link to /add-trip?editId=... (no nav history), changed bhatta 200->250, save -> NO 'GO_BACK not handled' toast and NO console error (canGoBack()/replace guard at add-trip.tsx:696-697 works; landed on /trips), and bhatta row stayed EXACTLY ONE per tripId (same id muezpcd3-9sybqcz updated to ₹250, API-verified). Cleanup: disposable trip + bhatta deleted; DC 60 baseline row restored to pending. NO NEW ISSUES FOUND.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/driver/[id] + /driver-allowances", "issues": ["Carried over: Clear Day / Clear row / trash touch targets ~26-30px tall (below 44pt minimum) — not retested this run", "Carried over: Trip/Load label truncates with ellipsis at 390px width"]}
+    ],
+    "react_native_issues": [
+      {"component": "global styles", "issue": "Carried-over console warnings observed again this run (no new ones): 'shadow*' style props deprecated (use boxShadow), props.pointerEvents deprecated (use style.pointerEvents), '[Layout children]: No route named \"wallet\" exists in nested children' — /app/frontend/app/(tabs)/_layout.tsx. Reference: seen in browser console during all test runs."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_41.json",
+    "/app/test_reports/pytest/iteration_41_bhatta_regression.xml",
+    "/app/backend/tests/test_iteration_41_bhatta_loadwise.py",
+    "/tmp/it41_form_filled.png",
+    "/tmp/it41_after_edit.png",
+    "/tmp/it41_grid_after_delete.png",
+    "/tmp/it41_sa_2fa.png"
+  ],
+  "action_items": [
+    "No blockers. Optional/carried over only: bump Clear Day / Clear row / trash touch targets to 44pt; address shadow* -> boxShadow and pointerEvents prop deprecations; fix 'wallet' tab route warning in (tabs)/_layout.tsx.",
+    "NOTE for E1: DC 60 baseline bhatta (muez4y02-oqmjw78) was found PAID at test start with paidAt = iter-40's Clear Day test timestamp (2026-09-24T03:37:40Z) — iter-40's restore-to-pending PATCH did not stick (possibly overwritten by a stale-client sync or re-flipped during fix dev-testing). I restored it to pending again via PATCH; verify it stays."
+  ],
+  "critical_code_review_comments": [
+    "store.ts listBhattas (540-551): filterByAdminScope semantics now consistent with the rest of the app — Super Admin scope null returns all rows incl. legacy; admin/supervisor scoped by adminId. Old strict-null-match bug fully removed (grep-verified no unguarded sites).",
+    "store.ts addBhatta (553-608) & markBhattaDayPaid (632-660): '(scope === null || (b.adminId ?? null) === scope)' — super admin matches any tenant for dedupe/day-clear, so 'All Tenants' view updates admin-created rows without duplicates. LIVE-verified for admin scope: edit re-save updated same row (200->250), no dup.",
+    "add-trip.tsx:696-697: 'if (router.canGoBack()) router.back(); else router.replace(\"/(tabs)/trips\")' — verified live on a fresh-history deep-link edit: no GO_BACK toast/console error, clean landing on /trips.",
+    "driver-allowances.tsx:102-107 & driver/[id].tsx:278-283: globalThis.confirm() web fallback with native Alert.alert fallback — verified live on web (dialog fires, dismiss keeps, accept deletes).",
+    "2FA: /api/2fa/send stores codes in-memory with 5-min TTL and sends via the real email integration (202 Accepted) — code not logged, so fresh-browser Super Admin UI testing is genuinely blocked; store/API-path verification is the correct fallback."
+  ],
+  "updated_files": [
+    "/app/test_reports/pytest/iteration_41_bhatta_regression.xml (9/9 pass)",
+    "/app/test_reports/iteration_41.json"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% (3 fix-verification flows PASS; Super Admin UI blocked by expected 2FA — verified via store/API path)"},
+  "seed_data_creation": "No persistent seed. Created and DELETED: trip muezpccy-u7in7zx (DC TEST-LW-901, Lakescap/Pandu, 2026-01-27) + trip-linked bhatta muezpcd3-9sybqcz (₹200 -> edited to ₹250 -> deleted via UI confirm-accept flow). Pytest TEST_ rows auto-soft-deleted by fixture. Baseline restored: DC 60 bhatta muez4y02-oqmjw78 PATCHed back to pending (paidAt null). Final state: 10 baseline bhattas, 1 pending (DC 60), 9 paid — driver Pandu/customer Lakescap/vehicle/material untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 3 follow-up fixes verified. Super Admin UI login triggers device-verification 2FA (email code, in-memory backend store, not retrievable) — use store-path/API verification for super-admin scope questions. Login Ravi: login-phone 9666505054 / login-pin 9666 -> home-net-balance. AppLock = user's own PIN; appears after every page.goto (applock-key-<digit>). Fresh deep-links redirect to Home after login — navigate again post-login. Picker options clicked via JS evaluate ([data-testid=picker-option-<id>]). Playwright dialog handlers: dialog.accept()/dismiss() are ASYNC in Python — wrap in asyncio.ensure_future or the page stays blocked. Add Trip requires: customer, material, bill photo (file chooser on add-trip-bill-photo-camera, /tmp/test_bill.jpg), purchase+sale qty/rate, vehicle, driver, site location (picker-option-__type_new__ then fill add-trip-sitelocation). Edit-mode allowance field is NOT pre-filled (bhatta is separate entity) — expected. Baseline: DC 60 bhatta muez4y02-oqmjw78 should be PENDING — verify it hasn't been re-flipped (see action_items note). Server time ~24 Sep 2026.",
+  "rca_of_issue": "No bugs found this iteration. Verification notes: (1) GO_BACK fix — router.canGoBack() guard at add-trip.tsx:696 correctly detects history-less fresh sessions and falls back to router.replace('/(tabs)/trips'); verified with a fresh-browser deep-link edit (zero GO_BACK console errors vs iter 40). (2) Delete-confirm — typeof globalThis.confirm === 'function' gate routes web to native window.confirm (Playwright dialog event fired with full message), native keeps Alert.alert. (3) Scope fix — filterByAdminScope(list, null) returns the full list, so Super Admin 'All Tenants' sees admin-created bhattas; dedupe/day-clear write paths use 'scope === null ||' guards to match across tenants. Pre-existing anomaly (not from this iteration): DC 60 baseline row was paid at test start with iter-40 Clear Day timestamp — iter-40's restore PATCH didn't persist; restored again."
+}

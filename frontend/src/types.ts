@@ -480,9 +480,13 @@ export type DriverBhatta = {
   id: string;
   adminId?: string | null;
   driverId: string;
-  date: string; // YYYY-MM-DD — one record per day, never merged
+  date: string; // YYYY-MM-DD — multiple loads on the same date stay separate
   amount: number;
   status: BhattaStatus;
+  /** Linked trip/load id when auto-created from Add Trip. */
+  tripId?: string | null;
+  /** Human-readable load label (DC no · customer) for history. */
+  tripLabel?: string;
   paidAt?: string | null; // ISO timestamp when status flips to "paid"
   createdAt?: string;
   updatedAt?: string;

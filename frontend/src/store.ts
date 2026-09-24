@@ -531,51 +531,62 @@ export async function setAttendance(
   return rec;
 }
 
-// ------------------ Driver Daily Bhatta ------------------
-// One record per driver per date (never merged). Status starts
-// "pending"; markBhattaPaid flips it and stamps paidAt.
+// ------------------ Driver Load-wise Bhatta ------------------
+// One record per driver per TRIP/LOAD. Multiple loads on the same date are
+// separate rows; never merged by date. Manual entries (no tripId) also create
+// their own row on every save. Status starts "pending"; markBhattaPaid flips
+// a single load, markBhattaDayPaid clears every load for that date.
 
 export async function listBhattas(driverId?: string): Promise<DriverBhatta[]> {
   const scope = await getMyAdminScope();
   const list = await readList<DriverBhatta>(K.driverBhattas);
-  return list
-    .filter(
-      (b) =>
-        (b.adminId ?? null) === scope &&
-        (!driverId || b.driverId === driverId),
-    )
-    .sort((a, b) => (a.date < b.date ? 1 : -1)); // newest date first
+  // filterByAdminScope keeps Super Admin's "All Tenants" view (scope null)
+  // seeing admin-created rows instead of hiding them behind a strict null match.
+  return filterByAdminScope(list, scope)
+    .filter((b) => !driverId || b.driverId === driverId)
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || "").localeCompare(a.createdAt || "");
+    }); // newest date first, then newest load first
 }
 
 export async function addBhatta(input: {
   driverId: string;
   date: string; // YYYY-MM-DD
   amount: number;
+  tripId?: string | null;
+  tripLabel?: string;
 }): Promise<DriverBhatta> {
   const list = await readList<DriverBhatta>(K.driverBhattas);
   const scope = await getMyAdminScope();
-  // If a record already exists for this exact date, treat it as an edit
-  // (update the amount) rather than creating a duplicate day entry.
-  const idx = list.findIndex(
-    (b) =>
-      b.driverId === input.driverId &&
-      b.date === input.date &&
-      (b.adminId ?? null) === scope,
-  );
-  if (idx !== -1) {
-    const cur = list[idx];
-    const next: DriverBhatta = {
-      ...cur,
-      amount: input.amount,
-      updatedAt: new Date().toISOString(),
-    };
-    list[idx] = next;
-    await writeList(K.driverBhattas, list);
-    pushUpdate("driver_bhattas", cur.id, {
-      amount: next.amount,
-      updatedAt: next.updatedAt,
-    });
-    return next;
+  // Trip-linked bhatta is idempotent: approving/editing the same trip again
+  // updates that load's entry instead of creating a duplicate load.
+  if (input.tripId) {
+    const idx = list.findIndex(
+      (b) =>
+        b.driverId === input.driverId &&
+        b.tripId === input.tripId &&
+        (scope === null || (b.adminId ?? null) === scope),
+    );
+    if (idx !== -1) {
+      const cur = list[idx];
+      const next: DriverBhatta = {
+        ...cur,
+        date: input.date,
+        amount: input.amount,
+        tripLabel: input.tripLabel ?? cur.tripLabel,
+        updatedAt: new Date().toISOString(),
+      };
+      list[idx] = next;
+      await writeList(K.driverBhattas, list);
+      pushUpdate("driver_bhattas", cur.id, {
+        date: next.date,
+        amount: next.amount,
+        tripLabel: next.tripLabel,
+        updatedAt: next.updatedAt,
+      });
+      return next;
+    }
   }
   const rec: DriverBhatta = {
     id: uid(),
@@ -584,6 +595,8 @@ export async function addBhatta(input: {
     date: input.date,
     amount: input.amount,
     status: "pending",
+    tripId: input.tripId ?? null,
+    tripLabel: input.tripLabel || undefined,
     paidAt: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -613,6 +626,37 @@ export async function markBhattaPaid(id: string): Promise<DriverBhatta | null> {
     updatedAt: now,
   });
   return next;
+}
+
+/** Mark every pending load-wise bhatta for one driver on one date as paid. */
+export async function markBhattaDayPaid(
+  driverId: string,
+  date: string,
+): Promise<number> {
+  const list = await readList<DriverBhatta>(K.driverBhattas);
+  const scope = await getMyAdminScope();
+  const now = new Date().toISOString();
+  let changed = 0;
+  const next = list.map((b) => {
+    if (
+      b.driverId === driverId &&
+      b.date === date &&
+      b.status !== "paid" &&
+      (scope === null || (b.adminId ?? null) === scope)
+    ) {
+      changed += 1;
+      const updated: DriverBhatta = { ...b, status: "paid", paidAt: now, updatedAt: now };
+      pushUpdate("driver_bhattas", b.id, {
+        status: "paid",
+        paidAt: now,
+        updatedAt: now,
+      });
+      return updated;
+    }
+    return b;
+  });
+  if (changed > 0) await writeList(K.driverBhattas, next);
+  return changed;
 }
 
 export async function deleteBhatta(id: string): Promise<boolean> {

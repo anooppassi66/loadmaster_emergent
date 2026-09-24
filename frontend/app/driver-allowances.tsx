@@ -26,11 +26,11 @@ import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 
 /**
- * Driver Allowance Grid — a single date-wise ledger of every driver's
- * daily bhatta (allowance) records. Columns: Date · Driver · Amount ·
- * Status · Clear/Paid · Delete. Pending and Paid are summarised at the
- * top; rows sort newest-first. All records live in driver_bhattas and
- * sync across devices.
+ * Driver Allowance Grid — a load-wise ledger of every driver's bhatta
+ * records. Columns: Date · Driver · Trip/Load · Amount · Status ·
+ * Clear/Paid · Delete. Multiple loads on the same date stay as separate
+ * rows. Pending and Paid are summarised at the top; rows sort newest-first.
+ * All records live in driver_bhattas and sync across devices.
  */
 export default function DriverAllowancesScreen() {
   const insets = useSafeAreaInsets();
@@ -87,28 +87,34 @@ export default function DriverAllowancesScreen() {
 
   const onDelete = useCallback(
     (r: DriverBhatta) => {
-      Alert.alert(
-        "Delete allowance entry?",
-        `${formatDate(r.date + "T00:00:00")} · ${driverName(r.driverId)} · ${formatCurrency(
-          r.amount,
-        )} will be permanently removed. The driver and trip are not affected.`,
-        [
-          { text: "Keep", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await deleteBhatta(r.id);
-                toast.success("Allowance entry deleted.");
-                await load();
-              } catch (e: any) {
-                toast.error(e?.message || "Could not delete.");
-              }
-            },
+      const doDelete = async () => {
+        try {
+          await deleteBhatta(r.id);
+          toast.success("Allowance entry deleted.");
+          await load();
+        } catch (e: any) {
+          toast.error(e?.message || "Could not delete.");
+        }
+      };
+      const msg = `${formatDate(r.date + "T00:00:00")} · ${driverName(r.driverId)} · ${formatCurrency(
+        r.amount,
+      )} will be permanently removed. The driver and trip are not affected.`;
+      if (typeof (globalThis as any).confirm === "function") {
+        if ((globalThis as any).confirm(`Delete allowance entry?\n${msg}`)) {
+          void doDelete();
+        }
+        return;
+      }
+      Alert.alert("Delete allowance entry?", msg, [
+        { text: "Keep", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            void doDelete();
           },
-        ],
-      );
+        },
+      ]);
     },
     [toast, load, driverName],
   );
@@ -182,10 +188,11 @@ export default function DriverAllowancesScreen() {
 
         {/* Grid header */}
         <View style={styles.gridHeader}>
-          <Text style={[styles.gHead, { flex: 1.1 }]}>Date</Text>
-          <Text style={[styles.gHead, { flex: 1.4 }]}>Driver</Text>
-          <Text style={[styles.gHead, { flex: 1 }]}>Amount</Text>
-          <Text style={[styles.gHead, { width: 104, textAlign: "center" }]}>
+          <Text style={[styles.gHead, { flex: 1 }]}>Date</Text>
+          <Text style={[styles.gHead, { flex: 1.15 }]}>Driver</Text>
+          <Text style={[styles.gHead, { flex: 1.15 }]}>Trip/Load</Text>
+          <Text style={[styles.gHead, { flex: 0.9 }]}>Amount</Text>
+          <Text style={[styles.gHead, { width: 96, textAlign: "center" }]}>
             {tab === "pending" ? "Action" : "Paid At"}
           </Text>
         </View>
@@ -197,7 +204,7 @@ export default function DriverAllowancesScreen() {
               title={`No ${tab} allowances`}
               subtitle={
                 tab === "pending"
-                  ? "Add an allowance when saving a trip — it appears here."
+                  ? "Save a trip with bhatta — every load appears here as its own row."
                   : "Cleared allowances move here with their paid time."
               }
             />
@@ -209,7 +216,7 @@ export default function DriverAllowancesScreen() {
               style={styles.gridRow}
               testID={`allowance-row-${r.id}`}
             >
-              <View style={{ flex: 1.1 }}>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.gDate}>
                   {formatDate(r.date + "T00:00:00")}
                 </Text>
@@ -222,10 +229,13 @@ export default function DriverAllowancesScreen() {
                   </Text>
                 ) : null}
               </View>
-              <Text style={[styles.gDriver, { flex: 1.4 }]} numberOfLines={1}>
+              <Text style={[styles.gDriver, { flex: 1.15 }]} numberOfLines={1}>
                 {driverName(r.driverId)}
               </Text>
-              <Text style={[styles.gAmount, { flex: 1 }]} numberOfLines={1}>
+              <Text style={[styles.gLoad, { flex: 1.15 }]} numberOfLines={1}>
+                {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
+              </Text>
+              <Text style={[styles.gAmount, { flex: 0.9 }]} numberOfLines={1}>
                 {formatCurrency(r.amount)}
               </Text>
               {tab === "pending" ? (
@@ -360,6 +370,7 @@ const styles = StyleSheet.create({
   gDate: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
   gPaidAt: { fontSize: 10, color: colors.muted, marginTop: 1 },
   gDriver: { fontSize: 12, fontWeight: "600", color: colors.onSurface },
+  gLoad: { fontSize: 11, fontWeight: "600", color: colors.muted },
   gAmount: {
     fontFamily: monoFont,
     fontSize: 13,
@@ -367,7 +378,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   gActions: {
-    width: 104,
+    width: 96,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
