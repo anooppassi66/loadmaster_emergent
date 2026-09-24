@@ -80,6 +80,27 @@ export default function PurchaseBillsScreen() {
   };
 
   const onDelete = (b: PurchaseBill) => {
+    const doDelete = async () => {
+      try {
+        await deletePurchaseBill(b.id);
+        toast.show("Deleted");
+        load();
+      } catch (e: any) {
+        toast.error(e?.message || "Could not delete purchase bill");
+      }
+    };
+    // Alert.alert is a no-op on the web preview, so use the browser's
+    // confirm() there; native keeps the proper destructive dialog.
+    if (typeof (globalThis as any).confirm === "function") {
+      if (
+        (globalThis as any).confirm(
+          `Delete purchase bill?\n${b.sellerName} · ${b.invoiceNo}. This cannot be undone.`,
+        )
+      ) {
+        void doDelete();
+      }
+      return;
+    }
     Alert.alert(
       "Delete purchase bill?",
       `${b.sellerName} · ${b.invoiceNo}. This cannot be undone.`,
@@ -88,10 +109,8 @@ export default function PurchaseBillsScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: async () => {
-            await deletePurchaseBill(b.id);
-            toast.show("Deleted");
-            load();
+          onPress: () => {
+            void doDelete();
           },
         },
       ],

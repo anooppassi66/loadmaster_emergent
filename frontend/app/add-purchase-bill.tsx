@@ -58,6 +58,27 @@ const GSTR2B_OPTIONS = [
   { id: "verified", label: "Verified" },
 ];
 
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+function dmyFromDate(d: Date): string {
+  return `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`;
+}
+/** DateField speaks DD-MM-YYYY. Older saved rows may be ISO; normalize both
+ *  to DD-MM-YYYY so the picker, list and reports render one format. */
+function toDMY(value: string): string {
+  const raw = (value || "").trim();
+  const dmy = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (dmy) return `${pad2(parseInt(dmy[1], 10))}-${pad2(parseInt(dmy[2], 10))}-${dmy[3]}`;
+  const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (ymd) return `${pad2(parseInt(ymd[3], 10))}-${pad2(parseInt(ymd[2], 10))}-${ymd[1]}`;
+  const d = new Date(raw);
+  return isNaN(d.getTime()) ? raw : dmyFromDate(d);
+}
+function todayDMY(): string {
+  return dmyFromDate(new Date());
+}
+
 export default function AddPurchaseBillScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -68,9 +89,7 @@ export default function AddPurchaseBillScreen() {
   const [sellerName, setSellerName] = useState("");
   const [gstin, setGstin] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [invoiceDate, setInvoiceDate] = useState(() =>
-    new Date().toISOString().slice(0, 10),
-  );
+  const [invoiceDate, setInvoiceDate] = useState(() => todayDMY());
   const [taxable, setTaxable] = useState("");
   const [total, setTotal] = useState("");
   const [gstr2b, setGstr2b] = useState<"pending" | "verified">("pending");
@@ -88,7 +107,7 @@ export default function AddPurchaseBillScreen() {
       setSellerName(b.sellerName);
       setGstin(b.sellerGstin || "");
       setInvoiceNo(b.invoiceNo);
-      setInvoiceDate(b.invoiceDate);
+      setInvoiceDate(toDMY(b.invoiceDate));
       setTaxable(b.taxableAmount ? String(b.taxableAmount) : "");
       setTotal(b.totalAmount ? String(b.totalAmount) : "");
       setGstr2b(b.gstr2bStatus === "verified" ? "verified" : "pending");
@@ -194,7 +213,7 @@ export default function AddPurchaseBillScreen() {
       sellerName: sellerName.trim(),
       sellerGstin: gstin.trim(),
       invoiceNo: invoiceNo.trim(),
-      invoiceDate,
+      invoiceDate: toDMY(invoiceDate),
       taxableAmount: parseFloat(taxable) || 0,
       totalAmount: parseFloat(total) || 0,
       gstr2bStatus: gstr2b,

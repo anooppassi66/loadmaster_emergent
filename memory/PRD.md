@@ -1847,4 +1847,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - It now always renders below Driver, stays disabled with "Select driver first" until a driver is picked, then enables and labels itself `Bhatta for <Driver>`.
 
 **Files changed:** `frontend/app/add-trip.tsx`.
+
+### Fix — Purchase Bills date + Delete on web
+- `src/store.ts` `formatDate` now accepts DD-MM-YYYY and date-only ISO without UTC day-shift, so older purchase bills no longer render `NaN-NaN-NaN`. Full timestamps still use normal Date parsing.
+- `app/add-purchase-bill.tsx` now initializes and saves Invoice Date in the same DD-MM-YYYY format DateField emits, and normalizes legacy ISO values when editing.
+- `app/purchase-bills.tsx` Delete now uses `window.confirm` on web (Alert.alert is a no-op there) and keeps the native destructive dialog on phones; delete errors are toasted.
+
+**Files changed:** `frontend/src/store.ts`, `frontend/src/types.ts`, `frontend/app/add-purchase-bill.tsx`, `frontend/app/purchase-bills.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

@@ -501,7 +501,7 @@ export type PurchaseBill = {
   sellerName: string;
   sellerGstin?: string;
   invoiceNo: string;
-  invoiceDate: string; // YYYY-MM-DD
+  invoiceDate: string; // DD-MM-YYYY (DateField display format; formatDate tolerates legacy ISO)
   taxableAmount: number;
   totalAmount: number;
   billPhoto?: string; // data URL / file URI

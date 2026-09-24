@@ -1517,7 +1517,23 @@ export function formatCurrency(n: number): string {
 }
 
 export function formatDate(iso: string): string {
-  const d = new Date(iso);
+  const raw = (iso || "").trim();
+  if (!raw) return "—";
+  let d: Date;
+  // DateField captures DD-MM-YYYY; some older rows may still be ISO.
+  // Accept both so legacy purchase bills never render as NaN-NaN-NaN.
+  const dmy = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  // Date-only ISO (YYYY-MM-DD) is built as a local date so it never shifts
+  // a day in IST. Full timestamps still go through Date for local time.
+  const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (dmy) {
+    d = new Date(parseInt(dmy[3], 10), parseInt(dmy[2], 10) - 1, parseInt(dmy[1], 10));
+  } else if (ymd) {
+    d = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+  } else {
+    d = new Date(raw);
+  }
+  if (isNaN(d.getTime())) return raw;
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const yyyy = d.getFullYear();
