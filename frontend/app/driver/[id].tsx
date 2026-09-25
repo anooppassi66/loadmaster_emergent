@@ -1411,11 +1411,13 @@ const styles = StyleSheet.create({
   bhattaDayClearBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     backgroundColor: colors.success,
     borderRadius: radius.sm,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 7,
+    minHeight: 44,
   },
   bhattaDayClearText: {
     color: "#FFFFFF",
@@ -1472,11 +1474,14 @@ const styles = StyleSheet.create({
   bhattaPayBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     backgroundColor: colors.success,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radius.sm,
+    minHeight: 44,
+    minWidth: 72,
   },
   bhattaPayText: {
     color: "#FFFFFF",
@@ -1484,7 +1489,12 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   bhattaDelBtn: {
-    padding: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.errorBg,
   },
   bhattaPaidPill: {
     backgroundColor: "#ECFDF5",

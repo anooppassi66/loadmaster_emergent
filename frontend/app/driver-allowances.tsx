@@ -188,11 +188,11 @@ export default function DriverAllowancesScreen() {
 
         {/* Grid header */}
         <View style={styles.gridHeader}>
-          <Text style={[styles.gHead, { flex: 1 }]}>Date</Text>
-          <Text style={[styles.gHead, { flex: 1.15 }]}>Driver</Text>
-          <Text style={[styles.gHead, { flex: 1.15 }]}>Trip/Load</Text>
-          <Text style={[styles.gHead, { flex: 0.9 }]}>Amount</Text>
-          <Text style={[styles.gHead, { width: 96, textAlign: "center" }]}>
+          <Text style={[styles.gHead, { flex: 0.9 }]}>Date</Text>
+          <Text style={[styles.gHead, { flex: 1 }]}>Driver</Text>
+          <Text style={[styles.gHead, { flex: 0.9 }]}>Trip/Load</Text>
+          <Text style={[styles.gHead, { flex: 1.25 }]}>Amount</Text>
+          <Text style={[styles.gHead, { width: 116, textAlign: "center" }]}>
             {tab === "pending" ? "Action" : "Paid At"}
           </Text>
         </View>
@@ -216,7 +216,7 @@ export default function DriverAllowancesScreen() {
               style={styles.gridRow}
               testID={`allowance-row-${r.id}`}
             >
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 0.9 }}>
                 <Text style={styles.gDate}>
                   {formatDate(r.date + "T00:00:00")}
                 </Text>
@@ -229,13 +229,13 @@ export default function DriverAllowancesScreen() {
                   </Text>
                 ) : null}
               </View>
-              <Text style={[styles.gDriver, { flex: 1.15 }]} numberOfLines={1}>
+              <Text style={[styles.gDriver, { flex: 1 }]} numberOfLines={1}>
                 {driverName(r.driverId)}
               </Text>
-              <Text style={[styles.gLoad, { flex: 1.15 }]} numberOfLines={1}>
+              <Text style={[styles.gLoad, { flex: 0.9 }]} numberOfLines={1}>
                 {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
               </Text>
-              <Text style={[styles.gAmount, { flex: 0.9 }]} numberOfLines={1}>
+              <Text style={[styles.gAmount, { flex: 1.25 }]} numberOfLines={1}>
                 {formatCurrency(r.amount)}
               </Text>
               {tab === "pending" ? (
@@ -373,28 +373,38 @@ const styles = StyleSheet.create({
   gLoad: { fontSize: 11, fontWeight: "600", color: colors.muted },
   gAmount: {
     fontFamily: monoFont,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.brandPrimary,
   },
   gActions: {
-    width: 96,
+    width: 116,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 6,
+    gap: 8,
   },
   payBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
+    justifyContent: "center",
+    gap: 4,
     backgroundColor: colors.success,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.sm,
+    minHeight: 44,
+    minWidth: 64,
   },
   payBtnText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
-  delBtn: { padding: 4 },
+  delBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.errorBg,
+  },
   paidPill: {
     backgroundColor: "#ECFDF5",
     borderColor: "#A7F3D0",

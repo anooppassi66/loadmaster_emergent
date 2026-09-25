@@ -1866,4 +1866,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Scope fix: Super Admin "All Tenants" sees admin-created bhattas; trip-linked lookup/day-clear are scope-safe. Verified by testing agent iterations 40-41 (backend 9/9 pytest + frontend flows).
 
 **Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/app/add-trip.tsx`, `frontend/app/driver/[id].tsx`, `frontend/app/driver-allowances.tsx`, `frontend/app/manage.tsx`, `frontend/app/_layout.tsx`.
+
+### Polish — Bhatta grid touch targets
+- Driver Allowances and Driver Details bhatta Clear/Paid, Clear Day, and trash buttons now use 44pt-minimum touch targets.
+- Rebalanced the Driver Allowances grid columns after enlarging actions so amounts stay readable on a 390px phone.
+
+**Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
