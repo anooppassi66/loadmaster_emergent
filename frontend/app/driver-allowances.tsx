@@ -251,7 +251,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                     <Text style={styles.payBtnText}>Paid</Text>
                   </Pressable>
                   <Pressable
@@ -263,7 +263,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
                   </Pressable>
                 </View>
               ) : (
@@ -280,7 +280,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
                   </Pressable>
                 </View>
               )}
@@ -399,19 +399,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
     backgroundColor: colors.success,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    minHeight: 48,
-    minWidth: 92,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    minHeight: 44,
+    minWidth: 78,
   },
-  payBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "900" },
+  payBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
   delBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FDECEC",

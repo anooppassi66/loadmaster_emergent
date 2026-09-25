@@ -1878,4 +1878,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Driver Allowances pending rows now wrap the action row full-width so the larger buttons never squeeze Date/Driver/Trip/Amount columns; added header column spacing.
 
 **Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
+
+### Polish — Compact bhatta buttons
+- Reduced the bhatta Clear / Clear Day / delete buttons back to a compact size while keeping the green + soft-pink style, so amounts and DC labels no longer wrap awkwardly.
+
+**Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
