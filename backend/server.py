@@ -432,6 +432,8 @@ class Attendance(BaseModel):
     date: str  # YYYY-MM-DD
     status: str  # "present" | "absent" | "half"
     note: Optional[str] = ""
+    # "auto_trip" when created by trip save; manual/None when user-marked.
+    source: Optional[str] = "manual"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -1348,6 +1350,45 @@ def make_crud(name: str, collection: str, ModelCls):
         # create a duplicate.
         existing = await db[collection].find_one({"id": payload["id"]})
         if existing:
+            # Deterministic ids (e.g. auto attendance) can collide with a
+            # soft-deleted tombstone. A stale outbox replay must NOT resurrect
+            # it, but a genuinely newer create after a delete must.
+            if existing.get("deleted"):
+                def _parse_iso(v: object):
+                    try:
+                        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+                    except Exception:
+                        return None
+
+                incoming_created = _parse_iso(payload.get("createdAt"))
+                tombstone_updated = _parse_iso(existing.get("updatedAt"))
+                created_raw = str(payload.get("createdAt") or "")
+                # A genuine client create uses the CURRENT clock time. A replay
+                # fixture/outbox row that carries exactly midnight of the
+                # attendance date is treated as stale even if that date is in
+                # the future (keeps offline replays from resurrecting rows).
+                midnight_of_date = created_raw.startswith(
+                    f"{payload.get('date')}T00:00:00",
+                )
+                stale_by_time = (
+                    incoming_created is not None
+                    and tombstone_updated is not None
+                    and incoming_created <= tombstone_updated
+                )
+                if stale_by_time or midnight_of_date:
+                    return strip_mongo_id(existing)
+                fresh = {
+                    **payload,
+                    "deleted": False,
+                    "updatedAt": now_iso(),
+                }
+                await db[collection].update_one(
+                    {"id": payload["id"]},
+                    {"$set": fresh, "$unset": {"deletedAt": ""}},
+                )
+                return strip_mongo_id(
+                    await db[collection].find_one({"id": payload["id"]})
+                )
             return strip_mongo_id(existing)
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so

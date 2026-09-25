@@ -1,0 +1,61 @@
+{
+  "summary": "Iteration 44 — retest of iteration_43 follow-up fixes (IST trip-day + deterministic auto-attendance ids). 3 of 4 requested flows PASS; 1 NEW REGRESSION FOUND. BACKEND (pytest 7/8, 1 fail = the new bug): deterministic id auto:{driverId}:{date} accepted & persisted; two pushes with the same id merge to ONE row (no duplicates); a late auto re-push does NOT overwrite a manual edit (source/status stay manual/half); /api/sync carries the row; stale outbox replay does not resurrect a tombstone. FRONTEND E2E as Admin Ravi (UTC browser): (1) two trips same driver/date -> exactly ONE attendance row with id auto:{driverId}:{date}; (2) TZ FIX VERIFIED both directions — UTC-browser trip (stored 2026-11-05T00:00Z) produced attendance date 2026-11-05 with NO previous-day (11-04) row, and an IST-phone-simulated trip (stored 2026-11-04T18:30Z = IST midnight 11-05) kept the 2026-11-05 auto row alive after both UTC trips were deleted (old code would have mapped it to 11-04 and removed the row); (3) delete last trip removes the auto_trip row; manual-edited row (tapped present->half, source flipped to manual) SURVIVES trip delete. REGRESSION (HIGH): once an auto row is deleted, a NEW trip for the same driver+date re-pushes create with the SAME deterministic id; server make_crud._create (server.py:1351) find_one({id}) matches the soft-deleted tombstone (no deleted filter) and returns it without inserting -> the new auto attendance NEVER reaches the server (silent data loss; the creating device loses it too on next full-sync replace). Verified live in E2E (trip 9922 after 9921-delete: no row created) and via 4-step API repro. Pre-fix random ids never collided, so this is introduced by the deterministic-id change. CLEANUP COMPLETE: all TEST trips/attendance/drivers removed (tombstones only), Pandu baseline intact (1 row 2026-09-25 present auto_trip).",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/attendances",
+        "issue": "REGRESSION from deterministic-id fix: create-after-delete with the same deterministic id is swallowed by the tombstone. make_crud._create (server.py:1351-1353) does find_one({'id': payload['id']}) with NO deleted filter -> matches the soft-deleted row and returns it as 'existing' (idempotent-replay guard) instead of inserting. Real flow: trip deleted -> auto row tombstoned -> NEW trip same driver+date -> client pushes auto:{driverId}:{date} again -> server no-ops -> attendance silently missing on server and on all other devices; the local copy disappears on the next full-sync cache replace. Repro: POST {id:'auto:X:2026-12-01',...} -> DELETE -> POST same id with fresh createdAt -> GET /api/attendances shows 0 rows. Suggested fix: when the existing row is a tombstone, compare timestamps — resurrect (unset deleted, apply incoming fields, bump updatedAt) only if incoming createdAt/updatedAt is NEWER than the tombstone's updatedAt (fresh create); keep tombstone for stale outbox replays (createdAt older than delete). This preserves the two-offline-device replay protection while allowing legitimate re-creation.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Auto-attendance re-creation after trip delete (same driver+date)",
+        "issue": "Client correctly re-creates the auto row locally with the deterministic id and pushes it, but the server swallows it (see backend critical). User-visible: driver shows Present locally; other devices/server never see it. Root cause is server-side; no client change strictly needed if server resurrects on fresh createdAt.",
+        "affected_testIDs": ["add-trip-save", "driver-att-day-2026-09-26"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "/driver/[id]",
+        "issues": [
+          "AttendanceCard cells for FUTURE dates are disabled (AttendanceCard.tsx:223-224, onPress guarded by cell.isFuture) — by design, but note trips can be created for future dates and their auto rows then can't be manually adjusted until the day arrives."
+        ]
+      }
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_44.json",
+    "/app/test_reports/pytest/iteration_44.xml",
+    "/app/backend/tests/test_iteration_44_auto_att_deterministic.py",
+    "/tmp/it44_manual_half.png",
+    "/tmp/it44_att_before.png"
+  ],
+  "action_items": [
+    "HIGH: fix server.py make_crud._create tombstone collision — when existing row has deleted=true, resurrect only if the incoming record is newer (createdAt/updatedAt > tombstone updatedAt); otherwise return the tombstone. Then re-run test_iteration_44_auto_att_deterministic.py (test_fresh_create_after_delete_resurrects must turn green; test_stale_outbox_replay_does_not_resurrect must stay green).",
+    "After the server fix, retest UI flow: create trip -> delete trip -> create trip again same driver+date -> auto attendance row reappears on server with id auto:{driverId}:{date}.",
+    "No other fixes required — IST day resolution, deterministic-id dedupe, and manual-edit protection all verified working."
+  ],
+  "critical_code_review_comments": [
+    "store.ts toISTDayKey (1450-1461): correct — Intl.DateTimeFormat en-CA Asia/Kolkata; all auto-attendance call sites use it (addTrip 1020, updateTrip 1101-1102, deleteTrip 1123, syncAutoTripAttendance 558). UTC-local-midnight ISOs and IST 18:30Z ISOs for the same intended day both resolve to the same IST date (verified live).",
+    "store.ts:570 deterministic id auto:{driverId}:{dateKey} — sound for two-device dedupe (server create is idempotent on id), but interacts badly with the server's tombstone matching (see critical issue).",
+    "server.py:1351 existing-row check has no {'deleted': {'$ne': True}} filter and no timestamp comparison — fine for random ids, wrong for deterministic ids that legitimately recur after deletion.",
+    "AttendanceCard.tsx:223-224 disables future-date cells (test design must use today/past dates for tap flows).",
+    "Trips list is admin-scope filtered: API-created trips without adminId are invisible in a tenant admin's UI (listTrips scope filter) though present in raw cache (syncAutoTripAttendance still counts them). For UI deletion tests, posted trips must carry the admin's adminId."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_44_auto_att_deterministic.py",
+    "/app/test_reports/iteration_44.json"
+  ],
+  "success_rate": {"backend": "87.5% (7/8 pytest; 1 fail = confirmed regression)", "frontend": "3/4 requested flows PASS; 4th (re-create after delete) FAILS due to server tombstone bug"},
+  "seed_data_creation": "Created and DELETED during testing: drivers 'TEST AttDriver44' (mugp6fb0-0v2olon) & 'TEST AttDriver45' (mugpm9nf-vvps7ys); trips dc 9911/9912/9921/9922/9931 (UI) and 9913 (API, IST-simulated, id f1d014b1-c459-4ff4-9678-d116938d587e); attendance rows auto:mugp6fb0-0v2olon:2026-11-05, auto:mugp6fb0-0v2olon:2026-09-26, auto:mugpm9nf-vvps7ys:2026-09-25, plus pytest rows auto:TEST_detdrv_* and auto:TEST_repro44:2026-12-01 — all soft-deleted (tombstones purgable by Super Admin). Pre-existing TEST_RateCheck seed rows untouched. Baselines intact: Pandu 1 row 2026-09-25 present auto_trip; baseline trips mugnk3yu/mugo2qzv untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "One HIGH regression open: server.py _create swallows fresh creates whose deterministic id matches a tombstone. After E1 fixes, re-run pytest test_iteration_44_auto_att_deterministic.py (8 tests, all must pass) and the UI re-create flow. Test env notes: browser/container TZ is UTC; AttendanceCard future-date cells are disabled — use today (cell driver-att-day-<YYYY-MM-DD>) for tap flows; AttendanceCard month chips cover only current+last 5 months. Tenant-scoped pickers: use picker search + first [data-testid^=picker-option-] (exclude *label*/*remove*); Ravi's customer='Lakescap' (mu6m61i5-6lbmz49), material='M.Sand' (mtwjs5lg-bfzvv52). API-posted trips need adminId=3ae13683-0cc5-44f7-bd6e-45fb36e642ac (Ravi) to appear in his trips list. Login Ravi 9666505054/9666; AppLock re-appears after page.goto (applock-key-<digit>, enter 9666). Trip delete: /trips -> trips-search -> trip-row-<id> -> trip-delete -> trip-confirm-delete-btn. Sync poll is 5s; attendance pushes land within ~3s. add-trip date is a native web date input — set value via native setter + input/change events.",
+  "rca_of_issue": "REGRESSION RCA (tombstone swallows fresh auto attendance): (1) Follow-up fix made auto attendance ids deterministic (store.ts:570 auto:{driverId}:{date}) so two offline devices merge to one row. (2) Server make_crud._create (server.py:1351) guards against duplicate inserts via find_one({'id': ...}) WITHOUT excluding soft-deleted rows. (3) Flow: trip A created -> auto row pushed (id auto:D:X). Trip A deleted -> client pushDelete -> server soft-deletes the row (tombstone, deleted=true). Trip B created later for same driver+date -> client creates a genuinely NEW auto row with the SAME deterministic id and POSTs it -> server finds the tombstone, returns it as 'existing' (HTTP 200, deleted:true in body) and never inserts. (4) Result: attendance exists only in the creating device's local cache; /api/sync never serves it; the next full-sync cache replace (mergeIntoCache isFullSync wipes non-server rows) silently deletes it locally too. Reproduced live in E2E (trips 9921->delete->9922, driver mugp6fb0-0v2olon, date 2026-09-26 — only one tombstone auto:...:2026-09-26 ever existed server-side) and via minimal API repro (POST -> DELETE -> POST same id -> GET shows 0 rows). Mitigation: in _create, when existing.deleted is true, compare incoming createdAt/updatedAt against the tombstone's updatedAt — newer => genuine re-create: unset deleted, $set incoming fields, bump updatedAt, return row; older/equal => stale outbox replay: return tombstone unchanged. Verified all other follow-up behavior correct: IST day resolution (toISTDayKey) and two-device same-id dedupe work as intended."
+}

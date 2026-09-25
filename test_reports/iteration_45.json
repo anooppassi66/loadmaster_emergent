@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration 45 — Approve Trip auto-filled locked bhatta + tripId-only bhatta move on driver change. ALL PASS. FRONTEND E2E 19/19 as Admin Ravi: (A) draft T1 (driver Pandu, no linked bhatta) → Approve auto-filled 555 from Pandu's same-date bhatta, field readOnly/locked with 'Auto-filled from Pandu bhatta — locked on Approve.' hint; changing driver to TEST_ApprDrvB updated the amount to 777 (still locked); Approve & Publish → exactly ONE driver_bhattas row with tripId=T1, driverId=new driver, amount 777; NO orphan row for Pandu; Pandu's standalone 555 row untouched; trip published with new driver. (B) draft T2 with pre-linked bhatta 620 → Approve showed 620 locked (trip-linked precedence over same-day 555); driver change kept 620 (linked precedence — see note); save → SAME row id moved driverId to the new driver, amount 620, NO duplicate row. (C) Normal Add Trip (no editId) → bhatta field editable and empty after driver select. BACKEND REGRESSION: pytest test_iteration_44_auto_att_deterministic.py 8/8 PASS — tombstone fix confirmed (fresh create after delete resurrects; stale replay stays dead). INCIDENT: an external concurrent actor (two client IPs, ~09:03-09:04, likely E1's own verification) wiped my first seed AND all 5 baseline Pandu bhattas + flipped Pandu's 2026-09-25 attendance row to source=manual; I re-seeded, completed testing, cleaned up all my test data, and restored the 5 baseline bhattas (restore path itself re-validated the tombstone-resurrect fix).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/add-trip (Approve mode)",
+        "issues": [
+          "Behavior note (per spec, but confirm with product): when a trip-LINKED bhatta exists, changing the driver keeps the LINKED amount (620) rather than following the new driver's bhatta (777) — precedence order 'trip-linked > same-date > latest' is applied on every driver change. The row still moves driverId to the new driver on save with no orphan/duplicate. If the intent was 'amount follows new driver, row moves', resolveAutoBhatta step 1 (add-trip.tsx:292-293) would need to skip the tripId match when driverId differs from the linked row's driverId."
+        ]
+      }
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_45.json",
+    "/app/test_reports/pytest/iteration_45.xml",
+    "/app/backend/tests/seed_iteration_45.py",
+    "/app/backend/tests/test_iteration_44_auto_att_deterministic.py",
+    "/tmp/it45_A_locked.png",
+    "/tmp/it45_B_linked.png",
+    "/tmp/it45_C_addtrip.png"
+  ],
+  "action_items": [
+    "Optional/product decision: driver change on Approve when a trip-linked bhatta exists keeps the linked amount instead of the new driver's bhatta (works per stated precedence; confirm intended).",
+    "Code robustness (minor): resolveAutoBhatta same-date fallback (add-trip.tsx:299-301) does not exclude bhatta rows linked to OTHER trips — a trip-linked row from another load can be picked as 'same-date bhatta'. Consider filtering b.tripId == null (or === tripId) in the same-day/latest fallbacks.",
+    "Environment: Pandu's 2026-09-25 attendance baseline row now has source='manual' (was 'auto_trip' in iteration_44 baseline) — flipped by an external actor at ~09:03, not by these tests; left as-is. 5 baseline Pandu bhattas (350/50/1000/600/390, 2026-09-25) were also wiped externally and have been RESTORED with original ids (createdAt bumped to 09:40:0x to pass the stale-replay guard)."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx resolveAutoBhatta (283-309): precedence trip-linked > same-date > latest is correctly implemented; locked=true in all auto-fill branches; returns unlocked empty only when no bhatta exists.",
+    "add-trip.tsx driver-change effect (398-409): re-resolves on driverId/dateText change only while locked; falls back to editable empty when the new driver has no bhatta — correct.",
+    "store.ts addBhatta (633-664): trip-linked lookup is now by tripId ONLY (plus tenant scope) — re-approving or driver-changing a trip updates the same row (driverId/date/amount follow the form), so no orphan/duplicate rows. Verified live: T2 row id unchanged across driver change + save.",
+    "server.py make_crud._create (1351-1392): tombstone guard now resurrects on genuinely-newer creates and rejects stale replays + midnight-of-date fixtures; 8/8 pytest green including both resurrection directions.",
+    "Locked bhatta renders as readOnly (not disabled) on web preview — visually dimmed via allowanceBoxDisabled opacity; acceptable on native.",
+    "DEPRECATED RN warning seen in console: 'shadow* style props are deprecated. Use boxShadow' and 'props.pointerEvents is deprecated' plus '[Layout children]: No route named \"wallet\" exists in nested children' — pre-existing warnings, non-blocking."
+  ],
+  "updated_files": [
+    "/app/backend/tests/seed_iteration_45.py",
+    "/app/test_reports/iteration_45.json",
+    "/app/test_reports/pytest/iteration_45.xml"
+  ],
+  "success_rate": {"backend": "100% (8/8 pytest — iteration_44 tombstone regression fixed)", "frontend": "100% (19/19 E2E checks across 3 flows)"},
+  "seed_data_creation": "Created via API and CLEANED UP after testing: drivers TEST_ApprDrvB x2 (b1c761a6, 091a2b6a — both deleted); draft trips DC 8801 (264f682a) & DC 8802 (4ea816a6) — approved during test then deleted; bhattas 555/777/620-linked/T1-created (704b6e56, 0c674adf, 410bc1ef, mugqtoi8-ddi588h — all deleted); attendance auto:b1c761a6:2026-09-25 (deleted). RESTORED externally-wiped baselines: 5 Pandu bhattas (mugnk3yw 350, mugnlcof 50, mugo3o4v 1000, mugozox6 600, mugpw75f 390 — original ids, date 2026-09-25). Baseline trips (mugnk3yu/mugo2qzv/mugpv3yi/mugqeboo) and driver Pandu untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All requested flows pass; no open bugs. Env notes: container/browser TZ is UTC and server date is 2026-09-25. Approve flow: /trips → trips-search → trip-row-<id> → trip-approve → add-trip screen (allowance testID add-trip-allowance renders as <input readonly> when locked). tab-trips click occasionally needs a retry after login (wait for trips-search). Full sync lands within ~3s of entering Trips (fullResync on focus). CAUTION: an external actor (likely E1 sessions from 10.81.4.207/.208) concurrently deletes/patches tenant data — if seeded data vanishes mid-run, check backend.out.log for foreign DELETEs, wait for quiet, re-seed. IMPORTANT: creating files under /app/backend/tests triggers uvicorn WatchFiles reload (harmless). PATCH /api/<coll>/<id> cannot change createdAt (stripped server-side); to adjust ordering, DELETE + re-POST with a createdAt newer than the tombstone's updatedAt.",
+  "rca_of_issue": "No product bug found this iteration. INCIDENT RCA (flaky first run): seeded draft trips/bhattas disappeared between seeding and E2E — backend logs show DELETE /api/trips/<seeded ids> and DELETE of all Pandu bhattas at 09:03-09:04 from client IPs 10.81.4.207/.208, matching concurrent verification activity by another agent (TEST_detdrv attendance rows from the iteration_44 pytest appear in the same window). Mitigation applied: waited for log quiet, re-seeded, ran E2E immediately (19/19), then cleaned up and restored baselines."
+}

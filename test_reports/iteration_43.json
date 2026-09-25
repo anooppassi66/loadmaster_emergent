@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 43 — Auto-Trip Attendance (source='auto_trip' vs 'manual'): ALL 7 requested features verified PASS. BACKEND (pytest 7/7): Attendance model accepts/returns `source`, defaults to 'manual', PATCH round-trips auto_trip→manual, /api/sync carries attendances WITH source, soft-delete tombstones propagate via /api/sync, legacy rows unaffected. FRONTEND E2E as Admin Ravi (web preview, isolated TEST driver 'TEST AttDriver'): (F2) Saving Add Trip (DC TEST-A1, date 09-24) created attendance present/auto_trip on server within seconds. (F3) Second trip same driver/date (TEST-A2) → still exactly ONE row (same id, no dup). (F5a) Deleting one of two trips → row kept. (F7) Editing trip driver TEST→Pandu moved the row (TEST row removed, Pandu 09-24 row created); editing back driver→TEST + date 09-24→09-23 moved it again, old combos cleared. (F4) Cancelling the only trip (Trip Overview → Pending → trip-cancel) removed the auto row; Reload/restore re-created it (new id, present/auto_trip). (F5b) Deleting the last (draft) trip removed the auto row. (F6) Tapping the auto day in AttendanceCard (driver page) cycled present→half and flipped source to 'manual' server-side; deleting that trip afterwards did NOT remove the manual row. Attendance UI renders auto rows correctly (calendar cell green, stats present=1). CLEANUP COMPLETE: all TEST trips/attendance deleted, TEST driver deleted, Pandu baseline restored to 1 row 2026-09-25 present auto_trip matching the 2 pre-existing active baseline trips (mugnk3yu DC-30, mugo2qzv). NO BLOCKERS.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/attendances", "issue": "No server-side uniqueness on (driverId,date): two offline devices each saving a trip can both push an auto_trip row for the same combo (different ids) and /api/sync merge is id-based, so duplicates would persist. Client-side syncAutoTripAttendance dedupes only within one device's local cache. Low likelihood; consider server upsert or a merge rule."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Auto-attendance date derivation across timezones", "issue": "store.ts toDayKey() (store.ts:1438-1444) uses device-local TZ on the stored ISO trip.date. Trips created on an IST device store e.g. 2026-09-24T18:30:00.000Z (=09-25 IST); a UTC browser computes dayKey 09-24. Observed live: editing a trip in the UTC test browser kept a Pandu 09-24 auto row alive because baseline IST trips mapped to UTC 09-24. Same trip can generate different attendance dates on devices in different TZs — weakens the 'date-wise syncs across devices' guarantee. Recommend storing a plain YYYY-MM-DD trip day or computing dayKey in a fixed TZ.", "affected_testIDs": ["add-trip-date", "driver-att-day-2026-09-24"]}
+    ],
+    "design_issues": [
+      {"screen": "/trip-overview", "issues": ["By design only new/loading trips can be cancelled (published trips never appear in any bucket — trip-overview.tsx:103-123); published trips can only be deleted from the Trips tab. Works, but an operator looking to cancel a published trip won't find it here.", "restoreTrip always re-opens as status='new' (store.ts:2676) rather than the previous status — intended ('re-opens for Loading') but the trip leaves its original bucket."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_43.json",
+    "/app/test_reports/pytest/iteration_43.xml",
+    "/app/backend/tests/test_iteration_43_auto_trip_attendance.py",
+    "/tmp/it43_after_save.png",
+    "/tmp/it43_s6_after_cancel.png",
+    "/tmp/it43_s9_att_before.png",
+    "/tmp/it43_s9_att_after.png",
+    "/tmp/it43_s8_confirm.png"
+  ],
+  "action_items": [
+    "Optional (MEDIUM): make trip-day derivation TZ-safe — store trip date as plain YYYY-MM-DD (or pin toDayKey to Asia/Kolkata) so auto attendance lands on the same date on every device.",
+    "Optional (LOW): enforce one attendance row per (driverId,date) server-side or in sync merge to protect against two-offline-device duplicates.",
+    "No required fixes — feature works end-to-end as specified."
+  ],
+  "critical_code_review_comments": [
+    "store.ts syncAutoTripAttendance (546-598): correct — creates only when active trip exists & no row; re-marks present only if source==='auto_trip'; removes only source==='auto_trip' rows; manual rows never touched. Called from addTrip (1018), updateTrip with before+after driver/date combos (1094-1107), deleteTrip (1121); cancelTrip/restoreTrip route through updateTrip (2665-2681).",
+    "store.ts setAttendance (484-538): default source='manual' + upsert overwrites source on every manual edit — AttendanceCard cycle()/markToday() therefore convert auto rows to manual, exactly per spec.",
+    "server.py Attendance model (428-438) has source Optional[str]='manual'; make_crud create/patch pass it through; /api/sync (1543) returns attendances incl. source; soft-delete tombstones propagate for offline devices.",
+    "AttendanceCard cycle() (88-98): unmarked→present→half→absent→clear; clear (status=null) deletes the row entirely — acceptable, but note a user clearing an auto row while the trip is still active means the row stays gone until the trip is next edited (syncAutoTripAttendance only runs on trip mutations). Edge case, not a bug per spec."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_43_auto_trip_attendance.py",
+    "/app/test_reports/iteration_43.json"
+  ],
+  "success_rate": {"backend": "100% (7/7 pytest)", "frontend": "100% (7/7 feature checks PASS via UI + API verification)"},
+  "seed_data_creation": "Created and DELETED during testing: driver 'TEST AttDriver' (1b48ae01-6ec2-4543-bb4c-34e79b6dc734); trips TEST-A1 (mugo9udh-yaleqqm), TEST-A2 (mugocdsi-i7ecof4), TEST-C1 (mugoo3jq-oro51m5); attendance rows mugo9udj-fhketos, mugofw0t-5if0bq5, mugoktsa-r3r2lvi, mugoo3jt-ii5dajs (all soft-deleted tombstones remain, purgeable by Super Admin). BASELINE RESTORED: re-created Pandu auto_trip present row for 2026-09-25 (id 16230947-fb57-440e-9581-9b84f36b5cd0) matching the 2 pre-existing active baseline trips — E1's own pre-review testing had manually cycled/deleted that row (tombstone mugo3o4t at 07:58:58Z, before my UI run). Baseline trips mugnk3yu (DC 30) & mugo2qzv untouched (still published).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auto-trip-attendance feature fully verified; nothing pending. Baseline: driver Pandu (muevs7yb-rvmg5kj) has exactly 1 attendance row: 2026-09-25 present auto_trip (id 16230947-fb57-440e-9581-9b84f36b5cd0); 2 active published trips for Pandu dated 2026-09-24T18:30:00.000Z (mugnk3yu DC '30', mugo2qzv DC ''). Login Ravi: login-phone 9666505054 / login-pin 9666; AppLock (applock-key-<digit>) appears after every page.goto — re-enter 9666; after login the app lands on Home, so goto the target route again. Trip Overview buckets: published trips appear NOWHERE there (only new/loading->New|Pending, cancelled->Cancelled); published trips are managed in /trips (trip-row-<id> -> trip-delete -> trip-confirm-delete-btn, in-app sheet); cancel uses window.confirm (register dialog accept). Trip Overview restore = trip-reload-<id> (no confirm, navigates to /add-trip?editId=). Add Trip form: add-trip-customer/material/vehicle/driver open Picker modals — JS-click [data-testid=picker-option-<id>]; add-trip-date is a native web date input (fill YYYY-MM-DD); site location: add-trip-sitelocation -> picker-option-__type_new__ -> fill same testid; bill photo via file chooser on add-trip-bill-photo-camera (/tmp/test_bill.jpg exists). Driver attendance UI: /driver/<id>, cells driver-att-day-<YYYY-MM-DD>, stats driver-att-present/half/absent. Container/browser TZ is UTC while trip dates from IST devices carry +5:30 offsets — beware dayKey shifts when asserting attendance dates.",
+  "rca_of_issue": "No functional bugs found. Notable observation (reported as medium design risk): toDayKey (store.ts:1438) parses the ISO trip.date in device-local TZ, so attendance date = f(device TZ). Reproduced: baseline trips stored 2026-09-24T18:30:00.000Z (created on an IST device = 09-25 local) were interpreted as 09-24 by the UTC test browser; after moving a trip off Pandu, syncAutoTripAttendance(Pandu,'2026-09-24') still found those baseline trips active and kept the 09-24 auto row (an IST device would compute 09-25 instead). Mitigation: persist a timezone-free trip day (YYYY-MM-DD string set from the date input) and derive attendance keys from it."
+}

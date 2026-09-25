@@ -1919,4 +1919,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/app/(tabs)/pnl.tsx`.
 **Verified:** testing_agent iteration 42 — all 6 P&L bhatta checks PASS; test data cleaned back to baseline.
+
+### Feature — Approve page locked bhatta + attendance sync hardening
+- Approve/Edit Trip now auto-fills the driver bhatta (trip-linked → same-date → latest driver rate) and locks it read-only on Approve; normal Add Trip stays editable.
+- Trip-linked bhatta lookup is by `tripId` only, so changing the driver on Approve moves the same bhatta row to the new driver (no orphan/duplicate).
+- Attendance hardening: auto attendance uses deterministic ids (`auto:{driverId}:{date}`) and IST trip-day resolution; backend tombstone handling now blocks stale replays while allowing genuine fresh create-after-delete (backend test `test_iteration_44_auto_att_deterministic.py` 8/8 PASS).
+
+**Files changed:** `frontend/app/add-trip.tsx`, `frontend/src/store.ts`, `backend/server.py`.
+**Verified:** testing_agent iteration 45 — frontend 19/19 PASS, backend 8/8 PASS; baselines restored.
 **Files changed:** `frontend/app/add-trip.tsx`.

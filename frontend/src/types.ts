@@ -470,6 +470,8 @@ export type Attendance = {
   date: string; // YYYY-MM-DD
   status: AttendanceStatus;
   note?: string;
+  /** auto_trip = created by trip save; manual/undefined = user-marked. */
+  source?: "auto_trip" | "manual";
   createdAt: string;
 };
 

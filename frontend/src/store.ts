@@ -486,6 +486,7 @@ export async function setAttendance(
   date: string,
   status: AttendanceStatus | null,
   note?: string,
+  source: "auto_trip" | "manual" = "manual",
 ): Promise<Attendance | null> {
   const list = await listAllAttendanceRaw();
   const scope = await getMyAdminScope();
@@ -507,12 +508,16 @@ export async function setAttendance(
       ...cur,
       status,
       note: note !== undefined ? note : cur.note,
+      // A manual edit of an auto-trip row converts it to manual so later
+      // trip delete/cancel will not remove the user's choice.
+      source,
     };
     list[idx] = next;
     await writeList(K.attendances, list);
     pushUpdate("attendances", cur.id, {
       status: next.status,
       note: next.note,
+      source: next.source,
     });
     return next;
   }
@@ -523,12 +528,75 @@ export async function setAttendance(
     date,
     status,
     note,
+    source,
     createdAt: new Date().toISOString(),
   };
   list.push(rec);
   await writeList(K.attendances, list);
   pushEntity("attendances", rec);
   return rec;
+}
+
+/**
+ * Keep attendance in sync with trips. A driver with at least one active
+ * (non-cancelled) trip on a date gets an auto_trip Present record. When the
+ * last active trip for that driver/date disappears, only the auto_trip
+ * record is removed — manual/legacy attendance is never touched.
+ */
+async function syncAutoTripAttendance(
+  driverId?: string | null,
+  dateKey?: string | null,
+): Promise<void> {
+  if (!driverId || !dateKey) return;
+  const [attendance, trips] = await Promise.all([
+    listAllAttendanceRaw(),
+    listAllTripsRaw(),
+  ]);
+  const hasActiveTrip = trips.some(
+    (t) =>
+      t.driverId === driverId &&
+      toISTDayKey(t.date) === dateKey &&
+      t.status !== "cancelled",
+  );
+  const idx = attendance.findIndex(
+    (a) => a.driverId === driverId && a.date === dateKey,
+  );
+  if (hasActiveTrip) {
+    if (idx === -1) {
+      const scope = await getMyAdminScope();
+      const rec: Attendance = {
+        // Deterministic id: two offline devices creating auto attendance for
+        // the same driver+date push the SAME id, so sync merges to one row.
+        id: `auto:${driverId}:${dateKey}`,
+        adminId: scope,
+        driverId,
+        date: dateKey,
+        status: "present",
+        note: "Auto from trip",
+        source: "auto_trip",
+        createdAt: new Date().toISOString(),
+      };
+      attendance.push(rec);
+      await writeList(K.attendances, attendance);
+      pushEntity("attendances", rec);
+    } else if (
+      attendance[idx].source === "auto_trip" &&
+      attendance[idx].status !== "present"
+    ) {
+      const cur = attendance[idx];
+      const next: Attendance = { ...cur, status: "present" };
+      attendance[idx] = next;
+      await writeList(K.attendances, attendance);
+      pushUpdate("attendances", cur.id, { status: "present" });
+    }
+    return;
+  }
+  if (idx !== -1 && attendance[idx].source === "auto_trip") {
+    const removed = attendance[idx];
+    attendance.splice(idx, 1);
+    await writeList(K.attendances, attendance);
+    pushDelete("attendances", removed.id);
+  }
 }
 
 // ------------------ Driver Load-wise Bhatta ------------------
@@ -565,7 +633,6 @@ export async function addBhatta(input: {
   if (input.tripId) {
     const idx = list.findIndex(
       (b) =>
-        b.driverId === input.driverId &&
         b.tripId === input.tripId &&
         (scope === null || (b.adminId ?? null) === scope),
     );
@@ -573,6 +640,9 @@ export async function addBhatta(input: {
       const cur = list[idx];
       const next: DriverBhatta = {
         ...cur,
+        // Driver can be corrected on Approve — the trip's bhatta row follows
+        // the newly selected driver instead of orphaning the old one.
+        driverId: input.driverId,
         date: input.date,
         amount: input.amount,
         tripLabel: input.tripLabel ?? cur.tripLabel,
@@ -582,6 +652,7 @@ export async function addBhatta(input: {
       list[idx] = next;
       await writeList(K.driverBhattas, list);
       pushUpdate("driver_bhattas", cur.id, {
+        driverId: next.driverId,
         date: next.date,
         amount: next.amount,
         tripLabel: next.tripLabel,
@@ -946,6 +1017,13 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   list.push(t);
   await writeList(K.trips, list);
   pushEntity("trips", t);
+  // Auto-attendance: selecting a driver on a saved trip marks that driver
+  // Present for the trip date (one record per driver+date).
+  try {
+    await syncAutoTripAttendance(t.driverId, toISTDayKey(t.date));
+  } catch {
+    /* attendance is derived — never block the trip save */
+  }
   // In-app notification when the quick 4-field "Create New Trip" form
   // is used (status === "new"). Both Admin and Supervisor roles see
   // the card and tapping it deep-links back to the same Add Trip page
@@ -983,7 +1061,7 @@ export async function updateTrip(
   // when we write the list back, wiping cross-tenant trips from local
   // cache on multi-account devices.
   const list = await listAllTripsRaw();
-  // Also refresh denormalized names if the underlying id changed.
+  const before = list.find((t) => t.id === id);
   let extra: Partial<Trip> = {};
   const hasIdChange =
     "materialId" in patch ||
@@ -1018,15 +1096,37 @@ export async function updateTrip(
   const next = list.map((t) => (t.id === id ? { ...t, ...finalPatch } : t));
   await writeList(K.trips, next);
   pushUpdate("trips", id, finalPatch);
+  // Re-sync auto-attendance for both the old and new driver/date combos.
+  // Covers driver assign/change, date change, cancel and restore.
+  try {
+    const after = next.find((t) => t.id === id);
+    const combos = new Set<string>();
+    if (before?.driverId) combos.add(`${before.driverId}|${toISTDayKey(before.date)}`);
+    if (after?.driverId) combos.add(`${after.driverId}|${toISTDayKey(after.date)}`);
+    for (const combo of combos) {
+      const [driverId, dayKey] = combo.split("|");
+      await syncAutoTripAttendance(driverId, dayKey);
+    }
+  } catch {
+    /* attendance is derived — never block the trip update */
+  }
 }
 export async function deleteTrip(id: string): Promise<void> {
   // RAW list on purpose — see updateTrip comment.
   const list = await listAllTripsRaw();
+  const removed = list.find((t) => t.id === id);
   await writeList(
     K.trips,
     list.filter((t) => t.id !== id),
   );
   pushDelete("trips", id);
+  // If this was the driver's last active trip that day, clear the auto
+  // attendance record (manual attendance rows are left untouched).
+  try {
+    await syncAutoTripAttendance(removed?.driverId, removed ? toISTDayKey(removed.date) : null);
+  } catch {
+    /* attendance is derived — never block the trip delete */
+  }
 }
 
 // ------------------ Payments ------------------
@@ -1346,6 +1446,21 @@ function toDayKey(iso: string): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+}
+
+/** Trips are an India business record: always resolve the calendar day in
+ *  Asia/Kolkata so an IST phone and a UTC browser agree on attendance date. */
+function toISTDayKey(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const y = parts.find((p) => p.type === "year")?.value || "0000";
+  const m = parts.find((p) => p.type === "month")?.value || "00";
+  const d = parts.find((p) => p.type === "day")?.value || "00";
+  return `${y}-${m}-${d}`;
 }
 
 export async function getDailyPnL(): Promise<DayPnL[]> {

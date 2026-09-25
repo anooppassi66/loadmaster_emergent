@@ -21,6 +21,7 @@ import {
   getTrip,
   listCustomers,
   listDrivers,
+  listBhattas,
   listLoadingPoints,
   listMaterials,
   listTrips,
@@ -93,6 +94,7 @@ export default function AddTripScreen() {
   // Optional daily bhatta (allowance) for the selected driver — written
   // as a separate driver_bhattas record on save, keyed to the trip date.
   const [driverAllowance, setDriverAllowance] = useState("");
+  const [allowanceLocked, setAllowanceLocked] = useState(false);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [siteLandmark, setSiteLandmark] = useState("");
@@ -278,6 +280,35 @@ export default function AddTripScreen() {
     }, [load]),
   );
 
+  const resolveAutoBhatta = useCallback(
+    async (
+      drvId?: string | null,
+      tripId?: string,
+      dmy?: string,
+    ): Promise<{ amount: string; locked: boolean }> => {
+      if (!editing || !drvId) return { amount: "", locked: false };
+      const list = await listBhattas();
+      // 1) This trip already has a linked bhatta → show it, locked.
+      const linked = tripId ? list.find((b) => b.tripId === tripId) : undefined;
+      if (linked) return { amount: String(linked.amount), locked: true };
+      // 2) Same driver + same date already has a load bhatta → reuse that rate.
+      const m = (dmy || "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      const dayKey = m
+        ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+        : "";
+      const sameDay = dayKey
+        ? list.find((b) => b.driverId === drvId && b.date === dayKey)
+        : undefined;
+      const latest = list.find((b) => b.driverId === drvId);
+      const pick = sameDay || latest;
+      return pick
+        ? { amount: String(pick.amount), locked: true }
+        : { amount: "", locked: false };
+    },
+    [editing],
+  );
+
+
   useEffect(() => {
     // Fetch supervisor's remaining advance balance so we can show a
     // real-time warning if they pick Advance Payment while short on cash.
@@ -352,8 +383,30 @@ export default function AddTripScreen() {
         }
       }
       setDateText(isoToDateText(t.date));
+      const autoBhatta = await resolveAutoBhatta(
+        t.driverId ?? null,
+        t.id,
+        isoToDateText(t.date),
+      );
+      setDriverAllowance(autoBhatta.amount);
+      setAllowanceLocked(autoBhatta.locked);
     })();
-  }, [params.editId, isSupervisor]);
+  }, [params.editId, isSupervisor, resolveAutoBhatta]);
+
+  // Approve/edit only: if the locked bhatta is showing and the approver
+  // switches driver, follow the newly selected driver's usual bhatta amount.
+  useEffect(() => {
+    if (!editing || !allowanceLocked) return;
+    (async () => {
+      const auto = await resolveAutoBhatta(driverId, params.editId, dateText);
+      if (auto.amount) {
+        setDriverAllowance(auto.amount);
+      } else {
+        setDriverAllowance("");
+        setAllowanceLocked(false);
+      }
+    })();
+  }, [editing, allowanceLocked, driverId, dateText, params.editId, resolveAutoBhatta]);
 
   const saleAmount = useMemo(() => {
     const q = parseFloat(qty);
@@ -1250,7 +1303,7 @@ export default function AddTripScreen() {
           <View
             style={[
               styles.allowanceBox,
-              !driverId && styles.allowanceBoxDisabled,
+              (!driverId || allowanceLocked) && styles.allowanceBoxDisabled,
             ]}
           >
             <Field
@@ -1262,7 +1315,7 @@ export default function AddTripScreen() {
               }
               placeholder={driverId ? "Enter amount" : "Select driver first"}
               value={driverAllowance}
-              editable={!!driverId}
+              editable={!!driverId && !allowanceLocked}
               onChangeText={(v) =>
                 setDriverAllowance(v.replace(/[^\d.]/g, ""))
               }
@@ -1270,9 +1323,11 @@ export default function AddTripScreen() {
               mono
             />
             <Text style={styles.allowanceHint}>
-              {driverId
-                ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Bhatta.`
-                : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
+              {allowanceLocked
+                ? `Auto-filled from ${driverName || "driver"} bhatta — locked on Approve.`
+                : driverId
+                  ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Bhatta.`
+                  : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
             </Text>
           </View>
         </ScrollView>
