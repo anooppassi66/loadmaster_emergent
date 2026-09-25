@@ -80,15 +80,18 @@ type FieldProps = TextInputProps & {
   mono?: boolean;
   right?: React.ReactNode;
   error?: string | null;
+  /** Read-only captured value — light green, not editable. */
+  locked?: boolean;
 };
 
-export function Field({ label, right, mono, style, testID, error, ...rest }: FieldProps) {
+export function Field({ label, right, mono, style, testID, error, locked, editable, ...rest }: FieldProps) {
   return (
     <View style={s.fieldWrap}>
       <Text style={s.fieldLabel}>{label}</Text>
       <View
         style={[
           s.fieldInputWrap,
+          locked ? s.fieldInputWrapLocked : null,
           error
             ? { borderColor: colors.error, backgroundColor: colors.errorBg }
             : null,
@@ -97,6 +100,7 @@ export function Field({ label, right, mono, style, testID, error, ...rest }: Fie
         <TextInput
           testID={testID}
           placeholderTextColor={colors.muted}
+          editable={locked ? false : editable}
           style={[
             s.fieldInput,
             mono ? { fontFamily: monoFont } : null,
@@ -122,19 +126,22 @@ type SelectRowProps = {
   onPress: () => void;
   testID?: string;
   error?: string | null;
+  /** Read-only captured value — light green, press disabled. */
+  locked?: boolean;
 };
 
-export function SelectRow({ label, value, placeholder, onPress, testID, error }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, onPress, testID, error, locked }: SelectRowProps) {
   return (
     <View style={s.fieldWrap}>
       <Text style={s.fieldLabel}>{label}</Text>
       <Pressable
         testID={testID}
-        onPress={onPress}
+        onPress={locked ? undefined : onPress}
         style={({ pressed }) => [
           s.fieldInputWrap,
+          locked ? s.fieldInputWrapLocked : null,
           {
-            opacity: pressed ? 0.85 : 1,
+            opacity: pressed && !locked ? 0.85 : 1,
           },
           error
             ? { borderColor: colors.error, backgroundColor: colors.errorBg }
@@ -149,7 +156,9 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error }:
         >
           {value || placeholder || "Select"}
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>›</Text>
+        <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>
+          {locked ? "🔒" : "›"}
+        </Text>
       </Pressable>
       {error ? (
         <Text style={s.errorText} testID={testID ? `${testID}-error` : undefined}>
@@ -282,6 +291,10 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     minHeight: 52,
+  },
+  fieldInputWrapLocked: {
+    backgroundColor: colors.successBg,
+    borderColor: "#A7F3D0",
   },
   fieldInput: {
     flex: 1,

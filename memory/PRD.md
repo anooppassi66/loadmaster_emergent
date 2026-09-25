@@ -1927,4 +1927,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/src/store.ts`, `backend/server.py`.
 **Verified:** testing_agent iteration 45 — frontend 19/19 PASS, backend 8/8 PASS; baselines restored.
+
+### UX — Loading captured fields lock + DC auto number
+- Shared `Field`, `SelectRow`, and `DateField` now support a `locked` prop: light-green background, 🔒, and press/edit disabled.
+- Loading step (`status` new/loading) locks the already-captured Customer, Material, and Site Location. Per user correction, **DC Date remains editable**.
+- DC / No auto-suggests the next challan number (max numeric existing dcNo + 1) on new trips and on loading trips with blank dcNo, without overwriting typed text; it stays editable.
+
+**Files changed:** `frontend/src/ui.tsx`, `frontend/src/DateField.tsx`, `frontend/app/add-trip.tsx`.
+**Verified:** testing_agent iteration 46 — 26/26 PASS; edited DC date is honored for trip + bhatta; test data cleaned.
 **Files changed:** `frontend/app/add-trip.tsx`.

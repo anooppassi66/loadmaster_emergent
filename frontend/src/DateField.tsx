@@ -31,11 +31,14 @@ export function DateField({
   value,
   onChange,
   testID,
+  locked,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   testID?: string;
+  /** Read-only captured date — light green, picker disabled. */
+  locked?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const currentDate = parse(value) || new Date();
@@ -71,13 +74,16 @@ export function DateField({
     return (
       <View style={s.wrap}>
         <Text style={s.label}>{label}</Text>
-        <View style={s.inputWrap}>
+        <View style={[s.inputWrap, locked ? s.inputWrapLocked : null]}>
           {/* @ts-ignore React Native Web accepts native input */}
           <input
             data-testid={testID}
             type="date"
             value={toWeb(value)}
+            readOnly={!!locked}
+            disabled={!!locked}
             onChange={(e: any) => {
+              if (locked) return;
               const d = fromWeb(e.target.value);
               if (d) onChange(fmt(d));
             }}
@@ -105,11 +111,17 @@ export function DateField({
       <Text style={s.label}>{label}</Text>
       <Pressable
         testID={testID}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [s.inputWrap, pressed && { opacity: 0.85 }]}
+        onPress={() => {
+          if (!locked) setOpen(true);
+        }}
+        style={({ pressed }) => [
+          s.inputWrap,
+          locked ? s.inputWrapLocked : null,
+          pressed && !locked && { opacity: 0.85 },
+        ]}
       >
         <Text style={s.value}>{value || "DD-MM-YYYY"}</Text>
-        <Text style={s.chev}>📅</Text>
+        <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
       </Pressable>
       {open ? (
         <DateTimePicker
@@ -148,6 +160,10 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
     minHeight: 52,
+  },
+  inputWrapLocked: {
+    backgroundColor: colors.successBg,
+    borderColor: "#A7F3D0",
   },
   value: {
     flex: 1,

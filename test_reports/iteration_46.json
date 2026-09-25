@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 46 — Loading-step locked capture fields + DC auto-suggest. ALL PASS (26/26 E2E checks across 3 Playwright runs, as Admin Ravi 9666505054). (A) Normal Add Trip: DC/No prefilled with next challan (max numeric dcNo 32 -> 33, tenant-scoped to Ravi), remains editable, DC Date enabled, Customer row unlocked (picker opens, no lock icon). (B) Create New Trip quick page: all fields editable (customer/material pickers open, typed-site free-text editable, date editable); created trip lands status=new with dcNo='' and uses the edited date (2026-09-20). (C) Loading step (/add-trip?editId for status=new trip): header 'Loading'; Customer/Material/Site Location render light-green rgb(220,252,231) with lock glyph and taps do NOT open pickers; DC Date is NOT locked (not disabled/readOnly) and was changed to 22-09-2026; DC No prefilled '33' and editable; after save the trip became draft with date=2026-09-22 (edited DC date honored), dcNo=33 persisted, and the linked driver bhatta row was written with date=2026-09-22 amount=111 (edited date used for bhatta too). (D) Regression: purchase-bill date/seller fields enabled (add-purchase-bill), driver bhatta entry amount+date editable (driver/Pandu page) — shared locked prop broke nothing. All test data created was deleted and verified gone.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_46.json",
+    "/tmp/it46_loading_step.png"
+  ],
+  "action_items": [
+    "None — all requested behaviors verified working. Optional: PickerModal's first option can render outside the small mobile viewport (observed in 375x667 web preview; option 'Type new location…' was clickable only via JS dispatch in automation). Consider verifying picker scroll offset on a real device."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx nextDcFromTrips (line ~49): numeric max over trips' dcNo + 1, strips non-digits; tenant-scoping comes from listTrips() (verified: Ravi tenant max 32 -> 33, other tenant's 46 not picked).",
+    "add-trip.tsx line ~235: new-trip prefill uses setDcNo((cur) => cur || nextDc) — never overwrites user-typed text. Edit flow (line ~358) prefills only when t.dcNo is blank — matches spec.",
+    "add-trip.tsx: locked={isLoadingStep} applied to Customer, Material, Site Location (both SelectRow and free-text Field variants); DateField intentionally has NO locked prop — DC Date stays editable per explicit user requirement.",
+    "ui.tsx Field/SelectRow locked prop: editable=false / onPress=undefined, light-green successBg (#DCFCE7) + lock glyph; defaults falsy so other forms (create-new-trip, add-purchase-bill, driver bhatta entry) are unaffected — verified live.",
+    "DateField.tsx locked prop (web: readOnly+disabled, native: picker blocked + lock glyph) correctly implemented; used by purchase-bill and driver-bhatta dates without locked -> regression clean.",
+    "Bhatta save uses the visible DD-MM-YYYY field to build dayKey, so the edited DC date flows to the bhatta date (verified: 2026-09-22 on both trip and bhatta)."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_46.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only request; API used only for verification/cleanup)", "frontend": "100% (26/26 E2E checks)"},
+  "seed_data_creation": "Created during tests and CLEANED UP (verified gone): quick trip mugsz9yo-wa3vkq7 (status new -> draft, site TEST_Site_It46, dcNo 33, deleted) and its driver bhatta mugszrcb-cjhfijn (111, 2026-09-22, deleted). A pre-existing status=new trip with blank dcNo in Ravi's tenant was left untouched (not created by me).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi (9666505054/9666) user id = 3ae13683-0cc5-44f7-bd6e-45fb36e642ac; his tenant's max numeric dcNo is currently 32 (next suggestion 33). IMPORTANT for automation: AppLockGate re-locks on EVERY full page load (sessionUnlocked resets per JS module load) and renders a solid overlay over mounted children — after every page.goto, click applock-key-9/6/6/6 before interacting; fills still work under the overlay but clicks are intercepted. PickerModal first option may be outside the 375x667 viewport — use force click on picker-option-label-* or JS e.click() for picker-option-__type_new__. Multiline Field renders as <textarea> — select by [data-testid] without tag qualifier.",
+  "rca_of_issue": "No product bug found. Test-harness RCA for earlier failed runs in this iteration: (1) expected DC 47 was wrong — I initially scoped max dcNo to tenant c621b6f4 (admin 'babu'), but Ravi's tenant is 3ae13683 (max 32); (2) picker interactions failed because AppLock overlay re-appears after each page.goto and intercepts clicks — fixed by unlocking after every navigation; (3) 'Type new location…' option renders outside viewport in the picker modal — worked around with JS click; (4) new-trip-site free-text is a <textarea>, not <input>."
+}

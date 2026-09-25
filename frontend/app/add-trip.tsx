@@ -36,6 +36,7 @@ import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
+
 import { BillPhotoField } from "../src/BillPhotoField";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
@@ -43,6 +44,16 @@ import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoords, haversineKm } from "../src/geo";
 import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
+
+
+function nextDcFromTrips(trips: { dcNo?: string | null }[]): string {
+  let max = 0;
+  for (const t of trips) {
+    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  return String(max + 1);
+}
 
 type Errors = Partial<Record<
   | "customer"
@@ -218,6 +229,12 @@ export default function AddTripScreen() {
     setVehicles(v);
     setDrivers(dr);
     setLoadingPoints(lps);
+    // Auto-suggest the next DC number for a brand-new trip. Never overwrite
+    // something the user already typed (functional update keeps `cur`).
+    if (!params.editId) {
+      const nextDc = nextDcFromTrips(trips);
+      setDcNo((cur) => cur || nextDc);
+    }
     // Distinct previously-used site locations, most recent first — used
     // by the Site Location picker so operators re-pick common sites
     // with one tap instead of re-typing.
@@ -272,7 +289,7 @@ export default function AddTripScreen() {
     if (newLp && lps.some((x) => x.id === newLp)) {
       setLoadingPointId(newLp);
     }
-  }, []);
+  }, [params.editId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -338,7 +355,7 @@ export default function AddTripScreen() {
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
       setDriverId(t.driverId ?? null);
-      setDcNo(t.dcNo || "");
+      setDcNo(t.dcNo || nextDcFromTrips(await listTrips()));
       setBillPhoto(t.billPhoto);
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
@@ -865,6 +882,7 @@ export default function AddTripScreen() {
             placeholder="Select customer"
             onPress={() => setShowCust(true)}
             error={errors.customer}
+            locked={isLoadingStep}
           />
           <DateField
             testID="add-trip-date"
@@ -887,6 +905,7 @@ export default function AddTripScreen() {
             placeholder="Select material"
             onPress={() => setShowMat(true)}
             error={errors.material}
+            locked={isLoadingStep}
           />
           {siteTyped ? (
             /* Free-text mode — entered via "Type new…" in the picker.
@@ -903,8 +922,9 @@ export default function AddTripScreen() {
                     setErrors((p) => ({ ...p, siteLocation: undefined }));
                 }}
                 error={errors.siteLocation}
+                locked={isLoadingStep}
               />
-              {pastSites.length > 0 ? (
+              {!isLoadingStep && pastSites.length > 0 ? (
                 <Pressable
                   testID="add-trip-site-back-to-list"
                   onPress={() => setSiteTyped(false)}
@@ -929,6 +949,7 @@ export default function AddTripScreen() {
               placeholder="Tap to pick a recent location"
               onPress={() => setShowSitePicker(true)}
               error={errors.siteLocation}
+              locked={isLoadingStep}
             />
           )}
 
