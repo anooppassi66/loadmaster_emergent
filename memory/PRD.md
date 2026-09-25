@@ -1872,4 +1872,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Rebalanced the Driver Allowances grid columns after enlarging actions so amounts stay readable on a 390px phone.
 
 **Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
+
+### Polish — Bhatta action button design
+- Matched the reference style: large rounded green Clear/Clear Day buttons with bigger icons, and soft pink circular delete buttons.
+- Driver Allowances pending rows now wrap the action row full-width so the larger buttons never squeeze Date/Driver/Trip/Amount columns; added header column spacing.
+
+**Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

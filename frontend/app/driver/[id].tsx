@@ -1052,7 +1052,7 @@ export default function DriverDetailsScreen() {
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Ionicons name="checkmark-done" size={13} color="#FFFFFF" />
+                  <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
                   <Text style={styles.bhattaDayClearText}>Clear Day</Text>
                 </Pressable>
               </View>
@@ -1077,7 +1077,7 @@ export default function DriverDetailsScreen() {
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={18} color="#FFFFFF" />
                     <Text style={styles.bhattaPayText}>Clear</Text>
                   </Pressable>
                   <Pressable
@@ -1089,7 +1089,7 @@ export default function DriverDetailsScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={20} color="#B91C1C" />
                   </Pressable>
                 </View>
               ))}
@@ -1412,16 +1412,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 8,
     backgroundColor: colors.success,
-    borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    minHeight: 44,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    minHeight: 54,
   },
   bhattaDayClearText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: "900",
   },
   bhattaLoad: {
@@ -1434,14 +1434,14 @@ const styles = StyleSheet.create({
     borderColor: "#FDE68A",
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   bhattaPendingPillText: {
     color: "#92400E",
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   bhattaRow: {
     flexDirection: "row",
@@ -1475,26 +1475,26 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 8,
     backgroundColor: colors.success,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
-    minHeight: 44,
-    minWidth: 72,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 12,
+    minHeight: 54,
+    minWidth: 108,
   },
   bhattaPayText: {
     color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 15,
+    fontWeight: "900",
   },
   bhattaDelBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.errorBg,
+    backgroundColor: "#FDECEC",
   },
   bhattaPaidPill: {
     backgroundColor: "#ECFDF5",

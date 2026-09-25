@@ -213,7 +213,10 @@ export default function DriverAllowancesScreen() {
           shown.map((r) => (
             <View
               key={r.id}
-              style={styles.gridRow}
+              style={[
+                styles.gridRow,
+                tab === "pending" && styles.gridRowPending,
+              ]}
               testID={`allowance-row-${r.id}`}
             >
               <View style={{ flex: 0.9 }}>
@@ -239,7 +242,7 @@ export default function DriverAllowancesScreen() {
                 {formatCurrency(r.amount)}
               </Text>
               {tab === "pending" ? (
-                <View style={styles.gActions}>
+                <View style={[styles.gActions, styles.gActionsPending]}>
                   <Pressable
                     testID={`allowance-paid-${r.id}`}
                     onPress={() => onPaid(r)}
@@ -248,7 +251,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
                     <Text style={styles.payBtnText}>Paid</Text>
                   </Pressable>
                   <Pressable
@@ -260,7 +263,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={18} color="#B91C1C" />
                   </Pressable>
                 </View>
               ) : (
@@ -277,7 +280,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={18} color="#B91C1C" />
                   </Pressable>
                 </View>
               )}
@@ -343,6 +346,7 @@ const styles = StyleSheet.create({
   gridHeader: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
     paddingHorizontal: spacing.lg,
     paddingVertical: 8,
     backgroundColor: colors.surfaceSecondary,
@@ -377,6 +381,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.brandPrimary,
   },
+  gridRowPending: {
+    flexWrap: "wrap",
+  },
   gActions: {
     width: 116,
     flexDirection: "row",
@@ -384,26 +391,30 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 8,
   },
+  gActionsPending: {
+    width: "100%",
+    marginTop: 8,
+  },
   payBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 6,
     backgroundColor: colors.success,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-    minHeight: 44,
-    minWidth: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    minHeight: 48,
+    minWidth: 92,
   },
-  payBtnText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  payBtnText: { color: "#FFFFFF", fontSize: 14, fontWeight: "900" },
   delBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.errorBg,
+    backgroundColor: "#FDECEC",
   },
   paidPill: {
     backgroundColor: "#ECFDF5",
