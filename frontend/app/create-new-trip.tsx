@@ -183,7 +183,9 @@ export default function CreateNewTripScreen() {
   const customerName = customers.find((c) => c.id === customerId)?.name;
   const materialNameById = (id?: string) =>
     materials.find((m) => m.id === id)?.name;
-  const totalTrips = matRows.reduce((s, r) => s + (r.count || 0), 0);
+  const totalTrips = matRows
+    .filter((r) => r.materialId)
+    .reduce((s, r) => s + (r.count || 0), 0);
   const setRowCount = (rowId: string, n: number) =>
     setMatRows((rows) =>
       rows.map((r) => (r.id === rowId ? { ...r, count: clampCount(n) } : r)),
@@ -219,12 +221,13 @@ export default function CreateNewTripScreen() {
       toast.error("Pick the trip date.");
       return;
     }
-    if (matRows.some((r) => !r.materialId)) {
-      toast.error("Pick a material for every row, or remove the empty row.");
+    const selectedRows = matRows.filter((r) => r.materialId);
+    if (selectedRows.length === 0) {
+      toast.error("Pick at least one material.");
       return;
     }
-    const chosen = new Set(matRows.map((r) => r.materialId));
-    if (chosen.size !== matRows.length) {
+    const chosen = new Set(selectedRows.map((r) => r.materialId));
+    if (chosen.size !== selectedRows.length) {
       toast.error("Same material is listed twice — increase its load count instead.");
       return;
     }
@@ -243,7 +246,7 @@ export default function CreateNewTripScreen() {
     try {
       // For each material row, create `row.count` separate trip records —
       // same customer/date/site, distinct DC No, never auto-duplicated.
-      for (const row of matRows) {
+      for (const row of selectedRows) {
         for (let i = 0; i < row.count; i++) {
           await addTrip({
             customerId,
@@ -288,6 +291,7 @@ export default function CreateNewTripScreen() {
           contentContainerStyle={{
             padding: spacing.md,
             paddingBottom: insets.bottom + 100,
+            gap: spacing.lg,
           }}
           keyboardShouldPersistTaps="handled"
         >
@@ -373,60 +377,86 @@ export default function CreateNewTripScreen() {
                     setMaterialPickerRow(row.id);
                   }}
                 />
-                <View style={styles.matCountRow}>
-                  <Text style={styles.matCountLabel}>Loads</Text>
-                  <View style={styles.countStepperSmall}>
-                    <Pressable
-                      testID={`new-trip-count-minus-${idx}`}
-                      onPress={() => setRowCount(row.id, row.count - 1)}
-                      disabled={row.count <= 1}
-                      style={({ pressed }) => [
-                        styles.stepBtnSmall,
-                        row.count <= 1 && { opacity: 0.4 },
-                        pressed && row.count > 1 && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Ionicons name="remove" size={16} color={colors.brandPrimary} />
-                    </Pressable>
-                    <TextInput
-                      testID={`new-trip-count-${idx}`}
-                      style={styles.countInputSmall}
-                      value={String(row.count)}
-                      keyboardType="number-pad"
-                      onChangeText={(v) => {
-                        const digits = v.replace(/[^\d]/g, "");
-                        setRowCount(row.id, digits ? parseInt(digits, 10) : 1);
-                      }}
-                    />
-                    <Pressable
-                      testID={`new-trip-count-plus-${idx}`}
-                      onPress={() => setRowCount(row.id, row.count + 1)}
-                      style={({ pressed }) => [
-                        styles.stepBtnSmall,
-                        pressed && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Ionicons name="add" size={16} color={colors.brandPrimary} />
-                    </Pressable>
+                {row.materialId ? (
+                  <View style={styles.matCountRow}>
+                    <Text style={styles.matCountLabel}>Loads</Text>
+                    <View style={styles.countStepperSmall}>
+                      <Pressable
+                        testID={`new-trip-count-minus-${idx}`}
+                        onPress={() => setRowCount(row.id, row.count - 1)}
+                        disabled={row.count <= 1}
+                        style={({ pressed }) => [
+                          styles.stepBtnSmall,
+                          row.count <= 1 && { opacity: 0.4 },
+                          pressed && row.count > 1 && { opacity: 0.85 },
+                        ]}
+                      >
+                        <Ionicons name="remove" size={16} color={colors.brandPrimary} />
+                      </Pressable>
+                      <TextInput
+                        testID={`new-trip-count-${idx}`}
+                        style={styles.countInputSmall}
+                        value={String(row.count)}
+                        keyboardType="number-pad"
+                        onChangeText={(v) => {
+                          const digits = v.replace(/[^\d]/g, "");
+                          setRowCount(row.id, digits ? parseInt(digits, 10) : 1);
+                        }}
+                      />
+                      <Pressable
+                        testID={`new-trip-count-plus-${idx}`}
+                        onPress={() => setRowCount(row.id, row.count + 1)}
+                        style={({ pressed }) => [
+                          styles.stepBtnSmall,
+                          pressed && { opacity: 0.85 },
+                        ]}
+                      >
+                        <Ionicons name="add" size={16} color={colors.brandPrimary} />
+                      </Pressable>
+                    </View>
+                    {matRows.length > 1 ? (
+                      <Pressable
+                        testID={`new-trip-remove-material-${idx}`}
+                        onPress={() => removeMaterialRow(row.id)}
+                        hitSlop={8}
+                        style={({ pressed }) => [
+                          styles.matRemoveBtn,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={colors.error} />
+                      </Pressable>
+                    ) : null}
                   </View>
-                  {matRows.length > 1 ? (
-                    <Pressable
-                      testID={`new-trip-remove-material-${idx}`}
-                      onPress={() => removeMaterialRow(row.id)}
-                      hitSlop={8}
-                      style={({ pressed }) => [
-                        styles.matRemoveBtn,
-                        pressed && { opacity: 0.7 },
-                      ]}
-                    >
-                      <Ionicons name="trash-outline" size={16} color={colors.error} />
-                    </Pressable>
-                  ) : null}
-                </View>
+                ) : (
+                  <View style={styles.matCountRow}>
+                    <Text style={styles.pickMatHint}>
+                      Pick a material to enter loads.
+                    </Text>
+                    {matRows.length > 1 ? (
+                      <Pressable
+                        testID={`new-trip-remove-material-${idx}`}
+                        onPress={() => removeMaterialRow(row.id)}
+                        hitSlop={8}
+                        style={({ pressed }) => [
+                          styles.matRemoveBtn,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                      >
+                        <Ionicons name="trash-outline" size={16} color={colors.error} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                )}
               </View>
             ))}
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>TOTAL TRIPS</Text>
+              <View style={styles.totalLeft}>
+                <View style={styles.totalThumb}>
+                  <Ionicons name="layers" size={15} color={colors.brandPrimary} />
+                </View>
+                <Text style={styles.totalLabel}>TOTAL LOADS</Text>
+              </View>
               <Text testID="new-trip-total-trips" style={styles.totalValue}>
                 {totalTrips}
               </Text>
@@ -601,6 +631,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     minHeight: 40,
   },
+  pickMatHint: {
+    flex: 1,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+  },
   matCountLabel: {
     fontSize: 11,
     fontWeight: "900",
@@ -661,6 +697,19 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
     paddingTop: spacing.sm,
     marginTop: 2,
+  },
+  totalLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  totalThumb: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
   },
   totalLabel: {
     fontSize: 11,

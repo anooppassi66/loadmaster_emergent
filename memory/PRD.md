@@ -1947,4 +1947,16 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Create New Trip material rows: minus/plus buttons are identical 40×40 with zero padding, the load count is a centered 40px input between them, and the trash button is a fixed 40px circle pinned to the row’s right edge with `flexShrink:0` so it never overlaps or clips. Verified no horizontal overflow at 320px.
 
 **Files changed:** `frontend/app/create-new-trip.tsx`.
+
+### Polish — Create New Trip spacing + progressive loads
+- Added clear spacing between the common Customer/Date/Site card and the Materials & Loads card.
+- Each material row now shows its Loads stepper only after a material is picked; empty rows show "Pick a material to enter loads."
+- TOTAL LOADS row has a small layers thumbnail/icon.
+
+**Files changed:** `frontend/app/create-new-trip.tsx`.
+
+### Fix — Empty material rows not counted
+- TOTAL LOADS and Create now sum only rows with a selected material; empty extra rows show 0 and are skipped on create (at least one material is still required).
+
+**Files changed:** `frontend/app/create-new-trip.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
