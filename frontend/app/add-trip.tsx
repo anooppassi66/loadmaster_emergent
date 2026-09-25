@@ -1225,7 +1225,7 @@ export default function AddTripScreen() {
                           styles.paymentSourceTextActive,
                       ]}
                     >
-                      Direct Admin Payment
+                      Company Payment
                     </Text>
                   </Pressable>
                 </View>
@@ -1235,13 +1235,13 @@ export default function AddTripScreen() {
                   <Text style={styles.paymentSourceWarn}>
                     ⚠️ Insufficient Advance Balance — you only have{" "}
                     {formatCurrency(advanceBalance)}. Ask your admin for a
-                    fresh advance or switch to Direct Admin Payment.
+                    fresh advance or switch to Company Payment.
                   </Text>
                 ) : (
                   <Text style={styles.paymentSourceHint}>
                     {paymentSource === "advance"
                       ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
-                      : "This trip won't touch your advance balance — admin paid the seller directly."}
+                      : "This trip won't touch your advance balance — company paid the seller directly."}
                   </Text>
                 )}
               </View>

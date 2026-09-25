@@ -325,7 +325,7 @@ export default function AddExpenseScreen() {
                         styles.paymentSourceTextActive,
                     ]}
                   >
-                    Direct Admin Payment
+                    Company Payment
                   </Text>
                 </Pressable>
               </View>
@@ -339,7 +339,7 @@ export default function AddExpenseScreen() {
                     <Text style={styles.paymentSourceWarn}>
                       ⚠️ Insufficient Advance Balance — you only have{" "}
                       {formatCurrency(advanceBalance)}. Ask your admin for
-                      a fresh advance or switch to Direct Admin Payment.
+                      a fresh advance or switch to Company Payment.
                     </Text>
                   );
                 }
@@ -347,7 +347,7 @@ export default function AddExpenseScreen() {
                   <Text style={styles.paymentSourceHint}>
                     {paymentSource === "advance"
                       ? `${formatCurrency(parsed)} will be deducted from your advance balance.`
-                      : "This expense won't touch your advance balance — admin paid directly."}
+                      : "This expense won't touch your advance balance — company paid directly."}
                   </Text>
                 );
               })()}

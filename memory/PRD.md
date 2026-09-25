@@ -1972,3 +1972,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/ui.tsx`, `frontend/app/users.tsx`.
 **Verified:** screenshot — modal shows matched label/input styling; computed styles confirm fontSize 15 / weight 700 / onSurface.
+
+### Rename — "Direct Admin Payment" → "Company Payment"
+- Loading (add-trip) and Add Expense payment-type picker: the second option now reads **Company Payment** everywhere (button label, insufficient-balance warning, hint text). Underlying `paymentSource: "admin_paid"` value unchanged.
+- Advance Payment flow re-verified as supervisor: balance pill correct, "₹X will be deducted…" hint when within balance, red insufficient-balance warning only when Total Cost > balance. No functional error found.
+
+**Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/add-expense.tsx`.
+**Verified:** screenshot as supervisor Giri — Company Payment label + warning text correct.
