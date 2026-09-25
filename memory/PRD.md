@@ -1905,4 +1905,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - PAID is a small badge; Paid/Delete actions are compact pills; equal row padding/gaps. Verified by screenshot on a 390px preview.
 
 **Files changed:** `frontend/app/driver-allowances.tsx`.
+
+### UI — Allowance grid no-overflow + centered text
+- Split the last column into STATUS and DELETE, compacted paddings/margins, and made text columns shrink safely so the Delete button is 100% inside the row with no horizontal overflow (verified at 390/360/320 widths, `scrollWidth > innerWidth` = false).
+- All grid text is center-aligned; Date stays fixed/readable while Driver/Trip/Amount compress on narrow screens. PAID remains a small badge and Delete a compact round pill.
+
+**Files changed:** `frontend/app/driver-allowances.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

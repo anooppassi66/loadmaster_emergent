@@ -33,7 +33,7 @@ import { useSyncedLoader } from "../src/sync";
  * All records live in driver_bhattas and sync across devices.
  */
 
-const COL = { date: 56, driver: 54, load: 58, amount: 64, action: 82 } as const;
+const COL = { date: 50, driver: 50, load: 54, amount: 60, status: 50, del: 40 } as const;
 function pad2(n: number) {
   return String(n).padStart(2, "0");
 }
@@ -202,15 +202,14 @@ export default function DriverAllowancesScreen() {
           </Pressable>
         </View>
 
-        {/* Grid header — fixed columns keep the five fields separated */}
+        {/* Grid header — fixed columns keep the six fields separated */}
         <View style={styles.gridHeader}>
-          <Text style={[styles.gHead, styles.cDate]}>Date</Text>
-          <Text style={[styles.gHead, styles.cDriver]}>Driver</Text>
-          <Text style={[styles.gHead, styles.cLoad]}>Trip/Load</Text>
-          <Text style={[styles.gHead, styles.cAmount]}>Amount</Text>
-          <Text style={[styles.gHead, styles.cAction, { textAlign: "center" }]}>
-            {tab === "pending" ? "Action" : "Paid At"}
-          </Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cDate]}>Date</Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cDriver]}>Driver</Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cLoad]}>Trip/Load</Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cAmount]}>Amount</Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cStatus, { textAlign: "center" }]}>Status</Text>
+          <Text numberOfLines={1} style={[styles.gHead, styles.cDelete, { textAlign: "center" }]}>Delete</Text>
         </View>
 
         {shown.length === 0 ? (
@@ -260,7 +259,7 @@ export default function DriverAllowancesScreen() {
                 {formatCurrency(r.amount)}
               </Text>
               {tab === "pending" ? (
-                <View style={[styles.gActions, styles.cAction]}>
+                <View style={[styles.cStatus, styles.cellCenter]}>
                   <Pressable
                     testID={`allowance-paid-${r.id}`}
                     onPress={() => onPaid(r)}
@@ -270,39 +269,30 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={12} color="#FFFFFF" />
-                    <Text style={styles.payBtnText}>Paid</Text>
-                  </Pressable>
-                  <Pressable
-                    testID={`allowance-del-${r.id}`}
-                    onPress={() => onDelete(r)}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.delBtn,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                    <Text style={styles.payBtnText}>Clear</Text>
                   </Pressable>
                 </View>
               ) : (
-                <View style={[styles.gActions, styles.cAction]}>
+                <View style={[styles.cStatus, styles.cellCenter]}>
                   <View style={styles.paidPill}>
                     <Text style={styles.paidPillText}>PAID</Text>
                   </View>
-                  <Pressable
-                    testID={`allowance-del-${r.id}`}
-                    onPress={() => onDelete(r)}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.delBtn,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
-                  </Pressable>
                 </View>
               )}
+              <View style={[styles.cDelete, styles.cellCenter]}>
+                <Pressable
+                  testID={`allowance-del-${r.id}`}
+                  onPress={() => onDelete(r)}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.delBtn,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                </Pressable>
+              </View>
             </View>
           ))
         )}
@@ -365,62 +355,73 @@ const styles = StyleSheet.create({
   gridHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.lg,
+    gap: 4,
+    marginHorizontal: spacing.sm,
+    paddingHorizontal: 4,
     paddingVertical: 8,
     backgroundColor: colors.surfaceSecondary,
   },
   gHead: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "900",
     color: colors.muted,
     letterSpacing: 0.5,
     textTransform: "uppercase",
+    textAlign: "center",
   },
   gridRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: spacing.lg,
+    marginHorizontal: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     marginBottom: spacing.xs,
-    gap: 6,
+    gap: 4,
+    maxWidth: "100%",
   },
-  cDate: { width: COL.date, flexShrink: 0 },
-  cDriver: { width: COL.driver, flexShrink: 0 },
-  cLoad: { width: COL.load, flexShrink: 0 },
-  cAmount: { width: COL.amount, flexShrink: 0 },
-  cAction: { width: COL.action, flexShrink: 0 },
+  cDate: { width: COL.date, flexShrink: 0, minWidth: 0, alignItems: "center" },
+  cDriver: { width: COL.driver, flexShrink: 1, minWidth: 0 },
+  cLoad: { width: COL.load, flexShrink: 1, minWidth: 0 },
+  cAmount: { width: COL.amount, flexShrink: 1, minWidth: 0 },
+  cStatus: { width: COL.status, flexShrink: 0 },
+  cDelete: { width: COL.del, flexShrink: 0 },
+  cellCenter: { alignItems: "center", justifyContent: "center" },
   gDate: {
     fontFamily: monoFont,
     fontSize: 10,
     fontWeight: "800",
     color: colors.onSurface,
+    textAlign: "center",
   },
   gPaidAt: {
     fontFamily: monoFont,
     fontSize: 9,
     color: colors.muted,
     marginTop: 2,
+    textAlign: "center",
   },
-  gDriver: { fontSize: 11, fontWeight: "700", color: colors.onSurface },
-  gLoad: { fontSize: 10, fontWeight: "600", color: colors.onSurfaceSecondary },
+  gDriver: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onSurface,
+    textAlign: "center",
+  },
+  gLoad: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    textAlign: "center",
+  },
   gAmount: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "900",
     color: colors.brandPrimary,
-    textAlign: "right",
-  },
-  gActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 6,
+    textAlign: "center",
   },
   payBtn: {
     flexDirection: "row",
@@ -428,32 +429,32 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 3,
     backgroundColor: colors.success,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  payBtnText: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
+  payBtnText: { color: "#FFFFFF", fontSize: 9, fontWeight: "900" },
   delBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FDECEC",
     borderWidth: 1,
     borderColor: "#FECACA",
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
   },
   paidPill: {
     backgroundColor: "#ECFDF5",
     borderColor: "#A7F3D0",
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 4,
   },
   paidPillText: {
     color: "#065F46",
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
