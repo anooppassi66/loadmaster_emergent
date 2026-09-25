@@ -514,6 +514,9 @@ export default function UsersScreen() {
               }}
               autoCapitalize="words"
               error={errors.name}
+              labelStyle={styles.popupFieldLabel}
+              inputWrapStyle={styles.popupFieldWrap}
+              style={styles.popupFieldInput}
             />
             <Field
               testID="user-phone"
@@ -527,6 +530,9 @@ export default function UsersScreen() {
               maxLength={10}
               mono
               error={errors.phone}
+              labelStyle={styles.popupFieldLabel}
+              inputWrapStyle={styles.popupFieldWrap}
+              style={styles.popupFieldInput}
             />
             <Field
               testID="user-pin"
@@ -542,6 +548,9 @@ export default function UsersScreen() {
               maxLength={4}
               mono
               error={errors.pin}
+              labelStyle={styles.popupFieldLabel}
+              inputWrapStyle={styles.popupFieldWrap}
+              style={styles.popupFieldInput}
               right={
                 <Pressable
                   testID="user-pin-toggle"
@@ -768,6 +777,9 @@ export default function UsersScreen() {
                 }}
                 error={errors.secA}
                 autoCapitalize="none"
+                labelStyle={styles.popupFieldLabel}
+                inputWrapStyle={styles.popupFieldWrap}
+                style={styles.popupFieldInput}
               />
             </View>
 
@@ -1567,6 +1579,21 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.onSurface,
     marginBottom: spacing.md,
+  },
+  // Inputs inside the Add/Edit User popup — matched to the "Give Advance"
+  // popup (supervisor-advances.tsx): bold dark uppercase label, 14px
+  // rounded border, 15px bold input text.
+  popupFieldLabel: {
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  popupFieldWrap: {
+    borderRadius: 14,
+  },
+  popupFieldInput: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
   },
   sectionTitle: {
     fontSize: 13,

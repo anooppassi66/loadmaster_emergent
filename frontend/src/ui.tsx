@@ -82,15 +82,20 @@ type FieldProps = TextInputProps & {
   error?: string | null;
   /** Read-only captured value — light green, not editable. */
   locked?: boolean;
+  /** Per-screen override for the label text style. */
+  labelStyle?: object;
+  /** Per-screen override for the input wrapper style. */
+  inputWrapStyle?: object;
 };
 
-export function Field({ label, right, mono, style, testID, error, locked, editable, ...rest }: FieldProps) {
+export function Field({ label, right, mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
   return (
     <View style={s.fieldWrap}>
-      <Text style={s.fieldLabel}>{label}</Text>
+      <Text style={[s.fieldLabel, labelStyle]}>{label}</Text>
       <View
         style={[
           s.fieldInputWrap,
+          inputWrapStyle,
           locked ? s.fieldInputWrapLocked : null,
           error
             ? { borderColor: colors.error, backgroundColor: colors.errorBg }

@@ -1966,3 +1966,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 **Files changed:** `frontend/app/users.tsx`.
 **Verified:** testing_agent iteration_48 — all 6 requested behaviors PASS; test users cleaned.
 **Files changed:** `frontend/app/add-trip.tsx`.
+### Polish — Add User popup inputs matched to Give Advance popup
+- The Add/Edit User modal fields (Full Name, Phone, PIN, Recovery Answer) now use the same input style as the Give Advance popup: bold dark uppercase labels (fontWeight 900, onSurface), 14px rounded border, 15px bold (700) input text in onSurface color.
+- Added optional `labelStyle` / `inputWrapStyle` override props to the shared `Field` component in `src/ui.tsx` (no global style change).
+
+**Files changed:** `frontend/src/ui.tsx`, `frontend/app/users.tsx`.
+**Verified:** screenshot — modal shows matched label/input styling; computed styles confirm fontSize 15 / weight 700 / onSurface.
