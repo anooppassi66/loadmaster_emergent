@@ -1260,7 +1260,7 @@ export default function AddTripScreen() {
                   ? `Bhatta for ${driverName} (optional)`
                   : "Bhatta (optional)"
               }
-              placeholder={driverId ? "e.g. 200" : "Select driver first"}
+              placeholder={driverId ? "Enter amount" : "Select driver first"}
               value={driverAllowance}
               editable={!!driverId}
               onChangeText={(v) =>
@@ -1271,7 +1271,7 @@ export default function AddTripScreen() {
             />
             <Text style={styles.allowanceHint}>
               {driverId
-                ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Daily Bhatta.`
+                ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Bhatta.`
                 : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
             </Text>
           </View>

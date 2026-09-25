@@ -1888,4 +1888,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Driver → Daily Bhatta row actions now match the PENDING chip: compact pill-sized Clear and Delete buttons (no large green rectangle / large circular delete). Tap behavior is unchanged; extra hit-slop keeps them easy to tap despite the smaller visual size. Clear Day is also a compact pill now.
 
 **Files changed:** `frontend/app/driver/[id].tsx`.
+
+### Copy — Add Trip bhatta field
+- Placeholder changed from `e.g. 200` to `Enter amount`; hint now points to Driver → Bhatta (no “Daily Bhatta” wording).
+
+**Files changed:** `frontend/app/add-trip.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
