@@ -165,47 +165,6 @@ export default function CustomersScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Customers</Text>
         <View style={styles.headerActions}>
-          {me ? (
-            <Pressable
-              testID="customers-followups-bell"
-              onPress={() => router.push("/notifications")}
-              style={({ pressed }) => [
-                styles.iconAction,
-                pressed && { opacity: 0.75 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons
-                name="notifications"
-                size={20}
-                color={colors.brandPrimary}
-              />
-              {rows.filter((c) => c.customer.followUp).length > 0 ? (
-                <View style={styles.bellBadge}>
-                  <Text style={styles.bellBadgeText}>
-                    {rows.filter((c) => c.customer.followUp).length}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          ) : null}
-          {me ? (
-            <Pressable
-              testID="customers-attendance-btn"
-              onPress={() => router.push("/attendance")}
-              style={({ pressed }) => [
-                styles.iconAction,
-                pressed && { opacity: 0.75 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons
-                name="calendar-outline"
-                size={20}
-                color={colors.brandPrimary}
-              />
-            </Pressable>
-          ) : null}
           {!isSupervisor ? (
             <Pressable
               testID="customers-add-btn"
@@ -694,26 +653,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
     position: "relative",
-  },
-  bellBadge: {
-    position: "absolute",
-    top: -3,
-    right: -3,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    backgroundColor: "#DC2626",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  bellBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "900",
-    lineHeight: 10,
   },
   addBtn: {
     backgroundColor: colors.brand,

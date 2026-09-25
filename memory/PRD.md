@@ -1988,3 +1988,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/create-new-trip.tsx`, `frontend/app/add-trip.tsx` (+ one-off DB backfill).
 **Verified:** screenshot as admin Ravi — draft DC 92 shows "Created by: Giri — 25 Sep 2026, 6:49 PM".
+
+### Polish — Customers header icons removed
+- Removed the notification bell (with follow-up badge) and the attendance (calendar) icon from the Customers page header. "+ Add" and logout remain. Unused bellBadge styles deleted.
+
+**Files changed:** `frontend/app/(tabs)/customers.tsx`.
+**Verified:** screenshot — header shows only Customers title, + Add, logout.
