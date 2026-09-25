@@ -1942,4 +1942,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/create-new-trip.tsx`.
 **Verified:** testing_agent iteration 47 — 6-trip batch (1+2+3) created 6 correct records (dc 90–95), no duplicates, responsive at 360/320px, all test data cleaned and baselines restored.
+
+### Polish — Material load row controls
+- Create New Trip material rows: minus/plus buttons are identical 40×40 with zero padding, the load count is a centered 40px input between them, and the trash button is a fixed 40px circle pinned to the row’s right edge with `flexShrink:0` so it never overlaps or clips. Verified no horizontal overflow at 320px.
+
+**Files changed:** `frontend/app/create-new-trip.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.
