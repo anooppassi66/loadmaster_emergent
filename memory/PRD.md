@@ -1911,4 +1911,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - All grid text is center-aligned; Date stays fixed/readable while Driver/Trip/Amount compress on narrow screens. PAID remains a small badge and Delete a compact round pill.
 
 **Files changed:** `frontend/app/driver-allowances.tsx`.
+
+### Feature — Driver Bhatta in P&L Expenses
+- `getDailyPnL` now folds every `driver_bhattas` entry (pending or paid) into the same date's Expenses, so add/edit/delete/paid changes flow into P&L automatically via the existing sync loader.
+- Filtered P&L keeps bhatta only when the sole active filter is that driver; customer/material/vehicle filters still suppress non-attributable expenses.
+- Monthly Report PDF includes bhatta as pseudo expense rows (`Driver Bhatta`) so PDF expense totals match on-screen P&L.
+
+**Files changed:** `frontend/src/store.ts`, `frontend/app/(tabs)/pnl.tsx`.
+**Verified:** testing_agent iteration 42 — all 6 P&L bhatta checks PASS; test data cleaned back to baseline.
 **Files changed:** `frontend/app/add-trip.tsx`.

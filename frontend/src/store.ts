@@ -1349,7 +1349,11 @@ function toDayKey(iso: string): string {
 }
 
 export async function getDailyPnL(): Promise<DayPnL[]> {
-  const [trips, expenses] = await Promise.all([listPublishedTrips(), listExpenses()]);
+  const [trips, expenses, bhattas] = await Promise.all([
+    listPublishedTrips(),
+    listExpenses(),
+    listBhattas(),
+  ]);
   const map = new Map<string, DayPnL>();
   const ensure = (key: string) => {
     if (!map.has(key)) {
@@ -1379,6 +1383,13 @@ export async function getDailyPnL(): Promise<DayPnL[]> {
   for (const e of expenses) {
     const day = ensure(toDayKey(e.date));
     day.expenses += Number(e.amount) || 0;
+  }
+  // Driver bhatta/allowance is a dated business expense. Count every entry
+  // (pending or paid); add/edit/delete flows update driver_bhattas, so P&L
+  // follows automatically on the next sync tick.
+  for (const b of bhattas) {
+    const day = ensure(toDayKey(b.date));
+    day.expenses += Number(b.amount) || 0;
   }
   for (const day of map.values()) {
     day.grossProfit = day.revenue - day.cogs;

@@ -1,0 +1,45 @@
+{
+  "summary": "Iteration 42 — Driver Bhatta/Allowance in P&L Expenses: ALL 6 requested features verified PASS via UI as Admin Ravi on the web preview. (1) UNFILTERED DAILY BREAKDOWN: manual bhatta ₹123 for Pandu on 25-09-2026 created a NEW expense-only day card (pnl-day-2026-09-25: 0 trips, Expenses ₹123.00, Net Loss −₹123); pre-existing baseline day 02-10-2026 (₹600, 0 trips) is also a bhatta-only day, further proof. (2) ADD→P&L DELTA: all-time hero expenses 1200 → 1323 (+123) after add; after delete (allowances Paid tab, real window.confirm accepted) back to 1200 and day card removed. (3) MARK PAID: after Clear, expenses stayed 1323 — paid/cleared bhatta still counted. (4) TRIP-LINKED EDIT: created trip DC 942 (id mugn3g6s-d14dwrp, Lakescap/M.Sand/TS31TA0524/Pandu, ₹12000 sale, ₹9000 cogs) with bhatta ₹55 → P&L 1255 and day card Expenses ₹55; edited trip bhatta 55→77 → SAME bhatta row id mugn3g6x-74m2hgb updated (no duplicate; exactly 1 allowance row for DC 942), P&L 1277 and day card Expenses ₹77. (5) FILTERS: Driver-only filter (Pandu) keeps bhatta (hero expenses 1323, 25-09 card ₹123); Customer filter suppresses all non-attributable expenses (hero expenses ₹0.00, 25-09 card gone); Reset filters restores 1323. (6) MONTHLY REPORT PDF: popup HTML contains 2 'Driver Bhatta' expense rows and Expenses total ₹723.00 = on-screen Sept monthly expenses (600 paid baseline + 123 paid test row). P&L auto-update: useFocusEffect reload + useSyncedLoader(load) at pnl.tsx:108 — totals rebuilt on navigation and on sync ticks without manual refresh. CLEANUP COMPLETE: test bhattas + test trip deleted; final P&L back to exact baseline (Revenue ₹1,54,787.50, COGS ₹1,21,388.50, Expenses ₹1,200.00). NO NEW BUGS FOUND.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/driver/[id]", "issues": ["PAID bhatta rows have no delete/trash button (only PENDING rows do, driver/[id].tsx:1139-1164) — paid entries can only be deleted via Manage → Driver Allowances. Minor UX inconsistency, not a P&L correctness issue.", "Carried over from iter 41: Clear Day / Clear / trash touch targets ~26-30px tall (below 44pt minimum)"]}
+    ],
+    "react_native_issues": [
+      {"component": "global styles", "issue": "Carried-over console warnings observed again (no new ones): 'shadow*' style props deprecated (use boxShadow), props.pointerEvents deprecated, '[Layout children]: No route named \"wallet\" exists in nested children' — /app/frontend/app/(tabs)/_layout.tsx."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_42.json",
+    "/tmp/it42_pnl_baseline.png",
+    "/tmp/it42_bhatta_added.png",
+    "/tmp/it42_pnl_filters.png",
+    "/tmp/it42_trip_form.png",
+    "/tmp/it42_trip_saved.png",
+    "/tmp/it42_final.png"
+  ],
+  "action_items": [
+    "No blockers — feature works end-to-end. Optional: add a delete affordance for PAID bhatta rows on /driver/[id] (or document that paid rows are managed from Driver Allowances).",
+    "Optional/carried over: bump Clear Day / Clear / trash touch targets to 44pt; address shadow* -> boxShadow and pointerEvents deprecations; fix 'wallet' tab route warning in (tabs)/_layout.tsx."
+  ],
+  "critical_code_review_comments": [
+    "store.ts getDailyPnL (1351-1399): sums listBhattas() into day.expenses for ALL statuses (pending+paid) keyed by toDayKey(b.date) — correct date-wise linkage; add/edit/delete all write driver_bhattas so P&L follows on next load/sync tick.",
+    "pnl.tsx daysScoped (320-331): bhatta included in filtered view ONLY when driver filter is the sole active filter (onlyDriverFilter guard) — verified live: driver-only keeps, customer filter suppresses. Note the filtered path uses toKey(b.date + 'T00:00:00') while unfiltered store path uses toDayKey(b.date); both resolve to local date for YYYY-MM-DD inputs, no drift observed.",
+    "pnl.tsx buildReportInputs (120-164): folds bhattas into pseudo Expense rows (category 'Driver Bhatta', id 'bhatta:<id>') before buildBusinessReportHTML — PDF total matched on-screen monthly expenses exactly (₹723).",
+    "add-trip.tsx saveAllowance (661-686) + store.ts addBhatta tripId dedupe (565-593): edit re-save updates the same load row — verified live (same id, no dup)."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_42.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only testing requested)", "frontend": "100% (6/6 feature checks PASS, cleanup verified)"},
+  "seed_data_creation": "No persistent seed. Created and DELETED: manual bhatta mugmv7ea-f9m7gye (Pandu, 25-09-2026, ₹123, marked paid then deleted); trip mugn3g6s-d14dwrp (DC 942, Lakescap/M.Sand/TS31TA0524/Pandu, 25-09-2026, ₹12,000 sale / ₹9,000 purchase) + trip-linked bhatta mugn3g6x-74m2hgb (₹55 → edited ₹77 → deleted). Final P&L restored to baseline: Revenue ₹1,54,787.50, COGS ₹1,21,388.50, Expenses ₹1,200.00. Baseline bhattas (₹600 Sept paid + ₹600 Oct) untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Bhatta-in-P&L feature fully verified; nothing pending. Baseline: all-time P&L Expenses = ₹1,200 (two ₹600 paid bhattas for Pandu: Sept + Oct 02-10 expense-only day). Only ONE driver exists (Pandu, muevs7yb-rvmg5kj); customers Lakescap (mu6m61i5-6lbmz49) & Gachibowli. Login Ravi: login-phone 9666505054 / login-pin 9666; AppLock (applock-key-<digit>) appears after every page.goto — re-enter 9666. Driver detail reachable via /driver-performance -> dp-driver-<id> or direct URL /driver/<id>. Driver page has NO delete on PAID bhatta rows — use /driver-allowances (allowance-tab-paid -> allowance-del-<id>, real window.confirm; wrap dialog.accept() in asyncio.ensure_future). Add Trip requires: customer, material, DC date(defaults today), bill photo (file chooser on add-trip-bill-photo-camera, /tmp/test_bill.jpg exists), purchase+sale qty/rate, vehicle, driver, site location (add-trip-sitelocation -> picker-option-__type_new__ -> fill same testid as input). GPS map pickers are NOT required by validation. Trip delete: trip-row-<id> -> trip-delete -> trip-confirm-delete-btn (in-app ActionSheet). Monthly Report PDF on web opens blob: URL popup — capture via page.context.wait_for_event('page'). Picker options: JS-click [data-testid=picker-option-<id>]. Server time ~25 Sep 2026.",
+  "rca_of_issue": "No bugs found this iteration. Verification notes: (1) Expense-only days render correctly (ensure() in getDailyPnL creates a day bucket even with 0 trips). (2) Paid bhatta remains counted because getDailyPnL sums listBhattas() with no status filter. (3) Trip-linked edit idempotency comes from addBhatta's (driverId, tripId, scope) match — updates in place. (4) PDF parity comes from pnl.tsx folding bhattas into pseudo Expense rows before buildBusinessReportHTML. (5) Auto-update without manual refresh: P&L uses useFocusEffect + useSyncedLoader(load) (pnl.tsx:101-108), so both navigation focus and server sync ticks rebuild totals — verified via navigation path on every mutation."
+}

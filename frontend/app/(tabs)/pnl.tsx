@@ -15,6 +15,7 @@ import {
   getDailyPnL,
   listCustomers,
   listDrivers,
+  listBhattas,
   listExpenses,
   listMaterials,
   listPayments,
@@ -25,6 +26,8 @@ import type { DayPnL } from "../../src/store";
 import type {
   Customer,
   Driver,
+  DriverBhatta,
+  Expense,
   Material,
   Trip,
   Vehicle,
@@ -61,6 +64,7 @@ export default function PnLScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [rawBhattas, setRawBhattas] = useState<DriverBhatta[]>([]);
   // Filter By state — single-select per dimension, `null` = off.
   const [filterCustomerId, setFilterCustomerId] = useState<string | null>(null);
   const [filterMaterialId, setFilterMaterialId] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export default function PnLScreen() {
   >(null);
 
   const load = useCallback(async () => {
-    const [d, t, _e, cs, ms, vs, ds] = await Promise.all([
+    const [d, t, _e, cs, ms, vs, ds, bs] = await Promise.all([
       getDailyPnL(),
       listPublishedTrips(),
       listExpenses(),
@@ -80,6 +84,7 @@ export default function PnLScreen() {
       listMaterials(),
       listVehicles(),
       listDrivers(),
+      listBhattas(),
     ]);
     setDays(d);
     setRawTrips(t);
@@ -87,6 +92,7 @@ export default function PnLScreen() {
     setMaterials(ms);
     setVehicles(vs);
     setDrivers(ds);
+    setRawBhattas(bs);
     // _e is fetched to keep the data warm for future features but
     // currently P&L uses the pre-aggregated `days` for expenses.
     void _e;
@@ -112,7 +118,7 @@ export default function PnLScreen() {
   }, []);
 
   const buildReportInputs = useCallback(async () => {
-    const [trips, payments, expenses, customers, materials, vehicles, drivers] =
+    const [trips, payments, expenses, customers, materials, vehicles, drivers, bhattas] =
       await Promise.all([
         listPublishedTrips(),
         listPayments(),
@@ -121,12 +127,35 @@ export default function PnLScreen() {
         listMaterials(),
         listVehicles(),
         listDrivers(),
+        listBhattas(),
       ]);
+    // Fold bhatta into the report's expense table as pseudo expense rows so
+    // the PDF total matches the on-screen P&L (which counts driver_bhattas).
+    const bhattaExpenses: Expense[] = bhattas.map((b) => {
+      const dName = drivers.find((d) => d.id === b.driverId)?.name || "Driver";
+      const bits = [
+        dName,
+        b.tripLabel,
+        b.note,
+        b.status === "paid" ? "Paid" : "Pending",
+      ].filter(Boolean);
+      return {
+        id: `bhatta:${b.id}`,
+        adminId: b.adminId ?? null,
+        date: b.date,
+        category: "Driver Bhatta",
+        amount: Number(b.amount) || 0,
+        note: bits.join(" · "),
+        driverId: b.driverId,
+        paymentSource: "admin_paid",
+        createdAt: b.createdAt || new Date().toISOString(),
+      };
+    });
     return {
       monthKey: currentMonthKey,
       trips,
       payments,
-      expenses,
+      expenses: [...expenses, ...bhattaExpenses],
       customers,
       materials,
       vehicles,
@@ -253,10 +282,9 @@ export default function PnLScreen() {
       if (filterDriverId && t.driverId !== filterDriverId) return false;
       return true;
     });
-    // Aggregate mimicking store.getDailyPnL logic. Expenses aren't tied
-    // to a customer/material/vehicle/driver so we suppress them the
-    // moment any trip filter is applied — otherwise expense-only days
-    // would swamp the filtered view with zero-revenue "loss" rows.
+    // Aggregate mimicking store.getDailyPnL logic. Generic expenses aren't
+    // tied to trip filters so they stay suppressed; driver bhatta is the
+    // exception and is included only when the driver filter alone is active.
     const map = new Map<string, DayPnL>();
     const ensure = (key: string) => {
       if (!map.has(key)) {
@@ -289,6 +317,18 @@ export default function PnLScreen() {
       }
       day.tripCount += 1;
     }
+    // Bhatta is driver-linked: when the ONLY active filter is a driver, keep
+    // that driver's bhatta in the expense column. With customer/material/
+    // vehicle filters it stays suppressed (it is not attributable to those).
+    const onlyDriverFilter =
+      !!filterDriverId && !filterCustomerId && !filterMaterialId && !filterVehicleId;
+    if (onlyDriverFilter) {
+      for (const b of rawBhattas) {
+        if (b.driverId !== filterDriverId) continue;
+        const day = ensure(toKey(b.date + "T00:00:00"));
+        day.expenses += Number(b.amount) || 0;
+      }
+    }
     for (const day of map.values()) {
       day.grossProfit = day.revenue - day.cogs;
       day.netProfit = day.grossProfit - day.expenses;
@@ -298,6 +338,7 @@ export default function PnLScreen() {
     anyFilterActive,
     days,
     rawTrips,
+    rawBhattas,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
