@@ -556,6 +556,7 @@ export async function addBhatta(input: {
   amount: number;
   tripId?: string | null;
   tripLabel?: string;
+  note?: string;
 }): Promise<DriverBhatta> {
   const list = await readList<DriverBhatta>(K.driverBhattas);
   const scope = await getMyAdminScope();
@@ -575,6 +576,7 @@ export async function addBhatta(input: {
         date: input.date,
         amount: input.amount,
         tripLabel: input.tripLabel ?? cur.tripLabel,
+        note: input.note ?? cur.note,
         updatedAt: new Date().toISOString(),
       };
       list[idx] = next;
@@ -583,6 +585,7 @@ export async function addBhatta(input: {
         date: next.date,
         amount: next.amount,
         tripLabel: next.tripLabel,
+        note: next.note,
         updatedAt: next.updatedAt,
       });
       return next;
@@ -597,6 +600,7 @@ export async function addBhatta(input: {
     status: "pending",
     tripId: input.tripId ?? null,
     tripLabel: input.tripLabel || undefined,
+    note: input.note?.trim() || undefined,
     paidAt: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

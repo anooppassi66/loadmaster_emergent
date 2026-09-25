@@ -447,6 +447,7 @@ class DriverBhatta(BaseModel):
     status: str = "pending"  # "pending" | "paid"
     tripId: Optional[str] = None
     tripLabel: Optional[str] = None
+    note: Optional[str] = None
     paidAt: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)

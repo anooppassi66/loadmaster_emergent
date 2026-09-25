@@ -487,6 +487,8 @@ export type DriverBhatta = {
   tripId?: string | null;
   /** Human-readable load label (DC no · customer) for history. */
   tripLabel?: string;
+  /** Optional note entered on the manual bhatta form. */
+  note?: string;
   paidAt?: string | null; // ISO timestamp when status flips to "paid"
   createdAt?: string;
   updatedAt?: string;

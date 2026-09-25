@@ -99,6 +99,7 @@ export default function DriverDetailsScreen() {
   // Daily Bhatta — load-wise allowance records (separate per trip/load).
   const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
   const [bhattaAmount, setBhattaAmount] = useState("");
+  const [bhattaNote, setBhattaNote] = useState("");
   const [bhattaDate, setBhattaDate] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -222,15 +223,21 @@ export default function DriverDetailsScreen() {
     }
     setBhattaBusy(true);
     try {
-      await addBhatta({ driverId: id, date: bhattaDate, amount: amt });
+      await addBhatta({
+        driverId: id,
+        date: bhattaDate,
+        amount: amt,
+        note: bhattaNote,
+      });
       toast.success(`Bhatta saved for ${formatDate(bhattaDate + "T00:00:00")}.`);
+      setBhattaNote("");
       await load();
     } catch (e: any) {
       toast.error(e?.message || "Could not save bhatta.");
     } finally {
       setBhattaBusy(false);
     }
-  }, [id, bhattaAmount, bhattaDate, toast, load]);
+  }, [id, bhattaAmount, bhattaDate, bhattaNote, toast, load]);
 
   const onMarkBhattaPaid = useCallback(
     async (b: DriverBhatta) => {
@@ -1011,6 +1018,13 @@ export default function DriverDetailsScreen() {
               />
             </View>
           </View>
+          <Field
+            testID="driver-bhatta-note"
+            label="Note (optional)"
+            placeholder="e.g. extra load, waiting charge"
+            value={bhattaNote}
+            onChangeText={setBhattaNote}
+          />
           <Pressable
             testID="driver-bhatta-save"
             onPress={onAddBhatta}
@@ -1066,6 +1080,11 @@ export default function DriverDetailsScreen() {
                     <Text style={styles.bhattaAmt}>
                       {formatCurrency(b.amount)}
                     </Text>
+                    {b.note ? (
+                      <Text style={styles.bhattaNote} numberOfLines={1}>
+                        {b.note}
+                      </Text>
+                    ) : null}
                   </View>
                   <View style={styles.bhattaPendingPill}>
                     <Text style={styles.bhattaPendingPillText}>PENDING</Text>
@@ -1126,6 +1145,11 @@ export default function DriverDetailsScreen() {
                     <Text style={styles.bhattaAmt}>
                       {formatCurrency(b.amount)}
                     </Text>
+                    {b.note ? (
+                      <Text style={styles.bhattaNote} numberOfLines={1}>
+                        {b.note}
+                      </Text>
+                    ) : null}
                     <Text style={styles.bhattaPaidAt}>
                       Paid{" "}
                       {b.paidAt
@@ -1465,6 +1489,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "900",
     color: colors.brandPrimary,
+    marginTop: 2,
+  },
+  bhattaNote: {
+    fontSize: 11,
+    color: colors.muted,
     marginTop: 2,
   },
   bhattaPaidAt: {

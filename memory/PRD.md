@@ -1893,4 +1893,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Placeholder changed from `e.g. 200` to `Enter amount`; hint now points to Driver → Bhatta (no “Daily Bhatta” wording).
 
 **Files changed:** `frontend/app/add-trip.tsx`.
+
+### Feature — Bhatta note
+- Driver → Bhatta manual entry now has an optional **Note** input below Amount and Date.
+- `DriverBhatta` stores `note` (frontend + backend); notes appear under the amount in that driver's bhatta history and sync via `driver_bhattas`. Backend CRUD verified with a create/read/delete probe.
+
+**Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/types.ts`, `frontend/src/store.ts`, `backend/server.py`.
 **Files changed:** `frontend/app/add-trip.tsx`.
