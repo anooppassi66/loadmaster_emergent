@@ -1899,4 +1899,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `DriverBhatta` stores `note` (frontend + backend); notes appear under the amount in that driver's bhatta history and sync via `driver_bhattas`. Backend CRUD verified with a create/read/delete probe.
 
 **Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/types.ts`, `frontend/src/store.ts`, `backend/server.py`.
+
+### UI — Driver Allowances fixed-column grid
+- Rebuilt the Driver Allowances list with fixed compact columns (Date `DD-MM-YY` + 24h time, Driver, Trip/Load, Amount right-aligned, Paid At) so fields no longer merge or wrap awkwardly.
+- PAID is a small badge; Paid/Delete actions are compact pills; equal row padding/gaps. Verified by screenshot on a 390px preview.
+
+**Files changed:** `frontend/app/driver-allowances.tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

@@ -32,6 +32,22 @@ import { useSyncedLoader } from "../src/sync";
  * rows. Pending and Paid are summarised at the top; rows sort newest-first.
  * All records live in driver_bhattas and sync across devices.
  */
+
+const COL = { date: 56, driver: 54, load: 58, amount: 64, action: 82 } as const;
+function pad2(n: number) {
+  return String(n).padStart(2, "0");
+}
+function shortDate(ymd: string): string {
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return formatDate(ymd + "T00:00:00");
+  return `${m[3]}-${m[2]}-${m[1].slice(2)}`;
+}
+function shortTime(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
 export default function DriverAllowancesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -186,13 +202,13 @@ export default function DriverAllowancesScreen() {
           </Pressable>
         </View>
 
-        {/* Grid header */}
+        {/* Grid header — fixed columns keep the five fields separated */}
         <View style={styles.gridHeader}>
-          <Text style={[styles.gHead, { flex: 0.9 }]}>Date</Text>
-          <Text style={[styles.gHead, { flex: 1 }]}>Driver</Text>
-          <Text style={[styles.gHead, { flex: 0.9 }]}>Trip/Load</Text>
-          <Text style={[styles.gHead, { flex: 1.25 }]}>Amount</Text>
-          <Text style={[styles.gHead, { width: 116, textAlign: "center" }]}>
+          <Text style={[styles.gHead, styles.cDate]}>Date</Text>
+          <Text style={[styles.gHead, styles.cDriver]}>Driver</Text>
+          <Text style={[styles.gHead, styles.cLoad]}>Trip/Load</Text>
+          <Text style={[styles.gHead, styles.cAmount]}>Amount</Text>
+          <Text style={[styles.gHead, styles.cAction, { textAlign: "center" }]}>
             {tab === "pending" ? "Action" : "Paid At"}
           </Text>
         </View>
@@ -211,47 +227,50 @@ export default function DriverAllowancesScreen() {
           </View>
         ) : (
           shown.map((r) => (
-            <View
-              key={r.id}
-              style={[
-                styles.gridRow,
-                tab === "pending" && styles.gridRowPending,
-              ]}
-              testID={`allowance-row-${r.id}`}
-            >
-              <View style={{ flex: 0.9 }}>
-                <Text style={styles.gDate}>
-                  {formatDate(r.date + "T00:00:00")}
+            <View key={r.id} style={styles.gridRow} testID={`allowance-row-${r.id}`}>
+              <View style={styles.cDate}>
+                <Text style={styles.gDate} numberOfLines={1}>
+                  {shortDate(r.date)}
                 </Text>
                 {r.status === "paid" && r.paidAt ? (
-                  <Text style={styles.gPaidAt}>
-                    {new Date(r.paidAt).toLocaleTimeString("en-IN", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                  <Text style={styles.gPaidAt} numberOfLines={1}>
+                    {shortTime(r.paidAt)}
                   </Text>
                 ) : null}
               </View>
-              <Text style={[styles.gDriver, { flex: 1 }]} numberOfLines={1}>
+              <Text
+                style={[styles.gDriver, styles.cDriver]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {driverName(r.driverId)}
               </Text>
-              <Text style={[styles.gLoad, { flex: 0.9 }]} numberOfLines={1}>
+              <Text
+                style={[styles.gLoad, styles.cLoad]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
               </Text>
-              <Text style={[styles.gAmount, { flex: 1.25 }]} numberOfLines={1}>
+              <Text
+                style={[styles.gAmount, styles.cAmount]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {formatCurrency(r.amount)}
               </Text>
               {tab === "pending" ? (
-                <View style={[styles.gActions, styles.gActionsPending]}>
+                <View style={[styles.gActions, styles.cAction]}>
                   <Pressable
                     testID={`allowance-paid-${r.id}`}
                     onPress={() => onPaid(r)}
+                    hitSlop={8}
                     style={({ pressed }) => [
                       styles.payBtn,
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     <Text style={styles.payBtnText}>Paid</Text>
                   </Pressable>
                   <Pressable
@@ -263,11 +282,11 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
                   </Pressable>
                 </View>
               ) : (
-                <View style={[styles.gActions, { justifyContent: "flex-start" }]}>
+                <View style={[styles.gActions, styles.cAction]}>
                   <View style={styles.paidPill}>
                     <Text style={styles.paidPillText}>PAID</Text>
                   </View>
@@ -280,7 +299,7 @@ export default function DriverAllowancesScreen() {
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
                   </Pressable>
                 </View>
               )}
@@ -352,10 +371,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
   },
   gHead: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "900",
     color: colors.muted,
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
     textTransform: "uppercase",
   },
   gridRow: {
@@ -367,54 +386,62 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 6,
     marginBottom: spacing.xs,
     gap: 6,
   },
-  gDate: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
-  gPaidAt: { fontSize: 10, color: colors.muted, marginTop: 1 },
-  gDriver: { fontSize: 12, fontWeight: "600", color: colors.onSurface },
-  gLoad: { fontSize: 11, fontWeight: "600", color: colors.muted },
+  cDate: { width: COL.date, flexShrink: 0 },
+  cDriver: { width: COL.driver, flexShrink: 0 },
+  cLoad: { width: COL.load, flexShrink: 0 },
+  cAmount: { width: COL.amount, flexShrink: 0 },
+  cAction: { width: COL.action, flexShrink: 0 },
+  gDate: {
+    fontFamily: monoFont,
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  gPaidAt: {
+    fontFamily: monoFont,
+    fontSize: 9,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  gDriver: { fontSize: 11, fontWeight: "700", color: colors.onSurface },
+  gLoad: { fontSize: 10, fontWeight: "600", color: colors.onSurfaceSecondary },
   gAmount: {
     fontFamily: monoFont,
-    fontSize: 12,
-    fontWeight: "800",
+    fontSize: 11,
+    fontWeight: "900",
     color: colors.brandPrimary,
-  },
-  gridRowPending: {
-    flexWrap: "wrap",
+    textAlign: "right",
   },
   gActions: {
-    width: 116,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "flex-end",
-    gap: 8,
-  },
-  gActionsPending: {
-    width: "100%",
-    marginTop: 8,
+    gap: 6,
   },
   payBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 3,
     backgroundColor: colors.success,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    minHeight: 44,
-    minWidth: 78,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
-  payBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "900" },
+  payBtnText: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
   delBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FDECEC",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
   },
   paidPill: {
     backgroundColor: "#ECFDF5",
@@ -422,12 +449,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
   paidPillText: {
     color: "#065F46",
     fontSize: 9,
     fontWeight: "900",
-    letterSpacing: 0.6,
+    letterSpacing: 0.4,
   },
 });
