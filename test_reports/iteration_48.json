@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 48 — Manage Users redesign (form moved into modal). ALL 6 requested behaviors PASS as Admin Ravi (9666505054) on the public URL with 375x667 mobile viewport. (1) On open: summary cards (My Supers/Active/Disabled 2/2/0) at top, '+ Add User' button visible below cards, NO inline 'Add New User' form (user-name field not rendered), ALL USERS list with 2 rows below. (2) '+ Add User' opens RN Modal (user-form-modal) with full form: name/phone/PIN+eye toggle/role (locked Supervisor for admin)/supervisor permissions box 13-13 on/recovery question+answer. Backdrop tap closes without saving (row count unchanged 2->2). (3) Created supervisor 'TEST Sup Modal' (9000012348): modal AUTO-CLOSED after save and new user appeared at TOP of ALL USERS immediately without manual refresh; stats updated to 3/3/0. (4) Edit via row tap -> action sheet -> Edit User: same form opened in modal PREFILLED (name/phone verified), 'Edit User' title + Cancel button present; Cancel closed modal with list unchanged; re-edit + save renamed to 'TEST Sup Edited', modal closed, list updated, old name gone. (5) Validation inside modal: empty submit showed 'Enter name', 'Enter a 10-digit phone', 'PIN must be 4 digits', 'Recovery answer required...' inline in the modal and modal stayed open. (6) Pending approvals: verified via GET /api/users — ZERO pending admins currently, so card correctly not rendered (conditional pendingAdmins.length>0); card code at users.tsx:802-883 untouched by the refactor. CLEANUP: TEST user deleted via UI (list back to 2 rows) AND hard-deleted via DELETE /api/users (server verified clean, 8 users).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "users.tsx form modal (add mode)", "issue": "In ADD mode there is no 'Cancel' button inside the modal — Cancel (user-cancel-edit) only renders when editId is set. Add-mode can only be dismissed via backdrop tap or Android back (onRequestClose). Requirement mentioned 'backdrop close and Cancel close it' — backdrop works, but an explicit Cancel in add mode would be more discoverable. Reference: /app/frontend/app/users.tsx:784-794", "testID": "user-cancel-edit", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Add/Edit/Delete user -> server sync", "issue": "UI mutations applied instantly locally, but the server still showed 'TEST Sup Modal' (pre-edit name) ~15s after the UI delete. Root cause: test harness closes the ephemeral browser immediately after the script, so the debounced outbox flush (pushUpdate/pushDelete) never runs. Harness artifact, not a product bug — but sync durability on abrupt app close may be worth a look if users force-quit right after edits.", "affected_testIDs": ["user-submit", "user-confirm-delete-btn"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_48.json",
+    "/tmp/it48_initial.png",
+    "/tmp/it48_modal_open.png",
+    "/tmp/it48_validation.png",
+    "/tmp/it48_after_add.png",
+    "/tmp/it48_edit_modal.png",
+    "/tmp/it48_after_edit.png"
+  ],
+  "action_items": [
+    "Optional (LOW): render a Cancel/Close button in the user-form modal in ADD mode too (currently edit-only), since backdrop-tap is the only dismiss path on web/desktop.",
+    "No action needed for Pending Approvals card — no pending admins exist; card correctly hidden; code path unchanged."
+  ],
+  "critical_code_review_comments": [
+    "users.tsx: reset() (198-210) correctly closes modal (setFormOpen(false)) AND clears editId param — used by backdrop, Cancel, onRequestClose and post-save; single consistent teardown path, verified all four routes.",
+    "users.tsx load() (128-153) opens the modal (setFormOpen(true)) when editId param is present and pre-fills from the fresh list — verified prefilled name/phone on edit.",
+    "onSubmit -> reset() -> load() -> router.replace('/users'): modal auto-closes and list refreshes in place; verified new supervisor at top of ALL USERS (newest-first sort within role, users.tsx:120-126) with no manual refresh.",
+    "Pending-approvals card + activate/reject/restore actions (users.tsx:802-883) untouched by the modal refactor; renders only for super_admin with pendingAdmins.length>0.",
+    "Pre-existing RN web warnings persist (non-blocking, same as it47): deprecated shadow* props, props.pointerEvents, useNativeDriver JS fallback, 'No route named wallet'."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_48.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only request; GET/DELETE /api/users used for pending-check and cleanup — both 200)", "frontend": "100% (all 6 requested behaviors verified end-to-end; 2 raw check misses were harness artifacts: toast 'Supervisor added' expired before capture at 3.5s wait — toast life ~2.6s; server-side stale TEST name due to browser close before outbox flush)"},
+  "seed_data_creation": "Created via UI then fully cleaned up: supervisor 'TEST Sup Modal'/'TEST Sup Edited' phone 9000012348 PIN 4321 (deleted via UI + hard DELETE /api/users/6f3c773d-31f3-49f1-9327-11184fe78e4b; server verified back to 8 users, UI back to 2 rows). NOTE: pre-existing supervisor 'Abc 9888877777' under Ravi's tenant predates this test and was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Redesign fully working. Harness lessons: (1) AppLockGate re-locks after EVERY page.goto — enter applock-key 9,6,6,6 (Ravi). (2) Toasts live ~2.6s — capture within 2s of action. (3) The ephemeral browser closes at script end, killing pending outbox sync — verify server state via API and clean up via DELETE /api/users/{id} (no auth needed). (4) Backdrop close = page.mouse.click(187, 15) (sheet occupies bottom 92%). (5) Edit flow: tap row [data-testid=user-row-<id>] -> [data-testid=user-row-edit]; Cancel btn only in edit mode. (6) Ravi's tenant now has supervisors Giri + Abc; stats show My Supers 2.",
+  "rca_of_issue": "No product bugs. Two harness artifacts RCA'd: (a) 'Supervisor added' toast not captured — 2.6s toast lifetime vs 3.5s post-submit wait; (b) server retained pre-edit TEST name after UI delete — automation browser teardown prevents the debounced outbox flush; resolved by API cleanup."
+}

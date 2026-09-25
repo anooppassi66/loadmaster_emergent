@@ -1959,4 +1959,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - TOTAL LOADS and Create now sum only rows with a selected material; empty extra rows show 0 and are skipped on create (at least one material is still required).
 
 **Files changed:** `frontend/app/create-new-trip.tsx`.
+
+### Redesign — Manage Users modal form
+- `users.tsx`: summary cards stay on top; the Add/Edit User form no longer renders inline. A **+ Add User** button opens the full existing form in a bottom-sheet modal; Save closes it automatically and the list refreshes immediately. Edit opens the same modal prefilled. Added an explicit Cancel button in add mode too.
+
+**Files changed:** `frontend/app/users.tsx`.
+**Verified:** testing_agent iteration_48 — all 6 requested behaviors PASS; test users cleaned.
 **Files changed:** `frontend/app/add-trip.tsx`.

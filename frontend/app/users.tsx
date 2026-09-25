@@ -107,6 +107,7 @@ export default function UsersScreen() {
     open: false,
   });
   const [permModalOpen, setPermModalOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const load = useCallback(async () => {
     const list = await listUsers();
@@ -147,6 +148,7 @@ export default function UsersScreen() {
         setPermissions({ ...base, ...(editing.permissions || {}) });
         if (editing.securityQuestion) setSecQ(editing.securityQuestion);
         setSecA("");
+        setFormOpen(true);
       }
     }
   }, [editId]);
@@ -203,6 +205,7 @@ export default function UsersScreen() {
     setSecQ(SECURITY_QUESTIONS[0]);
     setSecA("");
     setErrors({});
+    setFormOpen(false);
     if (editId) router.setParams({ editId: undefined as any });
   };
 
@@ -466,6 +469,37 @@ export default function UsersScreen() {
             </View>
           )}
 
+          <View style={styles.addUserWrap}>
+            <Button
+              testID="open-add-user"
+              label="+ Add User"
+              onPress={() => {
+                reset();
+                setFormOpen(true);
+              }}
+              fullWidth
+            />
+          </View>
+
+
+          <Modal
+            visible={formOpen}
+            transparent
+            animationType="slide"
+            onRequestClose={reset}
+            testID="user-form-modal"
+          >
+            <View style={styles.formBackdrop}>
+              <Pressable
+                testID="user-form-backdrop"
+                style={StyleSheet.absoluteFill}
+                onPress={reset}
+              />
+              <View style={styles.formSheet}>
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={{ paddingBottom: spacing.lg }}
+                >
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
               {editId ? "Edit User" : "Add New User"}
@@ -747,19 +781,21 @@ export default function UsersScreen() {
                   fullWidth
                 />
               </View>
-              {editId ? (
-                <View style={{ flex: 1 }}>
-                  <Button
-                    testID="user-cancel-edit"
-                    label="Cancel"
-                    variant="secondary"
-                    onPress={reset}
-                    fullWidth
-                  />
-                </View>
-              ) : null}
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="user-cancel-edit"
+                  label="Cancel"
+                  variant="secondary"
+                  onPress={reset}
+                  fullWidth
+                />
+              </View>
             </View>
           </View>
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
 
           {/* Pending Admin approvals — Super Admin only. */}
           {isSuperAdmin && pendingAdmins.length > 0 ? (
@@ -1501,6 +1537,23 @@ const styles = StyleSheet.create({
   },
   forbid: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   forbidTitle: { fontSize: 14, color: colors.muted, textAlign: "center", paddingHorizontal: spacing.xl },
+  addUserWrap: {
+    marginBottom: spacing.md,
+  },
+  formBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "flex-end",
+  },
+  formSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    maxHeight: "92%",
+    padding: spacing.md,
+    paddingTop: spacing.sm,
+  },
+
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
