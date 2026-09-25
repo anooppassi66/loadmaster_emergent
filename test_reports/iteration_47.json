@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 47 — Create New Trip multi-material loads. ALL PRODUCT BEHAVIORS PASS (41 E2E checks across 2 Playwright runs as Admin Ravi 9666505054 + API verification; the 2 failed assertions were harness artifacts disproven by evidence). UI: add/remove material rows, per-row Loads steppers (minus clamps at 1, plus works, direct numeric input works), TOTAL TRIPS = sum of loads (verified 3x1=3, after remove=2, 1+2+3=6, direct-input 4+2+3=9), Create button label switches 'Create New Trip' -> 'Create 6 Trips', no DC input field on screen (only informational help text). Validation: customer required / every-row-material required / duplicate material blocked with toast 'already added — increase its load count' and NOT applied. CREATE: 3 rows (20MMx1, 40MMx2, 10MMx3) produced exactly 6 separate Trip records in Mongo — same customer (Twins mugsh3wg), same date (2026-09-25T12:00Z), same siteLandmark (TEST_Site_T1A), correct material per row, dcNo 90,91,92,93,94,95 (consecutive, unique, continuing tenant max 89), status=new, zero exact duplicates. Notifications: 12 device-local system_notifications (6 trips x admin+supervisor roles) with correct body material counts and /add-trip?editId=<id> deep-links. Regression: single row x1 load created exactly 1 trip (dc 96, M.Sand, status new) with 2 notifications. Trip Overview New tab showed the created trips (New (8)); tapping a card opened /add-trip?editId Loading step with Customer/Material/Site locked-green and DC/NO prefilled 90. Responsive: 360px and 320px widths — zero horizontal overflow, stepper touch targets 40px. CLEANUP: all 7 test trips DELETED via API (verified gone; tenant back to 14 trips, max dcNo restored to 89; sync merge drops tombstones from other devices' DC cursor).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips", "issue": "Trip model drops the siteLocation field sent by create-new-trip (server stores siteLandmark only; siteLocation=None in response). No user impact — all readers use siteLandmark || siteLocation — but the dual-write in create-new-trip.tsx:251-252 is effectively dead for siteLocation."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "create-new-trip.tsx onSave -> router.back()", "issue": "When Create New Trip is the root of the navigation stack (page refresh / direct URL / deep link), after successful creation router.back() triggers an error toast 'The action GO_BACK was not handled' which replaces the success toast and leaves the user on the form. In-app navigation (Home tile -> Create New Trip) is unaffected. Consider router.canGoBack() ? router.back() : router.replace('/'). Reference: /app/frontend/app/create-new-trip.tsx:267", "testID": "new-trip-create-btn", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_47.json",
+    "/tmp/it47_form_6trips.png",
+    "/tmp/it47_overview.png",
+    "/tmp/it47_loading.png",
+    "/tmp/it47_resp_360.png",
+    "/tmp/it47_resp_320.png"
+  ],
+  "action_items": [
+    "Optional (LOW): guard router.back() after create with canGoBack()/replace so deep-linked sessions don't see the GO_BACK error toast.",
+    "Optional (LOW): align Trip schema — either persist siteLocation or stop sending it from create-new-trip.tsx.",
+    "No DC-cursor action needed: cancelled/deleted trips remain in listTrips for nextDcFromTrips (prevents DC reuse) and sync drops tombstones on other devices — verified baseline restored to max dc 89."
+  ],
+  "critical_code_review_comments": [
+    "create-new-trip.tsx nextDcFromTrips (26-33) + dcCursor loop (241-261): per-batch consecutive dcNos guaranteed (verified 90-95 for a 6-trip batch, 96 for the follow-up single); cursor includes cancelled trips so DCs are never reused.",
+    "create-new-trip.tsx validations (208-230): customer/site/date/every-row-material/duplicate-material all enforced client-side with clear toasts; duplicate material is ALSO blocked at selection time (setRowMaterial 191-199) — verified both paths.",
+    "store.ts addTrip (1031-1048): status==='new' fires pushSystemNotification for BOTH admin and supervisor roles with excludeUserIds=[creator]; href deep-links /add-trip?editId=<same id>. NOTE: system_notifications are device-local only (AsyncStorage gsm:system_notifications, no backend collection/pushEntity) — notifications do NOT sync across devices. Flagging as informational; if cross-device notification is a requirement, this is a gap.",
+    "Total trips derived via reduce over rows (186) — single source of truth for total label and CTA label; clampCount bounds 1-99.",
+    "Pre-existing RN warnings still present (non-blocking): deprecated shadow* props, props.pointerEvents, useNativeDriver fallback, '[Layout children]: No route named wallet exists'."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_47.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only request; API used for verification/cleanup — all verification queries passed)", "frontend": "100% product behaviors (41/43 raw assertions; 2 failures were harness artifacts — toast-overlay timing and innerText not including input values — both disproven by screenshots/notification counts)"},
+  "seed_data_creation": "Created via UI and CLEANED UP (verified gone): 6 trips site TEST_Site_T1A dc 90-95 (20MMx1/40MMx2/10MMx3, customer Twins) + 1 regression trip site TEST_Site_T1B dc 96 (M.Sand). Device-local notifications from the test session live only in the ephemeral browser profile. NOTE: trips with site TEST_Site_It47/It47b/It47d (dc 35-38, 88, 89) belong to E1's concurrent verification, NOT this test — left untouched. Pre-existing baseline duplicate dcNo '30' (two published trips, River Sand + 6MM) predates this feature and was left as-is.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Feature works end-to-end. Harness lessons: (1) Toast overlay (2.6s life) intercepts picker-option clicks — wait for [data-testid=toast-error]/[toast-success] to detach before opening a picker, and verify each SelectRow's text after picking (retry up to 3x). (2) innerText does NOT include input values — read DC/inputs via input_value or screenshots. (3) AppLockGate re-locks after every page.goto — click applock-key-9 then 6,6,6. (4) Direct page.goto('/create-new-trip') means router.back() has no history -> GO_BACK error toast after create; cosmetic only. (5) E1 concurrently tests on this tenant (TEST_Site_It47* data, cancels mid-run) — scope all queries by your own TEST_ markers and never assume absolute dcNo values; verify per-batch consecutiveness instead. Ravi tenant max dcNo restored to 89.",
+  "rca_of_issue": "No product bug in the requested feature. Two raw assertion failures RCA'd to harness artifacts: (a) run-1 customer/material picks failed because the previous step's validation toast overlay intercepted the option click (fixed with toast-detach waits + value-verify retry); (b) 'dcNo 90 carried' failed because document.body.innerText omits input values — the Loading screenshot shows DC/NO=90 prefilled and locked customer/material/site. One genuine LOW-severity edge found: router.back() after create errors when the screen has no navigation history."
+}

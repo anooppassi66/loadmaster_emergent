@@ -1935,4 +1935,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/ui.tsx`, `frontend/src/DateField.tsx`, `frontend/app/add-trip.tsx`.
 **Verified:** testing_agent iteration 46 — 26/26 PASS; edited DC date is honored for trip + bhatta; test data cleaned.
+
+### Feature — Multi-material Create New Trip
+- Create New Trip now keeps Customer + Trip Date + Site Location common and supports multiple material rows, each with its own Loads stepper/input (1–99). Same material twice is blocked; TOTAL TRIPS auto-sums and the CTA reads `Create N Trips`.
+- One Create action writes every load as a separate `status:"new"` trip with sequential unique `dcNo` (stored on the trip and synced to backend); no DC field is shown on the quick screen. GO_BACK after create now falls back to Trips on refresh/deep-link.
+
+**Files changed:** `frontend/app/create-new-trip.tsx`.
+**Verified:** testing_agent iteration 47 — 6-trip batch (1+2+3) created 6 correct records (dc 90–95), no duplicates, responsive at 360/320px, all test data cleaned and baselines restored.
 **Files changed:** `frontend/app/add-trip.tsx`.

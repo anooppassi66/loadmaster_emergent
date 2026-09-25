@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -7,20 +7,39 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
 import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
 import { consumeLastAdded } from "../src/pickerHints";
-import type { Customer, Material } from "../src/types";
+import type { Customer, Material, Trip } from "../src/types";
+
+function nextDcFromTrips(trips: { dcNo?: string | null }[]): number {
+  let max = 0;
+  for (const t of trips) {
+    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  return max + 1;
+}
+
+type MatRow = { id: string; materialId?: string; count: number };
+function newMatRow(seed: number): MatRow {
+  return { id: `m${Date.now().toString(36)}_${seed}`, count: 1 };
+}
+function clampCount(n: number): number {
+  return Math.max(1, Math.min(99, isNaN(n) ? 1 : n));
+}
+
 
 /**
  * Create New Trip — quick 4-field entry that creates a Trip in the
@@ -43,8 +62,9 @@ export default function CreateNewTripScreen() {
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [customerId, setCustomerId] = useState<string | undefined>();
-  const [materialId, setMaterialId] = useState<string | undefined>();
+  const [matRows, setMatRows] = useState<MatRow[]>([newMatRow(0)]);
   const [siteLocation, setSiteLocation] = useState("");
   const [tripDate, setTripDate] = useState<string>(() => {
     // DateField expects DD-MM-YYYY (see /app/frontend/src/DateField.tsx).
@@ -57,7 +77,8 @@ export default function CreateNewTripScreen() {
     return `${d}-${m}-${y}`;
   });
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
-  const [showMaterialPicker, setShowMaterialPicker] = useState(false);
+  const [materialPickerRow, setMaterialPickerRow] = useState<string | null>(null);
+  const materialReturnRow = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Site Location picker state — same dropdown-with-remove behaviour as
   // the Add Trip page: previously-used sites, newest first, ✕ per row
@@ -95,6 +116,7 @@ export default function CreateNewTripScreen() {
       ]);
       setCustomers(c);
       setMaterials(m);
+      setAllTrips(trips);
       // Distinct previously-used site locations, most recent first.
       const seen = new Set<string>();
       const sites: string[] = [];
@@ -141,22 +163,51 @@ export default function CreateNewTripScreen() {
         if (newMat) {
           const m = await listMaterials();
           setMaterials(m);
-          if (m.some((x) => x.id === newMat)) setMaterialId(newMat);
+          if (m.some((x) => x.id === newMat)) {
+            setMatRows((rows) => {
+              const target =
+                materialReturnRow.current ||
+                rows.find((r) => !r.materialId)?.id ||
+                rows[0]?.id;
+              return rows.map((r) =>
+                r.id === target ? { ...r, materialId: newMat } : r,
+              );
+            });
+            materialReturnRow.current = null;
+          }
         }
       })();
     }, []),
   );
 
   const customerName = customers.find((c) => c.id === customerId)?.name;
-  const materialName = materials.find((m) => m.id === materialId)?.name;
+  const materialNameById = (id?: string) =>
+    materials.find((m) => m.id === id)?.name;
+  const totalTrips = matRows.reduce((s, r) => s + (r.count || 0), 0);
+  const setRowCount = (rowId: string, n: number) =>
+    setMatRows((rows) =>
+      rows.map((r) => (r.id === rowId ? { ...r, count: clampCount(n) } : r)),
+    );
+  const setRowMaterial = (rowId: string, materialId: string) => {
+    if (matRows.some((r) => r.id !== rowId && r.materialId === materialId)) {
+      toast.error("This material is already added — increase its load count.");
+      return;
+    }
+    setMatRows((rows) =>
+      rows.map((r) => (r.id === rowId ? { ...r, materialId } : r)),
+    );
+  };
+  const addMaterialRow = () =>
+    setMatRows((rows) => [...rows, newMatRow(rows.length)]);
+  const removeMaterialRow = (rowId: string) =>
+    setMatRows((rows) => {
+      const next = rows.filter((r) => r.id !== rowId);
+      return next.length > 0 ? next : [newMatRow(0)];
+    });
 
   const onSave = async () => {
     if (!customerId) {
       toast.error("Pick a customer.");
-      return;
-    }
-    if (!materialId) {
-      toast.error("Pick a material.");
       return;
     }
     // Site Location is REQUIRED (matches Add Trip's validation).
@@ -168,6 +219,15 @@ export default function CreateNewTripScreen() {
       toast.error("Pick the trip date.");
       return;
     }
+    if (matRows.some((r) => !r.materialId)) {
+      toast.error("Pick a material for every row, or remove the empty row.");
+      return;
+    }
+    const chosen = new Set(matRows.map((r) => r.materialId));
+    if (chosen.size !== matRows.length) {
+      toast.error("Same material is listed twice — increase its load count instead.");
+      return;
+    }
     // tripDate is DD-MM-YYYY (from DateField). Convert to ISO for the
     // backend / list sorting.
     const dm = tripDate.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
@@ -176,26 +236,36 @@ export default function CreateNewTripScreen() {
       return;
     }
     const isoDate = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}T12:00:00.000Z`;
+    // DC numbers are generated here (next challan + running cursor) and
+    // stored on each trip record; they are not shown on this quick screen.
+    let dcCursor = nextDcFromTrips(allTrips);
     setSaving(true);
     try {
-      // Save a Trip with status="new" — the Add Trip page's default
-      // "editId" flow will let the user fill the rest later. Zero /
-      // empty placeholders for required numeric fields; overwritten
-      // during the Loading step.
-      await addTrip({
-        customerId,
-        materialId,
-        siteLandmark: siteLocation.trim(),
-        siteLocation: siteLocation.trim(),
-        dcNo: "",
-        quantity: 0,
-        rate: 0,
-        amount: 0,
-        date: isoDate,
-        status: "new",
-      } as any);
-      toast.success("Trip created. Notification sent.");
-      router.back();
+      // For each material row, create `row.count` separate trip records —
+      // same customer/date/site, distinct DC No, never auto-duplicated.
+      for (const row of matRows) {
+        for (let i = 0; i < row.count; i++) {
+          await addTrip({
+            customerId,
+            materialId: row.materialId,
+            siteLandmark: siteLocation.trim(),
+            siteLocation: siteLocation.trim(),
+            dcNo: String(dcCursor++),
+            quantity: 0,
+            rate: 0,
+            amount: 0,
+            date: isoDate,
+            status: "new",
+          } as any);
+        }
+      }
+      toast.success(
+        totalTrips === 1
+          ? "Trip created. Notification sent."
+          : `${totalTrips} trips created. Notifications sent.`,
+      );
+      if (router.canGoBack()) router.back();
+      else router.replace("/(tabs)/trips");
     } catch (e: any) {
       toast.error(e?.message || "Could not create trip.");
     } finally {
@@ -233,12 +303,6 @@ export default function CreateNewTripScreen() {
               label="Trip Date *"
               value={tripDate}
               onChange={setTripDate}
-            />
-            <SelectRow
-              testID="new-trip-material"
-              label="Material *"
-              value={materialName || "Select material"}
-              onPress={() => setShowMaterialPicker(true)}
             />
             {siteTyped ? (
               <View>
@@ -279,6 +343,100 @@ export default function CreateNewTripScreen() {
             )}
           </View>
 
+          <View style={styles.card}>
+            <View style={styles.matHeaderRow}>
+              <Text style={styles.groupTitle}>MATERIALS & LOADS</Text>
+              <Pressable
+                testID="new-trip-add-material"
+                onPress={addMaterialRow}
+                style={({ pressed }) => [
+                  styles.addMatBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="add-circle" size={16} color={colors.brandPrimary} />
+                <Text style={styles.addMatText}>Add</Text>
+              </Pressable>
+            </View>
+            {matRows.map((row, idx) => (
+              <View
+                key={row.id}
+                style={styles.matEntry}
+                testID={`new-trip-material-row-${idx}`}
+              >
+                <SelectRow
+                  testID={`new-trip-material-${idx}`}
+                  label={`Material ${idx + 1} *`}
+                  value={materialNameById(row.materialId) || "Select material"}
+                  onPress={() => {
+                    materialReturnRow.current = null;
+                    setMaterialPickerRow(row.id);
+                  }}
+                />
+                <View style={styles.matCountRow}>
+                  <Text style={styles.matCountLabel}>Loads</Text>
+                  <View style={styles.countStepperSmall}>
+                    <Pressable
+                      testID={`new-trip-count-minus-${idx}`}
+                      onPress={() => setRowCount(row.id, row.count - 1)}
+                      disabled={row.count <= 1}
+                      style={({ pressed }) => [
+                        styles.stepBtnSmall,
+                        row.count <= 1 && { opacity: 0.4 },
+                        pressed && row.count > 1 && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons name="remove" size={16} color={colors.brandPrimary} />
+                    </Pressable>
+                    <TextInput
+                      testID={`new-trip-count-${idx}`}
+                      style={styles.countInputSmall}
+                      value={String(row.count)}
+                      keyboardType="number-pad"
+                      onChangeText={(v) => {
+                        const digits = v.replace(/[^\d]/g, "");
+                        setRowCount(row.id, digits ? parseInt(digits, 10) : 1);
+                      }}
+                    />
+                    <Pressable
+                      testID={`new-trip-count-plus-${idx}`}
+                      onPress={() => setRowCount(row.id, row.count + 1)}
+                      style={({ pressed }) => [
+                        styles.stepBtnSmall,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons name="add" size={16} color={colors.brandPrimary} />
+                    </Pressable>
+                  </View>
+                  {matRows.length > 1 ? (
+                    <Pressable
+                      testID={`new-trip-remove-material-${idx}`}
+                      onPress={() => removeMaterialRow(row.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.matRemoveBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={colors.error} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>TOTAL TRIPS</Text>
+              <Text testID="new-trip-total-trips" style={styles.totalValue}>
+                {totalTrips}
+              </Text>
+            </View>
+            <Text style={styles.countHint}>
+              Customer, date and site stay common. DC numbers are auto-assigned
+              sequentially and stored with each trip.
+            </Text>
+          </View>
+
           <Pressable
             testID="new-trip-create-btn"
             onPress={onSave}
@@ -290,7 +448,11 @@ export default function CreateNewTripScreen() {
           >
             <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
             <Text style={styles.ctaText}>
-              {saving ? "Creating…" : "Create New Trip"}
+              {saving
+                ? "Creating…"
+                : totalTrips === 1
+                  ? "Create New Trip"
+                  : `Create ${totalTrips} Trips`}
             </Text>
           </Pressable>
 
@@ -302,10 +464,10 @@ export default function CreateNewTripScreen() {
             />
             <Text style={styles.helpText}>
               After creating, the admin and supervisor will get a
-              notification. Tap it to open the same trip in Add Trip
-              and fill DC No, Vehicle, Driver, Purchase and Sale
-              details. Saving there moves the trip into your existing
-              Main Draft list — same trip, same id.
+              notification. Tap it to open the same trip in Add Trip — DC No
+              is auto-assigned and stored; fill Vehicle, Driver, Purchase and
+              Sale details there. Saving there moves the trip into your
+              existing Main Draft list — same trip, same id.
             </Text>
           </View>
         </ScrollView>
@@ -354,20 +516,22 @@ export default function CreateNewTripScreen() {
         testID="picker-new-trip-customer"
       />
       <PickerModal
-        visible={showMaterialPicker}
-        onClose={() => setShowMaterialPicker(false)}
+        visible={materialPickerRow !== null}
+        onClose={() => setMaterialPickerRow(null)}
         title="Pick Material"
         options={materials.map((m) => ({ id: m.id, label: m.name }))}
         onSelect={(id) => {
-          setMaterialId(id);
-          setShowMaterialPicker(false);
+          if (materialPickerRow) setRowMaterial(materialPickerRow, id);
+          setMaterialPickerRow(null);
         }}
-        onAddNew={() =>
+        onAddNew={() => {
+          materialReturnRow.current = materialPickerRow;
+          setMaterialPickerRow(null);
           router.push({
             pathname: "/add-material",
             params: { pickerReturn: "1" },
-          } as any)
-        }
+          } as any);
+        }}
         testID="picker-new-trip-material"
       />
     </View>
@@ -397,6 +561,115 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.md,
     gap: 4,
+  },
+  groupTitle: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.8,
+    marginBottom: 6,
+    textTransform: "uppercase",
+  },
+  matHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  addMatBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  addMatText: { fontSize: 12, fontWeight: "900", color: colors.brandPrimary },
+  matEntry: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  matCountRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  matCountLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.4,
+  },
+  countStepperSmall: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  stepBtnSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countInputSmall: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+    textAlign: "center",
+    fontFamily: monoFont,
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    paddingVertical: 0,
+  },
+  matRemoveBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.errorBg,
+  },
+  totalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.sm,
+    marginTop: 2,
+  },
+  totalLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.onSurfaceSecondary,
+    letterSpacing: 0.8,
+  },
+  totalValue: {
+    fontFamily: monoFont,
+    fontSize: 22,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+  },
+  countHint: {
+    fontSize: 11,
+    color: colors.muted,
+    lineHeight: 16,
+    marginBottom: spacing.sm,
   },
   cta: {
     marginTop: spacing.lg,
