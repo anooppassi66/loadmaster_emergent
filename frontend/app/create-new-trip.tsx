@@ -21,6 +21,7 @@ import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
 import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
 import { consumeLastAdded } from "../src/pickerHints";
+import { useAuth } from "../src/auth";
 import type { Customer, Material, Trip } from "../src/types";
 
 function nextDcFromTrips(trips: { dcNo?: string | null }[]): number {
@@ -59,6 +60,7 @@ export default function CreateNewTripScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { user: me } = useAuth();
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -259,6 +261,10 @@ export default function CreateNewTripScreen() {
             amount: 0,
             date: isoDate,
             status: "new",
+            // Record who booked the trip so the Trips list can show
+            // "Created by …" to the admin (was previously unset here,
+            // leaving the line missing on quick-created trips).
+            createdByUserId: me?.id || null,
           } as any);
         }
       }

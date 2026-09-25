@@ -1979,3 +1979,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/add-expense.tsx`.
 **Verified:** screenshot as supervisor Giri — Company Payment label + warning text correct.
+
+### Fix — "Created by" missing on Loading/Create-New-Trip drafts
+- Root cause: `create-new-trip.tsx` never set `createdByUserId`, and `add-trip.tsx` only set it on brand-new trips (`if (!editing)`) — so a supervisor completing the Loading step on a quick-created trip left the creator null forever; the admin's Trips list hid the "Created by" line.
+- `create-new-trip.tsx` now records `createdByUserId` at creation.
+- `add-trip.tsx` preserves the existing creator when present; attributes the trip to the current user when saving loading details on a trip with no creator; and in approve mode never overwrites/attributes (approver is not the creator).
+- Backfilled the existing Gachibowli draft (DC 92) to supervisor Giri so the wallet ledger and "Created by" line are correct.
+
+**Files changed:** `frontend/app/create-new-trip.tsx`, `frontend/app/add-trip.tsx` (+ one-off DB backfill).
+**Verified:** screenshot as admin Ravi — draft DC 92 shows "Created by: Giri — 25 Sep 2026, 6:49 PM".

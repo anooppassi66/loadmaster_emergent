@@ -213,6 +213,12 @@ export default function AddTripScreen() {
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // The trip's original creator when editing — preserved on save so the
+  // "Created by" line never disappears (null when the trip never had one,
+  // e.g. quick-created via Create New Trip before attribution existed).
+  const [existingCreatedBy, setExistingCreatedBy] = useState<string | null>(
+    null,
+  );
   const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
@@ -348,6 +354,7 @@ export default function AddTripScreen() {
       const t = await getTrip(params.editId!);
       if (!t) return;
       const isDraft = t.status === "draft";
+      setExistingCreatedBy(t.createdByUserId ?? null);
       // Admin is approving a draft when they are NOT the supervisor and trip is draft.
       const approvingNow = isDraft && !isSupervisor;
       setExistingStatus((t.status as any) || "published");
@@ -713,11 +720,16 @@ export default function AddTripScreen() {
       // (they don't have an advance ledger).
       paymentSource: isSupervisor ? paymentSource : "admin_paid",
     };
-    // Only set createdByUserId on brand-new trips. On edit/approve keep the
-    // existing value (writing `undefined` here overwrites the field in the
-    // local state via spread and hides the "Created by …" line).
-    if (!editing) {
-      payload.createdByUserId = me?.id || null;
+    // Attribute the trip to whoever completes & saves this form. For
+    // brand-new trips that's the creator; for quick-created "new" trips
+    // (which never recorded a creator) the person capturing the loading
+    // details becomes the creator. Never overwrite an existing value, and
+    // never attribute in approve mode — the approving admin is not the
+    // creator, so a missing value stays missing there.
+    if (!isApproveMode) {
+      payload.createdByUserId = existingCreatedBy ?? (me?.id || null);
+    } else if (existingCreatedBy) {
+      payload.createdByUserId = existingCreatedBy;
     }
     if (isApproveMode) {
       payload.approvedByUserId = me?.id || null;
