@@ -1883,4 +1883,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Reduced the bhatta Clear / Clear Day / delete buttons back to a compact size while keeping the green + soft-pink style, so amounts and DC labels no longer wrap awkwardly.
 
 **Files changed:** `frontend/app/driver-allowances.tsx`, `frontend/app/driver/[id].tsx`.
+
+### Polish — Compact pill bhatta actions
+- Driver → Daily Bhatta row actions now match the PENDING chip: compact pill-sized Clear and Delete buttons (no large green rectangle / large circular delete). Tap behavior is unchanged; extra hit-slop keeps them easy to tap despite the smaller visual size. Clear Day is also a compact pill now.
+
+**Files changed:** `frontend/app/driver/[id].tsx`.
 **Files changed:** `frontend/app/add-trip.tsx`.

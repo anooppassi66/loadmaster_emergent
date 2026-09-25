@@ -1047,12 +1047,13 @@ export default function DriverDetailsScreen() {
                 <Pressable
                   testID={`bhatta-day-paid-${day.date}`}
                   onPress={() => onMarkBhattaDayPaid(day.date)}
+                  hitSlop={10}
                   style={({ pressed }) => [
                     styles.bhattaDayClearBtn,
                     pressed && { opacity: 0.85 },
                   ]}
                 >
-                  <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                  <Ionicons name="checkmark-done" size={12} color="#FFFFFF" />
                   <Text style={styles.bhattaDayClearText}>Clear Day</Text>
                 </Pressable>
               </View>
@@ -1072,24 +1073,25 @@ export default function DriverDetailsScreen() {
                   <Pressable
                     testID={`bhatta-paid-${b.id}`}
                     onPress={() => onMarkBhattaPaid(b)}
+                    hitSlop={10}
                     style={({ pressed }) => [
                       styles.bhattaPayBtn,
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     <Text style={styles.bhattaPayText}>Clear</Text>
                   </Pressable>
                   <Pressable
                     testID={`bhatta-del-${b.id}`}
                     onPress={() => onDeleteBhatta(b)}
-                    hitSlop={8}
+                    hitSlop={10}
                     style={({ pressed }) => [
                       styles.bhattaDelBtn,
                       pressed && { opacity: 0.7 },
                     ]}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#B91C1C" />
+                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
                   </Pressable>
                 </View>
               ))}
@@ -1412,16 +1414,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
     backgroundColor: colors.success,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 44,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   bhattaDayClearText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "900",
   },
   bhattaLoad: {
@@ -1475,26 +1476,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 4,
     backgroundColor: colors.success,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    minHeight: 44,
-    minWidth: 84,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
   bhattaPayText: {
     color: "#FFFFFF",
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "900",
+    letterSpacing: 0.5,
   },
   bhattaDelBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FDECEC",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   bhattaPaidPill: {
     backgroundColor: "#ECFDF5",
