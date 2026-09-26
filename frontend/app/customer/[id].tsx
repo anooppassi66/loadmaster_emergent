@@ -32,9 +32,11 @@ import {
   pushSystemNotification,
   saveQuote,
   settleInvoicesForCustomer,
+  getCustomerAllocations,
   updateCustomer,
   updateTrip,
 } from "../../src/store";
+import type { AllocationResult } from "../../src/store";
 import type {
   Customer,
   Driver,
@@ -76,6 +78,8 @@ export default function CustomerLedgerScreen() {
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
+  // FIFO payment→invoice allocation table (computed, always consistent).
+  const [alloc, setAlloc] = useState<AllocationResult | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -154,6 +158,11 @@ export default function CustomerLedgerScreen() {
     setInvoices(
       q.filter((x) => x.documentType === "invoice" && x.customerId === id),
     );
+    try {
+      setAlloc(await getCustomerAllocations(id));
+    } catch {
+      setAlloc(null);
+    }
     // Best-effort: fetch admin business branding for PDF header/footer
     try {
       const scope = await getMyAdminScope();
@@ -1134,7 +1143,14 @@ export default function CustomerLedgerScreen() {
                         </Pressable>
                         <TD
                           w={200}
-                          text={`Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`}
+                          text={(() => {
+                            const base = `Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
+                            const paidAmt = alloc?.invoicePaid[row.id] || 0;
+                            const due = (Number(row.total) || 0) - paidAmt;
+                            return due > 0.005
+                              ? `${base} · due ${formatCurrency(due)}`
+                              : base;
+                          })()}
                           color={colors.info}
                           weight="700"
                         />
@@ -1145,27 +1161,44 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.total)}
                         />
                         <TD w={104} text="" />
-                        {/* Status column — Paid (green) or Pending (amber). */}
+                        {/* Status column — from the FIFO allocation table:
+                            Paid (fully covered) / Part (partially covered,
+                            shows balance due) / Pending (nothing allocated). */}
                         <View style={[styles.td, { width: 84, alignItems: "center", justifyContent: "center" }]}>
-                          {(row.status as string) === "paid" ? (
-                            <View
-                              testID={`ledger-inv-status-${row.id}`}
-                              style={[styles.viewBillPill, { backgroundColor: colors.successBg, borderColor: colors.success }]}
-                            >
-                              <Text style={[styles.viewBillPillText, { color: colors.success }]}>
-                                Paid
-                              </Text>
-                            </View>
-                          ) : (
-                            <View
-                              testID={`ledger-inv-status-${row.id}`}
-                              style={[styles.viewBillPill, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B" }]}
-                            >
-                              <Text style={[styles.viewBillPillText, { color: "#92400E" }]}>
-                                Pending
-                              </Text>
-                            </View>
-                          )}
+                          {(() => {
+                            const paidAmt = alloc?.invoicePaid[row.id] || 0;
+                            const total = Number(row.total) || 0;
+                            const fully = paidAmt + 0.005 >= total;
+                            const partial = !fully && paidAmt > 0.005;
+                            return fully ? (
+                              <View
+                                testID={`ledger-inv-status-${row.id}`}
+                                style={[styles.viewBillPill, { backgroundColor: colors.successBg, borderColor: colors.success }]}
+                              >
+                                <Text style={[styles.viewBillPillText, { color: colors.success }]}>
+                                  Paid
+                                </Text>
+                              </View>
+                            ) : partial ? (
+                              <View
+                                testID={`ledger-inv-status-${row.id}`}
+                                style={[styles.viewBillPill, { backgroundColor: "#DBEAFE", borderColor: colors.info }]}
+                              >
+                                <Text style={[styles.viewBillPillText, { color: colors.info }]}>
+                                  Part
+                                </Text>
+                              </View>
+                            ) : (
+                              <View
+                                testID={`ledger-inv-status-${row.id}`}
+                                style={[styles.viewBillPill, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B" }]}
+                              >
+                                <Text style={[styles.viewBillPillText, { color: "#92400E" }]}>
+                                  Pending
+                                </Text>
+                              </View>
+                            );
+                          })()}
                         </View>
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           <Pressable
@@ -1183,40 +1216,45 @@ export default function CustomerLedgerScreen() {
                       </>
                     ) : (
                       <>
-                        {row.invoiceId ? (
-                          // Payment recorded against an invoice — the invoice
-                          // number shows here and opens that bill.
-                          <Pressable
-                            testID={`ledger-pay-invno-${row.id}`}
-                            onPress={() => {
-                              const inv = invoices.find(
-                                (q) => q.id === row.invoiceId,
-                              );
-                              if (inv) onViewInvoice(inv);
-                            }}
-                            hitSlop={6}
-                            style={[styles.td, { width: 108 }]}
-                          >
-                            <Text
-                              numberOfLines={1}
-                              style={[
-                                styles.tdText,
-                                {
-                                  textAlign: "center",
-                                  fontFamily: monoFont,
-                                  color: colors.info,
-                                  fontWeight: "700",
-                                  textDecorationLine: "underline",
-                                },
-                              ]}
+                        {(() => {
+                          // Show where this payment was actually allocated
+                          // (FIFO) — not merely which invoice it was entered
+                          // from. Multiple allocations show "INV-… +N".
+                          const allocs = alloc?.paymentAllocations[row.id] || [];
+                          if (allocs.length === 0) {
+                            return <TD w={108} text="—" />;
+                          }
+                          const first = allocs[0];
+                          return (
+                            <Pressable
+                              testID={`ledger-pay-invno-${row.id}`}
+                              onPress={() => {
+                                const inv = invoices.find(
+                                  (q) => q.id === first.invoiceId,
+                                );
+                                if (inv) onViewInvoice(inv);
+                              }}
+                              hitSlop={6}
+                              style={[styles.td, { width: 108 }]}
                             >
-                              {invoices.find((q) => q.id === row.invoiceId)
-                                ?.number || "INV"}
-                            </Text>
-                          </Pressable>
-                        ) : (
-                          <TD w={108} text="—" />
-                        )}
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.tdText,
+                                  {
+                                    textAlign: "center",
+                                    fontFamily: monoFont,
+                                    color: colors.info,
+                                    fontWeight: "700",
+                                    textDecorationLine: "underline",
+                                  },
+                                ]}
+                              >
+                                {first.number}
+                              </Text>
+                            </Pressable>
+                          );
+                        })()}
                         <TD
                           w={200}
                           text={row.method || row.note || "Payment received"}
@@ -1244,6 +1282,69 @@ export default function CustomerLedgerScreen() {
             <Text style={styles.tapHint}>
               Tap a row to edit · tap the invoice no or Bill to view it
             </Text>
+          ) : null}
+
+          {/* Payment Allocation History — how each payment was split across
+              invoices (FIFO, oldest invoice first). */}
+          {alloc && invoices.length > 0 && payments.length > 0 ? (
+            <View style={styles.allocCard} testID="allocation-history">
+              <Text style={styles.allocTitle}>Payment Allocation</Text>
+              <Text style={styles.allocSub}>
+                Payments clear the oldest pending invoice first
+              </Text>
+              {[...payments]
+                .sort((a, b) => (a.date < b.date ? 1 : -1))
+                .map((p) => {
+                  const allocs = alloc.paymentAllocations[p.id] || [];
+                  return (
+                    <View
+                      key={p.id}
+                      style={styles.allocRow}
+                      testID={`alloc-row-${p.id}`}
+                    >
+                      <View style={styles.allocHead}>
+                        <Text style={styles.allocAmount}>
+                          {formatCurrency(p.amount)}
+                        </Text>
+                        <Text style={styles.allocMeta}>
+                          {p.method || "Payment"} · {formatDate(p.date)}
+                        </Text>
+                      </View>
+                      {allocs.length === 0 ? (
+                        <Text style={styles.allocEmpty}>
+                          Advance — not applied to any invoice yet
+                        </Text>
+                      ) : (
+                        allocs.map((a, ai) => {
+                          const invTotal =
+                            Number(
+                              invoices.find((q) => q.id === a.invoiceId)
+                                ?.total,
+                            ) || 0;
+                          const covered =
+                            (alloc.invoicePaid[a.invoiceId] || 0) + 0.005 >=
+                            invTotal;
+                          return (
+                            <Text key={ai} style={styles.allocLine}>
+                              → {a.number} · {formatCurrency(a.amount)}{" "}
+                              <Text
+                                style={{
+                                  color: covered
+                                    ? colors.success
+                                    : colors.warning,
+                                  fontWeight: "800",
+                                }}
+                              >
+                                {covered ? "· Cleared" : "· Part paid"}
+                              </Text>
+                            </Text>
+                          );
+                        })
+                      )}
+                    </View>
+                  );
+                })}
+            </View>
           ) : null}
         </View>
       </ScrollView>
@@ -2367,6 +2468,59 @@ const styles = StyleSheet.create({
     color: colors.muted,
     borderTopColor: colors.divider,
     borderTopWidth: 1,
+  },
+  allocCard: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  allocTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  allocSub: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+    marginBottom: spacing.sm,
+  },
+  allocRow: {
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingVertical: spacing.sm,
+    gap: 3,
+  },
+  allocHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  allocAmount: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.success,
+    fontFamily: monoFont,
+  },
+  allocMeta: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  allocLine: {
+    fontSize: 12,
+    color: colors.onSurface,
+    fontWeight: "600",
+    paddingLeft: spacing.sm,
+  },
+  allocEmpty: {
+    fontSize: 11,
+    color: colors.muted,
+    fontStyle: "italic",
+    paddingLeft: spacing.sm,
   },
   footer: {
     position: "absolute",

@@ -818,41 +818,98 @@ export async function deleteQuote(id: string): Promise<void> {
   pushDelete("quotes", id);
 }
 
+export type InvoiceAllocation = {
+  invoiceId: string;
+  number: string;
+  amount: number;
+};
+
+export type AllocationResult = {
+  /** invoiceId → total amount allocated to it across all payments. */
+  invoicePaid: Record<string, number>;
+  /** paymentId → ordered breakdown of where that payment went. */
+  paymentAllocations: Record<string, InvoiceAllocation[]>;
+};
+
 /**
- * FIFO auto-settlement for a customer's GST invoices: the customer's total
- * payments cover invoices oldest-first. Fully covered invoices are marked
- * Paid; an invoice is reverted to Sent if its covering payment is removed.
- * Called after a payment is added or deleted for the customer.
+ * Deterministic FIFO payment allocation for a customer: every payment is
+ * applied to invoices oldest-first (tiebreak: createdAt, then number),
+ * regardless of which invoice the payment was entered from. Pure function
+ * of the current payments + invoices, so it stays consistent offline and
+ * across devices without storing any extra records.
  */
-export async function settleInvoicesForCustomer(
+export async function getCustomerAllocations(
   customerId: string,
-): Promise<void> {
+): Promise<AllocationResult> {
   const [quotes, payments] = await Promise.all([
     listQuotes(),
     listPaymentsForCustomer(customerId),
   ]);
   const invoices = quotes
     .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
-    // Oldest first; same-day invoices fall back to creation time then number
-    // so INV-000005 settles before INV-000006 (listQuotes is newest-first).
     .sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       if ((a.createdAt || "") !== (b.createdAt || ""))
         return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
       return a.number < b.number ? -1 : 1;
     });
-  if (!invoices.length) return;
-  let credit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const pays = [...payments].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+  });
+  const invoicePaid: Record<string, number> = {};
+  const paymentAllocations: Record<string, InvoiceAllocation[]> = {};
+  let invIdx = 0;
+  let invRemaining = invoices.length ? Number(invoices[0].total) || 0 : 0;
+  for (const p of pays) {
+    let remaining = Number(p.amount) || 0;
+    const allocs: InvoiceAllocation[] = [];
+    while (remaining > 0.004 && invIdx < invoices.length) {
+      const inv = invoices[invIdx];
+      const take = Math.min(remaining, invRemaining);
+      if (take > 0.004) {
+        allocs.push({
+          invoiceId: inv.id,
+          number: inv.number,
+          amount: +take.toFixed(2),
+        });
+        invoicePaid[inv.id] = +(((invoicePaid[inv.id] || 0) + take)).toFixed(2);
+        invRemaining -= take;
+        remaining -= take;
+      }
+      if (invRemaining <= 0.004) {
+        invIdx += 1;
+        invRemaining = invIdx < invoices.length ? Number(invoices[invIdx].total) || 0 : 0;
+      } else {
+        break; // payment exhausted (partial allocation on this invoice)
+      }
+    }
+    paymentAllocations[p.id] = allocs;
+  }
+  return { invoicePaid, paymentAllocations };
+}
+
+/**
+ * FIFO auto-settlement for a customer's GST invoices: statuses are derived
+ * from the allocation table — fully covered invoices are Paid, anything
+ * uncovered (or uncovered again after a payment is deleted) reverts to Sent.
+ */
+export async function settleInvoicesForCustomer(
+  customerId: string,
+): Promise<void> {
+  const [quotes, alloc] = await Promise.all([
+    listQuotes(),
+    getCustomerAllocations(customerId),
+  ]);
+  const invoices = quotes.filter(
+    (q) => q.documentType === "invoice" && q.customerId === customerId,
+  );
   for (const inv of invoices) {
     const total = Number(inv.total) || 0;
-    const covered = credit + 0.005 >= total;
-    if (covered) {
-      credit -= total;
-      if (inv.status !== "paid") {
-        await saveQuote({ ...inv, status: "paid" });
-      }
-    } else if (inv.status === "paid") {
-      // Covering payment was removed — invoice goes back to pending.
+    const paid = (alloc.invoicePaid[inv.id] || 0) + 0.005 >= total;
+    if (paid && inv.status !== "paid") {
+      await saveQuote({ ...inv, status: "paid" });
+    } else if (!paid && inv.status === "paid") {
       await saveQuote({ ...inv, status: "sent" });
     }
   }

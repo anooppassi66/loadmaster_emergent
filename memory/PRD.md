@@ -2143,3 +2143,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/types.ts`, `backend/server.py` (Payment.invoiceId), `frontend/src/store.ts`, `frontend/app/add-payment.tsx`, `frontend/app/customer/[id].tsx` (+ DB backfill).
 **Verified:** payment row shows INV-000005 link → opens bill; direct ₹33,180 payment auto-marked invoices Paid in FIFO order; same-day tiebreaker fixed (was settling newest-first).
+
+### Feature — Invoice Payment Allocation (FIFO + history)
+- New pure allocation engine `getCustomerAllocations(customerId)` in store.ts: every payment is applied to the customer's invoices oldest-first (date → createdAt → number), regardless of which invoice the payment was entered from. Produces per-invoice paid amounts and a per-payment breakdown. Nothing extra stored — always consistent offline and across devices.
+- `settleInvoicesForCustomer` now derives Paid/Sent from the allocation table (full cover → Paid, uncovered again → Sent).
+- Ledger invoice rows: status pill = **Paid** (green) / **Part** (blue, partial) / **Pending** (amber), and the Item text appends "· due ₹X" for the remaining balance.
+- Payment rows show the invoice the money was actually allocated to (blue link opens that bill).
+- New **Payment Allocation** card under the ledger table: each payment with its per-invoice breakdown (→ INV-x · ₹amount · Cleared / Part paid); payments not yet applied show "Advance — not applied to any invoice yet".
+
+**Files changed:** `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
+**Verified with the user's exact scenario**: ₹25,000 entered from INV-000007 → ₹19,507.50 cleared INV-000007 (oldest pending) + ₹5,492.50 part-paid INV-000008; allocation history lists every split.
