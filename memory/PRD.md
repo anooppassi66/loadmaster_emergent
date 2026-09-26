@@ -2167,3 +2167,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/pdf.ts`, `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika statement PDF = DEBIT ₹1,20,204 / CREDIT ₹1,00,000 / NET ₹20,204 / 7 trips — identical to the ledger; invoiced trips no longer appear.
+
+### Change — Statement PDF shows only 5 columns
+- The customer statement table now shows only: DATE · INV NO · ITEM · DEBIT(-) · CREDIT(+). Delivery Location, Qty and Rate columns removed.
+- INV NO column: trips show their DC number, invoices show the invoice number (blue), payments show —. Fixed table layout with column widths; invoice numbers use a wrapping mono style (verified via DOM probe: no clipping; the phone preview just scales the A4-width document down).
+
+**Files changed:** `frontend/src/pdf.ts`.
+**Verified:** Avanthika statement renders 5 columns with all rows and matching totals.
