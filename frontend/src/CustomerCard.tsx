@@ -261,9 +261,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
     flexShrink: 1,
-    // Never let the badges squeeze the name out of existence — the row
-    // wraps the pill under the name instead (name stays readable).
-    minWidth: 84,
   },
   nameRow: {
     flexDirection: "row",

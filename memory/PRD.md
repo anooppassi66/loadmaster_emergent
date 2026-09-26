@@ -2282,3 +2282,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customer ledger Status column now shows three states driven by the invoice's own status field: **Draft** (grey — created, not sent), **Sent** (amber — dispatched, awaiting or partially paid), **Paid** (green — allocations fully cover the total). Removed the old "Pending" and "Part" pills. QuotesList already uses Draft/Sent/Paid, so the two screens are now consistent. Status flips to "paid" automatically inside `refreshCustomerBalances` once FIFO/exact-match allocation covers the invoice.
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** Sandeep INV-009 shows "Sent" pill; no Pending/Part remaining; lint clean.
+
+### Fix — Name ↔ GST badge spacing
+- User reported a large gap between the customer name and the GST badge. Cause: leftover `minWidth: 84` on the name text (added earlier to protect the name from badge squeeze; no longer needed since the GST Pending badge moved below the phone number). Removed — the GST badge now sits flush (6px) right after the name text.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** preview measures name box = text width (61px for "Sandeep"), gap to GST badge = 6px; lint clean.
