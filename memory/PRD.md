@@ -2032,3 +2032,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/quote.tsx`.
 **Verified:** dropdown shows only GST customers; selecting Gachibowli fills GSTIN 36AECFS1671P1ZJ as read-only.
+
+### Feature — GST tag + GSTIN on customer cards
+- `CustomerCard` accepts an optional `gstin` prop: a small blue **GST** tag renders beside the customer name and the GSTIN shows as a line under the phone. Wired on the Customers tab and Home customer rows.
+
+**Files changed:** `frontend/src/CustomerCard.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/index.tsx`.
+**Verified:** screenshot — GST customer card shows "Avanthika GST" + "GSTIN …" line; non-GST customers unchanged.

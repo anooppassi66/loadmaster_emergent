@@ -366,6 +366,7 @@ export default function CustomersScreen() {
             testID={`customer-row-${item.customer.id}`}
             name={item.customer.name}
             phone={item.customer.phone}
+            gstin={item.customer.gstin}
             tripCount={item.tripCount}
             net={item.net}
             lastActivity={item.lastActivity}

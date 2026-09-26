@@ -832,6 +832,7 @@ export default function HomeScreen() {
                 testID={`home-customer-row-${c.customer.id}`}
                 name={c.customer.name}
                 phone={c.customer.phone}
+                gstin={c.customer.gstin}
                 tripCount={c.tripCount}
                 net={c.net}
                 lastActivity={c.lastActivity}

@@ -61,6 +61,7 @@ function timeAgo(iso?: string): string | null {
 export function CustomerCard({
   name,
   phone,
+  gstin,
   tripCount,
   net,
   lastActivity,
@@ -70,6 +71,8 @@ export function CustomerCard({
 }: {
   name: string;
   phone?: string;
+  /** Customer GST number — shows a GST tag beside the name + the number below. */
+  gstin?: string;
   tripCount: number;
   net: number; // positive => will give (customer owes us), negative => advance
   lastActivity?: string;
@@ -101,9 +104,19 @@ export function CustomerCard({
 
         {/* Name / phone / time */}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.name} numberOfLines={1}>
-            {name}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {name}
+            </Text>
+            {gstin ? (
+              <View
+                style={styles.gstTag}
+                testID={testID ? `${testID}-gst-tag` : undefined}
+              >
+                <Text style={styles.gstTagText}>GST</Text>
+              </View>
+            ) : null}
+          </View>
           {phone ? (
             <Text
               testID={testID ? `${testID}-phone` : undefined}
@@ -115,6 +128,15 @@ export function CustomerCard({
           ) : (
             <Text style={styles.phoneMuted}>No phone on file</Text>
           )}
+          {gstin ? (
+            <Text
+              style={styles.gstinText}
+              numberOfLines={1}
+              testID={testID ? `${testID}-gstin` : undefined}
+            >
+              GSTIN {gstin}
+            </Text>
+          ) : null}
           {rel ? (
             <Text style={styles.updatedText} numberOfLines={1}>
               {rel}
@@ -224,6 +246,31 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  gstTag: {
+    backgroundColor: "#DBEAFE",
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  gstTagText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: "#1E40AF",
+    letterSpacing: 0.6,
+  },
+  gstinText: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+    marginTop: 2,
+    letterSpacing: 0.3,
   },
   phone: {
     fontSize: 12,
