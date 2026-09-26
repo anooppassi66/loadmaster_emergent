@@ -2008,3 +2008,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/QuotesList.tsx` (new), `frontend/app/quotes.tsx` (new), `frontend/app/invoices.tsx` (new), `frontend/app/quotes-history.tsx` (now a thin wrapper), `frontend/app/(tabs)/index.tsx`.
 **Verified:** screenshots + tap-through — Quotes page → quote form, Invoices page → invoice form.
+
+### Redesign — Tax Invoice PDF (reference-matched A4 layout)
+- `buildQuoteHTML` rewritten to match the client's Zoho-style reference: GSM logo block + address/GSTIN/phone/email top-left; blue "TAX INVOICE" + # number + Balance Due top-right; Bill To + Invoice Date/Terms(Due on Receipt)/Due Date meta row; Place Of Supply; blue items table (S.No · Goods & Description · HSN/SAC · Qty · Rate · Amount) with light row separators; right-aligned totals (Sub Total, CGSTx%, SGSTx%, Total ₹, highlighted Balance Due row); Total In Words (bold italic, Indian system); Notes with plain colon-aligned bank details (Name/A/c No/Bank/IFSC); Terms & Conditions text; Authorized Signature space; POWERED BY footer.
+- Amounts use Western thousand grouping with 2 decimals per the reference. Invoice-only blocks (Balance Due, Terms, bank) are hidden for quotations, which keep the same layout with a QUOTATION title.
+
+**Files changed:** `frontend/src/pdf.ts`.
+**Verified:** rendered sample INV-797 (4 P.Sand rows) — totals match reference exactly (119,122.35 / 2,978.06 ×2 / ₹125,078.47) and layout matches section-for-section.

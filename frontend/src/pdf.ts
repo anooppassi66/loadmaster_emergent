@@ -1027,7 +1027,13 @@ function numberToWordsIndian(num: number): string {
 export function buildQuoteHTML(input: QuoteInput): string {
   const { business, billTo, items, notes, quoteNumber, quoteDate } = input;
   const isInvoice = input.documentType === "invoice";
-  const docTitle = isInvoice ? "Tax Invoice" : "Quote";
+  const docTitle = isInvoice ? "TAX INVOICE" : "QUOTATION";
+  // Reference layout uses Western thousand grouping (125,078.47).
+  const fmt = (n: number) =>
+    n.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   let subTotal = 0;
   let totalCgst = 0;
   let totalSgst = 0;
@@ -1040,15 +1046,15 @@ export function buildQuoteHTML(input: QuoteInput): string {
       totalCgst += cgst;
       totalSgst += sgst;
       return `<tr>
-        <td class="c">${i + 1}</td>
+        <td>${i + 1}</td>
         <td>
-          <div class="item-name">${esc(it.name)}</div>
-          ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ""}
+          <div>${esc(it.name)}</div>
+          ${it.description ? `<div>${esc(it.description)}</div>` : ""}
         </td>
-        <td class="c">${esc(it.hsn)}</td>
-        <td class="r">${it.qty.toFixed(2)}</td>
-        <td class="r">${it.rate.toFixed(2)}</td>
-        <td class="r"><b>${amount.toFixed(2)}</b></td>
+        <td>${esc(it.hsn)}</td>
+        <td>${it.qty.toFixed(2)}</td>
+        <td>${fmt(it.rate)}</td>
+        <td>${fmt(amount)}</td>
       </tr>`;
     })
     .join("");
@@ -1057,6 +1063,14 @@ export function buildQuoteHTML(input: QuoteInput): string {
   const cgstRate = items.length > 0 ? items[0].cgstPct : 2.5;
   const sgstRate = items.length > 0 ? items[0].sgstPct : 2.5;
   const dateFmt = formatDate(quoteDate + "T00:00:00");
+  const notesText =
+    (notes || "").trim() || (isInvoice ? "Thanks for your business." : "");
+  const hasBank = !!(
+    business.bankName ||
+    business.bankAccountNumber ||
+    business.bankIfsc ||
+    business.bankAccountHolder
+  );
 
   return `<!doctype html>
 <html>
@@ -1065,117 +1079,92 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>${esc(docTitle)} ${esc(quoteNumber)}</title>
 <style>
-  * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; font-size: 12px; -webkit-text-size-adjust: 100%; }
-  .container { padding: 32px 40px; max-width: 900px; margin: 0 auto; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; gap: 16px; }
-  .brand-block { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 0; }
-  .brand-logo { width: 90px; height: 90px; object-fit: contain; flex-shrink: 0; }
-  .brand-fallback { width: 90px; height: 90px; display:flex; flex-direction: column; align-items:center; justify-content:center; border: 2px solid #DC2626; border-radius: 4px; flex-shrink: 0; }
-  .brand-fallback .gsm { color: #DC2626; font-weight: 900; font-size: 28px; line-height: 1; letter-spacing: 1px; }
-  .brand-fallback .sup { color: #0F172A; font-weight: 900; font-size: 11px; letter-spacing: 2px; margin-top: 3px; }
-  .brand-fallback .tag { color: #0F172A; font-size: 6px; font-weight: 900; letter-spacing: 1.2px; margin-top: 4px; }
-  .biz-info { font-size: 11.5px; line-height: 1.5; min-width: 0; word-break: break-word; }
-  .biz-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
-  .quote-title { text-align: right; flex-shrink: 0; }
-  .quote-title h1 { font-size: 36px; font-weight: 300; margin: 0; color: #0F172A; line-height: 1; }
-  .quote-no { font-weight: 800; margin-top: 6px; font-size: 14px; }
-  .bill-row { display: flex; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
-  .bill-to-label { color: #64748B; font-size: 12px; margin-bottom: 2px; }
-  .bill-to-name { font-weight: 800; font-size: 13px; }
-  .bill-to-gstin, .bill-to-addr { font-size: 11.5px; color: #334155; margin-top: 2px; word-break: break-word; }
-  .quote-meta { text-align: right; }
-  .quote-meta .label { color: #64748B; font-size: 12px; }
-  .quote-meta .val { font-weight: 700; }
-  .place { font-size: 12px; color: #334155; margin-bottom: 14px; }
-  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; min-width: 380px; }
-  th { background: #F8FAFC; text-align: left; padding: 10px 8px; font-size: 11.5px; font-weight: 700; color: #0F172A; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0; }
-  th.c, th.r { text-align: center; }
-  th.r { text-align: right; }
-  td { padding: 12px 8px; border-bottom: 1px solid #F1F5F9; vertical-align: top; font-size: 12px; }
-  td.c { text-align: center; }
-  td.r { text-align: right; white-space: nowrap; }
-  .item-name { font-weight: 700; }
-  .item-desc { font-size: 11px; color: #64748B; margin-top: 3px; }
-  .pct { font-size: 10px; color: #64748B; margin-top: 2px; }
-  .totals { margin-top: 14px; display: flex; justify-content: flex-end; }
-  .totals table { width: 320px; min-width: 240px; }
-  .totals td { border: 0; padding: 6px 8px; font-size: 12px; }
-  .totals .label { text-align: right; color: #334155; }
-  .totals .val { text-align: right; font-weight: 700; width: 120px; }
-  .totals .grand td { background: #F8FAFC; font-weight: 800; font-size: 14px; padding: 10px 8px; }
-  .in-words { display: flex; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E2E8F0; flex-wrap: wrap; gap: 4px; }
-  .in-words .label { color: #334155; margin-right: 12px; }
-  .in-words .val { font-style: italic; font-weight: 800; word-break: break-word; flex: 1; min-width: 0; }
-  .notes { margin-top: 40px; }
-  .notes-label { font-weight: 700; margin-bottom: 4px; }
-  .notes-body { color: #334155; font-size: 12px; }
-  .bank-block {
-    margin-top: 22px;
-    padding: 14px 16px;
-    background: #F0F7FF;
-    border: 1px solid #BFDBFE;
-    border-radius: 8px;
-  }
-  .bank-title {
-    font-size: 12px;
-    font-weight: 900;
-    color: #1E3A8A;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    margin-bottom: 8px;
-  }
-  .bank-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px 20px;
-  }
-  .bank-row {
-    display: flex;
-    gap: 8px;
-    font-size: 12px;
-  }
-  .bank-k {
-    color: #64748B;
-    min-width: 90px;
-    font-weight: 700;
-  }
-  .bank-v { color: #0F172A; font-weight: 700; word-break: break-all; }
-  .bank-v.mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.3px; }
-  @media (max-width: 640px) {
-    .bank-grid { grid-template-columns: 1fr; gap: 4px; }
-  }
-  .sig { margin-top: 60px; }
-  .sig-line { border-top: 1px solid #0F172A; width: 240px; max-width: 60%; margin-top: 40px; }
+  * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+  body { margin: 0; color: #333333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; }
+  .container { padding: 40px 48px; max-width: 820px; margin: 0 auto; }
+
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .brand-logo { width: 120px; object-fit: contain; }
+  .brand-fallback { line-height: 1; }
+  .brand-fallback .gsm { color: #D9261C; font-weight: 900; font-size: 34px; letter-spacing: 1px; }
+  .brand-fallback .sup { color: #1A1A1A; font-weight: 900; font-size: 15px; letter-spacing: 3px; margin-top: 2px; }
+  .brand-fallback .tag { color: #1A1A1A; font-size: 6.5px; font-weight: 700; letter-spacing: 1.4px; margin-top: 4px; }
+  .biz-info { font-size: 12.5px; line-height: 1.55; margin-top: 14px; word-break: break-word; }
+  .doc-right { text-align: right; flex-shrink: 0; }
+  .doc-title { color: #4A90C2; font-size: 26px; font-weight: 400; letter-spacing: 0.5px; margin: 0; }
+  .doc-no { font-weight: 800; font-size: 13px; margin-top: 6px; color: #1A1A1A; }
+  .bd-head { margin-top: 24px; }
+  .bd-head .lbl { font-size: 12px; font-weight: 700; color: #333; }
+  .bd-head .val { font-size: 17px; font-weight: 800; color: #1A1A1A; margin-top: 2px; }
+
+  .mid-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 36px; gap: 16px; }
+  .bill-to-label { color: #555; font-size: 12.5px; }
+  .bill-to-name { font-weight: 800; font-size: 13px; margin-top: 2px; color: #1A1A1A; }
+  .bill-to-gstin, .bill-to-addr { font-size: 12.5px; color: #333; margin-top: 2px; word-break: break-word; }
+  .meta-table { border-collapse: collapse; }
+  .meta-table td { padding: 4px 0; font-size: 12.5px; }
+  .meta-table .k { text-align: right; color: #333; padding-right: 48px; white-space: nowrap; }
+  .meta-table .v { color: #1A1A1A; }
+  .place { margin-top: 20px; font-size: 12.5px; color: #333; }
+
+  table.items { width: 100%; border-collapse: collapse; margin-top: 26px; }
+  .items th { background: #2F80B9; color: #fff; font-weight: 700; padding: 9px 12px; font-size: 12.5px; text-align: left; }
+  .items td { padding: 14px 12px; border-bottom: 1px solid #E5E7EB; vertical-align: top; line-height: 1.45; }
+
+  .totals { margin-top: 26px; display: flex; justify-content: flex-end; }
+  .totals table { width: 340px; border-collapse: collapse; }
+  .totals td { padding: 8px 12px; font-size: 12.5px; }
+  .totals .k { text-align: right; color: #333; }
+  .totals .v { text-align: right; color: #1A1A1A; white-space: nowrap; }
+  .totals .total-row td { font-weight: 800; color: #1A1A1A; }
+  .totals .bal-row td { background: #E9F3FA; font-weight: 800; color: #1A1A1A; padding: 12px; }
+
+  .words { margin-top: 18px; display: flex; justify-content: flex-end; gap: 16px; }
+  .words .k { color: #333; white-space: nowrap; }
+  .words .v { font-style: italic; font-weight: 700; color: #1A1A1A; max-width: 300px; line-height: 1.45; }
+
+  .notes { margin-top: 48px; }
+  .notes-label { color: #444; font-size: 12.5px; margin-bottom: 6px; }
+  .notes-body { color: #333; font-size: 12.5px; }
+  .bank-plain { margin-top: 16px; border-collapse: collapse; }
+  .bank-plain td { font-size: 12.5px; color: #333; padding: 1px 0; }
+  .bank-plain .k { width: 64px; }
+
+  .terms { margin-top: 48px; }
+  .terms-label { font-size: 13px; color: #1A1A1A; margin-bottom: 8px; }
+  .terms-body { font-size: 11.5px; color: #333; line-height: 1.6; }
+
+  .sig { margin-top: 90px; }
+  .sig-space { height: 56px; }
+  .sig-label { font-size: 12.5px; color: #1A1A1A; }
+
   .powered {
-    margin-top: 60px;
-    padding-top: 16px;
-    border-top: 1px solid #E2E8F0;
-    text-align: center;
-    color: #94A3B8;
+    margin-top: 56px;
+    padding-top: 10px;
+    border-top: 1px solid #E5E7EB;
+    display: flex;
+    justify-content: space-between;
+    color: #666;
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
+    letter-spacing: 0.6px;
   }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 12px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 10; }
   @media (max-width: 640px) {
-    .container { padding: 16px 14px; }
-    .head { flex-wrap: wrap; margin-bottom: 18px; }
-    .brand-block { width: 100%; }
-    .quote-title { text-align: left; width: 100%; margin-top: 10px; }
-    .quote-title h1 { font-size: 30px; }
-    .bill-row { flex-direction: column; }
-    .quote-meta { text-align: left; }
+    .container { padding: 18px 14px; }
+    .head { flex-wrap: wrap; }
+    .doc-right { text-align: left; width: 100%; margin-top: 12px; }
+    .doc-title { font-size: 22px; }
+    .mid-row { flex-direction: column; }
+    .meta-table .k { text-align: left; padding-right: 16px; }
+    .items th, .items td { padding: 8px 6px; font-size: 11px; }
     .totals { justify-content: stretch; }
     .totals table { width: 100%; }
-    .sig { margin-top: 32px; }
-    .sig-line { max-width: 100%; }
+    .words { justify-content: flex-start; }
+    .sig { margin-top: 48px; }
   }
   @media print {
     .save-btn { display: none; }
-    body { font-size: 11px; }
+    body { font-size: 11.5px; }
   }
 </style>
 </head>
@@ -1183,7 +1172,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   <div class="container">
     <div class="head">
-      <div class="brand-block">
+      <div>
         ${business.logo
           ? `<img class="brand-logo" src="${esc(business.logo)}" />`
           : `<div class="brand-fallback">
@@ -1192,89 +1181,90 @@ export function buildQuoteHTML(input: QuoteInput): string {
                <div class="tag">GOOD SERVICE &amp; MATERIALS</div>
              </div>`}
         <div class="biz-info">
-          <div class="biz-name">${esc(business.name)}</div>
           ${business.address ? esc(business.address).replace(/\n/g, "<br/>") : ""}
           ${business.gstin ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
           ${business.phone ? `<div>${esc(business.phone)}</div>` : ""}
           ${business.email ? `<div>${esc(business.email)}</div>` : ""}
         </div>
       </div>
-      <div class="quote-title">
-        <h1>${esc(docTitle)}</h1>
-        <div class="quote-no"># ${esc(quoteNumber)}</div>
+      <div class="doc-right">
+        <h1 class="doc-title">${esc(docTitle)}</h1>
+        <div class="doc-no"># ${esc(quoteNumber)}</div>
+        ${isInvoice ? `<div class="bd-head"><div class="lbl">Balance Due</div><div class="val">₹${fmt(total)}</div></div>` : ""}
       </div>
     </div>
 
-    <div class="bill-row">
+    <div class="mid-row">
       <div>
         <div class="bill-to-label">Bill To</div>
         <div class="bill-to-name">${esc(billTo.name.toUpperCase())}</div>
         ${billTo.gstin ? `<div class="bill-to-gstin">GSTIN ${esc(billTo.gstin)}</div>` : ""}
         ${billTo.address ? `<div class="bill-to-addr">${esc(billTo.address)}</div>` : ""}
       </div>
-      <div class="quote-meta">
-        <div><span class="label">${isInvoice ? "Invoice" : "Quote"} Date :</span> &nbsp;&nbsp; <span class="val">${esc(dateFmt)}</span></div>
-      </div>
+      <table class="meta-table">
+        <tr><td class="k">${isInvoice ? "Invoice" : "Quote"} Date :</td><td class="v">${esc(dateFmt)}</td></tr>
+        ${isInvoice ? `<tr><td class="k">Terms :</td><td class="v">Due on Receipt</td></tr>
+        <tr><td class="k">Due Date :</td><td class="v">${esc(dateFmt)}</td></tr>` : ""}
+      </table>
     </div>
 
     ${input.placeOfSupply ? `<div class="place">Place Of Supply: ${esc(input.placeOfSupply)}</div>` : ""}
 
-    <div class="table-wrap">
-    <table>
+    <table class="items">
       <thead>
         <tr>
-          <th class="c" style="width:36px;">#</th>
-          <th>Item &amp; Description</th>
-          <th class="c" style="width:90px;">HSN/SAC</th>
-          <th class="r" style="width:70px;">Qty</th>
-          <th class="r" style="width:90px;">Rate</th>
-          <th class="r" style="width:100px;">Amount</th>
+          <th style="width:44px;">S.No</th>
+          <th>Goods &amp; Description</th>
+          <th style="width:100px;">HSN/SAC</th>
+          <th style="width:76px;">Qty</th>
+          <th style="width:96px;">Rate</th>
+          <th style="width:110px;">Amount</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>
-    </div>
 
     <div class="totals">
       <table>
-        <tr><td class="label">Sub Total</td><td class="val">${subTotal.toFixed(2)}</td></tr>
-        <tr><td class="label">CGST${cgstRate} (${cgstRate}%)</td><td class="val">${totalCgst.toFixed(2)}</td></tr>
-        <tr><td class="label">SGST${sgstRate} (${sgstRate}%)</td><td class="val">${totalSgst.toFixed(2)}</td></tr>
-        <tr class="grand"><td class="label">Total</td><td class="val">₹${total.toFixed(2)}</td></tr>
+        <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
+        <tr><td class="k">CGST${cgstRate} (${cgstRate}%)</td><td class="v">${fmt(totalCgst)}</td></tr>
+        <tr><td class="k">SGST${sgstRate} (${sgstRate}%)</td><td class="v">${fmt(totalSgst)}</td></tr>
+        <tr class="total-row"><td class="k">Total</td><td class="v">₹${fmt(total)}</td></tr>
+        ${isInvoice ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(total)}</td></tr>` : ""}
       </table>
     </div>
 
-    <div class="in-words">
-      <div class="label">Total In Words:</div>
-      <div class="val">${esc(words)}</div>
+    <div class="words">
+      <div class="k">Total In Words:</div>
+      <div class="v">${esc(words)}</div>
     </div>
 
-    ${
-      isInvoice &&
-      (business.bankName ||
-        business.bankAccountNumber ||
-        business.bankIfsc)
-        ? `<div class="bank-block">
-             <div class="bank-title">Bank Details</div>
-             <div class="bank-grid">
-               ${business.bankName ? `<div class="bank-row"><div class="bank-k">Bank</div><div class="bank-v">${esc(business.bankName)}</div></div>` : ""}
-               ${business.bankAccountHolder ? `<div class="bank-row"><div class="bank-k">A/C Holder</div><div class="bank-v">${esc(business.bankAccountHolder)}</div></div>` : ""}
-               ${business.bankAccountNumber ? `<div class="bank-row"><div class="bank-k">A/C No.</div><div class="bank-v mono">${esc(business.bankAccountNumber)}</div></div>` : ""}
-               ${business.bankIfsc ? `<div class="bank-row"><div class="bank-k">IFSC</div><div class="bank-v mono">${esc(business.bankIfsc)}</div></div>` : ""}
-               ${business.bankBranch ? `<div class="bank-row"><div class="bank-k">Branch</div><div class="bank-v">${esc(business.bankBranch)}</div></div>` : ""}
-             </div>
-           </div>`
-        : ""
-    }
+    ${notesText || (isInvoice && hasBank) ? `<div class="notes">
+      ${notesText ? `<div class="notes-label">Notes</div><div class="notes-body">${esc(notesText)}</div>` : ""}
+      ${isInvoice && hasBank ? `<table class="bank-plain">
+        ${business.bankAccountHolder || business.name ? `<tr><td class="k">Name</td><td>: ${esc(business.bankAccountHolder || business.name)}</td></tr>` : ""}
+        ${business.bankAccountNumber ? `<tr><td class="k">A/c No</td><td>: ${esc(business.bankAccountNumber)}</td></tr>` : ""}
+        ${business.bankName ? `<tr><td class="k">Bank</td><td>: ${esc(business.bankName)}</td></tr>` : ""}
+        ${business.bankIfsc ? `<tr><td class="k">IFSC</td><td>: ${esc(business.bankIfsc)}</td></tr>` : ""}
+        ${business.bankBranch ? `<tr><td class="k">Branch</td><td>: ${esc(business.bankBranch)}</td></tr>` : ""}
+      </table>` : ""}
+    </div>` : ""}
 
-    ${notes ? `<div class="notes"><div class="notes-label">Notes</div><div class="notes-body">${esc(notes)}</div></div>` : ""}
+    ${isInvoice ? `<div class="terms">
+      <div class="terms-label">Terms &amp; Conditions</div>
+      <div class="terms-body">
+        Goods once sold will not be taken back.<br/>
+        Rate of interest 25% per annum will be charged on unpaid or partially paid invoices.<br/>
+        Subject to Hyderabad (Telangana State) Jurisdiction.
+      </div>
+    </div>` : ""}
 
     <div class="sig">
-      <div>Authorized Signature</div>
-      <div class="sig-line"></div>
+      <div class="sig-space"></div>
+      <div class="sig-label">Authorized Signature</div>
     </div>
 
-    <div class="powered">PDF generated by GSM Suppliers</div>
+    <div class="powered"><span>POWERED BY&nbsp;&nbsp;${esc(business.name)}</span><span>1</span></div>
   </div>
 </body>
 </html>`;
