@@ -2251,3 +2251,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `CustomerBalance` now carries `pendingGstCount` (uninvoiced trips). CustomerCard shows an amber "N GST Pending" pill (alert icon) next to the trips pill when the customer has a GSTIN and N > 0; non-GST customers and fully-converted GST customers show nothing. Wired on both the Customers tab and Home tab cards.
 **Files changed:** `frontend/src/store.ts`, `frontend/src/CustomerCard.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/index.tsx`.
 **Verified:** web preview — Avanthika (GST, 1 uninvoiced trip) shows "1 GST Pending" on Home and Customers list; Ranj (GST, 0 pending) and Jah (non-GST) show no pill; lint clean.
+
+### Fix — GST Pending pill layout overlap on customer cards
+- User reported the balance amount overlapping/clipping on cards after the GST Pending pill was added to the bottom row.
+- Moved the amber "N GST Pending" pill to the timestamp line (next to "x minutes ago") — the bottom row (trips + balance) is back to its original uncrowded layout, amounts fit fully inside the card, and names no longer truncate.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** web preview — full names (Ranj, Avanthika), pill beside timestamp, ₹15,330.00 fully inside card, no overflow; lint clean.

@@ -145,9 +145,34 @@ export function CustomerCard({
             </Text>
           ) : null}
           {rel ? (
-            <Text style={styles.updatedText} numberOfLines={1}>
-              {rel}
-            </Text>
+            <View style={styles.updatedRow}>
+              <Text style={styles.updatedText} numberOfLines={1}>
+                {rel}
+              </Text>
+              {gstin && pendingGstCount > 0 ? (
+                <View
+                  style={styles.gstPendingPill}
+                  testID={testID ? `${testID}-gst-pending` : undefined}
+                >
+                  <Ionicons name="alert-circle" size={11} color="#B45309" />
+                  <Text style={styles.gstPendingText}>
+                    {pendingGstCount} GST Pending
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : gstin && pendingGstCount > 0 ? (
+            <View style={styles.updatedRow}>
+              <View
+                style={styles.gstPendingPill}
+                testID={testID ? `${testID}-gst-pending` : undefined}
+              >
+                <Ionicons name="alert-circle" size={11} color="#B45309" />
+                <Text style={styles.gstPendingText}>
+                  {pendingGstCount} GST Pending
+                </Text>
+              </View>
+            </View>
           ) : null}
         </View>
 
@@ -197,17 +222,6 @@ export function CustomerCard({
             })()}
           </Text>
         </View>
-        {gstin && pendingGstCount > 0 ? (
-          <View
-            style={styles.gstPendingPill}
-            testID={testID ? `${testID}-gst-pending` : undefined}
-          >
-            <Ionicons name="alert-circle" size={12} color="#B45309" />
-            <Text style={styles.gstPendingText}>
-              {pendingGstCount} GST Pending
-            </Text>
-          </View>
-        ) : null}
         <View
           style={[styles.balancePill, { backgroundColor: balanceBg }]}
           testID={testID ? `${testID}-balance` : undefined}
@@ -305,6 +319,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.muted,
     fontWeight: "600",
+  },
+  updatedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     marginTop: 3,
   },
   callWrap: { alignItems: "center", gap: 2, marginLeft: 4 },
@@ -360,16 +379,16 @@ const styles = StyleSheet.create({
   gstPendingPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: radius.pill,
     backgroundColor: "#FEF3C7",
     borderWidth: 1,
     borderColor: "#F59E0B",
   },
   gstPendingText: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "900",
     color: "#B45309",
     letterSpacing: 0.2,
