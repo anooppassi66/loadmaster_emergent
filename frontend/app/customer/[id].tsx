@@ -109,6 +109,9 @@ export default function CustomerLedgerScreen() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertSelected, setConvertSelected] = useState<Record<string, boolean>>({});
   const [convertSaving, setConvertSaving] = useState(false);
+  // Invoice details list modal (GST customers) — opened from the footer's
+  // "View Invoices" button.
+  const [invListOpen, setInvListOpen] = useState(false);
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1425,8 +1428,118 @@ export default function CustomerLedgerScreen() {
           >
             <Text style={styles.footerBtnText}>+ Payment</Text>
           </Pressable>
+          {isGstCust ? (
+            <>
+              <View style={{ width: spacing.sm }} />
+              <Pressable
+                testID="ledger-view-invoices"
+                onPress={() => setInvListOpen(true)}
+                style={[styles.footerBtn, { backgroundColor: colors.info }]}
+              >
+                <Ionicons name="receipt-outline" size={16} color="#fff" />
+                <Text style={styles.footerBtnText}>Invoices</Text>
+              </Pressable>
+            </>
+          ) : null}
         </View>
       ) : null}
+
+      {/* Invoice details list — all invoices for this customer with per-invoice
+          paid/due + status, and a View action that opens the invoice preview. */}
+      <Modal
+        visible={invListOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInvListOpen(false)}
+      >
+        <Pressable
+          testID="invlist-backdrop"
+          onPress={() => setInvListOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={[styles.modalCard, { maxHeight: "80%" }]}
+          >
+            <View style={styles.invListHeader}>
+              <Text style={styles.modalTitle}>
+                Invoices{customer ? ` · ${customer.name}` : ""}
+              </Text>
+              <Pressable
+                testID="invlist-close"
+                onPress={() => setInvListOpen(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceSecondary} />
+              </Pressable>
+            </View>
+            <ScrollView>
+              {invoices.length === 0 ? (
+                <Text style={styles.invListEmpty}>
+                  No invoices yet — use “Convert Trips to GST Invoice” to create one.
+                </Text>
+              ) : (
+                invoices.map((inv) => {
+                  const paidAmt = alloc?.invoicePaid[inv.id] || 0;
+                  const total = Number(inv.total) || 0;
+                  const due = total - paidAmt;
+                  const fullyPaid = paidAmt + 0.005 >= total;
+                  const state = fullyPaid
+                    ? "paid"
+                    : inv.status === "draft"
+                      ? "draft"
+                      : "sent";
+                  const conf = {
+                    paid: { bg: colors.successBg, color: colors.success, label: "Paid" },
+                    sent: { bg: "#FEF3C7", color: "#92400E", label: "Sent" },
+                    draft: { bg: colors.surfaceTertiary, color: colors.onSurfaceSecondary, label: "Draft" },
+                  }[state];
+                  return (
+                    <View
+                      key={inv.id}
+                      style={styles.invListRow}
+                      testID={`invlist-row-${inv.id}`}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.invListNo}>{formatInvNo(inv.number)}</Text>
+                        <Text style={styles.invListMeta}>
+                          {formatDate(inv.date)} · {inv.items.length} item
+                          {inv.items.length === 1 ? "" : "s"}
+                        </Text>
+                        <Text style={styles.invListMeta}>
+                          Total {formatCurrency(total)}
+                          {fullyPaid
+                            ? " · fully paid"
+                            : paidAmt > 0.005
+                              ? ` · paid ${formatCurrency(paidAmt)} · due ${formatCurrency(due)}`
+                              : " · unpaid"}
+                        </Text>
+                      </View>
+                      <View
+                        style={[styles.invListStatus, { backgroundColor: conf.bg }]}
+                      >
+                        <Text style={[styles.invListStatusText, { color: conf.color }]}>
+                          {conf.label}
+                        </Text>
+                      </View>
+                      <Pressable
+                        testID={`invlist-view-${inv.id}`}
+                        onPress={() => {
+                          setInvListOpen(false);
+                          onViewInvoice(inv);
+                        }}
+                        style={styles.invListViewBtn}
+                      >
+                        <Text style={styles.invListViewText}>View</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
 
       {/* Follow-up modal (custom date + optional note) */}
@@ -1769,7 +1882,7 @@ export default function CustomerLedgerScreen() {
       <PdfPreviewModal
         visible={invoicePreview.open}
         html={invoicePreview.html}
-        title={`Invoice ${invoicePreview.rec?.number || ""}`}
+        title={`Invoice ${formatInvNo(invoicePreview.rec?.number || "")}`}
         onClose={() => setInvoicePreview({ open: false, html: "" })}
         onShare={onShareInvoiceFromPreview}
         actionLabel={
@@ -2687,6 +2800,62 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.2,
+  },
+  invListHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  invListEmpty: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: "center",
+    paddingVertical: spacing.lg,
+  },
+  invListRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  invListNo: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.info,
+    fontFamily: monoFont,
+    letterSpacing: 0.3,
+  },
+  invListMeta: {
+    fontSize: 11.5,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "600",
+    marginTop: 1,
+  },
+  invListStatus: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  invListStatusText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  invListViewBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceTertiary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  invListViewText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brand,
   },
   modalSub: {
     fontSize: 12,

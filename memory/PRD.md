@@ -2301,3 +2301,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "GST customer trip count showing error". Cause: `getAllCustomerBalances`/`getCustomerBalance` returned `tripCount = all trips` (including invoiced ones) while the customer card adds `invoiceCount` (invoice items) on top — a GST customer with 2 trips billed into a 2-item invoice showed "4 trips". Fixed: `tripCount` now counts only uninvoiced trips (invoiced trips are represented by their invoice's item count). Non-GST customers unaffected (they have no invoices). Matches the ledger's TOTAL TRIPS logic.
 **Files changed:** `frontend/src/store.ts`.
 **Verified:** preview — Sandeep (2 invoiced trips + INV-013 with 2 items) shows "2 trips", matching his ledger; lint clean.
+
+### Feature — "View Invoices" button + invoice details list on customer ledger
+- User request: add a button at the bottom of the customer ledger to view the invoice details list.
+- GST customers now get a third footer button "🧾 Invoices" (blue) beside + Trip / + Payment. It opens an "Invoices · <customer>" modal listing every invoice for that customer: number (short format), date, item count, total, paid/due/unpaid summary, Draft/Sent/Paid status pill, and a "View" button that opens the existing invoice preview. Non-GST customers don't see the button. Also fixed the invoice preview title to use the short number format (INV-013).
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** preview — footer shows the Invoices button; modal lists INV-013 (2 items, Total ₹41,086.50 · unpaid, Sent); View opens the invoice preview; lint clean.
