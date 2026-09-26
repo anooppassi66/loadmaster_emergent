@@ -2038,3 +2038,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/CustomerCard.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/index.tsx`.
 **Verified:** screenshot — GST customer card shows "Avanthika GST" + "GSTIN …" line; non-GST customers unchanged.
+
+### Feature — Invoices in the GST customer ledger
+- Invoices (documentType "invoice" with customerId set) now appear as rows in the customer ledger: invoice date, invoice number (DC/INV NO column, widened to 100), "Tax Invoice" label, item count in Qty, invoice total in DEBIT, and a **View** pill that opens the full invoice PDF in-app (with Share to Customer over WhatsApp).
+- Row actions for invoices: View Invoice Bill, Edit Invoice (→ /quote?editId=), Delete Invoice.
+- Balances: `getCustomerBalance` and `getAllCustomerBalances` now include invoice totals on the debit side, so the Customers list "WILL GIVE" and the ledger net match. Invoices respect the ledger date filters and count toward "last activity".
+
+**Files changed:** `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika's real invoice INV-000004 (₹18,821.25) shows in the ledger + card balance; View opens the invoice PDF preview.

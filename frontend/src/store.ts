@@ -1348,14 +1348,20 @@ export type CustomerBalance = {
 export async function getCustomerBalance(
   customerId: string,
 ): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number; openingBalance: number; advancePayment: number }> {
-  const [customer, trips, payments] = await Promise.all([
+  const [customer, trips, payments, quotes] = await Promise.all([
     getCustomer(customerId),
     listTripsForCustomer(customerId),
     listPaymentsForCustomer(customerId),
+    listQuotes(),
   ]);
   const opening = Number(customer?.openingBalance || 0);
   const advance = Number(customer?.advancePayment || 0);
-  const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  // GST invoices count as debit — the billed total is money the customer owes.
+  const invoiceDebit = quotes
+    .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
+    .reduce((s, q) => s + (Number(q.total) || 0), 0);
+  const totalDebit =
+    trips.reduce((s, t) => s + (Number(t.amount) || 0), 0) + invoiceDebit;
   const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   return {
     totalDebit,
@@ -1368,15 +1374,25 @@ export async function getCustomerBalance(
 }
 
 export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
-  const [customers, trips, payments] = await Promise.all([
+  const [customers, trips, payments, quotes] = await Promise.all([
     listCustomers(),
     listPublishedTrips(),
     listPayments(),
+    listQuotes(),
   ]);
   return customers.map((c) => {
     const cTrips = trips.filter((t) => t.customerId === c.id);
     const cPay = payments.filter((p) => p.customerId === c.id);
-    const totalDebit = cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    // GST invoices count as debit — the billed total is money the customer owes.
+    const cInvoices = quotes.filter(
+      (q) => q.documentType === "invoice" && q.customerId === c.id,
+    );
+    const invoiceDebit = cInvoices.reduce(
+      (s, q) => s + (Number(q.total) || 0),
+      0,
+    );
+    const totalDebit =
+      cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) + invoiceDebit;
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const opening = Number(c.openingBalance || 0);
     const advance = Number(c.advancePayment || 0);
@@ -1391,6 +1407,10 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     }
     for (const p of cPay) {
       const ts = p.createdAt || p.date;
+      if (ts && (!lastActivity || ts > lastActivity)) lastActivity = ts;
+    }
+    for (const q of cInvoices) {
+      const ts = q.createdAt || q.date;
       if (ts && (!lastActivity || ts > lastActivity)) lastActivity = ts;
     }
     // If still nothing (no trips/payments yet), fall back to the customer's

@@ -17,6 +17,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   deleteCustomer,
   deletePayment,
+  deleteQuote,
   deleteTrip,
   formatCurrency,
   formatDate,
@@ -25,6 +26,7 @@ import {
   listDrivers,
   listMaterials,
   listPaymentsForCustomer,
+  listQuotes,
   listTripsForCustomer,
   listVehicles,
   pushSystemNotification,
@@ -35,6 +37,7 @@ import type {
   Driver,
   Material,
   Payment,
+  QuoteRecord,
   Trip,
   Vehicle,
 } from "../../src/types";
@@ -44,13 +47,14 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings } from "../../src/api";
-import { buildLedgerHTML, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
+import { buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
 type Row =
   | ({ kind: "trip" } & Trip)
-  | ({ kind: "payment" } & Payment);
+  | ({ kind: "payment" } & Payment)
+  | ({ kind: "invoice" } & QuoteRecord);
 
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
@@ -64,9 +68,32 @@ export default function CustomerLedgerScreen() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  // GST invoices raised for this customer (from Create Invoice) — shown as
+  // debit rows in the ledger with a View Bill action.
+  const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  // Full business settings for regenerating an invoice PDF from the ledger.
+  const [biz, setBiz] = useState<{
+    name: string;
+    address: string;
+    gstin: string;
+    phone: string;
+    email: string;
+    logo?: string;
+    bankName?: string;
+    bankAccountHolder?: string;
+    bankAccountNumber?: string;
+    bankIfsc?: string;
+    bankBranch?: string;
+  } | null>(null);
+  // On-screen preview of a single invoice PDF (View Bill on an invoice row).
+  const [invoicePreview, setInvoicePreview] = useState<{
+    open: boolean;
+    html: string;
+    rec?: QuoteRecord;
+  }>({ open: false, html: "" });
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,13 +126,14 @@ export default function CustomerLedgerScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [c, t, p, m, v, dr] = await Promise.all([
+    const [c, t, p, m, v, dr, q] = await Promise.all([
       getCustomer(id),
       listTripsForCustomer(id),
       listPaymentsForCustomer(id),
       listMaterials(),
       listVehicles(),
       listDrivers(),
+      listQuotes(),
     ]);
     setCustomer(c ?? null);
     setTrips(t);
@@ -113,12 +141,28 @@ export default function CustomerLedgerScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    setInvoices(
+      q.filter((x) => x.documentType === "invoice" && x.customerId === id),
+    );
     // Best-effort: fetch admin business branding for PDF header/footer
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
       if (s?.businessName) setBrandName(s.businessName);
       if (s?.logo) setBrandLogo(s.logo);
+      setBiz({
+        name: s.businessName || "GSM Suppliers",
+        address: s.address || "",
+        gstin: s.gstin || "",
+        phone: s.phone || "",
+        email: s.email || "",
+        logo: s.logo || undefined,
+        bankName: s.bankName || "",
+        bankAccountHolder: s.bankAccountHolder || "",
+        bankAccountNumber: s.bankAccountNumber || "",
+        bankIfsc: s.bankIfsc || "",
+        bankBranch: s.bankBranch || "",
+      });
     } catch {
       /* offline / no settings — keep defaults */
     }
@@ -191,6 +235,11 @@ export default function CustomerLedgerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [payments, filterWindow],
   );
+  const filteredInvoices = useMemo(
+    () => invoices.filter((q) => inWindow(q.date)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [invoices, filterWindow],
+  );
 
   const filterChipLabel = (m: FilterMode): string => {
     if (m === "all") return "All";
@@ -244,9 +293,10 @@ export default function CustomerLedgerScreen() {
     const combined: Row[] = [
       ...filteredTrips.map((t) => ({ kind: "trip" as const, ...t })),
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
+      ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
     return combined.sort((a, b) => (a.date < b.date ? -1 : 1));
-  }, [filteredTrips, filteredPayments]);
+  }, [filteredTrips, filteredPayments, filteredInvoices]);
 
   const totals = useMemo(() => {
     // When "All time" is active, opening + advance are included as usual.
@@ -254,7 +304,12 @@ export default function CustomerLedgerScreen() {
     // reflects only the selected window's activity.
     const opening = filterWindow ? 0 : Number(customer?.openingBalance || 0);
     const advance = filterWindow ? 0 : Number(customer?.advancePayment || 0);
-    const totalDebit = filteredTrips.reduce((s, t) => s + t.amount, 0);
+    const invoiceDebit = filteredInvoices.reduce(
+      (s, q) => s + (Number(q.total) || 0),
+      0,
+    );
+    const totalDebit =
+      filteredTrips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
     const totalCredit = filteredPayments.reduce((s, p) => s + p.amount, 0);
     return {
       opening,
@@ -264,7 +319,7 @@ export default function CustomerLedgerScreen() {
       net: opening + totalDebit - advance - totalCredit,
       tripCount: filteredTrips.length,
     };
-  }, [filteredTrips, filteredPayments, customer, filterWindow]);
+  }, [filteredTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
 
   const dateRange = useMemo(() => {
     if (filterWindow) return activeRangeText;
@@ -368,6 +423,8 @@ export default function CustomerLedgerScreen() {
   const onEditRow = (row: Row) => {
     if (row.kind === "trip") {
       router.push(`/add-trip?editId=${row.id}`);
+    } else if (row.kind === "invoice") {
+      router.push(`/quote?editId=${row.id}`);
     } else {
       router.push(`/add-payment?editId=${row.id}`);
     }
@@ -376,10 +433,60 @@ export default function CustomerLedgerScreen() {
   const onDeleteRowConfirmed = async (row: Row) => {
     if (row.kind === "trip") {
       await deleteTrip(row.id);
+    } else if (row.kind === "invoice") {
+      await deleteQuote(row.id);
     } else {
       await deletePayment(row.id);
     }
     await load();
+  };
+
+  /** Rebuild a saved invoice's PDF and open it in the full-screen preview. */
+  const buildInvoiceInput = (rec: QuoteRecord) => ({
+    documentType: "invoice" as const,
+    quoteNumber: rec.number,
+    quoteDate: rec.date,
+    business: biz || {
+      name: brandName,
+      address: "",
+      gstin: "",
+      phone: customer?.phone || "",
+      email: "",
+    },
+    billTo: {
+      name: rec.billToName,
+      gstin: rec.billToGstin || undefined,
+      address: rec.billToAddress || undefined,
+    },
+    placeOfSupply: rec.placeOfSupply,
+    items: rec.items.map((it) => ({
+      name: it.name,
+      description: it.description,
+      hsn: it.hsn,
+      qty: it.qty,
+      rate: it.rate,
+      cgstPct: it.cgstPct,
+      sgstPct: it.sgstPct,
+    })),
+    notes: rec.notes,
+  });
+
+  const onViewInvoice = (rec: QuoteRecord) => {
+    const html = buildQuoteHTML(buildInvoiceInput(rec));
+    setInvoicePreview({ open: true, html, rec });
+  };
+
+  /** Share the previewed invoice PDF to the customer over WhatsApp. */
+  const onShareInvoiceFromPreview = async () => {
+    const rec = invoicePreview.rec;
+    if (!rec || !customer) return;
+    const inp = buildInvoiceInput(rec);
+    await shareToWhatsApp({
+      html: invoicePreview.html || buildQuoteHTML(inp),
+      summary: buildQuoteSummary(inp),
+      phone: customer.phone,
+      filename: `${rec.number}.pdf`,
+    });
   };
 
   const onDeleteCustomerConfirmed = async () => {
@@ -732,7 +839,7 @@ export default function CustomerLedgerScreen() {
             <View>
               <View style={styles.tHeader}>
                 <TH label="Date" w={92} />
-                <TH label="DC No" w={64} />
+                <TH label="DC / Inv No" w={100} />
                 <TH label="Item" w={130} />
                 <TH label="Site" w={120} />
                 <TH label="Qty" w={62} align="right" />
@@ -753,7 +860,7 @@ export default function CustomerLedgerScreen() {
                   {totals.opening !== 0 ? (
                     <View style={styles.openingRow} testID="ledger-opening-row">
                       <TD w={92} text="Opening" weight="700" />
-                      <TD w={64} text="—" />
+                      <TD w={100} text="—" />
                       <TD
                         w={130}
                         text="Opening Balance"
@@ -796,7 +903,7 @@ export default function CustomerLedgerScreen() {
                       testID="ledger-advance-row"
                     >
                       <TD w={92} text="Advance" weight="700" />
-                      <TD w={64} text="—" />
+                      <TD w={100} text="—" />
                       <TD
                         w={130}
                         text="Advance Payment"
@@ -833,7 +940,7 @@ export default function CustomerLedgerScreen() {
                     <TD w={92} text={formatDate(row.date)} mono />
                     {row.kind === "trip" ? (
                       <>
-                        <TD w={64} text={row.dcNo || "—"} mono />
+                        <TD w={100} text={row.dcNo || "—"} mono />
                         <TD w={130} text={materialName(row.materialId, row.materialName)} />
                         <TD w={120} text={row.siteLandmark || "—"} />
                         <TD w={62} align="right" mono text={String(row.quantity)} />
@@ -864,9 +971,54 @@ export default function CustomerLedgerScreen() {
                           )}
                         </View>
                       </>
+                    ) : row.kind === "invoice" ? (
+                      <>
+                        <TD
+                          w={100}
+                          text={row.number}
+                          mono
+                          color={colors.info}
+                          weight="700"
+                        />
+                        <TD
+                          w={130}
+                          text="Tax Invoice"
+                          color={colors.info}
+                          weight="700"
+                        />
+                        <TD w={120} text="—" />
+                        <TD
+                          w={62}
+                          align="right"
+                          mono
+                          text={String(row.items.length)}
+                        />
+                        <TD w={80} text="" />
+                        <TD
+                          w={100}
+                          align="right"
+                          mono
+                          color={colors.error}
+                          text={formatCurrency(row.total)}
+                        />
+                        <TD w={100} text="" />
+                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
+                          <Pressable
+                            testID={`ledger-view-invoice-${row.id}`}
+                            onPress={() => onViewInvoice(row)}
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.viewBillPill,
+                              pressed && { opacity: 0.85 },
+                            ]}
+                          >
+                            <Text style={styles.viewBillPillText}>View</Text>
+                          </Pressable>
+                        </View>
+                      </>
                     ) : (
                       <>
-                        <TD w={64} text="—" />
+                        <TD w={100} text="—" />
                         <TD
                           w={130}
                           text={row.method || row.note || "Payment received"}
@@ -1131,15 +1283,36 @@ export default function CustomerLedgerScreen() {
         title={
           rowSheet.row?.kind === "trip"
             ? `Trip · ${formatCurrency(rowSheet.row.amount)}`
-            : rowSheet.row
-              ? `Payment · ${formatCurrency(rowSheet.row.amount)}`
-              : "Row"
+            : rowSheet.row?.kind === "invoice"
+              ? `Invoice ${rowSheet.row.number} · ${formatCurrency(rowSheet.row.total)}`
+              : rowSheet.row
+                ? `Payment · ${formatCurrency(rowSheet.row.amount)}`
+                : "Row"
         }
         subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
         actions={[
+          ...(rowSheet.row?.kind === "invoice"
+            ? [
+                {
+                  key: "view",
+                  label: "View Invoice Bill",
+                  icon: "📄",
+                  tone: "brand" as const,
+                  testID: "row-view-invoice",
+                  onPress: () =>
+                    rowSheet.row &&
+                    onViewInvoice(rowSheet.row as QuoteRecord & { kind: "invoice" }),
+                },
+              ]
+            : []),
           {
             key: "edit",
-            label: rowSheet.row?.kind === "trip" ? "Edit Trip" : "Edit Payment",
+            label:
+              rowSheet.row?.kind === "trip"
+                ? "Edit Trip"
+                : rowSheet.row?.kind === "invoice"
+                  ? "Edit Invoice"
+                  : "Edit Payment",
             icon: "✎",
             tone: "brand",
             testID: "row-edit",
@@ -1147,7 +1320,12 @@ export default function CustomerLedgerScreen() {
           },
           {
             key: "delete",
-            label: rowSheet.row?.kind === "trip" ? "Delete Trip" : "Delete Payment",
+            label:
+              rowSheet.row?.kind === "trip"
+                ? "Delete Trip"
+                : rowSheet.row?.kind === "invoice"
+                  ? "Delete Invoice"
+                  : "Delete Payment",
             icon: "🗑",
             tone: "danger",
             testID: "row-delete",
@@ -1184,7 +1362,9 @@ export default function CustomerLedgerScreen() {
         title={
           confirmDelRow.row?.kind === "trip"
             ? "Delete this trip?"
-            : "Delete this payment?"
+            : confirmDelRow.row?.kind === "invoice"
+              ? "Delete this invoice?"
+              : "Delete this payment?"
         }
         subtitle="This cannot be undone."
         actions={[
@@ -1214,6 +1394,15 @@ export default function CustomerLedgerScreen() {
         title={`${customer?.name || "Customer"} · Statement`}
         onClose={() => setPdfPreview({ open: false, html: "" })}
         onShare={onShareFromPreview}
+      />
+
+      {/* Full-screen Invoice PDF preview (View Bill on an invoice row) */}
+      <PdfPreviewModal
+        visible={invoicePreview.open}
+        html={invoicePreview.html}
+        title={`Invoice ${invoicePreview.rec?.number || ""}`}
+        onClose={() => setInvoicePreview({ open: false, html: "" })}
+        onShare={onShareInvoiceFromPreview}
       />
     </View>
   );
