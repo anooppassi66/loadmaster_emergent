@@ -2307,3 +2307,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - GST customers now get a third footer button "🧾 Invoices" (blue) beside + Trip / + Payment. It opens an "Invoices · <customer>" modal listing every invoice for that customer: number (short format), date, item count, total, paid/due/unpaid summary, Draft/Sent/Paid status pill, and a "View" button that opens the existing invoice preview. Non-GST customers don't see the button. Also fixed the invoice preview title to use the short number format (INV-013).
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** preview — footer shows the Invoices button; modal lists INV-013 (2 items, Total ₹41,086.50 · unpaid, Sent); View opens the invoice preview; lint clean.
+
+### Feature — Preview action on invoice/quote cards
+- User request: add a preview icon to invoice cards. Each card in QuotesList now has an eye "Preview" action (first in the actions row, brand blue) that opens a full-screen in-app preview modal rendering the exact invoice/quote document (WebView native / scaled iframe web), title "Invoice INV-014" (short number format). Close X top-left.
+**Files changed:** `frontend/src/QuotesList.tsx`.
+**Verified:** preview — 2 Preview buttons on Sandeep's invoices; tapping opens the full INV-014 tax invoice document; lint clean.

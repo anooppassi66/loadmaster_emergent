@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { WebView } from "react-native-webview";
 import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listQuotes, saveQuote } from "./store";
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
@@ -145,6 +147,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   };
   // Kept for future re-use; currently not shown in the row actions
   void openPdf;
+
+  /** In-app preview modal — opens the exact invoice/quote document without
+      leaving the list. */
+  const [preview, setPreview] = useState<{ open: boolean; html: string; rec?: QuoteRecord }>({
+    open: false,
+    html: "",
+  });
+  const openPreview = (rec: QuoteRecord) => {
+    setPreview({ open: true, html: buildQuoteHTML(buildInput(rec)), rec });
+  };
 
   const shareWa = async (rec: QuoteRecord) => {
     try {
@@ -497,6 +509,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
 
                 <View style={styles.actionsRow}>
                   <Action
+                    testID={`qh-preview-${rec.id}`}
+                    icon="eye-outline"
+                    label="Preview"
+                    color={colors.brand}
+                    onPress={() => openPreview(rec)}
+                  />
+                  <Action
                     testID={`qh-wa-${rec.id}`}
                     icon="logo-whatsapp"
                     label="WhatsApp"
@@ -562,7 +581,95 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </Pressable>
         ) : null}
       </View>
+
+      {/* In-app document preview — opened from the eye "Preview" action.
+          Native uses a WebView; web uses a scaled iframe (same pattern as
+          the customer ledger preview). */}
+      <Modal
+        animationType="slide"
+        visible={preview.open}
+        onRequestClose={() => setPreview({ open: false, html: "" })}
+        presentationStyle="fullScreen"
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: colors.surfaceSecondary,
+            paddingTop: insets.top,
+          }}
+        >
+          <View style={styles.previewHead}>
+            <Pressable
+              testID="qh-preview-close"
+              onPress={() => setPreview({ open: false, html: "" })}
+              hitSlop={8}
+              style={styles.previewClose}
+            >
+              <Ionicons name="close" size={22} color={colors.onSurface} />
+            </Pressable>
+            <Text style={styles.previewTitle} numberOfLines={1}>
+              {preview.rec
+                ? `${preview.rec.documentType === "invoice" ? "Invoice" : "Quote"} ${formatInvNo(preview.rec.number)}`
+                : "Preview"}
+            </Text>
+            <View style={{ width: 36 }} />
+          </View>
+          {Platform.OS === "web" ? (
+            (<DocWebFrame html={preview.html} />) as any
+          ) : (
+            <WebView
+              originWhitelist={["*"]}
+              source={{ html: preview.html }}
+              style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+            />
+          )}
+        </View>
+      </Modal>
     </View>
+  );
+}
+
+/** Web-only document frame: scales the A4 document to fit the viewport. */
+function DocWebFrame({ html }: { html: string }) {
+  const [scale, setScale] = useState(1);
+  const containerRef = (node: any) => {
+    if (!node) return;
+    const applyScale = () => {
+      const w = node.clientWidth || 390;
+      setScale(Math.min(1, w / 720));
+    };
+    applyScale();
+    const RO: any = (globalThis as any).ResizeObserver;
+    if (RO) {
+      const ro = new RO(applyScale);
+      ro.observe(node);
+    }
+  };
+  return (
+    // @ts-ignore -- web div
+    <div
+      ref={containerRef}
+      style={{
+        flex: 1,
+        width: "100%",
+        height: "100%",
+        overflow: "auto",
+        background: "#ffffff",
+      }}
+    >
+      {/* @ts-ignore -- iframe on web */}
+      <iframe
+        srcDoc={html}
+        title="Document Preview"
+        style={{
+          width: 720,
+          height: `${100 / scale}%`,
+          border: "none",
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+      />
+    </div>
   );
 }
 
@@ -796,6 +903,29 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontWeight: "700",
     marginTop: 2,
+  },
+  previewHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+    backgroundColor: colors.surface,
+  },
+  previewClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
   },
   actionBtn: {
     alignItems: "center",
