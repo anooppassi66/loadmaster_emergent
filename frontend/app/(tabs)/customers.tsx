@@ -375,6 +375,7 @@ export default function CustomersScreen() {
             gstin={item.customer.gstin}
             tripCount={item.tripCount}
             invoiceCount={item.invoiceCount}
+            pendingGstCount={item.pendingGstCount}
             net={item.net}
             lastActivity={item.lastActivity}
             onPress={() => router.push(`/customer/${item.customer.id}`)}

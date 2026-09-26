@@ -64,6 +64,7 @@ export function CustomerCard({
   gstin,
   tripCount,
   invoiceCount = 0,
+  pendingGstCount = 0,
   net,
   lastActivity,
   onPress,
@@ -77,6 +78,9 @@ export function CustomerCard({
   tripCount: number;
   /** Billed invoice items — 1 item counts as 1 trip in the count pill. */
   invoiceCount?: number;
+  /** Trips waiting to be converted to a GST invoice — amber notification
+   *  pill on the card (GST customers only). */
+  pendingGstCount?: number;
   net: number; // positive => will give (customer owes us), negative => advance
   lastActivity?: string;
   onPress: () => void;
@@ -193,6 +197,17 @@ export function CustomerCard({
             })()}
           </Text>
         </View>
+        {gstin && pendingGstCount > 0 ? (
+          <View
+            style={styles.gstPendingPill}
+            testID={testID ? `${testID}-gst-pending` : undefined}
+          >
+            <Ionicons name="alert-circle" size={12} color="#B45309" />
+            <Text style={styles.gstPendingText}>
+              {pendingGstCount} GST Pending
+            </Text>
+          </View>
+        ) : null}
         <View
           style={[styles.balancePill, { backgroundColor: balanceBg }]}
           testID={testID ? `${testID}-balance` : undefined}
@@ -340,6 +355,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
     color: colors.brand,
+    letterSpacing: 0.2,
+  },
+  gstPendingPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+  },
+  gstPendingText: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: "#B45309",
     letterSpacing: 0.2,
   },
   balancePill: {

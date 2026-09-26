@@ -1481,6 +1481,9 @@ export type CustomerBalance = {
   /** Billed item count across the customer's GST invoices — 1 item counts as
       1 trip in the customer card count. */
   invoiceCount: number;
+  /** Trips not yet billed on a GST invoice — shown as a "GST pending"
+      notification pill on the customer card (GST customers only). */
+  pendingGstCount: number;
   lastActivity?: string; // ISO date of the most recent trip / payment (undefined if none)
 };
 
@@ -1570,6 +1573,7 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
       net: opening + totalDebit - advance - totalCredit,
       tripCount: cTrips.length,
       invoiceCount: cInvoices.reduce((s, q) => s + (q.items?.length || 0), 0),
+      pendingGstCount: uninvoicedTrips.length,
       lastActivity,
     };
   });
