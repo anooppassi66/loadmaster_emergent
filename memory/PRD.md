@@ -2070,3 +2070,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/src/CustomerCard.tsx`, `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika (invoice with 2 items) shows "2 trips" on the card and ledger.
+
+### Feature — Convert Trips to GST Invoice (permanent, on GST customer ledger)
+- New "Convert Trips to GST Invoice" button appears on the ledger for GST customers with at least one uninvoiced trip.
+- Tap → modal with a checkbox list of uninvoiced trips (default all selected), live subtotal + 5% GST (2.5% CGST + 2.5% SGST) + total. Confirm creates a new GST invoice (auto-numbered INV-000006, INV-000007…) with each trip as a line item (material name, DC in description, qty/rate from trip), assigns it to the customer, and marks the source trips as `invoicedInInvoiceId` on both frontend and backend.
+- Invoiced trips still appear in the ledger for history but show "Material · Invoiced" and "billed" in place of the debit amount so they no longer double-count. Balance uses invoice total only.
+- Backend `Trip` model gained `invoicedInInvoiceId` + `invoicedAt` optional fields; store balances (`getCustomerBalance`, `getAllCustomerBalances`) and the ledger's totalDebit exclude invoiced trips.
+- One-off cleanup for Avanthika: deleted the earlier duplicate INV-000004 and generated INV-000005 (₹33,878.24, 2 items: 10MM 23.9×₹600, 40MM 23.9×₹750, +5% GST). All 3 trips marked as invoiced.
+
+**Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika card = 5 trips · WILL GIVE ₹27,878.24; ledger shows INV-000005 + 3 "Invoiced" trip rows; totals match.

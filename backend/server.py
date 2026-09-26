@@ -380,6 +380,10 @@ class Trip(BaseModel):
     paymentSource: Optional[str] = "advance"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
+    # When this trip has been billed on a GST invoice, its debit is not
+    # counted again in the ledger — the invoice total supersedes it.
+    invoicedInInvoiceId: Optional[str] = None
+    invoicedAt: Optional[str] = None
 
 
 class Payment(BaseModel):

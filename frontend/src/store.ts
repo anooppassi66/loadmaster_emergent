@@ -1363,8 +1363,12 @@ export async function getCustomerBalance(
   const invoiceDebit = quotes
     .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
     .reduce((s, q) => s + (Number(q.total) || 0), 0);
+  // Trips already billed on a GST invoice are skipped in the debit total
+  // — the invoice itself supersedes them (avoids double-counting).
+  const uninvoicedTrips = trips.filter((t) => !t.invoicedInInvoiceId);
   const totalDebit =
-    trips.reduce((s, t) => s + (Number(t.amount) || 0), 0) + invoiceDebit;
+    uninvoicedTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
+    invoiceDebit;
   const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   return {
     totalDebit,
@@ -1394,8 +1398,12 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
       (s, q) => s + (Number(q.total) || 0),
       0,
     );
+    // Trips already billed on a GST invoice are skipped in the debit
+    // total — the invoice itself supersedes them (avoids double-counting).
+    const uninvoicedTrips = cTrips.filter((t) => !t.invoicedInInvoiceId);
     const totalDebit =
-      cTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) + invoiceDebit;
+      uninvoicedTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
+      invoiceDebit;
     const totalCredit = cPay.reduce((s, p) => s + (Number(p.amount) || 0), 0);
     const opening = Number(c.openingBalance || 0);
     const advance = Number(c.advancePayment || 0);

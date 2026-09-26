@@ -30,7 +30,9 @@ import {
   listTripsForCustomer,
   listVehicles,
   pushSystemNotification,
+  saveQuote,
   updateCustomer,
+  updateTrip,
 } from "../../src/store";
 import type {
   Customer,
@@ -94,6 +96,11 @@ export default function CustomerLedgerScreen() {
     html: string;
     rec?: QuoteRecord;
   }>({ open: false, html: "" });
+  // "Convert Trips to GST Invoice" modal — lets the admin bill a batch of
+  // uninvoiced trips as a single GST invoice for this customer.
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertSelected, setConvertSelected] = useState<Record<string, boolean>>({});
+  const [convertSaving, setConvertSaving] = useState(false);
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -309,7 +316,9 @@ export default function CustomerLedgerScreen() {
       0,
     );
     const totalDebit =
-      filteredTrips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
+      filteredTrips
+        .filter((t) => !t.invoicedInInvoiceId)
+        .reduce((s, t) => s + t.amount, 0) + invoiceDebit;
     const totalCredit = filteredPayments.reduce((s, p) => s + p.amount, 0);
     return {
       opening,
@@ -441,7 +450,97 @@ export default function CustomerLedgerScreen() {
     await load();
   };
 
-  /** Rebuild a saved invoice's PDF and open it in the full-screen preview. */
+  /** Trips that haven't been billed on a GST invoice yet — the pool for the
+   *  "Convert to GST Invoice" flow. */
+  const uninvoicedTrips = useMemo(
+    () => trips.filter((t) => !t.invoicedInInvoiceId),
+    [trips],
+  );
+
+  /** Open the convert modal — preselects every uninvoiced trip. */
+  const openConvertModal = () => {
+    const preset: Record<string, boolean> = {};
+    for (const t of uninvoicedTrips) preset[t.id] = true;
+    setConvertSelected(preset);
+    setConvertOpen(true);
+  };
+
+  /** Create a GST invoice from the selected trips and mark them as invoiced. */
+  const onConvertTripsToInvoice = async () => {
+    if (!customer || !id || convertSaving) return;
+    const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
+    if (picked.length === 0) return;
+    setConvertSaving(true);
+    try {
+      // Build next invoice number (INV-000005-style, tenant-scoped).
+      const allQuotes = await listQuotes();
+      const invoices = allQuotes.filter((q) => q.documentType === "invoice");
+      let maxN = 0;
+      for (const q of invoices) {
+        const m = /(\d+)/.exec(q.number || "");
+        if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+      }
+      const number = `INV-${String(maxN + 1).padStart(6, "0")}`;
+      // Turn each trip into an invoice line item.
+      const items = picked.map((t) => ({
+        id: `${t.id}-item`,
+        name: materialName(t.materialId, t.materialName) || "Material",
+        description: t.dcNo ? `DC ${t.dcNo}` : "",
+        hsn: "",
+        qty: Number(t.quantity) || 0,
+        rate: Number(t.rate) || 0,
+        cgstPct: 2.5,
+        sgstPct: 2.5,
+      }));
+      const subTotal = items.reduce((s, it) => s + it.qty * it.rate, 0);
+      const cgst = items.reduce(
+        (s, it) => s + (it.qty * it.rate * it.cgstPct) / 100,
+        0,
+      );
+      const sgst = items.reduce(
+        (s, it) => s + (it.qty * it.rate * it.sgstPct) / 100,
+        0,
+      );
+      const total = +(subTotal + cgst + sgst).toFixed(2);
+      const invoiceId = `inv-${Date.now().toString(36)}`;
+      const isoDate = new Date().toISOString().slice(0, 10);
+      const rec: QuoteRecord = {
+        id: invoiceId,
+        number,
+        documentType: "invoice",
+        date: isoDate,
+        billToName: customer.name,
+        billToGstin: customer.gstin || "",
+        placeOfSupply: "Telangana (36)",
+        customerId: id,
+        items,
+        subTotal: +subTotal.toFixed(2),
+        totalCgst: +cgst.toFixed(2),
+        totalSgst: +sgst.toFixed(2),
+        total,
+        notes: "Converted from delivery trips.",
+        status: "sent",
+        createdAt: new Date().toISOString(),
+      } as any;
+      await saveQuote(rec);
+      // Mark each trip as invoiced so its debit is no longer double-counted.
+      const invoicedAt = new Date().toISOString();
+      for (const t of picked) {
+        await updateTrip(t.id, {
+          invoicedInInvoiceId: invoiceId,
+          invoicedAt,
+        } as any);
+      }
+      setConvertOpen(false);
+      await load();
+      toast.success(`${number} · ${picked.length} trip${picked.length === 1 ? "" : "s"} billed`);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to convert trips");
+    } finally {
+      setConvertSaving(false);
+    }
+  };
+
   const buildInvoiceInput = (rec: QuoteRecord) => ({
     documentType: "invoice" as const,
     quoteNumber: rec.number,
@@ -835,6 +934,30 @@ export default function CustomerLedgerScreen() {
             <Ionicons name="document-text" size={20} color={colors.brand} />
             <Text style={styles.shareCtaText}>View PDF</Text>
           </Pressable>
+
+          {/* Convert Trips → GST Invoice — shown only for GST customers with
+              at least one uninvoiced trip. Keeps the ledger balances honest. */}
+          {!isSupervisor &&
+          customer?.gstin &&
+          uninvoicedTrips.length > 0 ? (
+            <Pressable
+              testID="ledger-convert-gst-btn"
+              onPress={openConvertModal}
+              style={[
+                styles.shareCta,
+                { backgroundColor: "#DBEAFE", borderColor: "#93C5FD", marginTop: spacing.sm },
+              ]}
+            >
+              <Ionicons
+                name="receipt-outline"
+                size={20}
+                color={colors.info}
+              />
+              <Text style={[styles.shareCtaText, { color: colors.info }]}>
+                Convert Trips to GST Invoice
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {/* Table */}
@@ -939,14 +1062,26 @@ export default function CustomerLedgerScreen() {
                     {row.kind === "trip" ? (
                       <>
                         <TD w={100} text={row.dcNo || "—"} mono />
-                        <TD w={180} text={materialName(row.materialId, row.materialName)} />
+                        <TD
+                          w={180}
+                          text={
+                            row.invoicedInInvoiceId
+                              ? `${materialName(row.materialId, row.materialName)} · Invoiced`
+                              : materialName(row.materialId, row.materialName)
+                          }
+                          color={row.invoicedInInvoiceId ? colors.muted : undefined}
+                        />
                         <TD w={150} text={row.siteLandmark || "—"} />
                         <TD w={62} mono text={String(row.quantity)} />
                         <TD
                           w={100}
                           mono
-                          color={colors.error}
-                          text={formatCurrency(row.amount)}
+                          color={row.invoicedInInvoiceId ? colors.muted : colors.error}
+                          text={
+                            row.invoicedInInvoiceId
+                              ? "billed"
+                              : formatCurrency(row.amount)
+                          }
                         />
                         <TD w={100} text="" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
@@ -1395,6 +1530,185 @@ export default function CustomerLedgerScreen() {
         onClose={() => setInvoicePreview({ open: false, html: "" })}
         onShare={onShareInvoiceFromPreview}
       />
+
+      {/* Convert Trips → GST Invoice modal (checkbox list of uninvoiced trips) */}
+      <Modal
+        visible={convertOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConvertOpen(false)}
+      >
+        <Pressable
+          testID="convert-backdrop"
+          onPress={() => setConvertOpen(false)}
+          style={styles.modalBackdrop}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation?.()}
+            style={[styles.modalCard, { maxHeight: "80%" }]}
+          >
+            <View style={styles.modalHeader}>
+              <View style={[styles.modalIconWrap, { backgroundColor: "#DBEAFE" }]}>
+                <Ionicons name="receipt" size={20} color={colors.info} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Convert to GST Invoice</Text>
+                <Text style={styles.modalSub}>
+                  Pick trips to bill as one invoice · 2.5% CGST + 2.5% SGST
+                </Text>
+              </View>
+            </View>
+            <ScrollView style={{ maxHeight: 340 }}>
+              {uninvoicedTrips.length === 0 ? (
+                <Text style={{ color: colors.muted, padding: spacing.md }}>
+                  No uninvoiced trips.
+                </Text>
+              ) : (
+                uninvoicedTrips.map((t) => {
+                  const picked = !!convertSelected[t.id];
+                  return (
+                    <Pressable
+                      key={t.id}
+                      testID={`convert-trip-${t.id}`}
+                      onPress={() =>
+                        setConvertSelected((prev) => ({
+                          ...prev,
+                          [t.id]: !prev[t.id],
+                        }))
+                      }
+                      style={({ pressed }) => [
+                        {
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: spacing.sm,
+                          paddingVertical: 10,
+                          paddingHorizontal: 4,
+                          borderBottomWidth: 1,
+                          borderBottomColor: colors.divider,
+                        },
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <View
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: 4,
+                          borderWidth: 2,
+                          borderColor: picked ? colors.info : colors.border,
+                          backgroundColor: picked ? colors.info : "transparent",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {picked ? (
+                          <Ionicons name="checkmark" size={14} color="#fff" />
+                        ) : null}
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          style={{
+                            fontSize: 13,
+                            fontWeight: "800",
+                            color: colors.onSurface,
+                          }}
+                          numberOfLines={1}
+                        >
+                          DC {t.dcNo || "—"} ·{" "}
+                          {materialName(t.materialId, t.materialName)}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>
+                          {formatDate(t.date)} · Qty {t.quantity} × {formatCurrency(t.rate)}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: "900",
+                          color: colors.error,
+                          fontFamily: monoFont,
+                        }}
+                      >
+                        {formatCurrency(t.amount)}
+                      </Text>
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+            {(() => {
+              const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
+              const sub = picked.reduce((s, t) => s + t.amount, 0);
+              const gst = +(sub * 0.05).toFixed(2);
+              const tot = +(sub + gst).toFixed(2);
+              return (
+                <View
+                  style={{
+                    marginTop: spacing.md,
+                    padding: spacing.md,
+                    borderRadius: radius.sm,
+                    backgroundColor: colors.surfaceSecondary,
+                  }}
+                >
+                  <SumRow label={`${picked.length} trip${picked.length === 1 ? "" : "s"} selected`} value="" />
+                  <SumRow label="Sub Total" value={formatCurrency(sub)} />
+                  <SumRow label="GST 5%" value={formatCurrency(gst)} />
+                  <SumRow label="Invoice Total" value={formatCurrency(tot)} bold />
+                </View>
+              );
+            })()}
+            <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
+              <Pressable
+                testID="convert-cancel"
+                onPress={() => setConvertOpen(false)}
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="convert-confirm"
+                onPress={onConvertTripsToInvoice}
+                disabled={convertSaving || Object.values(convertSelected).every((v) => !v)}
+                style={[
+                  styles.modalBtn,
+                  {
+                    backgroundColor: colors.info,
+                    opacity:
+                      convertSaving ||
+                      Object.values(convertSelected).every((v) => !v)
+                        ? 0.5
+                        : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalBtnText, { color: "#fff" }]}>
+                  {convertSaving ? "Creating…" : "Create Invoice"}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+function SumRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 }}>
+      <Text style={{ fontSize: 12, color: colors.muted, fontWeight: bold ? "800" : "600" }}>
+        {label}
+      </Text>
+      <Text
+        style={{
+          fontSize: 12,
+          color: bold ? colors.onSurface : colors.onSurface,
+          fontWeight: bold ? "900" : "700",
+          fontFamily: monoFont,
+        }}
+      >
+        {value}
+      </Text>
     </View>
   );
 }

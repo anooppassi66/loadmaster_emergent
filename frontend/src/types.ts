@@ -131,6 +131,10 @@ export type Trip = {
   // the existing Draft Trips list shows).
   status?: "new" | "loading" | "draft" | "published" | "cancelled";
   createdByUserId?: string | null;
+  /** When this trip is billed on a GST invoice its debit is not counted
+   *  again in the ledger — the invoice total supersedes it. */
+  invoicedInInvoiceId?: string | null;
+  invoicedAt?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
   /** Free-form site label captured on the quick Create-New-Trip
