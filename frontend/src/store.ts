@@ -1858,6 +1858,14 @@ export function formatCurrency(n: number): string {
   return `${n < 0 ? "-" : ""}₹${formatted}`;
 }
 
+/** Display invoice numbers compactly: "INV-000008" → "INV-008".
+ *  Non-standard formats pass through unchanged. */
+export function formatInvNo(n: string): string {
+  const m = (n || "").match(/^\s*INV-?\s*0*(\d+)\s*$/i);
+  if (!m) return n;
+  return `INV-${String(parseInt(m[1], 10)).padStart(3, "0")}`;
+}
+
 export function formatDate(iso: string): string {
   const raw = (iso || "").trim();
   if (!raw) return "—";

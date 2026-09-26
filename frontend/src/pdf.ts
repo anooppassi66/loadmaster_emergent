@@ -12,7 +12,7 @@ import type {
   Trip,
   Vehicle,
 } from "./types";
-import { formatCurrency, formatDate } from "./store";
+import { formatCurrency, formatDate, formatInvNo } from "./store";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -89,7 +89,7 @@ export function buildLedgerHTML(input: {
       if (r.kind === "invoice") {
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
-          <td class="invno" style="color:#2563EB;font-weight:700;">${esc(r.number)}</td>
+          <td class="invno" style="color:#2563EB;font-weight:700;">${esc(formatInvNo(r.number))}</td>
           <td>Tax Invoice<div class="sub">${r.items.length} item${r.items.length === 1 ? "" : "s"}</div></td>
           <td>—</td>
           <td class="num">—</td>
@@ -330,7 +330,7 @@ export function buildGstStatementHTML(input: {
       bodyRows.push(`<tr>
         <td>${esc(fmtDmy(r.date))}</td>
         <td>Invoice</td>
-        <td>${esc(r.number)} - due on ${esc(fmtDmy(r.date))}</td>
+        <td>${esc(formatInvNo(r.number))} - due on ${esc(fmtDmy(r.date))}</td>
         <td class="amt">${(Number(r.total) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td class="amt"></td>
         <td class="amt bal">${running.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -341,7 +341,7 @@ export function buildGstStatementHTML(input: {
       const allocLines = allocs
         .map(
           (a) =>
-            `₹${a.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} for payment of ${esc(a.number)}`,
+            `₹${a.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} for payment of ${esc(formatInvNo(a.number))}`,
         )
         .join("<br/>");
       bodyRows.push(`<tr>
@@ -1497,7 +1497,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
       </div>
       <div class="doc-right">
         <h1 class="doc-title">${esc(docTitle)}</h1>
-        <div class="doc-no"># ${esc(quoteNumber)}</div>
+        <div class="doc-no"># ${esc(formatInvNo(quoteNumber))}</div>
         ${isInvoice ? `<div class="bd-head"><div class="lbl">Balance Due</div><div class="val">₹${fmt(total)}</div></div>` : ""}
       </div>
     </div>
@@ -1588,7 +1588,7 @@ export function buildQuoteSummary(input: QuoteInput): string {
     `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return [
     `*${input.business.name} — Quote*`,
-    `Quote #: ${input.quoteNumber}`,
+    `Quote #: ${formatInvNo(input.quoteNumber)}`,
     `Date: ${formatDate(input.quoteDate + "T00:00:00")}`,
     "-------------------",
     `Bill To: ${input.billTo.name}`,

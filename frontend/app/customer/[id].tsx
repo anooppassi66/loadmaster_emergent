@@ -20,6 +20,7 @@ import {
   deleteQuote,
   deleteTrip,
   formatCurrency,
+  formatInvNo,
   formatDate,
   getCustomer,
   getMyAdminScope,
@@ -1246,7 +1247,7 @@ export default function CustomerLedgerScreen() {
                               },
                             ]}
                           >
-                            {row.number}
+                            {formatInvNo(row.number)}
                           </Text>
                         </Pressable>
                         <TD
@@ -1370,7 +1371,7 @@ export default function CustomerLedgerScreen() {
                                   },
                                 ]}
                               >
-                                {first.number}
+                                {formatInvNo(first.number)}
                               </Text>
                             </Pressable>
                           );
@@ -1646,7 +1647,7 @@ export default function CustomerLedgerScreen() {
           rowSheet.row?.kind === "trip"
             ? `Trip · ${formatCurrency(rowSheet.row.amount)}`
             : rowSheet.row?.kind === "invoice"
-              ? `Invoice ${rowSheet.row.number} · ${formatCurrency(rowSheet.row.total)}`
+              ? `Invoice ${formatInvNo(rowSheet.row.number)} · ${formatCurrency(rowSheet.row.total)}`
               : rowSheet.row
                 ? `Payment · ${formatCurrency(rowSheet.row.amount)}`
                 : "Row"

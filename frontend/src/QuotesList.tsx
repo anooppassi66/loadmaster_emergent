@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { deleteQuote, formatCurrency, formatDate, getMyAdminScope, listQuotes, saveQuote } from "./store";
+import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listQuotes, saveQuote } from "./store";
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
@@ -394,7 +394,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 <View style={styles.cardHeader}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.rowNoWrap}>
-                      <Text style={styles.rowNumber}>{rec.number}</Text>
+                      <Text style={styles.rowNumber}>{formatInvNo(rec.number)}</Text>
                       <View
                         style={[
                           styles.badge,

@@ -2238,3 +2238,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - The invoice pill renders in the same row as the DC pill using the shared `metaPill` style; number is shortened to 3+ digits (INV-000008 → "INV 008"). Trips not billed on an invoice show no pill. Removed the previous large badge styles.
 **Files changed:** `frontend/app/(tabs)/trips.tsx`.
 **Verified:** web preview — cards show "DC 3 INV 008", "DC 2 INV 007", "DC 1 INV 007" in one row; lint clean.
+
+### Change — Short invoice number display (INV-008 format)
+- User request: show invoice numbers as "INV-008" instead of "INV-000008".
+- Added shared `formatInvNo()` in `frontend/src/store.ts` (INV-000008 → INV-008; non-standard formats pass through). Applied to: customer ledger DC/INV NO column (invoice rows + payment allocation links + row action sheet title), GST Statement PDF (invoice detail + payment allocation text), non-GST ledger PDF invoice row, Tax Invoice PDF document number, WhatsApp share summary, and the Quotes/Invoices list rows. Load Card pill already used the short form ("INV 008").
+- Stored numbers remain 6-digit (INV-000008) — this is a display-only format, so numbering/history stay consistent.
+**Files changed:** `frontend/src/store.ts`, `frontend/src/pdf.ts`, `frontend/src/QuotesList.tsx`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika ledger shows INV-008 (no INV-000008); GST statement PDF renders INV-008; lint clean.
