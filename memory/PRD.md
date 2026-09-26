@@ -2105,3 +2105,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx` (+ DB updates to business_settings and quotes).
 **Verified:** INV-000007 preview shows full company details, HSN 25051011 on both items, no DC lines.
+
+### Feature — Record Payment against a GST invoice
+- Invoice row action sheet now has **Record Payment**: opens Add Payment with the customer, amount (= invoice total), and note ("Invoice INV-xxx") prefilled. On save, the payment lands as a credit row and the invoice is automatically marked **Paid** when the payment covers the full total (partial payments leave it as Sent).
+- Supports `amount`/`note`/`invoiceId` params in `add-payment.tsx`.
+- Also fixed a duplicate invoice number (two INV-000007) — renumbered to INV-000008 and synced the tenant counter.
+
+**Files changed:** `frontend/app/add-payment.tsx`, `frontend/app/customer/[id].tsx` (+ DB renumber).
+**Verified:** INV-000005 row → Record Payment → prefilled ₹17,566.50 → saved → credit row added, invoice status = paid.

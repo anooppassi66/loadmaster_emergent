@@ -13,7 +13,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addPayment,
   getPayment,
+  getQuote,
   listCustomers,
+  saveQuote,
   updatePayment,
 } from "../src/store";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -43,13 +45,14 @@ export default function AddPaymentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string; editId?: string; amount?: string; note?: string; invoiceId?: string }>();
   const editing = !!params.editId;
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
-  const [amount, setAmount] = useState("");
+  // Pre-filled when arriving from an invoice row's "Record Payment" action.
+  const [amount, setAmount] = useState(params.amount || "");
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [dateText, setDateText] = useState(defaultDate());
   const [showCust, setShowCust] = useState(false);
@@ -110,10 +113,24 @@ export default function AddPaymentScreen() {
           customerId: customerId!,
           amount: a,
           method,
-          note: method,
+          note: params.note || method,
           date: iso!,
         });
-        toast.success("Payment added successfully");
+        // Arrived from an invoice's "Record Payment" — mark it Paid when the
+        // payment fully covers the invoice total.
+        if (params.invoiceId) {
+          try {
+            const inv = await getQuote(params.invoiceId);
+            if (inv && a >= (Number(inv.total) || 0)) {
+              await saveQuote({ ...inv, status: "paid" });
+            }
+          } catch {
+            /* payment is saved; status sync can happen later */
+          }
+        }
+        toast.success(
+          params.invoiceId ? "Invoice payment recorded" : "Payment added successfully",
+        );
       }
       router.back();
     } finally {

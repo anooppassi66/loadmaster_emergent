@@ -1429,6 +1429,20 @@ export default function CustomerLedgerScreen() {
                     rowSheet.row &&
                     onViewInvoice(rowSheet.row as QuoteRecord & { kind: "invoice" }),
                 },
+                {
+                  key: "pay",
+                  label: "Record Payment",
+                  icon: "💰",
+                  tone: "brand" as const,
+                  testID: "row-record-payment",
+                  onPress: () => {
+                    const r = rowSheet.row as (QuoteRecord & { kind: "invoice" }) | null;
+                    if (!r) return;
+                    router.push(
+                      `/add-payment?customerId=${id}&amount=${r.total}&note=${encodeURIComponent(`Invoice ${r.number}`)}&invoiceId=${r.id}`,
+                    );
+                  },
+                },
               ]
             : []),
           {
