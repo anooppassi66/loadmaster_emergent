@@ -274,7 +274,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    flexWrap: "wrap",
   },
   gstTag: {
     backgroundColor: "#DBEAFE",

@@ -2262,3 +2262,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Moved the amber "N GST Pending" badge into the name row, immediately beside the GST badge. Name row wraps gracefully on narrow screens (pill drops under the name instead of truncating it); on the user's wider device it sits inline next to GST. Timestamp line restored to plain text.
 **Files changed:** `frontend/src/CustomerCard.tsx`.
 **Verified:** pill measured inline beside the GST tag; timestamp line clean; lint clean.
+
+### Polish — GST Pending badge inline beside GST tag (final placement)
+- Per user: badge displays on the customer name line, immediately right of the GST badge; layout/spacing/font sizes unchanged. Removed the name-row wrap so the badge never drops to a second line.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** wide viewport — "Ranj GST ⚠ 1 GST Pending" and "Avanthika GST ⚠ 1 GST Pending" measured inline (same line, right after GST tag); names full; timestamp and bottom rows untouched; lint clean.
