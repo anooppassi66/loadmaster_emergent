@@ -2089,3 +2089,19 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx` (+ DB renumber/normalize).
 **Verified:** live convert flow end-to-end, no crash, totals correct (DEBIT ₹50,746.50 / CREDIT ₹6,000 / NET ₹44,746.50).
+
+### Polish — Ledger hides trips once invoiced
+- Trips that have been converted to a GST invoice no longer appear as separate rows in the customer ledger — only the invoice row ("Tax Invoice · N items") shows. Payments and uninvoiced trips are unaffected.
+- "Total Trips" metric = uninvoiced trips + invoice item count (no double count).
+- Removed the now-dead "· Invoiced" trip-row rendering.
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika ledger shows Cheque + INV-000005/6/7 rows only; Total Trips 6 = invoice items.
+
+### Fix — Converted invoice company details, HSN, DC lines
+- Business settings for the tenant were empty/"Prasara Aggregate" — populated with the reference company details (GSM Suppliers, KPHB Colony Kukatpally Hyderabad 500072, GSTIN 36CBWPA2030B1Z6, 9666888937, gsmsuppliers18@gmail.com, ICICI bank A/c 434705500257 / IFSC ICIC0004347), so every invoice PDF now renders the full header + bank block.
+- Trip→invoice conversion no longer writes "DC x" into item descriptions and sets the standard HSN 25051011 on each line.
+- Existing converted invoices (INV-000005/6/7) back-fixed: descriptions cleared, HSN set.
+
+**Files changed:** `frontend/app/customer/[id].tsx` (+ DB updates to business_settings and quotes).
+**Verified:** INV-000007 preview shows full company details, HSN 25051011 on both items, no DC lines.

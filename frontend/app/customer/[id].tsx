@@ -300,7 +300,11 @@ export default function CustomerLedgerScreen() {
 
   const rows: Row[] = useMemo(() => {
     const combined: Row[] = [
-      ...filteredTrips.map((t) => ({ kind: "trip" as const, ...t })),
+      // Trips already billed on a GST invoice are hidden — the invoice row
+      // supersedes them (shown as "Tax Invoice · N items").
+      ...filteredTrips
+        .filter((t) => !t.invoicedInInvoiceId)
+        .map((t) => ({ kind: "trip" as const, ...t })),
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
@@ -328,7 +332,9 @@ export default function CustomerLedgerScreen() {
       totalDebit,
       totalCredit,
       net: opening + totalDebit - advance - totalCredit,
-      tripCount: filteredTrips.length,
+      // Invoiced trips are represented by their invoice's item count, so the
+      // trip count only covers trips still waiting to be billed.
+      tripCount: filteredTrips.filter((t) => !t.invoicedInInvoiceId).length,
     };
   }, [filteredTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
 
@@ -486,12 +492,13 @@ export default function CustomerLedgerScreen() {
       } catch {
         number = `INV-${String(Date.now()).slice(-6)}`;
       }
-      // Turn each trip into an invoice line item.
+      // Turn each trip into an invoice line item. No DC number in the
+      // description (per client), and the standard sand/aggregate HSN.
       const items = picked.map((t) => ({
         id: `${t.id}-item`,
         name: materialName(t.materialId, t.materialName) || "Material",
-        description: t.dcNo ? `DC ${t.dcNo}` : "",
-        hsn: "",
+        description: "",
+        hsn: "25051011",
         qty: Number(t.quantity) || 0,
         rate: Number(t.rate) || 0,
         cgstPct: 2.5,
@@ -1067,26 +1074,14 @@ export default function CustomerLedgerScreen() {
                     {row.kind === "trip" ? (
                       <>
                         <TD w={100} text={row.dcNo || "—"} mono />
-                        <TD
-                          w={180}
-                          text={
-                            row.invoicedInInvoiceId
-                              ? `${materialName(row.materialId, row.materialName)} · Invoiced`
-                              : materialName(row.materialId, row.materialName)
-                          }
-                          color={row.invoicedInInvoiceId ? colors.muted : undefined}
-                        />
+                        <TD w={180} text={materialName(row.materialId, row.materialName)} />
                         <TD w={150} text={row.siteLandmark || "—"} />
                         <TD w={62} mono text={String(row.quantity)} />
                         <TD
                           w={100}
                           mono
-                          color={row.invoicedInInvoiceId ? colors.muted : colors.error}
-                          text={
-                            row.invoicedInInvoiceId
-                              ? "billed"
-                              : formatCurrency(row.amount)
-                          }
+                          color={colors.error}
+                          text={formatCurrency(row.amount)}
                         />
                         <TD w={100} text="" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
