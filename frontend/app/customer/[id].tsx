@@ -48,7 +48,8 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
-import { apiGetBusinessSettings } from "../../src/api";
+import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
+import { useToast } from "../../src/Toast";
 import { buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
@@ -62,6 +63,7 @@ export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user: me } = useAuth();
+  const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
   const { id, openFollowUp } = useLocalSearchParams<{
     id: string;
@@ -472,15 +474,18 @@ export default function CustomerLedgerScreen() {
     if (picked.length === 0) return;
     setConvertSaving(true);
     try {
-      // Build next invoice number (INV-000005-style, tenant-scoped).
-      const allQuotes = await listQuotes();
-      const invoices = allQuotes.filter((q) => q.documentType === "invoice");
-      let maxN = 0;
-      for (const q of invoices) {
-        const m = /(\d+)/.exec(q.number || "");
-        if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+      // Next invoice number from the server-side counter (same source the
+      // Create Invoice form uses) — never collides with existing invoices,
+      // even if this device's cache is stale. Falls back to a timestamp
+      // suffix when offline.
+      let number: string;
+      try {
+        const scope = await getMyAdminScope();
+        const r = await apiNextInvoiceNumber(scope);
+        number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
+      } catch {
+        number = `INV-${String(Date.now()).slice(-6)}`;
       }
-      const number = `INV-${String(maxN + 1).padStart(6, "0")}`;
       // Turn each trip into an invoice line item.
       const items = picked.map((t) => ({
         id: `${t.id}-item`,
@@ -515,8 +520,8 @@ export default function CustomerLedgerScreen() {
         customerId: id,
         items,
         subTotal: +subTotal.toFixed(2),
-        totalCgst: +cgst.toFixed(2),
-        totalSgst: +sgst.toFixed(2),
+        cgstAmount: +cgst.toFixed(2),
+        sgstAmount: +sgst.toFixed(2),
         total,
         notes: "Converted from delivery trips.",
         status: "sent",

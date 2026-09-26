@@ -2080,3 +2080,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika card = 5 trips · WILL GIVE ₹27,878.24; ledger shows INV-000005 + 3 "Invoiced" trip rows; totals match.
+
+### Fix — Convert Trips to GST Invoice crash + numbering
+- `toast is not defined` crash in the convert flow: `useToast()` is now imported and instantiated in the ledger screen. The conversion itself always worked; only the feedback toast crashed the screen.
+- Invoice numbering now uses the server-side counter (`apiNextInvoiceNumber`, same as the Create Invoice form) instead of scanning the local cache — prevents duplicate numbers (the user's converted invoice was renumbered to INV-000005, tenant counter bumped to 5).
+- Multi-trip conversion verified: modal lists all uninvoiced trips with checkboxes + live subtotal/GST/total; created INV-000006 with 3 items (DC 3, DC 6, DC 7 = ₹31,600 + ₹1,580 GST = ₹33,180); all 3 source trips marked "Invoiced".
+- QuoteRecord fields normalized to `cgstAmount`/`sgstAmount` (backend schema) for converted invoices; earlier one-off invoice doc normalized too.
+
+**Files changed:** `frontend/app/customer/[id].tsx` (+ DB renumber/normalize).
+**Verified:** live convert flow end-to-end, no crash, totals correct (DEBIT ₹50,746.50 / CREDIT ₹6,000 / NET ₹44,746.50).
