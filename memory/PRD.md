@@ -2113,3 +2113,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/add-payment.tsx`, `frontend/app/customer/[id].tsx` (+ DB renumber).
 **Verified:** INV-000005 row → Record Payment → prefilled ₹17,566.50 → saved → credit row added, invoice status = paid.
+
+### UX — Tap invoice opens bill popup; payment closes it
+- Tapping an invoice row in the customer ledger now opens the invoice bill (PDF popup) directly — no more action sheet in between. Trips/payments still open the edit/delete sheet.
+- The invoice popup footer has a **Record Payment** button (unpaid invoices only) beside Share to Customer — it opens Add Payment prefilled with the invoice total; saving marks the invoice Paid.
+- Paid invoices show a green **Paid** pill in the Bill column instead of "View".
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** tap INV-000005 (paid) → bill popup, no payment button, Paid pill; tap INV-000008 (unpaid) → popup with Record Payment + Share buttons.

@@ -1062,7 +1062,13 @@ export default function CustomerLedgerScreen() {
                   <Pressable
                     key={`${row.kind}-${row.id}`}
                     testID={`ledger-row-${row.id}`}
-                    onPress={() => setRowSheet({ open: true, row })}
+                    onPress={() =>
+                      // Tapping an invoice opens its bill directly; trips and
+                      // payments open the edit/delete action sheet.
+                      row.kind === "invoice"
+                        ? onViewInvoice(row)
+                        : setRowSheet({ open: true, row })
+                    }
                     style={({ pressed }) => [
                       styles.tRow,
                       row.kind === "payment" && { backgroundColor: colors.successBg },
@@ -1131,17 +1137,27 @@ export default function CustomerLedgerScreen() {
                         />
                         <TD w={100} text="" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
-                          <Pressable
-                            testID={`ledger-view-invoice-${row.id}`}
-                            onPress={() => onViewInvoice(row)}
-                            hitSlop={6}
-                            style={({ pressed }) => [
-                              styles.viewBillPill,
-                              pressed && { opacity: 0.85 },
-                            ]}
-                          >
-                            <Text style={styles.viewBillPillText}>View</Text>
-                          </Pressable>
+                          {(row.status as string) === "paid" ? (
+                            <View
+                              style={[styles.viewBillPill, { backgroundColor: colors.successBg, borderColor: colors.success }]}
+                            >
+                              <Text style={[styles.viewBillPillText, { color: colors.success }]}>
+                                Paid
+                              </Text>
+                            </View>
+                          ) : (
+                            <Pressable
+                              testID={`ledger-view-invoice-${row.id}`}
+                              onPress={() => onViewInvoice(row)}
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.viewBillPill,
+                                pressed && { opacity: 0.85 },
+                              ]}
+                            >
+                              <Text style={styles.viewBillPillText}>View</Text>
+                            </Pressable>
+                          )}
                         </View>
                       </>
                     ) : (
@@ -1172,7 +1188,9 @@ export default function CustomerLedgerScreen() {
             </View>
           </ScrollView>
           {rows.length > 0 ? (
-            <Text style={styles.tapHint}>Tap any row to edit or delete</Text>
+            <Text style={styles.tapHint}>
+              Tap an invoice to view its bill · tap a trip or payment to edit
+            </Text>
           ) : null}
         </View>
       </ScrollView>
@@ -1543,6 +1561,20 @@ export default function CustomerLedgerScreen() {
         title={`Invoice ${invoicePreview.rec?.number || ""}`}
         onClose={() => setInvoicePreview({ open: false, html: "" })}
         onShare={onShareInvoiceFromPreview}
+        actionLabel={
+          invoicePreview.rec && (invoicePreview.rec.status as string) !== "paid"
+            ? "Record Payment"
+            : undefined
+        }
+        actionTestID="invoice-preview-record-payment"
+        onAction={() => {
+          const rec = invoicePreview.rec;
+          if (!rec) return;
+          setInvoicePreview({ open: false, html: "" });
+          router.push(
+            `/add-payment?customerId=${id}&amount=${rec.total}&note=${encodeURIComponent(`Invoice ${rec.number}`)}&invoiceId=${rec.id}`,
+          );
+        }}
       />
 
       {/* Convert Trips → GST Invoice modal (checkbox list of uninvoiced trips) */}
@@ -1741,12 +1773,19 @@ function PdfPreviewModal({
   title,
   onClose,
   onShare,
+  actionLabel,
+  actionTestID,
+  onAction,
 }: {
   visible: boolean;
   html: string;
   title: string;
   onClose: () => void;
   onShare: () => void | Promise<void>;
+  /** Optional secondary footer button (e.g. Record Payment on an unpaid invoice). */
+  actionLabel?: string;
+  actionTestID?: string;
+  onAction?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const [sharing, setSharing] = useState(false);
@@ -1802,12 +1841,26 @@ function PdfPreviewModal({
             { paddingBottom: Math.max(insets.bottom, spacing.md) },
           ]}
         >
+          {actionLabel && onAction ? (
+            <Pressable
+              testID={actionTestID || "pdf-preview-action"}
+              onPress={onAction}
+              style={({ pressed }) => [
+                styles.pdfActionBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="cash-outline" size={20} color={colors.brand} />
+              <Text style={styles.pdfActionBtnText}>{actionLabel}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             testID="ledger-pdf-share-btn"
             onPress={handleShare}
             disabled={sharing}
             style={({ pressed }) => [
               styles.pdfShareBtn,
+              { flex: 1 },
               (pressed || sharing) && { opacity: 0.85 },
             ]}
           >
@@ -2153,6 +2206,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  pdfActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.brand,
+    backgroundColor: colors.surface,
+  },
+  pdfActionBtnText: {
+    color: colors.brand,
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 0.3,
   },
   pdfShareBtn: {
     flexDirection: "row",
