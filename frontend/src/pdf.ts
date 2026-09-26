@@ -108,7 +108,7 @@ export function buildLedgerHTML(input: {
 <title>${esc(customer.name)} — Statement</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; }
+  body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: center; gap: 12px; }
   .brand-bar .brand-logo { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; flex-shrink: 0; }
   .brand-bar .brand-name { font-weight: 800; letter-spacing: 0.5px; font-size: 18px; line-height: 1.1; }
@@ -265,6 +265,9 @@ export function buildGstStatementHTML(input: {
     ...payments.map((p) => ({ kind: "payment" as const, ...p })),
   ].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    // Same day: invoice before its payment, so the running balance
+    // never dips negative when both happen on one date.
+    if (a.kind !== b.kind) return a.kind === "invoice" ? -1 : 1;
     return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
   });
 
@@ -328,7 +331,7 @@ export function buildGstStatementHTML(input: {
 <title>Statement of Accounts — ${esc(customer.name)}</title>
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
-  body { margin: 0; color: #333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: #333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .container { padding: 36px 44px; max-width: 860px; margin: 0 auto; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .brand-logo { width: 110px; object-fit: contain; }
@@ -705,7 +708,7 @@ export function buildSalarySlipHTML(input: SalarySlipInput): string {
 <title>${esc(input.driver.name)} — Salary Slip ${esc(label)}</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; }
+  body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
   .container { padding: 20px 24px; }
   h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
@@ -920,7 +923,7 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
 <title>Business Report — ${esc(label)}</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; }
+  body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
   .container { padding: 20px 24px; }
   h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
@@ -1147,7 +1150,7 @@ export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
 <title>Filtered P&amp;L — ${esc(filterLine)}</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
-  body { margin: 0; color: #0F172A; background: #fff; }
+  body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; text-align: center; padding: 12px; font-weight: 800; letter-spacing: 0.5px; font-size: 16px; }
   .container { padding: 20px 24px; }
   h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
@@ -1353,7 +1356,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <title>${esc(docTitle)} ${esc(quoteNumber)}</title>
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
-  body { margin: 0; color: #333333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: #333333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .container { padding: 40px 48px; max-width: 820px; margin: 0 auto; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
@@ -1859,7 +1862,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
 <title>${esc(brand)} — ${esc(input.projectTitle)}</title>
 <style>
   * { box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 24px; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 24px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .head { text-align: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid #0F172A; }
   .head .brand-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 4px; }
   .head .brand-row img { height: 60px; max-width: 120px; object-fit: contain; }

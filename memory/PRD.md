@@ -2202,3 +2202,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts` (+ DB status correction).
 **Verified:** payment row → INV-000008 Paid; no Part pill; others Pending.
+
+### Fix — Statement print: row backgrounds + same-day ordering
+- User reported the iOS print/PDF page showing a "row background error" on the GST Statement of Accounts. Two root causes fixed in `frontend/src/pdf.ts`:
+  1. iOS print was dropping background colors inconsistently (dark table header missing, grey zebra rows showing). Added `-webkit-print-color-adjust: exact; print-color-adjust: exact;` to every PDF template (GST statement, ledger, tax invoice, salary slip, business report, P&L, customer report) so headers/zebra/payment-row backgrounds print exactly as designed.
+  2. Same-day invoice + payment were ordered payment-first, making the running balance dip to -19,950.00 mid-statement. Sort now puts the invoice before its payment on the same date (then createdAt) — balance goes 0 → 19,950 → 0.00, never negative.
+**Files changed:** `frontend/src/pdf.ts`.
+**Verified:** generated statement HTML — invoice row before payment row, balances 0/19,950/0.00, dark header + zebra render, print-color-adjust present.
