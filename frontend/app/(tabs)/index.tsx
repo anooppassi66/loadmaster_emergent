@@ -643,9 +643,19 @@ export default function HomeScreen() {
                 testID="home-action-quotes"
                 iconSet="mdi"
                 iconName="file-document-edit-outline"
-                label="Quotes & Invoice"
-                onPress={() => router.push("/quotes-history")}
+                label="Quotes"
+                onPress={() => router.push("/quotes")}
                 iconColor="#7C3AED"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessQuotesInvoices") ? (
+              <ActionTile
+                testID="home-action-invoices"
+                iconSet="ion"
+                iconName="receipt-outline"
+                label="Invoice"
+                onPress={() => router.push("/invoices")}
+                iconColor="#16A34A"
               />
             ) : null}
             {hasAccess(me, "canAccessReports") ? (

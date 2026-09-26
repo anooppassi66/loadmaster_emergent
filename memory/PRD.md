@@ -2000,3 +2000,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/(tabs)/index.tsx`.
 **Verified:** screenshot + tap-through navigation to all three pages as admin.
+
+### Feature — Separate Quotes & Invoices pages
+- Split the combined Quotes & Invoices list into dedicated pages: `/quotes` (Quotes-only) and `/invoices` (Invoices-only). Shared rendering lives in `src/QuotesList.tsx` with a `fixedType` prop; `/quotes-history` remains as the combined All view (still linked from Manage).
+- Each dedicated page shows only its own create entry points: header "+ Quote"/"+ Invoice" button, floating "Create Quote"/"Create Invoice" FAB, and an empty-state CTA. Status chips adapt (Accepted for quotes, Paid for invoices).
+- Home Quick Actions: the single "Quotes & Invoice" tile is now two tiles — "Quotes" → /quotes and "Invoice" → /invoices.
+
+**Files changed:** `frontend/src/QuotesList.tsx` (new), `frontend/app/quotes.tsx` (new), `frontend/app/invoices.tsx` (new), `frontend/app/quotes-history.tsx` (now a thin wrapper), `frontend/app/(tabs)/index.tsx`.
+**Verified:** screenshots + tap-through — Quotes page → quote form, Invoices page → invoice form.
