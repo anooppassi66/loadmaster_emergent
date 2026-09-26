@@ -1279,42 +1279,34 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.total)}
                         />
                         <TD w={104} text="" />
-                        {/* Status column — from the FIFO allocation table:
-                            Paid (fully covered) / Part (partially covered,
-                            shows balance due) / Pending (nothing allocated).
-                            GST layout only. */}
+                        {/* Status column — 3 states driven by the invoice's
+                            own status field: Draft (created, not sent yet),
+                            Sent (dispatched, awaiting/partially paid),
+                            Paid (allocations fully cover the total).
+                            Status flips to "paid" automatically inside
+                            refreshCustomerBalances when the FIFO allocation
+                            covers the invoice total. GST layout only. */}
                         {isGstCust ? (
                         <View style={[styles.td, { width: 84, alignItems: "center", justifyContent: "center" }]}>
                           {(() => {
                             const paidAmt = alloc?.invoicePaid[row.id] || 0;
                             const total = Number(row.total) || 0;
-                            const fully = paidAmt + 0.005 >= total;
-                            const partial = !fully && paidAmt > 0.005;
-                            return fully ? (
+                            const fullyPaid = paidAmt + 0.005 >= total;
+                            const state = fullyPaid
+                              ? "paid"
+                              : (row.status === "draft" ? "draft" : "sent");
+                            const conf = {
+                              paid: { bg: colors.successBg, border: colors.success, color: colors.success, label: "Paid" },
+                              sent: { bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", label: "Sent" },
+                              draft: { bg: colors.surfaceTertiary, border: colors.border, color: colors.onSurfaceSecondary, label: "Draft" },
+                            }[state];
+                            return (
                               <View
                                 testID={`ledger-inv-status-${row.id}`}
-                                style={[styles.viewBillPill, { backgroundColor: colors.successBg, borderColor: colors.success }]}
+                                style={[styles.viewBillPill, { backgroundColor: conf.bg, borderColor: conf.border }]}
                               >
-                                <Text style={[styles.viewBillPillText, { color: colors.success }]}>
-                                  Paid
-                                </Text>
-                              </View>
-                            ) : partial ? (
-                              <View
-                                testID={`ledger-inv-status-${row.id}`}
-                                style={[styles.viewBillPill, { backgroundColor: "#DBEAFE", borderColor: colors.info }]}
-                              >
-                                <Text style={[styles.viewBillPillText, { color: colors.info }]}>
-                                  Part
-                                </Text>
-                              </View>
-                            ) : (
-                              <View
-                                testID={`ledger-inv-status-${row.id}`}
-                                style={[styles.viewBillPill, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B" }]}
-                              >
-                                <Text style={[styles.viewBillPillText, { color: "#92400E" }]}>
-                                  Pending
+                                <Text style={[styles.viewBillPillText, { color: conf.color }]}>
+                                  {conf.label}
                                 </Text>
                               </View>
                             );

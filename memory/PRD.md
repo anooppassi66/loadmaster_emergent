@@ -2277,3 +2277,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Card order is now: Name + GST badge → phone number → "N GST Pending" badge (own line below phone) → timestamp. GSTIN line stays removed.
 **Files changed:** `frontend/src/CustomerCard.tsx`.
 **Verified:** preview screenshot shows Ranj/Avanthika with GST badge, phone below name, GST Pending pill below phone, bottom row clean; lint clean.
+
+### Change — Ledger status column: Draft / Sent / Paid (user request)
+- Customer ledger Status column now shows three states driven by the invoice's own status field: **Draft** (grey — created, not sent), **Sent** (amber — dispatched, awaiting or partially paid), **Paid** (green — allocations fully cover the total). Removed the old "Pending" and "Part" pills. QuotesList already uses Draft/Sent/Paid, so the two screens are now consistent. Status flips to "paid" automatically inside `refreshCustomerBalances` once FIFO/exact-match allocation covers the invoice.
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** Sandeep INV-009 shows "Sent" pill; no Pending/Part remaining; lint clean.
