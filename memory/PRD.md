@@ -2194,3 +2194,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
 **Verified:** invoice preview shows compact single-line buttons.
+
+### Change — Payment allocation: exact-match priority over strict FIFO
+- The "Part" pill the user flagged as an error was strict FIFO redirecting a ₹19,950 payment (entered from INV-000008) to older invoices. Allocation rule now: (1) a payment entered from a specific invoice via Record Payment settles THAT invoice first; (2) any leftover flows FIFO to oldest pending invoices. Direct "+ Payment" entries (no linked invoice) stay pure FIFO.
+- `getCustomerAllocations` rewritten with a per-invoice remaining map; statuses re-derived (INV-000008 Paid; 000005/6/7 back to Pending).
+- Payment row DC/INV NO link now shows the invoice actually settled first (INV-000008 for the cheque).
+
+**Files changed:** `frontend/src/store.ts` (+ DB status correction).
+**Verified:** payment row → INV-000008 Paid; no Part pill; others Pending.

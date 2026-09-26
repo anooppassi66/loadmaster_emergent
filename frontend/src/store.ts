@@ -832,11 +832,11 @@ export type AllocationResult = {
 };
 
 /**
- * Deterministic FIFO payment allocation for a customer: every payment is
- * applied to invoices oldest-first (tiebreak: createdAt, then number),
- * regardless of which invoice the payment was entered from. Pure function
- * of the current payments + invoices, so it stays consistent offline and
- * across devices without storing any extra records.
+ * Deterministic payment allocation for a customer. Each payment first
+ * settles the invoice it was entered from (Record Payment → invoiceId), then
+ * any leftover flows to the oldest pending invoices (FIFO: date → createdAt →
+ * number). Pure function of the current payments + invoices, so it stays
+ * consistent offline and across devices without storing any extra records.
  */
 export async function getCustomerAllocations(
   customerId: string,
@@ -859,32 +859,42 @@ export async function getCustomerAllocations(
   });
   const invoicePaid: Record<string, number> = {};
   const paymentAllocations: Record<string, InvoiceAllocation[]> = {};
-  let invIdx = 0;
-  let invRemaining = invoices.length ? Number(invoices[0].total) || 0 : 0;
+  // Remaining balance per invoice.
+  const rem = new Map<string, number>(
+    invoices.map((i) => [i.id, Number(i.total) || 0]),
+  );
+  const eps = 0.004;
   for (const p of pays) {
     let remaining = Number(p.amount) || 0;
     const allocs: InvoiceAllocation[] = [];
-    while (remaining > 0.004 && invIdx < invoices.length) {
-      const inv = invoices[invIdx];
-      const take = Math.min(remaining, invRemaining);
-      if (take > 0.004) {
-        allocs.push({
-          invoiceId: inv.id,
-          number: inv.number,
-          amount: +take.toFixed(2),
-        });
-        invoicePaid[inv.id] = +(((invoicePaid[inv.id] || 0) + take)).toFixed(2);
-        invRemaining -= take;
-        remaining -= take;
+    const allocTo = (invId: string, number: string, take: number) => {
+      allocs.push({ invoiceId: invId, number, amount: +take.toFixed(2) });
+      rem.set(invId, +(rem.get(invId)! - take).toFixed(2));
+      remaining = +(remaining - take).toFixed(2);
+    };
+    // 1) Exact-match priority: a payment entered from a specific invoice
+    //    (Record Payment) settles THAT invoice first.
+    if (p.invoiceId && remaining > eps) {
+      const linked = invoices.find((i) => i.id === p.invoiceId);
+      if (linked) {
+        const r = rem.get(linked.id) ?? 0;
+        if (r > eps) allocTo(linked.id, linked.number, Math.min(remaining, r));
       }
-      if (invRemaining <= 0.004) {
-        invIdx += 1;
-        invRemaining = invIdx < invoices.length ? Number(invoices[invIdx].total) || 0 : 0;
-      } else {
-        break; // payment exhausted (partial allocation on this invoice)
+    }
+    // 2) Leftover flows to the oldest pending invoices (FIFO).
+    if (remaining > eps) {
+      for (const inv of invoices) {
+        if (remaining <= eps) break;
+        const r = rem.get(inv.id) ?? 0;
+        if (r > eps) allocTo(inv.id, inv.number, Math.min(remaining, r));
       }
     }
     paymentAllocations[p.id] = allocs;
+  }
+  for (const inv of invoices) {
+    const total = Number(inv.total) || 0;
+    const paidAmt = total - (rem.get(inv.id) ?? total);
+    if (paidAmt > eps) invoicePaid[inv.id] = +paidAmt.toFixed(2);
   }
   return { invoicePaid, paymentAllocations };
 }
