@@ -115,7 +115,7 @@ export default function CustomerLedgerScreen() {
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
-  // Full-screen preview of the statement HTML. Users tap "View PDF" to
+  // Full-screen preview of the statement HTML. Users tap "View Statements" to
   // open it, review the ledger, then tap "Share to Customer" inside
   // the preview to send the same PDF over WhatsApp.
   const [pdfPreview, setPdfPreview] = useState<{ open: boolean; html: string }>({
@@ -1019,7 +1019,7 @@ export default function CustomerLedgerScreen() {
             style={styles.shareCta}
           >
             <Ionicons name="document-text" size={20} color={colors.brand} />
-            <Text style={styles.shareCtaText}>View PDF</Text>
+            <Text style={styles.shareCtaText}>View Statements</Text>
           </Pressable>
 
           {/* Convert Trips → GST Invoice — shown only for GST customers with

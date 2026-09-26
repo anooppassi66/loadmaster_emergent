@@ -2292,3 +2292,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice/Quote history cards now show a compact items detail block between the header and the WhatsApp/Edit/Delete actions row. Per line: item name (bold, ellipsized), `qty × rate` in muted mono, and the line amount (bold, right-aligned). Shows up to 3 items; a "+ N more items" line appears when the invoice has more items. Divider matches the existing card's action-row divider.
 **Files changed:** `frontend/src/QuotesList.tsx`.
 **Verified:** lint clean; testIDs `qh-items-{id}` / `qh-item-{id}-{i}-name` / `qh-item-{id}-{i}-amt` added for future testing.
+
+### Polish — Ledger CTA relabeled "View Statements"
+- The customer ledger header CTA now reads "View Statements" instead of "View PDF". Functionality unchanged.
+**Files changed:** `frontend/app/customer/[id].tsx`.
