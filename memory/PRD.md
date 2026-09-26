@@ -2188,3 +2188,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika ledger — 4 invoice rows clean, all Pending, credit ₹0.00.
+
+### Polish — Smaller PDF preview buttons
+- Record Payment / Share to Customer footer buttons in the PDF preview reduced (padding 14→9, font 15→12.5, icons 20→16). The in-PDF "Save as PDF" floating button also shrunk (11.5px font, tighter padding) in both the invoice and GST statement templates.
+
+**Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
+**Verified:** invoice preview shows compact single-line buttons.

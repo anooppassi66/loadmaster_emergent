@@ -360,7 +360,7 @@ export function buildGstStatementHTML(input: {
   .due-line b { margin-right: 60px; }
   .due-line span { font-weight: 800; }
   .powered { margin-top: 60px; padding-top: 10px; border-top: 1px solid #E5E7EB; color: #888; font-size: 10.5px; display: flex; justify-content: space-between; }
-  .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 12px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 10; }
+  .save-btn { position: fixed; bottom: 12px; right: 12px; background: #1A365D; color: #fff; border: 0; padding: 8px 13px; border-radius: 999px; font-weight: 800; font-size: 11.5px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.22); z-index: 10; }
   @media (max-width: 640px) {
     .container { padding: 16px 12px; }
     .head { flex-wrap: wrap; }
@@ -1421,7 +1421,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
     font-size: 11px;
     letter-spacing: 0.6px;
   }
-  .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 12px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 10; }
+  .save-btn { position: fixed; bottom: 12px; right: 12px; background: #1A365D; color: #fff; border: 0; padding: 8px 13px; border-radius: 999px; font-weight: 800; font-size: 11.5px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.22); z-index: 10; }
   @media (max-width: 640px) {
     .container { padding: 18px 14px; }
     .head { flex-wrap: wrap; }

@@ -1995,7 +1995,7 @@ function PdfPreviewModal({
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="cash-outline" size={20} color={colors.brand} />
+              <Ionicons name="cash-outline" size={16} color={colors.brand} />
               <Text style={styles.pdfActionBtnText}>{actionLabel}</Text>
             </Pressable>
           ) : null}
@@ -2009,7 +2009,7 @@ function PdfPreviewModal({
               (pressed || sharing) && { opacity: 0.85 },
             ]}
           >
-            <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+            <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
             <Text style={styles.pdfShareBtnText}>
               {sharing ? "Preparing…" : "Share to Customer"}
             </Text>
@@ -2358,9 +2358,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.brand,
@@ -2368,7 +2368,7 @@ const styles = StyleSheet.create({
   },
   pdfActionBtnText: {
     color: colors.brand,
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: "900",
     letterSpacing: 0.3,
   },
@@ -2376,14 +2376,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
     backgroundColor: "#25D366",
-    paddingVertical: 14,
+    paddingVertical: 9,
     borderRadius: radius.md,
   },
   pdfShareBtnText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: 12.5,
     fontWeight: "900",
     letterSpacing: 0.2,
   },
