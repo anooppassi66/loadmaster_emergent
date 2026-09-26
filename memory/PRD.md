@@ -2129,3 +2129,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** row tap → action sheet (no PDF); INV number tap and View pill → invoice popup with Record Payment + Share.
+
+### Feature — Status column in the customer ledger
+- New STATUS column (between Credit and Bill): invoices show a green **Paid** or amber **Pending** pill; trips/payments/opening rows show "—". The Bill column now always shows "View" for invoices (status no longer doubles there).
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** table header STATUS present; INV-000007 Paid, others Pending; payment row shows —.

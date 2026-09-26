@@ -982,6 +982,7 @@ export default function CustomerLedgerScreen() {
                 <TH label="Item" w={200} />
                 <TH label="Debit(-)" w={104} />
                 <TH label="Credit(+)" w={104} />
+                <TH label="Status" w={84} />
                 <TH label="Bill" w={64} />
               </View>
 
@@ -1025,6 +1026,7 @@ export default function CustomerLedgerScreen() {
                             : ""
                         }
                       />
+                      <TD w={84} text="—" />
                       <TD w={64} text="" />
                     </View>
                   ) : null}
@@ -1049,6 +1051,7 @@ export default function CustomerLedgerScreen() {
                         weight="800"
                         text={formatCurrency(totals.advance)}
                       />
+                      <TD w={84} text="—" />
                       <TD w={64} text="" />
                     </View>
                   ) : null}
@@ -1076,6 +1079,7 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.amount)}
                         />
                         <TD w={104} text="" />
+                        <TD w={84} text="—" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           {row.billPhoto ? (
                             <Pressable
@@ -1133,9 +1137,11 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.total)}
                         />
                         <TD w={104} text="" />
-                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
+                        {/* Status column — Paid (green) or Pending (amber). */}
+                        <View style={[styles.td, { width: 84, alignItems: "center", justifyContent: "center" }]}>
                           {(row.status as string) === "paid" ? (
                             <View
+                              testID={`ledger-inv-status-${row.id}`}
                               style={[styles.viewBillPill, { backgroundColor: colors.successBg, borderColor: colors.success }]}
                             >
                               <Text style={[styles.viewBillPillText, { color: colors.success }]}>
@@ -1143,18 +1149,28 @@ export default function CustomerLedgerScreen() {
                               </Text>
                             </View>
                           ) : (
-                            <Pressable
-                              testID={`ledger-view-invoice-${row.id}`}
-                              onPress={() => onViewInvoice(row)}
-                              hitSlop={6}
-                              style={({ pressed }) => [
-                                styles.viewBillPill,
-                                pressed && { opacity: 0.85 },
-                              ]}
+                            <View
+                              testID={`ledger-inv-status-${row.id}`}
+                              style={[styles.viewBillPill, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B" }]}
                             >
-                              <Text style={styles.viewBillPillText}>View</Text>
-                            </Pressable>
+                              <Text style={[styles.viewBillPillText, { color: "#92400E" }]}>
+                                Pending
+                              </Text>
+                            </View>
                           )}
+                        </View>
+                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
+                          <Pressable
+                            testID={`ledger-view-invoice-${row.id}`}
+                            onPress={() => onViewInvoice(row)}
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.viewBillPill,
+                              pressed && { opacity: 0.85 },
+                            ]}
+                          >
+                            <Text style={styles.viewBillPillText}>View</Text>
+                          </Pressable>
                         </View>
                       </>
                     ) : (
@@ -1173,6 +1189,7 @@ export default function CustomerLedgerScreen() {
                           color={colors.success}
                           text={formatCurrency(row.amount)}
                         />
+                        <TD w={84} text="—" />
                         <TD w={64} text="" />
                       </>
                     )}
