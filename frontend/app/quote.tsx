@@ -423,11 +423,12 @@ export default function QuoteScreen() {
           />
           <Field
             testID="quote-billto-gstin"
-            label="Customer GSTIN (optional)"
-            placeholder="e.g. 36AAACK8655L1Z1"
+            label="Customer GSTIN"
+            placeholder="Auto-filled from the selected customer"
             value={billToGstin}
             onChangeText={setBillToGstin}
             autoCapitalize="characters"
+            locked
           />
           <Field
             testID="quote-place"
@@ -686,11 +687,16 @@ export default function QuoteScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        options={customers.map((c) => ({
-          id: c.id,
-          label: c.name,
-          hint: c.phone,
-        }))}
+        // Only GST-registered customers can be billed on a GST quote/invoice —
+        // their GSTIN auto-fills (locked) once picked.
+        options={customers
+          .filter((c) => (c.gstin || "").trim().length > 0)
+          .map((c) => ({
+            id: c.id,
+            label: c.name,
+            hint: c.gstin ? `${c.phone} · ${c.gstin}` : c.phone,
+          }))}
+        emptyText="No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
         onSelect={(id) => {
           const c = customers.find((cx) => cx.id === id);
           if (c) {

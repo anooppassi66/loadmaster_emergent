@@ -2025,3 +2025,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/app/add-customer.tsx`, `frontend/app/quote.tsx`.
 **Verified:** GSTIN saved via Edit Customer (persisted to Mongo), Create Invoice → pick Gachibowli → GSTIN 36AECFS1671P1ZJ auto-filled; customer picker lists all customers.
+
+### Polish — Invoice/Quote: GST-only customers + locked GSTIN
+- Bill To customer dropdown now lists ONLY customers with a saved GSTIN (row hint shows phone · GSTIN); empty state points to Customers → Edit to add a GSTIN.
+- The Customer GSTIN field is now locked/read-only (green captured-value style) — it auto-fills from the selected customer and cannot be edited on the bill.
+
+**Files changed:** `frontend/app/quote.tsx`.
+**Verified:** dropdown shows only GST customers; selecting Gachibowli fills GSTIN 36AECFS1671P1ZJ as read-only.
