@@ -840,13 +840,12 @@ export default function CustomerLedgerScreen() {
               <View style={styles.tHeader}>
                 <TH label="Date" w={92} />
                 <TH label="DC / Inv No" w={100} />
-                <TH label="Item" w={130} />
-                <TH label="Site" w={120} />
-                <TH label="Qty" w={62} align="right" />
-                <TH label="Rate" w={80} align="right" />
-                <TH label="Debit(-)" w={100} align="right" />
-                <TH label="Credit(+)" w={100} align="right" />
-                <TH label="Bill" w={64} align="right" />
+                <TH label="Item" w={180} />
+                <TH label="Site" w={150} />
+                <TH label="Qty" w={62} />
+                <TH label="Debit(-)" w={100} />
+                <TH label="Credit(+)" w={100} />
+                <TH label="Bill" w={64} />
               </View>
 
               {rows.length === 0 && !totals.opening && !totals.advance ? (
@@ -862,17 +861,15 @@ export default function CustomerLedgerScreen() {
                       <TD w={92} text="Opening" weight="700" />
                       <TD w={100} text="—" />
                       <TD
-                        w={130}
+                        w={180}
                         text="Opening Balance"
                         color={colors.brand}
                         weight="700"
                       />
-                      <TD w={120} text="—" />
+                      <TD w={150} text="—" />
                       <TD w={62} text="" />
-                      <TD w={80} text="" />
                       <TD
                         w={100}
-                        align="right"
                         mono
                         color={totals.opening > 0 ? colors.error : colors.success}
                         weight="800"
@@ -884,7 +881,6 @@ export default function CustomerLedgerScreen() {
                       />
                       <TD
                         w={100}
-                        align="right"
                         mono
                         color={colors.success}
                         weight="800"
@@ -905,18 +901,16 @@ export default function CustomerLedgerScreen() {
                       <TD w={92} text="Advance" weight="700" />
                       <TD w={100} text="—" />
                       <TD
-                        w={130}
+                        w={180}
                         text="Advance Payment"
                         color={colors.success}
                         weight="700"
                       />
-                      <TD w={120} text="—" />
+                      <TD w={150} text="—" />
                       <TD w={62} text="" />
-                      <TD w={80} text="" />
                       <TD w={100} text="" />
                       <TD
                         w={100}
-                        align="right"
                         mono
                         color={colors.success}
                         weight="800"
@@ -941,13 +935,11 @@ export default function CustomerLedgerScreen() {
                     {row.kind === "trip" ? (
                       <>
                         <TD w={100} text={row.dcNo || "—"} mono />
-                        <TD w={130} text={materialName(row.materialId, row.materialName)} />
-                        <TD w={120} text={row.siteLandmark || "—"} />
-                        <TD w={62} align="right" mono text={String(row.quantity)} />
-                        <TD w={80} align="right" mono text={formatCurrency(row.rate)} />
+                        <TD w={180} text={materialName(row.materialId, row.materialName)} />
+                        <TD w={150} text={row.siteLandmark || "—"} />
+                        <TD w={62} mono text={String(row.quantity)} />
                         <TD
                           w={100}
-                          align="right"
                           mono
                           color={colors.error}
                           text={formatCurrency(row.amount)}
@@ -981,22 +973,19 @@ export default function CustomerLedgerScreen() {
                           weight="700"
                         />
                         <TD
-                          w={130}
-                          text="Tax Invoice"
+                          w={180}
+                          text={`Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`}
                           color={colors.info}
                           weight="700"
                         />
-                        <TD w={120} text="—" />
+                        <TD w={150} text="—" />
                         <TD
                           w={62}
-                          align="right"
                           mono
                           text={String(row.items.length)}
                         />
-                        <TD w={80} text="" />
                         <TD
                           w={100}
-                          align="right"
                           mono
                           color={colors.error}
                           text={formatCurrency(row.total)}
@@ -1020,18 +1009,16 @@ export default function CustomerLedgerScreen() {
                       <>
                         <TD w={100} text="—" />
                         <TD
-                          w={130}
+                          w={180}
                           text={row.method || row.note || "Payment received"}
                           color={colors.success}
                           weight="700"
                         />
-                        <TD w={120} text="—" />
+                        <TD w={150} text="—" />
                         <TD w={62} text="" />
-                        <TD w={80} text="" />
                         <TD w={100} text="" />
                         <TD
                           w={100}
-                          align="right"
                           mono
                           color={colors.success}
                           text={formatCurrency(row.amount)}
@@ -1596,11 +1583,11 @@ function Metric({
 function TH({
   label,
   w,
-  align = "left",
+  align = "center",
 }: {
   label: string;
   w: number;
-  align?: "left" | "right";
+  align?: "left" | "right" | "center";
 }) {
   return (
     <View style={[styles.th, { width: w }]}>
@@ -1612,14 +1599,14 @@ function TH({
 function TD({
   text,
   w,
-  align = "left",
+  align = "center",
   mono,
   color,
   weight,
 }: {
   text: string;
   w: number;
-  align?: "left" | "right";
+  align?: "left" | "right" | "center";
   mono?: boolean;
   color?: string;
   weight?: "400" | "500" | "600" | "700" | "800";

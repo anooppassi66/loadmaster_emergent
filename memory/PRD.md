@@ -2046,3 +2046,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika's real invoice INV-000004 (₹18,821.25) shows in the ledger + card balance; View opens the invoice PDF preview.
+
+### Polish — Customer ledger table layout
+- All table text (headers + cells) is now center-aligned.
+- Rate column removed; freed width given to Item (180) and Site (150) columns.
+- Invoice rows show the item count inline: "Tax Invoice · N items".
+- Site column continues to show the trip's site location.
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** screenshot — centered cells, no Rate column, invoice row shows "Tax Invoice · 1 item".
