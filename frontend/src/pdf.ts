@@ -8,6 +8,7 @@ import type {
   Expense,
   Material,
   Payment,
+  QuoteRecord,
   Trip,
   Vehicle,
 } from "./types";
@@ -15,7 +16,8 @@ import { formatCurrency, formatDate } from "./store";
 
 type Row =
   | ({ kind: "trip" } & Trip)
-  | ({ kind: "payment" } & Payment);
+  | ({ kind: "payment" } & Payment)
+  | ({ kind: "invoice" } & QuoteRecord);
 
 function esc(s: string): string {
   return s
@@ -31,21 +33,31 @@ export function buildLedgerHTML(input: {
   customer: Customer;
   trips: Trip[];
   payments: Payment[];
+  /** GST invoices for this customer — shown as debit rows; trips already
+   *  billed on an invoice are excluded so nothing double-counts. */
+  invoices?: QuoteRecord[];
   materials: Material[];
   vehicles: Vehicle[];
   drivers?: { id: string; name: string }[];
 }): string {
-  const { customer, trips, payments, materials, vehicles } = input;
+  const { customer, payments, materials, vehicles } = input;
   const drivers = input.drivers || [];
+  const invoices = input.invoices || [];
+  // Trips already billed on a GST invoice are superseded by the invoice row.
+  const trips = input.trips.filter((t) => !t.invoicedInInvoiceId);
   const brand = input.brandName || "GSM Suppliers";
   const logo = input.brandLogo || "";
 
   const rows: Row[] = [
     ...trips.map((t) => ({ kind: "trip" as const, ...t })),
     ...payments.map((p) => ({ kind: "payment" as const, ...p })),
+    ...invoices.map((q) => ({ kind: "invoice" as const, ...q })),
   ].sort((a, b) => (a.date < b.date ? -1 : 1));
 
-  const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
+  const invoiceDebit = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
+  const invoiceItemCount = invoices.reduce((s, q) => s + (q.items?.length || 0), 0);
+  const totalDebit =
+    trips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
   const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
@@ -67,6 +79,17 @@ export function buildLedgerHTML(input: {
           <td class="num">${r.quantity}</td>
           <td class="num">${esc(formatCurrency(r.rate))}</td>
           <td class="num debit">${esc(formatCurrency(r.amount))}</td>
+          <td class="num"></td>
+        </tr>`;
+      }
+      if (r.kind === "invoice") {
+        return `<tr>
+          <td>${esc(formatDate(r.date))}</td>
+          <td style="color:#2563EB;font-weight:700;">${esc(r.number)} · Tax Invoice<div class="sub">${r.items.length} item${r.items.length === 1 ? "" : "s"}</div></td>
+          <td>—</td>
+          <td class="num">${r.items.length}</td>
+          <td class="num"></td>
+          <td class="num debit">${esc(formatCurrency(r.total))}</td>
           <td class="num"></td>
         </tr>`;
       }
@@ -144,7 +167,7 @@ export function buildLedgerHTML(input: {
         <div class="val net">${esc(formatCurrency(Math.abs(net)))}</div>
         <div class="net-hint">(${netLabel})</div>
       </div>
-      <div class="cell"><div class="label">No. of trips</div><div class="val">${trips.length}</div></div>
+      <div class="cell"><div class="label">No. of trips</div><div class="val">${trips.length + invoiceItemCount}</div></div>
     </div>
 
     <table>
@@ -204,10 +227,15 @@ export function buildStatementSummary(input: {
   customer: Customer;
   trips: Trip[];
   payments: Payment[];
+  /** GST invoices — counted in the debit total; invoiced trips excluded. */
+  invoices?: QuoteRecord[];
 }): string {
   const brand = input.brandName || "GSM Suppliers";
-  const { customer, trips, payments } = input;
-  const totalDebit = trips.reduce((s, t) => s + t.amount, 0);
+  const { customer, payments } = input;
+  const invoices = input.invoices || [];
+  const trips = input.trips.filter((t) => !t.invoicedInInvoiceId);
+  const invoiceDebit = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
+  const totalDebit = trips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
   const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
@@ -226,7 +254,8 @@ export function buildStatementSummary(input: {
     `*Net Balance: ₹${Math.abs(net).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*`,
     `_${net >= 0 ? `${customer.name} will give` : `${customer.name} gets refund`}_`,
     "",
-    `Trips: ${trips.length}`,
+    `Trips: ${trips.length + invoices.reduce((s, q) => s + (q.items?.length || 0), 0)}`,
+    invoices.length ? `Invoices: ${invoices.length}` : "",
     "",
     `— Sent from ${brand} Ledger`,
   ]

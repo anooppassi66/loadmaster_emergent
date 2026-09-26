@@ -2159,3 +2159,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** allocation card gone; pills and invoice links intact.
+
+### Fix — Statement PDF (View PDF) matches the on-screen ledger
+- `buildLedgerHTML` now accepts `invoices` and excludes trips already billed on an invoice (invoicedInInvoiceId), renders invoice debit rows ("INV-x · Tax Invoice / N items", qty = item count, debit = invoice total), and counts invoice items in "No. of trips".
+- `buildStatementSummary` (WhatsApp caption) applies the same rules — totals now match the PDF and the ledger.
+- Both the preview and share paths pass the filtered invoices.
+
+**Files changed:** `frontend/src/pdf.ts`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika statement PDF = DEBIT ₹1,20,204 / CREDIT ₹1,00,000 / NET ₹20,204 / 7 trips — identical to the ledger; invoiced trips no longer appear.

@@ -381,6 +381,7 @@ export default function CustomerLedgerScreen() {
       customer: custForPdf,
       trips: filteredTrips,
       payments: filteredPayments,
+      invoices: filteredInvoices,
       materials,
       vehicles,
       drivers,
@@ -406,6 +407,7 @@ export default function CustomerLedgerScreen() {
       customer: custForPdf,
       trips: filteredTrips,
       payments: filteredPayments,
+      invoices: filteredInvoices,
     });
     try {
       await shareToWhatsApp({
@@ -433,6 +435,7 @@ export default function CustomerLedgerScreen() {
       customer: custForPdf,
       trips: filteredTrips,
       payments: filteredPayments,
+      invoices: filteredInvoices,
     });
     try {
       await shareToWhatsApp({
