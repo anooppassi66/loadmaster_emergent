@@ -1283,69 +1283,6 @@ export default function CustomerLedgerScreen() {
               Tap a row to edit · tap the invoice no or Bill to view it
             </Text>
           ) : null}
-
-          {/* Payment Allocation History — how each payment was split across
-              invoices (FIFO, oldest invoice first). */}
-          {alloc && invoices.length > 0 && payments.length > 0 ? (
-            <View style={styles.allocCard} testID="allocation-history">
-              <Text style={styles.allocTitle}>Payment Allocation</Text>
-              <Text style={styles.allocSub}>
-                Payments clear the oldest pending invoice first
-              </Text>
-              {[...payments]
-                .sort((a, b) => (a.date < b.date ? 1 : -1))
-                .map((p) => {
-                  const allocs = alloc.paymentAllocations[p.id] || [];
-                  return (
-                    <View
-                      key={p.id}
-                      style={styles.allocRow}
-                      testID={`alloc-row-${p.id}`}
-                    >
-                      <View style={styles.allocHead}>
-                        <Text style={styles.allocAmount}>
-                          {formatCurrency(p.amount)}
-                        </Text>
-                        <Text style={styles.allocMeta}>
-                          {p.method || "Payment"} · {formatDate(p.date)}
-                        </Text>
-                      </View>
-                      {allocs.length === 0 ? (
-                        <Text style={styles.allocEmpty}>
-                          Advance — not applied to any invoice yet
-                        </Text>
-                      ) : (
-                        allocs.map((a, ai) => {
-                          const invTotal =
-                            Number(
-                              invoices.find((q) => q.id === a.invoiceId)
-                                ?.total,
-                            ) || 0;
-                          const covered =
-                            (alloc.invoicePaid[a.invoiceId] || 0) + 0.005 >=
-                            invTotal;
-                          return (
-                            <Text key={ai} style={styles.allocLine}>
-                              → {a.number} · {formatCurrency(a.amount)}{" "}
-                              <Text
-                                style={{
-                                  color: covered
-                                    ? colors.success
-                                    : colors.warning,
-                                  fontWeight: "800",
-                                }}
-                              >
-                                {covered ? "· Cleared" : "· Part paid"}
-                              </Text>
-                            </Text>
-                          );
-                        })
-                      )}
-                    </View>
-                  );
-                })}
-            </View>
-          ) : null}
         </View>
       </ScrollView>
 
@@ -2468,59 +2405,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     borderTopColor: colors.divider,
     borderTopWidth: 1,
-  },
-  allocCard: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  allocTitle: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
-  allocSub: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 2,
-    marginBottom: spacing.sm,
-  },
-  allocRow: {
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingVertical: spacing.sm,
-    gap: 3,
-  },
-  allocHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  allocAmount: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.success,
-    fontFamily: monoFont,
-  },
-  allocMeta: {
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
-  },
-  allocLine: {
-    fontSize: 12,
-    color: colors.onSurface,
-    fontWeight: "600",
-    paddingLeft: spacing.sm,
-  },
-  allocEmpty: {
-    fontSize: 11,
-    color: colors.muted,
-    fontStyle: "italic",
-    paddingLeft: spacing.sm,
   },
   footer: {
     position: "absolute",

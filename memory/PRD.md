@@ -2153,3 +2153,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/app/customer/[id].tsx`.
 **Verified with the user's exact scenario**: ₹25,000 entered from INV-000007 → ₹19,507.50 cleared INV-000007 (oldest pending) + ₹5,492.50 part-paid INV-000008; allocation history lists every split.
+
+### Removed — Payment Allocation history card
+- The Payment Allocation breakdown card under the ledger table is removed (user request). FIFO auto-settlement still runs in the background: Paid/Part/Pending pills, "due ₹X" on invoice rows, and payment→invoice links in the DC/INV NO column all remain.
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** allocation card gone; pills and invoice links intact.
