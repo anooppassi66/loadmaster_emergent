@@ -2121,3 +2121,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** tap INV-000005 (paid) → bill popup, no payment button, Paid pill; tap INV-000008 (unpaid) → popup with Record Payment + Share buttons.
+
+### Polish — Ledger columns + invoice tap behavior
+- Removed the Site and Qty columns from the customer ledger table (Date · DC/Inv No · Item · Debit · Credit · Bill remain, all center-aligned).
+- Row tap no longer opens the invoice PDF — every row tap opens the action sheet (edit/delete/record payment). The invoice PDF opens ONLY from the underlined invoice-number cell or the Bill "View" pill.
+- Hint updated: "Tap a row to edit · tap the invoice no or Bill to view it".
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** row tap → action sheet (no PDF); INV number tap and View pill → invoice popup with Record Payment + Share.

@@ -977,13 +977,11 @@ export default function CustomerLedgerScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator>
             <View>
               <View style={styles.tHeader}>
-                <TH label="Date" w={92} />
-                <TH label="DC / Inv No" w={100} />
-                <TH label="Item" w={180} />
-                <TH label="Site" w={150} />
-                <TH label="Qty" w={62} />
-                <TH label="Debit(-)" w={100} />
-                <TH label="Credit(+)" w={100} />
+                <TH label="Date" w={96} />
+                <TH label="DC / Inv No" w={108} />
+                <TH label="Item" w={200} />
+                <TH label="Debit(-)" w={104} />
+                <TH label="Credit(+)" w={104} />
                 <TH label="Bill" w={64} />
               </View>
 
@@ -997,18 +995,16 @@ export default function CustomerLedgerScreen() {
                 <>
                   {totals.opening !== 0 ? (
                     <View style={styles.openingRow} testID="ledger-opening-row">
-                      <TD w={92} text="Opening" weight="700" />
-                      <TD w={100} text="—" />
+                      <TD w={96} text="Opening" weight="700" />
+                      <TD w={108} text="—" />
                       <TD
-                        w={180}
+                        w={200}
                         text="Opening Balance"
                         color={colors.brand}
                         weight="700"
                       />
-                      <TD w={150} text="—" />
-                      <TD w={62} text="" />
                       <TD
-                        w={100}
+                        w={104}
                         mono
                         color={totals.opening > 0 ? colors.error : colors.success}
                         weight="800"
@@ -1019,7 +1015,7 @@ export default function CustomerLedgerScreen() {
                         }
                       />
                       <TD
-                        w={100}
+                        w={104}
                         mono
                         color={colors.success}
                         weight="800"
@@ -1037,19 +1033,17 @@ export default function CustomerLedgerScreen() {
                       style={[styles.openingRow, { backgroundColor: "#F0FDF4" }]}
                       testID="ledger-advance-row"
                     >
-                      <TD w={92} text="Advance" weight="700" />
-                      <TD w={100} text="—" />
+                      <TD w={96} text="Advance" weight="700" />
+                      <TD w={108} text="—" />
                       <TD
-                        w={180}
+                        w={200}
                         text="Advance Payment"
                         color={colors.success}
                         weight="700"
                       />
-                      <TD w={150} text="—" />
-                      <TD w={62} text="" />
-                      <TD w={100} text="" />
+                      <TD w={104} text="" />
                       <TD
-                        w={100}
+                        w={104}
                         mono
                         color={colors.success}
                         weight="800"
@@ -1062,13 +1056,7 @@ export default function CustomerLedgerScreen() {
                   <Pressable
                     key={`${row.kind}-${row.id}`}
                     testID={`ledger-row-${row.id}`}
-                    onPress={() =>
-                      // Tapping an invoice opens its bill directly; trips and
-                      // payments open the edit/delete action sheet.
-                      row.kind === "invoice"
-                        ? onViewInvoice(row)
-                        : setRowSheet({ open: true, row })
-                    }
+                    onPress={() => setRowSheet({ open: true, row })}
                     style={({ pressed }) => [
                       styles.tRow,
                       row.kind === "payment" && { backgroundColor: colors.successBg },
@@ -1076,20 +1064,18 @@ export default function CustomerLedgerScreen() {
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <TD w={92} text={formatDate(row.date)} mono />
+                    <TD w={96} text={formatDate(row.date)} mono />
                     {row.kind === "trip" ? (
                       <>
-                        <TD w={100} text={row.dcNo || "—"} mono />
-                        <TD w={180} text={materialName(row.materialId, row.materialName)} />
-                        <TD w={150} text={row.siteLandmark || "—"} />
-                        <TD w={62} mono text={String(row.quantity)} />
+                        <TD w={108} text={row.dcNo || "—"} mono />
+                        <TD w={200} text={materialName(row.materialId, row.materialName)} />
                         <TD
-                          w={100}
+                          w={104}
                           mono
                           color={colors.error}
                           text={formatCurrency(row.amount)}
                         />
-                        <TD w={100} text="" />
+                        <TD w={104} text="" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           {row.billPhoto ? (
                             <Pressable
@@ -1110,32 +1096,43 @@ export default function CustomerLedgerScreen() {
                       </>
                     ) : row.kind === "invoice" ? (
                       <>
+                        {/* Only the invoice number cell opens the bill PDF —
+                            the rest of the row opens the action sheet. */}
+                        <Pressable
+                          testID={`ledger-invno-${row.id}`}
+                          onPress={() => onViewInvoice(row)}
+                          hitSlop={6}
+                          style={[styles.td, { width: 108 }]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.tdText,
+                              {
+                                textAlign: "center",
+                                fontFamily: monoFont,
+                                color: colors.info,
+                                fontWeight: "700",
+                                textDecorationLine: "underline",
+                              },
+                            ]}
+                          >
+                            {row.number}
+                          </Text>
+                        </Pressable>
                         <TD
-                          w={100}
-                          text={row.number}
-                          mono
-                          color={colors.info}
-                          weight="700"
-                        />
-                        <TD
-                          w={180}
+                          w={200}
                           text={`Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`}
                           color={colors.info}
                           weight="700"
                         />
-                        <TD w={150} text="—" />
                         <TD
-                          w={62}
-                          mono
-                          text={String(row.items.length)}
-                        />
-                        <TD
-                          w={100}
+                          w={104}
                           mono
                           color={colors.error}
                           text={formatCurrency(row.total)}
                         />
-                        <TD w={100} text="" />
+                        <TD w={104} text="" />
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           {(row.status as string) === "paid" ? (
                             <View
@@ -1162,18 +1159,16 @@ export default function CustomerLedgerScreen() {
                       </>
                     ) : (
                       <>
-                        <TD w={100} text="—" />
+                        <TD w={108} text="—" />
                         <TD
-                          w={180}
+                          w={200}
                           text={row.method || row.note || "Payment received"}
                           color={colors.success}
                           weight="700"
                         />
-                        <TD w={150} text="—" />
-                        <TD w={62} text="" />
-                        <TD w={100} text="" />
+                        <TD w={104} text="" />
                         <TD
-                          w={100}
+                          w={104}
                           mono
                           color={colors.success}
                           text={formatCurrency(row.amount)}
@@ -1189,7 +1184,7 @@ export default function CustomerLedgerScreen() {
           </ScrollView>
           {rows.length > 0 ? (
             <Text style={styles.tapHint}>
-              Tap an invoice to view its bill · tap a trip or payment to edit
+              Tap a row to edit · tap the invoice no or Bill to view it
             </Text>
           ) : null}
         </View>
