@@ -123,17 +123,6 @@ export function CustomerCard({
                 <Text style={styles.gstTagText}>GST</Text>
               </View>
             ) : null}
-            {gstin && pendingGstCount > 0 ? (
-              <View
-                style={styles.gstPendingPill}
-                testID={testID ? `${testID}-gst-pending` : undefined}
-              >
-                <Ionicons name="alert-circle" size={11} color="#B45309" />
-                <Text style={styles.gstPendingText}>
-                  {pendingGstCount} GST Pending
-                </Text>
-              </View>
-            ) : null}
           </View>
           {phone ? (
             <Text
@@ -146,14 +135,17 @@ export function CustomerCard({
           ) : (
             <Text style={styles.phoneMuted}>No phone on file</Text>
           )}
-          {gstin ? (
-            <Text
-              style={styles.gstinText}
-              numberOfLines={1}
-              testID={testID ? `${testID}-gstin` : undefined}
+          {/* GST Pending badge — own line, right below the phone number. */}
+          {gstin && pendingGstCount > 0 ? (
+            <View
+              style={styles.gstPendingPill}
+              testID={testID ? `${testID}-gst-pending` : undefined}
             >
-              GSTIN {gstin}
-            </Text>
+              <Ionicons name="alert-circle" size={11} color="#B45309" />
+              <Text style={styles.gstPendingText}>
+                {pendingGstCount} GST Pending
+              </Text>
+            </View>
           ) : null}
           {rel ? (
             <Text style={styles.updatedText} numberOfLines={1}>
@@ -269,11 +261,15 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
     flexShrink: 1,
+    // Never let the badges squeeze the name out of existence — the row
+    // wraps the pill under the name instead (name stays readable).
+    minWidth: 84,
   },
   nameRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    flexWrap: "wrap",
   },
   gstTag: {
     backgroundColor: "#DBEAFE",
@@ -286,13 +282,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: "#1E40AF",
     letterSpacing: 0.6,
-  },
-  gstinText: {
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "700",
-    marginTop: 2,
-    letterSpacing: 0.3,
   },
   phone: {
     fontSize: 12,
@@ -360,7 +349,9 @@ const styles = StyleSheet.create({
   gstPendingPill: {
     flexDirection: "row",
     alignItems: "center",
+    alignSelf: "flex-start",
     gap: 3,
+    marginTop: 3,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: radius.pill,

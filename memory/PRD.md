@@ -2267,3 +2267,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Per user: badge displays on the customer name line, immediately right of the GST badge; layout/spacing/font sizes unchanged. Removed the name-row wrap so the badge never drops to a second line.
 **Files changed:** `frontend/src/CustomerCard.tsx`.
 **Verified:** wide viewport — "Ranj GST ⚠ 1 GST Pending" and "Avanthika GST ⚠ 1 GST Pending" measured inline (same line, right after GST tag); names full; timestamp and bottom rows untouched; lint clean.
+
+### Fix — Customer card: GSTIN line removed + name always visible
+- User: "Remove here GST number not showing here" — the GSTIN text line is removed from the customer card (GST badge + GST Pending badge remain beside the name). Also fixed the customer name being squeezed to zero width by the badges: name now has a minimum width and the pill wraps under the name on narrow screens instead of erasing it; on wider devices it stays inline beside GST.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** preview — names "Ranj"/"Avanthika" fully visible, no "GSTIN …" line, badges intact beside the name, amounts fit; lint clean.
+
+### Polish — Customer card vertical order (user request)
+- Card order is now: Name + GST badge → phone number → "N GST Pending" badge (own line below phone) → timestamp. GSTIN line stays removed.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** preview screenshot shows Ranj/Avanthika with GST badge, phone below name, GST Pending pill below phone, bottom row clean; lint clean.
