@@ -534,6 +534,10 @@ export default function CustomerLedgerScreen() {
     [trips],
   );
 
+  /** GST customers see the invoice-centric columns; non-GST customers see
+   *  the detailed trip columns (site, qty, rate) instead of Status. */
+  const isGstCust = !!((customer?.gstin || "").trim());
+
   /** Open the convert modal — preselects every uninvoiced trip. */
   const openConvertModal = () => {
     const preset: Record<string, boolean> = {};
@@ -1047,11 +1051,18 @@ export default function CustomerLedgerScreen() {
             <View>
               <View style={styles.tHeader}>
                 <TH label="Date" w={96} />
-                <TH label="DC / Inv No" w={108} />
-                <TH label="Item" w={200} />
+                <TH label={isGstCust ? "DC / Inv No" : "DC No"} w={108} />
+                <TH label={isGstCust ? "Item" : "Item Name"} w={isGstCust ? 200 : 150} />
+                {!isGstCust ? (
+                  <>
+                    <TH label="Site Location" w={140} />
+                    <TH label="QTY" w={60} />
+                    <TH label="Rate" w={90} />
+                  </>
+                ) : null}
                 <TH label="Debit(-)" w={104} />
                 <TH label="Credit(+)" w={104} />
-                <TH label="Status" w={84} />
+                {isGstCust ? <TH label="Status" w={84} /> : null}
                 <TH label="Bill" w={64} />
               </View>
 
@@ -1068,11 +1079,18 @@ export default function CustomerLedgerScreen() {
                       <TD w={96} text="Opening" weight="700" />
                       <TD w={108} text="—" />
                       <TD
-                        w={200}
+                        w={isGstCust ? 200 : 150}
                         text="Opening Balance"
                         color={colors.brand}
                         weight="700"
                       />
+                      {!isGstCust ? (
+                        <>
+                          <TD w={140} text="—" />
+                          <TD w={60} text="—" />
+                          <TD w={90} text="—" />
+                        </>
+                      ) : null}
                       <TD
                         w={104}
                         mono
@@ -1095,7 +1113,7 @@ export default function CustomerLedgerScreen() {
                             : ""
                         }
                       />
-                      <TD w={84} text="—" />
+                      {isGstCust ? <TD w={84} text="—" /> : null}
                       <TD w={64} text="" />
                     </View>
                   ) : null}
@@ -1107,11 +1125,18 @@ export default function CustomerLedgerScreen() {
                       <TD w={96} text="Advance" weight="700" />
                       <TD w={108} text="—" />
                       <TD
-                        w={200}
+                        w={isGstCust ? 200 : 150}
                         text="Advance Payment"
                         color={colors.success}
                         weight="700"
                       />
+                      {!isGstCust ? (
+                        <>
+                          <TD w={140} text="—" />
+                          <TD w={60} text="—" />
+                          <TD w={90} text="—" />
+                        </>
+                      ) : null}
                       <TD w={104} text="" />
                       <TD
                         w={104}
@@ -1120,7 +1145,7 @@ export default function CustomerLedgerScreen() {
                         weight="800"
                         text={formatCurrency(totals.advance)}
                       />
-                      <TD w={84} text="—" />
+                      {isGstCust ? <TD w={84} text="—" /> : null}
                       <TD w={64} text="" />
                     </View>
                   ) : null}
@@ -1140,7 +1165,37 @@ export default function CustomerLedgerScreen() {
                     {row.kind === "trip" ? (
                       <>
                         <TD w={108} text={row.dcNo || "—"} mono />
-                        <TD w={200} text={materialName(row.materialId, row.materialName)} />
+                        <TD
+                          w={isGstCust ? 200 : 150}
+                          text={materialName(row.materialId, row.materialName)}
+                        />
+                        {!isGstCust ? (
+                          <>
+                            <TD
+                              w={140}
+                              text={
+                                row.siteLandmark ||
+                                row.siteLocation ||
+                                row.deliveryAddress ||
+                                "—"
+                              }
+                            />
+                            <TD
+                              w={60}
+                              mono
+                              text={
+                                row.quantity != null ? String(row.quantity) : "—"
+                              }
+                            />
+                            <TD
+                              w={90}
+                              mono
+                              text={
+                                row.rate != null ? formatCurrency(row.rate) : "—"
+                              }
+                            />
+                          </>
+                        ) : null}
                         <TD
                           w={104}
                           mono
@@ -1148,7 +1203,7 @@ export default function CustomerLedgerScreen() {
                           text={formatCurrency(row.amount)}
                         />
                         <TD w={104} text="" />
-                        <TD w={84} text="—" />
+                        {isGstCust ? <TD w={84} text="—" /> : null}
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           {row.billPhoto ? (
                             <Pressable
@@ -1194,7 +1249,7 @@ export default function CustomerLedgerScreen() {
                           </Text>
                         </Pressable>
                         <TD
-                          w={200}
+                          w={isGstCust ? 200 : 150}
                           text={(() => {
                             const base = `Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
                             const paidAmt = alloc?.invoicePaid[row.id] || 0;
@@ -1208,6 +1263,13 @@ export default function CustomerLedgerScreen() {
                           color={colors.info}
                           weight="700"
                         />
+                        {!isGstCust ? (
+                          <>
+                            <TD w={140} text="—" />
+                            <TD w={60} text="—" />
+                            <TD w={90} text="—" />
+                          </>
+                        ) : null}
                         <TD
                           w={104}
                           mono
@@ -1217,7 +1279,9 @@ export default function CustomerLedgerScreen() {
                         <TD w={104} text="" />
                         {/* Status column — from the FIFO allocation table:
                             Paid (fully covered) / Part (partially covered,
-                            shows balance due) / Pending (nothing allocated). */}
+                            shows balance due) / Pending (nothing allocated).
+                            GST layout only. */}
+                        {isGstCust ? (
                         <View style={[styles.td, { width: 84, alignItems: "center", justifyContent: "center" }]}>
                           {(() => {
                             const paidAmt = alloc?.invoicePaid[row.id] || 0;
@@ -1254,6 +1318,7 @@ export default function CustomerLedgerScreen() {
                             );
                           })()}
                         </View>
+                        ) : null}
                         <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
                           <Pressable
                             testID={`ledger-view-invoice-${row.id}`}
@@ -1310,11 +1375,18 @@ export default function CustomerLedgerScreen() {
                           );
                         })()}
                         <TD
-                          w={200}
+                          w={isGstCust ? 200 : 150}
                           text={row.method || row.note || "Payment received"}
                           color={colors.success}
                           weight="700"
                         />
+                        {!isGstCust ? (
+                          <>
+                            <TD w={140} text="—" />
+                            <TD w={60} text="—" />
+                            <TD w={90} text="—" />
+                          </>
+                        ) : null}
                         <TD w={104} text="" />
                         <TD
                           w={104}
@@ -1322,7 +1394,7 @@ export default function CustomerLedgerScreen() {
                           color={colors.success}
                           text={formatCurrency(row.amount)}
                         />
-                        <TD w={84} text="—" />
+                        {isGstCust ? <TD w={84} text="—" /> : null}
                         <TD w={64} text="" />
                       </>
                     )}

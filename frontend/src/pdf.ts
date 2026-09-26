@@ -65,18 +65,25 @@ export function buildLedgerHTML(input: {
   const from = rows.length ? formatDate(rows[0].date) : "—";
   const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
 
-  const materialName = (mid: string) =>
-    materials.find((m) => m.id === mid)?.name || "—";
+  const materialName = (mid: string, fallback?: string) =>
+    materials.find((m) => m.id === mid)?.name || fallback || "—";
 
   const tableRows = rows
     .map((r) => {
       if (r.kind === "trip") {
+        const site =
+          (r.siteLandmark || r.siteLocation || r.deliveryAddress || "").trim() ||
+          "—";
         return `<tr>
           <td>${esc(formatDate(r.date))}</td>
           <td class="invno">${esc(r.dcNo || "—")}</td>
-          <td>${esc(materialName(r.materialId))}</td>
+          <td>${esc(materialName(r.materialId, r.materialName))}</td>
+          <td>${esc(site)}</td>
+          <td class="num">${esc(String(r.quantity ?? "—"))}</td>
+          <td class="num">${esc(formatCurrency(Number(r.rate) || 0))}</td>
           <td class="num debit">${esc(formatCurrency(r.amount))}</td>
           <td class="num"></td>
+          <td class="billcell">${r.billPhoto ? "✓" : "—"}</td>
         </tr>`;
       }
       if (r.kind === "invoice") {
@@ -84,16 +91,24 @@ export function buildLedgerHTML(input: {
           <td>${esc(formatDate(r.date))}</td>
           <td class="invno" style="color:#2563EB;font-weight:700;">${esc(r.number)}</td>
           <td>Tax Invoice<div class="sub">${r.items.length} item${r.items.length === 1 ? "" : "s"}</div></td>
+          <td>—</td>
+          <td class="num">—</td>
+          <td class="num">—</td>
           <td class="num debit">${esc(formatCurrency(r.total))}</td>
           <td class="num"></td>
+          <td class="billcell">—</td>
         </tr>`;
       }
       return `<tr class="pay-row">
         <td>${esc(formatDate(r.date))}</td>
         <td class="invno">—</td>
         <td class="credit">${esc(r.method || r.note || "Payment received")}</td>
+        <td>—</td>
+        <td class="num">—</td>
+        <td class="num">—</td>
         <td class="num"></td>
         <td class="num credit">${esc(formatCurrency(r.amount))}</td>
+        <td class="billcell">—</td>
       </tr>`;
     })
     .join("");
@@ -125,15 +140,20 @@ export function buildLedgerHTML(input: {
   .val.credit { color: #16A34A; }
   .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 18px; }
   .net-hint { font-size: 10.5px; color: #64748B; margin-top: 2px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 12px; table-layout: fixed; }
-  th { background: #F1F5F9; color: #334155; text-align: left; padding: 8px; font-size: 10.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
-  td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; table-layout: fixed; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
   td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; }
-  td.invno { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; font-size: 11px; word-break: break-all; }
-  col.c-date { width: 20%; }
-  col.c-invno { width: 21%; }
-  col.c-item { width: 29%; }
-  col.c-amt { width: 15%; }
+  td.invno { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; font-size: 10.5px; word-break: break-all; }
+  td.billcell { text-align: center; color: #16A34A; font-weight: 800; }
+  col.c-date { width: 11%; }
+  col.c-invno { width: 11%; }
+  col.c-item { width: 16%; }
+  col.c-site { width: 15%; }
+  col.c-qty { width: 7%; }
+  col.c-rate { width: 10%; }
+  col.c-amt { width: 12%; }
+  col.c-bill { width: 6%; }
   td.debit { color: #DC2626; font-weight: 700; }
   td.credit { color: #16A34A; font-weight: 700; }
   td .sub { font-size: 10px; color: #64748B; margin-top: 2px; }
@@ -170,15 +190,19 @@ export function buildLedgerHTML(input: {
 
     <table>
       <colgroup>
-        <col class="c-date"/><col class="c-invno"/><col class="c-item"/><col class="c-amt"/><col class="c-amt"/>
+        <col class="c-date"/><col class="c-invno"/><col class="c-item"/><col class="c-site"/><col class="c-qty"/><col class="c-rate"/><col class="c-amt"/><col class="c-amt"/><col class="c-bill"/>
       </colgroup>
       <thead>
         <tr>
           <th>Date</th>
-          <th style="text-align:right">INV No</th>
-          <th>Item</th>
+          <th style="text-align:right">DC No</th>
+          <th>Item Name</th>
+          <th>Site Location</th>
+          <th style="text-align:right">QTY</th>
+          <th style="text-align:right">Rate</th>
           <th style="text-align:right">Debit(-)</th>
           <th style="text-align:right">Credit(+)</th>
+          <th style="text-align:center">Bill</th>
         </tr>
       </thead>
       <tbody>
@@ -188,8 +212,12 @@ export function buildLedgerHTML(input: {
                 <td>Opening</td>
                 <td class="invno">—</td>
                 <td style="color:#1A365D;font-weight:700;">Opening Balance</td>
+                <td>—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
                 <td class="num debit">${opening > 0 ? esc(formatCurrency(opening)) : ""}</td>
                 <td class="num credit">${opening < 0 ? esc(formatCurrency(Math.abs(opening))) : ""}</td>
+                <td class="billcell">—</td>
               </tr>`
             : ""
         }
@@ -199,12 +227,16 @@ export function buildLedgerHTML(input: {
                 <td>Advance</td>
                 <td class="invno">—</td>
                 <td style="color:#16A34A;font-weight:700;">Advance Payment</td>
+                <td>—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
                 <td class="num"></td>
                 <td class="num credit">${esc(formatCurrency(advance))}</td>
+                <td class="billcell">—</td>
               </tr>`
             : ""
         }
-        ${tableRows || (opening === 0 && advance === 0 ? `<tr><td colspan="5" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
+        ${tableRows || (opening === 0 && advance === 0 ? `<tr><td colspan="9" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
       </tbody>
     </table>
 

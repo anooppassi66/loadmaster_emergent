@@ -2216,3 +2216,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 **Files changed:** `frontend/src/store.ts`.
 **Verified:** web preview as Admin — created customer with GSTIN 36AAACK8655L1Z1 → card immediately shows GST badge + GSTIN, value synced to backend DB. Test record cleaned up via cascade delete.
 - Note: customers created BEFORE this fix (e.g. Dddd, Yogi, Sandeep) lost their GSTIN — re-add via Edit Customer (edit path always worked).
+
+### Change — Non-GST customer ledger columns (in-app + PDF)
+- User request: for customers WITHOUT GST, the ledger shows only these columns — Date, DC No, Item Name, Site Location, QTY, Rate, Debit, Credit, Bill.
+- In-app ledger (`frontend/app/customer/[id].tsx`): non-GST customers now get Date | DC No | Item Name | Site Location | QTY | Rate | Debit(-) | Credit(+) | Bill (Status column removed for non-GST; kept for GST customers, whose layout is unchanged). Trip rows show siteLandmark → siteLocation → deliveryAddress fallback, qty, rate; payment/opening/advance rows show dashes in the new columns.
+- PDF (`buildLedgerHTML` in `frontend/src/pdf.ts`, non-GST only): same 9 columns; Bill column shows ✓ when a bill photo exists, otherwise —. Table font slimmed to fit; material name falls back to the denormalized `materialName`.
+**Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
+**Verified:** generated PDF renders all 9 columns with trip/payment rows aligned; web preview — non-GST customer (dd) shows new headers, GST customer (Avanthika) keeps Date | DC/Inv No | Item | Debit | Credit | Status | Bill unchanged. Lint clean.
