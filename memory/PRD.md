@@ -2135,3 +2135,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** table header STATUS present; INV-000007 Paid, others Pending; payment row shows —.
+
+### Feature — Payment shows linked invoice no + direct amounts auto-settle invoices
+- Payments recorded via "Record Payment" now store `invoiceId`; the ledger payment row shows the invoice number (blue link) in the DC/INV NO column — tapping it opens that invoice's bill.
+- New `settleInvoicesForCustomer` (store.ts): after ANY payment is added — directly or via Record Payment — the customer's invoices settle FIFO oldest-first (tiebreak: createdAt, then number); fully covered invoices become Paid. Deleting a payment re-runs settlement and can flip an invoice back to Pending.
+- Backfilled: the ₹17,566.50 payment linked to INV-000005; statuses corrected (000005+000006 Paid, 000007+000008 Pending).
+
+**Files changed:** `frontend/src/types.ts`, `backend/server.py` (Payment.invoiceId), `frontend/src/store.ts`, `frontend/app/add-payment.tsx`, `frontend/app/customer/[id].tsx` (+ DB backfill).
+**Verified:** payment row shows INV-000005 link → opens bill; direct ₹33,180 payment auto-marked invoices Paid in FIFO order; same-day tiebreaker fixed (was settling newest-first).

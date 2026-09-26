@@ -818,6 +818,46 @@ export async function deleteQuote(id: string): Promise<void> {
   pushDelete("quotes", id);
 }
 
+/**
+ * FIFO auto-settlement for a customer's GST invoices: the customer's total
+ * payments cover invoices oldest-first. Fully covered invoices are marked
+ * Paid; an invoice is reverted to Sent if its covering payment is removed.
+ * Called after a payment is added or deleted for the customer.
+ */
+export async function settleInvoicesForCustomer(
+  customerId: string,
+): Promise<void> {
+  const [quotes, payments] = await Promise.all([
+    listQuotes(),
+    listPaymentsForCustomer(customerId),
+  ]);
+  const invoices = quotes
+    .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
+    // Oldest first; same-day invoices fall back to creation time then number
+    // so INV-000005 settles before INV-000006 (listQuotes is newest-first).
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if ((a.createdAt || "") !== (b.createdAt || ""))
+        return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+      return a.number < b.number ? -1 : 1;
+    });
+  if (!invoices.length) return;
+  let credit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  for (const inv of invoices) {
+    const total = Number(inv.total) || 0;
+    const covered = credit + 0.005 >= total;
+    if (covered) {
+      credit -= total;
+      if (inv.status !== "paid") {
+        await saveQuote({ ...inv, status: "paid" });
+      }
+    } else if (inv.status === "paid") {
+      // Covering payment was removed — invoice goes back to pending.
+      await saveQuote({ ...inv, status: "sent" });
+    }
+  }
+}
+
 
 // ------------------ Purchase Bills ------------------
 

@@ -13,9 +13,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addPayment,
   getPayment,
-  getQuote,
   listCustomers,
-  saveQuote,
+  settleInvoicesForCustomer,
   updatePayment,
 } from "../src/store";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -115,18 +114,15 @@ export default function AddPaymentScreen() {
           method,
           note: params.note || method,
           date: iso!,
-        });
-        // Arrived from an invoice's "Record Payment" — mark it Paid when the
-        // payment fully covers the invoice total.
-        if (params.invoiceId) {
-          try {
-            const inv = await getQuote(params.invoiceId);
-            if (inv && a >= (Number(inv.total) || 0)) {
-              await saveQuote({ ...inv, status: "paid" });
-            }
-          } catch {
-            /* payment is saved; status sync can happen later */
-          }
+          invoiceId: params.invoiceId || undefined,
+        } as any);
+        // Any payment entered — directly or from an invoice — settles the
+        // customer's pending invoices oldest-first (marks them Paid once
+        // covered by total payments).
+        try {
+          await settleInvoicesForCustomer(customerId!);
+        } catch {
+          /* payment is saved; status sync can happen later */
         }
         toast.success(
           params.invoiceId ? "Invoice payment recorded" : "Payment added successfully",

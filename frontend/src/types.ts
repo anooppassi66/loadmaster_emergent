@@ -386,6 +386,8 @@ export type Payment = {
   amount: number;
   method?: PaymentMethod;
   note?: string;
+  /** Set when the payment was recorded against a specific GST invoice. */
+  invoiceId?: string | null;
   createdAt: string;
 };
 

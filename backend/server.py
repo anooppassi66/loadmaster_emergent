@@ -394,6 +394,8 @@ class Payment(BaseModel):
     amount: float
     method: Optional[str] = "Cash"
     note: Optional[str] = ""
+    # Set when the payment was recorded against a specific GST invoice.
+    invoiceId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

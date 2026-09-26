@@ -31,6 +31,7 @@ import {
   listVehicles,
   pushSystemNotification,
   saveQuote,
+  settleInvoicesForCustomer,
   updateCustomer,
   updateTrip,
 } from "../../src/store";
@@ -454,6 +455,13 @@ export default function CustomerLedgerScreen() {
       await deleteQuote(row.id);
     } else {
       await deletePayment(row.id);
+      // Removing a payment may uncover an invoice it had settled — re-run
+      // the FIFO settlement so its status flips back to Pending.
+      try {
+        await settleInvoicesForCustomer(row.customerId);
+      } catch {
+        /* best-effort */
+      }
     }
     await load();
   };
@@ -1175,7 +1183,40 @@ export default function CustomerLedgerScreen() {
                       </>
                     ) : (
                       <>
-                        <TD w={108} text="—" />
+                        {row.invoiceId ? (
+                          // Payment recorded against an invoice — the invoice
+                          // number shows here and opens that bill.
+                          <Pressable
+                            testID={`ledger-pay-invno-${row.id}`}
+                            onPress={() => {
+                              const inv = invoices.find(
+                                (q) => q.id === row.invoiceId,
+                              );
+                              if (inv) onViewInvoice(inv);
+                            }}
+                            hitSlop={6}
+                            style={[styles.td, { width: 108 }]}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.tdText,
+                                {
+                                  textAlign: "center",
+                                  fontFamily: monoFont,
+                                  color: colors.info,
+                                  fontWeight: "700",
+                                  textDecorationLine: "underline",
+                                },
+                              ]}
+                            >
+                              {invoices.find((q) => q.id === row.invoiceId)
+                                ?.number || "INV"}
+                            </Text>
+                          </Pressable>
+                        ) : (
+                          <TD w={108} text="—" />
+                        )}
                         <TD
                           w={200}
                           text={row.method || row.note || "Payment received"}
