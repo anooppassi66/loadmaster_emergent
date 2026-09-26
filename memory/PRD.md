@@ -2296,3 +2296,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ### Polish — Ledger CTA relabeled "View Statements"
 - The customer ledger header CTA now reads "View Statements" instead of "View PDF". Functionality unchanged.
 **Files changed:** `frontend/app/customer/[id].tsx`.
+
+### Fix — GST customer trip count double-counting
+- User: "GST customer trip count showing error". Cause: `getAllCustomerBalances`/`getCustomerBalance` returned `tripCount = all trips` (including invoiced ones) while the customer card adds `invoiceCount` (invoice items) on top — a GST customer with 2 trips billed into a 2-item invoice showed "4 trips". Fixed: `tripCount` now counts only uninvoiced trips (invoiced trips are represented by their invoice's item count). Non-GST customers unaffected (they have no invoices). Matches the ledger's TOTAL TRIPS logic.
+**Files changed:** `frontend/src/store.ts`.
+**Verified:** preview — Sandeep (2 invoiced trips + INV-013 with 2 items) shows "2 trips", matching his ledger; lint clean.

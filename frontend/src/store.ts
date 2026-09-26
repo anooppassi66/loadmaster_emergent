@@ -1513,7 +1513,9 @@ export async function getCustomerBalance(
     totalDebit,
     totalCredit,
     net: opening + totalDebit - advance - totalCredit,
-    tripCount: trips.length,
+    // Only trips still waiting to be billed — invoiced trips are already
+    // represented by their invoice's item count on the customer card.
+    tripCount: uninvoicedTrips.length,
     openingBalance: opening,
     advancePayment: advance,
   };
@@ -1571,7 +1573,9 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
       totalDebit,
       totalCredit,
       net: opening + totalDebit - advance - totalCredit,
-      tripCount: cTrips.length,
+      // Only trips still waiting to be billed — invoiced trips are already
+      // represented by their invoice's item count on the customer card.
+      tripCount: uninvoicedTrips.length,
       invoiceCount: cInvoices.reduce((s, q) => s + (q.items?.length || 0), 0),
       pendingGstCount: uninvoicedTrips.length,
       lastActivity,
