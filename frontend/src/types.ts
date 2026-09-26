@@ -5,6 +5,8 @@ export type Customer = {
   name: string;
   phone: string;
   address?: string;
+  /** Customer's GST number — auto-fills the Bill To GSTIN on quotes/invoices. */
+  gstin?: string;
   /** Optional GPS pin for the customer's default delivery site. Used
    *  to pre-fill the Delivery Location on a new trip and compute an
    *  approximate Haversine distance. */

@@ -306,6 +306,7 @@ class Customer(BaseModel):
     name: str
     phone: Optional[str] = ""
     address: Optional[str] = ""
+    gstin: Optional[str] = ""  # customer GST number — auto-fills invoice Bill To
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
     followUp: Optional[bool] = False

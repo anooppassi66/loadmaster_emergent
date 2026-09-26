@@ -2015,3 +2015,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/pdf.ts`.
 **Verified:** rendered sample INV-797 (4 P.Sand rows) — totals match reference exactly (119,122.35 / 2,978.06 ×2 / ₹125,078.47) and layout matches section-for-section.
+
+### Feature — Customer GSTIN + invoice auto-fill
+- Added a "GSTIN (optional)" field to the Add/Edit Customer form (`add-customer.tsx`), stored on the Customer record (`types.ts` + backend `Customer` model in `server.py` — pydantic strips unknown fields on create, so the backend field was required).
+- Quote/Invoice form: picking a customer in Bill To now auto-fills "Customer GSTIN" from the saved record (still editable per bill).
+
+### Fix — Create Bill / Quote pickers were broken
+- `quote.tsx` passed `items={[{key,...}]}` to `PickerModal`, but the component's API is `options={[{id,label,hint}]}` — so the Customer and Material pickers always rendered "Nothing here yet". Both pickers converted to the correct `options` prop.
+
+**Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/app/add-customer.tsx`, `frontend/app/quote.tsx`.
+**Verified:** GSTIN saved via Edit Customer (persisted to Mongo), Create Invoice → pick Gachibowli → GSTIN 36AECFS1671P1ZJ auto-filled; customer picker lists all customers.

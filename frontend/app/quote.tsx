@@ -686,16 +686,19 @@ export default function QuoteScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        items={customers.map((c) => ({
-          key: c.id,
+        options={customers.map((c) => ({
+          id: c.id,
           label: c.name,
-          sublabel: c.phone,
+          hint: c.phone,
         }))}
-        onSelect={(key) => {
-          const c = customers.find((cx) => cx.id === key);
+        onSelect={(id) => {
+          const c = customers.find((cx) => cx.id === id);
           if (c) {
             setCustomerId(c.id);
             setBillToName(c.name);
+            // Auto-fill the customer's saved GSTIN onto the invoice —
+            // the field stays editable if this bill needs a different one.
+            setBillToGstin(c.gstin || "");
             // Load address into place of supply/notes if available
             if (c.address) {
               // Some address contains state — but keep as-is
@@ -710,9 +713,9 @@ export default function QuoteScreen() {
         visible={pickerLineIdx !== null}
         onClose={() => setPickerLineIdx(null)}
         title="Select Material"
-        items={materials.map((m) => ({ key: m.id, label: m.name }))}
-        onSelect={(key) => {
-          const m = materials.find((mx) => mx.id === key);
+        options={materials.map((m) => ({ id: m.id, label: m.name }))}
+        onSelect={(id) => {
+          const m = materials.find((mx) => mx.id === id);
           if (m && pickerLineIdx !== null) {
             updateLine(pickerLineIdx, { name: m.name });
           }

@@ -44,6 +44,7 @@ export default function AddCustomerScreen() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [gstin, setGstin] = useState("");
   const [opening, setOpening] = useState("");
   const [advance, setAdvance] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -69,6 +70,7 @@ export default function AddCustomerScreen() {
       setName(c.name);
       setPhone(c.phone || "");
       setAddress(c.address || "");
+      setGstin(c.gstin || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
       setOwnerAdminId(c.adminId || null);
@@ -116,6 +118,7 @@ export default function AddCustomerScreen() {
         name,
         phone,
         address,
+        gstin: gstin.trim().toUpperCase() || undefined,
         openingBalance:
           openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
             ? openingBalance
@@ -227,6 +230,16 @@ export default function AddCustomerScreen() {
             multiline
             numberOfLines={3}
             style={{ minHeight: 76, textAlignVertical: "top" }}
+          />
+          <Field
+            testID="add-customer-gstin"
+            label="GSTIN (optional)"
+            placeholder="e.g. 36AAACK8655L1Z1 — auto-fills on invoices"
+            value={gstin}
+            onChangeText={(t) => setGstin(t.toUpperCase())}
+            autoCapitalize="characters"
+            maxLength={15}
+            mono
           />
           <Field
             testID="add-customer-opening"
