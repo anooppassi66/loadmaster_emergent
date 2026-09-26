@@ -2223,3 +2223,18 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - PDF (`buildLedgerHTML` in `frontend/src/pdf.ts`, non-GST only): same 9 columns; Bill column shows ✓ when a bill photo exists, otherwise —. Table font slimmed to fit; material name falls back to the denormalized `materialName`.
 **Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
 **Verified:** generated PDF renders all 9 columns with trip/payment rows aligned; web preview — non-GST customer (dd) shows new headers, GST customer (Avanthika) keeps Date | DC/Inv No | Item | Debit | Credit | Status | Bill unchanged. Lint clean.
+
+### Feature — Invoice No on Load Cards
+- User request: every Load Card (Trips tab) should prominently show which invoice the load belongs to (e.g. "Invoice No: INV-003").
+- Trips tab cards now show a blue receipt badge "Invoice No: INV-XXXXXX" whenever the trip is billed on a GST invoice (`invoicedInInvoiceId` set). Unbilled trips show no badge.
+- Denormalized `invoicedInInvoiceNumber` onto the Trip (codebase's existing pattern) at Convert-to-GST-Invoice time, so the badge renders even before the quotes cache loads or if the invoice is later deleted. Badge falls back to a quotes lookup for older records.
+- Existing linked trips backfilled in Mongo (10 trips, DC1/DC2 → INV-000007, DC3 → INV-000008 etc.).
+- Data-integrity fix included: `deleteQuote` now releases linked trips back to "uninvoiced" (clears invoicedInInvoiceId/Number/invoicedAt) — previously deleting an invoice left its trips hidden from the GST ledger forever, understating the customer's balance.
+**Files changed:** `frontend/app/(tabs)/trips.tsx`, `frontend/app/customer/[id].tsx`, `frontend/src/types.ts`, `frontend/src/store.ts`.
+**Verified:** web preview as Admin — DC 3 shows "Invoice No: INV-000008", DC 1/DC 2 show "INV-000007" (resolved from backfill despite that invoice being deleted), no "—" badges; lint clean.
+
+### Polish — Load Card invoice tag as small pill (user revision)
+- User revised the Load Card invoice display: no large box/icon — instead a small pill next to the DC number, same style: "DC 3   INV 008".
+- The invoice pill renders in the same row as the DC pill using the shared `metaPill` style; number is shortened to 3+ digits (INV-000008 → "INV 008"). Trips not billed on an invoice show no pill. Removed the previous large badge styles.
+**Files changed:** `frontend/app/(tabs)/trips.tsx`.
+**Verified:** web preview — cards show "DC 3 INV 008", "DC 2 INV 007", "DC 1 INV 007" in one row; lint clean.

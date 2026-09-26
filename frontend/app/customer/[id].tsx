@@ -613,6 +613,7 @@ export default function CustomerLedgerScreen() {
       for (const t of picked) {
         await updateTrip(t.id, {
           invoicedInInvoiceId: invoiceId,
+          invoicedInInvoiceNumber: number,
           invoicedAt,
         } as any);
       }

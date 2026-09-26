@@ -19,12 +19,13 @@ import {
   listCustomers,
   listDrivers,
   listMaterials,
+  listQuotes,
   listTrips,
   listUsers,
   listVehicles,
   signOut,
 } from "../../src/store";
-import type { Customer, Driver, Material, Trip, User, Vehicle } from "../../src/types";
+import type { Customer, Driver, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
@@ -87,6 +88,7 @@ export default function TripsScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
   const [query, setQuery] = useState("");
   // ── Filter By ──────────────────────────────────────────────────────
   // Each dimension is single-select; `null` means "all". Filters apply
@@ -139,12 +141,13 @@ export default function TripsScreen() {
     } catch {
       serverTrips = null; // fall through to local cache
     }
-    const [c, m, v, dr, us] = await Promise.all([
+    const [c, m, v, dr, us, qs] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listUsers(),
+      listQuotes(),
     ]);
     const t = serverTrips ?? (await listTrips());
     // Primary sort: newest-created first. If both share a createdAt (or one
@@ -163,10 +166,22 @@ export default function TripsScreen() {
     setVehicles(v);
     setDrivers(dr);
     setUsers(us);
+    setInvoices(qs);
     // Supervisor wallet snapshot no longer fetched here — the Home tab
     // renders its own richer wallet card and calls `getSupervisorBalance`
     // there.
   }, []);
+
+  /** invoiceId → invoice number, so a billed Load Card can show
+   *  "Invoice No: INV-…" prominently. */
+  const invoiceNumberById = useMemo(
+    () =>
+      Object.fromEntries(invoices.map((q) => [q.id, q.number])) as Record<
+        string,
+        string
+      >,
+    [invoices],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -943,6 +958,29 @@ export default function TripsScreen() {
                 {item.dcNo ? (
                   <Text style={styles.metaPill}>DC {item.dcNo}</Text>
                 ) : null}
+                {/* Billed on a GST invoice? Small pill right next to the DC
+                    number, same style: "DC 3  INV 008". */}
+                {(() => {
+                  const raw =
+                    item.invoicedInInvoiceNumber ||
+                    (item.invoicedInInvoiceId
+                      ? invoiceNumberById[item.invoicedInInvoiceId]
+                      : "") ||
+                    "";
+                  if (!raw) return null;
+                  const digits = raw.replace(/\D/g, "");
+                  const short = digits
+                    ? String(parseInt(digits, 10)).padStart(3, "0")
+                    : raw;
+                  return (
+                    <Text
+                      style={styles.metaPill}
+                      testID={`trip-invoice-no-${item.id}`}
+                    >
+                      INV {short}
+                    </Text>
+                  );
+                })()}
                 {isDraft ? (
                   <Text style={[styles.metaPill, styles.metaPillMuted]}>
                     Purchase

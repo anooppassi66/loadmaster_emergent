@@ -818,6 +818,33 @@ export async function deleteQuote(id: string): Promise<void> {
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);
+  // Release trips billed on this invoice back to "uninvoiced" — otherwise
+  // their debit stays hidden from the GST ledger forever after the
+  // invoice is gone, silently understating the customer's balance.
+  const trips = await listAllTripsRaw();
+  const linked = trips.filter((t) => t.invoicedInInvoiceId === id);
+  if (linked.length > 0) {
+    await writeList(
+      K.trips,
+      trips.map((t) =>
+        t.invoicedInInvoiceId === id
+          ? {
+              ...t,
+              invoicedInInvoiceId: null,
+              invoicedInInvoiceNumber: null,
+              invoicedAt: null,
+            }
+          : t,
+      ),
+    );
+    for (const t of linked) {
+      pushUpdate("trips", t.id, {
+        invoicedInInvoiceId: null,
+        invoicedInInvoiceNumber: null,
+        invoicedAt: null,
+      });
+    }
+  }
 }
 
 export type InvoiceAllocation = {

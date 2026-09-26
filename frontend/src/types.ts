@@ -134,6 +134,10 @@ export type Trip = {
   /** When this trip is billed on a GST invoice its debit is not counted
    *  again in the ledger — the invoice total supersedes it. */
   invoicedInInvoiceId?: string | null;
+  /** Denormalized invoice number (e.g. "INV-000008") so the Load Card can
+   *  show it even when the quotes cache isn't loaded or the invoice was
+   *  later deleted. */
+  invoicedInInvoiceNumber?: string | null;
   invoicedAt?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
