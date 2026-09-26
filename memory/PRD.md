@@ -2209,3 +2209,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   2. Same-day invoice + payment were ordered payment-first, making the running balance dip to -19,950.00 mid-statement. Sort now puts the invoice before its payment on the same date (then createdAt) — balance goes 0 → 19,950 → 0.00, never negative.
 **Files changed:** `frontend/src/pdf.ts`.
 **Verified:** generated statement HTML — invoice row before payment row, balances 0/19,950/0.00, dark header + zebra render, print-color-adjust present.
+
+### Fix — GSTIN lost when creating a customer
+- User reported "GST customer showing error": newly created customers with a GST number showed no GST badge/GSTIN on the Customers list. Root cause: `addCustomer()` in `frontend/src/store.ts` did not declare or persist `gstin` — the value from the New Customer form was silently dropped (editing worked because `updateCustomer` passes the patch through; DB showed `gstin: ""` for all recently created customers).
+- Fix: `addCustomer` input now accepts `gstin` and saves it trimmed/uppercased on the customer object, which also flows into sync push.
+**Files changed:** `frontend/src/store.ts`.
+**Verified:** web preview as Admin — created customer with GSTIN 36AAACK8655L1Z1 → card immediately shows GST badge + GSTIN, value synced to backend DB. Test record cleaned up via cascade delete.
+- Note: customers created BEFORE this fix (e.g. Dddd, Yogi, Sandeep) lost their GSTIN — re-add via Edit Customer (edit path always worked).

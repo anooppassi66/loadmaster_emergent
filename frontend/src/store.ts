@@ -178,6 +178,7 @@ export async function addCustomer(input: {
   name: string;
   phone: string;
   address?: string;
+  gstin?: string;
   openingBalance?: number;
   advancePayment?: number;
   /**
@@ -200,6 +201,7 @@ export async function addCustomer(input: {
     name: input.name.trim(),
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
+    gstin: input.gstin?.trim().toUpperCase() || undefined,
     openingBalance: input.openingBalance || undefined,
     advancePayment: input.advancePayment || undefined,
     createdAt: new Date().toISOString(),
