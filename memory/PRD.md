@@ -2287,3 +2287,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User reported a large gap between the customer name and the GST badge. Cause: leftover `minWidth: 84` on the name text (added earlier to protect the name from badge squeeze; no longer needed since the GST Pending badge moved below the phone number). Removed — the GST badge now sits flush (6px) right after the name text.
 **Files changed:** `frontend/src/CustomerCard.tsx`.
 **Verified:** preview measures name box = text width (61px for "Sandeep"), gap to GST badge = 6px; lint clean.
+
+### Feature — Line items on Invoice/Quote cards (user request)
+- Invoice/Quote history cards now show a compact items detail block between the header and the WhatsApp/Edit/Delete actions row. Per line: item name (bold, ellipsized), `qty × rate` in muted mono, and the line amount (bold, right-aligned). Shows up to 3 items; a "+ N more items" line appears when the invoice has more items. Divider matches the existing card's action-row divider.
+**Files changed:** `frontend/src/QuotesList.tsx`.
+**Verified:** lint clean; testIDs `qh-items-{id}` / `qh-item-{id}-{i}-name` / `qh-item-{id}-{i}-amt` added for future testing.

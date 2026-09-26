@@ -453,6 +453,48 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 </View>
 
+                {/* Line items — quick glance at what's on this invoice/quote
+                    without opening it. Shows up to 3 items with qty × rate
+                    and amount; a "+ N more" summary line appears when the
+                    card has more than 3 items. */}
+                {rec.items.length > 0 ? (
+                  <View
+                    style={styles.itemsBlock}
+                    testID={`qh-items-${rec.id}`}
+                  >
+                    {rec.items.slice(0, 3).map((it, i) => {
+                      const gross =
+                        (Number(it.qty) || 0) * (Number(it.rate) || 0);
+                      return (
+                        <View style={styles.itemRow} key={i}>
+                          <Text
+                            style={styles.itemName}
+                            numberOfLines={1}
+                            testID={`qh-item-${rec.id}-${i}-name`}
+                          >
+                            {it.name || it.description || "Item"}
+                          </Text>
+                          <Text style={styles.itemQty}>
+                            {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
+                          </Text>
+                          <Text
+                            style={styles.itemAmt}
+                            testID={`qh-item-${rec.id}-${i}-amt`}
+                          >
+                            {formatCurrency(gross)}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                    {rec.items.length > 3 ? (
+                      <Text style={styles.itemsMore}>
+                        + {rec.items.length - 3} more item
+                        {rec.items.length - 3 === 1 ? "" : "s"}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+
                 <View style={styles.actionsRow}>
                   <Action
                     testID={`qh-wa-${rec.id}`}
@@ -716,6 +758,44 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
     paddingTop: spacing.sm,
     marginTop: spacing.xs,
+  },
+  itemsBlock: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    gap: 4,
+  },
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  itemName: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.onSurface,
+    fontWeight: "700",
+  },
+  itemQty: {
+    fontSize: 11,
+    color: colors.onSurfaceSecondary,
+    fontFamily: monoFont,
+    fontWeight: "600",
+  },
+  itemAmt: {
+    fontSize: 12,
+    color: colors.onSurface,
+    fontFamily: monoFont,
+    fontWeight: "800",
+    minWidth: 82,
+    textAlign: "right",
+  },
+  itemsMore: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+    marginTop: 2,
   },
   actionBtn: {
     alignItems: "center",
