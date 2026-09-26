@@ -2174,3 +2174,17 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/pdf.ts`.
 **Verified:** Avanthika statement renders 5 columns with all rows and matching totals.
+
+### Feature — GST "Statement of Accounts" PDF (reference format)
+- For customers with a GSTIN, View PDF now generates the Zoho-style **Statement of Accounts**: GSM logo + company details header; To block (customer name/address/GSTIN); underlined "Statement of Accounts" title with FY range (01-04-YYYY To 31-03-YYYY+1, or the active date filter); Account Summary box (Opening Balance / Invoiced Amount / Amount Paid / Balance Due); dark-header table (Date · Transactions · Details · Amount · Payments · Balance) with ***Opening Balance*** row, Invoice rows ("INV-x - due on DD-MM-YYYY"), Payment Received rows whose Details list the FIFO allocation ("₹X for payment of INV-y"); running Balance column; zebra striping; "Balance Due ₹ X" footer line.
+- Non-GST customers keep the trip-ledger statement. WhatsApp caption switches to the GST summary (Opening/Invoiced/Paid/Balance Due) for GST customers.
+- New `buildGstStatementHTML` + `buildGstStatementSummary` in pdf.ts; page passes `alloc.paymentAllocations`.
+
+**Files changed:** `frontend/src/pdf.ts`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika statement — Summary Invoiced ₹1,20,204 / Paid ₹1,00,000 / Balance Due ₹20,204; payment rows show per-invoice allocation lines; range 01-04-2026 To 31-03-2027.
+
+### Polish — "due" only on partially-paid invoices
+- Invoice rows no longer show "· due ₹X" when nothing has been paid (the debit column already carries the full amount). The due suffix appears only for partially-paid invoices; Paid/Pending pills unchanged. FIFO settle already reverted all invoices to Pending when the user deleted the credits — verified consistent (credit ₹0.00, all Pending).
+
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika ledger — 4 invoice rows clean, all Pending, credit ₹0.00.

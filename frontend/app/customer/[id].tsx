@@ -53,7 +53,7 @@ import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
-import { buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
+import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
@@ -370,6 +370,39 @@ export default function CustomerLedgerScreen() {
    */
   const buildCurrentLedgerHtml = () => {
     if (!customer) return "";
+    // GST customers get the Zoho-style Statement of Accounts (invoices +
+    // payments with FIFO allocation detail), others get the trip ledger.
+    if ((customer.gstin || "").trim()) {
+      const fy = (() => {
+        const n = new Date();
+        const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1;
+        return `01-04-${y} To 31-03-${y + 1}`;
+      })();
+      const dmy = (iso: string) => {
+        const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+        return `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+      };
+      const custForPdf: Customer = filterWindow
+        ? { ...customer, openingBalance: 0, advancePayment: 0 }
+        : customer;
+      return buildGstStatementHTML({
+        business: biz || {
+          name: brandName,
+          address: "",
+          gstin: "",
+          phone: "",
+          email: "",
+          logo: brandLogo || undefined,
+        },
+        customer: custForPdf,
+        invoices: filteredInvoices,
+        payments: filteredPayments,
+        allocations: alloc?.paymentAllocations || {},
+        rangeLabel: filterWindow
+          ? `${dmy(filterWindow.fromIso)} To ${dmy(filterWindow.toIso)}`
+          : fy,
+      });
+    }
     // If a filter is active, hide the customer's opening/advance from
     // the PDF so it matches what's on screen.
     const custForPdf: Customer = filterWindow
@@ -402,13 +435,21 @@ export default function CustomerLedgerScreen() {
       ? { ...customer, openingBalance: 0, advancePayment: 0 }
       : customer;
     const html = pdfPreview.html || buildCurrentLedgerHtml();
-    const summary = buildStatementSummary({
-      brandName,
-      customer: custForPdf,
-      trips: filteredTrips,
-      payments: filteredPayments,
-      invoices: filteredInvoices,
-    });
+    const summary = (customer.gstin || "").trim()
+      ? buildGstStatementSummary({
+          brandName,
+          customer: custForPdf,
+          invoices: filteredInvoices,
+          payments: filteredPayments,
+          rangeLabel: dateRange,
+        })
+      : buildStatementSummary({
+          brandName,
+          customer: custForPdf,
+          trips: filteredTrips,
+          payments: filteredPayments,
+          invoices: filteredInvoices,
+        });
     try {
       await shareToWhatsApp({
         html,
@@ -430,13 +471,21 @@ export default function CustomerLedgerScreen() {
       ? { ...customer, openingBalance: 0, advancePayment: 0 }
       : customer;
     const html = buildCurrentLedgerHtml();
-    const summary = buildStatementSummary({
-      brandName,
-      customer: custForPdf,
-      trips: filteredTrips,
-      payments: filteredPayments,
-      invoices: filteredInvoices,
-    });
+    const summary = (customer.gstin || "").trim()
+      ? buildGstStatementSummary({
+          brandName,
+          customer: custForPdf,
+          invoices: filteredInvoices,
+          payments: filteredPayments,
+          rangeLabel: dateRange,
+        })
+      : buildStatementSummary({
+          brandName,
+          customer: custForPdf,
+          trips: filteredTrips,
+          payments: filteredPayments,
+          invoices: filteredInvoices,
+        });
     try {
       await shareToWhatsApp({
         html,
@@ -1150,7 +1199,9 @@ export default function CustomerLedgerScreen() {
                             const base = `Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
                             const paidAmt = alloc?.invoicePaid[row.id] || 0;
                             const due = (Number(row.total) || 0) - paidAmt;
-                            return due > 0.005
+                            // "due" only for partially-paid invoices — with no
+                            // payment at all the debit column already says it.
+                            return paidAmt > 0.005 && due > 0.005
                               ? `${base} · due ${formatCurrency(due)}`
                               : base;
                           })()}

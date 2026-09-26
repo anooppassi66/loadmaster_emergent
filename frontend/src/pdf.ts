@@ -217,8 +217,257 @@ export function buildLedgerHTML(input: {
 </html>`;
 }
 
-export function buildStatementSummary(input: {
+/* ------------------------------------------------------------------ */
+/* GST Statement of Accounts — Zoho-style running-balance statement.   */
+/* Used for GST-registered customers instead of the trip ledger.       */
+/* ------------------------------------------------------------------ */
+
+/** DD-MM-YYYY like the reference statement. */
+function fmtDmy(iso: string): string {
+  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+  if (isNaN(d.getTime())) return iso;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getFullYear()}`;
+}
+
+export function buildGstStatementHTML(input: {
+  business: {
+    name: string;
+    address: string;
+    gstin: string;
+    phone: string;
+    email: string;
+    logo?: string;
+  };
+  customer: Customer;
+  invoices: QuoteRecord[];
+  payments: Payment[];
+  /** paymentId → FIFO breakdown (from getCustomerAllocations). */
+  allocations: Record<string, { invoiceId: string; number: string; amount: number }[]>;
+  /** e.g. "01-04-2026 To 31-03-2027" */
+  rangeLabel: string;
+}): string {
+  const { business: biz, customer, invoices, payments, allocations } = input;
+  const opening = Number(customer.openingBalance || 0);
+  const advance = Number(customer.advancePayment || 0);
+  const invoiced = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
+  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const balanceDue = +(opening + invoiced - advance - paid).toFixed(2);
+  const rangeStart = input.rangeLabel.split(" To ")[0] || "";
+
+  // Chronological transaction rows (same ordering as the allocation FIFO).
+  type SRow =
+    | ({ kind: "invoice" } & QuoteRecord)
+    | ({ kind: "payment" } & Payment);
+  const txns: SRow[] = [
+    ...invoices.map((q) => ({ kind: "invoice" as const, ...q })),
+    ...payments.map((p) => ({ kind: "payment" as const, ...p })),
+  ].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+  });
+
+  let running = opening - advance;
+  const bodyRows: string[] = [];
+  // Opening row — always shown, like the reference.
+  bodyRows.push(`<tr>
+    <td>${esc(rangeStart)}</td>
+    <td>***Opening Balance***</td>
+    <td></td>
+    <td class="amt">${opening ? opening.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}</td>
+    <td class="amt"></td>
+    <td class="amt bal">${(opening).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+  </tr>`);
+  if (advance !== 0) {
+    bodyRows.push(`<tr>
+      <td>${esc(rangeStart)}</td>
+      <td>Payment Received</td>
+      <td>Advance Payment</td>
+      <td class="amt"></td>
+      <td class="amt">${advance.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <td class="amt bal">${running.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+    </tr>`);
+  }
+  for (const r of txns) {
+    if (r.kind === "invoice") {
+      running = +(running + (Number(r.total) || 0)).toFixed(2);
+      bodyRows.push(`<tr>
+        <td>${esc(fmtDmy(r.date))}</td>
+        <td>Invoice</td>
+        <td>${esc(r.number)} - due on ${esc(fmtDmy(r.date))}</td>
+        <td class="amt">${(Number(r.total) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="amt"></td>
+        <td class="amt bal">${running.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      </tr>`);
+    } else {
+      running = +(running - (Number(r.amount) || 0)).toFixed(2);
+      const allocs = allocations[r.id] || [];
+      const allocLines = allocs
+        .map(
+          (a) =>
+            `₹${a.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} for payment of ${esc(a.number)}`,
+        )
+        .join("<br/>");
+      bodyRows.push(`<tr>
+        <td>${esc(fmtDmy(r.date))}</td>
+        <td>Payment Received</td>
+        <td>${esc(r.method || "Payment")}${allocLines ? "<br/>" + allocLines : '<br/><span style="color:#777">Advance — not applied to any invoice yet</span>'}</td>
+        <td class="amt"></td>
+        <td class="amt">${(Number(r.amount) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="amt bal">${running.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      </tr>`);
+    }
+  }
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Statement of Accounts — ${esc(customer.name)}</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
+  body { margin: 0; color: #333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; }
+  .container { padding: 36px 44px; max-width: 860px; margin: 0 auto; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .brand-logo { width: 110px; object-fit: contain; }
+  .brand-fallback { line-height: 1; }
+  .brand-fallback .gsm { color: #D9261C; font-weight: 900; font-size: 32px; letter-spacing: 1px; }
+  .brand-fallback .sup { color: #1A1A1A; font-weight: 900; font-size: 14px; letter-spacing: 3px; margin-top: 2px; }
+  .brand-fallback .tag { color: #1A1A1A; font-size: 6.5px; font-weight: 700; letter-spacing: 1.4px; margin-top: 4px; }
+  .biz { text-align: right; font-size: 12.5px; line-height: 1.55; word-break: break-word; }
+  .biz .name { font-weight: 800; }
+  .to { margin-top: 26px; font-size: 12.5px; line-height: 1.5; }
+  .to .lbl { color: #555; }
+  .to .cname { font-weight: 800; font-size: 13px; }
+  .mid { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 8px; gap: 16px; flex-wrap: wrap; }
+  .stmt-title { text-align: right; }
+  .stmt-title h1 { font-size: 22px; font-weight: 800; margin: 0; border-bottom: 3px solid #333; display: inline-block; padding-bottom: 4px; }
+  .stmt-title .range { font-size: 12.5px; margin-top: 6px; }
+  .summary { margin-left: auto; margin-top: 14px; width: 340px; max-width: 100%; border-collapse: collapse; }
+  .summary th { background: #EDEDED; text-align: left; padding: 8px 10px; font-size: 12px; }
+  .summary td { padding: 8px 10px; font-size: 12.5px; }
+  .summary .v { text-align: right; }
+  .summary .due td { font-weight: 800; border-top: 2px solid #333; }
+  table.stmt { width: 100%; border-collapse: collapse; margin-top: 22px; }
+  .stmt th { background: #3A3A3A; color: #fff; text-align: left; padding: 9px 10px; font-size: 12px; }
+  .stmt th.amt, .stmt td.amt { text-align: right; }
+  .stmt td { padding: 9px 10px; font-size: 12px; vertical-align: top; line-height: 1.5; }
+  .stmt tbody tr:nth-child(even) { background: #F5F5F5; }
+  .stmt td.bal { font-weight: 400; }
+  .due-line { text-align: right; margin-top: 16px; font-size: 13px; }
+  .due-line b { margin-right: 60px; }
+  .due-line span { font-weight: 800; }
+  .powered { margin-top: 60px; padding-top: 10px; border-top: 1px solid #E5E7EB; color: #888; font-size: 10.5px; display: flex; justify-content: space-between; }
+  .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 12px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 10; }
+  @media (max-width: 640px) {
+    .container { padding: 16px 12px; }
+    .head { flex-wrap: wrap; }
+    .biz { text-align: left; width: 100%; margin-top: 10px; }
+    .stmt-title { text-align: left; }
+    .summary { margin-left: 0; }
+    .stmt th, .stmt td { padding: 6px 5px; font-size: 10.5px; }
+  }
+  @media print { .save-btn { display: none; } body { font-size: 11.5px; } }
+</style>
+</head>
+<body>
+  <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  <div class="container">
+    <div class="head">
+      <div>
+        ${biz.logo
+          ? `<img class="brand-logo" src="${esc(biz.logo)}" />`
+          : `<div class="brand-fallback"><div class="gsm">GSM</div><div class="sup">SUPPLIERS</div><div class="tag">GOOD SERVICE &amp; MATERIALS</div></div>`}
+      </div>
+      <div class="biz">
+        <div class="name">${esc(biz.name)}</div>
+        ${biz.address ? esc(biz.address).replace(/\n/g, "<br/>") : ""}
+        ${biz.gstin ? `<div>GSTIN ${esc(biz.gstin)}</div>` : ""}
+        ${biz.phone ? `<div>${esc(biz.phone)}</div>` : ""}
+        ${biz.email ? `<div>${esc(biz.email)}</div>` : ""}
+      </div>
+    </div>
+
+    <div class="mid">
+      <div class="to">
+        <div class="lbl">To</div>
+        <div class="cname">${esc(customer.name.toUpperCase())}</div>
+        ${customer.address ? `<div>${esc(customer.address).replace(/\n/g, "<br/>")}</div>` : ""}
+        ${customer.gstin ? `<div>GSTIN ${esc(customer.gstin)}</div>` : ""}
+      </div>
+      <div class="stmt-title">
+        <h1>Statement of Accounts</h1>
+        <div class="range">${esc(input.rangeLabel)}</div>
+        <table class="summary">
+          <tr><th colspan="2">Account Summary</th></tr>
+          <tr><td>Opening Balance</td><td class="v">₹ ${opening.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+          <tr><td>Invoiced Amount</td><td class="v">₹ ${invoiced.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+          <tr><td>Amount Paid</td><td class="v">₹ ${(paid + advance).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+          <tr class="due"><td>Balance Due</td><td class="v">₹ ${balanceDue.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <table class="stmt">
+      <thead>
+        <tr>
+          <th style="width:100px;">Date</th>
+          <th style="width:110px;">Transactions</th>
+          <th>Details</th>
+          <th class="amt" style="width:110px;">Amount</th>
+          <th class="amt" style="width:110px;">Payments</th>
+          <th class="amt" style="width:120px;">Balance</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows.join("")}</tbody>
+    </table>
+
+    <div class="due-line"><b>Balance Due</b> <span>₹ ${balanceDue.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+
+    <div class="powered"><span>Generated by ${esc(biz.name)}</span><span>1</span></div>
+  </div>
+</body>
+</html>`;
+}
+
+export function buildGstStatementSummary(input: {
   brandName?: string;
+  customer: Customer;
+  invoices: QuoteRecord[];
+  payments: Payment[];
+  rangeLabel: string;
+}): string {
+  const brand = input.brandName || "GSM Suppliers";
+  const { customer, invoices, payments } = input;
+  const opening = Number(customer.openingBalance || 0);
+  const advance = Number(customer.advancePayment || 0);
+  const invoiced = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
+  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const due = opening + invoiced - advance - paid;
+  const f = (n: number) =>
+    `₹${Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const line = "-------------------";
+  return [
+    `*${brand} — Statement of Accounts*`,
+    `Customer: ${customer.name}`,
+    customer.gstin ? `GSTIN: ${customer.gstin}` : "",
+    input.rangeLabel,
+    line,
+    `Opening Balance: ${f(opening)}`,
+    `Invoiced Amount: ${f(invoiced)}`,
+    `Amount Paid: ${f(paid + advance)}`,
+    line,
+    `*Balance Due: ${f(due)}*`,
+    "",
+    `— Sent from ${brand}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function buildStatementSummary(input: {  brandName?: string;
   customer: Customer;
   trips: Trip[];
   payments: Payment[];
