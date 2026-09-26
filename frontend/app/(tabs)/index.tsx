@@ -834,6 +834,7 @@ export default function HomeScreen() {
                 phone={c.customer.phone}
                 gstin={c.customer.gstin}
                 tripCount={c.tripCount}
+                invoiceCount={c.invoiceCount}
                 net={c.net}
                 lastActivity={c.lastActivity}
                 onPress={() => router.push(`/customer/${c.customer.id}`)}

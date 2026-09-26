@@ -91,9 +91,13 @@ export default function CustomersScreen() {
       list = list.filter((r) => r.customer.followUp);
     }
     if (filterActivity === "active") {
-      list = list.filter((r) => (r.tripCount || 0) > 0);
+      list = list.filter(
+        (r) => (r.tripCount || 0) + (r.invoiceCount || 0) > 0,
+      );
     } else if (filterActivity === "inactive") {
-      list = list.filter((r) => (r.tripCount || 0) === 0);
+      list = list.filter(
+        (r) => (r.tripCount || 0) + (r.invoiceCount || 0) === 0,
+      );
     }
     // ── Sort by ────────────────────────────────────────────────────
     list.sort((a, b) => {
@@ -155,7 +159,9 @@ export default function CustomersScreen() {
   //   Follow-up — customers explicitly flagged for a call/visit
   const counts = useMemo(() => {
     const total = rows.length;
-    const active = rows.filter((r) => (r.tripCount || 0) > 0).length;
+    const active = rows.filter(
+      (r) => (r.tripCount || 0) + (r.invoiceCount || 0) > 0,
+    ).length;
     const followUps = rows.filter((r) => r.customer.followUp).length;
     return { total, active, followUps };
   }, [rows]);
@@ -368,6 +374,7 @@ export default function CustomersScreen() {
             phone={item.customer.phone}
             gstin={item.customer.gstin}
             tripCount={item.tripCount}
+            invoiceCount={item.invoiceCount}
             net={item.net}
             lastActivity={item.lastActivity}
             onPress={() => router.push(`/customer/${item.customer.id}`)}

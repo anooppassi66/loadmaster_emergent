@@ -1342,6 +1342,8 @@ export type CustomerBalance = {
   totalCredit: number;
   net: number; // debit - credit; positive => customer owes us
   tripCount: number;
+  /** GST invoices raised for this customer (shown alongside the trip count). */
+  invoiceCount: number;
   lastActivity?: string; // ISO date of the most recent trip / payment (undefined if none)
 };
 
@@ -1422,6 +1424,7 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
       totalCredit,
       net: opening + totalDebit - advance - totalCredit,
       tripCount: cTrips.length,
+      invoiceCount: cInvoices.length,
       lastActivity,
     };
   });

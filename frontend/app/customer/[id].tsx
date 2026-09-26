@@ -778,8 +778,9 @@ export default function CustomerLedgerScreen() {
             />
             <Metric
               icon="cube"
-              label="Total Trips"
-              value={String(totals.tripCount)}
+              label="Total Entries"
+              suffix=""
+              value={String(totals.tripCount + filteredInvoices.length)}
               tint={colors.brand}
               testID="ledger-trip-count"
             />

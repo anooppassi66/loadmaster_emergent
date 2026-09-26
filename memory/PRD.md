@@ -2055,3 +2055,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** screenshot — centered cells, no Rate column, invoice row shows "Tax Invoice · 1 item".
+
+### Fix — Customer card "0 trips" on GST customers with invoices
+- `CustomerBalance` now includes `invoiceCount` (count of the customer's GST invoices).
+- `CustomerCard` shows "N bills" (receipt icon) when a customer has invoices but no trips, "X trips · Y bills" when both. Active/Inactive filters and the Active counter on the Customers tab now count invoices as activity too.
+- Ledger summary metric renamed "Total Trips" → "Total Entries" and counts trips + invoices.
+
+**Files changed:** `frontend/src/store.ts`, `frontend/src/CustomerCard.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/index.tsx`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika card shows "1 bill · WILL GIVE ₹30,387.75"; plain customers still show trips.
