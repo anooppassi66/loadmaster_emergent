@@ -75,7 +75,7 @@ export function CustomerCard({
   /** Customer GST number — shows a GST tag beside the name + the number below. */
   gstin?: string;
   tripCount: number;
-  /** GST invoice count — shown as "bills" so GST customers never show "0 trips". */
+  /** Billed invoice items — 1 item counts as 1 trip in the count pill. */
   invoiceCount?: number;
   net: number; // positive => will give (customer owes us), negative => advance
   lastActivity?: string;
@@ -184,17 +184,13 @@ export function CustomerCard({
 
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
-          <MaterialCommunityIcons
-            name={tripCount === 0 && invoiceCount > 0 ? "receipt" : "truck"}
-            size={13}
-            color={colors.brand}
-          />
+          <MaterialCommunityIcons name="truck" size={13} color={colors.brand} />
           <Text style={styles.tripPillText}>
-            {tripCount > 0 && invoiceCount > 0
-              ? `${tripCount} ${tripCount === 1 ? "trip" : "trips"} · ${invoiceCount} ${invoiceCount === 1 ? "bill" : "bills"}`
-              : invoiceCount > 0
-                ? `${invoiceCount} ${invoiceCount === 1 ? "bill" : "bills"}`
-                : `${tripCount} ${tripCount === 1 ? "trip" : "trips"}`}
+            {(() => {
+              // 1 invoice item = 1 trip in the count.
+              const total = tripCount + invoiceCount;
+              return `${total} ${total === 1 ? "trip" : "trips"}`;
+            })()}
           </Text>
         </View>
         <View

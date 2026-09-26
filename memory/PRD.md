@@ -2063,3 +2063,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/src/store.ts`, `frontend/src/CustomerCard.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/index.tsx`, `frontend/app/customer/[id].tsx`.
 **Verified:** Avanthika card shows "1 bill · WILL GIVE ₹30,387.75"; plain customers still show trips.
+
+### Change — 1 invoice item = 1 trip in counts
+- Customer card count pill now counts invoice ITEMS as trips: trips + total billed items → "N trips". (Replaces the previous "bills" label.)
+- Ledger summary "Total Trips" likewise counts trips + invoice items.
+
+**Files changed:** `frontend/src/store.ts`, `frontend/src/CustomerCard.tsx`, `frontend/app/customer/[id].tsx`.
+**Verified:** Avanthika (invoice with 2 items) shows "2 trips" on the card and ledger.
