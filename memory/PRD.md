@@ -2257,3 +2257,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Moved the amber "N GST Pending" pill to the timestamp line (next to "x minutes ago") — the bottom row (trips + balance) is back to its original uncrowded layout, amounts fit fully inside the card, and names no longer truncate.
 **Files changed:** `frontend/src/CustomerCard.tsx`.
 **Verified:** web preview — full names (Ranj, Avanthika), pill beside timestamp, ₹15,330.00 fully inside card, no overflow; lint clean.
+
+### Polish — GST Pending badge placement (user request)
+- Moved the amber "N GST Pending" badge into the name row, immediately beside the GST badge. Name row wraps gracefully on narrow screens (pill drops under the name instead of truncating it); on the user's wider device it sits inline next to GST. Timestamp line restored to plain text.
+**Files changed:** `frontend/src/CustomerCard.tsx`.
+**Verified:** pill measured inline beside the GST tag; timestamp line clean; lint clean.

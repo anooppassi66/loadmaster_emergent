@@ -123,6 +123,17 @@ export function CustomerCard({
                 <Text style={styles.gstTagText}>GST</Text>
               </View>
             ) : null}
+            {gstin && pendingGstCount > 0 ? (
+              <View
+                style={styles.gstPendingPill}
+                testID={testID ? `${testID}-gst-pending` : undefined}
+              >
+                <Ionicons name="alert-circle" size={11} color="#B45309" />
+                <Text style={styles.gstPendingText}>
+                  {pendingGstCount} GST Pending
+                </Text>
+              </View>
+            ) : null}
           </View>
           {phone ? (
             <Text
@@ -145,34 +156,9 @@ export function CustomerCard({
             </Text>
           ) : null}
           {rel ? (
-            <View style={styles.updatedRow}>
-              <Text style={styles.updatedText} numberOfLines={1}>
-                {rel}
-              </Text>
-              {gstin && pendingGstCount > 0 ? (
-                <View
-                  style={styles.gstPendingPill}
-                  testID={testID ? `${testID}-gst-pending` : undefined}
-                >
-                  <Ionicons name="alert-circle" size={11} color="#B45309" />
-                  <Text style={styles.gstPendingText}>
-                    {pendingGstCount} GST Pending
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : gstin && pendingGstCount > 0 ? (
-            <View style={styles.updatedRow}>
-              <View
-                style={styles.gstPendingPill}
-                testID={testID ? `${testID}-gst-pending` : undefined}
-              >
-                <Ionicons name="alert-circle" size={11} color="#B45309" />
-                <Text style={styles.gstPendingText}>
-                  {pendingGstCount} GST Pending
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.updatedText} numberOfLines={1}>
+              {rel}
+            </Text>
           ) : null}
         </View>
 
@@ -288,6 +274,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
+    flexWrap: "wrap",
   },
   gstTag: {
     backgroundColor: "#DBEAFE",
@@ -319,11 +306,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.muted,
     fontWeight: "600",
-  },
-  updatedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
     marginTop: 3,
   },
   callWrap: { alignItems: "center", gap: 2, marginLeft: 4 },
