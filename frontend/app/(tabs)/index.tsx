@@ -638,6 +638,36 @@ export default function HomeScreen() {
                 iconColor="#2563EB"
               />
             ) : null}
+            {hasAccess(me, "canAccessQuotesInvoices") ? (
+              <ActionTile
+                testID="home-action-quotes"
+                iconSet="mdi"
+                iconName="file-document-edit-outline"
+                label="Quotes & Invoice"
+                onPress={() => router.push("/quotes-history")}
+                iconColor="#7C3AED"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessReports") ? (
+              <ActionTile
+                testID="home-action-gst-purchase-bills"
+                iconSet="mdi"
+                iconName="file-document-outline"
+                label="GST Purchase Bills"
+                onPress={() => router.push("/purchase-bills")}
+                iconColor="#0891B2"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessExpenses") ? (
+              <ActionTile
+                testID="home-action-expenses"
+                iconSet="mdi"
+                iconName="receipt"
+                label="Expenses"
+                onPress={() => router.push("/add-expense")}
+                iconColor="#DC2626"
+              />
+            ) : null}
             <ActionTile
               testID="home-action-manage"
               iconSet="ion"

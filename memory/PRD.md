@@ -1994,3 +1994,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 **Files changed:** `frontend/app/(tabs)/customers.tsx`.
 **Verified:** screenshot — header shows only Customers title, + Add, logout.
+
+### Feature — New Home Quick Action tiles (admin)
+- Added three tiles to the admin Quick Actions grid: **Quotes & Invoice** → /quotes-history, **GST Purchase Bills** → /purchase-bills, **Expenses** → /add-expense. Each respects its existing permission gate (canAccessQuotesInvoices / canAccessReports / canAccessExpenses).
+
+**Files changed:** `frontend/app/(tabs)/index.tsx`.
+**Verified:** screenshot + tap-through navigation to all three pages as admin.
