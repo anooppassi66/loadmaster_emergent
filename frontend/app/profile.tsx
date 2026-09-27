@@ -554,52 +554,6 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Basic details */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Basic Details</Text>
-            <Field
-              testID="profile-name"
-              label="Name"
-              value={name}
-              onChangeText={(t) => {
-                setName(t);
-                setErrors((e) => ({ ...e, name: undefined }));
-              }}
-              autoCapitalize="words"
-              error={errors.name}
-            />
-            <Field
-              testID="profile-phone"
-              label="Phone Number"
-              value={phone}
-              onChangeText={(t) => {
-                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                setErrors((e) => ({ ...e, phone: undefined }));
-              }}
-              keyboardType="number-pad"
-              maxLength={10}
-              mono
-              error={errors.phone}
-            />
-            <Field
-              testID="profile-gmail"
-              label={
-                me.role === "super_admin"
-                  ? "Gmail (for new-admin alerts)"
-                  : "Gmail (optional)"
-              }
-              placeholder="you@gmail.com"
-              value={gmail}
-              onChangeText={(t) => {
-                setGmail(t);
-                setErrors((e) => ({ ...e, gmail: undefined }));
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              error={errors.gmail}
-            />
-          </View>
-
           {/* Edit Business Profile — logo + name + tagline. Only the
               brand owner (Admin / Super Admin) edits these; the values
               surface on the login screen, home header, and PDFs. GST and
@@ -731,6 +685,52 @@ export default function ProfileScreen() {
               />
             </View>
           ) : null}
+
+          {/* Basic details */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Basic Details</Text>
+            <Field
+              testID="profile-name"
+              label="Name"
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.name}
+            />
+            <Field
+              testID="profile-phone"
+              label="Phone Number"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setErrors((e) => ({ ...e, phone: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              mono
+              error={errors.phone}
+            />
+            <Field
+              testID="profile-gmail"
+              label={
+                me.role === "super_admin"
+                  ? "Gmail (for new-admin alerts)"
+                  : "Gmail (optional)"
+              }
+              placeholder="you@gmail.com"
+              value={gmail}
+              onChangeText={(t) => {
+                setGmail(t);
+                setErrors((e) => ({ ...e, gmail: undefined }));
+              }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              error={errors.gmail}
+            />
+          </View>
 
           {/* PIN section */}
           <View style={styles.card}>

@@ -2410,3 +2410,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Remembers the last 5 unique Loading Point → Delivery pairs per driver (deduped by LP id/coords + delivery coords/address, most recent first, skips the trip being edited). Shown as a chip strip ("RECENT ROUTES FOR <driver>") above the Loading Point/Delivery Location row on Add Trip whenever a driver with history is selected. Tapping a chip re-picks BOTH the loading point (by saved id or coord match) and the delivery pin/address at once; the active route chip highlights.
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** ESLint clean; app boots; strip is hidden until a driver with past routed trips is selected (empty state verified — no chips for no driver).
+
+### Polish — Profile page card order (user request)
+- User: "My profile section page change — This edit business profile card add basic details card top showing." Moved the **Edit Business Profile** card to directly below the identity card, ABOVE the Basic Details card. Order now: Identity → Edit Business Profile → Basic Details → Login PIN → …
+**Files changed:** `frontend/app/profile.tsx`.
+**Verified:** preview — Edit Business Profile renders above Basic Details; lint clean.
