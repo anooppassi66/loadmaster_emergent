@@ -1436,7 +1436,7 @@ export default function CustomerLedgerScreen() {
                 onPress={() => setInvListOpen(true)}
                 style={[styles.footerBtn, { backgroundColor: colors.info }]}
               >
-                <Ionicons name="receipt-outline" size={16} color="#fff" />
+                <Ionicons name="receipt-outline" size={13} color="#fff" />
                 <Text style={styles.footerBtnText}>Invoices</Text>
               </Pressable>
             </>
@@ -2652,12 +2652,14 @@ const styles = StyleSheet.create({
   },
   footerBtn: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 9,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: 4,
   },
-  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
   menuBtn: {
     width: 40,
     height: 40,

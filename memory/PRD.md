@@ -2324,3 +2324,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trips in every tab are now grouped under date headers: dynamic label pill (TODAY / YESTERDAY / TOMORROW / N DAYS MORE / N DAYS AGO-grey) + actual date + load count ("3 loads"), with a material-wise line below ("M.Sand × 3 · 6MM × 1"). Group order: today → yesterday → future ascending → older past (most recent first). Per-card date label kept, now also shows YESTERDAY for yesterday's trips.
 **Files changed:** `frontend/app/trip-overview.tsx`.
 **Verified:** preview — New tab order TODAY(27-09, M.Sand × 3) → TOMORROW(28-09, 6MM × 1) → 34 DAYS MORE(31-10, 40MM × 1); Pending tab shows YESTERDAY(26-09, 6MM × 1); lint clean.
+
+### Polish — Ledger footer buttons made compact
+- User: "Botton size decrease". Footer buttons (+ Trip / + Payment / Invoices) on the customer ledger are now compact: paddingVertical 14→9, font 15→12.5, Invoices icon 16→13 inline with the text (row layout). Button height ~32px vs ~50px before.
+**Files changed:** `frontend/app/customer/[id].tsx`.
+**Verified:** preview — all three buttons fit in one compact row; lint clean.
