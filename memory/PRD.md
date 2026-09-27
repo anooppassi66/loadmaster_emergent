@@ -2372,3 +2372,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - On the Drivers management page (add-driver), tapping a saved driver card now navigates to the Driver Details page (/driver/[id]). The Remove button works independently (nested pressable). Picker mode unaffected.
 **Files changed:** `frontend/app/add-driver.tsx`.
 **Verified:** preview — tapping Pandu opens /driver/muevs7yb-rvmg5kj with the 5 section cards; lint clean.
+
+### Change — Trip purchase cost counts in driver expenses
+- User: "Trip Purchase add also driver expenses". The Driver Details EXPENSES figure now includes the purchase cost of the driver's trips (purchaseQuantity × purchaseRate, legacy costPerUnit × quantity fallback) plus direct expense entries; PROFIT = revenue − (purchases + expenses). Expenses section card shows "Purchases ₹X + N entries · total", and the Expenses sheet shows a breakdown line (trip purchases / other expenses / total).
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** Pandu — EXPENSES ₹99,865.00 (7 trips' purchase cost), PROFIT ₹26,725.00 (= ₹1,26,590 − ₹99,865); breakdown line renders; lint clean.

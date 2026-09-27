@@ -169,8 +169,20 @@ export default function DriverDetailsScreen() {
 
   const stats = useMemo(() => {
     const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const exp = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    return { revenue, expenses: exp, profit: revenue - exp, tripCount: trips.length };
+    // Trip purchase cost (COGS) counts towards the driver's expenses:
+    // prefer purchaseQuantity × purchaseRate, else legacy costPerUnit × qty.
+    const tripPurchases = trips.reduce((s, t) => {
+      if (t.purchaseQuantity != null && t.purchaseRate != null) {
+        return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+      }
+      if (t.costPerUnit != null && t.quantity != null) {
+        return s + Number(t.costPerUnit) * Number(t.quantity);
+      }
+      return s;
+    }, 0);
+    const direct = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const exp = direct + tripPurchases;
+    return { revenue, expenses: exp, tripPurchases, directExpenses: direct, profit: revenue - exp, tripCount: trips.length };
   }, [trips, expenses]);
 
   // ── Daily Bhatta ────────────────────────────────────────────────────
@@ -632,7 +644,7 @@ export default function DriverDetailsScreen() {
                       icon: "receipt-outline",
                       tint: colors.error,
                       label: "Expenses Details",
-                      sub: `${expenses.length} entr${expenses.length === 1 ? "y" : "ies"} · ${formatCurrency(stats.expenses)}`,
+                      sub: `Purchases ${formatCurrency(stats.tripPurchases)} + ${expenses.length} entr${expenses.length === 1 ? "y" : "ies"} · ${formatCurrency(stats.expenses)}`,
                     },
                   ]
                 : []),
@@ -1320,6 +1332,16 @@ export default function DriverDetailsScreen() {
                 Expenses ({expenses.length})
               </Text>
             </View>
+            {stats.tripPurchases > 0 ? (
+              <Text
+                style={[styles.secSub, { marginBottom: spacing.sm }]}
+                testID="driver-expenses-breakdown"
+              >
+                Trip purchases {formatCurrency(stats.tripPurchases)} · Other
+                expenses {formatCurrency(stats.directExpenses)} · Total{" "}
+                {formatCurrency(stats.expenses)}
+              </Text>
+            ) : null}
             {expenses.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>
