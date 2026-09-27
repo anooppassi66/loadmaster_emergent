@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -106,6 +107,10 @@ export default function DriverDetailsScreen() {
   });
   const [bhattaBusy, setBhattaBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Which detail section is open in the bottom sheet (null = none). */
+  const [sectionOpen, setSectionOpen] = useState<
+    null | "salary" | "attendance" | "bhatta" | "trips" | "expenses"
+  >(null);
   const [confirmDel, setConfirmDel] = useState(false);
 
   const load = useCallback(async () => {
@@ -583,7 +588,85 @@ export default function DriverDetailsScreen() {
           ) : null}
         </View>
 
-        {/* Monthly Salary Card */}
+        {/* Compact section list — the page stays clean; tapping a section
+            opens its full details in a bottom sheet (no navigation). */}
+        <View style={styles.secCard}>
+          {(
+            [
+              {
+                key: "salary" as const,
+                icon: "cash-outline",
+                tint: colors.brand,
+                label: "Salary Details",
+                sub:
+                  dailyRate > 0
+                    ? `Earned ${formatCurrency(earnedThisMonth)} · Balance ${formatCurrency(salaryBalance)}`
+                    : "No salary / rent set",
+              },
+              {
+                key: "attendance" as const,
+                icon: "calendar-outline",
+                tint: colors.info,
+                label: "Attendance Details",
+                sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable days this month`,
+              },
+              ...(!isSupervisor
+                ? [
+                    {
+                      key: "bhatta" as const,
+                      icon: "fast-food-outline",
+                      tint: "#B45309",
+                      label: "Allowances / Bhatta Details",
+                      sub: `Pending ${formatCurrency(bhattaTotals.pending)} · This month ${formatCurrency(bhattaTotals.total)}`,
+                    },
+                    {
+                      key: "trips" as const,
+                      icon: "cube-outline",
+                      tint: colors.success,
+                      label: "Trip Details",
+                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${formatCurrency(stats.revenue)}`,
+                    },
+                    {
+                      key: "expenses" as const,
+                      icon: "receipt-outline",
+                      tint: colors.error,
+                      label: "Expenses Details",
+                      sub: `${expenses.length} entr${expenses.length === 1 ? "y" : "ies"} · ${formatCurrency(stats.expenses)}`,
+                    },
+                  ]
+                : []),
+            ]
+          ).map((s, idx, arr) => (
+            <Pressable
+              key={s.key}
+              testID={`driver-sec-${s.key}`}
+              onPress={() => setSectionOpen(s.key)}
+              style={({ pressed }) => [
+                styles.secRow,
+                idx === arr.length - 1 && { borderBottomWidth: 0 },
+                pressed && { backgroundColor: colors.surfaceSecondary },
+              ]}
+            >
+              <View style={[styles.secIcon, { backgroundColor: `${s.tint}1A` }]}>
+                <Ionicons name={s.icon as any} size={17} color={s.tint} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.secLabel}>{s.label}</Text>
+                <Text style={styles.secSub} numberOfLines={1}>
+                  {s.sub}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Monthly Salary Card — inside the Salary Details bottom sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "salary"}
+          title="Salary Details"
+          onClose={() => setSectionOpen(null)}
+        >
         <View style={styles.salaryCard}>
           <View style={styles.salaryHeader}>
             <View style={{ flex: 1 }}>
@@ -955,8 +1038,14 @@ export default function DriverDetailsScreen() {
             })}
           </View>
         </View>
+        </SectionSheet>
 
-        {/* Attendance Card */}
+        {/* Attendance Card — inside the Attendance Details bottom sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "attendance"}
+          title="Attendance Details"
+          onClose={() => setSectionOpen(null)}
+        >
         {id ? (
           <AttendanceCard
             driverId={id}
@@ -964,11 +1053,17 @@ export default function DriverDetailsScreen() {
             onChange={load}
           />
         ) : null}
+        </SectionSheet>
 
         {/* Daily Bhatta — LOAD-wise records. Multiple loads on the same date
             stay as separate rows; Pending and Paid are grouped date-wise and
-            a day can be cleared in one tap without losing load history. */}
-        {!isSupervisor ? (
+            a day can be cleared in one tap without losing load history.
+            Inside the Allowances / Bhatta Details bottom sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "bhatta"}
+          title="Allowances / Bhatta Details"
+          onClose={() => setSectionOpen(null)}
+        >
         <Card>
           <Text style={styles.sectionTitle}>Daily Bhatta</Text>
           <Text style={styles.sectionSub}>
@@ -1172,11 +1267,14 @@ export default function DriverDetailsScreen() {
             </Text>
           ) : null}
         </Card>
-        ) : null}
+        </SectionSheet>
 
-        {/* Trips list — hidden for supervisors (performance data) */}
-        {!isSupervisor ? (
-          <>
+        {/* Trips list — inside the Trip Details bottom sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "trips"}
+          title="Trip Details"
+          onClose={() => setSectionOpen(null)}
+        >
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Trips ({trips.length})</Text>
             </View>
@@ -1208,8 +1306,14 @@ export default function DriverDetailsScreen() {
                 </Pressable>
               ))
             )}
+        </SectionSheet>
 
-            {/* Expenses list — hidden for supervisors */}
+        {/* Expenses list — inside the Expenses Details bottom sheet. */}
+        <SectionSheet
+          visible={sectionOpen === "expenses"}
+          title="Expenses Details"
+          onClose={() => setSectionOpen(null)}
+        >
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
                 Expenses ({expenses.length})
@@ -1237,8 +1341,7 @@ export default function DriverDetailsScreen() {
                 </View>
               ))
             )}
-          </>
-        ) : null}
+        </SectionSheet>
       </ScrollView>
 
       <ActionSheet
@@ -1287,6 +1390,57 @@ export default function DriverDetailsScreen() {
   );
 }
 
+/** Bottom-sheet wrapper for a detail section — slides up over the Driver
+ *  Details page (no navigation away) with a clear Close button. */
+function SectionSheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={styles.sheetBackdrop}>
+        <Pressable
+          testID="section-sheet-backdrop"
+          style={{ flex: 1 }}
+          onPress={onClose}
+        />
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <Pressable
+              testID="section-sheet-close"
+              onPress={onClose}
+              hitSlop={8}
+              style={styles.sheetClose}
+            >
+              <Ionicons name="close" size={18} color={colors.onSurface} />
+            </Pressable>
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: spacing.md }}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 function StatCell({
   label,
   value,
@@ -1316,6 +1470,79 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  secCard: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.xs,
+  },
+  secRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+    borderRadius: radius.sm,
+  },
+  secIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: -0.1,
+  },
+  secSub: {
+    fontSize: 11,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "600",
+    marginTop: 1,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.45)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: colors.surfaceSecondary,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: "92%",
+  },
+  sheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  sheetClose: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
   },
   card: {
     backgroundColor: colors.surface,

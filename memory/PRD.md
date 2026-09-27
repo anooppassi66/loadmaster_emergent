@@ -2329,3 +2329,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "Botton size decrease". Footer buttons (+ Trip / + Payment / Invoices) on the customer ledger are now compact: paddingVertical 14→9, font 15→12.5, Invoices icon 16→13 inline with the text (row layout). Button height ~32px vs ~50px before.
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** preview — all three buttons fit in one compact row; lint clean.
+
+### Redesign — Driver Details page: compact sections + bottom sheets
+- User request: keep the page clean — no expanded details; show 5 clickable sections (Salary, Attendance, Allowances/Bhatta, Trip, Expenses) that open full details in a bottom sheet without navigating away, with a clear Close button.
+- Main page now shows the driver header card (stats + profit) followed by 5 compact rows (icon, label, one-line summary, chevron). Each opens a `SectionSheet` bottom-sheet modal (slide-up, backdrop tap + X + Android back to close) containing the original full section content unchanged (salary card with month chips/pay/advance/slip/history, AttendanceCard, Daily Bhatta entry + pending/paid lists, trips list, expenses list). Supervisor visibility rules preserved (bhatta/trips/expenses hidden for supervisors).
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview (Pandu) — main page compact with all 5 sections; each sheet opens with full details and closes via X/backdrop; lint clean.
