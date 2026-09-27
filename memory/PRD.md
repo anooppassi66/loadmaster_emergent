@@ -2377,3 +2377,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "Trip Purchase add also driver expenses". The Driver Details EXPENSES figure now includes the purchase cost of the driver's trips (purchaseQuantity × purchaseRate, legacy costPerUnit × quantity fallback) plus direct expense entries; PROFIT = revenue − (purchases + expenses). Expenses section card shows "Purchases ₹X + N entries · total", and the Expenses sheet shows a breakdown line (trip purchases / other expenses / total).
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** Pandu — EXPENSES ₹99,865.00 (7 trips' purchase cost), PROFIT ₹26,725.00 (= ₹1,26,590 − ₹99,865); breakdown line renders; lint clean.
+
+### Fix — Driver Performance expenses include trip purchases
+- User: performance page showed EXPENSES ₹0.00 and full revenue as profit. `getDriverSummaries` (store.ts) now adds each driver's trip purchase cost (purchaseQuantity × purchaseRate, legacy costPerUnit × quantity) to their expenses, so per-driver cards and the TOTAL PROFIT header account for purchases — consistent with the Driver Details page and P&L.
+**Files changed:** `frontend/src/store.ts`.
+**Verified:** preview — Pandu EXPENSES ₹99,865.00, TOTAL PROFIT ₹26,725.00; lint clean.

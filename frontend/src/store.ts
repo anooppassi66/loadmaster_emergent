@@ -1739,11 +1739,24 @@ export async function getDriverSummaries(opts?: {
   return drivers.map((d) => {
     const dTrips = scopedTrips.filter((t) => t.driverId === d.id);
     const dExp = expenses.filter((e) => e.driverId === d.id && inRange(e.date || ""));
+    // Trip purchase cost (COGS) counts towards the driver's expenses —
+    // same formula as the P&L: purchaseQuantity × purchaseRate, else
+    // legacy costPerUnit × quantity.
+    const tripPurchases = dTrips.reduce((s, t) => {
+      if (t.purchaseQuantity != null && t.purchaseRate != null) {
+        return s + Number(t.purchaseQuantity) * Number(t.purchaseRate);
+      }
+      if (t.costPerUnit != null && t.quantity != null) {
+        return s + Number(t.costPerUnit) * Number(t.quantity);
+      }
+      return s;
+    }, 0);
     return {
       driver: d,
       tripCount: dTrips.length,
       revenue: dTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0),
-      expenses: dExp.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+      expenses:
+        dExp.reduce((s, e) => s + (Number(e.amount) || 0), 0) + tripPurchases,
     };
   });
 }
