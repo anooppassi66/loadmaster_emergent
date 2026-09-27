@@ -69,6 +69,25 @@ function tripDateISO(t: Trip): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Whole days from today (local midnight) to the trip date:
+    0 = today, 1 = tomorrow, 2 = day after, negative = past. */
+function tripDayDiff(t: Trip): number {
+  const d = new Date(`${tripDateISO(t)}T00:00:00`);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((d.getTime() - today.getTime()) / 86400000);
+}
+
+/** Dynamic date label shown next to the status badge on every trip card:
+    TODAY / TOMORROW / N DAYS MORE. Past dates show nothing. */
+function tripDateLabel(t: Trip): string | null {
+  const diff = tripDayDiff(t);
+  if (diff < 0) return null;
+  if (diff === 0) return "TODAY";
+  if (diff === 1) return "TOMORROW";
+  return `${diff} DAYS MORE`;
+}
+
 export default function TripOverviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -310,8 +329,21 @@ function TripCard({
         <Text style={styles.customer} numberOfLines={1}>
           {trip.customerName || "-"}
         </Text>
-        <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
-          <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
+        <View style={styles.badgeRow}>
+          {(() => {
+            const lbl = tripDateLabel(trip);
+            return lbl ? (
+              <View
+                style={styles.datePill}
+                testID={`trip-date-label-${trip.id}`}
+              >
+                <Text style={styles.datePillText}>{lbl}</Text>
+              </View>
+            ) : null;
+          })()}
+          <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
+            <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
+          </View>
         </View>
       </View>
       <View style={styles.rowLine}>
@@ -478,6 +510,19 @@ const styles = StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   statusText: {
     color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  badgeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  datePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: "#FEF3C7",
+  },
+  datePillText: {
+    color: "#92400E",
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.6,

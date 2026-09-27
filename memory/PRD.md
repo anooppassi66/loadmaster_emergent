@@ -2312,3 +2312,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request: add a preview icon to invoice cards. Each card in QuotesList now has an eye "Preview" action (first in the actions row, brand blue) that opens a full-screen in-app preview modal rendering the exact invoice/quote document (WebView native / scaled iframe web), title "Invoice INV-014" (short number format). Close X top-left.
 **Files changed:** `frontend/src/QuotesList.tsx`.
 **Verified:** preview — 2 Preview buttons on Sandeep's invoices; tapping opens the full INV-014 tax invoice document; lint clean.
+
+### Feature — Dynamic trip-date label on Trip Overview cards
+- User request: every Trip Card shows a dynamic date label next to the NEW badge: today → "TODAY", tomorrow → "TOMORROW", +N days → "N DAYS MORE" (dynamic, computed from the current date on each render; no hard-coding). Past dates show no label.
+- Implementation: `tripDayDiff` (whole-day diff vs local midnight) + `tripDateLabel` helpers in `frontend/app/trip-overview.tsx`; amber pill (`#FEF3C7`/`#92400E`, same pill shape/typography as the status badge) rendered left of the status badge on all tabs (New/Pending/Cancelled). Layout, spacing, fonts otherwise unchanged.
+**Files changed:** `frontend/app/trip-overview.tsx`.
+**Verified:** preview — 2026-09-28 trips show "TOMORROW", 2026-09-27 trips show "TODAY" (today is 2026-09-27); labels sit beside NEW badge; lint clean.
