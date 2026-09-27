@@ -885,13 +885,16 @@ export default function DriverDetailsScreen() {
           <View style={styles.paySalaryRow}>
             <Pressable
               testID="driver-pay-salary-btn"
-              onPress={() =>
+              onPress={() => {
+                // Close the sheet first — otherwise the pushed page opens
+                // UNDER the open modal and looks broken.
+                setSectionOpen(null);
                 router.push(
                   `/add-expense?category=${encodeURIComponent(
                     "Driver Salary",
                   )}&driverId=${id}`,
-                )
-              }
+                );
+              }}
               style={({ pressed }) => [
                 styles.paySalaryBtn,
                 { flex: 1 },
@@ -908,13 +911,15 @@ export default function DriverDetailsScreen() {
             <View style={{ width: spacing.sm }} />
             <Pressable
               testID="driver-give-advance-btn"
-              onPress={() =>
+              onPress={() => {
+                // Close the sheet first — see Pay Salary above.
+                setSectionOpen(null);
                 router.push(
                   `/add-expense?category=${encodeURIComponent(
                     "Driver Advance",
                   )}&driverId=${id}`,
-                )
-              }
+                );
+              }}
               style={({ pressed }) => [
                 styles.paySalaryBtn,
                 {
@@ -1303,7 +1308,12 @@ export default function DriverDetailsScreen() {
                 <Pressable
                   key={t.id}
                   testID={`driver-trip-${t.id}`}
-                  onPress={() => router.push(`/customer/${t.customerId}`)}
+                  onPress={() => {
+                    // Close the sheet first so the customer page doesn't
+                    // open under the modal.
+                    setSectionOpen(null);
+                    router.push(`/customer/${t.customerId}`);
+                  }}
                   style={({ pressed }) => [
                     styles.tripCard,
                     pressed && { opacity: 0.9 },

@@ -2387,3 +2387,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - TRIPS moved out of the stats row into a badge beside the driver name (same tripCountBadge design as Driver Performance). Stats row now keeps only REVENUE + EXPENSES together; PROFIT pill unchanged. Driver Performance page already had this layout — both screens now match. No color/font/spacing changes.
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview — "7 TRIPS" badge beside Pandu name, Revenue/Expenses row, profit pill intact; lint clean.
+
+### Fix — Pay / Give Advance buttons broken inside Salary sheet
+- User: clicking Pay or Give Advance showed an error / went to a broken page. Cause: the buttons pushed /add-expense while the SectionSheet modal stayed open on top, hiding the new page. Fix: close the sheet before navigating (Pay Salary, Give Advance, and trip-row taps in the Trip Details sheet).
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview — Pay ₹4,600.00 closes the sheet and opens Add Expense with Driver Salary category + Pandu pre-selected; lint clean.
