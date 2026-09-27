@@ -36,10 +36,9 @@ import type { CustomerBalance } from "../../src/store";
 import type { Payment, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
-import { apiGetBusinessSettings, apiPatchBusinessSettings } from "../../src/api";
+import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
-import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
@@ -61,8 +60,6 @@ export default function HomeScreen() {
   const [businessName, setBusinessName] = useState("GSM Suppliers");
   const [logo, setLogo] = useState<string | undefined>();
   const [logoFailed, setLogoFailed] = useState(false);
-  const [logoSheetOpen, setLogoSheetOpen] = useState(false);
-  const toast = useToast();
   const { user: me } = useAuth();
   const isSuperAdmin = me?.role === "super_admin";
   const [admins, setAdmins] = useState<User[]>([]);
@@ -240,14 +237,9 @@ export default function HomeScreen() {
         <View style={styles.heroBrandRow}>
           <Pressable
             testID="home-logo-edit"
-            onPress={() =>
-              hasAccess(me, "canEditBranding")
-                ? setLogoSheetOpen(true)
-                : undefined
-            }
+            onPress={() => router.push("/profile")}
             hitSlop={6}
             style={styles.logoWrap}
-            disabled={!hasAccess(me, "canEditBranding")}
           >
             {logo && !logoFailed ? (
               <Image
@@ -867,57 +859,6 @@ export default function HomeScreen() {
           }}
         />
       ) : null}
-
-      <ActionSheet
-        testID="home-logo-sheet"
-        visible={logoSheetOpen}
-        onClose={() => setLogoSheetOpen(false)}
-        title="Business logo"
-        subtitle={
-          logo ? "Change or remove your current logo" : "Add a logo to your dashboard"
-        }
-        actions={[
-          {
-            key: "change",
-            label: logo ? "Change logo" : "Upload logo",
-            icon: "📷",
-            tone: "brand",
-            onPress: () => {
-              setLogoSheetOpen(false);
-              router.push("/business-settings");
-            },
-          },
-          ...(logo
-            ? [
-                {
-                  key: "remove",
-                  label: "Remove logo",
-                  icon: "🗑️",
-                  tone: "danger" as const,
-                  onPress: async () => {
-                    setLogoSheetOpen(false);
-                    try {
-                      const scope = await getMyAdminScope();
-                      // Empty string clears the field server-side.
-                      await apiPatchBusinessSettings(
-                        { logo: "" } as any,
-                        scope,
-                      );
-                      setLogo(undefined);
-                      setLogoFailed(false);
-                      toast.show("Logo removed");
-                    } catch (e: any) {
-                      toast.show(
-                        e?.message || "Could not remove logo",
-                        "error",
-                      );
-                    }
-                  },
-                },
-              ]
-            : []),
-        ]}
-      />
     </View>
   );
 }

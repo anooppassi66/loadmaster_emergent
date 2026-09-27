@@ -2415,3 +2415,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "My profile section page change — This edit business profile card add basic details card top showing." Moved the **Edit Business Profile** card to directly below the identity card, ABOVE the Basic Details card. Order now: Identity → Edit Business Profile → Basic Details → Login PIN → …
 **Files changed:** `frontend/app/profile.tsx`.
 **Verified:** preview — Edit Business Profile renders above Basic Details; lint clean.
+
+### Change — Home logo tap opens My Profile
+- User: "When I click logo icon go to my profile page." Tapping the business logo in the Home header now navigates straight to /profile (which has the Edit Business Profile card on top). The old logo ActionSheet (Change/Remove logo options) was removed as dead code, along with its unused state/imports.
+**Files changed:** `frontend/app/(tabs)/index.tsx`.
+**Verified:** preview — logo tap lands on /profile with Edit Business Profile section; lint clean.
