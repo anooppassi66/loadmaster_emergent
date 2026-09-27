@@ -1913,22 +1913,30 @@ const styles = StyleSheet.create({
   salaryRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    padding: spacing.xs,
     marginBottom: spacing.md,
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   salaryCell: {
-    // 2×2 grid — each cell takes half the row minus the gap so four
-    // amounts never collide, no matter how long the ₹ value gets.
-    width: "48.8%",
+    // 2×2 grid of CARDS — each amount is its own bordered card with a
+    // subtle shadow so it stands out on the white sheet.
+    width: "48%",
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } as any)
+      : {
+          shadowColor: "#0F172A",
+          shadowOpacity: 0.08,
+          shadowRadius: 3,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 2,
+        }),
   },
   salaryCellLabel: {
     fontSize: 10,

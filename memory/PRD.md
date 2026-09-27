@@ -2352,3 +2352,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: apply card design to each section row, remove the outer container. Each of the 5 sections (Salary / Attendance / Allowances-Bhatta / Trip / Expenses) is now its own white rounded card with border and spacing between cards; the single outer rounded container wrapping all rows is removed. Row dividers removed (no longer needed).
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview — 5 individual cards, 1px border + 20px radius each; lint clean.
+
+### Polish — Salary grid as individual cards
+- User asked for card-style design on the salary figures. Earned / Paid / Advance / Balance are now four separate white cards (1px border, rounded corners, subtle shadow) in a 2×2 grid on the clean white sheet; the grey container wrapper is gone so each card stands out.
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview — four distinct bordered cards render in the Salary Details sheet; lint clean.
