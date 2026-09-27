@@ -2362,3 +2362,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "Not looking good containers apply" (Attendance sheet stats looked flat). PRESENT / HALF / ABSENT / DAYS are now four individual bordered cards with subtle shadow (same card style as the salary grid); grey container strip and vertical dividers removed. Applies to the Attendance Details sheet and the standalone attendance page.
 **Files changed:** `frontend/src/AttendanceCard.tsx`.
 **Verified:** preview — four stat cards render cleanly in the Attendance Details sheet; lint clean.
+
+### Polish — Bordered container card design for all detail sheets (user-approved)
+- Per user's mockup: every detail sheet (Salary / Attendance / Bhatta / Trips / Expenses) now wraps its content in one white bordered rounded container card (`sheetCard` in SectionSheet). Inner stat cells (salary Earned/Paid/Advance/Balance, attendance PRESENT/HALF/ABSENT/DAYS) are soft grey cells without borders/shadows, matching the mockup.
+**Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/AttendanceCard.tsx`.
+**Verified:** preview — Salary and Trip sheets render with the bordered container and soft grey cells; lint clean.

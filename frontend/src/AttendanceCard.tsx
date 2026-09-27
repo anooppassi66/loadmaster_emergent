@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { setAttendance } from "./store";
@@ -361,24 +361,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   attStatCell: {
-    // Each stat is its own card — border + subtle shadow, stands out on
-    // both the attendance page and the white bottom sheet.
+    // Soft grey cell inside the bordered container card.
     flex: 1,
     alignItems: "center",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
-    ...(Platform.OS === "web"
-      ? ({ boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } as any)
-      : {
-          shadowColor: "#0F172A",
-          shadowOpacity: 0.08,
-          shadowRadius: 3,
-          shadowOffset: { width: 0, height: 1 },
-          elevation: 2,
-        }),
   },
   attStatLabel: {
     fontSize: 9,

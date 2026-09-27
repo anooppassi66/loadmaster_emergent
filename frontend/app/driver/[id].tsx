@@ -1434,7 +1434,9 @@ function SectionSheet({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: spacing.md }}
           >
-            {children}
+            {/* Single bordered container card around the section content
+                (user-approved design). */}
+            <View style={styles.sheetCard}>{children}</View>
           </ScrollView>
         </View>
       </View>
@@ -1551,6 +1553,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
+  },
+  sheetCard: {
+    // Bordered container card that wraps a detail section's content.
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0 1px 4px rgba(15,23,42,0.06)" } as any)
+      : {
+          shadowColor: "#0F172A",
+          shadowOpacity: 0.06,
+          shadowRadius: 4,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 2,
+        }),
   },
   card: {
     backgroundColor: colors.surface,
@@ -1917,26 +1936,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   salaryCell: {
-    // 2×2 grid of CARDS — each amount is its own bordered card with a
-    // subtle shadow so it stands out on the white sheet.
+    // 2×2 grid — soft grey cells inside the bordered container card.
     width: "48%",
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     paddingVertical: spacing.md,
-    ...(Platform.OS === "web"
-      ? ({ boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } as any)
-      : {
-          shadowColor: "#0F172A",
-          shadowOpacity: 0.08,
-          shadowRadius: 3,
-          shadowOffset: { width: 0, height: 1 },
-          elevation: 2,
-        }),
   },
   salaryCellLabel: {
     fontSize: 10,
