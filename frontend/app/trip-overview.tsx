@@ -14,7 +14,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
-import { cancelTrip, deleteTrip, listTrips, restoreTrip } from "../src/store";
+import { cancelTrip, deleteTrip, formatDate, listTrips, restoreTrip } from "../src/store";
 import type { Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
@@ -79,13 +79,34 @@ function tripDayDiff(t: Trip): number {
 }
 
 /** Dynamic date label shown next to the status badge on every trip card:
-    TODAY / TOMORROW / N DAYS MORE. Past dates show nothing. */
+    TODAY / TOMORROW / N DAYS MORE / YESTERDAY. Older past dates show
+    nothing (the group header already carries the date). */
 function tripDateLabel(t: Trip): string | null {
   const diff = tripDayDiff(t);
-  if (diff < 0) return null;
   if (diff === 0) return "TODAY";
   if (diff === 1) return "TOMORROW";
-  return `${diff} DAYS MORE`;
+  if (diff === -1) return "YESTERDAY";
+  if (diff > 1) return `${diff} DAYS MORE`;
+  return null;
+}
+
+/** Group-header label for a date bucket. */
+function dateGroupLabel(diff: number): string {
+  if (diff === 0) return "TODAY";
+  if (diff === 1) return "TOMORROW";
+  if (diff === -1) return "YESTERDAY";
+  if (diff > 1) return `${diff} DAYS MORE`;
+  return `${-diff} DAYS AGO`;
+}
+
+/** Material-wise load count line for a date group, e.g. "M.Sand × 2 · 6MM × 1". */
+function materialCounts(list: Trip[]): string {
+  const m = new Map<string, number>();
+  for (const t of list) {
+    const k = (t.materialName || "—").trim() || "—";
+    m.set(k, (m.get(k) || 0) + 1);
+  }
+  return [...m.entries()].map(([k, n]) => `${k} × ${n}`).join("  ·  ");
 }
 
 export default function TripOverviewScreen() {
@@ -143,6 +164,36 @@ export default function TripOverviewScreen() {
 
   const counts = { new: buckets.new.length, pending: buckets.pending.length, cancelled: buckets.cancelled.length };
   const filtered = buckets[active];
+
+  /** Date-grouped view of the active tab. Group order: TODAY first, then
+      YESTERDAY, then future dates ascending (TOMORROW, 2 DAYS MORE, …),
+      then older past dates (most recent first). */
+  const dateGroups = useMemo(() => {
+    const byDate = new Map<string, Trip[]>();
+    for (const t of filtered) {
+      const iso = tripDateISO(t);
+      const arr = byDate.get(iso) || [];
+      arr.push(t);
+      byDate.set(iso, arr);
+    }
+    const todayStart = new Date(`${today}T00:00:00`).getTime();
+    return [...byDate.entries()]
+      .map(([iso, list]) => ({
+        iso,
+        diff: Math.round(
+          (new Date(`${iso}T00:00:00`).getTime() - todayStart) / 86400000,
+        ),
+        list,
+      }))
+      .sort((a, b) => {
+        // Rank: today=0, yesterday=1, future=2, older past=3
+        const ra = a.diff === 0 ? 0 : a.diff === -1 ? 1 : a.diff > 0 ? 2 : 3;
+        const rb = b.diff === 0 ? 0 : b.diff === -1 ? 1 : b.diff > 0 ? 2 : 3;
+        if (ra !== rb) return ra - rb;
+        if (ra === 2) return a.diff - b.diff; // future ascending
+        return b.diff - a.diff; // past: most recent first
+      });
+  }, [filtered, today]);
 
   const onCancel = useCallback(
     (t: Trip) => {
@@ -271,17 +322,47 @@ export default function TripOverviewScreen() {
             </Text>
           </View>
         ) : (
-          filtered.map((t) => (
-            <TripCard
-              key={t.id}
-              trip={t}
-              statusColor={TABS.find((x) => x.key === active)!.color}
-              statusLabel={active}
-              onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
-              onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
-              onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
-              onReload={active === "cancelled" ? () => onReload(t) : undefined}
-            />
+          dateGroups.map((g) => (
+            <View key={g.iso} style={styles.dateGroup}>
+              {/* Date header: dynamic label + actual date + material-wise
+                  load count for that date. */}
+              <View style={styles.dateHead} testID={`date-group-${g.iso}`}>
+                <View
+                  style={[
+                    styles.datePill,
+                    g.diff <= -2 && { backgroundColor: colors.surfaceTertiary },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.datePillText,
+                      g.diff <= -2 && { color: colors.onSurfaceSecondary },
+                    ]}
+                  >
+                    {dateGroupLabel(g.diff)}
+                  </Text>
+                </View>
+                <Text style={styles.dateHeadText}>
+                  {formatDate(`${g.iso}T00:00:00`)}
+                </Text>
+                <Text style={styles.dateHeadCount}>
+                  {g.list.length} load{g.list.length === 1 ? "" : "s"}
+                </Text>
+              </View>
+              <Text style={styles.dateHeadSub}>{materialCounts(g.list)}</Text>
+              {g.list.map((t) => (
+                <TripCard
+                  key={t.id}
+                  trip={t}
+                  statusColor={TABS.find((x) => x.key === active)!.color}
+                  statusLabel={active}
+                  onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
+                  onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
+                  onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
+                  onReload={active === "cancelled" ? () => onReload(t) : undefined}
+                />
+              ))}
+            </View>
           ))
         )}
       </ScrollView>
@@ -526,6 +607,33 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 0.6,
+  },
+  dateGroup: { marginBottom: spacing.xs },
+  dateHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  dateHeadText: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.1,
+    flex: 1,
+  },
+  dateHeadCount: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  dateHeadSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
+    marginBottom: spacing.xs,
+    marginLeft: 2,
   },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   rowText: { fontSize: 13, color: colors.onSurface, flex: 1 },

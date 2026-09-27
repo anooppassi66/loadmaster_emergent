@@ -2318,3 +2318,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Implementation: `tripDayDiff` (whole-day diff vs local midnight) + `tripDateLabel` helpers in `frontend/app/trip-overview.tsx`; amber pill (`#FEF3C7`/`#92400E`, same pill shape/typography as the status badge) rendered left of the status badge on all tabs (New/Pending/Cancelled). Layout, spacing, fonts otherwise unchanged.
 **Files changed:** `frontend/app/trip-overview.tsx`.
 **Verified:** preview — 2026-09-28 trips show "TOMORROW", 2026-09-27 trips show "TODAY" (today is 2026-09-27); labels sit beside NEW badge; lint clean.
+
+### Feature — Trip Overview date-grouped ordering + material-wise load counts
+- User request: order trips TODAY first, then YESTERDAY, then future dates ascending (TOMORROW, 2 DAYS MORE … N DAYS MORE), with material-wise load counts under each date.
+- Trips in every tab are now grouped under date headers: dynamic label pill (TODAY / YESTERDAY / TOMORROW / N DAYS MORE / N DAYS AGO-grey) + actual date + load count ("3 loads"), with a material-wise line below ("M.Sand × 3 · 6MM × 1"). Group order: today → yesterday → future ascending → older past (most recent first). Per-card date label kept, now also shows YESTERDAY for yesterday's trips.
+**Files changed:** `frontend/app/trip-overview.tsx`.
+**Verified:** preview — New tab order TODAY(27-09, M.Sand × 3) → TOMORROW(28-09, 6MM × 1) → 34 DAYS MORE(31-10, 40MM × 1); Pending tab shows YESTERDAY(26-09, 6MM × 1); lint clean.
