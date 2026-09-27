@@ -2392,3 +2392,21 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: clicking Pay or Give Advance showed an error / went to a broken page. Cause: the buttons pushed /add-expense while the SectionSheet modal stayed open on top, hiding the new page. Fix: close the sheet before navigating (Pay Salary, Give Advance, and trip-row taps in the Trip Details sheet).
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview — Pay ₹4,600.00 closes the sheet and opens Add Expense with Driver Salary category + Pandu pre-selected; lint clean.
+
+### Feature — Business Branding shortcut on Profile page
+- User request: add the logo/business-name/tagline branding section (from Business Settings) to Profile. Added a Business Branding card on Profile (admin + super_admin only) with the business icon, title, description ("Logo, business name and tagline shown on the login screen, home header, and printed PDF statements") and chevron. Tapping opens /business-settings (the full editor with logo Change/Remove, Business Name, Tagline, GST address, GSTIN, phone, email). Keeps a single source of truth for branding.
+**Files changed:** `frontend/app/profile.tsx`.
+**Verified:** preview — card visible on Profile; tap navigates to Business Settings; lint clean.
+
+### Change — Edit Business Profile section on Profile page (supersedes Business Branding shortcut)
+- User: "Move the Business Name and Tagline fields from the current Login/Business Setup section to the Profile Page. Add an Edit Business Profile section in Profile with: Business Logo, Business Name, Tagline." Also "just this card only add in my profile page, not the complete section" (screenshot of the logo card).
+- Profile page (admin + super_admin only) now has an **Edit Business Profile** section: nested white logo card (preview, Change/Camera/Remove pills, 256×256 hint), then Business Name and Tagline fields. Tagline/logo are loaded from tenant business_settings (with separate originals for dirty detection); businessName prefers the settings value over the user-record copy. Saving patches business_settings with only the changed keys; logo Remove sends "" (backend PATCH drops null/undefined, so "" is required to actually clear the saved logo). Save does NOT require the current PIN (non-sensitive). The old "Business Branding" shortcut card was removed.
+- Business Settings page (/business-settings): Business Name and Tagline fields REMOVED (now owned by Profile). Logo card kept (subtitle now "Logo, GST & bank details"); GST/address/GSTIN/phone/email/bank fields untouched. Save no longer sends businessName/tagline. Logo Remove now persists (sends "" instead of undefined).
+- Logo picker helper moved to shared module `src/logoPicker.ts` (pickAndCompressLogo) used by both screens; wrapped in withAppLockSuppressed on both.
+**Files changed:** `frontend/app/profile.tsx`, `frontend/app/business-settings.tsx`, `frontend/src/logoPicker.ts` (new).
+**Verified:** preview — Profile shows section with live logo/name/tagline (GSM Suppliers / King); tagline edit saved via Profile persisted to backend business_settings while GST/bank fields stayed intact (reverted test value after); Business Settings no longer shows name/tagline; ESLint + tsc clean for touched files.
+
+### Feature — Route History on Add Trip (P3)
+- Remembers the last 5 unique Loading Point → Delivery pairs per driver (deduped by LP id/coords + delivery coords/address, most recent first, skips the trip being edited). Shown as a chip strip ("RECENT ROUTES FOR <driver>") above the Loading Point/Delivery Location row on Add Trip whenever a driver with history is selected. Tapping a chip re-picks BOTH the loading point (by saved id or coord match) and the delivery pin/address at once; the active route chip highlights.
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** ESLint clean; app boots; strip is hidden until a driver with past routed trips is selected (empty state verified — no chips for no driver).

@@ -30,7 +30,7 @@ import {
   StorageQuotaError,
   updateTrip,
 } from "../src/store";
-import type { Customer, Driver, LoadingPoint, Material, Vehicle } from "../src/types";
+import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -137,6 +137,7 @@ export default function AddTripScreen() {
   );
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
@@ -235,6 +236,7 @@ export default function AddTripScreen() {
     setVehicles(v);
     setDrivers(dr);
     setLoadingPoints(lps);
+    setAllTrips(trips);
     // Auto-suggest the next DC number for a brand-new trip. Never overwrite
     // something the user already typed (functional update keeps `cur`).
     if (!params.editId) {
@@ -479,6 +481,123 @@ export default function AddTripScreen() {
           : null,
       ),
     [selectedLp, deliveryLat, deliveryLng],
+  );
+
+  // Route history — the last 5 unique (Loading Point → Delivery) pairs the
+  // currently-selected driver has ever done. Tapping a chip re-picks BOTH
+  // points at once so operators don't have to hunt through pickers when a
+  // driver does the same route day after day. We dedupe by a lat/lng key
+  // (rounded to 4dp ≈ 11 m) so tiny GPS jitter doesn't fragment the list.
+  const driverRouteHistory = useMemo(() => {
+    if (!driverId) return [] as {
+      key: string;
+      loadingPointId: string | null;
+      loadingPointName: string;
+      loadingLat: number | null;
+      loadingLng: number | null;
+      deliveryLat: number | null;
+      deliveryLng: number | null;
+      deliveryAddress: string;
+      distanceKm: number | null;
+    }[];
+    const rnd = (n: number | null | undefined) =>
+      n == null ? "" : (Math.round(n * 10000) / 10000).toFixed(4);
+    const seen = new Set<string>();
+    const out: {
+      key: string;
+      loadingPointId: string | null;
+      loadingPointName: string;
+      loadingLat: number | null;
+      loadingLng: number | null;
+      deliveryLat: number | null;
+      deliveryLng: number | null;
+      deliveryAddress: string;
+      distanceKm: number | null;
+    }[] = [];
+    // Skip the trip we're currently editing so we don't recommend the
+    // very row the user is looking at.
+    const excludeId = params.editId as string | undefined;
+    const sorted = [...allTrips]
+      .filter(
+        (t) =>
+          t.driverId === driverId &&
+          t.id !== excludeId &&
+          // Must have at least a loading side (either a saved LP id, a name,
+          // or GPS coords) so we can render a meaningful "from" label.
+          (t.loadingPointId ||
+            t.loadingPointName ||
+            (t.loadingLat != null && t.loadingLng != null)) &&
+          // Must have at least a delivery side (coords OR a typed address).
+          ((t.deliveryLat != null && t.deliveryLng != null) ||
+            (t.deliveryAddress && t.deliveryAddress.trim().length > 0)),
+      )
+      .sort((a, b) =>
+        (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
+      );
+    for (const t of sorted) {
+      const lpName =
+        (t.loadingPointId
+          ? loadingPoints.find((lp) => lp.id === t.loadingPointId)?.name
+          : "") ||
+        t.loadingPointName ||
+        "";
+      const lpLat = t.loadingLat ?? null;
+      const lpLng = t.loadingLng ?? null;
+      const key =
+        (t.loadingPointId || `${rnd(lpLat)},${rnd(lpLng)}|${lpName.toLowerCase()}`) +
+        "→" +
+        (rnd(t.deliveryLat) +
+          "," +
+          rnd(t.deliveryLng) +
+          "|" +
+          (t.deliveryAddress || "").trim().toLowerCase());
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        key,
+        loadingPointId: t.loadingPointId ?? null,
+        loadingPointName: lpName,
+        loadingLat: lpLat,
+        loadingLng: lpLng,
+        deliveryLat: t.deliveryLat ?? null,
+        deliveryLng: t.deliveryLng ?? null,
+        deliveryAddress: (t.deliveryAddress || "").trim(),
+        distanceKm: t.distanceKm ?? null,
+      });
+      if (out.length >= 5) break;
+    }
+    return out;
+  }, [allTrips, driverId, loadingPoints, params.editId]);
+
+  // Apply a saved route in one tap: sets both the loading-point (creating
+  // a fresh in-memory record if the previous LP was deleted but we still
+  // have its coords) and the delivery pin/address at the same time.
+  const applyRouteFromHistory = useCallback(
+    (r: (typeof driverRouteHistory)[number]) => {
+      // Loading side — prefer the still-existing LP record; otherwise fall
+      // back to matching by coords; otherwise leave the current selection.
+      let nextLpId: string | null = null;
+      if (r.loadingPointId && loadingPoints.some((lp) => lp.id === r.loadingPointId)) {
+        nextLpId = r.loadingPointId;
+      } else if (r.loadingLat != null && r.loadingLng != null) {
+        const match = loadingPoints.find(
+          (lp) =>
+            lp.lat != null &&
+            lp.lng != null &&
+            Math.abs((lp.lat as number) - (r.loadingLat as number)) < 0.0002 &&
+            Math.abs((lp.lng as number) - (r.loadingLng as number)) < 0.0002,
+        );
+        if (match) nextLpId = match.id;
+      }
+      setLoadingPointId(nextLpId);
+      setDeliveryLat(r.deliveryLat);
+      setDeliveryLng(r.deliveryLng);
+      setDeliveryAddress(r.deliveryAddress || "");
+      toast.success(
+        `Route applied${r.loadingPointName ? ` · ${r.loadingPointName}` : ""}`,
+      );
+    },
+    [loadingPoints, toast],
   );
 
   // Capture the driver's current GPS as the delivery location (legacy
@@ -966,6 +1085,97 @@ export default function AddTripScreen() {
           )}
 
           {/* --- GPS-based distance section --------------------------- */}
+          {driverRouteHistory.length > 0 && !isLoadingStep ? (
+            <View style={styles.routeHistoryWrap}>
+              <View style={styles.routeHistoryHeader}>
+                <Ionicons name="repeat" size={12} color={colors.brand} />
+                <Text style={styles.routeHistoryLabel}>
+                  Recent routes for {driverName || "this driver"}
+                </Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.routeHistoryScroll}
+              >
+                {driverRouteHistory.map((r) => {
+                  const fromLabel =
+                    r.loadingPointName ||
+                    (r.loadingLat != null && r.loadingLng != null
+                      ? `${r.loadingLat.toFixed(3)}, ${r.loadingLng.toFixed(3)}`
+                      : "Loading");
+                  const toLabel = r.deliveryAddress
+                    ? r.deliveryAddress.split(",")[0]
+                    : r.deliveryLat != null && r.deliveryLng != null
+                      ? `${r.deliveryLat.toFixed(3)}, ${r.deliveryLng.toFixed(3)}`
+                      : "Delivery";
+                  const active =
+                    (loadingPointId
+                      ? loadingPointId === r.loadingPointId
+                      : selectedLp == null && r.loadingPointId == null) &&
+                    deliveryLat != null &&
+                    deliveryLng != null &&
+                    r.deliveryLat != null &&
+                    r.deliveryLng != null &&
+                    Math.abs(deliveryLat - r.deliveryLat) < 0.0002 &&
+                    Math.abs(deliveryLng - r.deliveryLng) < 0.0002;
+                  return (
+                    <Pressable
+                      key={r.key}
+                      testID={`add-trip-route-history-${r.key}`}
+                      onPress={() => applyRouteFromHistory(r)}
+                      style={({ pressed }) => [
+                        styles.routeChip,
+                        active && styles.routeChipActive,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.routeChipText,
+                          active && styles.routeChipTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {fromLabel}
+                      </Text>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={11}
+                        color={active ? colors.onBrand : colors.muted}
+                      />
+                      <Text
+                        style={[
+                          styles.routeChipText,
+                          active && styles.routeChipTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {toLabel}
+                      </Text>
+                      {r.distanceKm != null ? (
+                        <View
+                          style={[
+                            styles.routeChipKm,
+                            active && styles.routeChipKmActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.routeChipKmText,
+                              active && styles.routeChipKmTextActive,
+                            ]}
+                          >
+                            {r.distanceKm} km
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
           <View style={styles.gpsRow}>
             <View style={styles.gpsCol}>
               <Text style={styles.gpsLabel}>
@@ -1633,6 +1843,75 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: 8,
     marginBottom: spacing.sm,
+  },
+  routeHistoryWrap: {
+    marginBottom: spacing.sm,
+    padding: 10,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  routeHistoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  routeHistoryLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.brand,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  routeHistoryScroll: {
+    gap: 8,
+    paddingRight: 4,
+  },
+  routeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    maxWidth: 260,
+  },
+  routeChipActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  routeChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurface,
+    maxWidth: 90,
+  },
+  routeChipTextActive: {
+    color: colors.onBrand,
+  },
+  routeChipKm: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandSecondary,
+    marginLeft: 2,
+  },
+  routeChipKmActive: {
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+  routeChipKmText: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.onBrandSecondary,
+    fontFamily: monoFont,
+  },
+  routeChipKmTextActive: {
+    color: colors.onBrand,
   },
   gpsCol: {
     flex: 1,

@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,9 +14,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
-import { signOut, updateUser } from "../src/store";
+import { getMyAdminScope, signOut, updateUser } from "../src/store";
 import { verifyPinLocal } from "../src/pinHash";
 import {
+  apiGetBusinessSettings,
   apiListTrustedDevices,
   apiPatchBusinessSettings,
   apiRevokeTrustedDevice,
@@ -33,6 +35,8 @@ import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
+import { pickAndCompressLogo } from "../src/logoPicker";
+import { withAppLockSuppressed } from "../src/AppLock";
 
 /**
  * Self-service profile editor — every signed-in user can update their own
@@ -55,6 +59,16 @@ export default function ProfileScreen() {
   const [phone, setPhone] = useState("");
   const [gmail, setGmail] = useState("");
   const [businessName, setBusinessName] = useState("");
+  // Edit Business Profile — tagline + logo come from the tenant's
+  // business_settings (not the user record), so keep separate originals
+  // for dirty detection. `originalBizName` lets the saved settings value
+  // win over the user-record copy when they differ.
+  const [tagline, setTagline] = useState("");
+  const [logo, setLogo] = useState<string | undefined>(undefined);
+  const [originalBizName, setOriginalBizName] = useState<string | null>(null);
+  const [originalTagline, setOriginalTagline] = useState("");
+  const [originalLogo, setOriginalLogo] = useState("");
+  const [logoBusy, setLogoBusy] = useState(false);
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
@@ -107,7 +121,8 @@ export default function ProfileScreen() {
   const originalName = me?.name || "";
   const originalPhone = me?.phone || "";
   const originalGmail = me?.gmail || "";
-  const originalBusinessName = me?.businessName || "";
+  const originalBusinessName =
+    originalBizName ?? me?.businessName ?? "";
   // Detect what the user is actually trying to change so we only require
   // the current PIN when it matters.
   const nameChanged = name.trim() !== originalName;
@@ -115,6 +130,8 @@ export default function ProfileScreen() {
   const gmailChanged = gmail.trim().toLowerCase() !== originalGmail.toLowerCase();
   const businessNameChanged =
     businessName.trim() !== originalBusinessName.trim();
+  const taglineChanged = tagline.trim() !== originalTagline.trim();
+  const logoChanged = (logo || "") !== originalLogo;
   const pinChanged = newPin.length > 0;
   const answerChanged = secA.trim().length > 0;
   const questionChanged = me?.securityQuestion
@@ -129,6 +146,8 @@ export default function ProfileScreen() {
       phoneChanged ||
       gmailChanged ||
       businessNameChanged ||
+      taglineChanged ||
+      logoChanged ||
       pinChanged ||
       answerChanged ||
       questionChanged,
@@ -137,11 +156,78 @@ export default function ProfileScreen() {
       phoneChanged,
       gmailChanged,
       businessNameChanged,
+      taglineChanged,
+      logoChanged,
       pinChanged,
       answerChanged,
       questionChanged,
     ],
   );
+
+  // Load the tenant's branding (tagline + logo + saved business name) so
+  // the Edit Business Profile section shows what's actually live on the
+  // login screen / home header / PDFs. Admin-scoped — supervisors don't
+  // see the section at all.
+  useEffect(() => {
+    if (!me) return;
+    if (me.role !== "admin" && me.role !== "super_admin") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const scope = await getMyAdminScope();
+        const s = await apiGetBusinessSettings(scope);
+        if (cancelled) return;
+        setTagline(s.tagline || "");
+        setOriginalTagline(s.tagline || "");
+        const lg = s.logo || "";
+        setLogo(lg || undefined);
+        setOriginalLogo(lg);
+        const savedName = (s.businessName || "").trim();
+        if (savedName) {
+          setOriginalBizName(s.businessName!);
+          // Only seed the field from settings when the user hasn't already
+          // diverged from the user-record copy (avoids clobbering typing).
+          setBusinessName((cur) =>
+            cur.trim() === (me.businessName || "").trim()
+              ? s.businessName!
+              : cur,
+          );
+        } else {
+          setOriginalBizName(me.businessName || "");
+        }
+      } catch {
+        /* offline — fall back to the user-record business name */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.id, me?.role]);
+
+  const pickLogo = async (fromCamera = false) => {
+    setLogoBusy(true);
+    try {
+      // Suppress the App Lock re-prompt while the OS gallery/camera is open.
+      const b64 = await withAppLockSuppressed(() =>
+        pickAndCompressLogo(fromCamera),
+      );
+      if (!b64) return; // user cancelled or permission denied
+      const kb = Math.round(b64.length / 1024);
+      if (kb > 800) {
+        toast.show(
+          `Logo too large (${kb} KB). Please pick a smaller image.`,
+          "error",
+        );
+        return;
+      }
+      setLogo(b64);
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to pick logo", "error");
+    } finally {
+      setLogoBusy(false);
+    }
+  };
 
   const regeneratePin = () => {
     // Random 4-digit code, padded so 0037 stays 4 chars. We nudge users
@@ -217,14 +303,28 @@ export default function ProfileScreen() {
       }
       await updateUser(me.id, patch as any);
       // Keep the tenant's business_settings in sync so the badge, Home
-      // header, and PDF letterheads all show the same name. Silent fail
-      // (offline) is fine — the local user record already reflects it.
-      if (businessNameChanged && (me.role === "admin" || me.role === "super_admin")) {
+      // header, and PDF letterheads all show the same name/tagline/logo.
+      // Silent fail (offline) is fine — the local user record already
+      // reflects it.
+      const isBrandOwner = me.role === "admin" || me.role === "super_admin";
+      if (
+        isBrandOwner &&
+        (businessNameChanged || taglineChanged || logoChanged)
+      ) {
+        const bsPatch: Record<string, any> = {};
+        if (businessNameChanged) bsPatch.businessName = businessName.trim();
+        if (taglineChanged) bsPatch.tagline = tagline.trim();
+        // "" (not undefined) so Remove actually clears the saved logo —
+        // the backend PATCH drops null/undefined values.
+        if (logoChanged) bsPatch.logo = logo ?? "";
         try {
           await apiPatchBusinessSettings(
-            { businessName: businessName.trim() } as any,
-            me.id,
+            bsPatch as any,
+            await getMyAdminScope(),
           );
+          setOriginalTagline(tagline);
+          setOriginalLogo(logo || "");
+          if (businessNameChanged) setOriginalBizName(businessName.trim());
         } catch {
           /* offline / no settings row yet — non-fatal */
         }
@@ -498,7 +598,118 @@ export default function ProfileScreen() {
               autoCapitalize="none"
               error={errors.gmail}
             />
-            {me.role === "admin" || me.role === "super_admin" ? (
+          </View>
+
+          {/* Edit Business Profile — logo + name + tagline. Only the
+              brand owner (Admin / Super Admin) edits these; the values
+              surface on the login screen, home header, and PDFs. GST and
+              bank details stay on the full Business Settings screen. */}
+          {me.role === "admin" || me.role === "super_admin" ? (
+            <View style={styles.card} testID="profile-business-profile">
+              <Text style={styles.cardTitle}>Edit Business Profile</Text>
+              <Text style={styles.cardHint}>
+                Your logo, business name and tagline appear on the login
+                screen, home header, and printed PDF statements.
+              </Text>
+              <View style={styles.bizLogoCard}>
+                <View style={styles.bizLogoWrap}>
+                  {logo ? (
+                    <Image source={{ uri: logo }} style={styles.bizLogoImg} />
+                  ) : (
+                    <View style={styles.bizLogoPlaceholder}>
+                      <Ionicons
+                        name="image-outline"
+                        size={30}
+                        color={colors.muted}
+                      />
+                      <Text style={styles.bizLogoPlaceholderText}>
+                        No logo yet
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.bizLogoActions}>
+                  <Pressable
+                    testID="profile-logo-change"
+                    onPress={() => pickLogo(false)}
+                    disabled={logoBusy}
+                    style={({ pressed }) => [
+                      styles.bizLogoBtn,
+                      { backgroundColor: colors.brandTertiary },
+                      pressed && { opacity: 0.85 },
+                      logoBusy && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="images-outline"
+                      size={16}
+                      color={colors.brandPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.bizLogoBtnText,
+                        { color: colors.brandPrimary },
+                      ]}
+                    >
+                      {logoBusy ? "Working…" : logo ? "Change" : "Upload"}
+                    </Text>
+                  </Pressable>
+                  {Platform.OS !== "web" ? (
+                    <Pressable
+                      testID="profile-logo-camera"
+                      onPress={() => pickLogo(true)}
+                      disabled={logoBusy}
+                      style={({ pressed }) => [
+                        styles.bizLogoBtn,
+                        { backgroundColor: colors.brandTertiary },
+                        pressed && { opacity: 0.85 },
+                        logoBusy && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="camera-outline"
+                        size={16}
+                        color={colors.brandPrimary}
+                      />
+                      <Text
+                        style={[
+                          styles.bizLogoBtnText,
+                          { color: colors.brandPrimary },
+                        ]}
+                      >
+                        Camera
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {logo ? (
+                    <Pressable
+                      testID="profile-logo-remove"
+                      onPress={() => setLogo(undefined)}
+                      disabled={logoBusy}
+                      style={({ pressed }) => [
+                        styles.bizLogoBtn,
+                        { backgroundColor: colors.errorBg },
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={16}
+                        color={colors.error}
+                      />
+                      <Text
+                        style={[styles.bizLogoBtnText, { color: colors.error }]}
+                      >
+                        Remove
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Text style={styles.bizLogoHint}>
+                  Recommended: square PNG at least 256×256. Displayed on the
+                  login screen, home header, and printed PDF statements.
+                </Text>
+              </View>
               <Field
                 testID="profile-business-name"
                 label="Business Name"
@@ -511,8 +722,15 @@ export default function ProfileScreen() {
                 autoCapitalize="words"
                 error={errors.businessName}
               />
-            ) : null}
-          </View>
+              <Field
+                testID="profile-business-tagline"
+                label="Tagline"
+                placeholder="e.g. Trusted materials, fair prices"
+                value={tagline}
+                onChangeText={setTagline}
+              />
+            </View>
+          ) : null}
 
           {/* PIN section */}
           <View style={styles.card}>
@@ -960,6 +1178,66 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     lineHeight: 16,
     fontWeight: "600",
+  },
+  // Edit Business Profile — nested white logo card (matches the Business
+  // Settings logo card) plus Change / Camera / Remove pills.
+  bizLogoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+    alignItems: "center",
+  },
+  bizLogoWrap: {
+    width: 128,
+    height: 128,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    overflow: "hidden",
+    marginBottom: spacing.md,
+  },
+  bizLogoImg: { width: "100%", height: "100%", resizeMode: "contain" },
+  bizLogoPlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  bizLogoPlaceholderText: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+  },
+  bizLogoActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "center",
+  },
+  bizLogoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+  },
+  bizLogoBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  bizLogoHint: {
+    marginTop: spacing.md,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "600",
+    textAlign: "center",
+    paddingHorizontal: spacing.sm,
   },
   identityRow: {
     flexDirection: "row",

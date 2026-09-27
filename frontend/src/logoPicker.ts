@@ -1,0 +1,83 @@
+import { Platform } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
+
+/**
+ * Pick a square business-logo image (gallery or camera) and return a
+ * compressed 256×256 JPEG data-URL small enough to store in Mongo and
+ * render on login/home/PDF surfaces. Shared by Business Settings and the
+ * Profile "Edit Business Profile" section. Returns undefined when the
+ * user cancels or denies the permission prompt.
+ */
+export async function pickAndCompressLogo(
+  fromCamera = false,
+): Promise<string | undefined> {
+  const WEB_MAX_KB = 400;
+  if (Platform.OS === "web") {
+    return await new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/*";
+      input.onchange = async (e: any) => {
+        const file: File | undefined = e.target.files?.[0];
+        if (!file) return resolve(undefined);
+        // Compress on the web too via a canvas
+        const url = URL.createObjectURL(file);
+        const img = new (window as any).Image();
+        img.onload = () => {
+          const size = 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d")!;
+          // Fit-contain, letterbox on white
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+          const ratio = Math.min(size / img.width, size / img.height);
+          const w = img.width * ratio;
+          const h = img.height * ratio;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          let quality = 0.7;
+          let dataUri = canvas.toDataURL("image/jpeg", quality);
+          // Progressively lower quality until under threshold
+          while (dataUri.length / 1024 > WEB_MAX_KB && quality > 0.35) {
+            quality -= 0.1;
+            dataUri = canvas.toDataURL("image/jpeg", quality);
+          }
+          URL.revokeObjectURL(url);
+          resolve(dataUri);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(undefined);
+        };
+        img.src = url;
+      };
+      input.click();
+    });
+  }
+  const perm = fromCamera
+    ? await ImagePicker.requestCameraPermissionsAsync()
+    : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted) return undefined;
+  const res = fromCamera
+    ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
+    : await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+      });
+  if (res.canceled) return undefined;
+  const asset = res.assets?.[0];
+  if (!asset?.uri) return undefined;
+  // Resize to 256×256 and compress as JPEG (much smaller than PNG for photos)
+  const out = await ImageManipulator.manipulateAsync(
+    asset.uri,
+    [{ resize: { width: 256, height: 256 } }],
+    {
+      compress: 0.6,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    },
+  );
+  return out.base64 ? `data:image/jpeg;base64,${out.base64}` : undefined;
+}
