@@ -2342,3 +2342,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   2. Sheet is pure white with square top corners (no rounded container, no grey background, no borders/shadows). In-sheet content stripped of card chrome: salary card → plain (cells no longer grey boxes), trip/expense rows → plain rows with thin dividers, bhatta Card → transparent plain, AttendanceCard gained a `plain` prop (used only here; attendance page keeps card style).
 **Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/AttendanceCard.tsx`.
 **Verified:** preview — header now dims behind the sheet; Salary/Trip sheets render clean white without card containers; lint clean.
+
+### Polish — Salary grid card design restored
+- User: keep the old bordered/boxed design for Earned / Paid / Advance / Balance. Restored the grey container (`salaryRow`) with white rounded cells (`salaryCell`) inside the Salary Details sheet. Rest of the sheet stays plain white.
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview — 2×2 boxed grid renders as before; lint clean.

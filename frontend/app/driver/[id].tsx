@@ -1916,6 +1916,9 @@ const styles = StyleSheet.create({
   salaryRow: {
     flexDirection: "row",
     flexWrap: "wrap",
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    padding: spacing.xs,
     marginBottom: spacing.md,
     gap: spacing.xs,
   },
@@ -1926,6 +1929,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
     paddingVertical: spacing.sm,
   },
   salaryCellLabel: {
