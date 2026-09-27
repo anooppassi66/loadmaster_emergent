@@ -4,6 +4,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1051,6 +1052,7 @@ export default function DriverDetailsScreen() {
             driverId={id}
             attendance={attendance}
             onChange={load}
+            plain
           />
         ) : null}
         </SectionSheet>
@@ -1064,7 +1066,7 @@ export default function DriverDetailsScreen() {
           title="Allowances / Bhatta Details"
           onClose={() => setSectionOpen(null)}
         >
-        <Card>
+        <Card style={styles.plainSheetCard}>
           <Text style={styles.sectionTitle}>Daily Bhatta</Text>
           <Text style={styles.sectionSub}>
             This month: Pending {formatCurrency(bhattaTotals.pending)} · Paid{" "}
@@ -1513,11 +1515,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.45)",
     justifyContent: "flex-end",
+    // Web: RNW modal portals can stack below the ScreenHeader — pin the
+    // backdrop to the viewport with an explicit z-index.
+    ...(Platform.OS === "web"
+      ? ({
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 999,
+        } as any)
+      : {}),
   },
   sheet: {
-    backgroundColor: colors.surfaceSecondary,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    // Clean pure-white sheet — no rounded outer container, no grey bg.
+    backgroundColor: colors.surface,
     maxHeight: "92%",
   },
   sheetHead: {
@@ -1527,8 +1540,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
   },
   sheetTitle: {
     fontSize: 16,
@@ -1812,13 +1823,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   tripCard: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    // Plain row inside the white bottom sheet — divider instead of card.
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
   tripTop: {
     flexDirection: "row",
@@ -1834,25 +1842,20 @@ const styles = StyleSheet.create({
   },
   tripMeta: { marginTop: 4, fontSize: 12, color: colors.muted },
   emptyCard: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.lg,
+    paddingVertical: spacing.lg,
     alignItems: "center",
+  },
+  plainSheetCard: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
   },
   emptyText: { color: colors.muted, fontSize: 13, textAlign: "center" },
   // Salary Card
   salaryCard: {
-    backgroundColor: colors.surface,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    borderRadius: radius.lg,
-    borderColor: colors.border,
-    borderWidth: 1,
-    padding: spacing.lg,
+    // Shown inside the white bottom sheet — plain, no card chrome.
+    paddingVertical: spacing.xs,
   },
   salaryHeader: {
     flexDirection: "row",
@@ -1913,9 +1916,6 @@ const styles = StyleSheet.create({
   salaryRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    padding: spacing.xs,
     marginBottom: spacing.md,
     gap: spacing.xs,
   },
@@ -1926,8 +1926,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
     paddingVertical: spacing.sm,
   },
   salaryCellLabel: {

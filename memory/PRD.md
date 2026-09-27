@@ -2335,3 +2335,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Main page now shows the driver header card (stats + profit) followed by 5 compact rows (icon, label, one-line summary, chevron). Each opens a `SectionSheet` bottom-sheet modal (slide-up, backdrop tap + X + Android back to close) containing the original full section content unchanged (salary card with month chips/pay/advance/slip/history, AttendanceCard, Daily Bhatta entry + pending/paid lists, trips list, expenses list). Supervisor visibility rules preserved (bhatta/trips/expenses hidden for supervisors).
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview (Pandu) — main page compact with all 5 sections; each sheet opens with full details and closes via X/backdrop; lint clean.
+
+### Fix — Driver sheet z-index + plain white sheet design
+- User reported: bottom sheet rendered under the header (z-index error) on the web preview, and wanted the card-style design removed. Fixes:
+  1. `sheetBackdrop` now uses fixed positioning + zIndex 999 on web so the sheet and dimmed backdrop always cover the header (native was already fine).
+  2. Sheet is pure white with square top corners (no rounded container, no grey background, no borders/shadows). In-sheet content stripped of card chrome: salary card → plain (cells no longer grey boxes), trip/expense rows → plain rows with thin dividers, bhatta Card → transparent plain, AttendanceCard gained a `plain` prop (used only here; attendance page keeps card style).
+**Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/AttendanceCard.tsx`.
+**Verified:** preview — header now dims behind the sheet; Salary/Trip sheets render clean white without card containers; lint clean.

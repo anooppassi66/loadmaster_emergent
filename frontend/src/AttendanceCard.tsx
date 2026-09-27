@@ -9,9 +9,11 @@ type Props = {
   driverId: string;
   attendance: Attendance[];
   onChange?: () => void | Promise<void>;
+  /** Plain mode — no card chrome (used inside bottom sheets). */
+  plain?: boolean;
 };
 
-export function AttendanceCard({ driverId, attendance, onChange }: Props) {
+export function AttendanceCard({ driverId, attendance, onChange, plain }: Props) {
   const now = new Date();
   const [attMonth, setAttMonth] = useState(
     () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
@@ -104,7 +106,7 @@ export function AttendanceCard({ driverId, attendance, onChange }: Props) {
   };
 
   return (
-    <View style={styles.attCard}>
+    <View style={[styles.attCard, plain && styles.attCardPlain]}>
       <View style={styles.salaryHeader}>
         <View style={{ flex: 1 }}>
           <Text style={styles.salaryTitle}>Attendance</Text>
@@ -298,6 +300,14 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     padding: spacing.lg,
+  },
+  attCardPlain: {
+    backgroundColor: "transparent",
+    marginHorizontal: 0,
+    marginBottom: 0,
+    borderRadius: 0,
+    borderWidth: 0,
+    padding: 0,
   },
   salaryHeader: {
     flexDirection: "row",
