@@ -387,10 +387,11 @@ export default function AddDriverScreen() {
                 items.map((d) => {
                   const type: DType = (d.driverType as DType) || "salaried";
                   return (
-                    <View
+                    <Pressable
                       key={d.id}
                       style={styles.row}
                       testID={`driver-row-${d.id}`}
+                      onPress={() => router.push(`/driver/${d.id}` as any)}
                     >
                       <View style={styles.avatar}>
                         <Text style={styles.avatarText}>
@@ -447,10 +448,11 @@ export default function AddDriverScreen() {
                         testID={`driver-delete-${d.id}`}
                         onPress={() => onDelete(d.id)}
                         style={styles.delBtn}
+                        hitSlop={6}
                       >
                         <Text style={styles.delBtnText}>Remove</Text>
                       </Pressable>
-                    </View>
+                    </Pressable>
                   );
                 })
               )}

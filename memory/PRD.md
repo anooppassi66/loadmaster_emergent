@@ -2367,3 +2367,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Per user's mockup: every detail sheet (Salary / Attendance / Bhatta / Trips / Expenses) now wraps its content in one white bordered rounded container card (`sheetCard` in SectionSheet). Inner stat cells (salary Earned/Paid/Advance/Balance, attendance PRESENT/HALF/ABSENT/DAYS) are soft grey cells without borders/shadows, matching the mockup.
 **Files changed:** `frontend/app/driver/[id].tsx`, `frontend/src/AttendanceCard.tsx`.
 **Verified:** preview — Salary and Trip sheets render with the bordered container and soft grey cells; lint clean.
+
+### Feature — Driver card tap opens Driver Details
+- On the Drivers management page (add-driver), tapping a saved driver card now navigates to the Driver Details page (/driver/[id]). The Remove button works independently (nested pressable). Picker mode unaffected.
+**Files changed:** `frontend/app/add-driver.tsx`.
+**Verified:** preview — tapping Pandu opens /driver/muevs7yb-rvmg5kj with the 5 section cards; lint clean.
