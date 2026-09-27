@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { setAttendance } from "./store";
@@ -165,21 +165,18 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
           color={colors.success}
           testID="driver-att-present"
         />
-        <View style={styles.vDiv} />
         <Stat
           label="HALF"
           value={String(attStats.half)}
           color="#B45309"
           testID="driver-att-half"
         />
-        <View style={styles.vDiv} />
         <Stat
           label="ABSENT"
           value={String(attStats.absent)}
           color={colors.error}
           testID="driver-att-absent"
         />
-        <View style={styles.vDiv} />
         <Stat
           label="DAYS"
           value={
@@ -359,20 +356,29 @@ const styles = StyleSheet.create({
   },
   attStatsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+    alignItems: "stretch",
+    gap: spacing.xs,
     marginBottom: spacing.md,
   },
   attStatCell: {
+    // Each stat is its own card — border + subtle shadow, stands out on
+    // both the attendance page and the white bottom sheet.
     flex: 1,
     alignItems: "center",
-  },
-  vDiv: {
-    width: 1,
-    height: 32,
-    backgroundColor: colors.divider,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    ...(Platform.OS === "web"
+      ? ({ boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } as any)
+      : {
+          shadowColor: "#0F172A",
+          shadowOpacity: 0.08,
+          shadowRadius: 3,
+          shadowOffset: { width: 0, height: 1 },
+          elevation: 2,
+        }),
   },
   attStatLabel: {
     fontSize: 9,

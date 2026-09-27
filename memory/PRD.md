@@ -2357,3 +2357,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User asked for card-style design on the salary figures. Earned / Paid / Advance / Balance are now four separate white cards (1px border, rounded corners, subtle shadow) in a 2×2 grid on the clean white sheet; the grey container wrapper is gone so each card stands out.
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview — four distinct bordered cards render in the Salary Details sheet; lint clean.
+
+### Polish — Attendance stats as cards
+- User: "Not looking good containers apply" (Attendance sheet stats looked flat). PRESENT / HALF / ABSENT / DAYS are now four individual bordered cards with subtle shadow (same card style as the salary grid); grey container strip and vertical dividers removed. Applies to the Attendance Details sheet and the standalone attendance page.
+**Files changed:** `frontend/src/AttendanceCard.tsx`.
+**Verified:** preview — four stat cards render cleanly in the Attendance Details sheet; lint clean.
