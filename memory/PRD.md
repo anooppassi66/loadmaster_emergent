@@ -2382,3 +2382,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: performance page showed EXPENSES ₹0.00 and full revenue as profit. `getDriverSummaries` (store.ts) now adds each driver's trip purchase cost (purchaseQuantity × purchaseRate, legacy costPerUnit × quantity) to their expenses, so per-driver cards and the TOTAL PROFIT header account for purchases — consistent with the Driver Details page and P&L.
 **Files changed:** `frontend/src/store.ts`.
 **Verified:** preview — Pandu EXPENSES ₹99,865.00, TOTAL PROFIT ₹26,725.00; lint clean.
+
+### Polish — Driver Details header layout (user-approved)
+- TRIPS moved out of the stats row into a badge beside the driver name (same tripCountBadge design as Driver Performance). Stats row now keeps only REVENUE + EXPENSES together; PROFIT pill unchanged. Driver Performance page already had this layout — both screens now match. No color/font/spacing changes.
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview — "7 TRIPS" badge beside Pandu name, Revenue/Expenses row, profit pill intact; lint clean.

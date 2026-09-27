@@ -539,18 +539,19 @@ export default function DriverDetailsScreen() {
                 <Text style={styles.phoneMuted}>No phone on file</Text>
               )}
             </View>
+            {/* Trips badge beside the driver name — Revenue & Expenses stay
+                together in the stats row below. */}
+            <View style={styles.tripCountBadge} testID="driver-trips-badge">
+              <Text style={styles.tripCountValue}>{stats.tripCount}</Text>
+              <Text style={styles.tripCountLabel}>
+                {stats.tripCount === 1 ? "trip" : "trips"}
+              </Text>
+            </View>
           </View>
 
           {!isSupervisor ? (
             <>
               <View style={styles.statsGrid}>
-                <StatCell
-                  label="Trips"
-                  value={String(stats.tripCount)}
-                  tint={colors.brand}
-                  testID="driver-trip-count"
-                />
-                <View style={styles.vDiv} />
                 <StatCell
                   label="Revenue"
                   value={formatCurrency(stats.revenue)}
@@ -1592,6 +1593,32 @@ const styles = StyleSheet.create({
           shadowOffset: { width: 0, height: 1 },
           elevation: 2,
         }),
+  },
+  tripCountBadge: {
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 56,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandSecondary,
+    borderWidth: 1,
+  },
+  tripCountValue: {
+    fontFamily: monoFont,
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.brand,
+    lineHeight: 22,
+  },
+  tripCountLabel: {
+    fontSize: 9,
+    color: colors.muted,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    marginTop: 2,
   },
   card: {
     backgroundColor: colors.surface,
