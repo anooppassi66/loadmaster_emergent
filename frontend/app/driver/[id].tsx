@@ -637,14 +637,13 @@ export default function DriverDetailsScreen() {
                   ]
                 : []),
             ]
-          ).map((s, idx, arr) => (
+          ).map((s) => (
             <Pressable
               key={s.key}
               testID={`driver-sec-${s.key}`}
               onPress={() => setSectionOpen(s.key)}
               style={({ pressed }) => [
                 styles.secRow,
-                idx === arr.length - 1 && { borderBottomWidth: 0 },
                 pressed && { backgroundColor: colors.surfaceSecondary },
               ]}
             >
@@ -1476,21 +1475,19 @@ const styles = StyleSheet.create({
   secCard: {
     marginHorizontal: spacing.md,
     marginTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.xs,
+    gap: spacing.sm,
   },
   secRow: {
+    // Each section is its own card (no outer container).
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     paddingVertical: 12,
     paddingHorizontal: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
   },
   secIcon: {
     width: 34,

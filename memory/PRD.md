@@ -2347,3 +2347,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: keep the old bordered/boxed design for Earned / Paid / Advance / Balance. Restored the grey container (`salaryRow`) with white rounded cells (`salaryCell`) inside the Salary Details sheet. Rest of the sheet stays plain white.
 **Files changed:** `frontend/app/driver/[id].tsx`.
 **Verified:** preview — 2×2 boxed grid renders as before; lint clean.
+
+### Polish — Driver Details sections as individual cards
+- User: apply card design to each section row, remove the outer container. Each of the 5 sections (Salary / Attendance / Allowances-Bhatta / Trip / Expenses) is now its own white rounded card with border and spacing between cards; the single outer rounded container wrapping all rows is removed. Row dividers removed (no longer needed).
+**Files changed:** `frontend/app/driver/[id].tsx`.
+**Verified:** preview — 5 individual cards, 1px border + 20px radius each; lint clean.
