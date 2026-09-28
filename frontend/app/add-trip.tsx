@@ -1015,20 +1015,28 @@ export default function AddTripScreen() {
             error={errors.customer}
             locked={isLoadingStep}
           />
-          <DateField
-            testID="add-trip-date"
-            label="DC Date *"
-            value={dateText}
-            onChange={setDateText}
-          />
-          <Field
-            testID="add-trip-dcno"
-            label="DC / No"
-            placeholder="Delivery challan number"
-            value={dcNo}
-            onChangeText={setDcNo}
-            keyboardType="number-pad"
-          />
+          {/* DC Date + DC No side-by-side (50/50) — same inputs, just
+              sharing one row so the form stays shorter on phones. */}
+          <View style={styles.dcRow}>
+            <View style={styles.dcCol}>
+              <DateField
+                testID="add-trip-date"
+                label="DC Date *"
+                value={dateText}
+                onChange={setDateText}
+              />
+            </View>
+            <View style={styles.dcCol}>
+              <Field
+                testID="add-trip-dcno"
+                label="DC / No"
+                placeholder="Delivery challan number"
+                value={dcNo}
+                onChangeText={setDcNo}
+                keyboardType="number-pad"
+              />
+            </View>
+          </View>
           <SelectRow
             testID="add-trip-material"
             label="Material *"
@@ -1843,6 +1851,15 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: 8,
     marginBottom: spacing.sm,
+  },
+  dcRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  dcCol: {
+    flex: 1,
+    minWidth: 0,
   },
   routeHistoryWrap: {
     marginBottom: spacing.sm,

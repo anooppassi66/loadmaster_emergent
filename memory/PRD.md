@@ -2420,3 +2420,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "When I click logo icon go to my profile page." Tapping the business logo in the Home header now navigates straight to /profile (which has the Edit Business Profile card on top). The old logo ActionSheet (Change/Remove logo options) was removed as dead code, along with its unused state/imports.
 **Files changed:** `frontend/app/(tabs)/index.tsx`.
 **Verified:** preview — logo tap lands on /profile with Edit Business Profile section; lint clean.
+
+### Polish — Add Trip: DC Date & DC No side-by-side
+- User: place DC DATE and DC / NO in the same row at ~50% width each, everything else unchanged. Wrapped the DateField + Field in a flex row (dcRow/dcCol styles, gap 8). Date picker and number-pad input behavior unchanged.
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** preview — both fields render 50/50 in one row; lint clean.
