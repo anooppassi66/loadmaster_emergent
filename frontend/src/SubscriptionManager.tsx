@@ -10,7 +10,7 @@
  *
  * Route-less: any screen imports it and mounts it with `visible`.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -19,10 +19,19 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
-import { SUBSCRIPTION_PLANS, type SubscriptionPlan, type User } from "./types";
-import { setUserDisabled, updateUserSubscription } from "./store";
+import {
+  ADMIN_PERMISSION_MODULES,
+  DEFAULT_ADMIN_PERMISSIONS,
+  SUBSCRIPTION_PLANS,
+  type SubscriptionPlan,
+  type User,
+  type UserPermissions,
+} from "./types";
+import { setUserDisabled, updateUser, updateUserSubscription } from "./store";
+import { PermissionModal } from "./PermissionModal";
 import { useToast } from "./Toast";
 
 type SubStatus = "none" | "active" | "expired" | "disabled";
@@ -90,11 +99,42 @@ type Props = {
 
 export function SubscriptionManager({ visible, user, onClose, onChanged }: Props) {
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const summary = useMemo(() => summarizeSubscription(user), [user]);
   const [planPickerFor, setPlanPickerFor] = useState<
-    "change" | "extend" | "renew" | null
+    "assign" | "change" | "extend" | "renew" | null
   >(null);
   const [busy, setBusy] = useState(false);
+  const [permEditorOpen, setPermEditorOpen] = useState(false);
+  const [permsReviewed, setPermsReviewed] = useState(false);
+
+  // Activation mode = the opened user is a PENDING admin. The sheet then
+  // becomes a 3-step checklist: 1) assign a plan, 2) review the admin's
+  // permissions, 3) "Activate Now" (enabled only after both checks pass).
+  const isActivation = (user?.status || "active") === "pending";
+
+  // The permissions review must be redone each time the sheet is opened.
+  useEffect(() => {
+    if (visible) setPermsReviewed(false);
+  }, [visible, user?.id]);
+
+  // Effective permission set = defaults merged with anything saved.
+  const effPerms = useMemo<UserPermissions>(
+    () => ({
+      ...DEFAULT_ADMIN_PERMISSIONS,
+      ...((user?.permissions as UserPermissions) || {}),
+    }),
+    [user],
+  );
+  const grantedCount = useMemo(
+    () =>
+      ADMIN_PERMISSION_MODULES.reduce((n, m) => {
+        const v = effPerms[m.key];
+        // Defaults-are-on model — matches users.tsx countGranted().
+        return n + ((v === undefined || v === null ? true : Boolean(v)) ? 1 : 0);
+      }, 0),
+    [effPerms],
+  );
 
   if (!user) return null;
 
@@ -139,6 +179,39 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
     }
   };
 
+  // ---- Activation checklist (pending admins only) ----
+  const planOk = summary.status === "active";
+  const canActivate = planOk && permsReviewed && !busy;
+
+  const savePermissions = async (next: UserPermissions) => {
+    setPermEditorOpen(false);
+    setBusy(true);
+    try {
+      await updateUser(user.id, { permissions: next } as any);
+      onChanged({ ...user, permissions: next });
+      setPermsReviewed(true);
+      toast.success("Permissions saved");
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to save permissions", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const activateNow = async () => {
+    setBusy(true);
+    try {
+      await updateUser(user.id, { status: "active" } as any);
+      onChanged({ ...user, status: "active" });
+      toast.success(`${user.name} activated`);
+      onClose();
+    } catch (e: any) {
+      toast.show(e?.message || "Could not activate", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const isExpired = summary.status === "expired";
   const statusMeta = STATUS_META[summary.status];
 
@@ -167,9 +240,25 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
           </View>
 
           <ScrollView
+            style={{ flexShrink: 1, flexGrow: 0 }}
             contentContainerStyle={styles.body}
             showsVerticalScrollIndicator={false}
           >
+            {/* Pending-admin activation hint */}
+            {(user.status || "active") === "pending" ? (
+              <View style={styles.activationBanner}>
+                <Ionicons
+                  name="information-circle"
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.activationBannerText}>
+                  Pending activation — 1) assign a plan, 2) review
+                  permissions, 3) tap Activate Now at the bottom.
+                </Text>
+              </View>
+            ) : null}
+
             {/* Summary card */}
             <View style={styles.card}>
               <View style={styles.summaryRow}>
@@ -236,7 +325,16 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                 onPress={() => setPlanPickerFor("change")}
                 disabled={busy}
               />
-              {isExpired || !summary.plan ? (
+              {!summary.plan ? (
+                <ActionBtn
+                  testID="sub-assign"
+                  icon="add-circle-outline"
+                  label="Assign Plan"
+                  onPress={() => setPlanPickerFor("assign")}
+                  disabled={busy}
+                  tone="success"
+                />
+              ) : isExpired ? (
                 <ActionBtn
                   testID="sub-renew"
                   icon="refresh"
@@ -311,18 +409,161 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                 />
               </View>
             </Pressable>
+
+            {/* Step 2 — Admin permissions review (activation only) */}
+            {isActivation ? (
+              <View style={styles.permCard}>
+                <View style={styles.permHeaderRow}>
+                  <Text style={styles.permTitle}>Admin Permissions</Text>
+                  <Text style={styles.permCountPill}>
+                    {grantedCount} / {ADMIN_PERMISSION_MODULES.length} on
+                  </Text>
+                </View>
+                <Text style={styles.permHint}>
+                  Review the features assigned to this Admin. Enable only
+                  what they specifically need.
+                </Text>
+                <View style={styles.permChipsRow}>
+                  {ADMIN_PERMISSION_MODULES.filter((m) => {
+                    const v = effPerms[m.key];
+                    return v === undefined || v === null ? true : Boolean(v);
+                  })
+                    .slice(0, 6)
+                    .map((m) => (
+                      <View key={m.key} style={styles.permChip}>
+                        <Text style={styles.permChipText}>{m.label}</Text>
+                      </View>
+                    ))}
+                  {grantedCount > 6 ? (
+                    <View style={styles.permChip}>
+                      <Text style={styles.permChipText}>
+                        +{grantedCount - 6}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {grantedCount === 0 ? (
+                    <Text style={styles.permChipEmpty}>
+                      No modules enabled yet
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  testID="activation-add-permission"
+                  onPress={() => setPermEditorOpen(true)}
+                  disabled={busy}
+                  style={({ pressed }) => [
+                    styles.addPermBtn,
+                    pressed && { opacity: 0.9 },
+                    busy && { opacity: 0.5 },
+                  ]}
+                >
+                  <Ionicons
+                    name="shield-checkmark"
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                  <Text style={styles.addPermBtnText}>
+                    {permsReviewed ? "Edit Permissions" : "Add Permission"}
+                  </Text>
+                </Pressable>
+                {permsReviewed ? (
+                  <View style={styles.reviewedRow}>
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={14}
+                      color={colors.success}
+                    />
+                    <Text style={styles.reviewedText}>
+                      Permissions reviewed
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
           </ScrollView>
+
+          {/* Step 3 — Activate Now footer (activation only) */}
+          {isActivation ? (
+            <View
+              style={[
+                styles.activateFooter,
+                { paddingBottom: insets.bottom + spacing.md },
+              ]}
+            >
+              <View style={styles.checklist}>
+                <View style={styles.checkItem}>
+                  <Ionicons
+                    name={planOk ? "checkmark-circle" : "ellipse-outline"}
+                    size={15}
+                    color={planOk ? colors.success : colors.muted}
+                  />
+                  <Text
+                    style={[styles.checkText, planOk && styles.checkTextDone]}
+                  >
+                    {planOk
+                      ? "Subscription plan assigned"
+                      : "Assign a subscription plan"}
+                  </Text>
+                </View>
+                <View style={styles.checkItem}>
+                  <Ionicons
+                    name={
+                      permsReviewed ? "checkmark-circle" : "ellipse-outline"
+                    }
+                    size={15}
+                    color={permsReviewed ? colors.success : colors.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.checkText,
+                      permsReviewed && styles.checkTextDone,
+                    ]}
+                  >
+                    {permsReviewed
+                      ? "Permissions reviewed"
+                      : "Review admin permissions"}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                testID="activation-activate-now"
+                onPress={activateNow}
+                disabled={!canActivate}
+                style={({ pressed }) => [
+                  styles.activateBtn,
+                  !canActivate && styles.activateBtnDisabled,
+                  pressed && canActivate && { opacity: 0.9 },
+                ]}
+              >
+                <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
+                <Text style={styles.activateBtnText}>
+                  {busy ? "Working…" : "Activate Now"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Permission editor for the activation checklist */}
+          <PermissionModal
+            visible={permEditorOpen}
+            initial={effPerms}
+            subject="admin"
+            onCancel={() => setPermEditorOpen(false)}
+            onSave={savePermissions}
+          />
 
           {/* Plan picker overlay */}
           {planPickerFor ? (
             <View style={styles.pickerOverlay}>
               <View style={styles.pickerCard}>
                 <Text style={styles.pickerTitle}>
-                  {planPickerFor === "change"
-                    ? "Change to which plan?"
-                    : planPickerFor === "extend"
-                      ? "Extend by which plan?"
-                      : "Renew with which plan?"}
+                  {planPickerFor === "assign"
+                    ? "Assign which plan?"
+                    : planPickerFor === "change"
+                      ? "Change to which plan?"
+                      : planPickerFor === "extend"
+                        ? "Extend by which plan?"
+                        : "Renew with which plan?"}
                 </Text>
                 {SUBSCRIPTION_PLANS.map((p) => (
                   <Pressable
@@ -330,11 +571,13 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                     testID={`sub-plan-${p.key}`}
                     onPress={() =>
                       applyAction(
-                        planPickerFor === "extend"
-                          ? "extend"
-                          : planPickerFor === "renew"
-                            ? "renew"
-                            : "change",
+                        planPickerFor === "assign"
+                          ? "assign"
+                          : planPickerFor === "extend"
+                            ? "extend"
+                            : planPickerFor === "renew"
+                              ? "renew"
+                              : "change",
                         { plan: p.key },
                       )
                     }
@@ -682,6 +925,149 @@ const styles = StyleSheet.create({
   },
   thumbOn: { alignSelf: "flex-end" },
   thumbOff: { alignSelf: "flex-start" },
+  // Pending-admin activation hint banner
+  activationBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  activationBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    lineHeight: 16,
+  },
+  // Admin permissions review card (activation mode) — mirrors the
+  // "Admin Permissions" box on the Users screen.
+  permCard: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  permHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  permTitle: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  permCountPill: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  permHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginBottom: spacing.sm,
+    lineHeight: 16,
+  },
+  permChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: spacing.sm,
+  },
+  permChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandSecondary,
+  },
+  permChipText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onBrandSecondary,
+  },
+  permChipEmpty: {
+    fontSize: 12,
+    fontStyle: "italic",
+    color: colors.muted,
+  },
+  addPermBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  addPermBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 13,
+    letterSpacing: 0.3,
+  },
+  reviewedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    marginTop: spacing.sm,
+  },
+  reviewedText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.success,
+  },
+  // Activate Now footer (activation mode)
+  activateFooter: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  checklist: {
+    gap: 6,
+    marginBottom: spacing.md,
+  },
+  checkItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  checkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+  },
+  checkTextDone: {
+    color: colors.success,
+  },
+  activateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.brandPrimary,
+    paddingVertical: 14,
+    borderRadius: radius.md,
+  },
+  activateBtnDisabled: {
+    backgroundColor: "#CBD5E1",
+  },
+  activateBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
   // Plan picker overlay
   pickerOverlay: {
     position: "absolute",
