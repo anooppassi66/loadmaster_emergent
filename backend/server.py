@@ -267,6 +267,16 @@ class User(BaseModel):
     # every 2FA verify; older devices without metadata are still shown
     # in the list with a generic label.
     trustedDeviceMeta: Optional[Dict[str, Any]] = None
+    # ---------- Subscription (managed by Super Admin) ---------------
+    # "monthly" (30d) | "six_months" (182d) | "yearly" (365d). None = no
+    # plan assigned yet. Every non-super_admin user has a subscription.
+    subscriptionPlan: Optional[str] = None
+    subscriptionStartAt: Optional[str] = None  # ISO
+    subscriptionExpiresAt: Optional[str] = None  # ISO
+    # When True (default), the sign-in handler blocks the user once
+    # `subscriptionExpiresAt` has passed. Super Admin can toggle this
+    # off per-user to grace-period an admin without revoking access.
+    subscriptionAutoDisable: Optional[bool] = True
 
 
 class UserCreate(BaseModel):
@@ -298,6 +308,54 @@ class UserPatch(BaseModel):
     status: Optional[str] = None
     gmail: Optional[str] = None
     businessName: Optional[str] = None
+    subscriptionPlan: Optional[str] = None
+    subscriptionStartAt: Optional[str] = None
+    subscriptionExpiresAt: Optional[str] = None
+    subscriptionAutoDisable: Optional[bool] = None
+
+
+PLAN_DAYS: Dict[str, int] = {
+    "monthly": 30,
+    "six_months": 182,
+    "yearly": 365,
+}
+
+
+def _plan_expiry(plan: str, start_iso: str) -> str:
+    """Return the ISO expiry timestamp for `plan` starting at `start_iso`."""
+    from datetime import datetime, timezone, timedelta
+    days = PLAN_DAYS.get(plan, 0)
+    try:
+        start = datetime.fromisoformat(start_iso.replace("Z", "+00:00"))
+    except Exception:
+        start = datetime.now(timezone.utc)
+    return (start + timedelta(days=days)).isoformat()
+
+
+def _subscription_expired(user: Dict[str, Any]) -> bool:
+    """True when the user's subscription is expired AND auto-disable is on.
+    Super Admins are exempt (they run the system)."""
+    if (user.get("role") or "") == "super_admin":
+        return False
+    if user.get("subscriptionAutoDisable") is False:
+        return False
+    exp = user.get("subscriptionExpiresAt")
+    if not exp:
+        # No plan assigned = treat as expired so Super Admin must assign one
+        # before the account can be used.
+        return False  # keep permissive for pre-existing users; can be tightened later
+    from datetime import datetime, timezone
+    try:
+        dt = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+    except Exception:
+        return False
+    return dt <= datetime.now(timezone.utc)
+
+
+class SubscriptionActionIn(BaseModel):
+    action: str  # "assign" | "change" | "extend" | "renew" | "toggle_auto"
+    plan: Optional[str] = None  # monthly | six_months | yearly
+    autoDisable: Optional[bool] = None
 
 
 class Customer(BaseModel):
@@ -955,6 +1013,14 @@ async def signin(body: SignInIn):
     if match.get("disabled"):
         await _log(match["id"], False, "Disabled")
         raise HTTPException(403, "This account is disabled. Contact your admin.")
+    # Subscription enforcement: when auto-disable is on (default), block
+    # sign-in past the expiry date. Super Admins are exempt.
+    if _subscription_expired(match):
+        await _log(match["id"], False, "SubExpired")
+        raise HTTPException(
+            403,
+            "Your subscription has expired. Contact the Super Admin to renew.",
+        )
     _clear_fails(lock_key)
     await _log(match["id"], True, "OK")
     return serialize_user_public(match)
@@ -1309,6 +1375,72 @@ async def update_user(uid: str, body: UserPatch):
                     )
             except Exception as e:
                 logger.warning("business_settings sync failed for %s: %s", uid, e)
+    return serialize_user_public(updated)
+
+
+@api.post("/users/{uid}/subscription")
+async def update_user_subscription(uid: str, body: SubscriptionActionIn):
+    """Manage a user's subscription plan.
+
+    Actions:
+    - `assign` / `change` / `renew`: set `plan` starting NOW, expiry = now + plan days.
+    - `extend`: add another `plan`-worth of days to the CURRENT expiry (or now
+      if none / already expired).
+    - `toggle_auto`: flip / set `subscriptionAutoDisable`.
+
+    Assigning/renewing also flips `disabled=False` so the user regains access.
+    """
+    target = await db.users.find_one({"id": uid})
+    if not target:
+        raise HTTPException(404, "User not found")
+    if (target.get("role") or "") == "super_admin":
+        raise HTTPException(400, "Super Admin doesn't need a subscription")
+
+    action = (body.action or "").strip().lower()
+    patch: Dict[str, Any] = {"updatedAt": now_iso()}
+    from datetime import datetime, timezone
+
+    if action == "toggle_auto":
+        next_val = body.autoDisable
+        if next_val is None:
+            next_val = not (target.get("subscriptionAutoDisable") is not False)
+        patch["subscriptionAutoDisable"] = bool(next_val)
+    elif action in ("assign", "change", "renew"):
+        plan = (body.plan or "").strip().lower()
+        if plan not in PLAN_DAYS:
+            raise HTTPException(400, "Invalid plan")
+        start_iso = now_iso()
+        patch["subscriptionPlan"] = plan
+        patch["subscriptionStartAt"] = start_iso
+        patch["subscriptionExpiresAt"] = _plan_expiry(plan, start_iso)
+        # A renewal / new plan always re-enables the account.
+        patch["disabled"] = False
+        # Keep auto-disable at its previous value; default to True when unset.
+        if target.get("subscriptionAutoDisable") is None:
+            patch["subscriptionAutoDisable"] = True
+    elif action == "extend":
+        plan = (body.plan or target.get("subscriptionPlan") or "").strip().lower()
+        if plan not in PLAN_DAYS:
+            raise HTTPException(400, "Invalid plan")
+        # Anchor from CURRENT expiry when it's still in the future, else NOW.
+        anchor_iso = target.get("subscriptionExpiresAt") or now_iso()
+        try:
+            anchor = datetime.fromisoformat(str(anchor_iso).replace("Z", "+00:00"))
+        except Exception:
+            anchor = datetime.now(timezone.utc)
+        if anchor < datetime.now(timezone.utc):
+            anchor = datetime.now(timezone.utc)
+        patch["subscriptionPlan"] = plan
+        patch["subscriptionStartAt"] = (
+            target.get("subscriptionStartAt") or now_iso()
+        )
+        patch["subscriptionExpiresAt"] = _plan_expiry(plan, anchor.isoformat())
+        patch["disabled"] = False
+    else:
+        raise HTTPException(400, f"Unknown action: {body.action}")
+
+    await db.users.update_one({"id": uid}, {"$set": patch})
+    updated = await db.users.find_one({"id": uid})
     return serialize_user_public(updated)
 
 

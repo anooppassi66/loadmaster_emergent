@@ -37,6 +37,10 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
 import { pickAvatarColor } from "../src/CustomerCard";
+import {
+  SubscriptionManager,
+  summarizeSubscription,
+} from "../src/SubscriptionManager";
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {
@@ -108,6 +112,9 @@ export default function UsersScreen() {
   });
   const [permModalOpen, setPermModalOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [subMgr, setSubMgr] = useState<{ open: boolean; user?: User }>({
+    open: false,
+  });
 
   const load = useCallback(async () => {
     const list = await listUsers();
@@ -967,6 +974,43 @@ export default function UsersScreen() {
                     {u.phone}
                     {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
                   </Text>
+                  {u.role !== "super_admin" ? (() => {
+                    const s = summarizeSubscription(u);
+                    if (s.status === "none") return null;
+                    const tone =
+                      s.status === "active"
+                        ? styles.subChipActive
+                        : s.status === "expired"
+                          ? styles.subChipExpired
+                          : styles.subChipMuted;
+                    const toneText =
+                      s.status === "active"
+                        ? styles.subChipTextActive
+                        : s.status === "expired"
+                          ? styles.subChipTextExpired
+                          : styles.subChipTextMuted;
+                    return (
+                      <View style={styles.subLineRow}>
+                        <View style={[styles.subChip, tone]}>
+                          <Text style={[styles.subChipText, toneText]}>
+                            {s.planShort.toUpperCase()}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.subLineDays,
+                            s.status === "expired" && { color: colors.error },
+                          ]}
+                        >
+                          {s.status === "expired"
+                            ? "Expired"
+                            : s.remainingDays != null
+                              ? `${s.remainingDays}d left`
+                              : ""}
+                        </Text>
+                      </View>
+                    );
+                  })() : null}
                 </View>
                 {canRestore ? (
                   <Pressable
@@ -1075,6 +1119,21 @@ export default function UsersScreen() {
                 rowSheet.user &&
                 router.setParams({ editId: rowSheet.user.id as any }),
             },
+            isSuperAdmin &&
+              rowSheet.user &&
+              rowSheet.user.role !== "super_admin" &&
+              (rowSheet.user.status || "active") !== "rejected" && {
+                key: "subscription",
+                label: "Manage Subscription",
+                icon: "🗓",
+                tone: "brand",
+                testID: "user-row-subscription",
+                onPress: () => {
+                  const target = rowSheet.user!;
+                  setRowSheet({ open: false });
+                  setSubMgr({ open: true, user: target });
+                },
+              },
             rowSheet.user?.role !== "super_admin" &&
               (rowSheet.user?.status || "active") !== "rejected" && {
                 key: "toggle",
@@ -1150,6 +1209,16 @@ export default function UsersScreen() {
         onSave={(next) => {
           setPermissions((p) => ({ ...p, ...next }));
           setPermModalOpen(false);
+        }}
+      />
+
+      <SubscriptionManager
+        visible={subMgr.open}
+        user={subMgr.user || null}
+        onClose={() => setSubMgr({ open: false })}
+        onChanged={async (u) => {
+          setSubMgr((s) => ({ ...s, user: u }));
+          await load();
         }}
       />
     </View>
@@ -1644,6 +1713,44 @@ const styles = StyleSheet.create({
   avatarText: { fontWeight: "900", fontSize: 16 },
   rowName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
   rowPhone: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  // Subscription mini-summary shown below the phone line on user rows.
+  subLineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+  },
+  subChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  subChipActive: {
+    backgroundColor: colors.successBg,
+    borderColor: "#A7F3D0",
+  },
+  subChipExpired: {
+    backgroundColor: colors.errorBg,
+    borderColor: "#FCA5A5",
+  },
+  subChipMuted: {
+    backgroundColor: "#F1F5F9",
+    borderColor: colors.border,
+  },
+  subChipText: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+  },
+  subChipTextActive: { color: colors.success },
+  subChipTextExpired: { color: colors.error },
+  subChipTextMuted: { color: colors.muted },
+  subLineDays: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+  },
   rowBusiness: {
     fontSize: 12,
     color: colors.onSurfaceSecondary,

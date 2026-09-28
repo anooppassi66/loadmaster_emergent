@@ -199,6 +199,19 @@ export const apiUpdateUser = (id: string, patch: any) =>
   api.patch<any>(`/users/${id}`, patch);
 export const apiDeleteUser = (id: string) => api.del<any>(`/users/${id}`);
 
+// Subscription management (Super Admin only). Actions: assign / change /
+// extend / renew / toggle_auto. `plan` = monthly | six_months | yearly.
+export type SubscriptionAction =
+  | "assign"
+  | "change"
+  | "extend"
+  | "renew"
+  | "toggle_auto";
+export const apiUpdateUserSubscription = (
+  userId: string,
+  body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean },
+) => api.post<any>(`/users/${userId}/subscription`, body);
+
 // Generic entity CRUD
 export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);
 export const apiCreate = <T>(entity: string, body: any) =>

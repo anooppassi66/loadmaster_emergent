@@ -2355,6 +2355,31 @@ export async function setUserDisabled(id: string, disabled: boolean): Promise<vo
     if (sess === id) await signOut();
   }
 }
+
+/**
+ * Change a user's subscription via the dedicated backend endpoint. Actions:
+ *   - "assign" / "change" / "renew": set the plan starting NOW.
+ *   - "extend": add another plan-worth of days to the current expiry.
+ *   - "toggle_auto": flip / set the auto-disable-on-expiry flag.
+ * Refreshes the local user cache from the server response so every device
+ * reads the same expiry/remaining-days as the source of truth.
+ */
+export async function updateUserSubscription(
+  id: string,
+  body: {
+    action: "assign" | "change" | "extend" | "renew" | "toggle_auto";
+    plan?: string;
+    autoDisable?: boolean;
+  },
+): Promise<User> {
+  const { apiUpdateUserSubscription } = await import("./api");
+  const updated = await apiUpdateUserSubscription(id, body);
+  const list = await listUsers();
+  const next = list.map((u) => (u.id === id ? { ...u, ...updated } : u));
+  await writeList(K.users, next);
+  return updated as User;
+}
+
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);
 }

@@ -361,7 +361,30 @@ export type User = {
    *  Super Admin is 2FA-gated today, but the field is safe on every
    *  user record. */
   trustedDevices?: string[];
+  // ---------- Subscription (managed by Super Admin) ----------
+  /** "monthly" (30d) | "six_months" (182d) | "yearly" (365d). */
+  subscriptionPlan?: SubscriptionPlan | null;
+  /** ISO timestamp when the current plan started. */
+  subscriptionStartAt?: string | null;
+  /** ISO timestamp when the current plan expires. Once this is in the
+   *  past AND `subscriptionAutoDisable` is true, sign-in is blocked. */
+  subscriptionExpiresAt?: string | null;
+  /** Auto-block sign-in on expiry. Defaults to `true` on the server. */
+  subscriptionAutoDisable?: boolean;
 };
+
+export type SubscriptionPlan = "monthly" | "six_months" | "yearly";
+
+export const SUBSCRIPTION_PLANS: {
+  key: SubscriptionPlan;
+  label: string;
+  short: string;
+  days: number;
+}[] = [
+  { key: "monthly", label: "Monthly Plan", short: "1 Month", days: 30 },
+  { key: "six_months", label: "6 Months Plan", short: "6 Months", days: 182 },
+  { key: "yearly", label: "Yearly Plan", short: "1 Year", days: 365 },
+];
 
 export const SECURITY_QUESTIONS = [
   "What is your mother's name?",

@@ -2433,3 +2433,16 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Pending distance badge text: "Pick Loading Point + Site".
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** preview — container renders Loading Point | swap | Site Location + Distance in one card; Site Location tap opens the map picker titled "Site Location"; ESLint + tsc clean (pre-existing AsyncStorage errors in this file also resolved by the cleanup).
+
+### Feature — Subscription Plan Management (Super Admin, backend-synced)
+- New Super-Admin-only surface in Users → tap an admin/supervisor → "Manage Subscription" opens a modal with:
+  - Plan badge (1 Month / 6 Months / 1 Year) + status pill (ACTIVE / EXPIRED / DISABLED / NO PLAN)
+  - Big "Remaining X days" tile + Started / Expires dates
+  - Buttons: **Change Plan**, **Extend Plan** (or **Renew Plan** when expired), **Disable** / **Enable**
+  - Auto-Disable-on-Expiry pill switch (backend-persisted)
+- Compact plan pill (short label + remaining days) shows under every non-super_admin user card on the All Users list; expired users render in red.
+- Plan durations: monthly = 30d · six_months = 182d · yearly = 365d. Extend anchors from the current expiry (or now when already lapsed). Any assign / renew / extend also flips `disabled=false` so a fresh plan re-enables access.
+- Sign-in enforcement: when `subscriptionAutoDisable` is on (default) and expiry has passed, `/api/signin` rejects with "Your subscription has expired. Contact the Super Admin to renew." Super Admin accounts are always exempt.
+- All subscription state is backend-owned: new fields on the User model (`subscriptionPlan`, `subscriptionStartAt`, `subscriptionExpiresAt`, `subscriptionAutoDisable`) and a dedicated endpoint `POST /api/users/{id}/subscription` (actions: assign / change / extend / renew / toggle_auto). Front-end store helper `updateUserSubscription()` calls the endpoint and refreshes the local cache so every device sees the same state.
+**Files changed:** `backend/server.py`, `frontend/src/types.ts`, `frontend/src/api.ts`, `frontend/src/store.ts`, `frontend/app/users.tsx`, `frontend/src/SubscriptionManager.tsx` (new).
+**Verified:** curl end-to-end (assign / change / extend); preview UI — pills render on cards (Giri 1 MONTH · 30d left, Abc 1 YEAR · 365d left); Manage Subscription modal opens for Ravindar showing 6 MONTHS ACTIVE / 182 days; Change Plan → Yearly updates to 1 YEAR / 365 days / Sep 28 2027 expiry. ESLint clean; tsc clean for the touched files.
