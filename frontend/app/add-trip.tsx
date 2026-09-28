@@ -108,33 +108,9 @@ export default function AddTripScreen() {
   const [allowanceLocked, setAllowanceLocked] = useState(false);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
+  // Site location text — auto-filled from the GPS Site Location pin's
+  // address (first segment) or restored when editing a trip.
   const [siteLandmark, setSiteLandmark] = useState("");
-  // Previously-used site locations + picker state. Tapping the Site
-  // Location input opens this list so common sites are one tap away;
-  // "Type new…" drops to a free-text field (siteTyped mode).
-  const [pastSites, setPastSites] = useState<string[]>([]);
-  const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
-  const [showSitePicker, setShowSitePicker] = useState(false);
-  const [siteTyped, setSiteTyped] = useState(false);
-  /** Hide a saved site from the Site Location dropdown (user tapped the
-   *  ✕ on a stale/typo entry). Persisted so it stays gone next session. */
-  const hideSite = useCallback(
-    async (site: string) => {
-      const next = new Set(hiddenSites);
-      next.add(site.toLowerCase());
-      setHiddenSites(next);
-      setPastSites((p) => p.filter((s) => s.toLowerCase() !== site.toLowerCase()));
-      try {
-        await AsyncStorage.setItem(
-          "hidden_site_locations",
-          JSON.stringify([...next]),
-        );
-      } catch {
-        /* non-fatal */
-      }
-    },
-    [hiddenSites],
-  );
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
@@ -243,33 +219,6 @@ export default function AddTripScreen() {
       const nextDc = nextDcFromTrips(trips);
       setDcNo((cur) => cur || nextDc);
     }
-    // Distinct previously-used site locations, most recent first — used
-    // by the Site Location picker so operators re-pick common sites
-    // with one tap instead of re-typing.
-    const seen = new Set<string>();
-    const sites: string[] = [];
-    const sorted = [...trips].sort((a, b) =>
-      (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
-    );
-    for (const t of sorted) {
-      const s = (t.siteLandmark || t.siteLocation || "").trim();
-      if (!s) continue;
-      const key = s.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      sites.push(s);
-      if (sites.length >= 50) break;
-    }
-    // Drop entries the user previously removed from the dropdown.
-    let hidden: Set<string> = new Set();
-    try {
-      const raw = await AsyncStorage.getItem("hidden_site_locations");
-      if (raw) hidden = new Set(JSON.parse(raw));
-    } catch {
-      /* ignore corrupt cache */
-    }
-    setHiddenSites(hidden);
-    setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
     // If we just returned from an inline "+ Add New" picker flow, auto-select
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
@@ -600,22 +549,7 @@ export default function AddTripScreen() {
     [loadingPoints, toast],
   );
 
-  // Capture the driver's current GPS as the delivery location (legacy
-  // quick-capture helper — no longer used by the primary UI which now
-  // opens a map popup, but kept for any future one-tap re-capture flow).
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const onCaptureDelivery = async () => {
-    const c = await getCurrentCoords();
-    if (!c) {
-      toast.error("Couldn't read GPS. Enable Location and try again.");
-      return;
-    }
-    setDeliveryLat(c.lat);
-    setDeliveryLng(c.lng);
-    toast.success("Delivery location captured");
-  };
-
-  // Clear the current delivery pin so the user can re-capture / pick.
+  // Clear the current site (delivery) pin so the user can re-pick.
   const onClearDelivery = () => {
     setDeliveryLat(null);
     setDeliveryLng(null);
@@ -646,23 +580,10 @@ export default function AddTripScreen() {
     toast.success(`Loading point saved${autoName ? ` · ${autoName}` : ""}`);
   };
 
-  // Delivery map save → just store on the trip; no separate record.
-  const onDeliveryMapSave = (r: {
-    address: string;
-    lat: number;
-    lng: number;
-  }) => {
-    setDeliveryLat(r.lat);
-    setDeliveryLng(r.lng);
-    setDeliveryAddress(r.address || "");
-    toast.success("Delivery location saved");
-  };
-
   // Header action inside the Loading Point picker: capture the driver's
-  // current GPS and instantly save it as a fresh Loading Point so it
-  // behaves *just like* the Delivery Location button. The auto-name uses
-  // a rolling "Loading Point N" counter so the record is discoverable in
-  // the manager screen; users can rename it later.
+  // current GPS and instantly save it as a fresh Loading Point. The
+  // auto-name uses a rolling "Loading Point N" counter so the record is
+  // discoverable in the manager screen; users can rename it later.
   const onUseCurrentLocationForLoadingPoint = async () => {
     setCapturingLoading(true);
     try {
@@ -689,7 +610,27 @@ export default function AddTripScreen() {
     }
   };
 
-  // Swap the loading-point and delivery pins. Only meaningful when both
+  // Site Location (GPS) map save → store the pin on the trip and, when
+  // no site text exists yet, use the first part of the address as the
+  // site landmark so ledger/PDF rows have a readable location name.
+  const onDeliveryMapSave = (r: {
+    address: string;
+    lat: number;
+    lng: number;
+  }) => {
+    setDeliveryLat(r.lat);
+    setDeliveryLng(r.lng);
+    setDeliveryAddress(r.address || "");
+    setSiteLandmark((cur) => {
+      if (cur.trim()) return cur;
+      const fromAddr = (r.address || "").split(",")[0].trim().slice(0, 60);
+      return fromAddr || cur;
+    });
+    setErrors((e) => ({ ...e, siteLocation: undefined }));
+    toast.success("Site location saved");
+  };
+
+  // Swap the loading-point and site pins. Only meaningful when both
   // sides have coords — we swap the coords and clear the loading-point
   // *id* since the pin no longer matches a saved LoadingPoint record.
   // Users can then save the new origin from the Loading Points screen.
@@ -1046,53 +987,11 @@ export default function AddTripScreen() {
             error={errors.material}
             locked={isLoadingStep}
           />
-          {siteTyped ? (
-            /* Free-text mode — entered via "Type new…" in the picker.
-               A small link drops back to the recent-locations list. */
-            <View>
-              <Field
-                testID="add-trip-sitelocation"
-                label="Site Location *"
-                placeholder="Where is the delivery going?"
-                value={siteLandmark}
-                onChangeText={(t) => {
-                  setSiteLandmark(t);
-                  if (errors.siteLocation)
-                    setErrors((p) => ({ ...p, siteLocation: undefined }));
-                }}
-                error={errors.siteLocation}
-                locked={isLoadingStep}
-              />
-              {!isLoadingStep && pastSites.length > 0 ? (
-                <Pressable
-                  testID="add-trip-site-back-to-list"
-                  onPress={() => setSiteTyped(false)}
-                  hitSlop={6}
-                  style={({ pressed }) => [
-                    styles.siteBackLink,
-                    pressed && { opacity: 0.7 },
-                  ]}
-                >
-                  <Ionicons name="list" size={12} color={colors.brand} />
-                  <Text style={styles.siteBackLinkText}>
-                    Pick from recent locations
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : (
-            <SelectRow
-              testID="add-trip-sitelocation"
-              label="Site Location *"
-              value={siteLandmark}
-              placeholder="Tap to pick a recent location"
-              onPress={() => setShowSitePicker(true)}
-              error={errors.siteLocation}
-              locked={isLoadingStep}
-            />
-          )}
-
-          {/* --- GPS-based distance section --------------------------- */}
+          {/* --- Route & distance section — Loading Point, Site Location
+              and Distance inside one bordered container (like the Purchase
+              Quantity card). Delivery coords auto-fill from the customer's
+              saved site pin, so there's no separate Delivery Location
+              input. ------------------------------------------- */}
           {driverRouteHistory.length > 0 && !isLoadingStep ? (
             <View style={styles.routeHistoryWrap}>
               <View style={styles.routeHistoryHeader}>
@@ -1184,103 +1083,117 @@ export default function AddTripScreen() {
               </ScrollView>
             </View>
           ) : null}
-          <View style={styles.gpsRow}>
-            <View style={styles.gpsCol}>
-              <Text style={styles.gpsLabel}>
-                Loading Point <Text style={styles.req}>*</Text>
-              </Text>
-              <Pressable
-                testID="add-trip-loading-point"
-                onPress={() => setShowLoadingMap(true)}
-                style={({ pressed }) => [
-                  styles.gpsPicker,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons name="map" size={16} color={colors.brand} />
-                <Text
-                  style={[
-                    styles.gpsPickerText,
-                    !selectedLp && styles.gpsPickerPlaceholder,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {selectedLp?.name || "Tap to pick on map"}
+          <View style={styles.groupCard}>
+            <View style={[styles.gpsRow, { marginBottom: 0 }]}>
+              <View style={styles.gpsCol}>
+                <Text style={styles.gpsLabel}>
+                  Loading Point <Text style={styles.req}>*</Text>
                 </Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-              </Pressable>
-            </View>
-
-            <Pressable
-              testID="add-trip-swap-locations"
-              onPress={onSwapLocations}
-              style={({ pressed }) => [
-                styles.swapBtn,
-                pressed && { opacity: 0.8 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons name="swap-horizontal" size={18} color="#B45309" />
-            </Pressable>
-
-            <View style={styles.gpsCol}>
-              <Text style={styles.gpsLabel}>
-                Delivery Location <Text style={styles.req}>*</Text>
-              </Text>
-              <Pressable
-                testID="add-trip-delivery-location"
-                onPress={() => setShowDeliveryMap(true)}
-                style={({ pressed }) => [
-                  styles.gpsPicker,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <Ionicons
-                  name={
-                    deliveryLat != null && deliveryLng != null
-                      ? "location"
-                      : "map"
-                  }
-                  size={16}
-                  color={
-                    deliveryLat != null && deliveryLng != null
-                      ? colors.success
-                      : colors.brand
-                  }
-                />
-                <Text
-                  style={[
-                    styles.gpsPickerText,
-                    deliveryLat == null && styles.gpsPickerPlaceholder,
+                <Pressable
+                  testID="add-trip-loading-point"
+                  onPress={() => setShowLoadingMap(true)}
+                  style={({ pressed }) => [
+                    styles.gpsPicker,
+                    pressed && { opacity: 0.85 },
                   ]}
-                  numberOfLines={1}
                 >
-                  {deliveryAddress
-                    ? deliveryAddress.split(",").slice(0, 2).join(",")
-                    : deliveryLat != null && deliveryLng != null
-                      ? `${deliveryLat.toFixed(4)}, ${deliveryLng.toFixed(4)}`
-                      : "Tap to pick on map"}
-                </Text>
-                {deliveryLat != null && deliveryLng != null ? (
-                  <Pressable
-                    onPress={onClearDelivery}
-                    hitSlop={8}
-                    testID="add-trip-clear-delivery"
+                  <Ionicons name="map" size={16} color={colors.brand} />
+                  <Text
+                    style={[
+                      styles.gpsPickerText,
+                      !selectedLp && styles.gpsPickerPlaceholder,
+                    ]}
+                    numberOfLines={1}
                   >
-                    <Ionicons
-                      name="close-circle"
-                      size={14}
-                      color={colors.muted}
-                    />
-                  </Pressable>
-                ) : (
+                    {selectedLp?.name || "Tap to pick on map"}
+                  </Text>
                   <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-                )}
-              </Pressable>
-            </View>
-          </View>
+                </Pressable>
+              </View>
 
-          <View style={styles.distanceBar}>
+              <Pressable
+                testID="add-trip-swap-locations"
+                onPress={onSwapLocations}
+                style={({ pressed }) => [
+                  styles.swapBtn,
+                  pressed && { opacity: 0.8 },
+                ]}
+                hitSlop={6}
+              >
+                <Ionicons name="swap-horizontal" size={18} color="#B45309" />
+              </Pressable>
+
+              <View style={styles.gpsCol}>
+                <Text style={styles.gpsLabel}>
+                  Site Location <Text style={styles.req}>*</Text>
+                </Text>
+                <Pressable
+                  testID="add-trip-sitelocation"
+                  onPress={() => setShowDeliveryMap(true)}
+                  style={({ pressed }) => [
+                    styles.gpsPicker,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      deliveryLat != null && deliveryLng != null
+                        ? "location"
+                        : "map"
+                    }
+                    size={16}
+                    color={
+                      deliveryLat != null && deliveryLng != null
+                        ? colors.success
+                        : colors.brand
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.gpsPickerText,
+                      deliveryLat == null && styles.gpsPickerPlaceholder,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {deliveryAddress
+                      ? deliveryAddress.split(",").slice(0, 2).join(",")
+                      : deliveryLat != null && deliveryLng != null
+                        ? `${deliveryLat.toFixed(4)}, ${deliveryLng.toFixed(4)}`
+                        : "Tap to pick on map"}
+                  </Text>
+                  {deliveryLat != null && deliveryLng != null ? (
+                    <Pressable
+                      onPress={onClearDelivery}
+                      hitSlop={8}
+                      testID="add-trip-clear-sitelocation"
+                    >
+                      <Ionicons
+                        name="close-circle"
+                        size={14}
+                        color={colors.muted}
+                      />
+                    </Pressable>
+                  ) : (
+                    <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+                  )}
+                </Pressable>
+                {errors.siteLocation ? (
+                  <Text
+                    style={styles.errorText}
+                    testID="add-trip-sitelocation-error"
+                  >
+                    {errors.siteLocation}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+
+            <View
+              style={[
+                styles.distanceBar,
+                { marginBottom: 0, marginTop: spacing.sm },
+              ]}
+            >
             <View style={styles.distanceIconWrap}>
               <Ionicons name="analytics" size={16} color={colors.brand} />
             </View>
@@ -1295,9 +1208,12 @@ export default function AddTripScreen() {
               </View>
             ) : (
               <View style={styles.pendingBadge}>
-                <Text style={styles.pendingBadgeText}>Pick both locations</Text>
+                <Text style={styles.pendingBadgeText}>
+                  Pick Loading Point + Site
+                </Text>
               </View>
             )}
+            </View>
           </View>
           {/* ----------------------------------------------------------- */}
           <BillPhotoField
@@ -1605,31 +1521,6 @@ export default function AddTripScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      {/* Site Location picker — previously-used locations, newest first.
-          "Type new…" switches the field into free-text mode. */}
-      <PickerModal
-        visible={showSitePicker}
-        onClose={() => setShowSitePicker(false)}
-        title="Site Location"
-        options={[
-          { id: "__type_new__", label: "Type new location…" },
-          ...pastSites.map((s) => ({ id: s, label: s })),
-        ]}
-        onSelect={(id) => {
-          setShowSitePicker(false);
-          if (id === "__type_new__") {
-            setSiteTyped(true);
-            return;
-          }
-          setSiteLandmark(id);
-          setSiteTyped(false);
-          setErrors((e) => ({ ...e, siteLocation: undefined }));
-        }}
-        onRemoveOption={hideSite}
-        emptyText="No past locations yet — type a new one"
-        testID="add-trip-site-picker"
-      />
-
       <PickerModal
         visible={showCust}
         onClose={() => setShowCust(false)}
@@ -1760,13 +1651,12 @@ export default function AddTripScreen() {
             : null
         }
       />
-
-      {/* Map picker for Delivery Address */}
+      {/* Map picker for Site Location (delivery point) */}
       <LocationPickerModal
         visible={showDeliveryMap}
         onClose={() => setShowDeliveryMap(false)}
         onConfirm={onDeliveryMapSave}
-        title="Delivery Address"
+        title="Site Location"
         initial={
           deliveryLat != null && deliveryLng != null
             ? {
@@ -1807,20 +1697,6 @@ function isoToDateText(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  siteBackLink: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    alignSelf: "flex-end",
-    marginTop: 4,
-    marginRight: spacing.sm,
-    paddingVertical: 2,
-  },
-  siteBackLinkText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.brand,
-  },
   allowanceBox: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
@@ -1941,7 +1817,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     letterSpacing: 0.2,
   },
-  req: { color: colors.error, fontWeight: "900" },
+  req: { color: colors.onSurface, fontWeight: "900" },
   gpsPicker: {
     flexDirection: "row",
     alignItems: "center",

@@ -2425,3 +2425,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: place DC DATE and DC / NO in the same row at ~50% width each, everything else unchanged. Wrapped the DateField + Field in a flex row (dcRow/dcCol styles, gap 8). Date picker and number-pad input behavior unchanged.
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** preview — both fields render 50/50 in one row; lint clean.
+
+### Change — Add Trip route container + Site Location rename (final, user-corrected)
+- Loading Point, Site Location (GPS map picker), the swap button and the Distance bar now sit inside ONE bordered container (reuses groupCard style, same look as the Purchase Quantity card).
+- The GPS map input was KEPT (user correction: "Don't remove GPS feature input, just label text replace delivery location to Site location only") — the former Delivery Location map picker is now labeled **Site Location**. The old standalone Site Location text/recent-locations field was removed; `siteLandmark` auto-fills from the picked map address (first segment) when empty, so ledger/PDF site text still saves. Site picker modal + pastSites/hiddenSites/siteTyped machinery removed.
+- Required-field asterisks (*) on this form are now black (colors.onSurface) instead of red.
+- Pending distance badge text: "Pick Loading Point + Site".
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** preview — container renders Loading Point | swap | Site Location + Distance in one card; Site Location tap opens the map picker titled "Site Location"; ESLint + tsc clean (pre-existing AsyncStorage errors in this file also resolved by the cleanup).
