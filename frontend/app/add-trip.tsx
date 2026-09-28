@@ -39,7 +39,7 @@ import { DateField } from "../src/DateField";
 
 import { BillPhotoField } from "../src/BillPhotoField";
 import { useToast } from "../src/Toast";
-import { useAuth } from "../src/auth";
+import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoords, haversineKm } from "../src/geo";
 import { LocationPickerModal } from "../src/LocationPickerModal";
@@ -76,6 +76,10 @@ export default function AddTripScreen() {
   const toast = useToast();
   const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
+  // When the Super Admin turns OFF the Drivers module for this user, the
+  // Driver picker and the driver bhatta box are hidden entirely and the
+  // driver is no longer required to save a trip.
+  const canDrivers = hasAccess(me, "canAccessDrivers");
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
 
@@ -689,7 +693,7 @@ export default function AddTripScreen() {
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
     if (!vehicleId) e.vehicle = "Please select a vehicle";
-    if (!driverId) e.driver = "Please select a driver";
+    if (canDrivers && !driverId) e.driver = "Please select a driver";
     if (!siteLandmark.trim()) e.siteLocation = "Please enter the site location";
     return e;
   };
@@ -1456,6 +1460,11 @@ export default function AddTripScreen() {
             onPress={() => setShowVeh(true)}
             error={errors.vehicle}
           />
+          {/* Driver + bhatta — hidden when the Drivers module is toggled
+              off for this user. On edit, the trip's existing driverId is
+              kept as-is in state, so saving never wipes it. */}
+          {canDrivers ? (
+            <>
           <SelectRow
             testID="add-trip-driver"
             label="Driver *"
@@ -1464,7 +1473,7 @@ export default function AddTripScreen() {
             onPress={() => setShowDriver(true)}
             error={errors.driver}
           />
-          {/* Driver bhatta — always visible in the Driver section. It stays
+          {/* Driver bhatta — shown with the Driver section. It stays
               disabled until a driver is picked; on Save the amount is written
               automatically as that driver's daily bhatta record. */}
           <View
@@ -1497,6 +1506,8 @@ export default function AddTripScreen() {
                   : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
             </Text>
           </View>
+            </>
+          ) : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
