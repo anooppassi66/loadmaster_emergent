@@ -14,6 +14,11 @@ import { WebView } from "react-native-webview";
 import { getCurrentCoords } from "./geo";
 import { colors, monoFont, radius, spacing } from "./theme";
 
+// Google Maps browser key — set in frontend/.env. A client-side Maps key is
+// public by design; restrict it in Google Cloud to Maps JavaScript API +
+// Places API + Geocoding API (and enable billing on the project).
+const GOOGLE_MAPS_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY || "";
+
 export type LocationPickerResult = {
   address: string;
   lat: number;
@@ -21,16 +26,16 @@ export type LocationPickerResult = {
 };
 
 /**
- * Full-screen bottom-sheet map picker built on **free**, no-key stacks:
+ * Full-screen bottom-sheet map picker built on **Google Maps**:
  *
- *   • Leaflet + Carto Voyager tiles for the map rendering
- *   • Nominatim (OpenStreetMap) for text address search & reverse geocoding
+ *   • Google Maps JavaScript API for the map rendering
+ *   • Google Places Autocomplete for text address search
+ *   • Google Geocoding API for reverse geocoding (pin → address)
  *
- * Rendered inside a `WebView` so the same code works on Android, iOS and
- * Web without pulling in `react-native-maps` (which requires Google keys
- * on Android). All UI chrome — search bar, "Save Location" button — is
- * built inside the WebView HTML so the map, search and marker feel like
- * one native surface.
+ * Rendered inside a `WebView` (native) / sandboxed iframe (web) so the same
+ * code works on Android, iOS and Web. All UI chrome — search bar, "Save
+ * Location" button — is built inside the HTML so the map, search and
+ * marker feel like one native surface.
  *
  * Communication back to React Native happens via `postMessage`. The
  * outer RN modal only shows a header and passes the final
@@ -83,7 +88,6 @@ export function LocationPickerModal({
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <style>
     html,body { margin:0; padding:0; height:100%; width:100%; font-family:-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif; background:#F1F5F9; }
     #app { display:flex; flex-direction:column; height:100vh; position:relative; }
@@ -94,28 +98,16 @@ export function LocationPickerModal({
     .clear-btn.show { display:flex; }
     .clear-btn:active { background:#CBD5E1; }
     .clear-btn svg { width:12px; height:12px; }
-    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:12px; max-height:260px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; }
-    .results.open { display:block; }
-    .result-row { padding:12px; border-bottom:1px solid #F1F5F9; cursor:pointer; font-size:13px; color:#0F172A; }
-    .result-row:last-child { border-bottom:none; }
-    .result-row:active, .result-row:hover { background:#F0F9FF; }
-    .result-row .sub { font-size:11px; color:#64748B; margin-top:3px; }
-    #map { flex:1; position:relative; z-index:1; background:#F5F1E9; }
-    .leaflet-top, .leaflet-bottom { z-index:800 !important; }
-    /* Compact zoom control on the left */
-    .leaflet-control-zoom { border:none !important; margin:12px 0 0 12px !important; box-shadow:0 4px 12px rgba(15,23,42,0.25); border-radius:10px; overflow:hidden; }
-    .leaflet-control-zoom a { background:#FFFFFF; color:#0F172A; width:36px; height:36px; line-height:36px; font-size:18px; font-weight:800; border:none !important; }
+    #map { flex:1; position:relative; z-index:1; background:#E2E8F0; }
+    /* Google Places Autocomplete dropdown must float above the map panes */
+    .pac-container { z-index:99999 !important; border:1px solid #E2E8F0; border-radius:12px; margin-top:6px; box-shadow:0 12px 32px rgba(15,23,42,0.18); font-family:inherit; overflow:hidden; }
+    .pac-item { padding:10px 12px; font-size:13px; color:#0F172A; cursor:pointer; }
+    .pac-item:hover { background:#F0F9FF; }
+    .pac-item-query { font-size:13px; color:#0F172A; }
     /* Recenter button on the right */
-    .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; }
+    .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; border:none; }
     .recenter svg { width:22px; height:22px; }
     .recenter.busy { opacity:0.6; }
-    /* Style the Leaflet attribution to be tiny in the corner */
-    .leaflet-control-attribution { background:rgba(255,255,255,0.72) !important; font-size:9px !important; padding:1px 5px !important; }
-    /* In-app "my location" dot (blue with soft white halo). Simpler
-       than Google's spinner-dot, and visually distinct. */
-    .me-dot { width:16px; height:16px; border-radius:8px; background:#3B82F6; border:3px solid #FFFFFF; box-shadow:0 0 0 4px rgba(59,130,246,0.25); }
-    /* Selected pin */
-    .pick-pin svg { width:36px; height:44px; filter:drop-shadow(0 3px 4px rgba(15,23,42,0.35)); }
     .card { background:#FFFFFF; border-top:1px solid #E2E8F0; padding:12px 14px; padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px)); }
     .picked { display:flex; align-items:flex-start; gap:8px; margin-bottom:10px; }
     .picked-icon { width:28px; height:28px; border-radius:14px; background:#EFF6FF; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
@@ -126,7 +118,6 @@ export function LocationPickerModal({
     .save-btn:disabled { opacity:0.5; }
     .toast { position:absolute; top:70px; left:12px; right:12px; padding:8px 12px; background:#0F172A; color:#FFFFFF; border-radius:8px; font-size:12px; text-align:center; z-index:30; opacity:0; transition:opacity 0.2s; pointer-events:none; }
     .toast.show { opacity:1; }
-    .leaflet-container { background:#E2E8F0; }
   </style>
 </head>
 <body>
@@ -136,7 +127,6 @@ export function LocationPickerModal({
       <button id="clear" class="clear-btn" type="button" title="Clear">
         <svg viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
       </button>
-      <div id="results" class="results"></div>
     </div>
     <div id="map"></div>
     <div id="recenter" class="recenter" title="My location">
@@ -156,7 +146,6 @@ export function LocationPickerModal({
     </div>
     <div id="toast" class="toast"></div>
   </div>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     // Message bridge that works both inside a React Native WebView and
     // inside a plain browser iframe (web preview). Prefer the native
@@ -174,35 +163,8 @@ export function LocationPickerModal({
 
     const startLat = ${start.lat};
     const startLng = ${start.lng};
-    const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([startLat, startLng], 15);
-    // ---- Clean single-source basemap (Carto Voyager) ---------------
-    // We deliberately avoid the Google-Maps dual-label aesthetic; this
-    // single layer renders clear bilingual English + native-script
-    // labels directly, giving the app its own map identity.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-    }).addTo(map);
 
-    // Live "me" dot (blue puck with white halo, not Google's pulsing
-    // spinner — keeps the UI visually distinct and cheap to render)
-    let meMarker = null;
-    function updateMeMarker(lat, lng) {
-      const icon = L.divIcon({ className: 'me-dot-wrap', html: '<div class="me-dot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
-      if (!meMarker) meMarker = L.marker([lat, lng], { icon, interactive: false, keyboard: false }).addTo(map);
-      else meMarker.setLatLng([lat, lng]);
-    }
-
-    // Selected pin uses a custom teardrop SVG so it stands out on satellite
-    const pinIcon = L.divIcon({
-      className: 'pick-pin',
-      html: '<svg viewBox="0 0 32 40"><path d="M16 0C7.16 0 0 7.16 0 16c0 11.2 16 24 16 24s16-12.8 16-24C32 7.16 24.84 0 16 0z" fill="#EF4444"/><circle cx="16" cy="16" r="6" fill="#FFFFFF"/></svg>',
-      iconSize: [36, 44],
-      iconAnchor: [18, 42],
-    });
-
-    let marker = null;
+    let map = null, marker = null, meMarker = null, geocoder = null;
     let currentPick = null;
     const $ = (id) => document.getElementById(id);
 
@@ -215,122 +177,56 @@ export function LocationPickerModal({
 
     function fmtCoord(v) { return Number(v).toFixed(5); }
 
+    // Red teardrop pin (same shape as the old picker) as an SVG data URL.
+    function pinIcon() {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40"><path d="M16 0C7.16 0 0 7.16 0 16c0 11.2 16 24 16 24s16-12.8 16-24C32 7.16 24.84 0 16 0z" fill="#EF4444"/><circle cx="16" cy="16" r="6" fill="#FFFFFF"/></svg>';
+      return {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+        scaledSize: new google.maps.Size(36, 44),
+        anchor: new google.maps.Point(18, 42),
+      };
+    }
+
     function setPick(lat, lng, addressHint) {
       const p = { lat: Number(lat), lng: Number(lng) };
       if (!marker) {
-        marker = L.marker(p, { draggable: true, icon: pinIcon }).addTo(map);
-        marker.on('dragend', () => {
-          const ll = marker.getLatLng();
-          setPick(ll.lat, ll.lng, null);
+        marker = new google.maps.Marker({ position: p, map: map, draggable: true, icon: pinIcon() });
+        marker.addListener('dragend', () => {
+          const ll = marker.getPosition();
+          setPick(ll.lat(), ll.lng(), null);
         });
       } else {
-        marker.setLatLng(p);
+        marker.setPosition(p);
       }
-      map.setView(p, Math.max(map.getZoom(), 16));
-      currentPick = { lat: p.lat, lng: p.lng, address: addressHint || currentPick?.address || '' };
+      map.panTo(p);
+      if (map.getZoom() < 16) map.setZoom(16);
+      currentPick = { lat: p.lat, lng: p.lng, address: addressHint || (currentPick ? currentPick.address : '') || '' };
       $('pickedCoords').textContent = fmtCoord(p.lat) + ', ' + fmtCoord(p.lng);
       $('saveBtn').disabled = false;
       if (addressHint) {
         $('pickedText').textContent = addressHint;
       } else {
-        // Reverse-geocode to fill a friendlier label. Fire-and-forget.
         reverseGeocode(p.lat, p.lng);
       }
     }
 
-    async function reverseGeocode(lat, lng) {
-      try {
-        $('pickedText').textContent = 'Looking up address…';
-        const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lng;
-        const r = await fetch(url, { headers: { 'Accept-Language': 'en' } });
-        const j = await r.json();
-        const name = j.display_name || (fmtCoord(lat) + ', ' + fmtCoord(lng));
+    // Google Geocoding API: pin → friendly address.
+    function reverseGeocode(lat, lng) {
+      $('pickedText').textContent = 'Looking up address…';
+      geocoder.geocode({ location: { lat: lat, lng: lng } }, (results, status) => {
+        const ok = status === 'OK' && results && results.length > 0;
+        const name = ok ? results[0].formatted_address : (fmtCoord(lat) + ', ' + fmtCoord(lng));
         $('pickedText').textContent = name;
         if (currentPick) currentPick.address = name;
-      } catch (e) {
-        $('pickedText').textContent = fmtCoord(lat) + ', ' + fmtCoord(lng);
-      }
-    }
-
-    let searchTimer = null;
-    function scheduleSearch(q) {
-      clearTimeout(searchTimer);
-      const s = q.trim();
-      if (s.length < 2) { $('results').classList.remove('open'); return; }
-      searchTimer = setTimeout(() => runSearch(s), 300);
-    }
-    async function runSearch(q) {
-      try {
-        $('results').innerHTML = '<div class="result-row"><div class="sub">Searching…</div></div>';
-        $('results').classList.add('open');
-        const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&q=' + encodeURIComponent(q);
-        const r = await fetch(url, { headers: { 'Accept-Language': 'en' } });
-        if (!r.ok) throw new Error('http ' + r.status);
-        const list = await r.json();
-        renderResults(list);
-      } catch (e) {
-        $('results').innerHTML = '<div class="result-row"><div class="sub">Search failed. Check internet and try again.</div></div>';
-        $('results').classList.add('open');
-      }
-    }
-    function renderResults(list) {
-      const el = $('results');
-      if (!list || list.length === 0) {
-        el.innerHTML = '<div class="result-row"><div class="sub">No matches</div></div>';
-        el.classList.add('open');
-        return;
-      }
-      el.innerHTML = list.map((it, idx) => {
-        const parts = (it.display_name || '').split(',');
-        const label = parts.slice(0, 2).join(',').trim();
-        const sub = parts.slice(2).join(',').trim();
-        return '<div class="result-row" data-i="' + idx + '"><div>' + label + '</div>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>';
-      }).join('');
-      Array.from(el.querySelectorAll('.result-row')).forEach((row) => {
-        // Use mousedown/touchstart so the click fires before the input's
-        // blur handler collapses the dropdown.
-        const fire = (ev) => {
-          ev.preventDefault();
-          const i = Number(row.getAttribute('data-i'));
-          const chosen = list[i];
-          if (!chosen) return;
-          const lat = Number(chosen.lat);
-          const lng = Number(chosen.lon);
-          setPick(lat, lng, chosen.display_name);
-          $('results').classList.remove('open');
-          $('search').value = chosen.display_name;
-          $('clear').classList.add('show');
-          $('search').blur();
-        };
-        row.addEventListener('mousedown', fire);
-        row.addEventListener('touchstart', fire);
       });
-      el.classList.add('open');
     }
 
-    $('search').addEventListener('input', (e) => {
-      scheduleSearch(e.target.value);
-      $('clear').classList.toggle('show', !!(e.target.value && e.target.value.length > 0));
-    });
-    $('search').addEventListener('focus', (e) => {
-      // Re-open if we already have suggestions and user re-focuses.
-      const val = e.target.value.trim();
-      if (val.length >= 2 && $('results').innerHTML.trim()) $('results').classList.add('open');
-    });
-    // Close on blur with a delay so touchstart on a row has time to fire.
-    $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 220));
-    // Clear (✕) inside the input — wipes the query, hides suggestions,
-    // hides itself, and refocuses so the user can type immediately.
-    $('clear').addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const inp = $('search');
-      inp.value = '';
-      $('clear').classList.remove('show');
-      $('results').classList.remove('open');
-      inp.focus();
-    });
-    // Reflect initial value in the clear button visibility.
-    if ($('search').value && $('search').value.length > 0) $('clear').classList.add('show');
+    // Live "me" dot (blue puck with white halo).
+    function updateMeMarker(lat, lng) {
+      const icon = { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#3B82F6', fillOpacity: 1, strokeColor: '#FFFFFF', strokeWeight: 3 };
+      if (!meMarker) meMarker = new google.maps.Marker({ position: { lat: lat, lng: lng }, map: map, icon: icon, clickable: false });
+      else meMarker.setPosition({ lat: lat, lng: lng });
+    }
 
     // Right-side recenter button — pans to the last known "me" location,
     // or requests a fresh fix if we don't have one yet.
@@ -338,39 +234,109 @@ export function LocationPickerModal({
       const btn = $('recenter');
       btn.classList.add('busy');
       if (meMarker) {
-        map.setView(meMarker.getLatLng(), 17, { animate: true });
+        map.panTo(meMarker.getPosition());
+        map.setZoom(17);
         btn.classList.remove('busy');
         return;
       }
       if (!navigator.geolocation) { toast('GPS not available'); btn.classList.remove('busy'); return; }
       navigator.geolocation.getCurrentPosition((p) => {
         updateMeMarker(p.coords.latitude, p.coords.longitude);
-        map.setView([p.coords.latitude, p.coords.longitude], 17, { animate: true });
+        map.panTo({ lat: p.coords.latitude, lng: p.coords.longitude });
+        map.setZoom(17);
         btn.classList.remove('busy');
       }, () => { btn.classList.remove('busy'); toast('Turn on Location to recenter'); }, { enableHighAccuracy: false, timeout: 10000 });
     }
-    $('recenter').addEventListener('click', recenter);
 
-    map.on('click', (e) => setPick(e.latlng.lat, e.latlng.lng, null));
+    function initMap() {
+      map = new google.maps.Map($('map'), {
+        center: { lat: startLat, lng: startLng },
+        zoom: 15,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        gestureHandling: 'greedy',
+      });
+      geocoder = new google.maps.Geocoder();
+      map.addListener('click', (e) => setPick(e.latLng.lat(), e.latLng.lng(), null));
 
-    // Silently paint the blue "me" dot at startup so the map looks alive.
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((p) => {
-        updateMeMarker(p.coords.latitude, p.coords.longitude);
-      }, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+      // Google Places Autocomplete bound to the search input — suggestions
+      // render in Google's own .pac-container dropdown (styled in <style>).
+      // Guarded: if the Places API isn't enabled on the key yet, the map
+      // picker must still work — only the search is unavailable.
+      try {
+        if (google.maps.places) {
+          const ac = new google.maps.places.Autocomplete($('search'), { fields: ['geometry', 'formatted_address', 'name'] });
+          ac.addListener('place_changed', () => {
+            const place = ac.getPlace();
+            if (!place || !place.geometry || !place.geometry.location) { toast('Pick a suggestion from the list'); return; }
+            const loc = place.geometry.location;
+            const label = place.formatted_address || place.name || '';
+            setPick(loc.lat(), loc.lng(), label);
+            $('clear').classList.add('show');
+            $('search').blur();
+          });
+        } else {
+          $('search').placeholder = 'Search unavailable — tap the map to pick';
+        }
+      } catch (e) {
+        $('search').placeholder = 'Search unavailable — tap the map to pick';
+      }
+
+      $('recenter').addEventListener('click', recenter);
+
+      // Silently paint the blue "me" dot at startup so the map looks alive.
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((p) => {
+          updateMeMarker(p.coords.latitude, p.coords.longitude);
+        }, () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+      }
+
+      // If we opened with an existing selection, pre-drop the marker.
+      ${initial ? `setPick(${initial.lat}, ${initial.lng}, ${JSON.stringify(initial.address || "")});` : ""}
+
+      // Signal ready so the outer RN can hide its loading spinner.
+      sendToHost(JSON.stringify({ type: 'ready' }));
     }
+    window.initMap = initMap;
+
+    // Google auth failures (bad key / missing APIs / referrer restrictions)
+    // surface as a readable message instead of a dead grey map.
+    window.gm_authFailure = function () {
+      toast('Google Maps key error — check API key restrictions');
+      $('pickedText').textContent = 'Map unavailable — Google API key rejected. Check Google Cloud settings.';
+      sendToHost(JSON.stringify({ type: 'ready' }));
+    };
+
+    // Search-box helpers that do not depend on the Maps library.
+    $('search').addEventListener('input', (e) => {
+      $('clear').classList.toggle('show', !!(e.target.value && e.target.value.length > 0));
+    });
+    $('clear').addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const inp = $('search');
+      inp.value = '';
+      inp.dispatchEvent(new Event('input'));
+      $('clear').classList.remove('show');
+      inp.focus();
+    });
+    if ($('search').value && $('search').value.length > 0) $('clear').classList.add('show');
 
     $('saveBtn').addEventListener('click', () => {
       if (!currentPick) return;
       sendToHost(JSON.stringify({ type: 'save', payload: currentPick }));
     });
 
-    // If we opened with an existing selection, pre-drop the marker.
-    ${initial ? `setPick(${initial.lat}, ${initial.lng}, ${JSON.stringify(initial.address || "")});` : ""}
-
-    // Signal ready so the outer RN can hide its loading spinner.
-    setTimeout(() => sendToHost(JSON.stringify({ type: 'ready' })), 200);
+    // If Google fails to load at all (offline / blocked), don't leave the
+    // outer spinner running forever.
+    setTimeout(() => {
+      if (!window.google || !window.google.maps) {
+        $('pickedText').textContent = 'Map failed to load — check internet and the Google API key.';
+        sendToHost(JSON.stringify({ type: 'ready' }));
+      }
+    }, 8000);
   </script>
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_KEY}&loading=async&libraries=places&callback=initMap"></script>
 </body>
 </html>`;
   }, [seedCoords, initial]);
