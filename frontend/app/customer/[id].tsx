@@ -1,4 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Linking,
@@ -63,6 +64,10 @@ type Row =
   | ({ kind: "payment" } & Payment)
   | ({ kind: "invoice" } & QuoteRecord);
 
+// AsyncStorage key remembering the last GST rate used in the
+// "Convert Trips to GST Invoice" sheet.
+const GST_RATE_KEY = "gsm:convert_gst_pct";
+
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -109,6 +114,20 @@ export default function CustomerLedgerScreen() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertSelected, setConvertSelected] = useState<Record<string, boolean>>({});
   const [convertSaving, setConvertSaving] = useState(false);
+  // Editable GST rate (total %, split equally into CGST + SGST). The last
+  // used rate is remembered on-device so repeat invoicing needs no retyping.
+  const [convertGstPct, setConvertGstPct] = useState("5");
+  const convertGstPctNum = useMemo(() => {
+    const n = parseFloat(convertGstPct);
+    return isNaN(n) || n < 0 ? 0 : Math.min(n, 100);
+  }, [convertGstPct]);
+  // Half of the total rate goes to CGST, half to SGST (e.g. 5 → 2.5 + 2.5).
+  const convertGstHalf = +(convertGstPctNum / 2).toFixed(2);
+  // Editable invoice number — pre-filled with the next auto number; the
+  // admin can overtype it before creating. The auto counter is only
+  // incremented when the preview is used as-is.
+  const [convertInvNo, setConvertInvNo] = useState("");
+  const [convertInvNoEdited, setConvertInvNoEdited] = useState(false);
   // Invoice details list modal (GST customers) — opened from the footer's
   // "View Invoices" button.
   const [invListOpen, setInvListOpen] = useState(false);
@@ -548,6 +567,26 @@ export default function CustomerLedgerScreen() {
     for (const t of uninvoicedTrips) preset[t.id] = true;
     setConvertSelected(preset);
     setConvertOpen(true);
+    // Restore the last-used GST rate (falls back to 5%).
+    AsyncStorage.getItem(GST_RATE_KEY)
+      .then((v) => {
+        if (v && !isNaN(parseFloat(v))) setConvertGstPct(v);
+      })
+      .catch(() => {});
+    // Preview the next invoice number (a PEEK — the counter is only
+    // incremented for real when the invoice is actually created).
+    setConvertInvNoEdited(false);
+    setConvertInvNo("");
+    (async () => {
+      try {
+        const scope = await getMyAdminScope();
+        const s = (await apiGetBusinessSettings(scope)) as any;
+        const next = (s?.invoiceCounter || 0) + 1;
+        setConvertInvNo(`INV-${String(next).padStart(6, "0")}`);
+      } catch {
+        setConvertInvNo(`INV-${String(Date.now()).slice(-6)}`);
+      }
+    })();
   };
 
   /** Create a GST invoice from the selected trips and mark them as invoiced. */
@@ -557,20 +596,28 @@ export default function CustomerLedgerScreen() {
     if (picked.length === 0) return;
     setConvertSaving(true);
     try {
-      // Next invoice number from the server-side counter (same source the
-      // Create Invoice form uses) — never collides with existing invoices,
-      // even if this device's cache is stale. Falls back to a timestamp
-      // suffix when offline.
+      // Invoice number: if the admin overtyped the preview in the sheet,
+      // use their number verbatim and leave the auto counter untouched.
+      // Otherwise take the next number from the server-side counter (same
+      // source the Create Invoice form uses) — never collides with existing
+      // invoices, even if this device's cache is stale. Falls back to a
+      // timestamp suffix when offline.
       let number: string;
-      try {
-        const scope = await getMyAdminScope();
-        const r = await apiNextInvoiceNumber(scope);
-        number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
-      } catch {
-        number = `INV-${String(Date.now()).slice(-6)}`;
+      if (convertInvNoEdited && convertInvNo.trim()) {
+        number = convertInvNo.trim();
+      } else {
+        try {
+          const scope = await getMyAdminScope();
+          const r = await apiNextInvoiceNumber(scope);
+          number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
+        } catch {
+          number = `INV-${String(Date.now()).slice(-6)}`;
+        }
       }
       // Turn each trip into an invoice line item. No DC number in the
       // description (per client), and the standard sand/aggregate HSN.
+      // GST rate comes from the editable field in the convert sheet —
+      // split equally between CGST and SGST.
       const items = picked.map((t) => ({
         id: `${t.id}-item`,
         name: materialName(t.materialId, t.materialName) || "Material",
@@ -578,8 +625,8 @@ export default function CustomerLedgerScreen() {
         hsn: "25051011",
         qty: Number(t.quantity) || 0,
         rate: Number(t.rate) || 0,
-        cgstPct: 2.5,
-        sgstPct: 2.5,
+        cgstPct: convertGstHalf,
+        sgstPct: convertGstHalf,
       }));
       const subTotal = items.reduce((s, it) => s + it.qty * it.rate, 0);
       const cgst = items.reduce(
@@ -1924,7 +1971,8 @@ export default function CustomerLedgerScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Convert to GST Invoice</Text>
                 <Text style={styles.modalSub}>
-                  Pick trips to bill as one invoice · 2.5% CGST + 2.5% SGST
+                  Pick trips to bill as one invoice · {convertGstHalf}% CGST +{" "}
+                  {convertGstHalf}% SGST
                 </Text>
               </View>
             </View>
@@ -2009,7 +2057,7 @@ export default function CustomerLedgerScreen() {
             {(() => {
               const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
               const sub = picked.reduce((s, t) => s + t.amount, 0);
-              const gst = +(sub * 0.05).toFixed(2);
+              const gst = +((sub * convertGstPctNum) / 100).toFixed(2);
               const tot = +(sub + gst).toFixed(2);
               return (
                 <View
@@ -2020,10 +2068,147 @@ export default function CustomerLedgerScreen() {
                     backgroundColor: colors.surfaceSecondary,
                   }}
                 >
+                  {/* Editable invoice number — pre-filled with the next
+                      auto number; overtype to use a custom one. */}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      paddingVertical: 3,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: colors.muted,
+                        fontWeight: "600",
+                      }}
+                    >
+                      INV No
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <TextInput
+                        testID="convert-inv-no"
+                        value={convertInvNo}
+                        onChangeText={(v) => {
+                          setConvertInvNo(v);
+                          setConvertInvNoEdited(true);
+                        }}
+                        autoCapitalize="characters"
+                        placeholder="INV-000001"
+                        placeholderTextColor={colors.muted}
+                        style={{
+                          minWidth: 130,
+                          borderWidth: 1,
+                          borderColor: colors.borderStrong,
+                          borderRadius: 6,
+                          backgroundColor: colors.surface,
+                          paddingVertical: 3,
+                          paddingHorizontal: 8,
+                          fontSize: 12,
+                          fontWeight: "800",
+                          fontFamily: monoFont,
+                          color: colors.onSurface,
+                          textAlign: "right",
+                        }}
+                      />
+                      <Ionicons
+                        name="pencil"
+                        size={11}
+                        color={colors.muted}
+                      />
+                    </View>
+                  </View>
                   <SumRow label={`${picked.length} trip${picked.length === 1 ? "" : "s"} selected`} value="" />
-                  <SumRow label="Sub Total" value={formatCurrency(sub)} />
-                  <SumRow label="GST 5%" value={formatCurrency(gst)} />
-                  <SumRow label="Invoice Total" value={formatCurrency(tot)} bold />
+                  <SumRow label="Sub Total" value={formatCurrency(sub)} testID="convert-sub-total" />
+                  {/* Editable GST rate — tap the box and type the total %.
+                      CGST/SGST each take half on the invoice. */}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      paddingVertical: 3,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: colors.muted,
+                          fontWeight: "600",
+                        }}
+                      >
+                        GST
+                      </Text>
+                      <TextInput
+                        testID="convert-gst-pct"
+                        value={convertGstPct}
+                        onChangeText={(v) => {
+                          const clean = v.replace(/[^\d.]/g, "").slice(0, 5);
+                          setConvertGstPct(clean);
+                          AsyncStorage.setItem(GST_RATE_KEY, clean).catch(
+                            () => {},
+                          );
+                        }}
+                        keyboardType="decimal-pad"
+                        selectTextOnFocus
+                        style={{
+                          width: 56,
+                          borderWidth: 1,
+                          borderColor: colors.borderStrong,
+                          borderRadius: 6,
+                          backgroundColor: colors.surface,
+                          paddingVertical: 3,
+                          paddingHorizontal: 6,
+                          fontSize: 12,
+                          fontWeight: "800",
+                          fontFamily: monoFont,
+                          color: colors.onSurface,
+                          textAlign: "center",
+                        }}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: colors.muted,
+                          fontWeight: "600",
+                        }}
+                      >
+                        %
+                      </Text>
+                      <Ionicons
+                        name="pencil"
+                        size={11}
+                        color={colors.muted}
+                      />
+                    </View>
+                    <Text
+                      testID="convert-gst-amount"
+                      style={{
+                        fontSize: 12,
+                        color: colors.onSurface,
+                        fontWeight: "700",
+                        fontFamily: monoFont,
+                      }}
+                    >
+                      {formatCurrency(gst)}
+                    </Text>
+                  </View>
+                  <SumRow label="Invoice Total" value={formatCurrency(tot)} bold testID="convert-inv-total" />
                 </View>
               );
             })()}
@@ -2063,13 +2248,14 @@ export default function CustomerLedgerScreen() {
   );
 }
 
-function SumRow({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+function SumRow({ label, value, bold, testID }: { label: string; value: string; bold?: boolean; testID?: string }) {
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 }}>
       <Text style={{ fontSize: 12, color: colors.muted, fontWeight: bold ? "800" : "600" }}>
         {label}
       </Text>
       <Text
+        testID={testID}
         style={{
           fontSize: 12,
           color: bold ? colors.onSurface : colors.onSurface,
