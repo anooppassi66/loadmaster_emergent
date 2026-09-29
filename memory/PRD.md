@@ -2504,3 +2504,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trip Card (All Trips): the old "View Bill" text chip replaced by **photo thumbnails** — a Weigh Slip chip and, when attached, a Royalty / E-Way chip, each showing the actual photo thumbnail; tapping opens the existing full-screen preview. Cards without photos show nothing extra.
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
 **Verified:** preview — Add Trip: royalty has no asterisk and no longer blocks save, weigh slip still required. Trips list: DC 55 (Jah) shows both thumbnails, DC 54 (Sandeep) shows only Weigh Slip; tap opens preview modal. ESLint clean.
+
+### Change — Optional trip fields + text doc links on Trip Card
+- User: "Looking not good, just text write View Slip and View Royalty, whenever click popup image showing only" + "Add Trip page Loading Point and Site Location and Weigh Slip also optional only not required" + "weigh slip whenever missing showing error in Trip Card section — miss slip showing."
+- Add Trip: **Loading Point, Site Location, and Weigh Slip are now OPTIONAL** — asterisks removed from labels, validation no longer blocks saving on any of them (dead error plumbing for billPhoto/siteLocation cleaned: Errors union, scroll-to-error order, error JSX, setErrors clears).
+- Trip Card: photo thumbnails replaced by plain text buttons — **"View Slip"** (when weigh slip attached) and **"View Royalty"** (when royalty/e-way attached), both opening the existing full-screen image popup. When a trip has NO weigh slip, a red **"⚠ Slip Missing"** chip shows instead, so gaps are visible on the list.
+**Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview — DC 55 shows View Slip + View Royalty, DC 54/53 show View Slip only, one card shows Slip Missing; tap opens image popup; Add Trip labels have no asterisks and save blocks only on customer/material/qty/rate/vehicle. ESLint clean.

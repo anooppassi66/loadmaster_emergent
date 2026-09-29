@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Image,
   Modal,
   Pressable,
   SectionList,
@@ -1045,46 +1044,58 @@ export default function TripsScreen() {
                   <MiniChip label={`👤 ${item.driverName}`} tone="success" />
                 ) : null}
               </View>
-              {/* Weigh slip + royalty / e-way bill photos, shown as tappable
-                  thumbnails on the card (replaces the old "View Bill" chip). */}
-              {item.billPhoto || item.royaltyPhoto ? (
-                <View style={styles.photoStrip}>
-                  {item.billPhoto ? (
-                    <Pressable
-                      testID={`trip-weigh-slip-${item.id}`}
-                      onPress={() => setBillPreview(item.billPhoto)}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.photoChip,
-                        pressed && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Image
-                        source={{ uri: item.billPhoto }}
-                        style={styles.photoThumb}
-                      />
-                      <Text style={styles.photoLabel}>Weigh Slip</Text>
-                    </Pressable>
-                  ) : null}
-                  {item.royaltyPhoto ? (
-                    <Pressable
-                      testID={`trip-royalty-${item.id}`}
-                      onPress={() => setBillPreview(item.royaltyPhoto)}
-                      hitSlop={6}
-                      style={({ pressed }) => [
-                        styles.photoChip,
-                        pressed && { opacity: 0.85 },
-                      ]}
-                    >
-                      <Image
-                        source={{ uri: item.royaltyPhoto }}
-                        style={styles.photoThumb}
-                      />
-                      <Text style={styles.photoLabel}>Royalty / E-Way</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+              {/* Document links — plain text buttons that open the photo
+                  popup. A missing weigh slip is flagged with an error chip. */}
+              <View style={styles.photoStrip}>
+                {item.billPhoto ? (
+                  <Pressable
+                    testID={`trip-weigh-slip-${item.id}`}
+                    onPress={() => setBillPreview(item.billPhoto)}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.viewDocBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="image-outline"
+                      size={11}
+                      color={colors.brand}
+                    />
+                    <Text style={styles.viewDocText}>View Slip</Text>
+                  </Pressable>
+                ) : (
+                  <View
+                    testID={`trip-miss-slip-${item.id}`}
+                    style={styles.missSlipChip}
+                  >
+                    <Ionicons
+                      name="alert-circle"
+                      size={11}
+                      color={colors.error}
+                    />
+                    <Text style={styles.missSlipText}>Slip Missing</Text>
+                  </View>
+                )}
+                {item.royaltyPhoto ? (
+                  <Pressable
+                    testID={`trip-royalty-${item.id}`}
+                    onPress={() => setBillPreview(item.royaltyPhoto)}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.viewDocBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="image-outline"
+                      size={11}
+                      color={colors.brand}
+                    />
+                    <Text style={styles.viewDocText}>View Royalty</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {(() => {
                 const creator = users.find((u) => u.id === item.createdByUserId);
                 if (!creator) return null;
@@ -1993,27 +2004,39 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  photoChip: {
+  viewDocBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surfaceSecondary,
+    gap: 4,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: radius.sm,
-    padding: 5,
-    paddingRight: 10,
   },
-  photoThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: colors.surfaceTertiary,
-  },
-  photoLabel: {
-    fontSize: 11,
+  viewDocText: {
+    color: colors.brand,
     fontWeight: "800",
-    color: colors.onSurfaceSecondary,
+    fontSize: 11,
+    letterSpacing: 0.3,
+  },
+  missSlipChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    backgroundColor: colors.errorBg,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  missSlipText: {
+    color: colors.error,
+    fontWeight: "800",
+    fontSize: 11,
+    letterSpacing: 0.3,
   },
   rowTop: {
     flexDirection: "row",

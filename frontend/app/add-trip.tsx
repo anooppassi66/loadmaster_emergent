@@ -62,11 +62,9 @@ type Errors = Partial<Record<
   | "rate"
   | "purchaseQuantity"
   | "purchaseRate"
-  | "billPhoto"
   | "date"
   | "vehicle"
-  | "driver"
-  | "siteLocation",
+  | "driver",
   string
 >>;
 
@@ -634,7 +632,6 @@ export default function AddTripScreen() {
       const fromAddr = (r.address || "").split(",")[0].trim().slice(0, 60);
       return fromAddr || cur;
     });
-    setErrors((e) => ({ ...e, siteLocation: undefined }));
     toast.success("Site location saved");
   };
 
@@ -672,11 +669,9 @@ export default function AddTripScreen() {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
     if (!materialId) e.material = "Please select a material";
-    // Bill photos: the weigh slip is REQUIRED — a delivery without one
-    // can't be verified later (the old missing-bill reminder was retired
-    // at the same time). The royalty / e-way bill photo is OPTIONAL —
-    // not every load has one, so it never blocks saving.
-    if (!billPhoto) e.billPhoto = "Attach the weigh slip photo";
+    // Weigh slip, royalty/e-way bill, loading point and site location are
+    // all OPTIONAL — a missing weigh slip is flagged on the Trip Card
+    // ("Slip Missing") instead of blocking the save.
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
     if (!hideSale) {
       const q = parseFloat(qty);
@@ -698,7 +693,6 @@ export default function AddTripScreen() {
     if (!iso) e.date = "Enter a valid date";
     if (!vehicleId) e.vehicle = "Please select a vehicle";
     if (canDrivers && !driverId) e.driver = "Please select a driver";
-    if (!siteLandmark.trim()) e.siteLocation = "Please enter the site location";
     return e;
   };
 
@@ -716,8 +710,6 @@ export default function AddTripScreen() {
         "material",
         "vehicle",
         "driver",
-        "siteLocation",
-        "billPhoto",
         "quantity",
         "rate",
         "purchaseQuantity",
@@ -1096,7 +1088,7 @@ export default function AddTripScreen() {
             <View style={[styles.gpsRow, { marginBottom: 0 }]}>
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
-                  Loading Point <Text style={styles.req}>*</Text>
+                  Loading Point
                 </Text>
                 <Pressable
                   testID="add-trip-loading-point"
@@ -1134,7 +1126,7 @@ export default function AddTripScreen() {
 
               <View style={styles.gpsCol}>
                 <Text style={styles.gpsLabel}>
-                  Site Location <Text style={styles.req}>*</Text>
+                  Site Location
                 </Text>
                 <Pressable
                   testID="add-trip-sitelocation"
@@ -1186,14 +1178,6 @@ export default function AddTripScreen() {
                     <Ionicons name="chevron-forward" size={14} color={colors.muted} />
                   )}
                 </Pressable>
-                {errors.siteLocation ? (
-                  <Text
-                    style={styles.errorText}
-                    testID="add-trip-sitelocation-error"
-                  >
-                    {errors.siteLocation}
-                  </Text>
-                ) : null}
               </View>
             </View>
 
@@ -1272,29 +1256,18 @@ export default function AddTripScreen() {
             <Text style={styles.groupHint}>
               Required — what you paid the seller. Used to track profit per trip.
             </Text>
-            {/* Two required photos, side by side: the weigh slip (purchase
-                evidence) and the royalty / e-way bill (transport compliance). */}
+            {/* Two OPTIONAL photos, side by side: the weigh slip and the
+                royalty / e-way bill. A missing weigh slip is flagged on the
+                Trip Card instead of blocking the save. */}
             <View style={styles.photoRow}>
               <View style={{ flex: 1 }}>
                 <BillPhotoField
                   testID="add-trip-bill-photo"
-                  label="Weigh Slip *"
+                  label="Weigh Slip"
                   value={billPhoto}
                   compact
-                  onChange={(uri) => {
-                    setBillPhoto(uri);
-                    if (uri && errors.billPhoto)
-                      setErrors((e) => ({ ...e, billPhoto: undefined }));
-                  }}
+                  onChange={(uri) => setBillPhoto(uri)}
                 />
-                {errors.billPhoto ? (
-                  <Text
-                    style={styles.errorText}
-                    testID="add-trip-bill-photo-error"
-                  >
-                    {errors.billPhoto}
-                  </Text>
-                ) : null}
               </View>
               <View style={{ width: spacing.md }} />
               <View style={{ flex: 1 }}>
