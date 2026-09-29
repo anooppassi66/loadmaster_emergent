@@ -63,6 +63,7 @@ type Errors = Partial<Record<
   | "purchaseQuantity"
   | "purchaseRate"
   | "billPhoto"
+  | "royaltyPhoto"
   | "date"
   | "vehicle"
   | "driver"
@@ -112,6 +113,9 @@ export default function AddTripScreen() {
   const [allowanceLocked, setAllowanceLocked] = useState(false);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
+  const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
+    undefined,
+  );
   // Site location text — auto-filled from the GPS Site Location pin's
   // address (first segment) or restored when editing a trip.
   const [siteLandmark, setSiteLandmark] = useState("");
@@ -319,6 +323,7 @@ export default function AddTripScreen() {
       setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo || nextDcFromTrips(await listTrips()));
       setBillPhoto(t.billPhoto);
+      setRoyaltyPhoto(t.royaltyPhoto);
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
       setDeliveryLat(t.deliveryLat ?? null);
@@ -668,11 +673,14 @@ export default function AddTripScreen() {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
     if (!materialId) e.material = "Please select a material";
-    // Bill photo is REQUIRED — a delivery without a bill photo can't be
-    // verified later, so we hard-block saving until the operator taps
-    // "Choose Photo". The missing-bill reminder feature was retired at
-    // the same time (no longer needed).
-    if (!billPhoto) e.billPhoto = "Attach the bill photo";
+    // Bill photos are REQUIRED — a delivery without a weigh slip photo
+    // can't be verified later, so we hard-block saving until the operator
+    // taps "Choose Photo". (The missing-bill reminder feature was retired
+    // at the same time — no longer needed.) The royalty / e-way bill photo
+    // is equally required for transport compliance.
+    if (!billPhoto) e.billPhoto = "Attach the weigh slip photo";
+    if (!royaltyPhoto)
+      e.royaltyPhoto = "Attach the royalty / e-way bill photo";
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
     if (!hideSale) {
       const q = parseFloat(qty);
@@ -714,6 +722,7 @@ export default function AddTripScreen() {
         "driver",
         "siteLocation",
         "billPhoto",
+        "royaltyPhoto",
         "quantity",
         "rate",
         "purchaseQuantity",
@@ -757,6 +766,7 @@ export default function AddTripScreen() {
       driverId: driverId || null,
       dcNo,
       billPhoto,
+      royaltyPhoto,
       siteLandmark,
       loadingPointId: loadingPointId || null,
       loadingPointName: selectedLp?.name || undefined,
@@ -1219,23 +1229,6 @@ export default function AddTripScreen() {
             )}
             </View>
           </View>
-          {/* ----------------------------------------------------------- */}
-          <BillPhotoField
-            testID="add-trip-bill-photo"
-            label="Bill Photo *"
-            value={billPhoto}
-            onChange={(uri) => {
-              setBillPhoto(uri);
-              if (uri && errors.billPhoto)
-                setErrors((e) => ({ ...e, billPhoto: undefined }));
-            }}
-          />
-          {errors.billPhoto ? (
-            <Text style={styles.errorText} testID="add-trip-bill-photo-error">
-              {errors.billPhoto}
-            </Text>
-          ) : null}
-
           {/* Purchase section (entered first) */}
           <View style={styles.groupCard}>
             <View style={styles.unitRow}>
@@ -1284,6 +1277,51 @@ export default function AddTripScreen() {
             <Text style={styles.groupHint}>
               Required — what you paid the seller. Used to track profit per trip.
             </Text>
+            {/* Two required photos, side by side: the weigh slip (purchase
+                evidence) and the royalty / e-way bill (transport compliance). */}
+            <View style={styles.photoRow}>
+              <View style={{ flex: 1 }}>
+                <BillPhotoField
+                  testID="add-trip-bill-photo"
+                  label="Weigh Slip *"
+                  value={billPhoto}
+                  onChange={(uri) => {
+                    setBillPhoto(uri);
+                    if (uri && errors.billPhoto)
+                      setErrors((e) => ({ ...e, billPhoto: undefined }));
+                  }}
+                />
+                {errors.billPhoto ? (
+                  <Text
+                    style={styles.errorText}
+                    testID="add-trip-bill-photo-error"
+                  >
+                    {errors.billPhoto}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={{ width: spacing.md }} />
+              <View style={{ flex: 1 }}>
+                <BillPhotoField
+                  testID="add-trip-royalty-photo"
+                  label="Royalty / E-Way Bill *"
+                  value={royaltyPhoto}
+                  onChange={(uri) => {
+                    setRoyaltyPhoto(uri);
+                    if (uri && errors.royaltyPhoto)
+                      setErrors((e) => ({ ...e, royaltyPhoto: undefined }));
+                  }}
+                />
+                {errors.royaltyPhoto ? (
+                  <Text
+                    style={styles.errorText}
+                    testID="add-trip-royalty-photo-error"
+                  >
+                    {errors.royaltyPhoto}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Field
@@ -1958,6 +1996,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.lg,
+  },
+  // Side-by-side weigh slip + royalty/e-way bill photo inputs inside the
+  // Purchase Quantity card.
+  photoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
   groupBadge: {
     alignSelf: "flex-start",

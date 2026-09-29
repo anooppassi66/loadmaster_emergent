@@ -79,7 +79,8 @@ export type Trip = {
   customerId: string;
   date: string; // ISO string
   dcNo: string;
-  billPhoto?: string; // data URL or file URI
+  billPhoto?: string; // weigh slip photo — data URL or file URI
+  royaltyPhoto?: string; // royalty / e-way bill photo — data URL or file URI
   siteLandmark?: string;
   /** ID of the LoadingPoint (origin) the trip started from. */
   loadingPointId?: string | null;

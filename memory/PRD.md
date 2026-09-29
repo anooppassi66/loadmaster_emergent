@@ -2483,3 +2483,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trips page header button: "+ Add" → **"+ Add New"** (still testID trips-add-btn → /add-trip).
 **Files changed:** `frontend/app/(tabs)/index.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/trips.tsx`.
 **Verified:** preview as Super Admin — tile gone, remaining tiles intact; both headers render "+ Add New"; Customers header button still opens the Add Customer form. ESLint clean.
+
+### Feature — Split Bill Photo into Weigh Slip + Royalty/E-Way Bill (Add Trip)
+- User: "Divide the Bill Photo input into TWO inputs side by side: Input 1 WEIGH SLIP* (Choose Photo) for the weight slip; Input 2 ROYALTY / E-WAY BILL* (Choose Photo) for royalty/e-way bill. This input add in purchase quantity section."
+- The standalone BILL PHOTO section is gone. The PURCHASE QUANTITY card now contains a two-column photo row (reusing BillPhotoField): left **WEIGH SLIP \*** (existing `billPhoto`), right **ROYALTY / E-WAY BILL \*** (new `royaltyPhoto`). Both are REQUIRED — validation blocks save with per-field errors ("Attach the weigh slip photo" / "Attach the royalty / e-way bill photo"), included in the scroll-to-error order. Edit mode loads both photos; save payload includes both.
+- Data model: `royaltyPhoto?: string` on Trip (types.ts) + `royaltyPhoto: Optional[str]` on backend Trip model (one model serves create+update via make_crud).
+**Files changed:** `frontend/app/add-trip.tsx`, `frontend/src/types.ts`, `backend/server.py`.
+**Verified:** preview as Super Admin — two Choose Photo inputs render side by side inside the Purchase Quantity card, old section gone, save validation fires both photo errors; curl PATCH/GET round-trip confirms royaltyPhoto persists (test value cleaned). ESLint clean; backend restarted OK.

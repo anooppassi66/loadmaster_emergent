@@ -414,6 +414,7 @@ class Trip(BaseModel):
     date: str
     dcNo: Optional[str] = ""
     billPhoto: Optional[str] = None
+    royaltyPhoto: Optional[str] = None
     siteLandmark: Optional[str] = ""
     materialId: str
     materialName: Optional[str] = None
