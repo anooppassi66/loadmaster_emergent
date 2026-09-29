@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
   Modal,
   Pressable,
   SectionList,
@@ -1043,21 +1044,47 @@ export default function TripsScreen() {
                 ) : item.driverName ? (
                   <MiniChip label={`👤 ${item.driverName}`} tone="success" />
                 ) : null}
-                {item.billPhoto ? (
-                  <Pressable
-                    testID={`trip-view-bill-${item.id}`}
-                    onPress={() => setBillPreview(item.billPhoto)}
-                    hitSlop={6}
-                    style={({ pressed }) => [
-                      styles.viewBillBtn,
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Text style={styles.viewBillIcon}>📄</Text>
-                    <Text style={styles.viewBillText}>View Bill</Text>
-                  </Pressable>
-                ) : null}
               </View>
+              {/* Weigh slip + royalty / e-way bill photos, shown as tappable
+                  thumbnails on the card (replaces the old "View Bill" chip). */}
+              {item.billPhoto || item.royaltyPhoto ? (
+                <View style={styles.photoStrip}>
+                  {item.billPhoto ? (
+                    <Pressable
+                      testID={`trip-weigh-slip-${item.id}`}
+                      onPress={() => setBillPreview(item.billPhoto)}
+                      hitSlop={6}
+                      style={({ pressed }) => [
+                        styles.photoChip,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Image
+                        source={{ uri: item.billPhoto }}
+                        style={styles.photoThumb}
+                      />
+                      <Text style={styles.photoLabel}>Weigh Slip</Text>
+                    </Pressable>
+                  ) : null}
+                  {item.royaltyPhoto ? (
+                    <Pressable
+                      testID={`trip-royalty-${item.id}`}
+                      onPress={() => setBillPreview(item.royaltyPhoto)}
+                      hitSlop={6}
+                      style={({ pressed }) => [
+                        styles.photoChip,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Image
+                        source={{ uri: item.royaltyPhoto }}
+                        style={styles.photoThumb}
+                      />
+                      <Text style={styles.photoLabel}>Royalty / E-Way</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
               {(() => {
                 const creator = users.find((u) => u.id === item.createdByUserId);
                 if (!creator) return null;
@@ -1961,23 +1988,32 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.brand,
   },
-  viewBillBtn: {
+  photoStrip: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  photoChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 8,
+    backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderColor: colors.border,
     borderRadius: radius.sm,
+    padding: 5,
+    paddingRight: 10,
   },
-  viewBillIcon: { fontSize: 11 },
-  viewBillText: {
-    color: colors.brand,
-    fontWeight: "800",
+  photoThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  photoLabel: {
     fontSize: 11,
-    letterSpacing: 0.3,
+    fontWeight: "800",
+    color: colors.onSurfaceSecondary,
   },
   rowTop: {
     flexDirection: "row",

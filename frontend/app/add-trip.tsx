@@ -63,7 +63,6 @@ type Errors = Partial<Record<
   | "purchaseQuantity"
   | "purchaseRate"
   | "billPhoto"
-  | "royaltyPhoto"
   | "date"
   | "vehicle"
   | "driver"
@@ -673,14 +672,11 @@ export default function AddTripScreen() {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
     if (!materialId) e.material = "Please select a material";
-    // Bill photos are REQUIRED — a delivery without a weigh slip photo
-    // can't be verified later, so we hard-block saving until the operator
-    // taps "Choose Photo". (The missing-bill reminder feature was retired
-    // at the same time — no longer needed.) The royalty / e-way bill photo
-    // is equally required for transport compliance.
+    // Bill photos: the weigh slip is REQUIRED — a delivery without one
+    // can't be verified later (the old missing-bill reminder was retired
+    // at the same time). The royalty / e-way bill photo is OPTIONAL —
+    // not every load has one, so it never blocks saving.
     if (!billPhoto) e.billPhoto = "Attach the weigh slip photo";
-    if (!royaltyPhoto)
-      e.royaltyPhoto = "Attach the royalty / e-way bill photo";
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
     if (!hideSale) {
       const q = parseFloat(qty);
@@ -722,7 +718,6 @@ export default function AddTripScreen() {
         "driver",
         "siteLocation",
         "billPhoto",
-        "royaltyPhoto",
         "quantity",
         "rate",
         "purchaseQuantity",
@@ -1305,23 +1300,11 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <BillPhotoField
                   testID="add-trip-royalty-photo"
-                  label="Royalty / E-Way Bill *"
+                  label="Royalty / E-Way Bill"
                   value={royaltyPhoto}
                   compact
-                  onChange={(uri) => {
-                    setRoyaltyPhoto(uri);
-                    if (uri && errors.royaltyPhoto)
-                      setErrors((e) => ({ ...e, royaltyPhoto: undefined }));
-                  }}
+                  onChange={(uri) => setRoyaltyPhoto(uri)}
                 />
-                {errors.royaltyPhoto ? (
-                  <Text
-                    style={styles.errorText}
-                    testID="add-trip-royalty-photo-error"
-                  >
-                    {errors.royaltyPhoto}
-                  </Text>
-                ) : null}
               </View>
             </View>
             <View style={styles.row}>

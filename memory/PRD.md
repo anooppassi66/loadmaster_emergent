@@ -2497,3 +2497,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip passes `compact` to both BillPhotoField instances inside the Purchase Quantity card.
 **Files changed:** `frontend/src/BillPhotoField.tsx`, `frontend/app/add-trip.tsx`.
 **Verified:** preview — Purchase card now renders WEIGH SLIP and ROYALTY / E-WAY BILL as two clean equal columns; single-line labels; side-by-side Choose Photo buttons. ESLint clean.
+
+### Change — Royalty photo optional + photo thumbnails on Trip Card
+- User: "Not required this input optional add only" + "weigh slip showing in Trip Card section" + "whenever add royalty Bill showing in Trip Card."
+- Add Trip: **Royalty / E-Way Bill is now OPTIONAL** (asterisk and the blocking validation removed; dead royalty error plumbing cleaned). Weigh Slip stays required.
+- Trip Card (All Trips): the old "View Bill" text chip replaced by **photo thumbnails** — a Weigh Slip chip and, when attached, a Royalty / E-Way chip, each showing the actual photo thumbnail; tapping opens the existing full-screen preview. Cards without photos show nothing extra.
+**Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview — Add Trip: royalty has no asterisk and no longer blocks save, weigh slip still required. Trips list: DC 55 (Jah) shows both thumbnails, DC 54 (Sandeep) shows only Weigh Slip; tap opens preview modal. ESLint clean.
