@@ -86,11 +86,14 @@ export function BillPhotoField({
   value,
   onChange,
   testID,
+  compact = false,
 }: {
   label: string;
   value?: string;
   onChange: (uri?: string) => void;
   testID?: string;
+  /** Stacked, narrow-column layout used when two fields sit side by side. */
+  compact?: boolean;
 }) {
   const [preview, setPreview] = useState(false);
   const [permBlocked, setPermBlocked] = useState(false);
@@ -194,13 +197,15 @@ export function BillPhotoField({
 
   return (
     <View style={s.wrap}>
-      <Text style={s.label}>{label}</Text>
+      <Text style={[s.label, compact && s.labelCompact]} numberOfLines={1}>
+        {label}
+      </Text>
       {value ? (
-        <View style={s.previewCard}>
+        <View style={[s.previewCard, compact && s.previewCardCompact]}>
           <Pressable
             testID={`${testID}-preview`}
             onPress={() => (shouldShowFallback ? null : setPreview(true))}
-            style={s.thumbWrap}
+            style={compact ? s.thumbWrapCompact : s.thumbWrap}
           >
             {/* Always render the fallback icon underneath so users on
                 Android APKs never see an empty 72×72 hole even while the
@@ -216,36 +221,53 @@ export function BillPhotoField({
               />
             ) : null}
           </Pressable>
-          <View style={{ flex: 1, marginLeft: spacing.md }}>
-            <Text style={s.attachedText}>
-              {shouldShowFallback ? "Bill photo unreadable" : "Bill photo attached"}
-            </Text>
-            <Text style={s.hint}>
-              {shouldShowFallback
-                ? "Old photo can't be shown here. Tap Replace to re-attach."
-                : "Tap thumbnail to preview"}
-            </Text>
-            <View style={s.actionRow}>
+          <View
+            style={
+              compact
+                ? { width: "100%", marginTop: spacing.sm }
+                : { flex: 1, marginLeft: spacing.md }
+            }
+          >
+            {compact ? null : (
+              <Text style={s.attachedText}>
+                {shouldShowFallback ? "Bill photo unreadable" : "Bill photo attached"}
+              </Text>
+            )}
+            {compact ? null : (
+              <Text style={s.hint}>
+                {shouldShowFallback
+                  ? "Old photo can't be shown here. Tap Replace to re-attach."
+                  : "Tap thumbnail to preview"}
+              </Text>
+            )}
+            <View style={[s.actionRow, compact && s.actionRowCompact]}>
               <Pressable
                 testID={`${testID}-replace`}
                 onPress={pickFromLibrary}
                 disabled={busy}
                 style={[
                   s.miniBtn,
+                  compact && s.miniBtnCompact,
                   { backgroundColor: colors.brandTertiary },
                   busy && { opacity: 0.6 },
                 ]}
               >
                 <Text style={[s.miniBtnText, { color: colors.brand }]}>
-                  {busy ? "Working…" : "Replace"}
+                  {busy ? "…" : "Replace"}
                 </Text>
               </Pressable>
               <Pressable
                 testID={`${testID}-remove`}
                 onPress={() => onChange(undefined)}
-                style={[s.miniBtn, { backgroundColor: colors.errorBg }]}
+                style={[
+                  s.miniBtn,
+                  compact && s.miniBtnCompact,
+                  { backgroundColor: colors.errorBg },
+                ]}
               >
-                <Text style={[s.miniBtnText, { color: colors.error }]}>Remove</Text>
+                <Text style={[s.miniBtnText, { color: colors.error }]}>
+                  Remove
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -261,20 +283,27 @@ export function BillPhotoField({
             disabled={busy}
             style={({ pressed }) => [
               s.cameraPrimary,
+              compact && s.cameraPrimaryCompact,
               pressed && { opacity: 0.85 },
               busy && { opacity: 0.6 },
             ]}
           >
             <Text style={s.btnIcon}>📷</Text>
-            <Text style={s.cameraPrimaryText}>
+            <Text
+              style={[
+                s.cameraPrimaryText,
+                compact && s.cameraPrimaryTextCompact,
+              ]}
+              numberOfLines={1}
+            >
               {busy
-                ? "Compressing…"
+                ? "…"
                 : Platform.OS === "web"
                   ? "Choose Photo"
                   : "Take Photo"}
             </Text>
           </Pressable>
-          {Platform.OS !== "web" ? (
+          {Platform.OS !== "web" && !compact ? (
             <Pressable
               testID={`${testID}-gallery`}
               onPress={pickFromLibrary}
@@ -339,6 +368,10 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.6,
   },
+  labelCompact: {
+    fontSize: 11,
+    letterSpacing: 0.3,
+  },
   buttons: { flexDirection: "row", gap: spacing.sm },
   cameraPrimary: {
     flexDirection: "row",
@@ -392,6 +425,40 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
+  },
+  // Column layout used when two BillPhotoFields sit side by side —
+  // horizontal room is scarce so the thumbnail sits on top and the
+  // Replace/Remove buttons stack below it.
+  previewCardCompact: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    padding: spacing.sm,
+  },
+  cameraPrimaryCompact: {
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  cameraPrimaryTextCompact: {
+    fontSize: 12,
+  },
+  thumbWrapCompact: {
+    width: "100%",
+    aspectRatio: 1.4,
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceTertiary,
+    position: "relative",
+  },
+  actionRowCompact: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 4,
+  },
+  miniBtnCompact: {
+    flex: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    alignItems: "center",
   },
   thumbWrap: {
     width: 72,

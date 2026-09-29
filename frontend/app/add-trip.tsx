@@ -1285,6 +1285,7 @@ export default function AddTripScreen() {
                   testID="add-trip-bill-photo"
                   label="Weigh Slip *"
                   value={billPhoto}
+                  compact
                   onChange={(uri) => {
                     setBillPhoto(uri);
                     if (uri && errors.billPhoto)
@@ -1306,6 +1307,7 @@ export default function AddTripScreen() {
                   testID="add-trip-royalty-photo"
                   label="Royalty / E-Way Bill *"
                   value={royaltyPhoto}
+                  compact
                   onChange={(uri) => {
                     setRoyaltyPhoto(uri);
                     if (uri && errors.royaltyPhoto)

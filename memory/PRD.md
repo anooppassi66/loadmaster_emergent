@@ -2490,3 +2490,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Data model: `royaltyPhoto?: string` on Trip (types.ts) + `royaltyPhoto: Optional[str]` on backend Trip model (one model serves create+update via make_crud).
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/src/types.ts`, `backend/server.py`.
 **Verified:** preview as Super Admin — two Choose Photo inputs render side by side inside the Purchase Quantity card, old section gone, save validation fires both photo errors; curl PATCH/GET round-trip confirms royaltyPhoto persists (test value cleaned). ESLint clean; backend restarted OK.
+
+### Fix — BillPhotoField compact layout for side-by-side use
+- User: "What is this UI design please check once again" (screenshot: the Weigh Slip + Royalty/E-Way Bill preview cards were stacking "Bill photo attached" letter-by-letter because the horizontal thumbnail-plus-text row didn't fit in a half column).
+- BillPhotoField gained a `compact` prop. When true: preview card switches to column layout (thumbnail on top at width 100% + aspectRatio 1.4, then compact Replace/Remove buttons filling the column below); "Bill photo attached" + "Tap thumbnail to preview" hints are hidden (redundant when the thumbnail dominates the column); label uses smaller uppercase and single-line ellipsis so ROYALTY / E-WAY BILL fits on one line; empty "Choose Photo" state gets tighter padding and hides the mobile "or pick from Gallery" link so both columns stay the same height.
+- Add Trip passes `compact` to both BillPhotoField instances inside the Purchase Quantity card.
+**Files changed:** `frontend/src/BillPhotoField.tsx`, `frontend/app/add-trip.tsx`.
+**Verified:** preview — Purchase card now renders WEIGH SLIP and ROYALTY / E-WAY BILL as two clean equal columns; single-line labels; side-by-side Choose Photo buttons. ESLint clean.
