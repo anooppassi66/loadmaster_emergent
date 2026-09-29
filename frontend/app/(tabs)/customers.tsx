@@ -47,6 +47,11 @@ export default function CustomersScreen() {
   const [filterActivity, setFilterActivity] = useState<
     "all" | "active" | "inactive"
   >("all");
+  // GST dimension: all customers / only GST customers (GSTIN on file) /
+  // only GST customers with uninvoiced trips ("GST Pending" badge).
+  const [filterGst, setFilterGst] = useState<"all" | "gst" | "gst_pending">(
+    "all",
+  );
 
   const load = useCallback(async () => {
     const r = await getAllCustomerBalances();
@@ -99,6 +104,15 @@ export default function CustomersScreen() {
         (r) => (r.tripCount || 0) + (r.invoiceCount || 0) === 0,
       );
     }
+    if (filterGst === "gst") {
+      list = list.filter((r) => !!(r.customer.gstin || "").trim());
+    } else if (filterGst === "gst_pending") {
+      // Same rule as the card's "N GST Pending" badge.
+      list = list.filter(
+        (r) =>
+          !!(r.customer.gstin || "").trim() && (r.pendingGstCount || 0) > 0,
+      );
+    }
     // ── Sort by ────────────────────────────────────────────────────
     list.sort((a, b) => {
       switch (sortBy) {
@@ -116,8 +130,11 @@ export default function CustomersScreen() {
           return Math.abs(a.net) - Math.abs(b.net);
         case "recent":
         default: {
-          const ca = a.customer.createdAt || "";
-          const cb = b.customer.createdAt || "";
+          // Most Recent = latest ACTIVITY (trip/payment/invoice) first —
+          // matches the "x minutes ago" line shown on every card. Falls
+          // back to the customer creation date when there's no activity.
+          const ca = a.lastActivity || a.customer.createdAt || "";
+          const cb = b.lastActivity || b.customer.createdAt || "";
           if (ca === cb) return a.customer.name.localeCompare(b.customer.name);
           return ca < cb ? 1 : -1;
         }
@@ -131,6 +148,7 @@ export default function CustomersScreen() {
     filterBalance,
     filterFollowUp,
     filterActivity,
+    filterGst,
   ]);
 
   const sortLabel: Record<typeof sortBy, string> = {
@@ -144,12 +162,14 @@ export default function CustomersScreen() {
   const activeFilterCount =
     (filterBalance !== "all" ? 1 : 0) +
     (filterFollowUp !== "all" ? 1 : 0) +
-    (filterActivity !== "all" ? 1 : 0);
+    (filterActivity !== "all" ? 1 : 0) +
+    (filterGst !== "all" ? 1 : 0);
 
   const resetFilters = useCallback(() => {
     setFilterBalance("all");
     setFilterFollowUp("all");
     setFilterActivity("all");
+    setFilterGst("all");
   }, []);
 
   // Compact counters shown just under the header — a quick glance at
@@ -329,6 +349,15 @@ export default function CustomersScreen() {
                 testID="chip-activity"
               />
             ) : null}
+            {filterGst !== "all" ? (
+              <AppliedChip
+                label={
+                  filterGst === "gst" ? "GST Customers" : "GST Pending"
+                }
+                onClear={() => setFilterGst("all")}
+                testID="chip-gst"
+              />
+            ) : null}
             {activeFilterCount > 0 ? (
               <Pressable
                 testID="customers-reset-all"
@@ -500,7 +529,7 @@ export default function CustomersScreen() {
         }))}
       />
 
-      {/* Filter By — 3 dimensions, each independent. */}
+      {/* Filter By — 4 dimensions, each independent. */}
       <ActionSheet
         testID="customers-filter-sheet"
         visible={filterOpen}
@@ -597,6 +626,30 @@ export default function CustomersScreen() {
               setFilterActivity(
                 filterActivity === "inactive" ? "all" : "inactive",
               ),
+          },
+          {
+            key: "gst-only",
+            label:
+              filterGst === "gst"
+                ? "GST: GST customers ✓"
+                : "GST: GST customers",
+            icon: "🧾",
+            tone: filterGst === "gst" ? "brand" : "default",
+            testID: "filter-gst-only",
+            onPress: () =>
+              setFilterGst(filterGst === "gst" ? "all" : "gst"),
+          },
+          {
+            key: "gst-pending",
+            label:
+              filterGst === "gst_pending"
+                ? "GST: Pending GST ✓"
+                : "GST: Pending GST",
+            icon: "⚠️",
+            tone: filterGst === "gst_pending" ? "brand" : "default",
+            testID: "filter-gst-pending",
+            onPress: () =>
+              setFilterGst(filterGst === "gst_pending" ? "all" : "gst_pending"),
           },
           ...(activeFilterCount > 0
             ? [

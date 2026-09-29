@@ -2465,3 +2465,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **INV No**: editable field in the summary card, pre-filled with a PEEK at the next number (GET business-settings invoiceCounter + 1 — no increment on open). If the admin overtypes it, the custom number is used verbatim and the auto counter is NOT incremented; if untouched, creation still uses the atomic POST next-invoice (multi-device safe) with the same offline timestamp fallback.
 **Files changed:** `frontend/app/customer/[id].tsx`.
 **Verified:** preview E2E as Super Admin on GST customer Sandeep — preview INV-000008 (counter 7+1); 5% default math exact (₹87,880 → ₹4,394 → ₹92,274); edit to 18% recalcs (₹15,818.40 → ₹1,03,698.40) and subtitle flips to 9%+9%; custom number INV-TEST01 created the invoice (ledger row + DB record cgstPct 9); test invoice deleted + 9 trips unmarked + counter verified still 7 after cleanup. ESLint clean.
+
+### Fix — Customers "Most Recent" sort now uses latest activity
+- User: "Most recent filter not working showing error" (screenshot: cards ordered Lake 1-day → Sandeep 22-min → Jah 38-min, clearly not recency). Root cause: the "recent" sort compared `customer.createdAt` (creation date) instead of activity. Fix: the "recent" case now sorts by `lastActivity` (latest trip/payment/invoice timestamp, already computed in getAllCustomerBalances) falling back to createdAt — matching the "x minutes ago" line shown on each card.
+**Files changed:** `frontend/app/(tabs)/customers.tsx`.
+**Verified:** preview as Super Admin — default list now Sandeep (27 min) → Jah (43 min) → Shiva (14 h) → Lake (1 day); Highest Amount still correct; switching sorts via the sheet works, no errors. ESLint clean.
+
+### Feature — GST filters on Customers page
+- User: "Add GST customer filter and pending GST add filter." The Customers Filter sheet gained a 4th dimension (GST) with two options: **GST: GST customers** (GSTIN on file) and **GST: Pending GST** (GSTIN + uninvoiced trips — same rule as the card's "N GST Pending" badge). Independent of the Balance/Follow-up/Activity filters; adds to the applied-filter count, badge, applied chips row ("GST Customers" / "GST Pending" with clear ✕), and Reset filters.
+**Files changed:** `frontend/app/(tabs)/customers.tsx`.
+**Verified:** preview as Super Admin — 13 customers → GST filter leaves only Sandeep (sole GSTIN customer) with chip + badge; Pending GST leaves only Sandeep (9 pending); Reset restores all 13. ESLint clean.
