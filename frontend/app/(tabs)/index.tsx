@@ -620,16 +620,6 @@ export default function HomeScreen() {
                 iconColor="#16A34A"
               />
             ) : null}
-            {hasAccess(me, "canAccessCustomers") ? (
-              <ActionTile
-                testID="home-action-add-customer"
-                iconSet="ion"
-                iconName="person"
-                label="New Customer"
-                onPress={() => router.push("/add-customer")}
-                iconColor="#2563EB"
-              />
-            ) : null}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
               <ActionTile
                 testID="home-action-quotes"

@@ -2475,3 +2475,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: "Add GST customer filter and pending GST add filter." The Customers Filter sheet gained a 4th dimension (GST) with two options: **GST: GST customers** (GSTIN on file) and **GST: Pending GST** (GSTIN + uninvoiced trips — same rule as the card's "N GST Pending" badge). Independent of the Balance/Follow-up/Activity filters; adds to the applied-filter count, badge, applied chips row ("GST Customers" / "GST Pending" with clear ✕), and Reset filters.
 **Files changed:** `frontend/app/(tabs)/customers.tsx`.
 **Verified:** preview as Super Admin — 13 customers → GST filter leaves only Sandeep (sole GSTIN customer) with chip + badge; Pending GST leaves only Sandeep (9 pending); Reset restores all 13. ESLint clean.
+
+### UI — Quick Actions trim + "+ Add New" header buttons
+- User: "Quick section — New customer button remove. Customer page top header just text replace '+ Add New'. Trip page top head just text replace '+ Add New'."
+- Home Quick Actions (admin grid): the **New Customer** tile removed. (The supervisor grid keeps its "Add Customer" tile; the Customers page header button and the empty-state CTA still reach /add-customer.)
+- Customers page header button: "+ Add" → **"+ Add New"** (still testID customers-add-btn → /add-customer).
+- Trips page header button: "+ Add" → **"+ Add New"** (still testID trips-add-btn → /add-trip).
+**Files changed:** `frontend/app/(tabs)/index.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview as Super Admin — tile gone, remaining tiles intact; both headers render "+ Add New"; Customers header button still opens the Add Customer form. ESLint clean.

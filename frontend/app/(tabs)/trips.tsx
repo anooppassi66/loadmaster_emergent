@@ -613,7 +613,7 @@ export default function TripsScreen() {
             onPress={() => router.push("/add-trip")}
             style={styles.addBtn}
           >
-            <Text style={styles.addBtnText}>+ Add</Text>
+            <Text style={styles.addBtnText}>+ Add New</Text>
           </Pressable>
           <Pressable
             testID="trips-logout-btn"

@@ -197,7 +197,7 @@ export default function CustomersScreen() {
               onPress={() => router.push("/add-customer")}
               style={styles.addBtn}
             >
-              <Text style={styles.addBtnText}>+ Add</Text>
+              <Text style={styles.addBtnText}>+ Add New</Text>
             </Pressable>
           ) : null}
           <Pressable
