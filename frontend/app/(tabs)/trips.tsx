@@ -1032,21 +1032,22 @@ export default function TripsScreen() {
                   <MiniChip label={`📏 ${item.distanceKm} km`} tone="info" />
                 ) : null}
               </View>
-              <View style={styles.rowBottomLine}>
+              <View
+                style={[styles.rowBottomLine, { flexWrap: "wrap", gap: 4 }]}
+              >
                 {veh ? (
-                  <MiniChip label={veh.number} tone="info" />
+                  <MiniChip label={veh.number} tone="info" compact />
                 ) : item.vehicleNumber ? (
-                  <MiniChip label={item.vehicleNumber} tone="info" />
+                  <MiniChip label={item.vehicleNumber} tone="info" compact />
                 ) : null}
                 {drv ? (
-                  <MiniChip label={`👤 ${drv.name}`} tone="success" />
+                  <MiniChip label={`👤 ${drv.name}`} tone="success" compact />
                 ) : item.driverName ? (
-                  <MiniChip label={`👤 ${item.driverName}`} tone="success" />
+                  <MiniChip label={`👤 ${item.driverName}`} tone="success" compact />
                 ) : null}
-              </View>
-              {/* Document links — plain text buttons that open the photo
-                  popup. A missing weigh slip is flagged with an error chip. */}
-              <View style={styles.photoStrip}>
+                {/* Document links sit on this same row — plain text buttons
+                    that open the photo popup. A missing weigh slip is
+                    flagged with an error chip. */}
                 {item.billPhoto ? (
                   <Pressable
                     testID={`trip-weigh-slip-${item.id}`}
@@ -1074,7 +1075,7 @@ export default function TripsScreen() {
                       size={11}
                       color={colors.error}
                     />
-                    <Text style={styles.missSlipText}>Slip Missing</Text>
+                    <Text style={styles.missSlipText}>No Slip</Text>
                   </View>
                 )}
                 {item.royaltyPhoto ? (
@@ -1510,20 +1511,28 @@ function FilterChip({
 function MiniChip({
   label,
   tone = "neutral",
+  compact = false,
 }: {
   label: string;
   tone?: "neutral" | "success" | "danger" | "info" | "brand";
+  /** Slightly smaller chip — used on the crowded vehicle/driver/docs row. */
+  compact?: boolean;
 }) {
   const p = miniChipPalette(tone);
   return (
     <View
       style={[
         miniChipStyles.chip,
+        compact && miniChipStyles.chipCompact,
         { backgroundColor: p.bg, borderColor: p.border },
       ]}
     >
       <Text
-        style={[miniChipStyles.chipText, { color: p.fg }]}
+        style={[
+          miniChipStyles.chipText,
+          compact && miniChipStyles.chipTextCompact,
+          { color: p.fg },
+        ]}
         numberOfLines={1}
         ellipsizeMode="tail"
       >
@@ -1579,6 +1588,13 @@ const miniChipStyles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "700",
     letterSpacing: 0.2,
+  },
+  chipCompact: {
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  chipTextCompact: {
+    fontSize: 10.5,
   },
 });
 
@@ -1999,44 +2015,39 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.brand,
   },
-  photoStrip: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
   viewDocBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     borderWidth: 1,
     borderColor: colors.brandSecondary,
     backgroundColor: colors.brandTertiary,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
     borderRadius: radius.sm,
   },
   viewDocText: {
     color: colors.brand,
     fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.3,
+    fontSize: 10,
+    letterSpacing: 0.2,
   },
   missSlipChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     borderWidth: 1,
     borderColor: "#FCA5A5",
     backgroundColor: colors.errorBg,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
     borderRadius: radius.sm,
   },
   missSlipText: {
     color: colors.error,
     fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.3,
+    fontSize: 10,
+    letterSpacing: 0.2,
   },
   rowTop: {
     flexDirection: "row",

@@ -2511,3 +2511,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trip Card: photo thumbnails replaced by plain text buttons — **"View Slip"** (when weigh slip attached) and **"View Royalty"** (when royalty/e-way attached), both opening the existing full-screen image popup. When a trip has NO weigh slip, a red **"⚠ Slip Missing"** chip shows instead, so gaps are visible on the list.
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
 **Verified:** preview — DC 55 shows View Slip + View Royalty, DC 54/53 show View Slip only, one card shows Slip Missing; tap opens image popup; Add Trip labels have no asterisks and save blocks only on customer/material/qty/rate/vehicle. ESLint clean.
+
+### UI — Trip Card chips compressed to two rows
+- User: "Arrange set two rows only — 20MM, Qty, price, vehicle number, driver name, and slip missing / view royalty show two rows."
+- The doc chips (View Slip / View Royalty / No Slip) moved INTO the vehicle+driver chip row, so the card body is now exactly two chip rows: Row 1 = material · Qty · ₹rate (unchanged, nowrap); Row 2 = vehicle · driver · View Slip (or red "⚠ No Slip") · View Royalty, wrapping enabled as a safety net. To fit, row-2 vehicle/driver MiniChips use a new `compact` variant (10.5px, tighter padding) and the doc chips were slimmed (10px, tighter padding); "Slip Missing" shortened to "No Slip".
+**Files changed:** `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview — DC 56 (vehicle, Pandu, No Slip, View Royalty), DC 55 (vehicle, Pandu, View Slip, View Royalty), DC 54 (vehicle, Pandu, View Slip) all render in exactly two chip rows. ESLint clean.
