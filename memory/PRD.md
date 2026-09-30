@@ -2698,3 +2698,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `add-trip.tsx` PURCHASE QUANTITY badge now carries a small white ⓘ icon; the helper sentence is hidden by default and appears only while the icon is toggled on (tap again to hide). `showPurchaseInfo` state + `purchase-info-icon` testID.
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** preview — text absent by default, appears on ⓘ tap, hides on second tap. ESLint clean.
+
+### UI — Weight unit label renamed
+- User: "Replace label text Matric Ton to M.Ton".
+- `add-trip.tsx` unit toggle now shows "M.Ton" (was "Metric Ton"). Single occurrence; no other screens referenced the label.
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** preview — toggle shows "M.Ton | KG".

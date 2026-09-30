@@ -1269,7 +1269,7 @@ export default function AddTripScreen() {
                       weightUnit === "ton" && styles.unitToggleTextActive,
                     ]}
                   >
-                    Metric Ton
+                    M.Ton
                   </Text>
                 </Pressable>
                 <Pressable
