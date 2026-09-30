@@ -56,6 +56,33 @@ function isReLockSuppressed() {
 }
 
 /**
+ * ---- Long-lived overlay suspension -------------------------------------
+ *
+ * `withAppLockSuppressed` covers SHORT native transitions (60s window).
+ * The location map picker is different: the user can spend minutes
+ * searching / panning, and on some Android builds simply opening or
+ * closing the full-screen WebView modal emits spurious AppState
+ * inactive→active cycles — with `leftAt === null` those fall straight
+ * through the grace check and re-lock the app on Save. While the picker
+ * is visible we therefore suspend re-locking entirely (reference-counted,
+ * so overlapping overlays are safe). Genuine app switches re-lock again
+ * the moment the picker closes.
+ */
+let SUSPEND_RELOCK_COUNT = 0;
+export function suspendAppLockRelock() {
+  SUSPEND_RELOCK_COUNT += 1;
+}
+export function resumeAppLockRelock() {
+  SUSPEND_RELOCK_COUNT = Math.max(0, SUSPEND_RELOCK_COUNT - 1);
+  if (SUSPEND_RELOCK_COUNT === 0) {
+    // Grace tail: the focus/AppState event that fires right AFTER the
+    // overlay closes must still count as trusted, otherwise the re-lock
+    // trips the very moment the picker dismisses.
+    SUPPRESS_RELOCK_UNTIL = Date.now() + 2_000;
+  }
+}
+
+/**
  * AppLockGate — cold-start lock backed by an in-memory session flag.
  *
  *   • On JS module load, `sessionUnlocked` starts as `false`. Whenever
@@ -153,6 +180,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     const GRACE_MS = 30_000;
     let leftAt: number | null = null;
     const relock = () => {
+      // An open long-lived overlay (map picker) suspends re-locking.
+      if (SUSPEND_RELOCK_COUNT > 0) return;
       // Trusted-native-transition guard still wins (belt-and-braces).
       if (isReLockSuppressed()) return;
       // Grace-period check: if the app was in background for less than

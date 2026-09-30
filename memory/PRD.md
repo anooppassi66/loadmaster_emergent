@@ -2525,3 +2525,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **BLOCKER for the user (verified via curl): the Google Cloud project has NO BILLING enabled → Geocoding API returns REQUEST_DENIED "You must enable Billing", Places search shows "This page can't load Google Maps correctly".** Map rendering + tap/drag pin + save already work. User must: console.cloud.google.com → link a billing account (Google gives $200/mo free credit) → enable Maps JavaScript API (already OK), **Places API**, **Geocoding API** → optionally restrict the key to those 3 APIs.
 **Files changed:** `frontend/src/LocationPickerModal.tsx`, `frontend/.env` (new key).
 **Verified:** preview — Google Map renders (Hyderabad), tap drops pin, save fills Loading Point field with coords (address falls back to coords until billing/APIs enabled), modal close/reopen fine. ESLint clean. Search autocomplete + address lookup will start working once the user enables billing + Places/Geocoding APIs.
+
+### Fix — App Lock no longer fires after map picker Save
+- User: "Whenever select map location and save, automatically lock page showing — not like this" + requirement: saving a Loading Point / Site Location must return to the SAME screen, never to the Login/Lock page.
+- Root cause: the map picker modal (WebView/iframe) triggers parent blur/focus + spurious AppState transitions; the user typically spends >30s in the picker (past AppLock's 30s grace), so the focus event at modal close re-locked the app — the PIN keypad covered the screen right after "Save Location".
+- Fix in `src/AppLock.tsx`: new reference-counted `suspendAppLockRelock()` / `resumeAppLockRelock()` for long-lived overlays; `relock()` returns early while suspended; on the final resume a 2s trusted tail (reusing SUPPRESS_RELOCK_UNTIL) covers the focus/visibility event that fires right AFTER the overlay closes. Genuine app backgrounding still re-locks as before.
+- `src/LocationPickerModal.tsx` suspends re-lock while visible.
+**Files changed:** `frontend/src/AppLock.tsx`, `frontend/src/LocationPickerModal.tsx`.
+**Verified:** preview — 40s inside the picker → Save Location → NO lock screen, lands back on Add Trip with the Loading Point filled (17.38399); close-without-save also lock-free. Earlier failing run (lock screen after save) confirmed the bug before the fix. ESLint clean.

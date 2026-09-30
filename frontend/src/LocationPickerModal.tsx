@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { getCurrentCoords } from "./geo";
+import { suspendAppLockRelock, resumeAppLockRelock } from "./AppLock";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 // Google Maps browser key — set in frontend/.env. A client-side Maps key is
@@ -60,6 +61,16 @@ export function LocationPickerModal({
   const [seedCoords, setSeedCoords] = useState<{ lat: number; lng: number } | null>(
     null,
   );
+
+  // While the map picker is open, suspend App Lock re-locking — opening /
+  // closing the full-screen map modal (and the GPS permission prompt it
+  // triggers) emits AppState/visibility transitions that must NOT slam the
+  // PIN keypad in the user's face when they hit "Save Location".
+  useEffect(() => {
+    if (!visible) return;
+    suspendAppLockRelock();
+    return () => resumeAppLockRelock();
+  }, [visible]);
 
   // On first open with no `initial`, try to seed with the device GPS so
   // the map lands near the user (great for "current-location" first use).
