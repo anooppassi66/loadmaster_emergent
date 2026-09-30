@@ -52,7 +52,11 @@ export function buildLedgerHTML(input: {
     ...trips.map((t) => ({ kind: "trip" as const, ...t })),
     ...payments.map((p) => ({ kind: "payment" as const, ...p })),
     ...invoices.map((q) => ({ kind: "invoice" as const, ...q })),
-  ].sort((a, b) => (a.date < b.date ? -1 : 1));
+  ].sort((a, b) => {
+    // Newest first — latest invoice at the top (matches the in-app ledger).
+    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+    return ((a as any).createdAt || "") > ((b as any).createdAt || "") ? -1 : 1;
+  });
 
   const invoiceDebit = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
   const invoiceItemCount = invoices.reduce((s, q) => s + (q.items?.length || 0), 0);
@@ -62,8 +66,9 @@ export function buildLedgerHTML(input: {
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
   const net = opening + totalDebit - advance - totalCredit;
-  const from = rows.length ? formatDate(rows[0].date) : "—";
-  const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
+  // Rows run newest-first, so the printed range goes latest → oldest.
+  const from = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
+  const to = rows.length ? formatDate(rows[0].date) : "—";
 
   const materialName = (mid: string, fallback?: string) =>
     materials.find((m) => m.id === mid)?.name || fallback || "—";

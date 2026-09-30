@@ -2563,3 +2563,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Key status: **Directions API returns REQUEST_DENIED (billing/API not enabled)** — user must enable Directions API + billing in Google Cloud for the route/distance/time to render; until then the modal shows both points + the error note.
 **Files changed:** `frontend/app/add-trip.tsx`, `frontend/src/RouteMapModal.tsx` (new), `frontend/src/LocationPickerModal.tsx` (exports).
 **Verified:** preview E2E — search-picked Kukatpally → Miyapur; bar shows "6.5 KM ➤ Direction" with the badge gone; Direction opens the route modal (markers A/B placed correctly, graceful Directions error); close returns to the preserved form; no lock. ESLint clean all files.
+
+### Fix — Ledger newest-first + invoice duplicate guard
+- User: ledger must sort latest first (INV-016 → INV-015 → INV-014…), numbers sequential, no duplicates; new invoices auto-generate the next number.
+- Investigation notes: the "two INV-014 rows" in the screenshot were the payment row (shows its allocated invoice number) + the invoice row — DB had NO actual duplicates; numbering is per-admin-scope via the atomic server counter (admin scope at 16 → next auto INV-000017; super-admin "singleton" scope has its own series).
+- **Sorting**: in-app customer ledger (`customer/[id].tsx` combinedRows) now sorts newest-first (date desc, then createdAt desc). The statement PDF (`buildLedgerHTML` in src/pdf.ts) matches (newest-first; the from/to range labels swapped accordingly). The GST statement PDF keeps chronological order because it carries a running-balance column.
+- **Duplicate guard**: in the Convert-to-GST-Invoice sheet, a hand-overtyped INV number is now checked against ALL existing invoice numbers in scope before saving — a clash aborts with "INV-000016 already exists — use the next number instead" and creates nothing.
+**Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
+**Verified:** preview — ledger rows render INV-016 (30-09) → INV-015 (30-09) → DC 44 (28-09) → DC 49/45 (26-09); typing an existing number and pressing Create shows the error, keeps the sheet open, and Mongo confirms no new invoice (count unchanged). ESLint clean (pre-existing pdf.ts warnings untouched).

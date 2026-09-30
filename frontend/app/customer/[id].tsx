@@ -341,7 +341,12 @@ export default function CustomerLedgerScreen() {
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
-    return combined.sort((a, b) => (a.date < b.date ? -1 : 1));
+    // Newest first — the latest invoice lands at the top of the ledger
+    // (client preference). Same-date rows fall back to creation time.
+    return combined.sort((a, b) => {
+      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+      return (a.createdAt || "") > (b.createdAt || "") ? -1 : 1;
+    });
   }, [filteredTrips, filteredPayments, filteredInvoices]);
 
   const totals = useMemo(() => {
@@ -605,6 +610,22 @@ export default function CustomerLedgerScreen() {
       let number: string;
       if (convertInvNoEdited && convertInvNo.trim()) {
         number = convertInvNo.trim();
+        // Duplicate guard: a hand-typed number bypasses the atomic counter,
+        // so we must check it against every existing invoice in this scope
+        // before saving — duplicate invoice numbers are not allowed.
+        const existing = await listQuotes();
+        if (
+          existing.some(
+            (q) => q.documentType === "invoice" && q.number === number,
+          )
+        ) {
+          toast.show(
+            `${number} already exists — use the next number instead`,
+            "error",
+          );
+          setConvertSaving(false);
+          return;
+        }
       } else {
         try {
           const scope = await getMyAdminScope();
