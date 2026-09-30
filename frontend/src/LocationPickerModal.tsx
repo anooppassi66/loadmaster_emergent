@@ -110,11 +110,24 @@ export function LocationPickerModal({
     .clear-btn:active { background:#CBD5E1; }
     .clear-btn svg { width:12px; height:12px; }
     #map { flex:1; position:relative; z-index:1; background:#E2E8F0; }
-    /* Google Places Autocomplete dropdown must float above the map panes */
-    .pac-container { z-index:99999 !important; border:1px solid #E2E8F0; border-radius:12px; margin-top:6px; box-shadow:0 12px 32px rgba(15,23,42,0.18); font-family:inherit; overflow:hidden; }
-    .pac-item { padding:10px 12px; font-size:13px; color:#0F172A; cursor:pointer; }
-    .pac-item:hover { background:#F0F9FF; }
-    .pac-item-query { font-size:13px; color:#0F172A; }
+    /* Google-Maps-style autocomplete dropdown: icon + name + address +
+       distance, exactly like the reference screenshot. */
+    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:16px; max-height:320px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; }
+    .results.open { display:block; }
+    .result-row { display:flex; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid #F1F5F9; cursor:pointer; }
+    .result-row:last-child { border-bottom:none; }
+    .result-row:active, .result-row:hover { background:#F0F9FF; }
+    .result-icocol { width:40px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .result-icon { width:32px; height:32px; border-radius:16px; background:#EEF2F7; display:flex; align-items:center; justify-content:center; }
+    .result-icon svg { width:16px; height:16px; }
+    .result-dist { font-size:10px; color:#64748B; font-weight:600; white-space:nowrap; }
+    .result-texts { flex:1; min-width:0; }
+    .result-main { font-size:14px; font-weight:700; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .result-sub { font-size:12px; color:#64748B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+    .result-go { width:18px; flex-shrink:0; opacity:0.45; display:flex; }
+    .result-go svg { width:16px; height:16px; }
+    .result-note { padding:12px 14px; font-size:12px; color:#64748B; }
+    .result-error { padding:12px 14px; font-size:12px; color:#B91C1C; font-weight:600; }
     /* Recenter button on the right */
     .recenter { position:absolute; right:12px; bottom:16px; width:52px; height:52px; border-radius:26px; background:#FFFFFF; box-shadow:0 6px 18px rgba(15,23,42,0.28); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:900; border:none; }
     .recenter svg { width:22px; height:22px; }
@@ -138,6 +151,7 @@ export function LocationPickerModal({
       <button id="clear" class="clear-btn" type="button" title="Clear">
         <svg viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
       </button>
+      <div id="results" class="results"></div>
     </div>
     <div id="map"></div>
     <div id="recenter" class="recenter" title="My location">
@@ -271,29 +285,6 @@ export function LocationPickerModal({
       geocoder = new google.maps.Geocoder();
       map.addListener('click', (e) => setPick(e.latLng.lat(), e.latLng.lng(), null));
 
-      // Google Places Autocomplete bound to the search input — suggestions
-      // render in Google's own .pac-container dropdown (styled in <style>).
-      // Guarded: if the Places API isn't enabled on the key yet, the map
-      // picker must still work — only the search is unavailable.
-      try {
-        if (google.maps.places) {
-          const ac = new google.maps.places.Autocomplete($('search'), { fields: ['geometry', 'formatted_address', 'name'] });
-          ac.addListener('place_changed', () => {
-            const place = ac.getPlace();
-            if (!place || !place.geometry || !place.geometry.location) { toast('Pick a suggestion from the list'); return; }
-            const loc = place.geometry.location;
-            const label = place.formatted_address || place.name || '';
-            setPick(loc.lat(), loc.lng(), label);
-            $('clear').classList.add('show');
-            $('search').blur();
-          });
-        } else {
-          $('search').placeholder = 'Search unavailable — tap the map to pick';
-        }
-      } catch (e) {
-        $('search').placeholder = 'Search unavailable — tap the map to pick';
-      }
-
       $('recenter').addEventListener('click', recenter);
 
       // Silently paint the blue "me" dot at startup so the map looks alive.
@@ -319,19 +310,208 @@ export function LocationPickerModal({
       sendToHost(JSON.stringify({ type: 'ready' }));
     };
 
-    // Search-box helpers that do not depend on the Maps library.
+    // ---------- Google-Maps-style place autocomplete ---------------------
+    // Live suggestions as the user types, biased to India + the current
+    // map center, each row showing icon / place name / address / distance.
+    // Uses the NEW Places API (AutocompleteSuggestion + Place.fetchFields)
+    // and falls back to the legacy AutocompleteService + PlacesService for
+    // older keys. Any failure renders an inline error row — the screen
+    // keeps working (map tap-to-pick unaffected), nobody is logged out.
+    let searchTimer = null;
+    let searchSeq = 0;
+    let sessionToken = null;
+    let placesLib = null;
+
+    async function ensurePlaces() {
+      if (!placesLib) placesLib = await google.maps.importLibrary('places');
+      return placesLib;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtDist(m) {
+      if (m == null || !isFinite(m)) return '';
+      return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
+    }
+
+    function iconFor(types) {
+      const t = types || [];
+      const pin = '<svg viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+      const transit = '<svg viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21l1.5-4M16 21l-1.5-4"/><circle cx="8.5" cy="14.5" r="0.5" fill="#475569"/><circle cx="15.5" cy="14.5" r="0.5" fill="#475569"/></svg>';
+      const airport = '<svg viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12l20-7-7 20-3-8-10-5z"/></svg>';
+      const city = '<svg viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/></svg>';
+      if (t.indexOf('airport') >= 0) return airport;
+      if (t.indexOf('transit_station') >= 0 || t.indexOf('subway_station') >= 0 || t.indexOf('train_station') >= 0 || t.indexOf('bus_station') >= 0) return transit;
+      if (t.indexOf('locality') >= 0 || t.indexOf('sublocality') >= 0 || t.indexOf('political') >= 0 || t.indexOf('neighborhood') >= 0) return city;
+      return pin;
+    }
+
+    const GO_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+
+    function renderNote(text, isError) {
+      $('results').innerHTML = '<div class="' + (isError ? 'result-error' : 'result-note') + '">' + esc(text) + '</div>';
+      $('results').classList.add('open');
+    }
+
+    function renderRows(rows) {
+      const el = $('results');
+      if (!rows.length) { renderNote('No matching places', false); return; }
+      el.innerHTML = rows.map((r, idx) => (
+        '<div class="result-row" data-i="' + idx + '">' +
+          '<div class="result-icocol">' +
+            '<div class="result-icon">' + iconFor(r.types) + '</div>' +
+            (r.dist ? '<div class="result-dist">' + esc(r.dist) + '</div>' : '') +
+          '</div>' +
+          '<div class="result-texts">' +
+            '<div class="result-main">' + esc(r.main) + '</div>' +
+            (r.sub ? '<div class="result-sub">' + esc(r.sub) + '</div>' : '') +
+          '</div>' +
+          '<div class="result-go">' + GO_ARROW + '</div>' +
+        '</div>'
+      )).join('');
+      Array.from(el.querySelectorAll('.result-row')).forEach((row) => {
+        const fire = (ev) => {
+          ev.preventDefault();
+          const chosen = rows[Number(row.getAttribute('data-i'))];
+          if (chosen) choosePlace(chosen);
+        };
+        row.addEventListener('mousedown', fire);
+        row.addEventListener('touchstart', fire);
+      });
+      el.classList.add('open');
+    }
+
+    // Fetch place details (lat/lng + name + formatted address) and drop the
+    // pin. New API first, legacy PlacesService as fallback.
+    async function choosePlace(chosen) {
+      try {
+        $('results').classList.remove('open');
+        $('search').value = chosen.main;
+        $('clear').classList.add('show');
+        $('search').blur();
+        $('pickedText').textContent = 'Loading place details…';
+        const lib = await ensurePlaces();
+        if (lib.Place) {
+          const place = new lib.Place({ id: chosen.id });
+          await place.fetchFields({ fields: ['location', 'formattedAddress', 'displayName'] });
+          const name = place.displayName || chosen.main;
+          const addr = place.formattedAddress || chosen.sub || '';
+          // Avoid "Kukatpally, Kukatpally, Hyderabad…" — when the address
+          // already starts with the place name, the address alone is enough.
+          const label = addr ? (addr.indexOf(name) === 0 ? addr : name + ', ' + addr) : name;
+          setPick(place.location.lat(), place.location.lng(), label);
+        } else {
+          await new Promise((resolve, reject) => {
+            const svc = new google.maps.places.PlacesService(map);
+            svc.getDetails({ placeId: chosen.id, fields: ['geometry', 'formatted_address', 'name'], sessionToken: sessionToken || undefined }, (pl, status) => {
+              if (status === 'OK' && pl && pl.geometry && pl.geometry.location) {
+                const name = pl.name || chosen.main;
+                const addr = pl.formatted_address || chosen.sub || '';
+                const label = addr ? (addr.indexOf(name) === 0 ? addr : name + ', ' + addr) : name;
+                setPick(pl.geometry.location.lat(), pl.geometry.location.lng(), label);
+                resolve();
+              } else {
+                reject(new Error('details ' + status));
+              }
+            });
+          });
+        }
+        // A details call ends the autocomplete session (Google billing rule).
+        sessionToken = null;
+      } catch (e) {
+        $('pickedText').textContent = 'Could not load that place — tap the map instead.';
+        toast('Place details failed');
+      }
+    }
+
+    async function runSearch(q, seq) {
+      try {
+        const lib = await ensurePlaces();
+        const center = map.getCenter();
+        const origin = { lat: center.lat(), lng: center.lng() };
+        if (lib.AutocompleteSuggestion && lib.AutocompleteSessionToken) {
+          // ---- Places API (New) ----
+          if (!sessionToken) sessionToken = new lib.AutocompleteSessionToken();
+          const res = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: q,
+            sessionToken: sessionToken,
+            includedRegionCodes: ['in'],
+            origin: origin,
+            locationBias: { center: origin, radius: 50000 },
+          });
+          if (seq !== searchSeq) return; // a newer keystroke superseded this one
+          const rows = (res.suggestions || [])
+            .map((s) => s.placePrediction)
+            .filter(Boolean)
+            .map((pp) => ({
+              id: pp.placeId,
+              main: pp.mainText ? pp.mainText.text : (pp.text ? pp.text.text : ''),
+              sub: pp.secondaryText ? pp.secondaryText.text : '',
+              types: pp.types || [],
+              dist: fmtDist(pp.distanceMeters),
+            }));
+          renderRows(rows);
+        } else {
+          // ---- Legacy Places API fallback ----
+          if (!sessionToken) sessionToken = new google.maps.places.AutocompleteSessionToken();
+          const svc = new google.maps.places.AutocompleteService();
+          const preds = await new Promise((resolve, reject) => {
+            svc.getPlacePredictions({
+              input: q,
+              sessionToken: sessionToken,
+              componentRestrictions: { country: 'in' },
+              location: new google.maps.LatLng(origin.lat, origin.lng),
+              radius: 50000,
+            }, (list, status) => {
+              if (status === 'OK' || status === 'ZERO_RESULTS') resolve(list || []);
+              else reject(new Error('predictions ' + status));
+            });
+          });
+          if (seq !== searchSeq) return;
+          renderRows(preds.map((pp) => ({
+            id: pp.place_id,
+            main: pp.structured_formatting ? pp.structured_formatting.main_text : pp.description,
+            sub: pp.structured_formatting ? (pp.structured_formatting.secondary_text || '') : '',
+            types: pp.types || [],
+            dist: fmtDist(pp.distance_meters),
+          })));
+        }
+      } catch (e) {
+        if (seq !== searchSeq) return;
+        renderNote('Search unavailable — enable Places API + billing on the Google key. You can still tap the map to pick.', true);
+      }
+    }
+
+    // Search-box wiring: debounce keystrokes, collapse on blur (delayed so
+    // a row tap registers first), clear button wipes the query.
     $('search').addEventListener('input', (e) => {
-      $('clear').classList.toggle('show', !!(e.target.value && e.target.value.length > 0));
+      const v = e.target.value;
+      $('clear').classList.toggle('show', !!(v && v.length > 0));
+      clearTimeout(searchTimer);
+      const s = (v || '').trim();
+      if (s.length < 2) { $('results').classList.remove('open'); return; }
+      const seq = ++searchSeq;
+      searchTimer = setTimeout(() => runSearch(s, seq), 300);
     });
+    $('search').addEventListener('focus', (e) => {
+      const val = e.target.value.trim();
+      if (val.length >= 2 && $('results').innerHTML.trim()) $('results').classList.add('open');
+    });
+    $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 220));
     $('clear').addEventListener('click', (ev) => {
       ev.preventDefault();
       const inp = $('search');
       inp.value = '';
       inp.dispatchEvent(new Event('input'));
       $('clear').classList.remove('show');
+      $('results').classList.remove('open');
       inp.focus();
     });
     if ($('search').value && $('search').value.length > 0) $('clear').classList.add('show');
+
+
 
     $('saveBtn').addEventListener('click', () => {
       if (!currentPick) return;
