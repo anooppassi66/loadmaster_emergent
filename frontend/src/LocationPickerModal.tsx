@@ -17,8 +17,10 @@ import { colors, monoFont, radius, spacing } from "./theme";
 
 // Google Maps browser key — set in frontend/.env. A client-side Maps key is
 // public by design; restrict it in Google Cloud to Maps JavaScript API +
-// Places API + Geocoding API (and enable billing on the project).
-const GOOGLE_MAPS_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY || "";
+// Places API + Geocoding API + Directions API (and enable billing on the
+// project).
+export const GOOGLE_MAPS_KEY =
+  process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY || "";
 
 export type LocationPickerResult = {
   address: string;
@@ -709,7 +711,7 @@ void radius;
  * iframe's `contentWindow` so noise from other frames on the page
  * (dev tools, hot-reload, etc.) is ignored.
  */
-function WebFrame({
+export function WebFrame({
   html,
   onMessage,
 }: {

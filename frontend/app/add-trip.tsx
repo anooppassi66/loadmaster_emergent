@@ -38,6 +38,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 
 import { BillPhotoField } from "../src/BillPhotoField";
+import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -126,6 +127,7 @@ export default function AddTripScreen() {
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
   const [showLoadingMap, setShowLoadingMap] = useState(false);
   const [showDeliveryMap, setShowDeliveryMap] = useState(false);
+  const [showRouteMap, setShowRouteMap] = useState(false);
   const [capturingLoading, setCapturingLoading] = useState(false);
   // Sale
   const [qty, setQty] = useState("");
@@ -1195,10 +1197,18 @@ export default function AddTripScreen() {
               {distanceKm != null ? `${distanceKm} KM` : "—"}
             </Text>
             {distanceKm != null ? (
-              <View style={styles.autoBadge}>
-                <Ionicons name="checkmark-circle" size={12} color={colors.success} />
-                <Text style={styles.autoBadgeText}>Auto Generated</Text>
-              </View>
+              <Pressable
+                testID="add-trip-direction"
+                onPress={() => setShowRouteMap(true)}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.directionBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="navigate" size={13} color="#FFFFFF" />
+                <Text style={styles.directionBtnText}>Direction</Text>
+              </Pressable>
             ) : (
               <View style={styles.pendingBadge}>
                 <Text style={styles.pendingBadgeText}>
@@ -1674,6 +1684,21 @@ export default function AddTripScreen() {
             : null
         }
       />
+      {/* Driving-route preview (Direction button on the distance bar) */}
+      <RouteMapModal
+        visible={showRouteMap}
+        origin={
+          selectedLp
+            ? { lat: selectedLp.lat, lng: selectedLp.lng, label: selectedLp.name }
+            : null
+        }
+        destination={
+          deliveryLat != null && deliveryLng != null
+            ? { lat: deliveryLat, lng: deliveryLng, label: siteLandmark }
+            : null
+        }
+        onClose={() => setShowRouteMap(false)}
+      />
     </View>
   );
 }
@@ -1894,20 +1919,18 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     fontFamily: monoFont,
   },
-  autoBadge: {
+  directionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: "#DCFCE7",
-    borderColor: "#86EFAC",
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    gap: 4,
+    backgroundColor: colors.brand,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: radius.pill,
   },
-  autoBadgeText: {
-    color: colors.success,
-    fontSize: 10,
+  directionBtnText: {
+    color: "#FFFFFF",
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.3,
   },
