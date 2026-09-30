@@ -82,6 +82,8 @@ export default function DriverDashboardScreen() {
   const [driver, setDriver] = useState<Driver | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [businessName, setBusinessName] = useState("");
+  const [businessLogo, setBusinessLogo] = useState<string | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [todayAttendance, setTodayAttendance] = useState<AttStatus | null>(
     null,
   );
@@ -125,6 +127,11 @@ export default function DriverDashboardScreen() {
         const admin = await getUserById(user.createdBy);
         setBusinessName((admin?.businessName || "").trim());
       }
+      // Company logo — same source the admin Home header uses. Falls
+      // back to the bundled app icon when unset or when the URL fails
+      // to load (handled by `logoFailed` in the render).
+      setBusinessLogo(s.logo || null);
+      setLogoFailed(false);
     } catch {
       // offline — try the users cache
       if (user.createdBy) {
@@ -269,11 +276,24 @@ export default function DriverDashboardScreen() {
         style={[styles.header, { paddingTop: insets.top + spacing.md }]}
       >
         <View style={styles.headerRow}>
-          <Image
-            source={require("../assets/images/icon.png")}
-            style={styles.brandLogo}
-            resizeMode="contain"
-          />
+          {/* Company logo from the admin's Business Settings (plain
+              image — no edit affordance on the driver page). Falls
+              back to the bundled app icon when no logo is set or the
+              image fails to load. */}
+          {businessLogo && !logoFailed ? (
+            <Image
+              source={{ uri: businessLogo }}
+              style={styles.brandLogo}
+              resizeMode="contain"
+              onError={() => setLogoFailed(true)}
+            />
+          ) : (
+            <Image
+              source={require("../assets/images/icon.png")}
+              style={styles.brandLogo}
+              resizeMode="contain"
+            />
+          )}
           <View style={{ flex: 1 }}>
             {businessName ? (
               <Text style={styles.headerCompany} numberOfLines={1}>

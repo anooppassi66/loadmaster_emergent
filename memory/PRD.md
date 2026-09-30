@@ -2622,3 +2622,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `driver-dashboard.tsx` header RESTYLED to match that supervisor look: diagonal navy gradient (brand → surfaceInverse), 52px white-tile logo, company name in bold white (title case, not gold/uppercase), driver name on the sub-line with a 🚚 icon, Logout pill on the right. Company name still resolves online-first (business settings) with the admin's registered businessName as the offline fallback.
 **Files changed:** `frontend/app/(tabs)/index.tsx` (reverted), `frontend/app/driver-dashboard.tsx`.
 **Verified:** preview — supervisor Giri sees the original header; driver Ramu sees the gradient supervisor-style header with "Prasara Aggregate / 🚚 Ramu Driver". ESLint clean.
+
+### Polish — Company logo on Driver Dashboard header
+- User: "Company Logo also apply to drive page and edit icon remove drive page".
+- Driver Dashboard header logo now uses the admin's Business Settings logo (`business-settings.logo`, same source as the admin Home header) instead of the bundled app icon; falls back to the app icon when unset or on load error. The logo is a plain image — the driver page never had / never shows the pencil edit badge.
+**Files changed:** `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview — Ramu Driver (9887766777/5555) header shows the GSM Suppliers company logo + "Prasara Aggregate / 🚚 Ramu Driver"; no edit icon anywhere on the page. ESLint clean.
