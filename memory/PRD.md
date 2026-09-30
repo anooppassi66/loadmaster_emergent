@@ -2615,3 +2615,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Supervisor Home (`(tabs)/index.tsx`) fixed header now mirrors the driver design: solid navy panel (no diagonal gradient), rounded bottom corners (16px), gold uppercase company name above the greeting, "Hello," + supervisor name in white, and the notifications bell restyled as a translucent white pill. Admin/super_admin headers are untouched (they keep the gradient + stats hero).
 **Files changed:** `frontend/app/(tabs)/index.tsx`.
 **Verified:** preview — Giri (9666622222/2222) signs in; header shows "PRASARA AGGREGATE / Hello, / Giri" with pill bell; wallet card and Quick Actions unchanged. ESLint clean.
+
+### Correction — Supervisor header reverted; Driver header takes the supervisor's old style
+- User: "Please don't change supervisor Header, old is good. I am asking just supervisor Header style apply to driver header."
+- `(tabs)/index.tsx` supervisor header RESTORED to the original design (gradient navy panel, "Prasara Aggregate / 👷 Giri", plain bell).
+- `driver-dashboard.tsx` header RESTYLED to match that supervisor look: diagonal navy gradient (brand → surfaceInverse), 52px white-tile logo, company name in bold white (title case, not gold/uppercase), driver name on the sub-line with a 🚚 icon, Logout pill on the right. Company name still resolves online-first (business settings) with the admin's registered businessName as the offline fallback.
+**Files changed:** `frontend/app/(tabs)/index.tsx` (reverted), `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview — supervisor Giri sees the original header; driver Ramu sees the gradient supervisor-style header with "Prasara Aggregate / 🚚 Ramu Driver". ESLint clean.

@@ -30,6 +30,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatCurrency,
@@ -257,8 +258,16 @@ export default function DriverDashboardScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      {/* ------------- Header (brand + greeting + logout) ------------ */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+      {/* ------------- Header (brand + greeting + logout) ------------
+          Mirrors the supervisor Home header: diagonal navy gradient,
+          white-tile logo on the left, company name in bold white, the
+          driver's name on the sub-line, and a pill Logout button. */}
+      <LinearGradient
+        colors={[colors.brand, colors.surfaceInverse]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.header, { paddingTop: insets.top + spacing.md }]}
+      >
         <View style={styles.headerRow}>
           <Image
             source={require("../assets/images/icon.png")}
@@ -268,12 +277,11 @@ export default function DriverDashboardScreen() {
           <View style={{ flex: 1 }}>
             {businessName ? (
               <Text style={styles.headerCompany} numberOfLines={1}>
-                {businessName.toUpperCase()}
+                {businessName}
               </Text>
             ) : null}
-            <Text style={styles.headerHi}>Hello,</Text>
             <Text style={styles.headerName} numberOfLines={1}>
-              {displayName}
+              🚚 {displayName}
             </Text>
           </View>
           <Pressable
@@ -289,7 +297,7 @@ export default function DriverDashboardScreen() {
             <Text style={styles.logoutBtnText}>Logout</Text>
           </Pressable>
         </View>
-      </View>
+      </LinearGradient>
 
       <ScrollView
         contentContainerStyle={{
@@ -561,11 +569,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
   },
   header: {
-    backgroundColor: colors.brand,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
   },
   headerRow: {
     flexDirection: "row",
@@ -573,28 +578,21 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   brandLogo: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
+    width: 52,
+    height: 52,
+    borderRadius: 12,
     backgroundColor: "#FFFFFF",
   },
-  headerHi: {
-    color: "rgba(255,255,255,0.75)",
-    fontSize: 12,
-    fontWeight: "700",
+  headerCompany: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "900",
     letterSpacing: 0.3,
   },
-  headerCompany: {
-    color: "#FCD34D",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-    marginBottom: 2,
-  },
   headerName: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "900",
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 12,
+    fontWeight: "700",
     letterSpacing: 0.3,
     marginTop: 2,
   },

@@ -226,21 +226,13 @@ export default function HomeScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       {/* Fixed header — brand row stays pinned while the page scrolls.
-          Supervisors get the driver-dashboard look: solid navy panel
-          with rounded bottom corners, gold company name and a
-          "Hello, {name}" greeting. Admins keep the gradient header. */}
+          For supervisors the sub-line shows their own name instead of
+          the generic "Business Ledger". */}
       <LinearGradient
-        colors={
-          me?.role === "supervisor"
-            ? [colors.brand, colors.brand]
-            : [colors.brand, colors.surfaceInverse]
-        }
+        colors={[colors.brand, colors.surfaceInverse]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={[
-          styles.fixedHeader,
-          me?.role === "supervisor" && styles.fixedHeaderSupervisor,
-        ]}
+        style={styles.fixedHeader}
       >
         <View style={styles.heroBrandRow}>
           <Pressable
@@ -272,56 +264,39 @@ export default function HomeScreen() {
             ) : null}
           </Pressable>
           <View style={{ flex: 1 }}>
-            {me?.role === "supervisor" ? (
-              <>
-                {businessName ? (
-                  <Text style={styles.heroCompany} numberOfLines={1}>
-                    {businessName.toUpperCase()}
-                  </Text>
-                ) : null}
-                <Text style={styles.heroHi}>Hello,</Text>
-                <Text style={styles.heroName} numberOfLines={1}>
-                  {me?.name || "Supervisor"}
-                </Text>
-              </>
+            {businessName ? (
+              <Text style={styles.heroBrand} numberOfLines={1}>
+                {businessName}
+              </Text>
             ) : (
-              <>
-                {businessName ? (
-                  <Text style={styles.heroBrand} numberOfLines={1}>
-                    {businessName}
-                  </Text>
-                ) : (
-                  <Pressable
-                    testID="home-name-edit"
-                    onPress={() =>
-                      hasAccess(me, "canEditBranding")
-                        ? router.push("/business-settings")
-                        : undefined
-                    }
-                    disabled={!hasAccess(me, "canEditBranding")}
-                  >
-                    <Text
-                      style={[styles.heroBrand, styles.heroBrandPlaceholder]}
-                      numberOfLines={1}
-                    >
-                      Your Business Name
-                    </Text>
-                  </Pressable>
-                )}
-                <Text style={styles.heroSub} numberOfLines={1}>
-                  Business Ledger
+              <Pressable
+                testID="home-name-edit"
+                onPress={() =>
+                  hasAccess(me, "canEditBranding")
+                    ? router.push("/business-settings")
+                    : undefined
+                }
+                disabled={!hasAccess(me, "canEditBranding")}
+              >
+                <Text
+                  style={[styles.heroBrand, styles.heroBrandPlaceholder]}
+                  numberOfLines={1}
+                >
+                  Your Business Name
                 </Text>
-              </>
+              </Pressable>
             )}
+            <Text style={styles.heroSub} numberOfLines={1}>
+              {me?.role === "supervisor"
+                ? `👷 ${me?.name || "Supervisor"}`
+                : "Business Ledger"}
+            </Text>
           </View>
           <Pressable
             testID="home-followups-bell"
             onPress={() => router.push("/notifications")}
             hitSlop={8}
-            style={[
-              styles.bellBtn,
-              me?.role === "supervisor" && styles.bellBtnPill,
-            ]}
+            style={styles.bellBtn}
           >
             <Ionicons name="notifications" size={20} color="#FFFFFF" />
             {(() => {
@@ -1053,38 +1028,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
-  },
-  // Supervisor variant — matches the driver dashboard header: solid
-  // navy panel with rounded bottom corners that curls over the page.
-  fixedHeaderSupervisor: {
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
-  },
-  heroCompany: {
-    color: "#FCD34D",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-    marginBottom: 2,
-  },
-  heroHi: {
-    color: "rgba(255,255,255,0.75)",
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  heroName: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: 0.3,
-    marginTop: 2,
-  },
-  bellBtnPill: {
-    backgroundColor: "rgba(255,255,255,0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 999,
   },
   hero: {
     paddingHorizontal: spacing.lg,
