@@ -2609,3 +2609,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Driver Dashboard header now shows the tenant's business name (gold, uppercase) above the "Hello, {Driver}" greeting. Online: from `apiGetBusinessSettings(scope)`; offline: falls back to the admin's registered `businessName` from the users cache. Blank if neither exists (header renders cleanly either way).
 **Files changed:** `frontend/app/driver-dashboard.tsx`.
 **Verified:** preview — Ramu Driver (9887766777/5555) signs in; header shows "PRASARA AGGREGATE / Hello, / Ramu Driver" with Logout pill. ESLint clean.
+
+### Polish — Supervisor Home header restyled to match Driver Dashboard
+- User: "Add supervisor Header like this design driver header design" (screenshot of the driver dashboard navy header).
+- Supervisor Home (`(tabs)/index.tsx`) fixed header now mirrors the driver design: solid navy panel (no diagonal gradient), rounded bottom corners (16px), gold uppercase company name above the greeting, "Hello," + supervisor name in white, and the notifications bell restyled as a translucent white pill. Admin/super_admin headers are untouched (they keep the gradient + stats hero).
+**Files changed:** `frontend/app/(tabs)/index.tsx`.
+**Verified:** preview — Giri (9666622222/2222) signs in; header shows "PRASARA AGGREGATE / Hello, / Giri" with pill bell; wallet card and Quick Actions unchanged. ESLint clean.
