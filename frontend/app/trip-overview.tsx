@@ -551,6 +551,25 @@ function TripCard({
           <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
             <Text style={styles.statusText}>{statusLabel.toUpperCase()}</Text>
           </View>
+          {/* Compact ✕ cancel icon — sits immediately right of the
+              status badge and runs the exact same cancel flow the old
+              full-width Cancel button used (confirm dialog included). */}
+          {onCancel ? (
+            <Pressable
+              testID={`trip-cancel-${trip.id}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                onCancel();
+              }}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.cancelIconBtn,
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name="close" size={13} color="#B91C1C" />
+            </Pressable>
+          ) : null}
         </View>
       </View>
       <View style={styles.rowLine}>
@@ -603,6 +622,10 @@ function TripCard({
           <Text style={styles.driverRowText}>Driver: {trip.driverName}</Text>
         </View>
       ) : null}
+      {/* Action row — Assign/Change Driver + Loading. The full-width
+          Cancel button was replaced by the compact ✕ icon next to the
+          status badge; `onCancel` still gates the whole row because
+          only non-cancelled tabs render it. */}
       {onCancel ? (
         <View style={styles.actionRow}>
           {onAssign ? (
@@ -633,20 +656,6 @@ function TripCard({
               </Text>
             </Pressable>
           ) : null}
-          <Pressable
-            testID={`trip-cancel-${trip.id}`}
-            onPress={(e) => {
-              e.stopPropagation();
-              onCancel();
-            }}
-            style={({ pressed }) => [
-              styles.smallCancel,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="close-circle" size={14} color="#B91C1C" />
-            <Text style={styles.smallCancelText}>Cancel</Text>
-          </Pressable>
           <Pressable
             testID={`trip-loading-${trip.id}`}
             onPress={(e) => {
@@ -798,19 +807,19 @@ const styles = StyleSheet.create({
   },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   rowText: { fontSize: 13, color: colors.onSurface, flex: 1 },
-  smallCancel: {
-    flexDirection: "row",
+  // Compact ✕ cancel icon that sits immediately right of the status
+  // badge in the card header — same cancel flow, much less visual noise.
+  cancelIconBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    borderWidth: 1,
-    borderColor: "#FCA5A5",
     backgroundColor: "#FEF2F2",
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    marginLeft: 2,
   },
-  smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
   // "Assign Driver" — blue outline when unassigned, green tint once a
   // driver is on the trip (button flips to "Change Driver").
   smallAssign: {

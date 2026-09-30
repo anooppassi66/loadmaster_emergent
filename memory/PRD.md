@@ -2666,3 +2666,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - The driver card's person row now renders ONLY as "Assigned by: {name}"; the legacy "Driver: {own name}" fallback is removed entirely (the row is simply hidden when no assigner is recorded).
 **Files changed:** `frontend/src/store.ts`, `frontend/app/driver-dashboard.tsx`.
 **Verified:** preview E2E — Ramu's Assigned Loads show "Jah · DC 62 · Assigned by: Ravindar" and the published Sandeep DC 1; the cancelled DC 45 trip is gone from the open page without refresh; zero "Driver:" rows remain. ESLint clean.
+
+### UI — Trip card Cancel moved to a compact ✕ icon
+- User: remove the full Cancel button from the bottom actions; keep the status badge top-right; place a small Cancel (✕) icon immediately next to it, same cancel flow with existing confirmation.
+- `trip-overview.tsx` TripCard: the bottom action row now holds only Assign/Change Driver + Loading; cancelling happens via a 24px round red-outline ✕ icon sitting immediately right of the TODAY/NEW badge. It calls the identical `onCancel` handler (confirm dialog "Cancel this trip?" + cancelTrip + toast). Cancelled-tab cards unchanged (Delete/Reload row).
+**Files changed:** `frontend/app/trip-overview.tsx`.
+**Verified:** preview — New cards show "TODAY NEW ✕" in the header and "Assign Driver | Loading" / "Change Driver | Loading" in the action row; tapping ✕ opens the same cancel confirmation. ESLint clean.
