@@ -18,6 +18,18 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
   const [attMonth, setAttMonth] = useState(
     () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
   );
+  // Inline reason note — explains WHY a date tap did nothing (e.g.
+  // future dates can't be marked). Cleared on any successful mark.
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /** Local-timezone YYYY-MM-DD for "today". NEVER use
+   *  `toISOString().slice(0,10)` here — that's UTC, so for IST users
+   *  after ~6:30 PM the calendar flips to tomorrow early and greys out
+   *  the entire visible month. */
+  const todayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
 
   // Build last 6 months
   const monthOptions = useMemo(() => {
@@ -56,15 +68,15 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
       isFuture: boolean;
     })[] = [];
     for (let i = 0; i < startPad; i++) cells.push(null);
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     for (let d = 1; d <= daysInMonth; d++) {
       const iso = `${y}-${String(mm + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
       cells.push({
         date: iso,
         day: d,
         status: attByDate.get(iso),
-        isToday: iso === todayIso,
-        isFuture: iso > todayIso,
+        isToday: iso === today,
+        isFuture: iso > today,
       });
     }
     while (cells.length % 7 !== 0) cells.push(null);
@@ -96,13 +108,27 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
     else if (cur === "half") next = "absent";
     else next = null;
     await setAttendance(driverId, date, next);
+    setNotice(null);
     if (onChange) await onChange();
   };
 
   const markToday = async () => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    await setAttendance(driverId, todayIso, "present");
+    await setAttendance(driverId, todayIso(), "present");
+    setNotice(null);
     if (onChange) await onChange();
+  };
+
+  /** Tapping a greyed (future) date does nothing — without feedback
+   *  that feels like a bug. Explain the reason inline instead. */
+  const explainFuture = (date: string) => {
+    const d = new Date(`${date}T00:00:00`);
+    const label = d.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    });
+    setNotice(
+      `${label} is in the future — you can only mark today or a past date.`,
+    );
   };
 
   return (
@@ -219,8 +245,9 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
             <Pressable
               key={cell.date}
               testID={`driver-att-day-${cell.date}`}
-              onPress={() => !cell.isFuture && cycle(cell.date)}
-              disabled={cell.isFuture}
+              onPress={() =>
+                cell.isFuture ? explainFuture(cell.date) : cycle(cell.date)
+              }
               style={styles.calCell}
             >
               <View
@@ -248,6 +275,19 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
           );
         })}
       </View>
+
+      {/* Reason note — appears when a greyed (future) date is tapped so
+          the user knows WHY nothing happened. */}
+      {notice ? (
+        <View style={styles.noticeWrap} testID="att-notice">
+          <Ionicons
+            name="information-circle-outline"
+            size={14}
+            color="#B45309"
+          />
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.attLegend}>
         <Legend color={colors.success} label="Present" />
@@ -419,6 +459,25 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
+  },
+  noticeWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginTop: spacing.sm,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#B45309",
+    lineHeight: 15,
   },
   legendItem: {
     flexDirection: "row",

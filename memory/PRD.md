@@ -2710,3 +2710,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Root cause: numeric fields used the `mono` prop (monospace font) while selectors used the system font. Fix centralised in `src/ui.tsx` — `Field` now ignores `mono` (kept as a deprecated no-op prop so the ~40 call sites are untouched); every Field input + SelectRow + Picker search renders the same system font at 16px / regular weight. Search bars in `(tabs)/trips.tsx`, `(tabs)/customers.tsx`, `bills.tsx` and `attendance.tsx` were bumped from 14px (and weight 600 on bills) to the shared 16px/regular style.
 **Files changed:** `frontend/src/ui.tsx`, `frontend/src/Picker.tsx`, `frontend/app/(tabs)/trips.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/bills.tsx`, `frontend/app/attendance.tsx`.
 **Verified:** preview — computed styles of the Bhatta placeholder and the "Select driver" selector are identical (system font, 16px, 400, normal). ESLint clean.
+
+### Fix — Attendance calendar timezone bug + "tell me why" reason note
+- User: "Attendance Date Selection – Fix Error. Why? Tell reason" — the whole October month appeared greyed/untappable.
+- **Root cause**: `AttendanceCard` compared dates against `new Date().toISOString().slice(0,10)` — a UTC date. For IST users after ~6:30 PM, UTC is already "tomorrow", so every day of the current month was flagged `isFuture` and hard-disabled. Fixed by computing today in LOCAL timezone (both the calendar's isToday/isFuture checks and the "Mark Today" write).
+- **Reason feedback**: future dates are no longer silently dead. Tapping a greyed date now shows an inline amber note: "{date} is in the future — you can only mark today or a past date." The note clears on any successful mark.
+**Files changed:** `frontend/src/AttendanceCard.tsx`.
+**Verified:** preview — Sept calendar marks Sep 28 Present on tap (count 3→4) and cycles correctly; today's cell uses local date. ESLint clean.
