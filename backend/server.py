@@ -416,6 +416,7 @@ class Trip(BaseModel):
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
     siteLandmark: Optional[str] = ""
+    distanceKm: Optional[float] = None
     materialId: str
     materialName: Optional[str] = None
     customerName: Optional[str] = None

@@ -2533,3 +2533,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `src/LocationPickerModal.tsx` suspends re-lock while visible.
 **Files changed:** `frontend/src/AppLock.tsx`, `frontend/src/LocationPickerModal.tsx`.
 **Verified:** preview — 40s inside the picker → Save Location → NO lock screen, lands back on Add Trip with the Loading Point filled (17.38399); close-without-save also lock-free. Earlier failing run (lock screen after save) confirmed the bug before the fix. ESLint clean.
+
+### Fix — Distance bar alignment + km persists to Trip Card
+- User: "Distance value and KM vertically misaligned — keep Distance, value, KM aligned on the same baseline: icon → Distance → 116.6 KM → Auto Generated badge. And also km number show in Trip Card."
+- Layout (`add-trip.tsx`): the value was wrapping to two lines because it had `flex:1` in a crowded row. Now the "Distance" label takes `flex:1`, the value is `flexShrink:0` + `numberOfLines={1}` — icon → Distance → "116.6 KM" → badge all on one centered line.
+- Persistence bug (root cause of missing km on cards): the backend `Trip` model had NO `distanceKm` field, so Pydantic silently dropped it on every save — the trip card's km chip (already built) could never render. Added `distanceKm: Optional[float] = None` to the backend model; verified PATCH/GET round-trip persists 116.6. New trips with both pins now store km and the card shows "📏 116.6 km".
+**Files changed:** `frontend/app/add-trip.tsx`, `backend/server.py`.
+**Verified:** preview — Distance bar renders "0.5 KM · Auto Generated" on one aligned line after picking both pins; DC 56 card showed the km chip (test value reverted after). ESLint clean, backend restarted OK.

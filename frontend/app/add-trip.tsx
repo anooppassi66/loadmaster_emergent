@@ -1191,7 +1191,7 @@ export default function AddTripScreen() {
               <Ionicons name="analytics" size={16} color={colors.brand} />
             </View>
             <Text style={styles.distanceLabel}>Distance</Text>
-            <Text style={styles.distanceValue}>
+            <Text style={styles.distanceValue} numberOfLines={1}>
               {distanceKm != null ? `${distanceKm} KM` : "—"}
             </Text>
             {distanceKm != null ? (
@@ -1879,18 +1879,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   distanceLabel: {
+    flex: 1, // pushes the value + badge to the right edge of the bar
     color: colors.brand,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
+  // No flex here — the value must never wrap ("116.6 KM" stays one line
+  // and vertically centered with the label, icon and badge).
   distanceValue: {
-    flex: 1,
+    flexShrink: 0,
     color: colors.brand,
     fontSize: 15,
     fontWeight: "900",
     fontFamily: monoFont,
-    textAlign: "right",
   },
   autoBadge: {
     flexDirection: "row",
