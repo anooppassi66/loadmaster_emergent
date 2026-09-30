@@ -627,6 +627,7 @@ function TripCard({
                   styles.smallAssignText,
                   trip.driverId ? { color: "#166534" } : null,
                 ]}
+                numberOfLines={1}
               >
                 {trip.driverId ? "Change Driver" : "Assign Driver"}
               </Text>
@@ -800,12 +801,13 @@ const styles = StyleSheet.create({
   smallCancel: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     borderWidth: 1,
     borderColor: "#FCA5A5",
     backgroundColor: "#FEF2F2",
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: 8,
   },
   smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
@@ -814,12 +816,13 @@ const styles = StyleSheet.create({
   smallAssign: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     borderWidth: 1,
     borderColor: "#BFDBFE",
     backgroundColor: "#EFF6FF",
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: 8,
   },
   smallAssignText: { color: "#1D4ED8", fontSize: 12, fontWeight: "700" },
@@ -831,11 +834,12 @@ const styles = StyleSheet.create({
   smallDelete: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     borderWidth: 1,
     borderColor: "#FCA5A5",
     backgroundColor: "#FEF2F2",
-    paddingVertical: 8,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 8,
   },
@@ -850,9 +854,10 @@ const styles = StyleSheet.create({
   smallPrimary: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     backgroundColor: colors.brandPrimary,
-    paddingVertical: 8,
+    height: 36,
     paddingHorizontal: 14,
     borderRadius: 8,
   },

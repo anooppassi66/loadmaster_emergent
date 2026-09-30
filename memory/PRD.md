@@ -2653,3 +2653,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Pending loads**: past-dated, not-yet-loaded trips get an orange PENDING pill on the driver dashboard.
 **Files changed:** `frontend/src/types.ts`, `frontend/src/store.ts`, `backend/server.py`, `frontend/app/trip-overview.tsx`, `frontend/app/driver-dashboard.tsx`.
 **Verified:** preview E2E — picker lists names only; admin assigns Lake trip to Ramu → card shows "Assigned by: Ravindar"; soft-deleting the trip via the backend drops the card on the OPEN driver dashboard within one poll (3 → 2 cards, Assigned Loads 2, Month 2) with no refresh. ESLint clean.
+
+### Fix — Trip Overview card action buttons alignment
+- User: "Fix the bottom action buttons alignment in the Trip Overview cards — Change Driver / Assign Driver, Cancel, and Loading properly aligned on the same row and same vertical baseline. Responsive Flexbox layout with consistent horizontal gaps and equal vertical height."
+- All three card action buttons (plus the cancelled-card Delete/Reload pair) now share one flex row with `gap: 8`, a fixed `height: 36`, centered icon+label content, and identical border radius — so Change/Assign Driver, Cancel and Loading sit on the same baseline with equal heights. Buttons stay content-sized so labels never wrap or clip.
+**Files changed:** `frontend/app/trip-overview.tsx`.
+**Verified:** preview — New tab cards show "Change Driver | Cancel | Loading" and "Assign Driver | Cancel | Loading" perfectly aligned. ESLint clean.
