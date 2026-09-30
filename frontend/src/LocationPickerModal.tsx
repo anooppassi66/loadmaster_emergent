@@ -112,7 +112,7 @@ export function LocationPickerModal({
     #map { flex:1; position:relative; z-index:1; background:#E2E8F0; }
     /* Google-Maps-style autocomplete dropdown: icon + name + address +
        distance, exactly like the reference screenshot. */
-    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:16px; max-height:320px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; }
+    .results { position:absolute; left:12px; right:12px; top:60px; background:#FFFFFF; border:1px solid #E2E8F0; border-radius:16px; max-height:320px; overflow-y:auto; z-index:9999; box-shadow:0 12px 32px rgba(15,23,42,0.18); display:none; -webkit-overflow-scrolling:touch; touch-action:pan-y; overscroll-behavior:contain; }
     .results.open { display:block; }
     .result-row { display:flex; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid #F1F5F9; cursor:pointer; }
     .result-row:last-child { border-bottom:none; }
@@ -283,7 +283,13 @@ export function LocationPickerModal({
         gestureHandling: 'greedy',
       });
       geocoder = new google.maps.Geocoder();
-      map.addListener('click', (e) => setPick(e.latLng.lat(), e.latLng.lng(), null));
+      // A map tap is also an "outside the dropdown" tap — close the list
+      // (the document-level pointerdown guard covers it too; this is a
+      // belt-and-braces for engines where the map swallows pointer events).
+      map.addListener('click', (e) => {
+        $('results').classList.remove('open');
+        setPick(e.latLng.lat(), e.latLng.lng(), null);
+      });
 
       $('recenter').addEventListener('click', recenter);
 
@@ -372,13 +378,13 @@ export function LocationPickerModal({
         '</div>'
       )).join('');
       Array.from(el.querySelectorAll('.result-row')).forEach((row) => {
-        const fire = (ev) => {
+        // Plain 'click' — the browser only fires it for a real tap, never
+        // mid-scroll, so swiping through the list can't select by accident.
+        row.addEventListener('click', (ev) => {
           ev.preventDefault();
           const chosen = rows[Number(row.getAttribute('data-i'))];
           if (chosen) choosePlace(chosen);
-        };
-        row.addEventListener('mousedown', fire);
-        row.addEventListener('touchstart', fire);
+        });
       });
       el.classList.add('open');
     }
@@ -499,7 +505,22 @@ export function LocationPickerModal({
       const val = e.target.value.trim();
       if (val.length >= 2 && $('results').innerHTML.trim()) $('results').classList.add('open');
     });
-    $('search').addEventListener('blur', () => setTimeout(() => $('results').classList.remove('open'), 220));
+    // IMPORTANT: no blur-to-hide. On touch devices, tapping/scrolling the
+    // dropdown moves focus out of the input — a blur listener would
+    // collapse the list mid-gesture (the reported bug). Instead, only an
+    // explicit OUTSIDE tap hides the dropdown (capture phase so the map
+    // can't swallow it first).
+    document.addEventListener('pointerdown', (ev) => {
+      const r = $('results');
+      if (!r.classList.contains('open')) return;
+      const t = ev.target;
+      if (r.contains(t) || $('search').contains(t) || $('clear').contains(t)) return;
+      r.classList.remove('open');
+    }, true);
+    // Touches INSIDE the open dropdown must never bubble into map/other
+    // handlers — belt-and-braces so scrolling can't trigger map taps.
+    $('results').addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    $('results').addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
     $('clear').addEventListener('click', (ev) => {
       ev.preventDefault();
       const inp = $('search');
