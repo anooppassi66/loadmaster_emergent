@@ -1145,7 +1145,7 @@ export async function listTripsForCustomer(customerId: string): Promise<Trip[]> 
 export async function listTripsForDriver(driverId: string): Promise<Trip[]> {
   const list = await listTrips();
   return list
-    .filter((t) => t.driverId === driverId)
+    .filter((t) => t.driverId === driverId && t.status !== "cancelled")
     .sort((a, b) =>
       (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
     );

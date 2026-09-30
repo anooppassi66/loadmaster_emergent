@@ -650,11 +650,11 @@ export default function DriverDashboardScreen() {
                     Trip Date: {tripDateISO(t)}
                   </Text>
                 </View>
-                {/* Show WHO assigned the load, not the driver's own
-                    name (the driver already knows who they are). Falls
-                    back to the driver name for trips assigned before
-                    this field existed. */}
-                {t.assignedByName || t.driverName ? (
+                {/* Show WHO assigned the load only. The driver's own
+                    name is never printed here (they already know who
+                    they are) and legacy trips without an assigner
+                    simply skip the row. */}
+                {t.assignedByName ? (
                   <View style={styles.tripRow}>
                     <Ionicons
                       name="person-circle-outline"
@@ -662,9 +662,7 @@ export default function DriverDashboardScreen() {
                       color={colors.brandPrimary}
                     />
                     <Text style={styles.tripDriverText}>
-                      {t.assignedByName
-                        ? `Assigned by: ${t.assignedByName}`
-                        : `Driver: ${t.driverName}`}
+                      Assigned by: {t.assignedByName}
                     </Text>
                   </View>
                 ) : null}

@@ -2659,3 +2659,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - All three card action buttons (plus the cancelled-card Delete/Reload pair) now share one flex row with `gap: 8`, a fixed `height: 36`, centered icon+label content, and identical border radius — so Change/Assign Driver, Cancel and Loading sit on the same baseline with equal heights. Buttons stay content-sized so labels never wrap or clip.
 **Files changed:** `frontend/app/trip-overview.tsx`.
 **Verified:** preview — New tab cards show "Change Driver | Cancel | Loading" and "Assign Driver | Cancel | Loading" perfectly aligned. ESLint clean.
+
+### Fix — Driver dashboard: cancelled trips filtered, own-name row removed
+- User: "This trip delete also admin page and supervisor page also — empty here showing error remove" (driver dashboard showed stale cancelled/deleted trips and a redundant "Driver: {own name}" row).
+- `listTripsForDriver` now filters out `status === "cancelled"` trips, so Cancel on Trip Overview removes the load from the driver's dashboard on the next poll (≤5s, no refresh). Permanent deletes already propagated via the tombstone merge.
+- The driver card's person row now renders ONLY as "Assigned by: {name}"; the legacy "Driver: {own name}" fallback is removed entirely (the row is simply hidden when no assigner is recorded).
+**Files changed:** `frontend/src/store.ts`, `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview E2E — Ramu's Assigned Loads show "Jah · DC 62 · Assigned by: Ravindar" and the published Sandeep DC 1; the cancelled DC 45 trip is gone from the open page without refresh; zero "Driver:" rows remain. ESLint clean.
