@@ -74,6 +74,33 @@ function friendlyDate(iso: string): string {
   });
 }
 
+/** Local-timezone YYYY-MM-DD for a trip — mirrors the same helper on
+ *  Trip Overview so cards and buckets agree at day boundaries. */
+function tripDateISO(t: Trip): string {
+  const raw = (t.date || "").trim();
+  if (!raw) return todayKey();
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return todayKey();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/** Dynamic date label shown as a pill on every card: TODAY / TOMORROW /
+ *  N DAYS MORE / YESTERDAY. Older past dates show nothing. */
+function tripDateLabel(t: Trip): string | null {
+  const d = new Date(`${tripDateISO(t)}T00:00:00`);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((d.getTime() - today.getTime()) / 86400000);
+  if (diff === 0) return "TODAY";
+  if (diff === 1) return "TOMORROW";
+  if (diff === -1) return "YESTERDAY";
+  if (diff > 1) return `${diff} DAYS MORE`;
+  return null;
+}
+
 type AttStatus = "present" | "half" | "absent";
 
 export default function DriverDashboardScreen() {
@@ -537,82 +564,114 @@ export default function DriverDashboardScreen() {
             </Text>
           </View>
         ) : (
-          trips.map((t) => (
-            <View
-              key={t.id}
-              style={styles.tripCard}
-              testID={`driver-trip-${t.id}`}
-            >
-              <View style={styles.tripHeaderRow}>
-                <Text style={styles.tripDate}>{friendlyDate(t.date)}</Text>
-                {t.dcNo ? (
-                  <View style={styles.tripDcBadge}>
-                    <Text style={styles.tripDcBadgeText}>DC {t.dcNo}</Text>
+          trips.map((t) => {
+            const st = (t.status || "new") as string;
+            const dayLabel = tripDateLabel(t);
+            const needsLoading = st === "new" || st === "loading";
+            return (
+              <View
+                key={t.id}
+                style={styles.tripCard}
+                testID={`driver-trip-${t.id}`}
+              >
+                {/* Header: customer + date label + status badge — same
+                    look as the Trip Overview New cards. */}
+                <View style={styles.tripHeaderRow}>
+                  <Text style={styles.tripCustomer} numberOfLines={1}>
+                    {t.customerName || "-"}
+                  </Text>
+                  <View style={styles.tripBadgeRow}>
+                    {dayLabel ? (
+                      <View style={styles.tripDatePill}>
+                        <Text style={styles.tripDatePillText}>{dayLabel}</Text>
+                      </View>
+                    ) : null}
+                    {!isPublishedTrip(t) ? (
+                      <View
+                        style={[
+                          styles.tripStatusPill,
+                          {
+                            backgroundColor:
+                              st === "draft" ? "#F59E0B" : "#2563EB",
+                          },
+                        ]}
+                      >
+                        <Text style={styles.tripStatusPillText}>
+                          {st === "draft"
+                            ? "IN REVIEW"
+                            : st === "loading"
+                              ? "LOADING"
+                              : "NEW"}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+                <View style={styles.tripRow}>
+                  <Ionicons name="cube-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText} numberOfLines={1}>
+                    {t.materialName || "-"}
+                  </Text>
+                </View>
+                <View style={styles.tripRow}>
+                  <Ionicons name="location-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText} numberOfLines={2}>
+                    {t.siteLocation ||
+                      t.siteLandmark ||
+                      (t.deliveryAddress || "").split(",")[0] ||
+                      "—"}
+                  </Text>
+                </View>
+                <View style={styles.tripRow}>
+                  <Ionicons name="calendar-outline" size={14} color={colors.muted} />
+                  <Text style={styles.tripText}>
+                    Trip Date: {tripDateISO(t)}
+                    {t.dcNo ? `  ·  DC ${t.dcNo}` : ""}
+                  </Text>
+                </View>
+                {t.driverName ? (
+                  <View style={styles.tripRow}>
+                    <Ionicons
+                      name="person-circle-outline"
+                      size={14}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={styles.tripDriverText}>
+                      Driver: {t.driverName}
+                    </Text>
                   </View>
                 ) : null}
-                {!isPublishedTrip(t) ? (
-                  <View style={styles.tripDraftBadge}>
-                    <Text style={styles.tripDraftBadgeText}>DRAFT</Text>
+                {/* Loading button — the driver completes their assigned
+                    load directly from here (opens the Add Trip loading
+                    step with this trip pre-loaded). Draft/published
+                    trips show no action — the admin takes over from
+                    there. */}
+                {needsLoading ? (
+                  <View style={styles.tripActionRow}>
+                    <Pressable
+                      testID={`driver-trip-loading-${t.id}`}
+                      onPress={() =>
+                        router.push(`/add-trip?editId=${t.id}` as any)
+                      }
+                      style={({ pressed }) => [
+                        styles.tripLoadingBtn,
+                        pressed && { opacity: 0.9 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={st === "loading" ? "sync-outline" : "arrow-forward"}
+                        size={15}
+                        color="#FFFFFF"
+                      />
+                      <Text style={styles.tripLoadingBtnText}>
+                        {st === "loading" ? "Continue Loading" : "Loading"}
+                      </Text>
+                    </Pressable>
                   </View>
                 ) : null}
               </View>
-              <View style={styles.tripRow}>
-                <Ionicons
-                  name="location-outline"
-                  size={13}
-                  color={colors.muted}
-                />
-                <Text style={styles.tripText} numberOfLines={2}>
-                  {t.loadingPointName || "Loading point"}
-                  {"  →  "}
-                  {(t.deliveryAddress || "").split(",")[0] ||
-                    t.siteLandmark ||
-                    t.customerName ||
-                    "Delivery"}
-                </Text>
-              </View>
-              <View style={styles.tripChipRow}>
-                {t.customerName ? (
-                  <View style={styles.tripChip}>
-                    <Ionicons name="person-outline" size={11} color={colors.brand} />
-                    <Text style={styles.tripChipText} numberOfLines={1}>
-                      {t.customerName}
-                    </Text>
-                  </View>
-                ) : null}
-                {t.materialName ? (
-                  <View style={styles.tripChip}>
-                    <Ionicons name="cube-outline" size={11} color={colors.brand} />
-                    <Text style={styles.tripChipText} numberOfLines={1}>
-                      {t.materialName}
-                    </Text>
-                  </View>
-                ) : null}
-                {typeof t.quantity === "number" && t.quantity > 0 ? (
-                  <View style={styles.tripChip}>
-                    <Text style={styles.tripChipMono}>
-                      {t.quantity} T
-                    </Text>
-                  </View>
-                ) : null}
-                {typeof t.distanceKm === "number" && t.distanceKm > 0 ? (
-                  <View style={styles.tripChip}>
-                    <Text style={styles.tripChipMono}>
-                      {t.distanceKm} km
-                    </Text>
-                  </View>
-                ) : null}
-                {t.vehicleName ? (
-                  <View style={styles.tripChip}>
-                    <Ionicons name="car-outline" size={11} color={colors.brand} />
-                    <Text style={styles.tripChipText} numberOfLines={1}>
-                      {t.vehicleName}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </View>
@@ -911,7 +970,7 @@ const styles = StyleSheet.create({
   },
   tripCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
@@ -921,39 +980,39 @@ const styles = StyleSheet.create({
   tripHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
-    flexWrap: "wrap",
   },
-  tripDate: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: colors.brand,
-    letterSpacing: 0.3,
+  tripCustomer: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    paddingRight: 8,
   },
-  tripDcBadge: {
-    paddingHorizontal: 6,
+  tripBadgeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  tripDatePill: {
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: colors.brandSecondary,
-  },
-  tripDcBadgeText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: colors.onBrandSecondary,
-    letterSpacing: 0.5,
-    fontFamily: monoFont,
-  },
-  tripDraftBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
     backgroundColor: "#FEF3C7",
   },
-  tripDraftBadgeText: {
-    fontSize: 9,
-    fontWeight: "900",
+  tripDatePillText: {
+    fontSize: 10,
+    fontWeight: "800",
     color: "#B45309",
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
+  },
+  tripStatusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tripStatusPillText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
   },
   tripRow: {
     flexDirection: "row",
@@ -962,39 +1021,36 @@ const styles = StyleSheet.create({
   },
   tripText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 13,
     color: colors.onSurface,
-    fontWeight: "700",
-    lineHeight: 16,
+    fontWeight: "600",
+    lineHeight: 17,
   },
-  tripChipRow: {
+  tripDriverText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  tripActionRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
+    justifyContent: "flex-end",
+    marginTop: 6,
   },
-  tripChip: {
+  tripLoadingBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brandTertiary,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    maxWidth: "100%",
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: "#2563EB",
   },
-  tripChipText: {
-    fontSize: 11,
+  tripLoadingBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
     fontWeight: "800",
-    color: colors.onSurface,
-    maxWidth: 140,
-  },
-  tripChipMono: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.onSurface,
-    fontFamily: monoFont,
+    letterSpacing: 0.3,
   },
 });
 

@@ -158,10 +158,15 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       }
       // Signed in
       if (user.role === "driver") {
-        // Drivers have a single dashboard screen — no tabs, no admin
-        // routes. Force any other pathway back to /driver-dashboard so
-        // deep links or stale nav state can't leak admin data.
-        if (first !== "driver-dashboard" && first !== "profile") {
+        // Drivers have a single dashboard screen plus the Add Trip
+        // loading step (they complete their assigned loads there) and
+        // their profile. Everything else bounces back to the dashboard
+        // so deep links or stale nav state can't leak admin data.
+        if (
+          first !== "driver-dashboard" &&
+          first !== "profile" &&
+          first !== "add-trip"
+        ) {
           router.replace("/driver-dashboard");
         }
         return;
