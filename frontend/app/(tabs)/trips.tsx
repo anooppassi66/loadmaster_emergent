@@ -430,17 +430,21 @@ export default function TripsScreen() {
   }, []);
 
   const sections = useMemo(() => {
-    // Group by YYYY-MM, sorted newest first.
-    const byMonth = new Map<string, Trip[]>();
+    // Group by trip DATE (YYYY-MM-DD), newest day first. Within a day,
+    // trips keep the incoming order (newest-created first from the
+    // store). Section header shows "Wed, 01 Oct 2026" plus the day
+    // total — makes daily reconciliation much easier than month groups.
+    const byDay = new Map<string, Trip[]>();
     for (const t of filtered) {
-      const key = (t.date || "").slice(0, 7); // YYYY-MM
-      if (!byMonth.has(key)) byMonth.set(key, []);
-      byMonth.get(key)!.push(t);
+      const key = (t.date || "").slice(0, 10); // YYYY-MM-DD
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key)!.push(t);
     }
-    const keys = Array.from(byMonth.keys()).sort((a, b) => (a < b ? 1 : -1));
+    const keys = Array.from(byDay.keys()).sort((a, b) => (a < b ? 1 : -1));
+    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     return keys.map((k) => {
-      const items = byMonth.get(k)!;
-      // Supervisors always see the purchase-side total in their monthly
+      const items = byDay.get(k)!;
+      // Supervisors always see the purchase-side total in their daily
       // header — matches the card body which hides sale details from them.
       const total = isSupervisor
         ? items.reduce(
@@ -452,10 +456,11 @@ export default function TripsScreen() {
             0,
           );
       const draftCount = items.filter((t) => t.status === "draft").length;
-      const [yr, mo] = k.split("-");
-      const label = k
-        ? `${MONTHS[Math.max(0, Math.min(11, Number(mo) - 1))]} ${yr}`
-        : "Unscheduled";
+      const d = new Date(`${k}T00:00:00`);
+      const label =
+        k && !isNaN(d.getTime())
+          ? `${DAYS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`
+          : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
   }, [filtered, isSupervisor]);

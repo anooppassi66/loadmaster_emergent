@@ -2679,3 +2679,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `(tabs)/trips.tsx` card footer resolves `users.find(u => u.id === (item.loadingByUserId || item.createdByUserId))` — driver-completed loads show "Created by: Ramu Driver — …", admin/supervisor trips unchanged.
 **Files changed:** `frontend/src/types.ts`, `backend/server.py`, `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
 **Verified:** preview E2E — Ramu completed loading on Jah DC 99 (qty 23.8, ₹550, vehicle TS31TA0524) → trip moved to draft ("IN REVIEW" on driver dashboard), backend `loadingByName="Ramu Driver"`; admin Trips page footer reads "Created by: Ramu Driver — 30 Sep 2026, 6:28 PM" while neighbouring admin trips still read "Created by: Ravindar". ESLint clean, backend restarted.
+
+### UI — All Trips grouped date-wise instead of month-wise
+- User: "All trip page section change — Trips showing date wise".
+- `(tabs)/trips.tsx` sections now group trips by trip DATE (YYYY-MM-DD), newest day first. Headers read "Wed, 30 Sep 2026 — 1 LOAD" with the day total on the right (same totals logic: sale amount for admins, purchase qty×rate for supervisors, drafts excluded from the amount and counted as "N PENDING"). The Month filter still works — it just narrows the trips before day-grouping.
+**Files changed:** `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview — admin Trips page shows per-day sections: "Wed, 30 Sep 2026 · 1 LOAD · ₹16,730.00", "Tue, 29 Sep 2026 · 3 LOADS · 1 PENDING · ₹49,740.00", etc. ESLint clean.
