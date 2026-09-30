@@ -38,7 +38,9 @@ import {
   getMyAdminScope,
   getUserById,
   isPublishedTrip,
+  listBhattas,
   listDriverAttendance,
+  listExpenses,
   listMyUnreadNotifications,
   listTripsForDriver,
   markNotificationRead,
@@ -49,7 +51,7 @@ import {
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
 import { useAuth } from "../src/auth";
-import type { Driver, Trip } from "../src/types";
+import type { Attendance, Driver, DriverBhatta, Expense, Trip } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 
@@ -115,6 +117,11 @@ export default function DriverDashboardScreen() {
   const [businessLogo, setBusinessLogo] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
   const [notifs, setNotifs] = useState<SystemNotification[]>([]);
+  // View-only finance snapshot (salary / bhatta / attendance month
+  // summary) — mirrors the numbers on the admin's driver profile.
+  const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
+  const [driverExpenses, setDriverExpenses] = useState<Expense[]>([]);
+  const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
   const [todayAttendance, setTodayAttendance] = useState<AttStatus | null>(
     null,
   );
@@ -132,14 +139,19 @@ export default function DriverDashboardScreen() {
       router.replace("/login");
       return;
     }
-    const [d, ts, att, unread] = await Promise.all([
+    const [d, ts, att, unread, exps, bhs] = await Promise.all([
       getDriver(user.driverId),
       listTripsForDriver(user.driverId),
       listDriverAttendance(user.driverId),
       listMyUnreadNotifications(),
+      listExpenses(),
+      listBhattas(user.driverId),
     ]);
     setDriver(d);
     setTrips(ts);
+    setAttendanceList(att);
+    setDriverExpenses(exps.filter((e) => e.driverId === user.driverId));
+    setBhattas(bhs);
     // "Trip assigned" pings the admin pushed to this driver's login.
     setNotifs(unread.filter((n) => n.kind === "trip_assigned"));
     const tk = todayKey();
@@ -283,6 +295,74 @@ export default function DriverDashboardScreen() {
         totalEarnedPerDay: perDay,
       };
     }, [trips, driver]);
+
+  // ---------- View-only salary / bhatta / attendance summary ----------
+  // Same math as the admin's driver profile page (driver/[id].tsx) —
+  // the driver SEES the numbers but cannot change anything here.
+  const finance = useMemo(() => {
+    const now = new Date();
+    const mk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    // Per-day rate — Day/Night ÷ days in month, 24h ÷ 15, rent = flat.
+    let rate = 0;
+    if (driver) {
+      if (driver.driverType === "rent") rate = driver.dailyRent || 0;
+      else if (typeof driver.monthlySalary === "number") {
+        rate =
+          driver.dutyType === "24h"
+            ? driver.monthlySalary / 15
+            : driver.monthlySalary / dim;
+      }
+    }
+    let present = 0;
+    let half = 0;
+    let absent = 0;
+    let payableDays = 0;
+    for (const a of attendanceList) {
+      if (!(a.date || "").startsWith(mk)) continue;
+      if (a.status === "present") {
+        present++;
+        payableDays += 1;
+      } else if (a.status === "half") {
+        half++;
+        payableDays += 0.5;
+      } else if (a.status === "absent") absent++;
+    }
+    const earned = Math.round(payableDays * rate);
+    const paid = driverExpenses
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver salary" &&
+          (e.date || "").startsWith(mk),
+      )
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const advance = driverExpenses
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver advance" &&
+          (e.date || "").startsWith(mk),
+      )
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const balance = Math.max(earned - paid - advance, 0);
+    const bhattaPending = bhattas
+      .filter((b) => b.status !== "paid")
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    const bhattaThisMonth = bhattas
+      .filter((b) => (b.date || "").startsWith(mk))
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    return {
+      earned,
+      paid,
+      advance,
+      balance,
+      present,
+      half,
+      absent,
+      payableDays,
+      bhattaPending,
+      bhattaThisMonth,
+    };
+  }, [driver, attendanceList, driverExpenses, bhattas]);
 
   if (loading || !user) {
     return (
@@ -548,6 +628,114 @@ export default function DriverDashboardScreen() {
             <Text style={styles.statLabel}>QTY</Text>
             <Text style={styles.statValue}>{monthQty}</Text>
             <Text style={styles.statSub}>tons</Text>
+          </View>
+        </View>
+
+        {/* ------------- My Salary & Bhatta (view-only) -------------
+            Mirrors the numbers on the admin's driver profile. The
+            driver can only LOOK — marking/editing stays with admin. */}
+        <Text style={styles.sectionLabel}>MY SALARY &amp; BHATTA — THIS MONTH</Text>
+        <View style={styles.financeCard} testID="driver-finance-card">
+          {/* Attendance row */}
+          <View style={styles.financeRow}>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>PRESENT</Text>
+              <Text style={[styles.financeValue, { color: colors.success }]}>
+                {finance.present}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>HALF</Text>
+              <Text style={[styles.financeValue, { color: "#B45309" }]}>
+                {finance.half}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>ABSENT</Text>
+              <Text style={[styles.financeValue, { color: colors.error }]}>
+                {finance.absent}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>PAYABLE DAYS</Text>
+              <Text style={styles.financeValue}>
+                {finance.payableDays % 1 === 0
+                  ? finance.payableDays
+                  : finance.payableDays.toFixed(1)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.financeDivider} />
+          {/* Salary row */}
+          <View style={styles.financeRow}>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>EARNED</Text>
+              <Text
+                style={[styles.financeValue, { color: colors.success }]}
+                testID="driver-finance-earned"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.earned)}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>ADVANCE</Text>
+              <Text
+                style={[styles.financeValue, { color: "#B45309" }]}
+                testID="driver-finance-advance"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.advance)}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>PAID</Text>
+              <Text
+                style={styles.financeValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.paid)}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>BALANCE</Text>
+              <Text
+                style={[styles.financeValue, { color: colors.brandPrimary }]}
+                testID="driver-finance-balance"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.balance)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.financeDivider} />
+          {/* Bhatta row */}
+          <View style={styles.financeRow}>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>BHATTA PENDING</Text>
+              <Text
+                style={[styles.financeValue, { color: "#B45309" }]}
+                testID="driver-finance-bhatta-pending"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.bhattaPending)}
+              </Text>
+            </View>
+            <View style={styles.financeCell}>
+              <Text style={styles.financeLabel}>BHATTA THIS MONTH</Text>
+              <Text
+                style={styles.financeValue}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(finance.bhattaThisMonth)}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -932,6 +1120,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
+  },
+  financeCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.sm,
+  },
+  financeRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    paddingHorizontal: spacing.sm,
+  },
+  financeCell: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  financeLabel: {
+    fontSize: 8,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textAlign: "center",
+  },
+  financeValue: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+    marginTop: 3,
+    textAlign: "center",
+  },
+  financeDivider: {
+    height: 1,
+    backgroundColor: colors.divider,
+    marginHorizontal: spacing.sm,
   },
   tripsCount: {
     fontSize: 11,

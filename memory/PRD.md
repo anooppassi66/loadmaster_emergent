@@ -2717,3 +2717,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Reason feedback**: future dates are no longer silently dead. Tapping a greyed date now shows an inline amber note: "{date} is in the future — you can only mark today or a past date." The note clears on any successful mark.
 **Files changed:** `frontend/src/AttendanceCard.tsx`.
 **Verified:** preview — Sept calendar marks Sep 28 Present on tap (count 3→4) and cycles correctly; today's cell uses local date. ESLint clean.
+
+### Feature — Driver Dashboard: view-only Salary / Attendance / Bhatta summary
+- User: "Driver dashboard add attendance showing and bhatta showing and driver salary earned advance showing — only view, don't change anything."
+- New "MY SALARY & BHATTA — THIS MONTH" card on `driver-dashboard.tsx` (purely read-only): PRESENT / HALF / ABSENT / PAYABLE DAYS, EARNED / ADVANCE / PAID / BALANCE, BHATTA PENDING (all-time) / BHATTA THIS MONTH. Math mirrors the admin's driver profile exactly (per-day rate: rent = flat daily rent; 24h = salary÷15; day/night = salary÷days-in-month; half day = 0.5 payable). Data via `listDriverAttendance`, `listExpenses` (filtered by driverId, category "Driver Salary"/"Driver Advance"), `listBhattas(driverId)`. No edit affordances — marking stays with Today's Attendance chips only.
+**Files changed:** `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview — Ramu sees PRESENT 4 / PAYABLE 4, EARNED ₹2,400 (4 × ₹600), BALANCE ₹2,400, BHATTA PENDING ₹400 / THIS MONTH ₹200. ESLint clean.
