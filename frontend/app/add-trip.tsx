@@ -197,6 +197,9 @@ export default function AddTripScreen() {
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // PURCHASE QUANTITY info tooltip — the helper copy moved off-screen
+  // behind an ⓘ icon; tapping the icon toggles this bubble.
+  const [showPurchaseInfo, setShowPurchaseInfo] = useState(false);
   // The trip's original creator when editing — preserved on save so the
   // "Created by" line never disappears (null when the trip never had one,
   // e.g. quick-created via Create New Trip before attribution existed).
@@ -1233,8 +1236,21 @@ export default function AddTripScreen() {
           {/* Purchase section (entered first) */}
           <View style={styles.groupCard}>
             <View style={styles.unitRow}>
-              <View style={[styles.groupBadge, { backgroundColor: colors.warning, marginBottom: 0 }]}>
+              <View style={[styles.groupBadge, { backgroundColor: colors.warning, marginBottom: 0, flexDirection: "row", alignItems: "center", gap: 6 }]}>
                 <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
+                {/* ⓘ — helper copy lives behind this icon; tap to show
+                    the explanation, tap again to hide it. */}
+                <Pressable
+                  testID="purchase-info-icon"
+                  onPress={() => setShowPurchaseInfo((v) => !v)}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="information-circle"
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                </Pressable>
               </View>
               {/* Weight unit toggle — applied to BOTH purchase & sale so
                   a supervisor thinking in KG doesn't have to switch twice. */}
@@ -1275,9 +1291,13 @@ export default function AddTripScreen() {
                 </Pressable>
               </View>
             </View>
-            <Text style={styles.groupHint}>
-              Required — what you paid the seller. Used to track profit per trip.
-            </Text>
+            {/* Helper copy — hidden by default, shown only while the
+                ⓘ icon on the PURCHASE QUANTITY badge is toggled on. */}
+            {showPurchaseInfo ? (
+              <Text style={styles.groupHint} testID="purchase-info-text">
+                Required — what you paid the seller. Used to track profit per trip.
+              </Text>
+            ) : null}
             {/* Two OPTIONAL photos, side by side: the weigh slip and the
                 royalty / e-way bill. A missing weigh slip is flagged on the
                 Trip Card instead of blocking the save. */}

@@ -2692,3 +2692,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Housekeeping: removed the leftover "DC 99" test trip so the real sequence continues at 71.
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** preview E2E — Create New Trip generated DC 71 automatically after DC 70; opening the trip in Add Trip shows "DC 71" as a locked, non-editable field. ESLint clean.
+
+### UI — Purchase helper text moved behind an ⓘ icon
+- User: "Remove the text 'Required — what you paid the seller. Used to track profit per trip.' Add info icon — whenever I click this icon text view showing only."
+- `add-trip.tsx` PURCHASE QUANTITY badge now carries a small white ⓘ icon; the helper sentence is hidden by default and appears only while the icon is toggled on (tap again to hide). `showPurchaseInfo` state + `purchase-info-icon` testID.
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** preview — text absent by default, appears on ⓘ tap, hides on second tap. ESLint clean.
