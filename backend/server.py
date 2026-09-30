@@ -404,6 +404,24 @@ class Vehicle(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class SystemNotification(BaseModel):
+    # Flexible in-app notification row (system pings: draft trips, follow-
+    # ups, trip assignments). Synced like every other entity so a driver
+    # sees "Trip assigned" pings pushed from the admin's device.
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    kind: Optional[str] = None
+    title: Optional[str] = ""
+    body: Optional[str] = ""
+    href: Optional[str] = None
+    targetRole: Optional[str] = None
+    targetUserId: Optional[str] = None
+    excludeUserIds: Optional[List[str]] = None
+    readBy: Optional[List[str]] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 class Driver(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
@@ -1696,6 +1714,7 @@ make_crud("customers", "customers", Customer)
 make_crud("materials", "materials", Material)
 make_crud("vehicles", "vehicles", Vehicle)
 make_crud("drivers", "drivers", Driver)
+make_crud("system_notifications", "system_notifications", SystemNotification)
 make_crud("trips", "trips", Trip)
 make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)
@@ -1785,6 +1804,7 @@ async def sync(since: Optional[str] = None):
         "quotes": await _fetch("quotes"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
+        "system_notifications": await _fetch("system_notifications"),
     }
 
 

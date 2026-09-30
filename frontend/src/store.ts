@@ -2859,7 +2859,7 @@ export async function listSupervisorBalanceCards(): Promise<
 // tidy without needing a background job.
 // ============================================================
 
-export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created" | "new_trip_created";
+export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created" | "new_trip_created" | "trip_assigned";
 
 export type SystemNotification = {
   id: string;
@@ -2871,7 +2871,7 @@ export type SystemNotification = {
   href?: string | null;
   /** Role that should see this notification. When set, users with a
    *  different role skip the card even if their tenant matches. */
-  targetRole?: "admin" | "supervisor" | null;
+  targetRole?: "admin" | "supervisor" | "driver" | null;
   /** When set, ONLY this user sees the notification (still in addition
    *  to the tenant + role filters). Used for "follow-up cleared" pings
    *  that should reach only the supervisor who originally flagged. */
@@ -2900,7 +2900,7 @@ export async function pushSystemNotification(input: {
   title: string;
   body: string;
   href?: string | null;
-  targetRole?: "admin" | "supervisor" | null;
+  targetRole?: "admin" | "supervisor" | "driver" | null;
   targetUserId?: string | null;
   excludeUserIds?: string[];
 }): Promise<void> {
@@ -2927,6 +2927,10 @@ export async function pushSystemNotification(input: {
   };
   pruned.push(rec);
   await writeList(K.systemNotifications, pruned);
+  // Push to the backend so OTHER devices (e.g. the driver's phone) pick
+  // the notification up on their next sync poll. Without this the ping
+  // would only ever exist on the device that created it.
+  pushEntity("system_notifications", rec);
 }
 
 /**

@@ -39,12 +39,15 @@ import {
   getUserById,
   isPublishedTrip,
   listDriverAttendance,
+  listMyUnreadNotifications,
   listTripsForDriver,
+  markNotificationRead,
   setAttendance,
   signOut,
+  type SystemNotification,
 } from "../src/store";
 import { apiGetBusinessSettings } from "../src/api";
-import { fullResync } from "../src/sync";
+import { fullResync, useSyncedLoader } from "../src/sync";
 import { useAuth } from "../src/auth";
 import type { Driver, Trip } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -84,6 +87,7 @@ export default function DriverDashboardScreen() {
   const [businessName, setBusinessName] = useState("");
   const [businessLogo, setBusinessLogo] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [notifs, setNotifs] = useState<SystemNotification[]>([]);
   const [todayAttendance, setTodayAttendance] = useState<AttStatus | null>(
     null,
   );
@@ -101,13 +105,16 @@ export default function DriverDashboardScreen() {
       router.replace("/login");
       return;
     }
-    const [d, ts, att] = await Promise.all([
+    const [d, ts, att, unread] = await Promise.all([
       getDriver(user.driverId),
       listTripsForDriver(user.driverId),
       listDriverAttendance(user.driverId),
+      listMyUnreadNotifications(),
     ]);
     setDriver(d);
     setTrips(ts);
+    // "Trip assigned" pings the admin pushed to this driver's login.
+    setNotifs(unread.filter((n) => n.kind === "trip_assigned"));
     const tk = todayKey();
     const todayRow = att.find((a) => a.date === tk);
     setTodayAttendance(
@@ -149,6 +156,9 @@ export default function DriverDashboardScreen() {
   useEffect(() => {
     load();
   }, [load]);
+  // Re-run the loader whenever the sync bus fires (e.g. the admin just
+  // assigned a trip on their device and this device's poll pulled it).
+  useSyncedLoader(load);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -407,6 +417,34 @@ export default function DriverDashboardScreen() {
             </View>
           </View>
         </View>
+
+        {/* ------------- Trip-assigned notifications -------------
+            Unread "trip_assigned" pings pushed by the admin. Tapping ✕
+            marks them read (read state stays local to this device). */}
+        {notifs.map((n) => (
+          <View key={n.id} style={styles.notifCard} testID={`driver-notif-${n.id}`}>
+            <View style={styles.notifIconWrap}>
+              <Ionicons name="cube" size={16} color={colors.onBrandSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.notifTitle}>{n.title}</Text>
+              <Text style={styles.notifBody} numberOfLines={2}>
+                {n.body}
+              </Text>
+            </View>
+            <Pressable
+              testID={`driver-notif-dismiss-${n.id}`}
+              onPress={async () => {
+                await markNotificationRead(n.id);
+                setNotifs((prev) => prev.filter((x) => x.id !== n.id));
+              }}
+              hitSlop={8}
+              style={styles.notifClose}
+            >
+              <Ionicons name="close" size={16} color={colors.muted} />
+            </Pressable>
+          </View>
+        ))}
 
         {/* ------------- Today's Attendance ------------- */}
         <Text style={styles.sectionLabel}>TODAY&apos;S ATTENDANCE</Text>
@@ -833,6 +871,43 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
     lineHeight: 16,
+  },
+  notifCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.brandSecondary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  notifIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  notifTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onBrandSecondary,
+    letterSpacing: 0.2,
+  },
+  notifBody: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onBrandSecondary,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  notifClose: {
+    padding: 4,
   },
   tripCard: {
     backgroundColor: colors.surface,

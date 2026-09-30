@@ -14,8 +14,18 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
-import { cancelTrip, deleteTrip, formatDate, listTrips, restoreTrip } from "../src/store";
-import type { Trip } from "../src/types";
+import {
+  cancelTrip,
+  deleteTrip,
+  formatDate,
+  listDrivers,
+  listTrips,
+  pushSystemNotification,
+  restoreTrip,
+  updateTrip,
+} from "../src/store";
+import { PickerModal } from "../src/Picker";
+import type { Driver, Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
 /**
@@ -114,12 +124,18 @@ export default function TripOverviewScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
   const [active, setActive] = useState<TabKey>("new");
   const [refreshing, setRefreshing] = useState(false);
+  // Driver-assignment state — the trip whose "Assign Driver" button was
+  // tapped, plus the picker visibility flag.
+  const [assignTarget, setAssignTarget] = useState<Trip | null>(null);
+  const [assigning, setAssigning] = useState(false);
 
   const load = useCallback(async () => {
-    const list = await listTrips();
+    const [list, dr] = await Promise.all([listTrips(), listDrivers()]);
     setTrips(list);
+    setDrivers(dr);
   }, []);
 
   useFocusEffect(
@@ -266,6 +282,89 @@ export default function TripOverviewScreen() {
     [router, toast],
   );
 
+  /** Count non-cancelled trips already assigned to a driver on the same
+   *  date as `target` (excluding the target itself). Used to warn about
+   *  overlapping assignments — the assigner must explicitly confirm. */
+  const driverOverlapOnDate = useCallback(
+    (driverId: string, target: Trip): Trip[] =>
+      trips.filter(
+        (t) =>
+          t.id !== target.id &&
+          t.driverId === driverId &&
+          t.status !== "cancelled" &&
+          tripDateISO(t) === tripDateISO(target),
+      ),
+    [trips],
+  );
+
+  /** Commit the assignment: update the trip (driverName denorm + sync
+   *  are handled inside updateTrip) and fire an in-app notification
+   *  addressed to the driver's login user so their next sync poll shows
+   *  it on the Driver Dashboard. */
+  const commitAssign = useCallback(
+    async (trip: Trip, driver: Driver) => {
+      setAssigning(true);
+      try {
+        await updateTrip(trip.id, {
+          driverId: driver.id,
+          driverName: driver.name,
+        });
+        // Notify the driver — only when their login is enabled (the
+        // Driver record carries the linked userId) AND the assignment
+        // actually changed (re-picking the same driver shouldn't spam
+        // another ping). Silently skipped otherwise.
+        if (driver.userId && trip.driverId !== driver.id) {
+          try {
+            await pushSystemNotification({
+              kind: "trip_assigned",
+              title: "New trip assigned",
+              body: `${trip.customerName || "Customer"} · ${trip.materialName || "Material"} · ${tripDateISO(trip)}`,
+              href: "/driver-dashboard",
+              targetRole: "driver",
+              targetUserId: driver.userId,
+            });
+          } catch {
+            /* notification is best-effort — the trip row itself syncs */
+          }
+        }
+        toast.success(`Assigned to ${driver.name}`);
+        await load();
+      } catch (e: any) {
+        toast.error(e?.message || "Could not assign driver.");
+      } finally {
+        setAssigning(false);
+        setAssignTarget(null);
+      }
+    },
+    [load, toast],
+  );
+
+  /** Driver picked in the modal — guard against same-day overlap, then
+   *  commit (after explicit confirmation when a conflict exists). */
+  const onPickDriver = useCallback(
+    (driverId: string) => {
+      const trip = assignTarget;
+      const driver = drivers.find((d) => d.id === driverId);
+      if (!trip || !driver) return;
+      const clashes = driverOverlapOnDate(driverId, trip);
+      if (clashes.length === 0) {
+        commitAssign(trip, driver);
+        return;
+      }
+      const dateLabel = tripDateISO(trip);
+      const msg = `${driver.name} already has ${clashes.length} trip${clashes.length === 1 ? "" : "s"} on ${dateLabel}. Assign this trip anyway?`;
+      if (typeof (globalThis as any).confirm === "function") {
+        if ((globalThis as any).confirm(msg)) commitAssign(trip, driver);
+      } else {
+        Alert.alert("Driver already booked", msg, [
+          { text: "No", style: "cancel" },
+          { text: "Assign Anyway", onPress: () => commitAssign(trip, driver) },
+        ]);
+      }
+    },
+    [assignTarget, drivers, driverOverlapOnDate, commitAssign],
+  );
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
@@ -360,6 +459,9 @@ export default function TripOverviewScreen() {
                   onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
                   onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
                   onReload={active === "cancelled" ? () => onReload(t) : undefined}
+                  onAssign={
+                    active === "cancelled" ? undefined : () => setAssignTarget(t)
+                  }
                 />
               ))}
             </View>
@@ -379,6 +481,25 @@ export default function TripOverviewScreen() {
         <Ionicons name="add" size={26} color="#FFFFFF" />
         <Text style={styles.fabText}>Create New Trip</Text>
       </Pressable>
+
+      {/* Driver picker — opened from a card's "Assign Driver" button. */}
+      <PickerModal
+        visible={!!assignTarget}
+        onClose={() => (assigning ? null : setAssignTarget(null))}
+        title={
+          assignTarget
+            ? `Assign Driver — ${assignTarget.customerName || "Trip"}`
+            : "Assign Driver"
+        }
+        options={drivers.map((d) => ({
+          id: d.id,
+          label: d.name,
+          hint: d.phone || undefined,
+        }))}
+        onSelect={onPickDriver}
+        emptyText="No drivers yet — add one from Manage → Drivers"
+        testID="assign-driver-picker"
+      />
     </View>
   );
 }
@@ -391,6 +512,7 @@ function TripCard({
   onCancel,
   onDelete,
   onReload,
+  onAssign,
 }: {
   trip: Trip;
   statusColor: string;
@@ -399,6 +521,7 @@ function TripCard({
   onCancel?: () => void;
   onDelete?: () => void;
   onReload?: () => void;
+  onAssign?: () => void;
 }) {
   return (
     <Pressable
@@ -470,8 +593,42 @@ function TripCard({
             : ""}
         </Text>
       </View>
+      {/* Assigned driver row — shown once a driver has been picked. */}
+      {trip.driverId && trip.driverName ? (
+        <View style={styles.rowLine} testID={`trip-driver-${trip.id}`}>
+          <Ionicons name="person-circle-outline" size={14} color={colors.brandPrimary} />
+          <Text style={styles.driverRowText}>Driver: {trip.driverName}</Text>
+        </View>
+      ) : null}
       {onCancel ? (
         <View style={styles.actionRow}>
+          {onAssign ? (
+            <Pressable
+              testID={`trip-assign-${trip.id}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                onAssign();
+              }}
+              style={({ pressed }) => [
+                styles.smallAssign,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name={trip.driverId ? "checkmark-circle" : "person-add-outline"}
+                size={14}
+                color={trip.driverId ? "#166534" : "#1D4ED8"}
+              />
+              <Text
+                style={[
+                  styles.smallAssignText,
+                  trip.driverId ? { color: "#166534" } : null,
+                ]}
+              >
+                {trip.driverId ? "Change Driver" : "Assign Driver"}
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             testID={`trip-cancel-${trip.id}`}
             onPress={(e) => {
@@ -649,6 +806,25 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   smallCancelText: { color: "#B91C1C", fontSize: 12, fontWeight: "700" },
+  // "Assign Driver" — blue outline when unassigned, green tint once a
+  // driver is on the trip (button flips to "Change Driver").
+  smallAssign: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    backgroundColor: "#EFF6FF",
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  smallAssignText: { color: "#1D4ED8", fontSize: 12, fontWeight: "700" },
+  driverRowText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
   smallDelete: {
     flexDirection: "row",
     alignItems: "center",
