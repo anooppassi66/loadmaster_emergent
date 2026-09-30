@@ -1418,7 +1418,7 @@ export default function CustomerLedgerScreen() {
                             invoice number. */}
                         <TD
                           w={108}
-                          text={paySerials.get(row.id) || "—"}
+                          text={row.receiptNo || paySerials.get(row.id) || "—"}
                           mono
                           weight="700"
                         />

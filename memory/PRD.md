@@ -2577,3 +2577,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - In-app ledger (`customer/[id].tsx`): new `paySerials` memo assigns stable per-customer serials (#001, #002…) to payments in chronological order (date, then createdAt) over ALL payments — serials never shift when the date filter changes. Payment rows now show the serial in the DC/INV NO column (plain mono, no invoice link). The statement PDF (`buildLedgerHTML`) does the same via an identical serial map. The GST statement PDF keeps its allocation text ("₹X for payment of INV-…") because it carries a running balance where allocation detail matters.
 **Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
 **Verified:** preview — Sandeep's ledger shows #003 Cash, #002 Phone Pe on payment rows (chronological, #001 = oldest Cheque), no INV numbers repeated on payment rows, invoices still show INV-016/INV-015 newest-first. ESLint clean.
+
+### Feature — Payment Serial No input on Add Payment (auto-generated)
+- User: "Add here also serial number input, and automatically come serial number" (Add Payment form).
+- Payment model gains `receiptNo` (types.ts + backend Payment model). Add Payment form now has a **Serial No** field between Date and Amount: auto-fills with the selected customer's NEXT serial (one past the highest stored "#00N" or payment count, whichever is higher — edited serials are never reused), stays editable (typing marks it dirty so auto-fill stops overwriting). Edit mode loads the stored serial. Save persists it.
+- Ledger + statement PDF display the STORED serial when present, falling back to the computed chronological serial for legacy payments.
+**Files changed:** `frontend/app/add-payment.tsx`, `frontend/app/customer/[id].tsx`, `frontend/src/types.ts`, `frontend/src/pdf.ts`, `backend/server.py`.
+**Verified:** preview — Add Payment for Sandeep auto-filled "#004" (3 existing payments); saved ₹500 Cash; ledger top row shows "#004 Cash" above INV-016; legacy rows kept #003/#002. Test payment deleted afterwards. ESLint clean, backend restarted.

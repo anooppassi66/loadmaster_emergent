@@ -416,6 +416,7 @@ export type Payment = {
   note?: string;
   /** Set when the payment was recorded against a specific GST invoice. */
   invoiceId?: string | null;
+  receiptNo?: string | null; // receipt serial shown in the ledger (#001…)
   createdAt: string;
 };
 

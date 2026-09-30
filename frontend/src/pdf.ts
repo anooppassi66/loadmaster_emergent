@@ -117,7 +117,7 @@ export function buildLedgerHTML(input: {
       }
       return `<tr class="pay-row">
         <td>${esc(formatDate(r.date))}</td>
-        <td class="invno">${esc(paySerial.get(r.id) || "—")}</td>
+        <td class="invno">${esc((r as any).receiptNo || paySerial.get(r.id) || "—")}</td>
         <td class="credit">${esc(r.method || r.note || "Payment received")}</td>
         <td>—</td>
         <td class="num">—</td>

@@ -456,6 +456,8 @@ class Payment(BaseModel):
     note: Optional[str] = ""
     # Set when the payment was recorded against a specific GST invoice.
     invoiceId: Optional[str] = None
+    # Receipt serial shown in the ledger's DC/INV NO column (#001, #002…).
+    receiptNo: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

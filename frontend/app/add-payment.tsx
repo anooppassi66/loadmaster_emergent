@@ -14,6 +14,7 @@ import {
   addPayment,
   getPayment,
   listCustomers,
+  listPaymentsForCustomer,
   settleInvoicesForCustomer,
   updatePayment,
 } from "../src/store";
@@ -54,6 +55,10 @@ export default function AddPaymentScreen() {
   const [amount, setAmount] = useState(params.amount || "");
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [dateText, setDateText] = useState(defaultDate());
+  // Receipt serial (#001, #002…) — auto-fills as the selected customer's
+  // next payment number, and stays editable like the invoice number.
+  const [receiptNo, setReceiptNo] = useState("");
+  const [receiptNoEdited, setReceiptNoEdited] = useState(false);
   const [showCust, setShowCust] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -82,8 +87,37 @@ export default function AddPaymentScreen() {
       setAmount(String(p.amount));
       setMethod((p.method as PaymentMethod) || "Cash");
       setDateText(isoToDateText(p.date));
+      setReceiptNo(p.receiptNo || "");
+      setReceiptNoEdited(true); // keep the stored serial — don't auto-regenerate
     })();
   }, [params.editId]);
+
+  // Auto-generate the next receipt serial for the chosen customer (count of
+  // their payments + 1). Runs only for new payments and stays out of the way
+  // once the user types their own number.
+  useEffect(() => {
+    if (editing || !customerId || receiptNoEdited) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await listPaymentsForCustomer(customerId);
+        if (cancelled) return;
+        // Respect any stored serials too: the next number is one past the
+        // highest "#00N" already stored, so edited serials never get reused.
+        const maxStored = list.reduce((mx, p) => {
+          const m = (p.receiptNo || "").match(/^#0*(\d+)$/);
+          return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+        }, 0);
+        const next = Math.max(maxStored, list.length) + 1;
+        setReceiptNo(`#${String(next).padStart(3, "0")}`);
+      } catch {
+        /* leave blank — the field is optional */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [customerId, editing, receiptNoEdited]);
 
   const custName = customers.find((c) => c.id === customerId)?.name;
 
@@ -105,6 +139,7 @@ export default function AddPaymentScreen() {
           method,
           note: method, // keep note in sync with method label for ledger display
           date: iso!,
+          receiptNo: receiptNo.trim() || null,
         });
         toast.success("Payment updated successfully");
       } else {
@@ -115,6 +150,7 @@ export default function AddPaymentScreen() {
           note: params.note || method,
           date: iso!,
           invoiceId: params.invoiceId || undefined,
+          receiptNo: receiptNo.trim() || undefined,
         } as any);
         // Any payment entered — directly or from an invoice — settles the
         // customer's pending invoices oldest-first (marks them Paid once
@@ -161,6 +197,18 @@ export default function AddPaymentScreen() {
             label="Date"
             value={dateText}
             onChange={setDateText}
+          />
+          <Field
+            testID="add-payment-receipt-no"
+            label="Serial No"
+            placeholder="#001"
+            value={receiptNo}
+            onChangeText={(t) => {
+              setReceiptNo(t);
+              setReceiptNoEdited(true);
+            }}
+            autoCapitalize="characters"
+            mono
           />
           <Field
             testID="add-payment-amount"
