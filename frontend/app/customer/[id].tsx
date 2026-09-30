@@ -331,6 +331,19 @@ export default function CustomerLedgerScreen() {
     setFilterTo("");
   };
 
+  // Stable per-customer payment serials (#001, #002…) — assigned in
+  // chronological order over ALL payments, so a serial never shifts when
+  // the date filter changes or newer payments arrive.
+  const paySerials = useMemo(() => {
+    const sorted = [...payments].sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.createdAt || "") < (b.createdAt || "") ? -1 : 1;
+    });
+    const m = new Map<string, string>();
+    sorted.forEach((p, i) => m.set(p.id, `#${String(i + 1).padStart(3, "0")}`));
+    return m;
+  }, [payments]);
+
   const rows: Row[] = useMemo(() => {
     const combined: Row[] = [
       // Trips already billed on a GST invoice are hidden — the invoice row
@@ -1400,45 +1413,15 @@ export default function CustomerLedgerScreen() {
                       </>
                     ) : (
                       <>
-                        {(() => {
-                          // Show where this payment was actually allocated
-                          // (FIFO) — not merely which invoice it was entered
-                          // from. Multiple allocations show "INV-… +N".
-                          const allocs = alloc?.paymentAllocations[row.id] || [];
-                          if (allocs.length === 0) {
-                            return <TD w={108} text="—" />;
-                          }
-                          const first = allocs[0];
-                          return (
-                            <Pressable
-                              testID={`ledger-pay-invno-${row.id}`}
-                              onPress={() => {
-                                const inv = invoices.find(
-                                  (q) => q.id === first.invoiceId,
-                                );
-                                if (inv) onViewInvoice(inv);
-                              }}
-                              hitSlop={6}
-                              style={[styles.td, { width: 108 }]}
-                            >
-                              <Text
-                                numberOfLines={1}
-                                style={[
-                                  styles.tdText,
-                                  {
-                                    textAlign: "center",
-                                    fontFamily: monoFont,
-                                    color: colors.info,
-                                    fontWeight: "700",
-                                    textDecorationLine: "underline",
-                                  },
-                                ]}
-                              >
-                                {formatInvNo(first.number)}
-                              </Text>
-                            </Pressable>
-                          );
-                        })()}
+                        {/* Payment rows carry their own receipt serial
+                            (#001, #002…) instead of repeating the allocated
+                            invoice number. */}
+                        <TD
+                          w={108}
+                          text={paySerials.get(row.id) || "—"}
+                          mono
+                          weight="700"
+                        />
                         <TD
                           w={isGstCust ? 200 : 150}
                           text={row.method || row.note || "Payment received"}

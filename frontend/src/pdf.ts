@@ -58,6 +58,17 @@ export function buildLedgerHTML(input: {
     return ((a as any).createdAt || "") > ((b as any).createdAt || "") ? -1 : 1;
   });
 
+  // Per-customer payment serials (#001, #002…) in chronological order —
+  // payment rows show their serial in the DC/INV NO column instead of
+  // repeating the allocated invoice number.
+  const paySerial = new Map<string, string>();
+  [...payments]
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return ((a as any).createdAt || "") < ((b as any).createdAt || "") ? -1 : 1;
+    })
+    .forEach((p, i) => paySerial.set(p.id, `#${String(i + 1).padStart(3, "0")}`));
+
   const invoiceDebit = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
   const invoiceItemCount = invoices.reduce((s, q) => s + (q.items?.length || 0), 0);
   const totalDebit =
@@ -106,7 +117,7 @@ export function buildLedgerHTML(input: {
       }
       return `<tr class="pay-row">
         <td>${esc(formatDate(r.date))}</td>
-        <td class="invno">—</td>
+        <td class="invno">${esc(paySerial.get(r.id) || "—")}</td>
         <td class="credit">${esc(r.method || r.note || "Payment received")}</td>
         <td>—</td>
         <td class="num">—</td>

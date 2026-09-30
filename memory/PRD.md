@@ -2571,3 +2571,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Duplicate guard**: in the Convert-to-GST-Invoice sheet, a hand-overtyped INV number is now checked against ALL existing invoice numbers in scope before saving — a clash aborts with "INV-000016 already exists — use the next number instead" and creates nothing.
 **Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
 **Verified:** preview — ledger rows render INV-016 (30-09) → INV-015 (30-09) → DC 44 (28-09) → DC 49/45 (26-09); typing an existing number and pressing Create shows the error, keeps the sheet open, and Mongo confirms no new invoice (count unchanged). ESLint clean (pre-existing pdf.ts warnings untouched).
+
+### Change — Payment serial numbers (#001…) instead of INV on payment rows
+- User: "Whenever add payment, number add — #001 first payment serial number — don't show INV number again." Payment rows in the customer ledger previously repeated the allocated invoice number in the DC/INV NO column.
+- In-app ledger (`customer/[id].tsx`): new `paySerials` memo assigns stable per-customer serials (#001, #002…) to payments in chronological order (date, then createdAt) over ALL payments — serials never shift when the date filter changes. Payment rows now show the serial in the DC/INV NO column (plain mono, no invoice link). The statement PDF (`buildLedgerHTML`) does the same via an identical serial map. The GST statement PDF keeps its allocation text ("₹X for payment of INV-…") because it carries a running balance where allocation detail matters.
+**Files changed:** `frontend/app/customer/[id].tsx`, `frontend/src/pdf.ts`.
+**Verified:** preview — Sandeep's ledger shows #003 Cash, #002 Phone Pe on payment rows (chronological, #001 = oldest Cheque), no INV numbers repeated on payment rows, invoices still show INV-016/INV-015 newest-first. ESLint clean.
