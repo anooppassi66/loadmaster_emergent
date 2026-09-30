@@ -138,6 +138,12 @@ export type Trip = {
    *  the driver's own name. */
   assignedByUserId?: string | null;
   assignedByName?: string | null;
+  /** Set when a DRIVER completes the loading step from their own
+   *  dashboard — lets the Trips card footer show "Created by: {driver}"
+   *  for driver-completed loads without rewriting createdByUserId
+   *  (which supervisors rely on for their own-trips filters). */
+  loadingByUserId?: string | null;
+  loadingByName?: string | null;
   createdAt: string;
   // Draft workflow (Supervisor creates → Admin approves)
   // Extended lifecycle for the "Create New Trip → Loading → Draft"

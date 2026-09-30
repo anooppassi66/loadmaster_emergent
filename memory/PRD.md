@@ -2672,3 +2672,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `trip-overview.tsx` TripCard: the bottom action row now holds only Assign/Change Driver + Loading; cancelling happens via a 24px round red-outline ✕ icon sitting immediately right of the TODAY/NEW badge. It calls the identical `onCancel` handler (confirm dialog "Cancel this trip?" + cancelTrip + toast). Cancelled-tab cards unchanged (Delete/Reload row).
 **Files changed:** `frontend/app/trip-overview.tsx`.
 **Verified:** preview — New cards show "TODAY NEW ✕" in the header and "Assign Driver | Loading" / "Change Driver | Loading" in the action row; tapping ✕ opens the same cancel confirmation. ESLint clean.
+
+### Feature — Trip card "Created by" shows the driver for driver-completed loads
+- User: "Create by driver name show" (trips card footer showed "Created by: Ravindar" even when the driver did the loading).
+- Trip gains `loadingByUserId` / `loadingByName` (types + backend model). When a **driver** saves the Loading step from their dashboard, `add-trip.tsx` stamps these fields (a second `updateTrip` call right after the main save). `createdByUserId` is intentionally left untouched because supervisor "own trips" filters rely on it.
+- `(tabs)/trips.tsx` card footer resolves `users.find(u => u.id === (item.loadingByUserId || item.createdByUserId))` — driver-completed loads show "Created by: Ramu Driver — …", admin/supervisor trips unchanged.
+**Files changed:** `frontend/src/types.ts`, `backend/server.py`, `frontend/app/add-trip.tsx`, `frontend/app/(tabs)/trips.tsx`.
+**Verified:** preview E2E — Ramu completed loading on Jah DC 99 (qty 23.8, ₹550, vehicle TS31TA0524) → trip moved to draft ("IN REVIEW" on driver dashboard), backend `loadingByName="Ramu Driver"`; admin Trips page footer reads "Created by: Ramu Driver — 30 Sep 2026, 6:28 PM" while neighbouring admin trips still read "Created by: Ravindar". ESLint clean, backend restarted.

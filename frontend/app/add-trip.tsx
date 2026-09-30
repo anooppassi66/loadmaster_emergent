@@ -834,6 +834,15 @@ export default function AddTripScreen() {
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
+        // Driver completing their assigned load → stamp their name so
+        // the Trips card footer reads "Created by: {driver}" instead
+        // of the admin who created the (empty) New trip.
+        if (me?.role === "driver") {
+          await updateTrip(params.editId, {
+            loadingByUserId: me.id,
+            loadingByName: me.name,
+          });
+        }
         const bhatta = await saveAllowance(params.editId);
         toast.success(
           `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}`,

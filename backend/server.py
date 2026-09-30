@@ -469,6 +469,10 @@ class Trip(BaseModel):
     # Who assigned the trip to the driver (Trip Overview "Assign Driver").
     assignedByUserId: Optional[str] = None
     assignedByName: Optional[str] = None
+    # Set when a driver completes the loading step from their dashboard
+    # — displayed as the card's "Created by" for driver-completed loads.
+    loadingByUserId: Optional[str] = None
+    loadingByName: Optional[str] = None
     status: Optional[str] = "published"  # "draft" | "published"
     createdByUserId: Optional[str] = None
     approvedByUserId: Optional[str] = None

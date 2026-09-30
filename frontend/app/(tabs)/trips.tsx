@@ -1098,7 +1098,12 @@ export default function TripsScreen() {
                 ) : null}
               </View>
               {(() => {
-                const creator = users.find((u) => u.id === item.createdByUserId);
+                // Prefer the driver who completed the loading step
+                // (driver-completed loads) over the user who created
+                // the original New trip.
+                const creator = users.find(
+                  (u) => u.id === (item.loadingByUserId || item.createdByUserId),
+                );
                 if (!creator) return null;
                 const dt = new Date(item.createdAt);
                 const dtStr = `${dt.getDate().toString().padStart(2, "0")} ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
