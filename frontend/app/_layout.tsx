@@ -157,6 +157,15 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         return;
       }
       // Signed in
+      if (user.role === "driver") {
+        // Drivers have a single dashboard screen — no tabs, no admin
+        // routes. Force any other pathway back to /driver-dashboard so
+        // deep links or stale nav state can't leak admin data.
+        if (first !== "driver-dashboard" && first !== "profile") {
+          router.replace("/driver-dashboard");
+        }
+        return;
+      }
       if (user.role === "supervisor") {
         // Supervisors see Home + Trips + Drivers tabs, plus a few
         // permission-gated side routes. Customers tab and per-customer
@@ -286,6 +295,7 @@ export default function RootLayout() {
                 <Stack.Screen name="add-expense" options={{ presentation: "card" }} />
                 <Stack.Screen name="customer/[id]" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver/[id]" options={{ presentation: "card" }} />
+                <Stack.Screen name="driver-dashboard" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-performance" options={{ presentation: "card" }} />
                 <Stack.Screen name="attendance" options={{ presentation: "card" }} />
                 <Stack.Screen name="attendance/[id]" options={{ presentation: "card" }} />

@@ -128,6 +128,8 @@ export default function CustomerLedgerScreen() {
   // incremented when the preview is used as-is.
   const [convertInvNo, setConvertInvNo] = useState("");
   const [convertInvNoEdited, setConvertInvNoEdited] = useState(false);
+  // Inline duplicate-number error shown under the INV No field.
+  const [convertInvNoError, setConvertInvNoError] = useState("");
   // Invoice details list modal (GST customers) — opened from the footer's
   // "View Invoices" button.
   const [invListOpen, setInvListOpen] = useState(false);
@@ -632,6 +634,9 @@ export default function CustomerLedgerScreen() {
             (q) => q.documentType === "invoice" && q.number === number,
           )
         ) {
+          setConvertInvNoError(
+            `${number} already exists — use the next number instead`,
+          );
           toast.show(
             `${number} already exists — use the next number instead`,
             "error",
@@ -2104,6 +2109,7 @@ export default function CustomerLedgerScreen() {
                         onChangeText={(v) => {
                           setConvertInvNo(v);
                           setConvertInvNoEdited(true);
+                          if (convertInvNoError) setConvertInvNoError("");
                         }}
                         autoCapitalize="characters"
                         placeholder="INV-000001"
@@ -2111,7 +2117,9 @@ export default function CustomerLedgerScreen() {
                         style={{
                           minWidth: 130,
                           borderWidth: 1,
-                          borderColor: colors.borderStrong,
+                          borderColor: convertInvNoError
+                            ? colors.error
+                            : colors.borderStrong,
                           borderRadius: 6,
                           backgroundColor: colors.surface,
                           paddingVertical: 3,
@@ -2130,6 +2138,18 @@ export default function CustomerLedgerScreen() {
                       />
                     </View>
                   </View>
+                  {convertInvNoError ? (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: colors.error,
+                        fontWeight: "700",
+                        paddingVertical: 3,
+                      }}
+                    >
+                      {convertInvNoError}
+                    </Text>
+                  ) : null}
                   <SumRow label={`${picked.length} trip${picked.length === 1 ? "" : "s"} selected`} value="" />
                   <SumRow label="Sub Total" value={formatCurrency(sub)} testID="convert-sub-total" />
                   {/* Editable GST rate — tap the box and type the total %.

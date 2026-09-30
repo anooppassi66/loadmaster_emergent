@@ -277,9 +277,19 @@ class User(BaseModel):
     # `subscriptionExpiresAt` has passed. Super Admin can toggle this
     # off per-user to grace-period an admin without revoking access.
     subscriptionAutoDisable: Optional[bool] = True
+    # For role="driver", the linked Driver record id. Kept on the user
+    # row (not just the driver row) so the client can build the driver
+    # dashboard from a single user lookup without a second query.
+    driverId: Optional[str] = None
 
 
 class UserCreate(BaseModel):
+    # Optional client-supplied id. Preserved when present so the client
+    # cache and backend agree on the primary key (needed for the new
+    # driver-login flow — we save `driverId` on the user and `userId`
+    # on the linked Driver record, and both must reference the SAME
+    # user id across devices). Falls back to a server-generated id.
+    id: Optional[str] = None
     name: str
     phone: str
     pin: Optional[str] = None
@@ -292,6 +302,7 @@ class UserCreate(BaseModel):
     status: Optional[str] = None
     gmail: Optional[str] = None
     businessName: Optional[str] = None
+    driverId: Optional[str] = None
 
 
 class UserPatch(BaseModel):
@@ -312,6 +323,7 @@ class UserPatch(BaseModel):
     subscriptionStartAt: Optional[str] = None
     subscriptionExpiresAt: Optional[str] = None
     subscriptionAutoDisable: Optional[bool] = None
+    driverId: Optional[str] = None
 
 
 PLAN_DAYS: Dict[str, int] = {
@@ -403,6 +415,12 @@ class Driver(BaseModel):
     # Shift pattern: "24h" | "day" | "night". Drives the per-day earned
     # rule on the frontend (÷15 for 24h, ÷days-in-month otherwise).
     dutyType: Optional[str] = "day"
+    # Linked User row (role="driver") when the admin has enabled driver
+    # sign-in for this driver. Kept as an explicit field so the Add
+    # Driver form can toggle login on/off without hunting the users
+    # collection by phone.
+    userId: Optional[str] = None
+    loginEnabled: Optional[bool] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -679,16 +697,26 @@ def user_matches_pin(user_doc: Dict[str, Any], pin: str) -> bool:
 
 
 async def _find_user_by_role_and_pin(
-    role: str, pin: str, exclude_id: Optional[str] = None
+    role: str,
+    pin: str,
+    exclude_id: Optional[str] = None,
+    created_by: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Return a user in `role` whose PIN matches `pin`, or None. Iterates
     the (small) set of users per role and verifies each with bcrypt —
     exact-hash lookups are impossible because every salt differs. Used to
     enforce the "one PIN per role" uniqueness rule.
+
+    Drivers are scoped to a single admin (via `createdBy`) — two admins
+    can independently give their drivers the same 4-digit PIN because a
+    driver's PIN is only ever used within that admin's tenant. Pass
+    `created_by` to enable the per-admin scoping.
     """
     query: Dict[str, Any] = {"role": role}
     if exclude_id is not None:
         query["id"] = {"$ne": exclude_id}
+    if created_by is not None:
+        query["createdBy"] = created_by
     async for u in db.users.find(query):
         if user_matches_pin(u, pin):
             return u
@@ -1154,9 +1182,14 @@ async def forgot_reset(body: ForgotResetIn):
     user = await db.users.find_one({"id": entry["userId"]})
     if not user:
         raise HTTPException(404, "User not found")
-    # Prevent duplicate PIN within role — bcrypt-aware lookup.
+    # Prevent duplicate PIN within role — bcrypt-aware lookup. For
+    # drivers, scope by createdBy so different admins' drivers can
+    # share the same PIN.
     dup = await _find_user_by_role_and_pin(
-        user["role"], new_pin, exclude_id=user["id"]
+        user["role"],
+        new_pin,
+        exclude_id=user["id"],
+        created_by=user.get("createdBy") if user["role"] == "driver" else None,
     )
     if dup:
         raise HTTPException(
@@ -1214,11 +1247,21 @@ async def create_user(body: UserCreate):
     # supplied a plaintext PIN — a pre-hashed `pinHash` cannot be
     # compared against other hashed users without the plaintext.
     if raw_pin:
-        dup_pin = await _find_user_by_role_and_pin(body.role, raw_pin)
+        dup_pin = await _find_user_by_role_and_pin(
+            body.role,
+            raw_pin,
+            # Drivers are scoped per-admin — otherwise every admin's
+            # drivers would compete for the same 40 000 possible PINs.
+            created_by=body.createdBy if body.role == "driver" else None,
+        )
         if dup_pin:
             raise HTTPException(
                 400,
-                f"Another {body.role.replace('_', ' ')} already uses this password.",
+                (
+                    "Another driver of yours already uses this password."
+                    if body.role == "driver"
+                    else f"Another {body.role.replace('_', ' ')} already uses this password."
+                ),
             )
     payload = body.model_dump()
     q = (payload.pop("securityQuestion", None) or "").strip() or None
@@ -1244,6 +1287,12 @@ async def create_user(body: UserCreate):
                 payload.get("permissions"),
                 parent.get("permissions") or {},
             )
+    # Pop `id: None` so Pydantic falls back to `Field(default_factory=new_id)`
+    # instead of failing validation. When the client supplies a real id
+    # (driver-login flow), it's preserved so cross-device links stay
+    # consistent.
+    if payload.get("id") is None:
+        payload.pop("id", None)
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
@@ -1290,11 +1339,20 @@ async def update_user(uid: str, body: UserPatch):
         if raw_pin:
             if not re.fullmatch(r"\d{4}", raw_pin):
                 raise HTTPException(400, "PIN must be exactly 4 digits")
-            dup = await _find_user_by_role_and_pin(new_role, raw_pin, exclude_id=uid)
+            dup = await _find_user_by_role_and_pin(
+                new_role,
+                raw_pin,
+                exclude_id=uid,
+                created_by=target.get("createdBy") if new_role == "driver" else None,
+            )
             if dup:
                 raise HTTPException(
                     400,
-                    f"Another {new_role.replace('_', ' ')} already uses this password.",
+                    (
+                        "Another driver of yours already uses this password."
+                        if new_role == "driver"
+                        else f"Another {new_role.replace('_', ' ')} already uses this password."
+                    ),
                 )
             # Persist BOTH the hash (used for authentication) and the
             # plaintext (surfaced to Super Admins who want to recover

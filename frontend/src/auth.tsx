@@ -87,6 +87,7 @@ export function useAuth() {
 export function hasRoleAtLeast(role: UserRole | undefined, min: UserRole): boolean {
   if (!role) return false;
   const rank: Record<UserRole, number> = {
+    driver: 0,
     supervisor: 1,
     admin: 2,
     super_admin: 3,
@@ -96,6 +97,10 @@ export function hasRoleAtLeast(role: UserRole | undefined, min: UserRole): boole
 
 export function canAccessTab(role: UserRole | undefined, tab: string): boolean {
   if (!role) return false;
+  if (role === "driver") {
+    // Drivers have their own dashboard screen and no bottom tabs at all.
+    return false;
+  }
   if (role === "supervisor") {
     // Supervisors see Home + Trips tabs. Drivers list is reachable
     // from the Home Quick Actions grid ("Add Driver") and from the
@@ -129,6 +134,10 @@ export function hasAccess(
 ): boolean {
   if (!user) return false;
   if (user.role === "super_admin") return true;
+  // Drivers have no admin/supervisor permissions — every module gate
+  // returns false so bottom-nav actions & Manage links stay hidden
+  // even if a driver's User row somehow ends up on this screen.
+  if (user.role === "driver") return false;
   if (user.role === "admin") {
     const v = user.permissions?.[key];
     // Treat both undefined and null (Mongo-echoed unset Optional) as

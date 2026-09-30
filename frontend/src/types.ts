@@ -71,6 +71,15 @@ export type Driver = {
   /** Pay multiplier applied to the per-day earned amount for 24h / night
    *  duty drivers (e.g. 1.5 for night). Defaults to 1 when unset. */
   dutyMultiplier?: number;
+  /** If the admin has enabled driver login for this driver, this is the
+   *  id of the corresponding User record (role="driver"). Used by the
+   *  Add Driver form to disable / rotate the login without hunting the
+   *  users list, and by the Driver Dashboard to double-check identity. */
+  userId?: string;
+  /** When true, the "Enable Driver Login" toggle is on and the driver
+   *  can sign in with their phone + PIN. Kept as an explicit flag so
+   *  the admin can see the state even before the User row syncs down. */
+  loginEnabled?: boolean;
 };
 
 export type Trip = {
@@ -158,7 +167,7 @@ export type Trip = {
   paymentSource?: "advance" | "admin_paid";
 };
 
-export type UserRole = "super_admin" | "admin" | "supervisor";
+export type UserRole = "super_admin" | "admin" | "supervisor" | "driver";
 
 export type UserPermissions = {
   // ---- Supervisor scope (booleans on Add flows) ----
@@ -372,6 +381,11 @@ export type User = {
   subscriptionExpiresAt?: string | null;
   /** Auto-block sign-in on expiry. Defaults to `true` on the server. */
   subscriptionAutoDisable?: boolean;
+  /** For users with role="driver", the id of the Driver record they
+   *  represent. Set when an admin ticks "Enable Driver Login" on the
+   *  Add Driver screen. Used by the Driver Dashboard to pull the
+   *  driver's profile + assigned trips without re-lookup by phone. */
+  driverId?: string;
 };
 
 export type SubscriptionPlan = "monthly" | "six_months" | "yearly";

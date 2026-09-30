@@ -7,16 +7,20 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addDriver,
+  addUser,
   deleteDriver,
   getDriver,
+  getCurrentUser,
   listDrivers,
   updateDriver,
+  updateUser,
 } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Driver } from "../src/types";
@@ -48,11 +52,19 @@ export default function AddDriverScreen() {
   const [salary, setSalary] = useState("");
   const [rent, setRent] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
+  // "Enable Driver Login" toggle — when ON, a User row with role="driver"
+  // is created (or refreshed) alongside the Driver record so the driver
+  // can sign in with phone + PIN and see their own dashboard.
+  const [loginEnabled, setLoginEnabled] = useState(false);
+  const [loginPin, setLoginPin] = useState("");
+  const [linkedUserId, setLinkedUserId] = useState<string | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
     salary?: string;
     rent?: string;
+    pin?: string;
+    login?: string;
   }>({});
 
   const load = useCallback(async () => {
@@ -91,6 +103,14 @@ export default function AddDriverScreen() {
             ? String(d.dailyRent)
             : "",
         );
+        // Reflect login state — the toggle stays ON when a linked User
+        // row exists, so the admin can toggle it OFF (which disables
+        // the user account) or rotate the PIN in-line.
+        setLoginEnabled(d.loginEnabled === true && !!d.userId);
+        setLinkedUserId(d.userId || null);
+        // Never prefill the PIN — it's stored hashed. Blank means
+        // "keep the existing PIN" unless the admin types a new one.
+        setLoginPin("");
       }
     })();
   }, [params.editId]);
@@ -122,8 +142,14 @@ export default function AddDriverScreen() {
   };
 
   const onSave = async () => {
-    const e: { name?: string; phone?: string; salary?: string; rent?: string } =
-      {};
+    const e: {
+      name?: string;
+      phone?: string;
+      salary?: string;
+      rent?: string;
+      pin?: string;
+      login?: string;
+    } = {};
     if (!name.trim()) e.name = "Driver name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
@@ -131,11 +157,36 @@ export default function AddDriverScreen() {
       e.salary = "Salary must be a number";
     if (driverType === "rent" && rent && isNaN(Number(rent)))
       e.rent = "Daily rent must be a number";
+    // Login toggle validation — phone is REQUIRED for driver sign-in
+    // (that's the username), and a fresh 4-digit PIN is required when
+    // enabling for the first time.
+    if (loginEnabled) {
+      if (!phone || !/^\d{10}$/.test(phone)) {
+        e.login =
+          "Enter a 10-digit phone number above — the driver signs in with it.";
+      }
+      const needsPin = !linkedUserId; // first time enabling
+      if (needsPin && !/^\d{4}$/.test(loginPin))
+        e.pin = "Set a 4-digit PIN for the driver";
+      if (!needsPin && loginPin && !/^\d{4}$/.test(loginPin))
+        e.pin = "PIN must be exactly 4 digits";
+    }
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     const salaryNum =
       driverType === "salaried" && salary ? Number(salary) : undefined;
     const rentNum = driverType === "rent" && rent ? Number(rent) : undefined;
+
+    // --- Save the driver row FIRST so we always have a driver.id to
+    // link the login user to. This keeps the two-way link in sync even
+    // when something fails halfway (worst case: driver saved without a
+    // login, admin can retry the toggle). Order:
+    //   1) upsert Driver
+    //   2) if loginEnabled + no existing linkedUserId → addUser with
+    //      driverId=driver.id, then updateDriver with userId=user.id
+    //   3) if loginEnabled + linkedUserId → updateUser (name/phone/pin)
+    //   4) if !loginEnabled + linkedUserId → disable the linked user
+    let savedDriverId: string;
     if (editing && params.editId) {
       await updateDriver(params.editId, {
         name,
@@ -144,22 +195,78 @@ export default function AddDriverScreen() {
         dutyType,
         monthlySalary: salaryNum,
         dailyRent: rentNum,
+        // We do NOT flip loginEnabled/userId here yet — those depend
+        // on the user-side operation succeeding below.
       });
+      savedDriverId = params.editId;
+    } else {
+      const created = await addDriver({
+        name,
+        phone,
+        driverType,
+        dutyType,
+        monthlySalary: salaryNum,
+        dailyRent: rentNum,
+      });
+      savedDriverId = created.id;
+    }
+
+    // ------- Handle the linked User row (create / update / disable) --
+    let effectiveUserId: string | null = linkedUserId;
+    let effectiveLoginEnabled = loginEnabled;
+    try {
+      const me = await getCurrentUser();
+      const adminScopeId = me?.role === "supervisor" ? me?.createdBy : me?.id;
+      if (loginEnabled && !linkedUserId) {
+        const createdUser = await addUser({
+          name: name.trim(),
+          phone: phone.trim(),
+          pin: loginPin,
+          role: "driver",
+          createdBy: adminScopeId || null,
+          driverId: savedDriverId,
+        });
+        effectiveUserId = createdUser.id;
+      } else if (loginEnabled && linkedUserId) {
+        const patch: any = {
+          disabled: false,
+          name: name.trim(),
+          phone: phone.trim(),
+          driverId: savedDriverId,
+        };
+        if (loginPin) patch.pin = loginPin;
+        await updateUser(linkedUserId, patch);
+      } else if (!loginEnabled && linkedUserId) {
+        await updateUser(linkedUserId, { disabled: true } as any);
+      }
+    } catch (err: any) {
+      const msg = String(err?.message || "Could not save driver login");
+      if (/phone/i.test(msg))
+        setErrors((p) => ({ ...p, login: msg }));
+      else setErrors((p) => ({ ...p, pin: msg }));
+      // The driver row is already saved above — surface the error but
+      // stay on the form so the admin can adjust the PIN and retry.
+      return;
+    }
+
+    // --- Finalise the driver row with the login bookkeeping ---------
+    await updateDriver(savedDriverId, {
+      userId: effectiveUserId || null,
+      loginEnabled: effectiveLoginEnabled,
+    });
+
+    if (editing && params.editId) {
       toast.success("Driver updated");
       router.back();
       return;
     }
-    const created = await addDriver({
-      name,
-      phone,
-      driverType,
-      dutyType,
-      monthlySalary: salaryNum,
-      dailyRent: rentNum,
-    });
-    toast.success("Driver added successfully");
+    toast.success(
+      effectiveLoginEnabled
+        ? "Driver added — login enabled"
+        : "Driver added successfully",
+    );
     if (pickerReturn) {
-      setLastAdded("driver", created.id);
+      setLastAdded("driver", savedDriverId);
       router.back();
       return;
     }
@@ -168,6 +275,9 @@ export default function AddDriverScreen() {
     setDriverType("salaried");
     setSalary("");
     setRent("");
+    setLoginEnabled(false);
+    setLoginPin("");
+    setLinkedUserId(null);
     load();
   };
 
@@ -370,6 +480,80 @@ export default function AddDriverScreen() {
             </>
           )}
 
+          {/* ----------------- Driver Login section -----------------
+              Optional per-driver toggle. When ON a User row is
+              maintained so the driver can sign in on their own phone
+              and see the Driver Dashboard (own profile + assigned
+              loads). Disabled by default because most fleets don't
+              need every driver to have app access. --------------- */}
+          <View style={styles.loginCard}>
+            <View style={styles.loginHeader}>
+              <View style={styles.loginTitleWrap}>
+                <View style={styles.loginIconWrap}>
+                  <Ionicons
+                    name="key-outline"
+                    size={16}
+                    color={colors.brand}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.loginTitle}>Enable Driver Login</Text>
+                  <Text style={styles.loginHint}>
+                    Let this driver sign in on their own phone and see their
+                    assigned trips.
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                testID="add-driver-login-toggle"
+                value={loginEnabled}
+                onValueChange={(v) => {
+                  setLoginEnabled(v);
+                  setErrors((p) => ({
+                    ...p,
+                    login: undefined,
+                    pin: undefined,
+                  }));
+                }}
+                trackColor={{ false: colors.border, true: colors.brand }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+            {loginEnabled ? (
+              <>
+                <Field
+                  testID="add-driver-login-pin"
+                  label={
+                    linkedUserId
+                      ? "New 4-digit PIN (leave blank to keep current)"
+                      : "4-digit PIN"
+                  }
+                  placeholder="e.g. 1234"
+                  value={loginPin}
+                  onChangeText={(t) => {
+                    setLoginPin(t.replace(/\D/g, "").slice(0, 4));
+                    if (errors.pin)
+                      setErrors((p) => ({ ...p, pin: undefined }));
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  secureTextEntry
+                  mono
+                  error={errors.pin}
+                />
+                {errors.login ? (
+                  <Text style={styles.inlineErrText}>{errors.login}</Text>
+                ) : null}
+                <Text style={styles.loginPhoneHint}>
+                  Sign-in phone:{" "}
+                  <Text style={styles.loginPhoneHintStrong}>
+                    {phone || "add phone above"}
+                  </Text>
+                </Text>
+              </>
+            ) : null}
+          </View>
+
           <Button
             testID="add-driver-save"
             label={editing ? "Save Changes" : "+ Add Driver"}
@@ -423,6 +607,23 @@ export default function AddDriverScreen() {
                               {type === "rent" ? "RENT" : "SALARIED"}
                             </Text>
                           </View>
+                          {d.loginEnabled && d.userId ? (
+                            <View
+                              style={[
+                                styles.typeBadge,
+                                { backgroundColor: "#DCFCE7" },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.typeBadgeText,
+                                  { color: "#166534" },
+                                ]}
+                              >
+                                LOGIN
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
                         <View style={styles.metaRow}>
                           {d.phone ? (
@@ -629,4 +830,67 @@ const styles = StyleSheet.create({
     backgroundColor: colors.errorBg,
   },
   delBtnText: { color: colors.error, fontWeight: "700", fontSize: 12 },
+  loginCard: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  loginHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  loginTitleWrap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  loginIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  loginTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  loginHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 2,
+    lineHeight: 14,
+  },
+  loginPhoneHint: {
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+    marginTop: -6,
+    marginLeft: 4,
+  },
+  loginPhoneHintStrong: {
+    color: colors.brand,
+    fontWeight: "900",
+    fontFamily: monoFont,
+  },
+  inlineErrText: {
+    color: colors.error,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: -6,
+    marginBottom: spacing.sm,
+    marginLeft: 4,
+  },
 });

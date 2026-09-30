@@ -319,12 +319,14 @@ export default function UsersScreen() {
 
   // Admins only see supervisors they created (or legacy orphaned supervisors
   // whose createdBy was never set — usually from the pre-fix era). Super
-  // Admin sees everyone EXCEPT pending admins — those are shown separately
-  // in the Pending Approvals card so they don't double up in the main list.
+  // Admin sees everyone EXCEPT pending admins (they show in the Pending
+  // Approvals card) and driver-role users (they're managed from the Add
+  // Driver form's "Enable Driver Login" toggle, not from Users mgmt).
   const visibleItems = useMemo(() => {
     if (isSuperAdmin) {
       return items.filter(
         (u) =>
+          u.role !== "driver" &&
           !(u.role === "admin" && (u.status || "active") === "pending"),
       );
     }

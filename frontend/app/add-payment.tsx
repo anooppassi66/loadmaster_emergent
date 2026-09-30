@@ -39,7 +39,7 @@ const METHOD_META: Record<
   "Account Transfer": { icon: "🏦", tint: "#1A365D" },
 };
 
-type Errors = { customer?: string; amount?: string; date?: string; method?: string };
+type Errors = { customer?: string; amount?: string; date?: string; method?: string; receipt?: string };
 
 export default function AddPaymentScreen() {
   const router = useRouter();
@@ -132,6 +132,23 @@ export default function AddPaymentScreen() {
     if (Object.keys(e).length > 0) return;
     setSaving(true);
     try {
+      // Serial numbers are per-customer and must NEVER repeat — the
+      // auto-fill already picks the next free number, so this guards
+      // hand-typed duplicates (edit mode excludes the payment itself).
+      if (receiptNo.trim()) {
+        const existing = await listPaymentsForCustomer(customerId!);
+        const clash = existing.some(
+          (p) => p.receiptNo === receiptNo.trim() && p.id !== params.editId,
+        );
+        if (clash) {
+          setErrors((x) => ({
+            ...x,
+            receipt: `${receiptNo.trim()} is already used for this customer`,
+          }));
+          setSaving(false);
+          return;
+        }
+      }
       if (editing && params.editId) {
         await updatePayment(params.editId, {
           customerId: customerId!,
@@ -201,13 +218,16 @@ export default function AddPaymentScreen() {
           <Field
             testID="add-payment-receipt-no"
             label="Serial No"
-            placeholder="#001"
+            placeholder="Auto after customer"
             value={receiptNo}
             onChangeText={(t) => {
               setReceiptNo(t);
               setReceiptNoEdited(true);
+              if (errors.receipt)
+                setErrors((p) => ({ ...p, receipt: undefined }));
             }}
             autoCapitalize="characters"
+            error={errors.receipt}
             mono
           />
           <Field

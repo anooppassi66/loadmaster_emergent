@@ -372,6 +372,8 @@ export async function addDriver(input: {
   dutyType?: "24h" | "day" | "night";
   monthlySalary?: number;
   dailyRent?: number;
+  userId?: string;
+  loginEnabled?: boolean;
 }): Promise<Driver> {
   const list = await listAllDriversRaw();
   const scope = await getMyAdminScope();
@@ -395,6 +397,8 @@ export async function addDriver(input: {
       !isNaN(input.dailyRent)
         ? input.dailyRent
         : undefined,
+    userId: input.userId || undefined,
+    loginEnabled: input.loginEnabled === true ? true : undefined,
   };
   list.push(d);
   await writeList(K.drivers, list);
@@ -410,6 +414,8 @@ export async function updateDriver(
     dutyType?: "24h" | "day" | "night";
     monthlySalary?: number;
     dailyRent?: number;
+    userId?: string | null;
+    loginEnabled?: boolean;
   },
 ): Promise<Driver | null> {
   // RAW list — writing a scope-filtered list back to storage would
@@ -447,6 +453,16 @@ export async function updateDriver(
             : undefined
           : cur.dailyRent
         : undefined,
+    userId:
+      patch.userId !== undefined
+        ? patch.userId || undefined
+        : cur.userId,
+    loginEnabled:
+      patch.loginEnabled !== undefined
+        ? patch.loginEnabled === true
+          ? true
+          : undefined
+        : cur.loginEnabled,
   };
   list[idx] = next;
   await writeList(K.drivers, list);
@@ -455,11 +471,23 @@ export async function updateDriver(
 }
 export async function deleteDriver(id: string): Promise<void> {
   const list = await listAllDriversRaw();
+  const target = list.find((d) => d.id === id);
   await writeList(
     K.drivers,
     list.filter((d) => d.id !== id),
   );
   pushDelete("drivers", id);
+  // If the driver had a login enabled, disable the linked User row so
+  // the driver can no longer sign in. We do NOT delete the user record
+  // outright — audit history (sign-in events, etc.) is preserved. If
+  // the admin ever recreates the driver they can re-enable the login.
+  if (target?.userId) {
+    try {
+      await updateUser(target.userId, { disabled: true } as any);
+    } catch {
+      /* best-effort — the driver row is gone regardless */
+    }
+  }
 }
 
 // ------------------ Attendance ------------------
@@ -1107,6 +1135,20 @@ export async function listDraftTrips(): Promise<Trip[]> {
 export async function listTripsForCustomer(customerId: string): Promise<Trip[]> {
   const list = await listTrips();
   return list.filter((t) => t.customerId === customerId && isPublishedTrip(t));
+}
+
+/**
+ * All trips assigned to a specific driver in the current admin scope.
+ * Used by the Driver Dashboard so the signed-in driver only ever sees
+ * their own loads. Sorted newest-first for the dashboard list.
+ */
+export async function listTripsForDriver(driverId: string): Promise<Trip[]> {
+  const list = await listTrips();
+  return list
+    .filter((t) => t.driverId === driverId)
+    .sort((a, b) =>
+      (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
+    );
 }
 export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Trip> {
   const list = await listAllTripsRaw();
@@ -2019,6 +2061,9 @@ export async function addUser(input: {
   status?: "active" | "pending" | "rejected";
   gmail?: string;
   businessName?: string;
+  /** For role="driver" — links the User back to the Driver record so
+   *  the driver-dashboard can load their profile / assigned trips. */
+  driverId?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -2036,9 +2081,26 @@ export async function addUser(input: {
     throw new Error("A user with this phone already exists");
   }
   if (list.some((u) => u.role === input.role && verifyPinLocal(input.pin, u))) {
-    throw new Error(
-      `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+    // Drivers are scoped per admin — an admin's driver PIN must not
+    // clash with another driver already under the SAME admin, but it
+    // is fine for two different admins' drivers to share the same
+    // 4-digit PIN (each admin only knows their own drivers).
+    if (input.role !== "driver") {
+      throw new Error(
+        `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+      );
+    }
+    const clashSameAdmin = list.some(
+      (u) =>
+        u.role === "driver" &&
+        (u.createdBy || null) === (input.createdBy ?? null) &&
+        verifyPinLocal(input.pin, u),
     );
+    if (clashSameAdmin) {
+      throw new Error(
+        "Another driver of yours already uses this password. Please choose a different 4-digit PIN.",
+      );
+    }
   }
   const q = (input.securityQuestion || "").trim() || undefined;
   const a = (input.securityAnswer || "").trim();
@@ -2067,6 +2129,7 @@ export async function addUser(input: {
     status: input.status || "active",
     gmail: input.gmail ? input.gmail.trim().toLowerCase() : undefined,
     businessName: input.businessName ? input.businessName.trim() : undefined,
+    driverId: input.driverId || undefined,
   };
   // Push to backend FIRST — if it rejects (dup phone / another Super Admin
   // exists on the server that this device hasn't pulled yet), surface the
@@ -2116,11 +2179,20 @@ export async function updateUser(
   if (typeof patch.pin === "string" && patch.pin.trim()) {
     const newPinPlain = patch.pin.trim();
     const dup = list.find(
-      (u) => u.id !== id && u.role === nextRole && verifyPinLocal(newPinPlain, u),
+      (u) =>
+        u.id !== id &&
+        u.role === nextRole &&
+        // Drivers scope their PIN check per-admin so different admins'
+        // drivers can share the same 4-digit PIN.
+        (nextRole !== "driver" ||
+          (u.createdBy || null) === (target.createdBy || null)) &&
+        verifyPinLocal(newPinPlain, u),
     );
     if (dup) {
       throw new Error(
-        `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
+        nextRole === "driver"
+          ? "Another driver of yours already uses this password. Please choose a different 4-digit PIN."
+          : `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
       );
     }
     pinPlainForWire = newPinPlain;
@@ -2224,7 +2296,9 @@ export async function getMyAdminScope(): Promise<string | null> {
     return active || null;
   }
   if (u.role === "admin") return u.id;
-  // supervisor
+  // supervisor OR driver — both inherit from their creator (the admin
+  // who registered them). Drivers are further restricted at the UI
+  // layer (they only see their own assigned trips on the dashboard).
   return u.createdBy || null;
 }
 

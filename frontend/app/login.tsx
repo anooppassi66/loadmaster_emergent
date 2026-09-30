@@ -147,7 +147,8 @@ export default function LoginScreen() {
       // — AppLockGate will now let us through without a PIN prompt.
       markSessionUnlocked();
       toast.show(`Welcome, ${u.name} 👋`);
-      if (u.role === "supervisor") router.replace("/(tabs)/trips");
+      if (u.role === "driver") router.replace("/driver-dashboard");
+      else if (u.role === "supervisor") router.replace("/(tabs)/trips");
       else router.replace("/(tabs)");
     },
     [refresh, markSessionUnlocked, router, toast],
