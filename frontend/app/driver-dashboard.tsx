@@ -47,7 +47,7 @@ import {
   type SystemNotification,
 } from "../src/store";
 import { apiGetBusinessSettings } from "../src/api";
-import { fullResync, useSyncedLoader } from "../src/sync";
+import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
 import { useAuth } from "../src/auth";
 import type { Driver, Trip } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -186,6 +186,11 @@ export default function DriverDashboardScreen() {
   // Re-run the loader whenever the sync bus fires (e.g. the admin just
   // assigned a trip on their device and this device's poll pulled it).
   useSyncedLoader(load);
+  // Drivers never mount the (tabs) layout, which is where the global
+  // sync poll normally lives — so the dashboard runs its own poll.
+  // This is what makes a deleted / cancelled / newly assigned trip
+  // appear or disappear here WITHOUT a manual refresh.
+  usePoll(5000);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -568,13 +573,18 @@ export default function DriverDashboardScreen() {
             const st = (t.status || "new") as string;
             const dayLabel = tripDateLabel(t);
             const needsLoading = st === "new" || st === "loading";
+            // A load whose trip date has already passed and still isn't
+            // loaded is PENDING — surfaced with an orange pill so the
+            // driver knows it's overdue.
+            const isPending =
+              needsLoading && tripDateISO(t) < todayKey();
             return (
               <View
                 key={t.id}
                 style={styles.tripCard}
                 testID={`driver-trip-${t.id}`}
               >
-                {/* Header: customer + date label + status badge — same
+                {/* Header: customer + date pill + DC badge + status — same
                     look as the Trip Overview New cards. */}
                 <View style={styles.tripHeaderRow}>
                   <Text style={styles.tripCustomer} numberOfLines={1}>
@@ -586,22 +596,34 @@ export default function DriverDashboardScreen() {
                         <Text style={styles.tripDatePillText}>{dayLabel}</Text>
                       </View>
                     ) : null}
+                    {t.dcNo ? (
+                      <View style={styles.tripDcPill}>
+                        <Text style={styles.tripDcPillText}>
+                          DC {t.dcNo}
+                        </Text>
+                      </View>
+                    ) : null}
                     {!isPublishedTrip(t) ? (
                       <View
                         style={[
                           styles.tripStatusPill,
                           {
-                            backgroundColor:
-                              st === "draft" ? "#F59E0B" : "#2563EB",
+                            backgroundColor: isPending
+                              ? "#F59E0B"
+                              : st === "draft"
+                                ? "#F59E0B"
+                                : "#2563EB",
                           },
                         ]}
                       >
                         <Text style={styles.tripStatusPillText}>
-                          {st === "draft"
-                            ? "IN REVIEW"
-                            : st === "loading"
-                              ? "LOADING"
-                              : "NEW"}
+                          {isPending
+                            ? "PENDING"
+                            : st === "draft"
+                              ? "IN REVIEW"
+                              : st === "loading"
+                                ? "LOADING"
+                                : "NEW"}
                         </Text>
                       </View>
                     ) : null}
@@ -626,10 +648,13 @@ export default function DriverDashboardScreen() {
                   <Ionicons name="calendar-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText}>
                     Trip Date: {tripDateISO(t)}
-                    {t.dcNo ? `  ·  DC ${t.dcNo}` : ""}
                   </Text>
                 </View>
-                {t.driverName ? (
+                {/* Show WHO assigned the load, not the driver's own
+                    name (the driver already knows who they are). Falls
+                    back to the driver name for trips assigned before
+                    this field existed. */}
+                {t.assignedByName || t.driverName ? (
                   <View style={styles.tripRow}>
                     <Ionicons
                       name="person-circle-outline"
@@ -637,7 +662,9 @@ export default function DriverDashboardScreen() {
                       color={colors.brandPrimary}
                     />
                     <Text style={styles.tripDriverText}>
-                      Driver: {t.driverName}
+                      {t.assignedByName
+                        ? `Assigned by: ${t.assignedByName}`
+                        : `Driver: ${t.driverName}`}
                     </Text>
                   </View>
                 ) : null}
@@ -1002,6 +1029,21 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#B45309",
     letterSpacing: 0.6,
+  },
+  // DC number as a proper badge — sits next to the date pill in the
+  // card header instead of inline text on the date row.
+  tripDcPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: colors.brandSecondary,
+  },
+  tripDcPillText: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.onBrandSecondary,
+    letterSpacing: 0.6,
+    fontFamily: monoFont,
   },
   tripStatusPill: {
     paddingHorizontal: 8,

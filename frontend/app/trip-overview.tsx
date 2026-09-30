@@ -18,6 +18,7 @@ import {
   cancelTrip,
   deleteTrip,
   formatDate,
+  getCurrentUser,
   listDrivers,
   listTrips,
   pushSystemNotification,
@@ -305,9 +306,12 @@ export default function TripOverviewScreen() {
     async (trip: Trip, driver: Driver) => {
       setAssigning(true);
       try {
+        const me = await getCurrentUser();
         await updateTrip(trip.id, {
           driverId: driver.id,
           driverName: driver.name,
+          assignedByUserId: me?.id || null,
+          assignedByName: me?.name || null,
         });
         // Notify the driver — only when their login is enabled (the
         // Driver record carries the linked userId) AND the assignment
@@ -494,7 +498,6 @@ export default function TripOverviewScreen() {
         options={drivers.map((d) => ({
           id: d.id,
           label: d.name,
-          hint: d.phone || undefined,
         }))}
         onSelect={onPickDriver}
         emptyText="No drivers yet — add one from Manage → Drivers"

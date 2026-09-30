@@ -466,6 +466,9 @@ class Trip(BaseModel):
     costPerUnit: Optional[float] = None
     vehicleId: Optional[str] = None
     driverId: Optional[str] = None
+    # Who assigned the trip to the driver (Trip Overview "Assign Driver").
+    assignedByUserId: Optional[str] = None
+    assignedByName: Optional[str] = None
     status: Optional[str] = "published"  # "draft" | "published"
     createdByUserId: Optional[str] = None
     approvedByUserId: Optional[str] = None

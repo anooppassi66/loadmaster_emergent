@@ -132,6 +132,12 @@ export type Trip = {
   costPerUnit?: number; // legacy fallback
   vehicleId?: string | null;
   driverId?: string | null;
+  /** Who assigned this trip to the driver (set by the Trip Overview
+   *  "Assign Driver" flow). Shown on the driver's own dashboard as
+   *  "Assigned by: {name}" so the card doesn't waste a row repeating
+   *  the driver's own name. */
+  assignedByUserId?: string | null;
+  assignedByName?: string | null;
   createdAt: string;
   // Draft workflow (Supervisor creates → Admin approves)
   // Extended lifecycle for the "Create New Trip → Loading → Draft"

@@ -2643,3 +2643,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `_layout.tsx` AuthGate: drivers may now open `add-trip` (loading step for their assigned trips) in addition to `driver-dashboard` and `profile`.
 **Files changed:** `frontend/app/driver-dashboard.tsx`, `frontend/app/_layout.tsx`.
 **Verified:** preview E2E — Ramu Driver (9887766777/5555) sees overview-style cards (Sandeep · 6MM · Trip Date 2026-09-26 · DC 45 · Driver: Ramu Driver + blue Loading button); tapping Loading opens the locked Loading form with "Save & Move to Draft". ESLint clean.
+
+### Fix — Driver dashboard live delete-sync + card polish
+- User: "Whenever admin/supervisor delete trip, driver assign also delete without refresh. In assign card don't show driver number, show only assign name. DC add badge. Pending loads showing also."
+- **Root cause (no live updates for drivers)**: the global 5s sync poll (`usePoll`) was only mounted inside `(tabs)/_layout.tsx`, which drivers never render. `driver-dashboard.tsx` now runs its own `usePoll(5000)` — deleted/cancelled trips disappear and new assignments appear on the driver's screen within ~5 seconds, no refresh.
+- **Assign picker**: options now show driver NAMES only (phone hint removed).
+- **Assigner tracking**: Trip gains `assignedByUserId` / `assignedByName` (types + backend model + recorded in `commitAssign` from the current user). Driver dashboard cards show "Assigned by: {name}" instead of repeating the driver's own name (falls back to "Driver: {name}" for legacy rows).
+- **DC badge**: the DC number is now a proper pill badge in the card header (next to TODAY/NEW) instead of inline "· DC n" text.
+- **Pending loads**: past-dated, not-yet-loaded trips get an orange PENDING pill on the driver dashboard.
+**Files changed:** `frontend/src/types.ts`, `frontend/src/store.ts`, `backend/server.py`, `frontend/app/trip-overview.tsx`, `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview E2E — picker lists names only; admin assigns Lake trip to Ramu → card shows "Assigned by: Ravindar"; soft-deleting the trip via the backend drops the card on the OPEN driver dashboard within one poll (3 → 2 cards, Assigned Loads 2, Month 2) with no refresh. ESLint clean.
