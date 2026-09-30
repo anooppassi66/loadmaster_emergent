@@ -2603,3 +2603,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Credentials for testing added to `/app/memory/test_credentials.md`.
 **Files changed:** `frontend/src/types.ts`, `frontend/src/auth.tsx`, `frontend/src/store.ts`, `frontend/app/_layout.tsx`, `frontend/app/login.tsx`, `frontend/app/add-driver.tsx`, `frontend/app/users.tsx`, `frontend/app/driver-dashboard.tsx` (new), `backend/server.py`.
 **Verified:** preview E2E — Admin Ravi (9666505054/9666) → Add Driver "Ramu Driver" 9887766777 with PIN 5555 + login toggle ON → sign out → sign in as 9887766777/5555 → Driver Dashboard renders with profile (₹18,000 salary, ₹600/day, Day Duty), Today/Month stats (1 trip, 29 tons, 0 KM), assigned load DC 1 (Sandeep · M.Sand · 29T); tapping "Present" fires green toast and highlights the chip; Logout returns to Login screen. ESLint + Python parse clean, backend restarted.
+
+### Polish — Company name in Driver Dashboard header
+- User: "header also company name showing".
+- Driver Dashboard header now shows the tenant's business name (gold, uppercase) above the "Hello, {Driver}" greeting. Online: from `apiGetBusinessSettings(scope)`; offline: falls back to the admin's registered `businessName` from the users cache. Blank if neither exists (header renders cleanly either way).
+**Files changed:** `frontend/app/driver-dashboard.tsx`.
+**Verified:** preview — Ramu Driver (9887766777/5555) signs in; header shows "PRASARA AGGREGATE / Hello, / Ramu Driver" with Logout pill. ESLint clean.

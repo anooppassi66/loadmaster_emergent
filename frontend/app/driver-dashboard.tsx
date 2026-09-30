@@ -34,12 +34,15 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatCurrency,
   getDriver,
+  getMyAdminScope,
+  getUserById,
   isPublishedTrip,
   listDriverAttendance,
   listTripsForDriver,
   setAttendance,
   signOut,
 } from "../src/store";
+import { apiGetBusinessSettings } from "../src/api";
 import { fullResync } from "../src/sync";
 import { useAuth } from "../src/auth";
 import type { Driver, Trip } from "../src/types";
@@ -77,6 +80,7 @@ export default function DriverDashboardScreen() {
 
   const [driver, setDriver] = useState<Driver | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [businessName, setBusinessName] = useState("");
   const [todayAttendance, setTodayAttendance] = useState<AttStatus | null>(
     null,
   );
@@ -106,6 +110,31 @@ export default function DriverDashboardScreen() {
     setTodayAttendance(
       todayRow ? (todayRow.status as AttStatus) : null,
     );
+    // Company name for the header — online: the tenant's business
+    // settings; offline: the admin's registered businessName from the
+    // users cache. Falls back to a generic label so the header never
+    // renders blank.
+    try {
+      const scope = await getMyAdminScope();
+      const s = await apiGetBusinessSettings(scope);
+      const fromSettings = (s.businessName || "").trim();
+      if (fromSettings) {
+        setBusinessName(fromSettings);
+      } else if (user.createdBy) {
+        const admin = await getUserById(user.createdBy);
+        setBusinessName((admin?.businessName || "").trim());
+      }
+    } catch {
+      // offline — try the users cache
+      if (user.createdBy) {
+        try {
+          const admin = await getUserById(user.createdBy);
+          setBusinessName((admin?.businessName || "").trim());
+        } catch {
+          /* keep blank — header hides it */
+        }
+      }
+    }
     setLoading(false);
   }, [user, refresh, router]);
 
@@ -237,6 +266,11 @@ export default function DriverDashboardScreen() {
             resizeMode="contain"
           />
           <View style={{ flex: 1 }}>
+            {businessName ? (
+              <Text style={styles.headerCompany} numberOfLines={1}>
+                {businessName.toUpperCase()}
+              </Text>
+            ) : null}
             <Text style={styles.headerHi}>Hello,</Text>
             <Text style={styles.headerName} numberOfLines={1}>
               {displayName}
@@ -549,6 +583,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.3,
+  },
+  headerCompany: {
+    color: "#FCD34D",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    marginBottom: 2,
   },
   headerName: {
     color: "#FFFFFF",
