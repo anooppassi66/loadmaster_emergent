@@ -2685,3 +2685,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `(tabs)/trips.tsx` sections now group trips by trip DATE (YYYY-MM-DD), newest day first. Headers read "Wed, 30 Sep 2026 — 1 LOAD" with the day total on the right (same totals logic: sale amount for admins, purchase qty×rate for supervisors, drafts excluded from the amount and counted as "N PENDING"). The Month filter still works — it just narrows the trips before day-grouping.
 **Files changed:** `frontend/app/(tabs)/trips.tsx`.
 **Verified:** preview — admin Trips page shows per-day sections: "Wed, 30 Sep 2026 · 1 LOAD · ₹16,730.00", "Tue, 29 Sep 2026 · 3 LOADS · 1 PENDING · ₹49,740.00", etc. ESLint clean.
+
+### Change — DC number is now a locked, auto-generated serial
+- User: "Change ONLY the DC Number to a proper sequential serial number — DC numbers must be generated automatically in serial order (DC 68, 69, 70, 71…)".
+- `add-trip.tsx`: the DC / No input is now LOCKED (green read-only box like the customer/material fields) showing "DC 71" — no more manual typing. Auto-numbering continues to come from `nextDcFromTrips(listTrips())` = highest numeric DC in the admin's scope + 1; `create-new-trip.tsx` already generates sequential DCs per material-load row (68, 69, 70, 71…).
+- Housekeeping: removed the leftover "DC 99" test trip so the real sequence continues at 71.
+**Files changed:** `frontend/app/add-trip.tsx`.
+**Verified:** preview E2E — Create New Trip generated DC 71 automatically after DC 70; opening the trip in Add Trip shows "DC 71" as a locked, non-editable field. ESLint clean.

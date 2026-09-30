@@ -980,13 +980,16 @@ export default function AddTripScreen() {
               />
             </View>
             <View style={styles.dcCol}>
+              {/* DC No is AUTO-GENERATED as a running serial (DC 68, 69,
+                  70…) and locked — manual edits would break the
+                  sequence and invite duplicates. */}
               <Field
                 testID="add-trip-dcno"
                 label="DC / No"
-                placeholder="Delivery challan number"
-                value={dcNo}
-                onChangeText={setDcNo}
-                keyboardType="number-pad"
+                placeholder="Auto"
+                value={dcNo ? `DC ${dcNo}` : "Auto"}
+                locked
+                mono
               />
             </View>
           </View>
