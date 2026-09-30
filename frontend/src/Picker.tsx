@@ -224,8 +224,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 14,
+    paddingVertical: 14,
+    // Match the shared Field input typography (16px, regular, system
+    // font) so search boxes, dropdowns and text fields read identically.
+    fontSize: 16,
     marginBottom: spacing.md,
     color: colors.onSurface,
   },

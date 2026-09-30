@@ -530,8 +530,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
     color: colors.onSurface,
     // Zeroing the outline avoids the harsh RNW focus ring inside the pill.
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),

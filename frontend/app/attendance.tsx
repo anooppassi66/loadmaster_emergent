@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: colors.onSurface,
-    fontSize: 14,
+    fontSize: 16,
     padding: 0,
   },
   empty: {

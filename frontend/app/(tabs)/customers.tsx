@@ -786,8 +786,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 14,
+    paddingVertical: 14,
+    // Shared input typography — matches Field/SelectRow/Picker search.
+    fontSize: 16,
     color: colors.onSurface,
   },
   searchRow: {

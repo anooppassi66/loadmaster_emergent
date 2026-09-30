@@ -2704,3 +2704,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `add-trip.tsx` unit toggle now shows "M.Ton" (was "Metric Ton"). Single occurrence; no other screens referenced the label.
 **Files changed:** `frontend/app/add-trip.tsx`.
 **Verified:** preview — toggle shows "M.Ton | KG".
+
+### Polish — One consistent input/placeholder typography app-wide
+- User: the "Select driver first" placeholder (Bhatta field) must match "Select driver" exactly; apply ONE consistent input/placeholder typography across all inputs, dropdowns, selectors and text fields.
+- Root cause: numeric fields used the `mono` prop (monospace font) while selectors used the system font. Fix centralised in `src/ui.tsx` — `Field` now ignores `mono` (kept as a deprecated no-op prop so the ~40 call sites are untouched); every Field input + SelectRow + Picker search renders the same system font at 16px / regular weight. Search bars in `(tabs)/trips.tsx`, `(tabs)/customers.tsx`, `bills.tsx` and `attendance.tsx` were bumped from 14px (and weight 600 on bills) to the shared 16px/regular style.
+**Files changed:** `frontend/src/ui.tsx`, `frontend/src/Picker.tsx`, `frontend/app/(tabs)/trips.tsx`, `frontend/app/(tabs)/customers.tsx`, `frontend/app/bills.tsx`, `frontend/app/attendance.tsx`.
+**Verified:** preview — computed styles of the Bhatta placeholder and the "Select driver" selector are identical (system font, 16px, 400, normal). ESLint clean.

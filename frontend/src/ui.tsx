@@ -77,6 +77,10 @@ function getButtonPalette(variant: NonNullable<ButtonProps["variant"]>, disabled
 type FieldProps = TextInputProps & {
   label: string;
   testID?: string;
+  /** @deprecated Kept for call-site compatibility — ALL inputs now use
+   *  one consistent typography (system font, 16px, regular weight) so
+   *  placeholders like "Select driver first" match selector text like
+   *  "Select driver" exactly. The prop is accepted but ignored. */
   mono?: boolean;
   right?: React.ReactNode;
   error?: string | null;
@@ -88,7 +92,7 @@ type FieldProps = TextInputProps & {
   inputWrapStyle?: object;
 };
 
-export function Field({ label, right, mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
+export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
   return (
     <View style={s.fieldWrap}>
       <Text style={[s.fieldLabel, labelStyle]}>{label}</Text>
@@ -108,7 +112,6 @@ export function Field({ label, right, mono, style, labelStyle, inputWrapStyle, t
           editable={locked ? false : editable}
           style={[
             s.fieldInput,
-            mono ? { fontFamily: monoFont } : null,
             style as any,
           ]}
           {...rest}
