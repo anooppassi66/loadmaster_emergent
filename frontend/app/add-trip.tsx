@@ -1727,8 +1727,11 @@ export default function AddTripScreen() {
               with this trip's id so the driver's advance history shows
               a "View Trip" link. The design mirrors the supervisor-advance
               workflow where the admin can give AND use money in one go
-              from the trip creation screen. */}
-          {driverId ? (
+              from the trip creation screen.
+              Hidden for drivers on the Loading page (per client request)
+              — drivers only get the Payment Type section; advances are
+              given from the Advances page by the admin. */}
+          {driverId && !isDriver ? (
             <View
               style={styles.allowanceBox}
               testID="add-trip-driver-advance-box"

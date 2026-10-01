@@ -2748,3 +2748,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Save**: drivers now persist `paymentSource` on the trip payload (was forced "admin_paid"). Edit/reopen prefills the saved value (same code path as supervisor).
 - **Advance History (`driver-advance-history/[id].tsx`)**: advance-paid trip purchases merge in as "Used on Trip · Advance Payment · DC x" rows so the balance matches MY WALLET and the admin Advances card everywhere. Synthetic trip rows hide the Delete button (they're not expense records).
 - Verified E2E: driver wallet ₹500 → Loading → qty 2 × rate 100 → Advance Payment → Save & Move to Draft → wallet ₹300; trip synced with paymentSource="advance" + loadingByName; history shows −₹200 row; admin-side unaffected.
+
+## 2026-10-01 — Driver Advance Box Removed from Driver Loading Page
+- Per client request, the **Driver Advance Wallet box** (Give Advance for Trip + Use from Advance) no longer renders on the Loading page when the viewer is a driver (`driverId && !isDriver` gate in `add-trip.tsx`). Drivers keep the Payment Type (Advance/Company) section, locked driver row, and bhatta field. Admin/supervisor trip screens are unchanged — they still see the full advance box.
