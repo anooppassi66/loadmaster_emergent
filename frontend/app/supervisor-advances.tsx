@@ -204,6 +204,9 @@ export default function SupervisorAdvancesScreen() {
         <View style={styles.summaryCard} testID="advances-summary">
           <Text style={styles.summaryLbl}>Total Outstanding</Text>
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
             style={[
               styles.summaryAmt,
               totals.remaining < 0 && { color: "#B91C1C" },
@@ -448,7 +451,12 @@ export default function SupervisorAdvancesScreen() {
                   <View style={styles.cardBigRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.bigLbl}>Advance Balance</Text>
-                      <Text style={styles.bigAmt}>
+                      <Text
+                        style={styles.bigAmt}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.65}
+                      >
                         {formatCurrency(d.remaining)}
                       </Text>
                     </View>
@@ -564,7 +572,15 @@ function SummaryCell({
         <View style={[styles.summaryDot, { backgroundColor: tone }]} />
         <Text style={styles.summaryCellLbl}>{label}</Text>
       </View>
-      <Text style={styles.summaryCellVal}>{value}</Text>
+      {/* One line always — long amounts shrink instead of wrapping. */}
+      <Text
+        style={styles.summaryCellVal}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.65}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
@@ -572,7 +588,14 @@ function Cell({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.cell}>
       <Text style={styles.cellLbl}>{label}</Text>
-      <Text style={styles.cellVal}>{value}</Text>
+      <Text
+        style={styles.cellVal}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
+        {value}
+      </Text>
     </View>
   );
 }
@@ -1083,7 +1106,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: 0.4,
@@ -1146,14 +1169,14 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   summaryLbl: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   summaryAmt: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: "900",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
@@ -1187,7 +1210,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   summaryCellLbl: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -1195,7 +1218,7 @@ const styles = StyleSheet.create({
   },
   summaryCellVal: {
     color: colors.onSurface,
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.2,
@@ -1238,15 +1261,15 @@ const styles = StyleSheet.create({
   avatarText: {
     fontWeight: "900",
     color: colors.brandPrimary,
-    fontSize: 15,
+    fontSize: 14,
   },
   name: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
   },
   role: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.4,
@@ -1256,14 +1279,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   bigLbl: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   bigAmt: {
-    fontSize: 24,
+    fontSize: 21,
     fontWeight: "900",
     color: colors.brandPrimary,
     fontVariant: ["tabular-nums"],
@@ -1279,14 +1302,14 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   cellLbl: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "700",
     color: colors.muted,
     letterSpacing: 0.3,
     textTransform: "uppercase",
   },
   cellVal: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "800",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],

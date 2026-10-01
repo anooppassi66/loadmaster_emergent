@@ -2819,3 +2819,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - New field `advanceDate` (YYYY-MM-DD of the advance section) added end-to-end: `Expense` + `SupervisorLedger` models (server.py), `Expense`/`SupervisorLedgerEntry` types, `SupervisorLedgerRow`, `addSupervisorLedgerEntry`/`addSupervisorSettlement`/`addDriverSettlement` opts, and balance row mapping in `getSupervisorBalance`/`getDriverBalance`.
 - Ledger page: `settleAdvanceDate` state set by `openSectionSettle`; `submitSettle` writes both `date` (user-picked, calendar) and `advanceDate` (section). Section memo attaches settlements by `advanceDate`, falling back to same-date for legacy rows; settlement entries are chronological and always display "Settlement for {selected date}".
 - Verified E2E (Ramu): 01-10 card (₹40,000) → SETTLE prefilled ₹40,000/date 01-10 → picked 30-09 + ₹5,000 → entry shows "Settlement for 30-09-2026" INSIDE the 01-10 card, Remaining ₹35,000 badge; 29-09 card untouched (SETTLED); no stray 30-09 section; Mongo row has date=2026-09-30 + advanceDate=2026-10-01.
+
+## 2026-10-01 — Advances Page Typography Refinement (compact, no-wrap)
+- Scoped to `supervisor-advances.tsx` (shared by Driver Advances + Supervisor Advances pages). Same font family/design system — only sizes refined ~10-15% down:
+  - Total Outstanding amount 32→28; Given/Used/Settled cell values 15→13; card Advance Balance 24→21; grid cell values 14→12; name 16→15; labels 11/10→10/9; section title 13→12.
+- Fixed the wrap bug ("₹1,20,5 00.00" breaking): every amount text (Total Outstanding, Given/Used/Settled cells, Advance Balance, grid cells) now has `numberOfLines={1} adjustsFontSizeToFit` with a minimumFontScale — amounts shrink instead of wrapping, always one line.
+- Verified live + programmatically (zero wrapped ₹ amounts in summary and driver cards at 390px width).
