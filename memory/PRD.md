@@ -2825,3 +2825,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Total Outstanding amount 32→28; Given/Used/Settled cell values 15→13; card Advance Balance 24→21; grid cell values 14→12; name 16→15; labels 11/10→10/9; section title 13→12.
 - Fixed the wrap bug ("₹1,20,5 00.00" breaking): every amount text (Total Outstanding, Given/Used/Settled cells, Advance Balance, grid cells) now has `numberOfLines={1} adjustsFontSizeToFit` with a minimumFontScale — amounts shrink instead of wrapping, always one line.
 - Verified live + programmatically (zero wrapped ₹ amounts in summary and driver cards at 390px width).
+
+## 2026-10-01 — Advances Page Typography: Second Size Decrease
+- User asked for a further font decrease (their screenshot showed the pre-fix state). Applied another step on `supervisor-advances.tsx`: Total Outstanding 28→25, Given/Used/Settled 13→12, Advance Balance 21→18, grid values 12→11, driver name 15→14. Hierarchy intact, zero wrapping (verified at 390px).

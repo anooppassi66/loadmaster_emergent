@@ -1176,7 +1176,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   summaryAmt: {
-    fontSize: 28,
+    fontSize: 25,
     fontWeight: "900",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
@@ -1218,7 +1218,7 @@ const styles = StyleSheet.create({
   },
   summaryCellVal: {
     color: colors.onSurface,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "900",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.2,
@@ -1264,7 +1264,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   name: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
   },
@@ -1286,7 +1286,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   bigAmt: {
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: "900",
     color: colors.brandPrimary,
     fontVariant: ["tabular-nums"],
@@ -1309,7 +1309,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   cellVal: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
