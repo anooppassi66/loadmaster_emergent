@@ -2851,9 +2851,14 @@ export async function getDriverBalance(driverId: string): Promise<{
   const expenses = (await readList<Expense>(K.expenses)).filter(
     (e) => (e.driverId || "") === driverId,
   );
+  // paymentSource="admin_paid" rows are shown in history but excluded
+  // from wallet totals so the hero card tracks only wallet activity.
+  const walletOnly = (e: Expense) =>
+    (e.paymentSource || "advance") !== "admin_paid";
   const advances = expenses.filter(
     (e) => (e.category || "").toLowerCase() === "driver advance",
   );
+  const walletAdvances = advances.filter(walletOnly);
   const usages = expenses.filter(
     (e) => (e.category || "").toLowerCase() === "driver advance used",
   );
@@ -2861,7 +2866,10 @@ export async function getDriverBalance(driverId: string): Promise<{
     (e) => (e.category || "").toLowerCase() === "driver salary",
   );
 
-  const totalAdvance = advances.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalAdvance = walletAdvances.reduce(
+    (s, e) => s + (e.amount || 0),
+    0,
+  );
   const totalExpenses = usages.reduce((s, e) => s + (e.amount || 0), 0);
   const totalSettled = settlements.reduce((s, e) => s + (e.amount || 0), 0);
   // "Trip Purchases" cell is advance that was consumed inside a trip
@@ -2887,6 +2895,7 @@ export async function getDriverBalance(driverId: string): Promise<{
 
   const rows: SupervisorLedgerRow[] = [];
   for (const e of advances) {
+    const isAdminPaid = (e.paymentSource || "advance") === "admin_paid";
     rows.push({
       // Prefix with "E:" so the balance screen's edit/delete logic
       // (which keys off the "L:" prefix for ledger-only rows) never
@@ -2894,8 +2903,10 @@ export async function getDriverBalance(driverId: string): Promise<{
       id: `E:${e.id}`,
       kind: "advance",
       date: (e.date || "").slice(0, 10),
-      amount: e.amount || 0,
-      label: "Advance received",
+      // Admin-paid rows show up in history with 0 amount so they
+      // don't inflate the day's totals in the group header.
+      amount: isAdminPaid ? 0 : e.amount || 0,
+      label: isAdminPaid ? "Admin direct payment" : "Advance received",
       note: e.note || undefined,
       createdAt: e.createdAt,
       paymentMethod: e.paymentMethod || null,
@@ -2997,15 +3008,24 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
     listExpenses(),
   ]);
   const today = new Date().toISOString().slice(0, 10);
+  // Advances paid DIRECTLY by admin (paymentSource="admin_paid") do
+  // NOT touch the driver's wallet balance — they stay as audit rows
+  // in history but are excluded from Total Advance and Today totals.
+  const walletOnly = (e: Expense) => (e.paymentSource || "advance") !== "admin_paid";
   const out: DriverAdvanceCard[] = drivers.map((d) => {
     const mine = expenses.filter((e) => (e.driverId || "") === d.id);
     const totalAdvance = mine
-      .filter((e) => (e.category || "").toLowerCase() === "driver advance")
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver advance" &&
+          walletOnly(e),
+      )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const todayAdvance = mine
       .filter(
         (e) =>
           (e.category || "").toLowerCase() === "driver advance" &&
+          walletOnly(e) &&
           (e.date || "").startsWith(today),
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -3058,6 +3078,11 @@ export async function addDriverAdvance(
     date?: string;
     paymentMethod?: string;
     note?: string;
+    /** When "admin_paid" the row is kept in history but excluded from
+     *  the driver's wallet balance (admin handed cash directly to the
+     *  driver and will track reimbursement outside the wallet). Mirrors
+     *  the supervisor paymentSource contract. */
+    paymentSource?: "advance" | "admin_paid";
   } = {},
 ) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
@@ -3070,6 +3095,7 @@ export async function addDriverAdvance(
       (opts.paymentMethod ? `${opts.paymentMethod} advance` : "Advance"),
     driverId,
     paymentMethod: opts.paymentMethod,
+    paymentSource: opts.paymentSource || "advance",
   } as any);
 }
 

@@ -1,12 +1,14 @@
 # GSM Suppliers — Product Requirements
 
-## Latest changes (Oct 2026 — Driver Advance Parity v3)
-- **Shared Balance Page**: Tapping a driver advance card now opens `/supervisor-balance/[id]?type=driver` — the EXACT same screen supervisors see (same hero card: Remaining Balance + Total Advance / Today's Expenses / Total Expenses / Settled / Trip Purchases / Diesel/Fuel; same "Advance Received — Today" section with See All; same "Transaction History — Today" section with See History). Zero new design, zero duplication: a single `type=driver` query param swaps the data source and the save targets.
-- **New backend helper**: `getDriverBalance(driverId)` returns the same shape as `getSupervisorBalance`, computed from the driver's Advance / Advance Used / Salary expenses.
-- **Expenses list no longer shows driver wallet rows**: Driver Advance, Driver Salary and Driver Advance Used expenses remain in storage (and show on the driver's own balance page) but are hidden from the main Expenses screen so daily overheads stay clean.
-- **Give Advance for Trip (Add Trip)**: Picking a driver reveals two companion inputs — Give Advance for Trip (with method chips) and Use from Advance (with Use All). Both tag their expense row with the trip id so the driver's advance history shows a "View Trip" link.
+## Latest changes (Oct 2026 — Driver Advance Parity v4)
+- **Admin Direct Pay toggle (Add Trip)**: Below the Give Advance for Trip method chips, a new toggle lets the admin pick **Driver Wallet** (default — credited to wallet, reduces on usage) or **Admin Direct Pay** (cash handed over directly — logged for audit but does not touch the wallet balance). Mirrors the Supervisor Advance Payment vs Company Payment toggle.
+- **Driver Loading page**: Drivers execute trips via the same Add Trip screen (opened in editing mode with `editId`), so the Give Advance / Use from Advance / Admin Direct Pay options surface automatically on the Driver Loading flow too.
+- **Shared Balance Page**: Tapping any driver advance card opens `/supervisor-balance/[id]?type=driver` — the exact same layout the supervisor sees (Remaining Balance hero + 6-cell grid + Advance Received Today + Transaction History Today + See History). Zero visual duplication; a `type=driver` query param switches the data source and save targets.
+- **Driver Balance helper**: `getDriverBalance()` returns the same shape as `getSupervisorBalance()`, computed from Driver Advance / Driver Advance Used / Driver Salary expenses, with `paymentSource="admin_paid"` rows kept in history but excluded from wallet totals.
+- **Give Advance for Trip (Add Trip)**: Picking a driver reveals Give Advance for Trip (with method chips + payment-source toggle) and Use from Advance (with Use All). Both tag their expense row with the trip id for cross-linking.
 - **Driver Advances page**: Each driver card shows Advance Balance / Total Advance / Today / Total Used / Settled with inline Give/Settle popups (shared with supervisor cards via a `kind` prop).
-- **Advance Give chooser**: Home → "Advance Give" opens a sheet; each option routes to the Advances page filtered to supervisors-only or drivers-only.
+- **Advance Give chooser**: Home → Advance Give opens a sheet; each option routes to the Advances page filtered to the selected mode.
+- **Expenses list stays clean**: Driver Advance / Salary / Advance Used rows are hidden from the main Expenses screen but kept visible on the driver's balance page and history.
 - **Rejection Reason Note (Super Admin)**: Rejecting a pending admin prompts for a short reason surfaced on the admin's next sign-in attempt.
 
 ## Overview

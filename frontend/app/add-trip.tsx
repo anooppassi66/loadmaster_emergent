@@ -138,6 +138,14 @@ export default function AddTripScreen() {
   // Payment method for the "Give Advance" row — Cash by default, same
   // chip set the Advances popup uses.
   const [advanceGiveMethod, setAdvanceGiveMethod] = useState<string>("Cash");
+  // Payment SOURCE for the "Give Advance" row:
+  //   • "advance"    — adds to the driver's wallet (tracked in balance)
+  //   • "admin_paid" — admin hands cash directly, logged in history
+  //                    only (not counted in wallet)
+  // Mirrors the supervisor Advance Payment vs Company Payment toggle.
+  const [advanceGiveSource, setAdvanceGiveSource] = useState<
+    "advance" | "admin_paid"
+  >("advance");
   // Live cached balance for the currently-selected driver. Updated
   // whenever the driver picker changes OR the screen regains focus
   // (so if the admin opens the Advances page and tops up in parallel,
@@ -939,7 +947,11 @@ export default function AddTripScreen() {
         const row = await addDriverAdvance(driverId, amt, {
           date: dayKey,
           paymentMethod: advanceGiveMethod,
-          note: `${advanceGiveMethod} advance for ${dcLabel}`,
+          paymentSource: advanceGiveSource,
+          note:
+            advanceGiveSource === "admin_paid"
+              ? `${advanceGiveMethod} direct pay for ${dcLabel}`
+              : `${advanceGiveMethod} advance for ${dcLabel}`,
         });
         // addDriverAdvance doesn't take tripId yet — patch the row so
         // the "View Trip" button on the advance history has a target.
@@ -959,7 +971,9 @@ export default function AddTripScreen() {
       }
     };
     const advanceGiveToast = (saved: number | null) =>
-      saved ? ` · ${formatCurrency(saved)} advance given` : "";
+      saved
+        ? ` · ${formatCurrency(saved)} ${advanceGiveSource === "admin_paid" ? "direct pay" : "advance given"}`
+        : "";
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
@@ -1716,30 +1730,82 @@ export default function AddTripScreen() {
                 mono
               />
               {advanceGive && parseFloat(advanceGive) > 0 ? (
-                <View style={styles.advanceMethodRow}>
-                  {ADVANCE_METHODS.map((m) => (
+                <>
+                  <View style={styles.advanceMethodRow}>
+                    {ADVANCE_METHODS.map((m) => (
+                      <Pressable
+                        key={m}
+                        onPress={() => setAdvanceGiveMethod(m)}
+                        style={[
+                          styles.advanceMethodBtn,
+                          advanceGiveMethod === m &&
+                            styles.advanceMethodBtnActive,
+                        ]}
+                        testID={`add-trip-advance-method-${m}`}
+                      >
+                        <Text
+                          style={[
+                            styles.advanceMethodText,
+                            advanceGiveMethod === m &&
+                              styles.advanceMethodTextActive,
+                          ]}
+                        >
+                          {m}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {/* Payment source toggle — mirrors the supervisor
+                      Advance Payment vs Company Payment toggle so the
+                      admin can decide whether this advance should flow
+                      through the driver's wallet or be a one-off cash
+                      hand-off that doesn't affect the balance. */}
+                  <View style={styles.advanceSourceRow}>
                     <Pressable
-                      key={m}
-                      onPress={() => setAdvanceGiveMethod(m)}
+                      onPress={() => setAdvanceGiveSource("advance")}
                       style={[
-                        styles.advanceMethodBtn,
-                        advanceGiveMethod === m &&
-                          styles.advanceMethodBtnActive,
+                        styles.advanceSourceBtn,
+                        advanceGiveSource === "advance" &&
+                          styles.advanceSourceBtnActive,
                       ]}
-                      testID={`add-trip-advance-method-${m}`}
+                      testID="add-trip-advance-source-wallet"
                     >
                       <Text
                         style={[
-                          styles.advanceMethodText,
-                          advanceGiveMethod === m &&
-                            styles.advanceMethodTextActive,
+                          styles.advanceSourceText,
+                          advanceGiveSource === "advance" &&
+                            styles.advanceSourceTextActive,
                         ]}
                       >
-                        {m}
+                        Driver Wallet
                       </Text>
                     </Pressable>
-                  ))}
-                </View>
+                    <Pressable
+                      onPress={() => setAdvanceGiveSource("admin_paid")}
+                      style={[
+                        styles.advanceSourceBtn,
+                        advanceGiveSource === "admin_paid" &&
+                          styles.advanceSourceBtnActive,
+                      ]}
+                      testID="add-trip-advance-source-admin"
+                    >
+                      <Text
+                        style={[
+                          styles.advanceSourceText,
+                          advanceGiveSource === "admin_paid" &&
+                            styles.advanceSourceTextActive,
+                        ]}
+                      >
+                        Admin Direct Pay
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.allowanceHint}>
+                    {advanceGiveSource === "advance"
+                      ? "Credited to the driver's wallet — reduces when they use advance on trips."
+                      : "Cash handed over directly — logged for audit but does not touch the wallet balance."}
+                  </Text>
+                </>
               ) : null}
 
               {/* ---- Use from Advance ---- */}
@@ -2077,6 +2143,36 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   advanceMethodTextActive: {
+    color: colors.onBrand,
+  },
+  // Payment-source toggle (Driver Wallet / Admin Direct Pay) rendered
+  // below the method chips. Reuses the paymentSource visual style
+  // from the supervisor flow for consistency.
+  advanceSourceRow: {
+    flexDirection: "row",
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.sm,
+    gap: 6,
+  },
+  advanceSourceBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  advanceSourceBtnActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  advanceSourceText: {
+    fontSize: 13,
+    color: colors.onSurface,
+    fontWeight: "700",
+  },
+  advanceSourceTextActive: {
     color: colors.onBrand,
   },
   errorText: {
