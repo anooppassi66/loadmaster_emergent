@@ -2779,3 +2779,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bug: `supervisor-advances.tsx` summary card ALWAYS folded supervisor + driver totals together, so the Driver Advances page showed −₹1,85,220 (driver −5,970 mixed with supervisor Giri's −1,79,250 trip purchases).
 - Fix: totals now compute independently — `supTotals` from supervisor cards only, `drvTotals` from driver cards only. mode=driver shows driver-only, mode=supervisor shows supervisor-only, legacy mode=all shows the combined business-wide exposure. Formula everywhere: Given − Used − Settled = Outstanding.
 - Verified against DB math + live UI: Driver page −₹5,970.00 (Given 45,500 − Used 51,470; Srinu-1 25,660 + Pandu 0 + Ramu −31,630). Supervisor page −₹1,79,250.00 (Giri only). Both match exactly.
+
+## 2026-10-01 — Date-wise Advance Payment Sections on the Ledger Page
+- New **"ADVANCE PAYMENTS — Date-wise advance & load deduction"** section on the shared `supervisor-balance/[id]` ledger (both supervisor and driver modes), placed between the summary card and Advance Received — Today.
+- One card per advance date: heading `DD-MM-YYYY · Advance Amount ₹X` (same-date advances summed). Under it, every load that drew from the advance: `Customer: name / DC x / Quantity: N Ton · Rate: ₹R / −₹Amount / Remaining ₹X` (running balance after each load). Advance-usage expense rows appear the same way. Same-date settlements show as "Settlement Amount" rows inside the section.
+- Allocation is FIFO: each deduction attaches to the earliest advance (on/before its date) with balance left; if none qualifies, the latest eligible section absorbs the overrun so section footers always tie out with the wallet summary. New advance day = new section; old sections never change.
+- Footer badge: SETTLED (green) when the day's advance is fully consumed/returned, REMAINING ₹X (amber) when pending, REMAINING −₹X (red) when overdrawn.
+- Verified live: Srinu-1 shows 01-10-2026 · ₹45,000 → −₹5,000 (DC 73) → REMAINING ₹40,000, matching the ₹40,000 summary; Ramu shows 29-09-2026 · ₹500 → REMAINING ₹500, matching his summary.

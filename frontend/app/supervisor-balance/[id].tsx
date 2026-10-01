@@ -25,6 +25,7 @@ import {
   getDriverBalance,
   getSupervisorBalance,
   getUserById,
+  listTrips,
   restoreSupervisorLedgerEntries,
   updateExpense,
   updateSupervisorLedgerEntry,
@@ -32,7 +33,7 @@ import {
 import type {
   SupervisorLedgerRow,
 } from "../../src/store";
-import type { SupervisorLedgerType, User } from "../../src/types";
+import type { SupervisorLedgerType, Trip, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
@@ -66,6 +67,11 @@ export default function SupervisorBalanceDetailScreen() {
   const [snapshot, setSnapshot] = useState<Awaited<
     ReturnType<typeof getSupervisorBalance>
   > | null>(null);
+  // Trips + the driver's linked login id — needed by the date-wise
+  // Advance Payments section to list each load (Customer / DC / Qty /
+  // Rate / Amount) that deducted from a day's advance.
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
+  const [driverUserId, setDriverUserId] = useState<string | null>(null);
   const [addAdvanceOpen, setAddAdvanceOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -92,21 +98,27 @@ export default function SupervisorBalanceDetailScreen() {
   const load = useCallback(async () => {
     if (!supervisorId) return;
     if (isDriver) {
-      const [d, s] = await Promise.all([
+      const [d, s, ts] = await Promise.all([
         getDriver(supervisorId),
         getDriverBalance(supervisorId),
+        listTrips(),
       ]);
       setDriverName(d?.name || "Driver");
+      setDriverUserId(d?.userId || null);
       setSupervisor(null);
       setSnapshot(s);
+      setAllTrips(ts);
     } else {
-      const [u, s] = await Promise.all([
+      const [u, s, ts] = await Promise.all([
         getUserById(supervisorId),
         getSupervisorBalance(supervisorId),
+        listTrips(),
       ]);
       setSupervisor(u || null);
       setDriverName("");
+      setDriverUserId(null);
       setSnapshot(s);
+      setAllTrips(ts);
     }
   }, [supervisorId, isDriver]);
 
@@ -151,6 +163,160 @@ export default function SupervisorBalanceDetailScreen() {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
   }, [snapshot, todayKey]);
   const totalAdvanced = advances.reduce((s, r) => s + Math.max(0, r.amount), 0);
+
+  /* ── Date-wise Advance Payment sections ─────────────────────────
+     One section per date that received a wallet advance. Under each
+     date heading we list every load (Customer / DC / Qty / Rate /
+     Amount) and expense usage that deducted from that day's advance
+     in chronological order, showing the running Remaining Balance
+     after each deduction. Same-date settlements appear inside the
+     same section. Footer: SETTLED when the day's advance is fully
+     consumed/returned, otherwise REMAINING ₹X. New advance days
+     create new sections — previous records are never touched. */
+  const advanceSections = useMemo(() => {
+    if (!snapshot) return [];
+    type Item = {
+      id: string;
+      kind: "load" | "usage" | "settlement";
+      sortKey: string;
+      title: string;
+      lines: string[];
+      amount: number;
+      remainingAfter: number;
+    };
+    // Per-date wallet advances (admin direct-pay rows carry amount 0
+    // in the snapshot feed, so they never open a section).
+    const advByDate = new Map<string, number>();
+    const usageByDate = new Map<string, SupervisorLedgerRow[]>();
+    const settleByDate = new Map<string, SupervisorLedgerRow[]>();
+    for (const r of snapshot.rows) {
+      const d = (r.date || "").slice(0, 10);
+      if (!d) continue;
+      if (r.kind === "advance" && r.amount > 0) {
+        advByDate.set(d, (advByDate.get(d) || 0) + r.amount);
+      } else if (r.kind === "expense") {
+        const list = usageByDate.get(d) || [];
+        list.push(r);
+        usageByDate.set(d, list);
+      } else if (r.kind === "settlement") {
+        const list = settleByDate.get(d) || [];
+        list.push(r);
+        settleByDate.set(d, list);
+      }
+    }
+    if (advByDate.size === 0) return [];
+    // Loads that deducted from the advance wallet — the exact same
+    // filters the balance math uses, so the sections always tie out.
+    const loadTrips = allTrips.filter((t) => {
+      const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+      if (amt <= 0) return false;
+      if (isDriver) {
+        return (
+          t.driverId === supervisorId &&
+          t.paymentSource === "advance" &&
+          driverUserId != null &&
+          t.loadingByUserId === driverUserId
+        );
+      }
+      return (
+        t.createdByUserId === supervisorId &&
+        t.paymentSource !== "admin_paid"
+      );
+    });
+    // One section per advance date, oldest first for FIFO allocation.
+    const sectionsArr: {
+      date: string;
+      advanceTotal: number;
+      items: Item[];
+      remaining: number;
+    }[] = [...advByDate.entries()]
+      .map(([date, total]) => ({
+        date,
+        advanceTotal: total,
+        items: [] as Item[],
+        remaining: total,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    // Every load / usage that drew from the advance wallet, in
+    // chronological order. Each deduction is allocated FIFO to the
+    // earliest advance section (on/before its date) that still has
+    // balance — i.e. "the advance that paid for it". If no section
+    // qualifies (advance exhausted or the load predates any advance),
+    // the latest eligible section absorbs the overrun so the running
+    // numbers still tie out with the wallet.
+    type Deduction = Item & { date: string };
+    const allDeductions: Deduction[] = [];
+    for (const t of loadTrips) {
+      const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+      allDeductions.push({
+        id: `load-${t.id}`,
+        kind: "load",
+        date: (t.date || "").slice(0, 10),
+        sortKey: t.createdAt || "",
+        title: `Customer: ${t.customerName || "-"}`,
+        lines: [
+          `DC ${t.dcNo || "-"}`,
+          `Quantity: ${t.purchaseQuantity} Ton · Rate: ${formatCurrency(t.purchaseRate || 0)}`,
+        ],
+        amount: amt,
+        remainingAfter: 0,
+      });
+    }
+    for (const [d, rows] of usageByDate) {
+      for (const r of rows) {
+        allDeductions.push({
+          id: `usage-${r.id}`,
+          kind: "usage",
+          date: d,
+          sortKey: r.createdAt || "",
+          title: r.label,
+          lines: r.note ? [r.note] : [],
+          amount: Math.abs(r.amount),
+          remainingAfter: 0,
+        });
+      }
+    }
+    allDeductions.sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) || a.sortKey.localeCompare(b.sortKey),
+    );
+    for (const d of allDeductions) {
+      let sec = sectionsArr.find(
+        (s) => s.date <= d.date && s.remaining > 0,
+      );
+      if (!sec) {
+        const eligible = sectionsArr.filter((s) => s.date <= d.date);
+        sec =
+          eligible[eligible.length - 1] ||
+          sectionsArr[sectionsArr.length - 1];
+      }
+      if (!sec) continue;
+      sec.remaining -= d.amount;
+      d.remainingAfter = sec.remaining;
+      sec.items.push(d);
+    }
+    // Same-date settlements land inside their own date section.
+    for (const [date, rows] of settleByDate) {
+      const sec = sectionsArr.find((s) => s.date === date);
+      if (!sec) continue;
+      for (const r of rows) {
+        sec.remaining -= Math.abs(r.amount);
+        sec.items.push({
+          id: `settle-${r.id}`,
+          kind: "settlement",
+          sortKey: r.createdAt || "",
+          title: "Settlement Amount",
+          lines: r.note ? [r.note] : [],
+          amount: Math.abs(r.amount),
+          remainingAfter: sec.remaining,
+        });
+      }
+    }
+    // Display newest date first; previous records are never altered.
+    sectionsArr.sort((a, b) => b.date.localeCompare(a.date));
+    return sectionsArr;
+  }, [snapshot, allTrips, isDriver, supervisorId, driverUserId]);
+
 
   const openAddAdvance = () => {
     setAmount("");
@@ -382,6 +548,97 @@ export default function SupervisorBalanceDetailScreen() {
         </View>
 
         <View style={{ height: spacing.sm }} />
+
+        {/* ── ADVANCE PAYMENTS — DATE WISE ──────────────────────────
+            One card per advance date: heading carries the day's total
+            advance, loads/usage rows deduct with a running Remaining
+            Balance after each, same-date settlements sit inside, and
+            the footer stamps SETTLED or REMAINING ₹X. */}
+        {advanceSections.length > 0 ? (
+          <>
+            <View style={styles.sectionHead}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.timelineTitle}>Advance Payments</Text>
+                <Text style={styles.sectionSub}>
+                  Date-wise advance & load deduction
+                </Text>
+              </View>
+            </View>
+            {advanceSections.map((sec) => (
+              <View
+                key={sec.date}
+                style={styles.advSecCard}
+                testID={`advsec-${sec.date}`}
+              >
+                <Text style={styles.advSecHead}>
+                  {formatSecDate(sec.date)} · Advance Amount{" "}
+                  {formatCurrency(sec.advanceTotal)}
+                </Text>
+                {sec.items.length === 0 ? (
+                  <Text style={styles.advSecEmpty}>
+                    No loads or settlements on this date.
+                  </Text>
+                ) : (
+                  sec.items.map((it) => (
+                    <View key={it.id} style={styles.advSecItem}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.advSecItemTitle}>{it.title}</Text>
+                        {it.lines.map((l, i) => (
+                          <Text key={i} style={styles.advSecItemLine}>
+                            {l}
+                          </Text>
+                        ))}
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text
+                          style={[
+                            styles.advSecItemAmt,
+                            it.kind === "settlement" && {
+                              color: colors.brandPrimary,
+                            },
+                          ]}
+                        >
+                          −{formatCurrency(it.amount)}
+                        </Text>
+                        <Text style={styles.advSecItemRem}>
+                          Remaining {formatCurrency(it.remainingAfter)}
+                        </Text>
+                      </View>
+                    </View>
+                  ))
+                )}
+                <View style={styles.advSecFooter}>
+                  {sec.remaining === 0 ? (
+                    <View
+                      style={styles.advSecSettledBadge}
+                      testID={`advsec-settled-${sec.date}`}
+                    >
+                      <Text style={styles.advSecSettledTxt}>SETTLED</Text>
+                    </View>
+                  ) : (
+                    <View
+                      style={[
+                        styles.advSecRemainBadge,
+                        sec.remaining < 0 && { backgroundColor: "#FEE2E2" },
+                      ]}
+                      testID={`advsec-remaining-${sec.date}`}
+                    >
+                      <Text
+                        style={[
+                          styles.advSecRemainTxt,
+                          sec.remaining < 0 && { color: colors.danger },
+                        ]}
+                      >
+                        REMAINING {formatCurrency(sec.remaining)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            ))}
+            <View style={{ height: spacing.sm }} />
+          </>
+        ) : null}
 
         {/* Dedicated Advance Payments section — TODAY's advances only.
             Full history is one tap away via "See All" to keep the wallet
@@ -986,8 +1243,14 @@ function formatDay(iso: string): string {
   });
 }
 
-function formatAdvDay(iso: string): string {
-  if (!iso || iso === "—") return "—";
+// "2026-10-01" → "01-10-2026" for the Advance Payment section headings.
+function formatSecDate(dayKey: string): string {
+  const m = (dayKey || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return dayKey;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+function formatAdvDay(iso: string): string {  if (!iso || iso === "—") return "—";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return "—";
   return String(d.getDate()).padStart(2, "0");
@@ -1321,6 +1584,93 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.md,
     gap: 8,
+  },
+  // ── Date-wise Advance Payment sections ─────────────────────────
+  advSecCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  advSecHead: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecEmpty: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    paddingVertical: spacing.sm,
+  },
+  advSecItem: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  advSecItemTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  advSecItemLine: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 2,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecItemAmt: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.danger,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecItemRem: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    marginTop: 3,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecFooter: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingTop: spacing.sm,
+  },
+  advSecSettledBadge: {
+    backgroundColor: "#DCFCE7",
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  advSecSettledTxt: {
+    color: "#166534",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+  },
+  advSecRemainBadge: {
+    backgroundColor: "#FEF3C7",
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  advSecRemainTxt: {
+    color: "#B45309",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+    fontVariant: ["tabular-nums"],
   },
   advSummaryRow: {
     flexDirection: "row",
