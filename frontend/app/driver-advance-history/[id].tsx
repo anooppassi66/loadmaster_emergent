@@ -22,6 +22,7 @@ import { ScreenHeader } from "../../src/ScreenHeader";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
+import { useAuth } from "../../src/auth";
 
 /**
  * Driver Advance Transaction History.
@@ -41,6 +42,10 @@ export default function DriverAdvanceHistoryScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user: me } = useAuth();
+  // Drivers open this screen from their dashboard MY WALLET card —
+  // strictly read-only for them (no Delete / View Trip actions).
+  const readOnly = me?.role === "driver";
 
   const [driver, setDriver] = useState<Driver | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -173,7 +178,7 @@ export default function DriverAdvanceHistoryScreen() {
             </Text>
           </View>
         ) : (
-          advanceRows.map((row) => <TxRow key={row.id} row={row} onDelete={onDelete} />)
+          advanceRows.map((row) => <TxRow key={row.id} row={row} onDelete={onDelete} readOnly={readOnly} />)
         )}
       </ScrollView>
     </View>
@@ -192,9 +197,11 @@ function Cell({ label, value }: { label: string; value: string }) {
 function TxRow({
   row,
   onDelete,
+  readOnly,
 }: {
   row: Expense;
   onDelete: (row: Expense) => void;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const cat = (row.category || "").toLowerCase();
@@ -229,6 +236,7 @@ function TxRow({
           {row.paymentMethod ? ` · ${row.paymentMethod}` : ""}
           {row.note ? ` · ${row.note}` : ""}
         </Text>
+        {!readOnly ? (
         <View style={styles.txActions}>
           {row.tripId ? (
             <Pressable
@@ -256,6 +264,7 @@ function TxRow({
             </Text>
           </Pressable>
         </View>
+        ) : null}
       </View>
     </View>
   );

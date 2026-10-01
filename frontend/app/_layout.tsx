@@ -165,7 +165,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         if (
           first !== "driver-dashboard" &&
           first !== "profile" &&
-          first !== "add-trip"
+          first !== "add-trip" &&
+          // Read-only advance wallet history (opened from the MY WALLET
+          // card on the driver dashboard). The screen hides all
+          // edit/delete actions when the viewer is a driver.
+          first !== "driver-advance-history"
         ) {
           router.replace("/driver-dashboard");
         }

@@ -91,10 +91,17 @@ export default function AddTripScreen() {
   const toast = useToast();
   const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
+  const isDriver = me?.role === "driver";
   // When the Super Admin turns OFF the Drivers module for this user, the
   // Driver picker and the driver bhatta box are hidden entirely and the
   // driver is no longer required to save a trip.
   const canDrivers = hasAccess(me, "canAccessDrivers");
+  // Drivers completing their assigned load (Loading step) also see the
+  // driver section — bhatta + Driver Advance box with Payment Type chips
+  // — so they can record the advance the admin handed them at the
+  // loading point. `hasAccess` returns false for the driver role, so we
+  // explicitly OR it in here.
+  const showDriverSection = canDrivers || isDriver;
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
 
@@ -1644,8 +1651,10 @@ export default function AddTripScreen() {
           />
           {/* Driver + bhatta — hidden when the Drivers module is toggled
               off for this user. On edit, the trip's existing driverId is
-              kept as-is in state, so saving never wipes it. */}
-          {canDrivers ? (
+              kept as-is in state, so saving never wipes it. Drivers see
+              this section too (Loading step); their own driver row is
+              locked so they can't reassign the load. */}
+          {showDriverSection ? (
             <>
           <SelectRow
             testID="add-trip-driver"
@@ -1654,6 +1663,7 @@ export default function AddTripScreen() {
             placeholder="Select driver"
             onPress={() => setShowDriver(true)}
             error={errors.driver}
+            locked={isDriver}
           />
           {/* Driver bhatta — shown with the Driver section. It stays
               disabled until a driver is picked; on Save the amount is written

@@ -32,10 +32,12 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { AttendanceCard } from "../src/AttendanceCard";
 import {
   formatCurrency,
   getDriver,
+  getDriverBalance,
   getMyAdminScope,
   getUserById,
   isPublishedTrip,
@@ -123,6 +125,9 @@ export default function DriverDashboardScreen() {
   const [driverExpenses, setDriverExpenses] = useState<Expense[]>([]);
   const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
   const [finTab, setFinTab] = useState<FinTab>("attendance");
+  // MY WALLET hero card (supervisor-style) — live driver advance
+  // wallet snapshot: total advance received vs remaining balance.
+  const [walletBal, setWalletBal] = useState({ total: 0, remaining: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -149,6 +154,18 @@ export default function DriverDashboardScreen() {
     setAttendanceList(att);
     setDriverExpenses(exps.filter((e) => e.driverId === user.driverId));
     setBhattas(bhs);
+    // MY WALLET hero card numbers — same aggregator the admin's
+    // Advances page uses, so the driver sees the exact same balance
+    // their admin sees on the driver advance card.
+    try {
+      const bal = await getDriverBalance(user.driverId);
+      setWalletBal({
+        total: bal.totalAdvance,
+        remaining: Math.max(bal.remaining, 0),
+      });
+    } catch {
+      setWalletBal({ total: 0, remaining: 0 });
+    }
     // "Trip assigned" pings the admin pushed to this driver's login.
     setNotifs(unread.filter((n) => n.kind === "trip_assigned"));
     // Company name for the header — online: the tenant's business
@@ -510,6 +527,41 @@ export default function DriverDashboardScreen() {
             </View>
           </View>
         </View>
+
+        {/* ------------- MY WALLET (driver advance) -------------
+            Supervisor-style wallet hero card: light-blue panel, white
+            circular wallet badge, big remaining balance and the total
+            advance received underneath. Tapping opens the read-only
+            Advance History for this driver. */}
+        <Pressable
+          testID="driver-home-wallet"
+          onPress={() =>
+            router.push(`/driver-advance-history/${user.driverId}` as any)
+          }
+          style={({ pressed }) => [
+            styles.heroWalletCard,
+            pressed && { opacity: 0.92 },
+          ]}
+        >
+          <View style={styles.heroWalletBadge}>
+            <MaterialCommunityIcons
+              name="wallet-outline"
+              size={26}
+              color="#2563EB"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroWalletLabel}>MY WALLET</Text>
+            <Text style={styles.heroWalletValue}>
+              ₹{Math.round(walletBal.remaining).toLocaleString("en-IN")}.00
+            </Text>
+            <Text style={styles.heroWalletHint}>
+              Advance received ₹
+              {Math.round(walletBal.total).toLocaleString("en-IN")}.00
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#2563EB" />
+        </Pressable>
 
         {/* ------------- Trip-assigned notifications -------------
             Unread "trip_assigned" pings pushed by the admin. Tapping ✕
@@ -1270,6 +1322,49 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.brandPrimary,
     fontFamily: monoFont,
+  },
+  // MY WALLET hero card — pixel-matched to the supervisor "MY WALLET"
+  // card on the Home tab (light-blue pastel panel, white circular
+  // wallet badge, big balance + "Advance received" hint).
+  heroWalletCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    backgroundColor: "#EFF6FF",
+    borderColor: "#DBEAFE",
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.md,
+  },
+  heroWalletBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroWalletLabel: {
+    color: "#2563EB",
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  heroWalletValue: {
+    color: "#1D4ED8",
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 2,
+    fontVariant: ["tabular-nums"],
+  },
+  heroWalletHint: {
+    color: "#3B82F6",
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 2,
   },
   financeCard: {
     backgroundColor: colors.surface,
