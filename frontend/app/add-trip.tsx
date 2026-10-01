@@ -458,11 +458,17 @@ export default function AddTripScreen() {
         const cards = await listDriverAdvanceCards();
         const mine = cards.find((c) => c.driverId === driverId);
         setDriverAdvanceBalance(mine?.remaining || 0);
+        // Same empty-wallet rule as the supervisor flow: when the driver
+        // has no advance balance, lock Payment Type to Company Payment
+        // so a stale "advance" default can't ping an empty wallet.
+        if (isDriver && (mine?.remaining || 0) <= 0) {
+          setPaymentSource("admin_paid");
+        }
       } catch {
         setDriverAdvanceBalance(0);
       }
     })();
-  }, [driverId]);
+  }, [driverId, isDriver]);
 
   const saleAmount = useMemo(() => {
     const q = parseFloat(qty);
@@ -477,6 +483,22 @@ export default function AddTripScreen() {
     if (isNaN(q) || isNaN(r)) return 0;
     return +(q * r).toFixed(2);
   }, [purchaseQty, purchaseRate]);
+
+  // PAYMENT TYPE (Advance Payment vs Company Payment) — supervisors see
+  // their own advance wallet; drivers on the Loading page see the SAME
+  // section backed by the driver advance wallet (driverAdvanceBalance
+  // comes from listDriverAdvanceCards, the same aggregator the Advances
+  // page uses). Hidden when the wallet is empty — identical rule to the
+  // supervisor flow.
+  const paymentTypeBalance = isSupervisor
+    ? advanceBalance
+    : isDriver
+      ? driverAdvanceBalance
+      : null;
+  const showPaymentType =
+    (isSupervisor || isDriver) &&
+    paymentTypeBalance !== null &&
+    paymentTypeBalance > 0;
 
   const custName = customers.find((c) => c.id === customerId)?.name;
   const matName = materials.find((m) => m.id === materialId)?.name;
@@ -850,11 +872,12 @@ export default function AddTripScreen() {
       costPerUnit: undefined,
       date: iso,
       status,
-      // Persist payment source so the supervisor advance ledger knows
-      // whether to deduct this trip. Only supervisors see the picker;
-      // for admin/super_admin authored trips we default to "admin_paid"
-      // (they don't have an advance ledger).
-      paymentSource: isSupervisor ? paymentSource : "admin_paid",
+      // Persist payment source so the advance ledger knows whether to
+      // deduct this trip's purchase. Supervisors & drivers (Loading
+      // page) see the Payment Type picker; for admin/super_admin
+      // authored trips we default to "admin_paid" (they don't have an
+      // advance ledger).
+      paymentSource: isSupervisor || isDriver ? paymentSource : "admin_paid",
     };
     // Attribute the trip to whoever completes & saves this form. For
     // brand-new trips that's the creator; for quick-created "new" trips
@@ -1518,14 +1541,12 @@ export default function AddTripScreen() {
                 {formatCurrency(purchaseAmount)}
               </Text>
             </View>
-            {isSupervisor &&
-            advanceBalance !== null &&
-            advanceBalance > 0 ? (
+            {showPaymentType ? (
               <View style={styles.paymentSourceWrap} testID="payment-source">
                 <View style={styles.paymentHeaderRow}>
                   <Text style={styles.paymentSourceLabel}>Payment Type</Text>
                   <Text style={styles.advanceBalPill}>
-                    Balance: {formatCurrency(advanceBalance)}
+                    Balance: {formatCurrency(paymentTypeBalance ?? 0)}
                   </Text>
                 </View>
                 <View style={styles.paymentSourceRow}>
@@ -1569,11 +1590,11 @@ export default function AddTripScreen() {
                   </Pressable>
                 </View>
                 {paymentSource === "advance" &&
-                advanceBalance !== null &&
-                purchaseAmount > advanceBalance ? (
+                paymentTypeBalance !== null &&
+                purchaseAmount > paymentTypeBalance ? (
                   <Text style={styles.paymentSourceWarn}>
                     ⚠️ Insufficient Advance Balance — you only have{" "}
-                    {formatCurrency(advanceBalance)}. Ask your admin for a
+                    {formatCurrency(paymentTypeBalance)}. Ask your admin for a
                     fresh advance or switch to Company Payment.
                   </Text>
                 ) : (

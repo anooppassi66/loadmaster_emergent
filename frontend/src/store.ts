@@ -2865,19 +2865,44 @@ export async function getDriverBalance(driverId: string): Promise<{
   const settlements = expenses.filter(
     (e) => (e.category || "").toLowerCase() === "driver salary",
   );
+  // Trip purchases paid from the driver's advance wallet — the driver
+  // picked "Advance Payment" on the Loading page. Mirrors the supervisor
+  // wallet deduction in getSupervisorBalance: derived purely from the
+  // trip's paymentSource, so save / edit / reopen / sync all behave
+  // identically with no extra write. Restricted to trips the driver
+  // loaded themselves (loadingByUserId = the driver's login) so
+  // supervisor-authored advance trips never double-deduct here.
+  const driverUserId = (await getDriver(driverId))?.userId || null;
+  const advancePaidTrips = (await readList<Trip>(K.trips)).filter(
+    (t) =>
+      t.driverId === driverId &&
+      (t.purchaseQuantity || 0) > 0 &&
+      (t.purchaseRate || 0) > 0 &&
+      t.paymentSource === "advance" &&
+      driverUserId != null &&
+      t.loadingByUserId === driverUserId,
+  );
+  const totalAdvanceTripPurchases = advancePaidTrips.reduce(
+    (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+    0,
+  );
 
   const totalAdvance = walletAdvances.reduce(
     (s, e) => s + (e.amount || 0),
     0,
   );
-  const totalExpenses = usages.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalExpenses =
+    usages.reduce((s, e) => s + (e.amount || 0), 0) +
+    totalAdvanceTripPurchases;
   const totalSettled = settlements.reduce((s, e) => s + (e.amount || 0), 0);
-  // "Trip Purchases" cell is advance that was consumed inside a trip
-  // workflow (i.e. the usage row carries a tripId). This parallels
+  // "Trip Purchases" cell = advance consumed inside a trip workflow —
+  // "Driver Advance Used" rows carrying a tripId PLUS trips the driver
+  // paid for with Advance Payment on the Loading page. This parallels
   // supervisor "trip purchases" so the hero card stays symmetrical.
-  const totalTrips = usages
-    .filter((e) => !!e.tripId)
-    .reduce((s, e) => s + (e.amount || 0), 0);
+  const totalTrips =
+    usages
+      .filter((e) => !!e.tripId)
+      .reduce((s, e) => s + (e.amount || 0), 0) + totalAdvanceTripPurchases;
   const totalDiesel = usages
     .filter((e) => /diesel|fuel/i.test(e.category || e.note || ""))
     .reduce((s, e) => s + (e.amount || 0), 0);
@@ -2889,9 +2914,16 @@ export async function getDriverBalance(driverId: string): Promise<{
 
   const today = new Date().toISOString().slice(0, 10);
   const isToday = (d: string) => (d || "").slice(0, 10) === today;
-  const todayExpenses = usages
-    .filter((e) => isToday(e.date))
-    .reduce((s, e) => s + (e.amount || 0), 0);
+  const todayExpenses =
+    usages
+      .filter((e) => isToday(e.date))
+      .reduce((s, e) => s + (e.amount || 0), 0) +
+    advancePaidTrips
+      .filter((t) => isToday(t.date))
+      .reduce(
+        (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+        0,
+      );
 
   const rows: SupervisorLedgerRow[] = [];
   for (const e of advances) {
@@ -2934,6 +2966,20 @@ export async function getDriverBalance(driverId: string): Promise<{
       note: e.note || undefined,
       createdAt: e.createdAt,
       paymentMethod: e.paymentMethod || null,
+    });
+  }
+  // Advance-paid trip purchases show as "Trip purchase · DC x" rows —
+  // identical shape to the supervisor wallet feed.
+  for (const t of advancePaidTrips) {
+    const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+    rows.push({
+      id: `T:${t.id}`,
+      kind: "trip",
+      date: (t.date || "").slice(0, 10),
+      amount: -amt,
+      label: `Trip purchase · DC ${t.dcNo || "-"}`,
+      note: t.status === "draft" ? "Draft" : undefined,
+      createdAt: t.createdAt,
     });
   }
   rows.sort((a, b) => {
@@ -3003,9 +3049,10 @@ export type DriverAdvanceCard = {
 };
 
 export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
-  const [drivers, expenses] = await Promise.all([
+  const [drivers, expenses, trips] = await Promise.all([
     listDrivers(),
     listExpenses(),
+    listTrips(),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   // Advances paid DIRECTLY by admin (paymentSource="admin_paid") do
@@ -3033,12 +3080,33 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
     // trip (fuel/bhatta/etc. deducted at trip time). It reduces the
     // balance just like a settlement but is tracked separately so the
     // Advances page can show how the wallet is being spent.
-    const totalUsed = mine
+    const totalUsedRaw = mine
       .filter(
         (e) =>
           (e.category || "").toLowerCase() === "driver advance used",
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    // Trip purchases the driver paid from their advance wallet
+    // (Payment Type = "Advance Payment" on the Loading page). Same
+    // deduction rule as getDriverBalance and the supervisor wallet —
+    // derived from the trip's paymentSource, restricted to trips the
+    // driver loaded themselves so supervisor-authored advance trips
+    // never double-deduct.
+    const tripAdvanceUsed = trips
+      .filter(
+        (t) =>
+          t.driverId === d.id &&
+          (t.purchaseQuantity || 0) > 0 &&
+          (t.purchaseRate || 0) > 0 &&
+          t.paymentSource === "advance" &&
+          d.userId != null &&
+          t.loadingByUserId === d.userId,
+      )
+      .reduce(
+        (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+        0,
+      );
+    const totalUsed = totalUsedRaw + tripAdvanceUsed;
     const totalSettled = mine
       .filter((e) => (e.category || "").toLowerCase() === "driver salary")
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);

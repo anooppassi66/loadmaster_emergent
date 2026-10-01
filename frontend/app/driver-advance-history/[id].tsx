@@ -16,6 +16,7 @@ import {
   formatDate,
   getDriver,
   listExpenses,
+  listTripsForDriver,
 } from "../../src/store";
 import type { Driver, Expense } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
@@ -53,9 +54,44 @@ export default function DriverAdvanceHistoryScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [d, allExp] = await Promise.all([getDriver(id), listExpenses()]);
+    const [d, allExp, driverTrips] = await Promise.all([
+      getDriver(id),
+      listExpenses(),
+      listTripsForDriver(id),
+    ]);
     setDriver(d);
-    setExpenses(allExp.filter((e) => (e.driverId || "") === id));
+    // Trips the driver paid for with "Advance Payment" on the Loading
+    // page deduct from this wallet too — the same rule as the
+    // supervisor Payment Type feature (derived from the trip's
+    // paymentSource, only trips the driver loaded themselves). Merged
+    // in as synthetic "Driver Advance Used" rows so the balance here
+    // always matches the MY WALLET card and the admin's Advances page.
+    const advancePaidRows = driverTrips
+      .filter(
+        (t) =>
+          (t.purchaseQuantity || 0) > 0 &&
+          (t.purchaseRate || 0) > 0 &&
+          t.paymentSource === "advance" &&
+          d?.userId != null &&
+          t.loadingByUserId === d.userId,
+      )
+      .map(
+        (t) =>
+          ({
+            id: `T:${t.id}`,
+            driverId: id,
+            category: "Driver Advance Used",
+            amount: (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
+            date: (t.date || "").slice(0, 10),
+            note: `Advance Payment · DC ${t.dcNo || "-"}`,
+            tripId: t.id,
+            createdAt: t.createdAt,
+          }) as Expense,
+      );
+    setExpenses([
+      ...allExp.filter((e) => (e.driverId || "") === id),
+      ...advancePaidRows,
+    ]);
   }, [id]);
   useFocusEffect(
     useCallback(() => {
@@ -250,6 +286,9 @@ function TxRow({
               <Text style={styles.txLinkText}>View Trip</Text>
             </Pressable>
           ) : null}
+          {/* Synthetic trip rows (id "T:…") aren't expense records —
+              deleting is only possible on real expense rows. */}
+          {!row.id.startsWith("T:") ? (
           <Pressable
             onPress={() => onDelete(row)}
             style={({ pressed }) => [
@@ -263,6 +302,7 @@ function TxRow({
               Delete
             </Text>
           </Pressable>
+          ) : null}
         </View>
         ) : null}
       </View>
