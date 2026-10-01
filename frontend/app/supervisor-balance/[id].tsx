@@ -79,6 +79,11 @@ export default function SupervisorBalanceDetailScreen() {
   // Section SETTLE prefills the section's own date so that section
   // flips to SETTLED; the generic Settle button defaults to today.
   const [settleDate, setSettleDate] = useState<string | null>(null);
+  // The date-wise advance section this settlement BELONGS to (the card
+  // where SETTLE was tapped). Stored on the record as `advanceDate` so
+  // the settlement stays inside that card even when the user picks a
+  // different settlement date. Null = generic settle (not from a card).
+  const [settleAdvanceDate, setSettleAdvanceDate] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -167,9 +172,14 @@ export default function SupervisorBalanceDetailScreen() {
         list.push(r);
         usageByDate.set(d, list);
       } else if (r.kind === "settlement") {
-        const list = settleByDate.get(d) || [];
+        // Settlements initiated from a section carry `advanceDate` —
+        // they stay inside THAT advance card even when the settlement
+        // date itself is different. Legacy rows (no advanceDate) fall
+        // back to same-date attachment.
+        const key = (r.advanceDate || "").slice(0, 10) || d;
+        const list = settleByDate.get(key) || [];
         list.push(r);
-        settleByDate.set(d, list);
+        settleByDate.set(key, list);
       }
     }
     if (advByDate.size === 0) return [];
@@ -263,18 +273,32 @@ export default function SupervisorBalanceDetailScreen() {
       d.remainingAfter = sec.remaining;
       sec.items.push(d);
     }
-    // Same-date settlements land inside their own date section.
+    // Settlements land inside the card they belong to (advanceDate
+    // link), applied chronologically, each showing its own selected
+    // settlement date.
     for (const [date, rows] of settleByDate) {
       const sec = sectionsArr.find((s) => s.date === date);
       if (!sec) continue;
-      for (const r of rows) {
+      const chrono = [...rows].sort((a, b) =>
+        (a.createdAt || "").localeCompare(b.createdAt || ""),
+      );
+      for (const r of chrono) {
         sec.remaining -= Math.abs(r.amount);
+        const dateLine = `Settlement for ${formatSecDate(r.date)}`;
         sec.items.push({
           id: `settle-${r.id}`,
           kind: "settlement",
           sortKey: r.createdAt || "",
           title: "Settlement Amount",
-          lines: r.note ? [r.note] : [],
+          // Always surface the SELECTED settlement date — never the
+          // advance date or today — so an entry reads
+          // "Settlement for 01-10-2026" even inside a 29-09 card.
+          lines: [
+            dateLine,
+            ...(r.note && r.note !== dateLine && r.note !== "Balance settled"
+              ? [r.note]
+              : []),
+          ],
           amount: Math.abs(r.amount),
           remainingAfter: sec.remaining,
         });
@@ -296,20 +320,24 @@ export default function SupervisorBalanceDetailScreen() {
     setAmount("");
     setNote("");
     setSettleDate(new Date().toISOString().slice(0, 10));
+    setSettleAdvanceDate(null);
     setSettleOpen(true);
   };
 
   // ── Section-level actions (SETTLE / EDIT / DELETE per advance date)
-  // Pre-fills the Settle modal with the section's remaining balance so
-  // one tap closes out that day's advance. The settlement is written
-  // with the SECTION's date so the section flips to SETTLED.
+  // Pre-fills the Settle modal with the section's current remaining
+  // balance and the section's date as the default settlement date —
+  // both editable. The settlement is tagged with the section's date
+  // (advanceDate) so it ALWAYS stays inside this card, while the entry
+  // itself displays whatever settlement date the user picked.
   const openSectionSettle = (sec: {
     date: string;
     remaining: number;
   }) => {
     setAmount(sec.remaining > 0 ? String(Math.round(sec.remaining)) : "");
-    setNote(`Settlement for ${formatSecDate(sec.date)}`);
+    setNote("");
     setSettleDate(sec.date);
+    setSettleAdvanceDate(sec.date);
     setSettleOpen(true);
   };
   // Opens the Edit modal pre-pointed at the day's advance row. If the
@@ -420,20 +448,27 @@ export default function SupervisorBalanceDetailScreen() {
         setSaving(false);
         return;
       }
+      // `advanceDate` pins the settlement to the section it was
+      // initiated from (never moves to another date's card); `date` is
+      // the user-selected settlement date shown on the entry.
+      const advanceDate = settleAdvanceDate || undefined;
       if (isDriver) {
         await addDriverSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
           date: date || undefined,
+          advanceDate,
         });
       } else {
         await addSupervisorSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
           date: date || undefined,
+          advanceDate,
         });
       }
       toast.show(`Settled ${formatCurrency(a)}`);
       setSettleOpen(false);
       setSettleDate(null);
+      setSettleAdvanceDate(null);
       await load();
     } finally {
       setSaving(false);
@@ -838,6 +873,7 @@ export default function SupervisorBalanceDetailScreen() {
         onRequestClose={() => {
           setSettleOpen(false);
           setSettleDate(null);
+          setSettleAdvanceDate(null);
         }}
       >
         <KeyboardAvoidingView
@@ -881,6 +917,7 @@ export default function SupervisorBalanceDetailScreen() {
                 onPress={() => {
                   setSettleOpen(false);
                   setSettleDate(null);
+                  setSettleAdvanceDate(null);
                 }}
                 style={[styles.modalBtn, styles.modalBtnGhost]}
               >

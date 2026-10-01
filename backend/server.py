@@ -529,6 +529,11 @@ class Expense(BaseModel):
     # Marks who paid: "advance" (default) deducts from supervisor's
     # advance balance; "admin_paid" means admin footed the bill.
     paymentSource: Optional[str] = None
+    # For Driver Salary (settlement) rows created from a date-wise
+    # Advance Payment section: the advance section's date (YYYY-MM-DD)
+    # this settlement belongs to. Lets the settlement stay inside that
+    # advance card even when the settlement's own date differs.
+    advanceDate: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -546,6 +551,10 @@ class SupervisorLedger(BaseModel):
     amount: float
     date: str  # YYYY-MM-DD
     note: Optional[str] = ""
+    # For settlement rows created from a date-wise Advance Payment
+    # section: the advance section's date this settlement belongs to,
+    # so it stays inside that card even when its own date differs.
+    advanceDate: Optional[str] = None
     createdByUserId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)

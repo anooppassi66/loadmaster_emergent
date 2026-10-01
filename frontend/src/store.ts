@@ -2484,6 +2484,7 @@ async function addSupervisorLedgerEntry(input: {
   note?: string;
   receivedBy?: string;
   paymentMethod?: string;
+  advanceDate?: string;
 }): Promise<SupervisorLedgerEntry> {
   const list = await listAllSupervisorLedgerRaw();
   const scope = await getMyAdminScope();
@@ -2498,6 +2499,7 @@ async function addSupervisorLedgerEntry(input: {
     note: input.note || "",
     receivedBy: input.receivedBy || null,
     paymentMethod: input.paymentMethod || null,
+    advanceDate: input.advanceDate || null,
     createdByUserId: me?.id || null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -2545,6 +2547,10 @@ export async function addSupervisorSettlement(
     date?: string;
     receivedBy?: string;
     paymentMethod?: string;
+    // The date-wise advance section (YYYY-MM-DD) this settlement
+    // belongs to — keeps the entry inside that card on the ledger
+    // page even when the settlement date itself differs.
+    advanceDate?: string;
   },
 ): Promise<SupervisorLedgerEntry> {
   return addSupervisorLedgerEntry({
@@ -2555,6 +2561,7 @@ export async function addSupervisorSettlement(
     note: opts?.note,
     receivedBy: opts?.receivedBy,
     paymentMethod: opts?.paymentMethod,
+    advanceDate: opts?.advanceDate,
   });
 }
 
@@ -2569,6 +2576,10 @@ export type SupervisorLedgerRow = {
   note?: string;
   createdAt: string;
   paymentMethod?: string | null;
+  // For settlement rows: the date-wise advance section this settlement
+  // belongs to (set when settled from a section SETTLE button), so the
+  // card keeps it even when the settlement's own date differs.
+  advanceDate?: string | null;
 };
 
 /**
@@ -2775,6 +2786,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       note: l.note,
       createdAt: l.createdAt,
       paymentMethod: l.paymentMethod || null,
+      advanceDate: l.advanceDate || null,
     });
   }
   for (const t of trips) {
@@ -2966,6 +2978,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       note: e.note || undefined,
       createdAt: e.createdAt,
       paymentMethod: e.paymentMethod || null,
+      advanceDate: e.advanceDate || null,
     });
   }
   // Advance-paid trip purchases show as "Trip purchase · DC x" rows —
@@ -3178,6 +3191,10 @@ export async function addDriverSettlement(
     paymentMethod?: string;
     receivedBy?: string;
     note?: string;
+    // The date-wise advance section (YYYY-MM-DD) this settlement
+    // belongs to — keeps the entry inside that card on the ledger
+    // page even when the settlement date itself differs.
+    advanceDate?: string;
   } = {},
 ) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
@@ -3194,6 +3211,7 @@ export async function addDriverSettlement(
     note,
     driverId,
     paymentMethod: opts.paymentMethod,
+    advanceDate: opts.advanceDate,
   } as any);
 }
 

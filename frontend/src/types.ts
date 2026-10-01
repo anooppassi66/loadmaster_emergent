@@ -473,6 +473,10 @@ export type Expense = {
   // a trip workflow. Lets the trip detail page cross-link to the exact
   // deduction and the Advances history show which trip spent the money.
   tripId?: string | null;
+  // For settlement rows: the date-wise advance section (YYYY-MM-DD)
+  // this settlement was made against, so it stays inside that advance
+  // card even when the settlement's own date is different.
+  advanceDate?: string | null;
 };
 
 /**
@@ -496,6 +500,10 @@ export type SupervisorLedgerEntry = {
   receivedBy?: string | null;
   /** For settlements — the method used: Cash / UPI / Bank Transfer / Other. */
   paymentMethod?: string | null;
+  /** For settlements — the date-wise advance section (YYYY-MM-DD) this
+   *  settlement belongs to, so it stays in that card when its own
+   *  settlement date differs. */
+  advanceDate?: string | null;
   createdByUserId?: string | null;
   createdAt: string;
   updatedAt?: string;
