@@ -14,13 +14,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
+  addDriverAdvance,
+  addDriverSettlement,
   addSupervisorAdvance,
   addSupervisorSettlement,
   clearSupervisorLedgerForDay,
+  deleteExpense,
   formatCurrency,
+  getDriver,
+  getDriverBalance,
   getSupervisorBalance,
   getUserById,
   restoreSupervisorLedgerEntries,
+  updateExpense,
   updateSupervisorLedgerEntry,
 } from "../../src/store";
 import type {
@@ -43,10 +49,20 @@ export default function SupervisorBalanceDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ id: string }>();
+  // `type=driver` reuses this same screen to render a driver's advance
+  // ledger using the EXACT same layout as the supervisor balance page.
+  // Everything else (styles, modals, section headers) stays identical;
+  // only the data source and the save/edit calls swap when kind=driver.
+  const params = useLocalSearchParams<{ id: string; type?: string }>();
   const supervisorId = params.id as string;
+  const kind: "supervisor" | "driver" =
+    params.type === "driver" ? "driver" : "supervisor";
+  const isDriver = kind === "driver";
 
   const [supervisor, setSupervisor] = useState<User | null>(null);
+  // Only set when kind=driver. Carries the display name + optional
+  // phone used in the header subtitle.
+  const [driverName, setDriverName] = useState<string>("");
   const [snapshot, setSnapshot] = useState<Awaited<
     ReturnType<typeof getSupervisorBalance>
   > | null>(null);
@@ -75,13 +91,24 @@ export default function SupervisorBalanceDetailScreen() {
 
   const load = useCallback(async () => {
     if (!supervisorId) return;
-    const [u, s] = await Promise.all([
-      getUserById(supervisorId),
-      getSupervisorBalance(supervisorId),
-    ]);
-    setSupervisor(u || null);
-    setSnapshot(s);
-  }, [supervisorId]);
+    if (isDriver) {
+      const [d, s] = await Promise.all([
+        getDriver(supervisorId),
+        getDriverBalance(supervisorId),
+      ]);
+      setDriverName(d?.name || "Driver");
+      setSupervisor(null);
+      setSnapshot(s);
+    } else {
+      const [u, s] = await Promise.all([
+        getUserById(supervisorId),
+        getSupervisorBalance(supervisorId),
+      ]);
+      setSupervisor(u || null);
+      setDriverName("");
+      setSnapshot(s);
+    }
+  }, [supervisorId, isDriver]);
 
   useFocusEffect(
     useCallback(() => {
@@ -144,10 +171,17 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
-      await addSupervisorAdvance(supervisorId, a, {
-        note: note.trim() || `${advanceMethod} advance`,
-        paymentMethod: advanceMethod,
-      });
+      if (isDriver) {
+        await addDriverAdvance(supervisorId, a, {
+          note: note.trim() || `${advanceMethod} advance`,
+          paymentMethod: advanceMethod,
+        });
+      } else {
+        await addSupervisorAdvance(supervisorId, a, {
+          note: note.trim() || `${advanceMethod} advance`,
+          paymentMethod: advanceMethod,
+        });
+      }
       toast.show(
         `Advance of ${formatCurrency(a)} · ${advanceMethod} recorded`,
       );
@@ -165,9 +199,15 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
-      await addSupervisorSettlement(supervisorId, a, {
-        note: note.trim() || "Balance settled",
-      });
+      if (isDriver) {
+        await addDriverSettlement(supervisorId, a, {
+          note: note.trim() || "Balance settled",
+        });
+      } else {
+        await addSupervisorSettlement(supervisorId, a, {
+          note: note.trim() || "Balance settled",
+        });
+      }
       toast.show(`Settled ${formatCurrency(a)}`);
       setSettleOpen(false);
       await load();
@@ -200,14 +240,37 @@ export default function SupervisorBalanceDetailScreen() {
     setEditSaving(true);
     setEditErr(null);
     try {
-      const rawId = editRow.id.replace(/^L:/, "");
-      await updateSupervisorLedgerEntry(rawId, {
-        type: editType,
-        amount: amt,
-        date: editDate,
-        note: editNote.trim() || undefined,
-        paymentMethod: editMode.trim() || null,
-      });
+      if (editRow.id.startsWith("E:")) {
+        // Driver advance rows (and the supervisor "trip purchase" /
+        // "expense" rows that reach this branch for completeness) are
+        // backed by the expenses collection — not supervisor_ledger.
+        // We patch the Expense directly and let the balance snapshot
+        // re-compute on reload.
+        const rawId = editRow.id.replace(/^E:/, "");
+        // Map ledger type back to the matching expense category so
+        // flipping advance ↔ settlement during edit works for drivers.
+        const nextCategory =
+          editType === "advance"
+            ? "Driver Advance"
+            : // The "settlement" type on a driver row is a salary pay-out.
+              "Driver Salary";
+        await updateExpense(rawId, {
+          amount: amt,
+          date: editDate,
+          note: editNote.trim() || undefined,
+          paymentMethod: editMode.trim() || null,
+          ...(isDriver ? { category: nextCategory } : {}),
+        } as any);
+      } else {
+        const rawId = editRow.id.replace(/^L:/, "");
+        await updateSupervisorLedgerEntry(rawId, {
+          type: editType,
+          amount: amt,
+          date: editDate,
+          note: editNote.trim() || undefined,
+          paymentMethod: editMode.trim() || null,
+        });
+      }
       toast.show("Transaction updated");
       setEditRow(null);
       await load();
@@ -253,10 +316,13 @@ export default function SupervisorBalanceDetailScreen() {
     }
   };
 
-  if (!supervisor || !snapshot) {
+  if ((!supervisor && !isDriver) || !snapshot) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <ScreenHeader title="Supervisor Balance" onBack={() => router.back()} />
+        <ScreenHeader
+          title={isDriver ? "Driver Balance" : "Supervisor Balance"}
+          onBack={() => router.back()}
+        />
         <View style={styles.emptyBox}>
           <Text style={styles.emptyTxt}>Loading…</Text>
         </View>
@@ -267,7 +333,7 @@ export default function SupervisorBalanceDetailScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title={supervisor.name}
+        title={isDriver ? driverName : supervisor?.name || ""}
         subtitle="Advance & expense ledger"
         onBack={() => router.back()}
       />
@@ -330,7 +396,11 @@ export default function SupervisorBalanceDetailScreen() {
           <Pressable
             testID="sup-adv-see-all"
             onPress={() =>
-              router.push(`/supervisor-advance-history/${supervisorId}`)
+              router.push(
+                isDriver
+                  ? `/driver-advance-history/${supervisorId}`
+                  : `/supervisor-advance-history/${supervisorId}`,
+              )
             }
             style={({ pressed }) => [
               styles.linkBtn,
@@ -541,7 +611,11 @@ export default function SupervisorBalanceDetailScreen() {
         <Pressable
           testID="sup-txn-see-history"
           onPress={() =>
-            router.push(`/supervisor-transaction-history/${supervisorId}`)
+            router.push(
+              isDriver
+                ? `/driver-advance-history/${supervisorId}`
+                : `/supervisor-transaction-history/${supervisorId}`,
+            )
           }
           style={({ pressed }) => [
             styles.seeHistoryBtn,
@@ -572,7 +646,7 @@ export default function SupervisorBalanceDetailScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Add Advance</Text>
             <Text style={styles.modalHint}>
-              Hand cash to {supervisor.name}. It will be added to their
+              Hand cash to {isDriver ? driverName : supervisor?.name || "them"}. It will be added to their
               available balance and logged in this ledger.
             </Text>
             <TextInput
@@ -655,7 +729,7 @@ export default function SupervisorBalanceDetailScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Balance Paid / Settled</Text>
             <Text style={styles.modalHint}>
-              Enter how much {supervisor.name} returned. The amount and date
+              Enter how much {isDriver ? driverName : supervisor?.name || "they"} returned. The amount and date
               are added to the history without touching earlier records.
             </Text>
             <TextInput

@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +18,8 @@ import DateTimePicker, {
   DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import {
+  addDriverAdvance,
+  addDriverSettlement,
   addSupervisorAdvance,
   addSupervisorSettlement,
   formatCurrency,
@@ -39,6 +41,16 @@ export default function SupervisorAdvancesScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  // mode=supervisor | driver filters the list down to a single section so
+  // the chooser on the Home dashboard can route the admin directly to
+  // the relevant view. Default (no mode) keeps both sections visible
+  // for backwards compatibility.
+  const params = useLocalSearchParams<{ mode?: "supervisor" | "driver" }>();
+  const mode = (params?.mode === "driver"
+    ? "driver"
+    : params?.mode === "supervisor"
+      ? "supervisor"
+      : "all") as "supervisor" | "driver" | "all";
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof listSupervisorBalanceCards>>
   >([]);
@@ -48,12 +60,18 @@ export default function SupervisorAdvancesScreen() {
   // record, etc.), we surface a red banner + a Retry button instead of
   // leaving the user staring at an empty screen with no explanation.
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Give/Settle modal state. We keep a `kind` field so the SAME modal
+  // can write a supervisor_ledger row OR a driver expense row depending
+  // on which card launched it. This is what gives drivers the exact
+  // same inline Give-Advance popup supervisors have had.
   const [advanceModal, setAdvanceModal] = useState<{
-    supervisorId: string;
+    kind: "supervisor" | "driver";
+    targetId: string;
     name: string;
   } | null>(null);
   const [settleModal, setSettleModal] = useState<{
-    supervisorId: string;
+    kind: "supervisor" | "driver";
+    targetId: string;
     name: string;
     currentBalance: number;
   } | null>(null);
@@ -104,15 +122,41 @@ export default function SupervisorAdvancesScreen() {
   // reflects the full outstanding exposure (supervisors + drivers).
   for (const d of driverRows) {
     totals.advance += d.totalAdvance;
+    totals.expenses += d.totalUsed; // Driver "advance used" is their expense equivalent
     totals.settled += d.totalSettled;
     totals.remaining += d.remaining;
   }
+  // Memoize list filtering so the mode doesn't force unnecessary rerenders.
+  const visibleSupervisorRows = useMemo(
+    () => (mode === "driver" ? [] : rows),
+    [mode, rows],
+  );
+  const visibleDriverRows = useMemo(
+    () => (mode === "supervisor" ? [] : driverRows),
+    [mode, driverRows],
+  );
+  // Reference the memoized arrays so TS doesn't complain if we later
+  // start iterating them for additional UI like counts in the header.
+  void visibleSupervisorRows;
+  void visibleDriverRows;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title="Advances"
-        subtitle="Supervisor & driver advance balances"
+        title={
+          mode === "driver"
+            ? "Driver Advances"
+            : mode === "supervisor"
+              ? "Supervisor Advances"
+              : "Advances"
+        }
+        subtitle={
+          mode === "driver"
+            ? "Driver advance balances"
+            : mode === "supervisor"
+              ? "Supervisor advance balances"
+              : "Supervisor & driver advance balances"
+        }
         onBack={() => router.back()}
       />
       <ScrollView
@@ -170,21 +214,22 @@ export default function SupervisorAdvancesScreen() {
           </View>
         </View>
 
-        {rows.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No supervisors yet</Text>
-            <Text style={styles.emptyText}>
-              Add a supervisor from Manage → Users to start giving advances.
-            </Text>
-            <Pressable
-              onPress={() => router.push("/users")}
-              style={styles.emptyBtn}
-            >
-              <Text style={styles.emptyBtnText}>Manage Users</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
+        {mode !== "driver" ? (
+          rows.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No supervisors yet</Text>
+              <Text style={styles.emptyText}>
+                Add a supervisor from Manage → Users to start giving advances.
+              </Text>
+              <Pressable
+                onPress={() => router.push("/users")}
+                style={styles.emptyBtn}
+              >
+                <Text style={styles.emptyBtnText}>Manage Users</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
             <View style={styles.sectionHeader}>
               <Ionicons name="person" size={14} color={colors.brandPrimary} />
               <Text style={styles.sectionTitle}>Supervisors</Text>
@@ -263,7 +308,8 @@ export default function SupervisorAdvancesScreen() {
                   testID={`btn-give-advance-${b.supervisorId}`}
                   onPress={() =>
                     setAdvanceModal({
-                      supervisorId: b.supervisorId,
+                      kind: "supervisor",
+                      targetId: b.supervisorId,
                       name: b.supervisor.name,
                     })
                   }
@@ -280,7 +326,8 @@ export default function SupervisorAdvancesScreen() {
                   testID={`btn-settle-${b.supervisorId}`}
                   onPress={() =>
                     setSettleModal({
-                      supervisorId: b.supervisorId,
+                      kind: "supervisor",
+                      targetId: b.supervisorId,
                       name: b.supervisor.name,
                       currentBalance: b.remaining,
                     })
@@ -310,12 +357,27 @@ export default function SupervisorAdvancesScreen() {
             </View>
             ))}
           </>
-        )}
+          )
+        ) : null}
 
         {/* -------- Drivers advance section -------- */}
-        {driverRows.length > 0 ? (
+        {mode !== "supervisor" ? (
+          driverRows.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No drivers yet</Text>
+              <Text style={styles.emptyText}>
+                Add a driver from Manage → Drivers to start giving advances.
+              </Text>
+              <Pressable
+                onPress={() => router.push("/drivers")}
+                style={styles.emptyBtn}
+              >
+                <Text style={styles.emptyBtnText}>Manage Drivers</Text>
+              </Pressable>
+            </View>
+          ) : (
           <>
-            <View style={[styles.sectionHeader, { marginTop: spacing.lg }]}>
+            <View style={[styles.sectionHeader, mode === "all" && { marginTop: spacing.lg }]}>
               <Ionicons
                 name="car-sport"
                 size={14}
@@ -338,7 +400,11 @@ export default function SupervisorAdvancesScreen() {
                 ]}
               >
                 <Pressable
-                  onPress={() => router.push(`/driver/${d.driverId}`)}
+                  onPress={() =>
+                    router.push(
+                      `/supervisor-balance/${d.driverId}?type=driver`,
+                    )
+                  }
                   style={({ pressed }) => [pressed && { opacity: 0.85 }]}
                 >
                   <View style={styles.cardHeader}>
@@ -377,6 +443,10 @@ export default function SupervisorAdvancesScreen() {
                       value={formatCurrency(d.todayAdvance)}
                     />
                     <Cell
+                      label="Total Used"
+                      value={formatCurrency(d.totalUsed)}
+                    />
+                    <Cell
                       label="Settled"
                       value={formatCurrency(d.totalSettled)}
                     />
@@ -386,11 +456,11 @@ export default function SupervisorAdvancesScreen() {
                   <Pressable
                     testID={`btn-give-driver-advance-${d.driverId}`}
                     onPress={() =>
-                      router.push(
-                        `/add-expense?category=${encodeURIComponent(
-                          "Driver Advance",
-                        )}&driverId=${d.driverId}`,
-                      )
+                      setAdvanceModal({
+                        kind: "driver",
+                        targetId: d.driverId,
+                        name: d.driver.name,
+                      })
                     }
                     style={({ pressed }) => [
                       styles.actionBtn,
@@ -404,13 +474,12 @@ export default function SupervisorAdvancesScreen() {
                   <Pressable
                     testID={`btn-settle-driver-${d.driverId}`}
                     onPress={() =>
-                      router.push(
-                        `/add-expense?category=${encodeURIComponent(
-                          "Driver Salary",
-                        )}&driverId=${d.driverId}${
-                          d.remaining > 0 ? `&amount=${d.remaining}` : ""
-                        }`,
-                      )
+                      setSettleModal({
+                        kind: "driver",
+                        targetId: d.driverId,
+                        name: d.driver.name,
+                        currentBalance: d.remaining,
+                      })
                     }
                     disabled={d.remaining <= 0}
                     style={({ pressed }) => [
@@ -437,6 +506,7 @@ export default function SupervisorAdvancesScreen() {
               </View>
             ))}
           </>
+          )
         ) : null}
       </ScrollView>
       <AdvanceModal
@@ -598,7 +668,11 @@ function AdvanceModal({
   onClose,
   onSaved,
 }: {
-  state: { supervisorId: string; name: string } | null;
+  state: {
+    kind: "supervisor" | "driver";
+    targetId: string;
+    name: string;
+  } | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -633,11 +707,19 @@ function AdvanceModal({
     }
     setSaving(true);
     try {
-      await addSupervisorAdvance(state!.supervisorId, a, {
-        note: `${method} advance`,
-        date,
-        paymentMethod: method,
-      });
+      if (state!.kind === "driver") {
+        await addDriverAdvance(state!.targetId, a, {
+          note: `${method} advance`,
+          date,
+          paymentMethod: method,
+        });
+      } else {
+        await addSupervisorAdvance(state!.targetId, a, {
+          note: `${method} advance`,
+          date,
+          paymentMethod: method,
+        });
+      }
       toast.show(
         `Advance added successfully · ${formatCurrency(a)} ${method}`,
         "success",
@@ -767,7 +849,8 @@ function SettleModal({
   onSaved,
 }: {
   state: {
-    supervisorId: string;
+    kind: "supervisor" | "driver";
+    targetId: string;
     name: string;
     currentBalance: number;
   } | null;
@@ -784,7 +867,7 @@ function SettleModal({
   const [saving, setSaving] = useState(false);
   const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
 
-  // Reset defaults whenever we (re)open with a new supervisor.
+  // Reset defaults whenever we (re)open with a new target.
   useEffect(() => {
     if (state) {
       setCustomAmount(false);
@@ -814,14 +897,25 @@ function SettleModal({
     }
     setSaving(true);
     try {
-      await addSupervisorSettlement(state.supervisorId, effective, {
-        receivedBy: receivedBy.trim() || undefined,
-        paymentMethod: method,
-        note: receivedBy.trim()
-          ? `${method} settled by ${receivedBy.trim()}`
-          : `${method} settled`,
-        date,
-      });
+      if (state.kind === "driver") {
+        await addDriverSettlement(state.targetId, effective, {
+          receivedBy: receivedBy.trim() || undefined,
+          paymentMethod: method,
+          note: receivedBy.trim()
+            ? `${method} settled by ${receivedBy.trim()}`
+            : `${method} settled`,
+          date,
+        });
+      } else {
+        await addSupervisorSettlement(state.targetId, effective, {
+          receivedBy: receivedBy.trim() || undefined,
+          paymentMethod: method,
+          note: receivedBy.trim()
+            ? `${method} settled by ${receivedBy.trim()}`
+            : `${method} settled`,
+          date,
+        });
+      }
       toast.show(
         `Settlement payment saved successfully · ${formatCurrency(effective)} ${method}`,
         "success",

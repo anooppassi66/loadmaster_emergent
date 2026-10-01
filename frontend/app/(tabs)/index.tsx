@@ -22,7 +22,6 @@ import {
   getMyAdminScope,
   getSupervisorBalance,
   listAdmins,
-  listDrivers,
   listMaterials,
   listPayments,
   listPendingAdmins,
@@ -34,7 +33,7 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Driver, Payment, User } from "../../src/types";
+import type { Payment, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
@@ -82,11 +81,9 @@ export default function HomeScreen() {
     remaining: number;
   }>({ total: 0, remaining: 0 });
   // Advance-give chooser. Lets the admin pick Supervisor Advance vs
-  // Driver Advance before routing. Driver advance needs a second step
-  // (driver picker) because the add-expense screen expects a driverId.
+  // Driver Advance; both options open the Advances page filtered to
+  // the selected mode where cards have inline Give/Settle popups.
   const [advanceChooserOpen, setAdvanceChooserOpen] = useState(false);
-  const [driverAdvancePickerOpen, setDriverAdvancePickerOpen] = useState(false);
-  const [driversForAdvance, setDriversForAdvance] = useState<Driver[]>([]);
 
   const load = useCallback(async () => {
     const [
@@ -123,15 +120,6 @@ export default function HomeScreen() {
         (tr) => tr.status === "new" || tr.status === "loading",
       ).length,
     );
-    // Load drivers so the Advance Give chooser can offer "Driver Advance"
-    // without a page round-trip. Non-admins never see the tile anyway so
-    // this is a very small working set.
-    try {
-      const ds = await listDrivers();
-      setDriversForAdvance(ds);
-    } catch {
-      /* ignore — chooser falls back to empty picker */
-    }
     // Trips/materials/vehicles are still fetched for warm cache and
     // future use, but Home no longer renders them after the search
     // bar was removed (Sep 2026).
@@ -868,8 +856,8 @@ export default function HomeScreen() {
       ) : null}
 
       {/* Advance Give — step 1: pick Supervisor vs Driver.
-          Supervisor Advance goes to the existing /supervisor-advances
-          page; Driver Advance opens a driver picker below. */}
+          Each option opens a filtered view of the Advances page so the
+          admin sees only the relevant cards. */}
       <ActionSheet
         testID="advance-chooser-sheet"
         visible={advanceChooserOpen}
@@ -883,7 +871,8 @@ export default function HomeScreen() {
             icon: "👔",
             tone: "brand",
             testID: "advance-chooser-supervisor",
-            onPress: () => router.push("/supervisor-advances"),
+            onPress: () =>
+              router.push("/supervisor-advances?mode=supervisor"),
           },
           {
             key: "driver",
@@ -891,34 +880,15 @@ export default function HomeScreen() {
             icon: "🚚",
             tone: "brand",
             testID: "advance-chooser-driver",
-            onPress: () => setDriverAdvancePickerOpen(true),
+            onPress: () => router.push("/supervisor-advances?mode=driver"),
           },
         ]}
       />
 
-      {/* Advance Give — step 2 (driver flow): pick which driver to
-          credit, then open the standard add-expense screen with the
-          "Driver Advance" category + driverId pre-filled. */}
-      <PickerModal
-        visible={driverAdvancePickerOpen}
-        onClose={() => setDriverAdvancePickerOpen(false)}
-        title="Select Driver"
-        emptyText="No drivers yet. Add one from Manage → Drivers."
-        options={driversForAdvance.map((d) => ({
-          id: d.id,
-          label: d.name,
-          hint: d.phone || d.vehicleNumber || undefined,
-        }))}
-        onSelect={(driverId) => {
-          setDriverAdvancePickerOpen(false);
-          router.push(
-            `/add-expense?category=${encodeURIComponent(
-              "Driver Advance",
-            )}&driverId=${driverId}`,
-          );
-        }}
-        testID="advance-driver-picker"
-      />
+      {/* Advance Give — step 2 was previously a driver picker modal
+          here; it has been removed in favour of the mode=driver filter
+          on the Advances page which shows driver cards with inline
+          Give Advance / Settle Paid popups. */}
     </View>
   );
 }

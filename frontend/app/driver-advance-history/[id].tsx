@@ -1,0 +1,414 @@
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import {
+  deleteExpense,
+  formatCurrency,
+  formatDate,
+  getDriver,
+  listExpenses,
+} from "../../src/store";
+import type { Driver, Expense } from "../../src/types";
+import { ScreenHeader } from "../../src/ScreenHeader";
+import { colors, radius, spacing } from "../../src/theme";
+import { useToast } from "../../src/Toast";
+import { useSyncedLoader } from "../../src/sync";
+
+/**
+ * Driver Advance Transaction History.
+ *
+ * Mirrors the supervisor-balance detail screen but focused on a single
+ * driver's advance wallet. Pulls every expense tied to this driver with
+ * one of three categories:
+ *   • "Driver Advance"       → wallet CREDIT (money given to driver)
+ *   • "Driver Salary"        → wallet DEBIT  (salary paid, settles advance)
+ *   • "Driver Advance Used"  → wallet DEBIT  (consumed on a trip)
+ *
+ * The running balance at the top is the live outstanding advance:
+ *   remaining = Σ advances − Σ settlements − Σ usages (never below 0).
+ */
+export default function DriverAdvanceHistoryScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [driver, setDriver] = useState<Driver | null>(null);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const [d, allExp] = await Promise.all([getDriver(id), listExpenses()]);
+    setDriver(d);
+    setExpenses(allExp.filter((e) => (e.driverId || "") === id));
+  }, [id]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+  // Multi-device live sync: refetch when any device pushes a change.
+  useSyncedLoader(load);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  // Only the three advance-related categories go into this view. We
+  // normalize category to lower-case because older rows sometimes used
+  // "driver advance" with lowercase while newer rows use title-case.
+  const advanceRows = useMemo(() => {
+    const CATS = new Set(["driver advance", "driver salary", "driver advance used"]);
+    return expenses
+      .filter((e) => CATS.has((e.category || "").toLowerCase()))
+      .sort((a, b) => {
+        // Newest first by date, then by createdAt as the stable
+        // tie-breaker (two advances on the same date land in insertion
+        // order).
+        const da = (a.date || "") + (a.createdAt || "");
+        const db = (b.date || "") + (b.createdAt || "");
+        return db.localeCompare(da);
+      });
+  }, [expenses]);
+
+  // Totals powering the summary card at the top of the screen.
+  const totals = useMemo(() => {
+    let advance = 0;
+    let settled = 0;
+    let used = 0;
+    for (const r of advanceRows) {
+      const cat = (r.category || "").toLowerCase();
+      const amt = Number(r.amount) || 0;
+      if (cat === "driver advance") advance += amt;
+      else if (cat === "driver salary") settled += amt;
+      else if (cat === "driver advance used") used += amt;
+    }
+    const remaining = Math.max(advance - settled - used, 0);
+    return { advance, settled, used, remaining };
+  }, [advanceRows]);
+
+  const onDelete = useCallback(
+    (row: Expense) => {
+      // No native confirmation here (react-native Alert isn't reliable
+      // on web preview); the row simply disappears and we toast an
+      // undo-less confirmation. Reversing requires re-entering the
+      // transaction manually — fine for an infrequent action.
+      (async () => {
+        try {
+          await deleteExpense(row.id);
+          toast.show("Transaction deleted");
+          await load();
+        } catch (e: any) {
+          toast.show(e?.message || "Could not delete", "error");
+        }
+      })();
+    },
+    [toast, load],
+  );
+
+  return (
+    <View style={styles.root}>
+      <ScreenHeader
+        title="Advance History"
+        subtitle={driver?.name || "Driver"}
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        contentContainerStyle={{
+          padding: spacing.md,
+          paddingBottom: insets.bottom + spacing.xl,
+        }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* Summary — big remaining amount + 3 cells */}
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryLbl}>Advance Balance</Text>
+          <Text
+            style={[
+              styles.summaryAmt,
+              totals.remaining === 0 && { color: colors.muted },
+            ]}
+          >
+            {formatCurrency(totals.remaining)}
+          </Text>
+          <View style={styles.summaryGrid}>
+            <Cell label="Total Advance" value={formatCurrency(totals.advance)} />
+            <Cell label="Total Used" value={formatCurrency(totals.used)} />
+            <Cell label="Settled" value={formatCurrency(totals.settled)} />
+          </View>
+        </View>
+
+        {/* Section header */}
+        <View style={styles.sectionHeader}>
+          <Ionicons name="receipt" size={14} color={colors.brandPrimary} />
+          <Text style={styles.sectionTitle}>Transaction History</Text>
+          <View style={styles.sectionCountPill}>
+            <Text style={styles.sectionCountText}>{advanceRows.length}</Text>
+          </View>
+        </View>
+
+        {advanceRows.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No transactions yet</Text>
+            <Text style={styles.emptyText}>
+              Advances, salary settlements, and trip-time usages for this
+              driver will show up here.
+            </Text>
+          </View>
+        ) : (
+          advanceRows.map((row) => <TxRow key={row.id} row={row} onDelete={onDelete} />)
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function Cell({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.cell}>
+      <Text style={styles.cellLbl}>{label}</Text>
+      <Text style={styles.cellVal}>{value}</Text>
+    </View>
+  );
+}
+
+function TxRow({
+  row,
+  onDelete,
+}: {
+  row: Expense;
+  onDelete: (row: Expense) => void;
+}) {
+  const router = useRouter();
+  const cat = (row.category || "").toLowerCase();
+  const isCredit = cat === "driver advance";
+  const isUsed = cat === "driver advance used";
+  // "Settled" is salary paid out — reduces balance.
+  const label = isCredit ? "Advance" : isUsed ? "Used on Trip" : "Settled";
+  const sign = isCredit ? "+" : "−";
+  const amtColor = isCredit ? colors.success : colors.danger;
+  const iconName: any = isCredit
+    ? "arrow-down-circle"
+    : isUsed
+      ? "car-sport"
+      : "arrow-up-circle";
+  const amount = Number(row.amount) || 0;
+
+  return (
+    <View style={styles.txRow} testID={`driver-tx-${row.id}`}>
+      <View style={[styles.txIconWrap, { backgroundColor: amtColor + "22" }]}>
+        <Ionicons name={iconName} size={18} color={amtColor} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={styles.txHeaderRow}>
+          <Text style={styles.txLabel}>{label}</Text>
+          <Text style={[styles.txAmt, { color: amtColor }]}>
+            {sign}
+            {formatCurrency(amount)}
+          </Text>
+        </View>
+        <Text style={styles.txMeta} numberOfLines={1}>
+          {formatDate(row.date + "T00:00:00")}
+          {row.paymentMethod ? ` · ${row.paymentMethod}` : ""}
+          {row.note ? ` · ${row.note}` : ""}
+        </Text>
+        <View style={styles.txActions}>
+          {row.tripId ? (
+            <Pressable
+              onPress={() => router.push(`/trip-overview?id=${row.tripId}`)}
+              style={({ pressed }) => [
+                styles.txLinkBtn,
+                pressed && { opacity: 0.65 },
+              ]}
+            >
+              <Ionicons name="eye" size={12} color={colors.brandPrimary} />
+              <Text style={styles.txLinkText}>View Trip</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => onDelete(row)}
+            style={({ pressed }) => [
+              styles.txLinkBtn,
+              pressed && { opacity: 0.65 },
+            ]}
+            testID={`driver-tx-delete-${row.id}`}
+          >
+            <Ionicons name="trash" size={12} color={colors.danger} />
+            <Text style={[styles.txLinkText, { color: colors.danger }]}>
+              Delete
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  summaryCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+  summaryLbl: {
+    color: colors.muted,
+    fontSize: 12,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+    fontWeight: "700",
+  },
+  summaryAmt: {
+    color: colors.onSurface,
+    fontSize: 32,
+    fontWeight: "900",
+    marginTop: 4,
+    marginBottom: spacing.md,
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -4,
+  },
+  cell: {
+    width: "33.33%",
+    paddingHorizontal: 4,
+  },
+  cellLbl: {
+    color: colors.muted,
+    fontSize: 10,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
+  cellVal: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  sectionCountPill: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionCountText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  empty: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.xl,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.divider,
+    borderStyle: "dashed",
+  },
+  emptyTitle: {
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  emptyText: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  txRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    marginBottom: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.divider,
+  },
+  txIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  txHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 2,
+  },
+  txLabel: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  txAmt: {
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  txMeta: {
+    fontSize: 12,
+    color: colors.muted,
+  },
+  txActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: 6,
+  },
+  txLinkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  txLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+  },
+});

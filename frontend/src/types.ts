@@ -465,6 +465,14 @@ export type Expense = {
   // "admin_paid" means the admin footed the bill directly so the
   // supervisor's ledger is untouched.
   paymentSource?: "advance" | "admin_paid";
+  // Capture *how* the admin paid (Cash / UPI / Bank Transfer / ...).
+  // Mostly used for Driver Advance / Driver Salary rows so the Advances
+  // transaction history can show the payment method next to each row.
+  paymentMethod?: string | null;
+  // Set when this expense is a "Driver Advance Used" row created during
+  // a trip workflow. Lets the trip detail page cross-link to the exact
+  // deduction and the Advances history show which trip spent the money.
+  tripId?: string | null;
 };
 
 /**

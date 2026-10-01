@@ -1,9 +1,13 @@
 # GSM Suppliers — Product Requirements
 
-## Latest changes (Oct 2026)
-- **Rejection Reason Note (Super Admin)**: When a Super Admin rejects a pending admin, they are prompted to type a short reason. The reason is shown on the rejected admin's row for audit, and surfaced back to the admin on their next sign-in attempt ("This registration was not approved. Reason: …").
-- **Advance Give — unified chooser**: Tapping "Advance Give" on the Home dashboard now opens a chooser (Supervisor Advance / Driver Advance). Supervisor flow unchanged; Driver flow opens a driver picker and routes to the standard add-expense screen with "Driver Advance" + driverId pre-filled.
-- **Advances page shows drivers too**: `/supervisor-advances` is now a unified "Advances" screen with two sections — Supervisors (same cards + inline Give/Settle modals) and Drivers (new cards with Advance Balance, Total Advance, Today, Settled, Give Advance, Settle Paid). Driver cards route to `/driver/[id]` which shows their trips & finance. Settle Paid pre-fills the salary form with the outstanding advance.
+## Latest changes (Oct 2026 — Driver Advance Parity v3)
+- **Shared Balance Page**: Tapping a driver advance card now opens `/supervisor-balance/[id]?type=driver` — the EXACT same screen supervisors see (same hero card: Remaining Balance + Total Advance / Today's Expenses / Total Expenses / Settled / Trip Purchases / Diesel/Fuel; same "Advance Received — Today" section with See All; same "Transaction History — Today" section with See History). Zero new design, zero duplication: a single `type=driver` query param swaps the data source and the save targets.
+- **New backend helper**: `getDriverBalance(driverId)` returns the same shape as `getSupervisorBalance`, computed from the driver's Advance / Advance Used / Salary expenses.
+- **Expenses list no longer shows driver wallet rows**: Driver Advance, Driver Salary and Driver Advance Used expenses remain in storage (and show on the driver's own balance page) but are hidden from the main Expenses screen so daily overheads stay clean.
+- **Give Advance for Trip (Add Trip)**: Picking a driver reveals two companion inputs — Give Advance for Trip (with method chips) and Use from Advance (with Use All). Both tag their expense row with the trip id so the driver's advance history shows a "View Trip" link.
+- **Driver Advances page**: Each driver card shows Advance Balance / Total Advance / Today / Total Used / Settled with inline Give/Settle popups (shared with supervisor cards via a `kind` prop).
+- **Advance Give chooser**: Home → "Advance Give" opens a sheet; each option routes to the Advances page filtered to supervisors-only or drivers-only.
+- **Rejection Reason Note (Super Admin)**: Rejecting a pending admin prompts for a short reason surfaced on the admin's next sign-in attempt.
 
 ## Overview
 A phone-friendly, offline-first mobile ledger app for Indian construction material suppliers (sand, aggregates, etc.). Track trips (deliveries) and payments per customer with a per-customer statement view.

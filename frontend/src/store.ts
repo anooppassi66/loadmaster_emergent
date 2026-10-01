@@ -2820,6 +2820,133 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
   };
 }
 
+/**
+ * Driver variant of `getSupervisorBalance`.
+ *
+ * Returns the EXACT same shape so the supervisor-balance screen (and
+ * any other UI code that reads supervisor balance snapshots) can also
+ * render driver advance ledgers with zero code duplication.
+ *
+ * Driver mapping:
+ *   • "Driver Advance"       (expense) → ledger `advance`  (balance ↑)
+ *   • "Driver Advance Used"  (expense) → ledger `expense`  (balance ↓)
+ *   • "Driver Salary"        (expense) → ledger `settlement`(balance ↓)
+ *
+ * Drivers don't have ledger rows of their own (they use expenses) so
+ * all three row kinds are synthesised from the expenses collection.
+ * Trip purchases are not relevant to the driver wallet — kept at 0.
+ */
+export async function getDriverBalance(driverId: string): Promise<{
+  supervisorId: string;
+  totalAdvance: number;
+  totalExpenses: number;
+  totalTrips: number;
+  totalOtherExpenses: number;
+  totalDiesel: number;
+  totalSettled: number;
+  todayExpenses: number;
+  remaining: number;
+  rows: SupervisorLedgerRow[];
+}> {
+  const expenses = (await readList<Expense>(K.expenses)).filter(
+    (e) => (e.driverId || "") === driverId,
+  );
+  const advances = expenses.filter(
+    (e) => (e.category || "").toLowerCase() === "driver advance",
+  );
+  const usages = expenses.filter(
+    (e) => (e.category || "").toLowerCase() === "driver advance used",
+  );
+  const settlements = expenses.filter(
+    (e) => (e.category || "").toLowerCase() === "driver salary",
+  );
+
+  const totalAdvance = advances.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalExpenses = usages.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalSettled = settlements.reduce((s, e) => s + (e.amount || 0), 0);
+  // "Trip Purchases" cell is advance that was consumed inside a trip
+  // workflow (i.e. the usage row carries a tripId). This parallels
+  // supervisor "trip purchases" so the hero card stays symmetrical.
+  const totalTrips = usages
+    .filter((e) => !!e.tripId)
+    .reduce((s, e) => s + (e.amount || 0), 0);
+  const totalDiesel = usages
+    .filter((e) => /diesel|fuel/i.test(e.category || e.note || ""))
+    .reduce((s, e) => s + (e.amount || 0), 0);
+  const totalOtherExpenses = Math.max(
+    0,
+    totalExpenses - totalTrips - totalDiesel,
+  );
+  const remaining = totalAdvance - totalExpenses - totalSettled;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const isToday = (d: string) => (d || "").slice(0, 10) === today;
+  const todayExpenses = usages
+    .filter((e) => isToday(e.date))
+    .reduce((s, e) => s + (e.amount || 0), 0);
+
+  const rows: SupervisorLedgerRow[] = [];
+  for (const e of advances) {
+    rows.push({
+      // Prefix with "E:" so the balance screen's edit/delete logic
+      // (which keys off the "L:" prefix for ledger-only rows) never
+      // mistakes an advance expense for a supervisor_ledger row.
+      id: `E:${e.id}`,
+      kind: "advance",
+      date: (e.date || "").slice(0, 10),
+      amount: e.amount || 0,
+      label: "Advance received",
+      note: e.note || undefined,
+      createdAt: e.createdAt,
+      paymentMethod: e.paymentMethod || null,
+    });
+  }
+  for (const e of usages) {
+    rows.push({
+      id: `E:${e.id}`,
+      kind: "expense",
+      date: (e.date || "").slice(0, 10),
+      amount: -(e.amount || 0),
+      label: e.tripId ? "Used on trip" : "Advance used",
+      note: e.note || undefined,
+      createdAt: e.createdAt,
+      paymentMethod: e.paymentMethod || null,
+    });
+  }
+  for (const e of settlements) {
+    rows.push({
+      id: `E:${e.id}`,
+      kind: "settlement",
+      date: (e.date || "").slice(0, 10),
+      amount: -(e.amount || 0),
+      label: "Balance returned / settled",
+      note: e.note || undefined,
+      createdAt: e.createdAt,
+      paymentMethod: e.paymentMethod || null,
+    });
+  }
+  rows.sort((a, b) => {
+    const d = (b.date || "").localeCompare(a.date || "");
+    if (d !== 0) return d;
+    return (b.createdAt || "").localeCompare(a.createdAt || "");
+  });
+
+  return {
+    // Reuse supervisorId key name so the shape matches 1:1 and the
+    // consumer code (supervisor-balance page) stays unmodified.
+    supervisorId: driverId,
+    totalAdvance,
+    totalExpenses,
+    totalTrips,
+    totalOtherExpenses,
+    totalDiesel,
+    totalSettled,
+    todayExpenses,
+    remaining,
+    rows,
+  };
+}
+
 /** Return each supervisor's balance snapshot within the current admin scope. */
 export async function listSupervisorBalanceCards(): Promise<
   (Awaited<ReturnType<typeof getSupervisorBalance>> & { supervisor: User })[]
@@ -2859,6 +2986,7 @@ export type DriverAdvanceCard = {
   driverId: string;
   totalAdvance: number;
   todayAdvance: number;
+  totalUsed: number; // advance consumed during trips (bhatta from advance etc.)
   totalSettled: number; // paid salary that offsets the wallet
   remaining: number; // outstanding advance balance (never < 0)
 };
@@ -2881,15 +3009,29 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
           (e.date || "").startsWith(today),
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    // "Driver Advance Used" is money consumed from the wallet during a
+    // trip (fuel/bhatta/etc. deducted at trip time). It reduces the
+    // balance just like a settlement but is tracked separately so the
+    // Advances page can show how the wallet is being spent.
+    const totalUsed = mine
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver advance used",
+      )
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
     const totalSettled = mine
       .filter((e) => (e.category || "").toLowerCase() === "driver salary")
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const remaining = Math.max(totalAdvance - totalSettled, 0);
+    const remaining = Math.max(
+      totalAdvance - totalUsed - totalSettled,
+      0,
+    );
     return {
       driver: d,
       driverId: d.id,
       totalAdvance,
       todayAdvance,
+      totalUsed,
       totalSettled,
       remaining,
     };
@@ -2901,6 +3043,85 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
       (a.driver.name || "").localeCompare(b.driver.name || ""),
   );
   return out;
+}
+
+// ---- Driver advance writers ----
+// Thin wrappers over addExpense so the Advances UI can reuse the same
+// inline Give/Settle popups it uses for supervisors. Each call records
+// a single expense row with the right category and driverId so our
+// aggregation (`listDriverAdvanceCards`) picks it up correctly.
+
+export async function addDriverAdvance(
+  driverId: string,
+  amount: number,
+  opts: {
+    date?: string;
+    paymentMethod?: string;
+    note?: string;
+  } = {},
+) {
+  const date = opts.date || new Date().toISOString().slice(0, 10);
+  return addExpense({
+    date,
+    category: "Driver Advance",
+    amount,
+    note:
+      opts.note ||
+      (opts.paymentMethod ? `${opts.paymentMethod} advance` : "Advance"),
+    driverId,
+    paymentMethod: opts.paymentMethod,
+  } as any);
+}
+
+export async function addDriverSettlement(
+  driverId: string,
+  amount: number,
+  opts: {
+    date?: string;
+    paymentMethod?: string;
+    receivedBy?: string;
+    note?: string;
+  } = {},
+) {
+  const date = opts.date || new Date().toISOString().slice(0, 10);
+  const base =
+    opts.note ||
+    (opts.paymentMethod ? `${opts.paymentMethod} settled` : "Settled");
+  const note = opts.receivedBy
+    ? `${base} by ${opts.receivedBy}`
+    : base;
+  return addExpense({
+    date,
+    category: "Driver Salary",
+    amount,
+    note,
+    driverId,
+    paymentMethod: opts.paymentMethod,
+  } as any);
+}
+
+/** Deduct money from a driver's advance wallet when it's spent on a
+ *  trip (fuel at pickup, roadside toll, bhatta drawn against advance,
+ *  etc.). Stored as a separate category so it shows up as "Used" on
+ *  the Advances page while still linking back to the trip. */
+export async function addDriverAdvanceUsage(
+  driverId: string,
+  amount: number,
+  opts: {
+    tripId?: string;
+    date?: string;
+    note?: string;
+  } = {},
+) {
+  const date = opts.date || new Date().toISOString().slice(0, 10);
+  return addExpense({
+    date,
+    category: "Driver Advance Used",
+    amount,
+    note: opts.note || (opts.tripId ? `Used on trip ${opts.tripId}` : "Used"),
+    driverId,
+    tripId: opts.tripId,
+  } as any);
 }
 
 // ============================================================

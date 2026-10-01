@@ -520,6 +520,15 @@ class Expense(BaseModel):
     driverId: Optional[str] = None
     vehicleId: Optional[str] = None
     createdByUserId: Optional[str] = None
+    # How the admin paid out the expense (Cash / UPI / Bank Transfer / ...).
+    # Needed so the Advances transaction history can label each row.
+    paymentMethod: Optional[str] = None
+    # Set when this expense was created inline from a trip workflow
+    # (e.g. "Driver Advance Used" deducted at loading time).
+    tripId: Optional[str] = None
+    # Marks who paid: "advance" (default) deducts from supervisor's
+    # advance balance; "admin_paid" means admin footed the bill.
+    paymentSource: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

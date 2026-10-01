@@ -103,9 +103,23 @@ export default function AddExpenseScreen() {
 
   const load = useCallback(async () => {
     const [list, dr] = await Promise.all([listExpenses(), listDrivers()]);
+    // Hide driver-wallet rows from the main Expenses screen. These
+    // categories (Driver Advance, Driver Salary, Driver Advance Used)
+    // are tracked separately inside the Driver detail page's Salary
+    // tab and on the Advances screen — showing them here too makes
+    // the list noisy and double-counts them in the admin's mental
+    // model. The storage still keeps every row intact.
+    const HIDDEN = new Set([
+      "driver advance",
+      "driver salary",
+      "driver advance used",
+    ]);
+    const visible = list.filter(
+      (e) => !HIDDEN.has((e.category || "").toLowerCase()),
+    );
     // Freshly recorded expense first (falls back to date for legacy entries).
     setItems(
-      list.sort((a, b) => {
+      visible.sort((a, b) => {
         const ca = a.createdAt || "";
         const cb = b.createdAt || "";
         if (ca !== cb) return ca < cb ? 1 : -1;

@@ -13,6 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addBhatta,
+  addDriverAdvance,
+  addDriverAdvanceUsage,
   addLoadingPoint,
   addTrip,
   clearAllBillPhotos,
@@ -20,6 +22,7 @@ import {
   getSupervisorBalance,
   getTrip,
   listCustomers,
+  listDriverAdvanceCards,
   listDrivers,
   listBhattas,
   listLoadingPoints,
@@ -55,6 +58,19 @@ function nextDcFromTrips(trips: { dcNo?: string | null }[]): string {
   }
   return String(max + 1);
 }
+
+// Payment methods for the inline "Give Advance for Trip" chip row.
+// Same list the standalone Advances popup uses so the categories tie
+// back cleanly in the driver's advance history.
+const ADVANCE_METHODS = [
+  "Cash",
+  "PhonePe",
+  "Google Pay",
+  "Paytm",
+  "UPI Scan",
+  "Bank Transfer",
+  "Other",
+] as const;
 
 type Errors = Partial<Record<
   | "customer"
@@ -109,6 +125,24 @@ export default function AddTripScreen() {
   // as a separate driver_bhattas record on save, keyed to the trip date.
   const [driverAllowance, setDriverAllowance] = useState("");
   const [allowanceLocked, setAllowanceLocked] = useState(false);
+  // Optional "deduct from driver advance" amount captured during trip
+  // creation. When > 0 we create a "Driver Advance Used" expense row
+  // linked to this trip on save, so the driver's advance wallet drops
+  // immediately on both the Advances page and the Driver Dashboard.
+  const [advanceUse, setAdvanceUse] = useState("");
+  // Optional "give new advance for this trip". Mirrors the supervisor
+  // workflow where the admin hands cash at trip time — writes a new
+  // "Driver Advance" expense linked to this trip so the driver's
+  // wallet goes UP and the Advances page shows a per-trip row.
+  const [advanceGive, setAdvanceGive] = useState("");
+  // Payment method for the "Give Advance" row — Cash by default, same
+  // chip set the Advances popup uses.
+  const [advanceGiveMethod, setAdvanceGiveMethod] = useState<string>("Cash");
+  // Live cached balance for the currently-selected driver. Updated
+  // whenever the driver picker changes OR the screen regains focus
+  // (so if the admin opens the Advances page and tops up in parallel,
+  // the number here refreshes automatically).
+  const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
@@ -393,6 +427,27 @@ export default function AddTripScreen() {
       }
     })();
   }, [editing, allowanceLocked, driverId, dateText, params.editId, resolveAutoBhatta]);
+
+  // Live driver advance balance for the "Use from Advance" field. Pulls
+  // the per-driver card data (same aggregator the Advances page uses) so
+  // the number here always matches what the Advances screen shows. If
+  // the admin tops up the driver's advance from the Advances page then
+  // comes back to this trip, re-focusing refreshes the number too.
+  useEffect(() => {
+    (async () => {
+      if (!driverId) {
+        setDriverAdvanceBalance(0);
+        return;
+      }
+      try {
+        const cards = await listDriverAdvanceCards();
+        const mine = cards.find((c) => c.driverId === driverId);
+        setDriverAdvanceBalance(mine?.remaining || 0);
+      } catch {
+        setDriverAdvanceBalance(0);
+      }
+    })();
+  }, [driverId]);
 
   const saleAmount = useMemo(() => {
     const q = parseFloat(qty);
@@ -834,6 +889,77 @@ export default function AddTripScreen() {
     };
     const bhattaToast = (saved: { amount: number; name: string } | null) =>
       saved ? ` · Bhatta ${formatCurrency(saved.amount)} added for ${saved.name}` : "";
+    // Driver advance usage → records a "Driver Advance Used" expense
+    // tied to this trip so the driver's wallet drops. Capped at the
+    // live balance so the admin can't accidentally overdraw.
+    const saveAdvanceUse = async (
+      tripId: string | null,
+    ): Promise<number | null> => {
+      const req = parseFloat(advanceUse);
+      if (!driverId || !advanceUse || isNaN(req) || req <= 0) return null;
+      const amt = Math.min(req, driverAdvanceBalance);
+      if (amt <= 0) return null;
+      try {
+        const m = dateText.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        const dayKey = m
+          ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+          : iso.slice(0, 10);
+        const dcLabel = dcNo ? `DC ${dcNo}` : "trip";
+        await addDriverAdvanceUsage(driverId, amt, {
+          tripId: tripId || undefined,
+          date: dayKey,
+          note: `Used on ${dcLabel}`,
+        });
+        return amt;
+      } catch {
+        /* best-effort — trip save must not fail on this */
+        return null;
+      }
+    };
+    const advanceToast = (saved: number | null) =>
+      saved ? ` · ${formatCurrency(saved)} used from advance` : "";
+    // "Give Advance for Trip" → writes a NEW "Driver Advance" expense
+    // tagged to the trip so it shows up as a per-trip advance row in
+    // the driver's advance history (parallel to the supervisor flow
+    // where the admin hands cash at the moment the trip is created).
+    const saveAdvanceGive = async (
+      tripId: string | null,
+    ): Promise<number | null> => {
+      const amt = parseFloat(advanceGive);
+      if (!driverId || !advanceGive || isNaN(amt) || amt <= 0) return null;
+      try {
+        const m = dateText.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        const dayKey = m
+          ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+          : iso.slice(0, 10);
+        const dcLabel = dcNo ? `DC ${dcNo}` : "trip";
+        // Write via addDriverAdvance which forwards to addExpense but
+        // sets paymentMethod + a clear note. We also stamp the tripId
+        // directly so the driver's advance history can "View Trip".
+        const row = await addDriverAdvance(driverId, amt, {
+          date: dayKey,
+          paymentMethod: advanceGiveMethod,
+          note: `${advanceGiveMethod} advance for ${dcLabel}`,
+        });
+        // addDriverAdvance doesn't take tripId yet — patch the row so
+        // the "View Trip" button on the advance history has a target.
+        if (tripId) {
+          try {
+            // Dynamic import keeps the import graph tidy; updateExpense
+            // is the authoritative patcher that also pushes to backend.
+            const { updateExpense } = await import("../src/store");
+            await updateExpense(row.id, { tripId });
+          } catch {
+            /* non-blocking */
+          }
+        }
+        return amt;
+      } catch {
+        return null;
+      }
+    };
+    const advanceGiveToast = (saved: number | null) =>
+      saved ? ` · ${formatCurrency(saved)} advance given` : "";
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
@@ -847,14 +973,18 @@ export default function AddTripScreen() {
           });
         }
         const bhatta = await saveAllowance(params.editId);
+        const given = await saveAdvanceGive(params.editId);
+        const used = await saveAdvanceUse(params.editId);
         toast.success(
-          `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}`,
+          `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}${advanceGiveToast(given)}${advanceToast(used)}`,
         );
         if (router.canGoBack()) router.back();
         else router.replace("/(tabs)/trips");
       } else {
         const created = await addTrip(payload);
         const bhatta = await saveAllowance(created.id);
+        const given = await saveAdvanceGive(created.id);
+        const used = await saveAdvanceUse(created.id);
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.
         if (isSupervisor) {
@@ -874,7 +1004,7 @@ export default function AddTripScreen() {
         }
         void created;
         toast.success(
-          `${isSupervisor ? "Trip saved as DRAFT — pending admin approval" : "Trip added successfully"}${bhattaToast(bhatta)}`,
+          `${isSupervisor ? "Trip saved as DRAFT — pending admin approval" : "Trip added successfully"}${bhattaToast(bhatta)}${advanceGiveToast(given)}${advanceToast(used)}`,
         );
         // Land on the Trips tab so the user immediately sees the fresh trip
         // at the top (Trips list is sorted newest-created first). Falling back
@@ -1544,6 +1674,112 @@ export default function AddTripScreen() {
                   : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
             </Text>
           </View>
+
+          {/* Driver Advance — two companion fields:
+              1) "Give Advance for Trip"  → ADDS a new advance (wallet ↑).
+              2) "Use from Advance"       → DEDUCTS from existing wallet (wallet ↓).
+              Both are optional and both tag the resulting expense row
+              with this trip's id so the driver's advance history shows
+              a "View Trip" link. The design mirrors the supervisor-advance
+              workflow where the admin can give AND use money in one go
+              from the trip creation screen. */}
+          {driverId ? (
+            <View
+              style={styles.allowanceBox}
+              testID="add-trip-driver-advance-box"
+            >
+              <View style={styles.advanceBalanceRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.advanceBalanceLbl}>
+                    Driver Advance Wallet
+                  </Text>
+                  <Text
+                    style={[
+                      styles.advanceBalanceAmt,
+                      driverAdvanceBalance <= 0 && { color: colors.muted },
+                    ]}
+                    testID="add-trip-driver-advance-balance"
+                  >
+                    {formatCurrency(driverAdvanceBalance)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* ---- Give Advance for Trip ---- */}
+              <Field
+                testID="add-trip-advance-give"
+                label="Give Advance for Trip (optional)"
+                placeholder="Enter amount to give"
+                value={advanceGive}
+                onChangeText={(v) => setAdvanceGive(v.replace(/[^\d.]/g, ""))}
+                keyboardType="decimal-pad"
+                mono
+              />
+              {advanceGive && parseFloat(advanceGive) > 0 ? (
+                <View style={styles.advanceMethodRow}>
+                  {ADVANCE_METHODS.map((m) => (
+                    <Pressable
+                      key={m}
+                      onPress={() => setAdvanceGiveMethod(m)}
+                      style={[
+                        styles.advanceMethodBtn,
+                        advanceGiveMethod === m &&
+                          styles.advanceMethodBtnActive,
+                      ]}
+                      testID={`add-trip-advance-method-${m}`}
+                    >
+                      <Text
+                        style={[
+                          styles.advanceMethodText,
+                          advanceGiveMethod === m &&
+                            styles.advanceMethodTextActive,
+                        ]}
+                      >
+                        {m}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+
+              {/* ---- Use from Advance ---- */}
+              <View style={{ height: spacing.sm }} />
+              <Field
+                testID="add-trip-advance-use"
+                label="Use from Advance (optional)"
+                placeholder={
+                  driverAdvanceBalance > 0
+                    ? `Max ${formatCurrency(driverAdvanceBalance)}`
+                    : "No advance available"
+                }
+                value={advanceUse}
+                editable={driverAdvanceBalance > 0}
+                onChangeText={(v) => setAdvanceUse(v.replace(/[^\d.]/g, ""))}
+                keyboardType="decimal-pad"
+                mono
+                right={
+                  driverAdvanceBalance > 0 ? (
+                    <Pressable
+                      onPress={() =>
+                        setAdvanceUse(
+                          String(Math.round(driverAdvanceBalance)),
+                        )
+                      }
+                      style={styles.advanceAllBtn}
+                      testID="add-trip-use-all-advance"
+                    >
+                      <Text style={styles.advanceAllBtnText}>Use All</Text>
+                    </Pressable>
+                  ) : null
+                }
+              />
+              <Text style={styles.allowanceHint}>
+                Give & Use are both optional. On Save, each creates its
+                own row in the driver&apos;s advance history, tagged to
+                this trip.
+              </Text>
+            </View>
+          ) : null}
             </>
           ) : null}
         </ScrollView>
@@ -1778,6 +2014,70 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 4,
     marginHorizontal: spacing.sm,
+  },
+  // Driver advance wallet row — big balance on the left and a quick
+  // "Use All" button on the right so the admin can one-tap drain the
+  // wallet. Appears above the "Use from Advance" input.
+  advanceBalanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: spacing.xs,
+    gap: spacing.sm,
+  },
+  advanceBalanceLbl: {
+    fontSize: 11,
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    fontWeight: "700",
+  },
+  advanceBalanceAmt: {
+    fontSize: 18,
+    color: colors.brandPrimary,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  advanceAllBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.sm,
+  },
+  advanceAllBtnText: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  // Payment-method chip row shown below the "Give Advance for Trip"
+  // input once the admin types an amount. Mirrors the chip style on
+  // the Advances popup so the UX stays consistent.
+  advanceMethodRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginTop: spacing.xs,
+    marginHorizontal: spacing.sm,
+    gap: 6,
+  },
+  advanceMethodBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  advanceMethodBtnActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  advanceMethodText: {
+    fontSize: 12,
+    color: colors.onSurface,
+    fontWeight: "600",
+  },
+  advanceMethodTextActive: {
+    color: colors.onBrand,
   },
   errorText: {
     color: colors.error,
