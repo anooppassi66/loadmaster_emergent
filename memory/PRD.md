@@ -2831,3 +2831,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-10-01 — SETTLE Button Hides Once a Card Is Settled
 - Advance Payment section footer: the SETTLE button now renders only when `remaining > 0`. A fully-settled card shows just EDIT + DELETE + the green SETTLED badge (no settle affordance on a ₹0/negative card). Verified: Ramu's 29-09 card lost SETTLE and kept EDIT/DELETE; the open 01-10 card still shows SETTLE.
+
+## 2026-10-01 — Add Expense: Recent-Amount Suggestion Chips
+- Under the Amount field, the last 4 DISTINCT amounts for the currently selected category now auto-appear as tappable chips ("RECENT {CATEGORY}"). Tapping a chip fills the amount instantly; the active chip highlights. Works for ALL categories including Driver Salary / Driver Advance (uses an unfiltered expense copy `allItems`). Hidden while editing an existing expense. The existing RECENT EXPENSES list below the form is unchanged.
+- Verified live: Fuel shows its history; Driver Salary shows ₹35,000/₹30,000/₹29,590/₹10,000; tapping ₹35,000 filled the Amount box.

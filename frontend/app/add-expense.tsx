@@ -91,6 +91,9 @@ export default function AddExpenseScreen() {
   const [error, setError] = useState<{ amount?: string; date?: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [items, setItems] = useState<Expense[]>([]);
+  // Unfiltered expense list (including driver categories) — powers the
+  // per-category "recent amount" suggestion chips under the Amount field.
+  const [allItems, setAllItems] = useState<Expense[]>([]);
   // Whose cash covered this expense — only meaningful for supervisor
   // authored expenses. Admin/super_admin expenses are implicitly
   // "admin_paid" and never touch a supervisor ledger.
@@ -118,6 +121,12 @@ export default function AddExpenseScreen() {
       (e) => !HIDDEN.has((e.category || "").toLowerCase()),
     );
     // Freshly recorded expense first (falls back to date for legacy entries).
+    const sorted = [...list].sort((a, b) => {
+      const ca = a.createdAt || "";
+      const cb = b.createdAt || "";
+      if (ca !== cb) return ca < cb ? 1 : -1;
+      return a.date < b.date ? 1 : -1;
+    });
     setItems(
       visible.sort((a, b) => {
         const ca = a.createdAt || "";
@@ -126,6 +135,7 @@ export default function AddExpenseScreen() {
         return a.date < b.date ? 1 : -1;
       }),
     );
+    setAllItems(sorted);
     setDrivers(dr);
     const newDrv = consumeLastAdded("driver");
     if (newDrv && dr.some((x) => x.id === newDrv)) {
@@ -185,8 +195,26 @@ export default function AddExpenseScreen() {
     })();
   }, [isSupervisor, me?.id]);
 
-  const onSave = async () => {
-    const e: { amount?: string; date?: string } = {};
+  // Recent amounts for the currently-selected category — shown as
+  // tappable chips under the Amount field so repeat expenses (daily
+  // fuel, tolls, salaries) take one tap instead of retyping. Up to 4
+  // distinct amounts, newest first.
+  const recentAmounts: number[] = (() => {
+    const seen = new Set<number>();
+    const out: number[] = [];
+    for (const e of allItems) {
+      if ((e.category || "").toLowerCase() !== category.toLowerCase())
+        continue;
+      const a = Number(e.amount) || 0;
+      if (a <= 0 || seen.has(a)) continue;
+      seen.add(a);
+      out.push(a);
+      if (out.length >= 4) break;
+    }
+    return out;
+  })();
+
+  const onSave = async () => {    const e: { amount?: string; date?: string } = {};
     const a = parseFloat(amount);
     if (isNaN(a) || a <= 0) e.amount = "Enter a valid amount";
     const iso = parseDate(dateText);
@@ -294,6 +322,45 @@ export default function AddExpenseScreen() {
             mono
             error={error?.amount}
           />
+
+          {/* Recent amounts for this category — auto-shown as soon as a
+              category with history is picked; tap a chip to fill the
+              amount instantly. Hidden while editing an existing expense. */}
+          {!editing && recentAmounts.length > 0 ? (
+            <View style={styles.suggestWrap} testID="expense-amount-suggestions">
+              <Text style={styles.suggestLabel}>
+                RECENT {category.toUpperCase()}
+              </Text>
+              <View style={styles.suggestRow}>
+                {recentAmounts.map((a) => (
+                  <Pressable
+                    key={a}
+                    testID={`expense-amount-suggest-${a}`}
+                    onPress={() => {
+                      setAmount(String(a));
+                      if (error?.amount)
+                        setError((p) => ({ ...(p || {}), amount: undefined }));
+                    }}
+                    style={({ pressed }) => [
+                      styles.suggestChip,
+                      parseFloat(amount) === a && styles.suggestChipActive,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.suggestChipText,
+                        parseFloat(amount) === a && styles.suggestChipTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {formatCurrency(a)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
 
           {/* Supervisor-only Payment Type picker — mirrors the trip
               purchase flow so the wallet stays in sync no matter
@@ -530,6 +597,44 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   catChipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 12 },
+  // ── Recent-amount suggestion chips (under Amount) ─────────────
+  suggestWrap: {
+    marginTop: -spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  suggestLabel: {
+    color: colors.muted,
+    fontWeight: "800",
+    fontSize: 10,
+    letterSpacing: 0.8,
+    marginBottom: spacing.xs,
+  },
+  suggestRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs + 2,
+  },
+  suggestChip: {
+    paddingVertical: 6,
+    paddingHorizontal: spacing.sm + 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  suggestChipActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  suggestChipText: {
+    fontFamily: monoFont,
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onSurfaceSecondary,
+  },
+  suggestChipTextActive: {
+    color: colors.brandPrimary,
+  },
   footer: {
     padding: spacing.lg,
     backgroundColor: colors.surface,
