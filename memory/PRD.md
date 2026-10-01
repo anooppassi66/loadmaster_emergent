@@ -2760,3 +2760,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-10-01 — Trip-Assigned Notification Cards Removed from Driver Dashboard
 - Per client request ("looking not good"), the stacked "New trip assigned" notification cards are removed from `driver-dashboard.tsx` — the page now goes profile → MY WALLET → This Month stats → Attendance/Bhatta/Salary tabs → Assigned Loads. Related state, fetch (`listMyUnreadNotifications`/`markNotificationRead`) and styles deleted. (Backend `trip_assigned` notifications are still written; they just aren't rendered on the driver dashboard.)
+
+## 2026-10-01 — Driver Advance Give/Use Box Removed from Add Trip (All Roles)
+- Per client request, the **Driver Advance Wallet box** (Give Advance for Trip + Payment Type method chips + Driver Wallet/Admin Direct Pay toggle + Use from Advance) is fully removed from `add-trip.tsx` for admin, supervisor, AND driver. Related state (`advanceUse`/`advanceGive`/`advanceGiveMethod`/`advanceGiveSource`), save writers (`saveAdvanceGive`/`saveAdvanceUse`), `ADVANCE_METHODS`, the `addDriverAdvance`/`addDriverAdvanceUsage` imports, and all advance-box styles were deleted.
+- KEPT: `driverAdvanceBalance` (via `listDriverAdvanceCards`) — it powers the Payment Type "Balance: ₹X" pill on the driver's Loading page.
+- Driver advances are now given ONLY from the Advances page (Give/Settle popups) — existing history rows are untouched.
+- Verified: admin trip page shows no advance box (driver row/bhatta intact); driver Loading page keeps Payment Type; lint clean.
