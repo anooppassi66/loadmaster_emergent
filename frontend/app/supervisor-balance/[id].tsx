@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -20,6 +21,7 @@ import {
   addSupervisorSettlement,
   clearSupervisorLedgerForDay,
   deleteExpense,
+  deleteSupervisorLedgerEntry,
   formatCurrency,
   getDriver,
   getDriverBalance,
@@ -329,6 +331,81 @@ export default function SupervisorBalanceDetailScreen() {
     setNote("");
     setSettleOpen(true);
   };
+
+  // ── Section-level actions (SETTLE / EDIT / DELETE per advance date)
+  // Pre-fills the Settle modal with the section's remaining balance so
+  // one tap closes out that day's advance.
+  const openSectionSettle = (sec: {
+    date: string;
+    remaining: number;
+  }) => {
+    setAmount(sec.remaining > 0 ? String(Math.round(sec.remaining)) : "");
+    setNote(`Settlement for ${formatSecDate(sec.date)}`);
+    setSettleOpen(true);
+  };
+  // Opens the Edit modal pre-pointed at the day's advance row. If the
+  // day had multiple advances we edit the first — subsequent edits
+  // can be done row-by-row from the full "See History" page.
+  const openSectionEdit = (sec: { date: string }) => {
+    if (!snapshot) return;
+    const row = snapshot.rows.find(
+      (r) =>
+        r.kind === "advance" &&
+        (r.date || "").slice(0, 10) === sec.date &&
+        r.amount > 0,
+    );
+    if (!row) {
+      toast.show("No advance row found for this date");
+      return;
+    }
+    openEdit(row);
+  };
+  // DELETE scoped to a single advance date — only the advance rows
+  // for that date are removed. Loads, usage expenses, and settlements
+  // are left untouched.
+  const deleteSectionAdvance = (sec: { date: string }) => {
+    Alert.alert(
+      "Delete Advance?",
+      `Remove all advance entries recorded on ${formatSecDate(sec.date)}? Loads and settlements on this date are kept.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            if (!snapshot) return;
+            const targets = snapshot.rows.filter(
+              (r) =>
+                r.kind === "advance" &&
+                (r.date || "").slice(0, 10) === sec.date &&
+                r.amount > 0,
+            );
+            let removed = 0;
+            for (const r of targets) {
+              const raw = r.id.replace(/^[LE]:/, "");
+              try {
+                if (r.id.startsWith("L:")) {
+                  await deleteSupervisorLedgerEntry(raw);
+                } else {
+                  await deleteExpense(raw);
+                }
+                removed++;
+              } catch {
+                /* best-effort — continue */
+              }
+            }
+            toast.show(
+              removed
+                ? `Deleted ${removed} advance ${removed === 1 ? "entry" : "entries"}`
+                : "Nothing to delete",
+              removed ? "success" : "info",
+            );
+            await load();
+          },
+        },
+      ],
+    );
+  };
   const submitAdvance = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
@@ -608,6 +685,58 @@ export default function SupervisorBalanceDetailScreen() {
                   ))
                 )}
                 <View style={styles.advSecFooter}>
+                  <View style={styles.advSecActions}>
+                    <Pressable
+                      onPress={() => openSectionSettle(sec)}
+                      style={({ pressed }) => [
+                        styles.advSecActionBtn,
+                        styles.advSecActionSettle,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                      testID={`advsec-settle-${sec.date}`}
+                    >
+                      <Ionicons name="checkmark-circle" size={13} color={colors.onBrand} />
+                      <Text style={styles.advSecActionTxt}>SETTLE</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => openSectionEdit(sec)}
+                      style={({ pressed }) => [
+                        styles.advSecActionBtn,
+                        styles.advSecActionEdit,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                      testID={`advsec-edit-${sec.date}`}
+                    >
+                      <Ionicons name="create" size={13} color={colors.brandPrimary} />
+                      <Text
+                        style={[
+                          styles.advSecActionTxt,
+                          { color: colors.brandPrimary },
+                        ]}
+                      >
+                        EDIT
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => deleteSectionAdvance(sec)}
+                      style={({ pressed }) => [
+                        styles.advSecActionBtn,
+                        styles.advSecActionDelete,
+                        pressed && { opacity: 0.75 },
+                      ]}
+                      testID={`advsec-delete-${sec.date}`}
+                    >
+                      <Ionicons name="trash" size={13} color={colors.danger} />
+                      <Text
+                        style={[
+                          styles.advSecActionTxt,
+                          { color: colors.danger },
+                        ]}
+                      >
+                        DELETE
+                      </Text>
+                    </Pressable>
+                  </View>
                   {sec.remaining === 0 ? (
                     <View
                       style={styles.advSecSettledBadge}
@@ -1644,8 +1773,42 @@ const styles = StyleSheet.create({
   },
   advSecFooter: {
     flexDirection: "row",
-    justifyContent: "flex-end",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
     paddingTop: spacing.sm,
+    flexWrap: "wrap",
+  },
+  advSecActions: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  advSecActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
+  advSecActionSettle: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  advSecActionEdit: {
+    backgroundColor: colors.surface,
+    borderColor: colors.brandPrimary,
+  },
+  advSecActionDelete: {
+    backgroundColor: colors.surface,
+    borderColor: colors.danger,
+  },
+  advSecActionTxt: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    color: colors.onBrand,
   },
   advSecSettledBadge: {
     backgroundColor: "#DCFCE7",

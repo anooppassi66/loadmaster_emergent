@@ -2786,3 +2786,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Allocation is FIFO: each deduction attaches to the earliest advance (on/before its date) with balance left; if none qualifies, the latest eligible section absorbs the overrun so section footers always tie out with the wallet summary. New advance day = new section; old sections never change.
 - Footer badge: SETTLED (green) when the day's advance is fully consumed/returned, REMAINING ₹X (amber) when pending, REMAINING −₹X (red) when overdrawn.
 - Verified live: Srinu-1 shows 01-10-2026 · ₹45,000 → −₹5,000 (DC 73) → REMAINING ₹40,000, matching the ₹40,000 summary; Ramu shows 29-09-2026 · ₹500 → REMAINING ₹500, matching his summary.
+
+## 2026-10-01 — Section-level SETTLE / EDIT / DELETE on Advance Payment Cards
+- Added inline **SETTLE** (brand-filled), **EDIT** (brand-outline), **DELETE** (red-outline) chips to every date-wise Advance Payment card footer, placed left of the SETTLED/REMAINING badge. Works on both supervisor and driver ledgers.
+- **SETTLE** → opens the existing Settle Balance modal with amount pre-filled to the section's remaining balance and note pre-filled `Settlement for DD-MM-YYYY`. Writes a settlement row with the correct backend API (`addSupervisorSettlement` / `addDriverSettlement`).
+- **EDIT** → opens the existing Edit modal pointed at the day's first advance row (`openEdit`). Uses the already-wired `updateExpense` / `updateSupervisorLedgerEntry` paths — multi-device sync works automatically.
+- **DELETE** → Alert confirmation, then iterates ONLY the advance rows for that date (not loads/usage/settlements) and calls `deleteExpense` or new `deleteSupervisorLedgerEntry` import. Other dates, other advances, and all load/settlement rows are untouched.
+- Verified live on Srinu-1: three buttons render; SETTLE prefills ₹26,855 (Remaining Balance) with correct date — matches exact spec.
