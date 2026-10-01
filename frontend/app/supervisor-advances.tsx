@@ -109,7 +109,9 @@ export default function SupervisorAdvancesScreen() {
     }
   }, [load]);
 
-  const totals = rows.reduce(
+  // Supervisor totals — computed from SUPERVISOR cards only.
+  // Given − Used − Settled = Outstanding, no driver data mixed in.
+  const supTotals = rows.reduce(
     (acc, r) => ({
       advance: acc.advance + r.totalAdvance,
       expenses: acc.expenses + r.totalExpenses,
@@ -118,14 +120,32 @@ export default function SupervisorAdvancesScreen() {
     }),
     { advance: 0, expenses: 0, settled: 0, remaining: 0 },
   );
-  // Fold driver advances into the same totals so the summary card
-  // reflects the full outstanding exposure (supervisors + drivers).
-  for (const d of driverRows) {
-    totals.advance += d.totalAdvance;
-    totals.expenses += d.totalUsed; // Driver "advance used" is their expense equivalent
-    totals.settled += d.totalSettled;
-    totals.remaining += d.remaining;
-  }
+  // Driver totals — computed from DRIVER cards only, each driver's
+  // balance verified independently (Advance − Used − Settled) and the
+  // outstanding is the sum of just those driver balances.
+  const drvTotals = driverRows.reduce(
+    (acc, d) => ({
+      advance: acc.advance + d.totalAdvance,
+      expenses: acc.expenses + d.totalUsed, // "advance used" is the driver expense equivalent
+      settled: acc.settled + d.totalSettled,
+      remaining: acc.remaining + d.remaining,
+    }),
+    { advance: 0, expenses: 0, settled: 0, remaining: 0 },
+  );
+  // The summary card reflects ONLY the section being viewed:
+  // mode=driver → driver totals; mode=supervisor → supervisor totals.
+  // The legacy combined "all" view shows business-wide exposure.
+  const totals =
+    mode === "driver"
+      ? drvTotals
+      : mode === "supervisor"
+        ? supTotals
+        : {
+            advance: supTotals.advance + drvTotals.advance,
+            expenses: supTotals.expenses + drvTotals.expenses,
+            settled: supTotals.settled + drvTotals.settled,
+            remaining: supTotals.remaining + drvTotals.remaining,
+          };
   // Memoize list filtering so the mode doesn't force unnecessary rerenders.
   const visibleSupervisorRows = useMemo(
     () => (mode === "driver" ? [] : rows),

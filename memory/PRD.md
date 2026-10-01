@@ -2774,3 +2774,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - `listDriverAdvanceCards()` in store.ts → no `Math.max(…, 0)` clamp (admin Advances cards + Payment Type balance pill now match).
   - `driver-advance-history/[id].tsx` totals → unclamped, red when negative.
 - Verified E2E: Ramu Driver dashboard MY WALLET = ledger Remaining Balance = −₹31,630.00 (₹500 advance − ₹32,130 advance-paid trip), both red.
+
+## 2026-10-01 — Advances Page: Supervisor & Driver Totals Fully Separated
+- Bug: `supervisor-advances.tsx` summary card ALWAYS folded supervisor + driver totals together, so the Driver Advances page showed −₹1,85,220 (driver −5,970 mixed with supervisor Giri's −1,79,250 trip purchases).
+- Fix: totals now compute independently — `supTotals` from supervisor cards only, `drvTotals` from driver cards only. mode=driver shows driver-only, mode=supervisor shows supervisor-only, legacy mode=all shows the combined business-wide exposure. Formula everywhere: Given − Used − Settled = Outstanding.
+- Verified against DB math + live UI: Driver page −₹5,970.00 (Given 45,500 − Used 51,470; Srinu-1 25,660 + Pandu 0 + Ramu −31,630). Supervisor page −₹1,79,250.00 (Giri only). Both match exactly.
