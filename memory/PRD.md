@@ -2835,3 +2835,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-01 — Add Expense: Recent-Amount Suggestion Chips
 - Under the Amount field, the last 4 DISTINCT amounts for the currently selected category now auto-appear as tappable chips ("RECENT {CATEGORY}"). Tapping a chip fills the amount instantly; the active chip highlights. Works for ALL categories including Driver Salary / Driver Advance (uses an unfiltered expense copy `allItems`). Hidden while editing an existing expense. The existing RECENT EXPENSES list below the form is unchanged.
 - Verified live: Fuel shows its history; Driver Salary shows ₹35,000/₹30,000/₹29,590/₹10,000; tapping ₹35,000 filled the Amount box.
+
+## 2026-10-01 — Add Expense Page: Chips Reverted, Driver Categories Shown in Recent List
+- Removed the recent-amount suggestion chips under Amount (client: "remove recent amount showing") — chips, `recentAmounts` logic, and styles deleted.
+- RECENT EXPENSES list on the Add Expense page now shows ALL categories including **Driver Advance** and **Driver Salary** (previously filtered out by a HIDDEN set in `add-expense.tsx`). Verified live: Driver Salary ₹20,000.00 and Driver Advance ₹10,000.00 rows appear. (The main Expenses ledger page is a separate screen and is untouched.)
