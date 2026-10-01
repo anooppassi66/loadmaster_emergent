@@ -35,6 +35,7 @@ import type {
 } from "../../src/store";
 import type { SupervisorLedgerType, Trip, User } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { DateField } from "../../src/DateField";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
@@ -74,10 +75,9 @@ export default function SupervisorBalanceDetailScreen() {
   const [driverUserId, setDriverUserId] = useState<string | null>(null);
   const [addAdvanceOpen, setAddAdvanceOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
-  // When SETTLE is tapped from a date-wise Advance Payment section, the
-  // settlement must be written with THAT section's date — sections
-  // attach settlements same-date, so dating it "today" would leave the
-  // old section showing REMAINING forever. Null = generic settle (today).
+  // Date the settlement posts to. Editable in the modal (YYYY-MM-DD).
+  // Section SETTLE prefills the section's own date so that section
+  // flips to SETTLED; the generic Settle button defaults to today.
   const [settleDate, setSettleDate] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -295,7 +295,7 @@ export default function SupervisorBalanceDetailScreen() {
   const openSettle = () => {
     setAmount("");
     setNote("");
-    setSettleDate(null);
+    setSettleDate(new Date().toISOString().slice(0, 10));
     setSettleOpen(true);
   };
 
@@ -411,19 +411,24 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
-      // Section-initiated settles post on the section's own date so the
-      // date-wise Advance Payment section deducts it and flips to
-      // SETTLED; the generic Settle button keeps posting "today".
-      const date = settleDate || undefined;
+      // Validate the editable date (YYYY-MM-DD). Section-initiated
+      // settles default to the section's own date so that section
+      // deducts it and flips to SETTLED.
+      const date = (settleDate || "").trim();
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        toast.show("Enter the date as YYYY-MM-DD");
+        setSaving(false);
+        return;
+      }
       if (isDriver) {
         await addDriverSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
-          date,
+          date: date || undefined,
         });
       } else {
         await addSupervisorSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
-          date,
+          date: date || undefined,
         });
       }
       toast.show(`Settled ${formatCurrency(a)}`);
@@ -844,9 +849,6 @@ export default function SupervisorBalanceDetailScreen() {
             <Text style={styles.modalHint}>
               Enter how much {isDriver ? driverName : supervisor?.name || "they"} returned. The amount and date
               are added to the history without touching earlier records.
-              {settleDate
-                ? ` This settlement posts to ${formatSecDate(settleDate)}.`
-                : ""}
             </Text>
             <TextInput
               testID="settle-amount"
@@ -856,6 +858,15 @@ export default function SupervisorBalanceDetailScreen() {
               value={amount}
               onChangeText={setAmount}
               style={styles.input}
+            />
+            {/* Calendar date picker (📅 popup) — same DateField used
+                across the app. Value converts ISO ↔ DD-MM-YYYY at the
+                boundary since settleDate stays ISO for the backend. */}
+            <DateField
+              label="Date"
+              testID="settle-date"
+              value={isoToDmy(settleDate)}
+              onChange={(v) => setSettleDate(dmyToIso(v))}
             />
             <TextInput
               testID="settle-note"
@@ -1052,6 +1063,19 @@ function formatSecDate(dayKey: string): string {
   const m = (dayKey || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return dayKey;
   return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+// ISO (backend) ↔ DD-MM-YYYY (DateField calendar popup) converters for
+// the Settle modal's date picker.
+function isoToDmy(iso: string | null): string {
+  const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+}
+function dmyToIso(dmy: string): string {
+  const m = (dmy || "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  return m
+    ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+    : dmy;
 }
 
 const styles = StyleSheet.create({

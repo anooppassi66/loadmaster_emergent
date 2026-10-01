@@ -2808,3 +2808,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bug: tapping SETTLE on a past-date Advance Payment section wrote the settlement with TODAY's date, but sections attach settlements same-date — so the old section kept showing REMAINING forever.
 - Fix: `settleDate` state — `openSectionSettle` passes the section's date; `submitSettle` writes the settlement with that date (`addSupervisorSettlement`/`addDriverSettlement` already accept `date`). Generic Settle button (null settleDate) still posts today. Modal hint shows "This settlement posts to DD-MM-YYYY" when section-initiated; cancel/close resets the date.
 - Verified E2E on Ramu: SETTLE → prefilled ₹500 + note "Settlement for 29-09-2026" + date hint → Mark Settled → section shows "Settlement Amount −₹500 · Remaining ₹0.00" and the badge flips to green SETTLED. Summary card updates (Settled ₹500).
+
+## 2026-10-01 — Settle Modal: Calendar Date Picker
+- The Balance Paid / Settled modal's date field now uses the shared `DateField` component (📅 calendar popup via @react-native-community/datetimepicker on iOS/Android, native date input on web) — same picker already used in supervisor-advances and create-bill.
+- `settleDate` stays ISO (YYYY-MM-DD) for the backend; `isoToDmy`/`dmyToIso` helpers convert at the DateField boundary. Section SETTLE prefills the section's date, generic Settle prefills today, both user-changeable via the calendar.
+- Verified on web preview: date input type="date" with calendar icon, prefilled from the tapped section, picking a new date updates correctly. Native calendar popup works on device via DateTimePicker.
