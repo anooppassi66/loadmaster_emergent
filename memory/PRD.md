@@ -2751,3 +2751,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-10-01 — Driver Advance Box Removed from Driver Loading Page
 - Per client request, the **Driver Advance Wallet box** (Give Advance for Trip + Use from Advance) no longer renders on the Loading page when the viewer is a driver (`driverId && !isDriver` gate in `add-trip.tsx`). Drivers keep the Payment Type (Advance/Company) section, locked driver row, and bhatta field. Admin/supervisor trip screens are unchanged — they still see the full advance box.
+
+## 2026-10-01 — Driver MY WALLET Opens the Shared Ledger Design
+- Driver dashboard **MY WALLET** card now opens `/supervisor-balance/[driverId]?type=driver` — the same "Advance & expense ledger" design as the supervisor screen (Remaining Balance hero, Total Advance / Today's Expenses / Total Expenses / Settled / Trip Purchases / Diesel cells, Advance Received — Today, Transaction History — Today, See All / See History links to driver-advance-history).
+- `_layout.tsx` AuthGate: `supervisor-balance` added to the driver's allowed routes.
+- Read-only for drivers by construction: edit pencil and clear-day trash only render for `L:` supervisor-ledger rows; driver rows are `E:`/`T:` so no mutating affordances appear.
+- Verified: driver Ramu sees Remaining ₹300.00, Total Advance ₹500.00, Trip Purchases ₹200.00 — matching the admin's view of the same driver.

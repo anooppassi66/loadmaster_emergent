@@ -531,12 +531,15 @@ export default function DriverDashboardScreen() {
         {/* ------------- MY WALLET (driver advance) -------------
             Supervisor-style wallet hero card: light-blue panel, white
             circular wallet badge, big remaining balance and the total
-            advance received underneath. Tapping opens the read-only
-            Advance History for this driver. */}
+            advance received underneath. Tapping opens the shared
+            supervisor-balance ledger page in driver mode — the exact
+            same design the admin sees for this driver. */}
         <Pressable
           testID="driver-home-wallet"
           onPress={() =>
-            router.push(`/driver-advance-history/${user.driverId}` as any)
+            router.push(
+              `/supervisor-balance/${user.driverId}?type=driver` as any,
+            )
           }
           style={({ pressed }) => [
             styles.heroWalletCard,

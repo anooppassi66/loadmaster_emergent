@@ -169,7 +169,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
           // Read-only advance wallet history (opened from the MY WALLET
           // card on the driver dashboard). The screen hides all
           // edit/delete actions when the viewer is a driver.
-          first !== "driver-advance-history"
+          first !== "driver-advance-history" &&
+          // MY WALLET card opens the shared supervisor-balance ledger
+          // page with ?type=driver — it renders read-only for drivers
+          // (no ledger rows → no edit/clear affordances).
+          first !== "supervisor-balance"
         ) {
           router.replace("/driver-dashboard");
         }
