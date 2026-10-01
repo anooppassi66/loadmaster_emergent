@@ -19,7 +19,6 @@ import {
   addDriverSettlement,
   addSupervisorAdvance,
   addSupervisorSettlement,
-  clearSupervisorLedgerForDay,
   deleteExpense,
   deleteSupervisorLedgerEntry,
   formatCurrency,
@@ -28,7 +27,6 @@ import {
   getSupervisorBalance,
   getUserById,
   listTrips,
-  restoreSupervisorLedgerEntries,
   updateExpense,
   updateSupervisorLedgerEntry,
 } from "../../src/store";
@@ -94,8 +92,6 @@ export default function SupervisorBalanceDetailScreen() {
   const [editNote, setEditNote] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editErr, setEditErr] = useState<string | null>(null);
-  const [clearDay, setClearDay] = useState<string | null>(null);
-  const [clearing, setClearing] = useState(false);
 
   const load = useCallback(async () => {
     if (!supervisorId) return;
@@ -131,29 +127,6 @@ export default function SupervisorBalanceDetailScreen() {
   );
   // Multi-device live sync: refetch when any device pushes a change.
   useSyncedLoader(load);
-
-  // Local calendar day in YYYY-MM-DD so both the main page filter and
-  // the "today" chip in the header always agree with what the device
-  // clock currently shows.
-  const todayKey = useMemo(() => {
-    const d = new Date();
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  }, []);
-
-  const grouped = useMemo(() => {
-    if (!snapshot) return [] as { date: string; rows: SupervisorLedgerRow[] }[];
-    // Main page: only today's transactions. Full history lives on the
-    // dedicated "See History" page so the wallet stays scannable.
-    const todayRows = snapshot.rows.filter(
-      (r) => (r.date || "").slice(0, 10) === todayKey,
-    );
-    if (todayRows.length === 0) return [];
-    return [{ date: todayKey, rows: todayRows }];
-  }, [snapshot, todayKey]);
-
   /* ── Date-wise Advance Payment sections ─────────────────────────
      One section per date that received a wallet advance. Under each
      date heading we list every load (Customer / DC / Qty / Rate /
@@ -512,41 +485,6 @@ export default function SupervisorBalanceDetailScreen() {
     }
   };
 
-  const confirmClear = async () => {
-    if (!clearDay) return;
-    setClearing(true);
-    try {
-      const removed = await clearSupervisorLedgerForDay(supervisorId, clearDay);
-      const n = removed.length;
-      if (n === 0) {
-        toast.show("Nothing to clear");
-      } else {
-        toast.show(
-          `Cleared ${n} transaction${n === 1 ? "" : "s"}`,
-          "success",
-          {
-            durationMs: 5000,
-            action: {
-              label: "Undo",
-              onPress: async () => {
-                await restoreSupervisorLedgerEntries(removed);
-                toast.show(
-                  `Restored ${n} transaction${n === 1 ? "" : "s"}`,
-                  "info",
-                );
-                await load();
-              },
-            },
-          },
-        );
-      }
-      setClearDay(null);
-      await load();
-    } finally {
-      setClearing(false);
-    }
-  };
-
   if ((!supervisor && !isDriver) || !snapshot) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -757,159 +695,11 @@ export default function SupervisorBalanceDetailScreen() {
           </>
         ) : null}
 
-        {/* The old "Advance Received — Today" card was removed per
+        {/* The old "Advance Received — Today" card and the
+            "Transaction History — Today" section were both removed per
             client request (Oct 2026) — the date-wise Advance Payments
-            section above now shows every advance per date. Full advance
-            history stays one tap away via "See History" at the bottom. */}
-
-        <View style={styles.sectionHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.timelineTitle}>
-              Transaction History — Today
-            </Text>
-            <Text style={styles.sectionSub}>{formatDay(todayKey)}</Text>
-          </View>
-        </View>
-        {grouped.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyTxt}>
-              No transactions today yet. Start by recording an advance.
-            </Text>
-          </View>
-        ) : (
-          grouped.map((g) => {
-            const dayTotal = g.rows.reduce((s, r) => s + r.amount, 0);
-            const dayIn = g.rows
-              .filter((r) => r.amount > 0)
-              .reduce((s, r) => s + r.amount, 0);
-            const dayOut = -g.rows
-              .filter((r) => r.amount < 0)
-              .reduce((s, r) => s + r.amount, 0);
-            // Tint the day header: light green when net is positive
-            // (money coming in), light red when negative (money going
-            // out), neutral if the day cancels to zero.
-            const dayBg =
-              dayTotal > 0
-                ? styles.dayHeadPos
-                : dayTotal < 0
-                  ? styles.dayHeadNeg
-                  : null;
-            return (
-              <View key={g.date} style={styles.dayGroup}>
-                <View style={[styles.dayHead, dayBg]}>
-                  <Text style={styles.dayLabel}>{formatDay(g.date)}</Text>
-                  <View style={styles.dayHeadRight}>
-                    <Text
-                      style={[
-                        styles.dayTotal,
-                        dayTotal < 0 ? styles.rowAmtNeg : styles.rowAmtPos,
-                      ]}
-                    >
-                      {dayTotal >= 0 ? "+" : "−"}
-                      {formatCurrency(Math.abs(dayTotal))}
-                    </Text>
-                    {g.rows.some(
-                      (r) =>
-                        (r.kind === "advance" || r.kind === "settlement") &&
-                        r.id.startsWith("L:"),
-                    ) ? (
-                      <Pressable
-                        testID={`clear-day-${g.date}`}
-                        onPress={() => setClearDay(g.date)}
-                        style={({ pressed }) => [
-                          styles.dayIconBtn,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                        hitSlop={6}
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={14}
-                          color={colors.danger}
-                        />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-                {dayIn > 0 || dayOut > 0 ? (
-                  <View style={styles.daySubRow}>
-                    {dayIn > 0 ? (
-                      <Text style={styles.dayInSub}>
-                        Received {formatCurrency(dayIn)}
-                      </Text>
-                    ) : null}
-                    {dayOut > 0 ? (
-                      <Text style={styles.dayOutSub}>
-                        Spent {formatCurrency(dayOut)}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-                {g.rows.map((r, idx) => {
-                  // Only divide rows from each other; header already has
-                  // its own bottom border so the first row shouldn't
-                  // double up when there is no sub-row above it.
-                  const needsTop = idx > 0 || dayIn > 0 || dayOut > 0;
-                  const isLedger =
-                    (r.kind === "advance" || r.kind === "settlement") &&
-                    r.id.startsWith("L:");
-                  return (
-                    <View
-                      key={r.id}
-                      style={[styles.row, !needsTop && styles.rowNoTop]}
-                      testID={`sup-row-${r.id}`}
-                    >
-                      <View
-                        style={[
-                          styles.dot,
-                          r.kind === "advance"
-                            ? styles.dotAdvance
-                            : r.kind === "settlement"
-                              ? styles.dotSettle
-                              : r.kind === "trip"
-                                ? styles.dotTrip
-                                : styles.dotExpense,
-                        ]}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.rowLabel}>{r.label}</Text>
-                        {r.note ? (
-                          <Text style={styles.rowNote}>{r.note}</Text>
-                        ) : null}
-                      </View>
-                      <Text
-                        style={[
-                          styles.rowAmt,
-                          r.amount >= 0 ? styles.rowAmtPos : styles.rowAmtNeg,
-                        ]}
-                      >
-                        {r.amount >= 0 ? "+" : "−"}
-                        {formatCurrency(Math.abs(r.amount))}
-                      </Text>
-                      {isLedger ? (
-                        <Pressable
-                          testID={`edit-${r.id}`}
-                          onPress={() => openEdit(r)}
-                          style={({ pressed }) => [
-                            styles.rowIconBtn,
-                            pressed && { opacity: 0.7 },
-                          ]}
-                          hitSlop={6}
-                        >
-                          <Ionicons
-                            name="pencil"
-                            size={14}
-                            color={colors.brandPrimary}
-                          />
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
-            );
-          })
-        )}
+            sections above carry all of it. Full history stays one tap
+            away via "See History" below. */}
 
         {/* Full history entry point — always visible so the supervisor
             can access earlier days even when today is empty. */}
@@ -1220,52 +1010,6 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-
-      {/* Clear-day confirmation */}
-      <Modal
-        transparent
-        animationType="fade"
-        visible={!!clearDay}
-        onRequestClose={() => setClearDay(null)}
-      >
-        <View style={styles.modalWrap}>
-          <View style={styles.confirmCard}>
-            <View style={styles.confirmIconWrap}>
-              <Ionicons name="warning" size={28} color={colors.danger} />
-            </View>
-            <Text style={styles.confirmTitleCenter}>
-              Clear day's transactions?
-            </Text>
-            <Text style={styles.confirmMsg}>
-              Are you sure you want to clear all transactions for{" "}
-              {clearDay ? formatDay(clearDay) : ""}? Only advances and
-              settlements are cleared — trips and expenses stay intact.
-            </Text>
-            <View style={styles.modalActions}>
-              <Pressable
-                onPress={() => setClearDay(null)}
-                style={[styles.modalBtn, styles.modalBtnGhost]}
-              >
-                <Text style={styles.modalBtnGhostText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="clear-day-confirm"
-                onPress={confirmClear}
-                disabled={clearing}
-                style={[
-                  styles.modalBtn,
-                  styles.modalBtnDanger,
-                  clearing && { opacity: 0.6 },
-                ]}
-              >
-                <Text style={styles.modalBtnText}>
-                  {clearing ? "Clearing…" : "Clear day"}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -1277,18 +1021,6 @@ function SummaryCell({ label, value }: { label: string; value: string }) {
       <Text style={styles.summaryCellValue}>{value}</Text>
     </View>
   );
-}
-
-function formatDay(iso: string): string {
-  if (!iso || iso === "—") return "No date";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    weekday: "short",
-  });
 }
 
 // "2026-10-01" → "01-10-2026" for the Advance Payment section headings.
@@ -1436,119 +1168,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 13,
     fontWeight: "700",
-  },
-  dayGroup: {
-    marginBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: "hidden",
-    // Soft elevation so each date card feels like a stand-alone
-    // thumbnail rather than a flat list section.
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  dayLabel: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  dayHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    backgroundColor: colors.surfaceSecondary,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  dayHeadPos: {
-    // Light green header when the day's net is positive (money in).
-    backgroundColor: "#DCFCE7",
-  },
-  dayHeadNeg: {
-    // Light red header when the day's net is negative (money out).
-    backgroundColor: "#FEE2E2",
-  },
-  dayTotal: {
-    fontSize: 14,
-    fontWeight: "900",
-    fontVariant: ["tabular-nums"],
-  },
-  daySubRow: {
-    flexDirection: "row",
-    gap: 12,
-    paddingHorizontal: spacing.md,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  dayInSub: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.success,
-  },
-  dayOutSub: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.danger,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  rowNoTop: {
-    borderTopWidth: 0,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  dotAdvance: {
-    backgroundColor: colors.success,
-  },
-  dotSettle: {
-    backgroundColor: colors.brandPrimary,
-  },
-  dotTrip: {
-    backgroundColor: colors.warning,
-  },
-  dotExpense: {
-    backgroundColor: colors.danger,
-  },
-  rowLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.onSurface,
-  },
-  rowNote: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.muted,
-    marginTop: 1,
-  },
-  rowAmt: {
-    fontSize: 15,
-    fontWeight: "900",
-    fontVariant: ["tabular-nums"],
-  },
-  rowAmtPos: {
-    color: colors.success,
-  },
-  rowAmtNeg: {
-    color: colors.danger,
   },
   modalWrap: {
     flex: 1,
@@ -1733,31 +1352,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     fontVariant: ["tabular-nums"],
   },
-  // ── Edit / Clear row+day controls ──────────────────────────────
-  dayHeadRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  dayIconBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.danger,
-  },
-  rowIconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.brandTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 4,
-  },
+  // ── Edit modal controls ─────────────────────────────────────────
   editCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -1819,40 +1414,5 @@ const styles = StyleSheet.create({
   },
   editChipTxtActive: {
     color: "#FFFFFF",
-  },
-  modalBtnDanger: {
-    backgroundColor: colors.danger,
-  },
-  confirmCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    width: "100%",
-    maxWidth: 400,
-    gap: 10,
-  },
-  confirmIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "#FEF2F2",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-    alignSelf: "center",
-  },
-  confirmTitleCenter: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: colors.onSurface,
-    textAlign: "center",
-  },
-  confirmMsg: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.muted,
-    lineHeight: 18,
-    textAlign: "center",
-    marginBottom: 4,
   },
 });

@@ -2797,3 +2797,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-01 — "Advance Received — Today" Card Removed from Ledger Page
 - Per client screenshot request, removed the duplicate **ADVANCE RECEIVED — TODAY** card (summary row + per-row list + See All link) from `supervisor-balance/[id].tsx` — the date-wise Advance Payments sections now carry that info. Transaction History — Today and the See History button are untouched. Unused helpers (`formatAdvDay`/`formatAdvMon`, `advances`/`totalAdvanced` memos) and adv* styles deleted.
 - Full advance history remains available via the bottom "See History" button.
+
+## 2026-10-01 — "Transaction History — Today" Section Removed from Ledger Page
+- Per client screenshot request, removed the **TRANSACTION HISTORY — TODAY** section (day group cards with Received/Spent subtotals, per-row dots, clear-day trash, per-row edit pencils) from `supervisor-balance/[id].tsx` for both supervisor and driver views.
+- Also removed the now-dead clear-day modal, `confirmClear`, `clearDay`/`clearing` state, `grouped`/`todayKey` memos, `formatDay` helper, `clearSupervisorLedgerForDay`/`restoreSupervisorLedgerEntries` imports, and all day*/row*/dot*/confirm* styles.
+- Page flow now: summary card → ADVANCE PAYMENTS date-wise sections (SETTLE/EDIT/DELETE + SETTLED/REMAINING badges) → See History button. Full history still accessible via See History (supervisor-transaction-history / driver-advance-history pages).
+- Verified live on Srinu-1: section gone, advance sections + badges + actions all intact; lint clean.
