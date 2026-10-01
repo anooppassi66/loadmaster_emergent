@@ -373,6 +373,10 @@ export type User = {
    *  "rejected" → Super Admin refused activation
    */
   status?: "active" | "pending" | "rejected";
+  /** Short free-text note typed by the Super Admin when rejecting a
+   *  pending admin. Surfaced back to the admin on their next login
+   *  attempt so they know what needs fixing. Cleared on restore. */
+  rejectionReason?: string;
   /** Gmail address captured during OTP registration (admins only). */
   gmail?: string;
   /** Business name captured during self-registration (admins only). Shown

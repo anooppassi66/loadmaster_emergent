@@ -77,6 +77,7 @@ export default function AddExpenseScreen() {
     editId?: string;
     category?: string;
     driverId?: string;
+    amount?: string;
   }>();
   const editing = !!params.editId;
 
@@ -129,6 +130,13 @@ export default function AddExpenseScreen() {
       // Preset defaults from query params (e.g., "Pay Salary" quick action)
       if (params.category) setCategory(params.category);
       if (params.driverId) setDriverId(params.driverId);
+      // "Settle Paid" on the Advances screen prefills the salary amount
+      // with the outstanding advance so the admin can confirm & save
+      // without retyping. User can still edit the amount before saving.
+      if (params.amount) {
+        const n = Number(params.amount);
+        if (!isNaN(n) && n > 0) setAmount(String(Math.round(n)));
+      }
       return;
     }
     (async () => {
@@ -145,7 +153,7 @@ export default function AddExpenseScreen() {
         e.paymentSource === "admin_paid" ? "admin_paid" : "advance",
       );
     })();
-  }, [params.editId, params.category, params.driverId]);
+  }, [params.editId, params.category, params.driverId, params.amount]);
 
   useEffect(() => {
     // Fetch supervisor's remaining advance balance so we can show a

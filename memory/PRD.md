@@ -1,5 +1,10 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026)
+- **Rejection Reason Note (Super Admin)**: When a Super Admin rejects a pending admin, they are prompted to type a short reason. The reason is shown on the rejected admin's row for audit, and surfaced back to the admin on their next sign-in attempt ("This registration was not approved. Reason: …").
+- **Advance Give — unified chooser**: Tapping "Advance Give" on the Home dashboard now opens a chooser (Supervisor Advance / Driver Advance). Supervisor flow unchanged; Driver flow opens a driver picker and routes to the standard add-expense screen with "Driver Advance" + driverId pre-filled.
+- **Advances page shows drivers too**: `/supervisor-advances` is now a unified "Advances" screen with two sections — Supervisors (same cards + inline Give/Settle modals) and Drivers (new cards with Advance Balance, Total Advance, Today, Settled, Give Advance, Settle Paid). Driver cards route to `/driver/[id]` which shows their trips & finance. Settle Paid pre-fills the salary form with the outstanding advance.
+
 ## Overview
 A phone-friendly, offline-first mobile ledger app for Indian construction material suppliers (sand, aggregates, etc.). Track trips (deliveries) and payments per customer with a per-customer statement view.
 

@@ -22,6 +22,7 @@ import {
   getMyAdminScope,
   getSupervisorBalance,
   listAdmins,
+  listDrivers,
   listMaterials,
   listPayments,
   listPendingAdmins,
@@ -33,12 +34,13 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Payment, User } from "../../src/types";
+import type { Driver, Payment, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
+import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
@@ -79,6 +81,12 @@ export default function HomeScreen() {
     total: number;
     remaining: number;
   }>({ total: 0, remaining: 0 });
+  // Advance-give chooser. Lets the admin pick Supervisor Advance vs
+  // Driver Advance before routing. Driver advance needs a second step
+  // (driver picker) because the add-expense screen expects a driverId.
+  const [advanceChooserOpen, setAdvanceChooserOpen] = useState(false);
+  const [driverAdvancePickerOpen, setDriverAdvancePickerOpen] = useState(false);
+  const [driversForAdvance, setDriversForAdvance] = useState<Driver[]>([]);
 
   const load = useCallback(async () => {
     const [
@@ -115,6 +123,15 @@ export default function HomeScreen() {
         (tr) => tr.status === "new" || tr.status === "loading",
       ).length,
     );
+    // Load drivers so the Advance Give chooser can offer "Driver Advance"
+    // without a page round-trip. Non-admins never see the tile anyway so
+    // this is a very small working set.
+    try {
+      const ds = await listDrivers();
+      setDriversForAdvance(ds);
+    } catch {
+      /* ignore — chooser falls back to empty picker */
+    }
     // Trips/materials/vehicles are still fetched for warm cache and
     // future use, but Home no longer renders them after the search
     // bar was removed (Sep 2026).
@@ -674,7 +691,7 @@ export default function HomeScreen() {
                 iconSet="mdi"
                 iconName="hand-coin-outline"
                 label="Advance Give"
-                onPress={() => router.push("/supervisor-advances")}
+                onPress={() => setAdvanceChooserOpen(true)}
                 iconColor="#14B8A6"
               />
             ) : null}
@@ -849,6 +866,59 @@ export default function HomeScreen() {
           }}
         />
       ) : null}
+
+      {/* Advance Give — step 1: pick Supervisor vs Driver.
+          Supervisor Advance goes to the existing /supervisor-advances
+          page; Driver Advance opens a driver picker below. */}
+      <ActionSheet
+        testID="advance-chooser-sheet"
+        visible={advanceChooserOpen}
+        onClose={() => setAdvanceChooserOpen(false)}
+        title="Give Advance To"
+        subtitle="Pick who you want to pay the advance to"
+        actions={[
+          {
+            key: "supervisor",
+            label: "Supervisor Advance",
+            icon: "👔",
+            tone: "brand",
+            testID: "advance-chooser-supervisor",
+            onPress: () => router.push("/supervisor-advances"),
+          },
+          {
+            key: "driver",
+            label: "Driver Advance",
+            icon: "🚚",
+            tone: "brand",
+            testID: "advance-chooser-driver",
+            onPress: () => setDriverAdvancePickerOpen(true),
+          },
+        ]}
+      />
+
+      {/* Advance Give — step 2 (driver flow): pick which driver to
+          credit, then open the standard add-expense screen with the
+          "Driver Advance" category + driverId pre-filled. */}
+      <PickerModal
+        visible={driverAdvancePickerOpen}
+        onClose={() => setDriverAdvancePickerOpen(false)}
+        title="Select Driver"
+        emptyText="No drivers yet. Add one from Manage → Drivers."
+        options={driversForAdvance.map((d) => ({
+          id: d.id,
+          label: d.name,
+          hint: d.phone || d.vehicleNumber || undefined,
+        }))}
+        onSelect={(driverId) => {
+          setDriverAdvancePickerOpen(false);
+          router.push(
+            `/add-expense?category=${encodeURIComponent(
+              "Driver Advance",
+            )}&driverId=${driverId}`,
+          );
+        }}
+        testID="advance-driver-picker"
+      />
     </View>
   );
 }

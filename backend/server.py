@@ -254,6 +254,10 @@ class User(BaseModel):
     #   pending  → self-registered Admin awaiting Super Admin approval
     #   rejected → Super Admin explicitly refused activation
     status: Optional[str] = "active"
+    # Short free-text note the Super Admin types when rejecting a
+    # self-registered admin. Shown back to the admin on sign-in so they
+    # know what to fix before re-registering. Cleared when restored.
+    rejectionReason: Optional[str] = None
     gmail: Optional[str] = None  # captured during OTP registration
     businessName: Optional[str] = None  # captured during OTP registration
     # Device IDs (client-generated UUIDs) that have completed the email
@@ -317,6 +321,7 @@ class UserPatch(BaseModel):
     permissions: Optional[UserPermissions] = None
     disabled: Optional[bool] = None
     status: Optional[str] = None
+    rejectionReason: Optional[str] = None
     gmail: Optional[str] = None
     businessName: Optional[str] = None
     subscriptionPlan: Optional[str] = None
@@ -1063,6 +1068,12 @@ async def signin(body: SignInIn):
         )
     if status == "rejected":
         await _log(match["id"], False, "Rejected")
+        reason = (match.get("rejectionReason") or "").strip()
+        if reason:
+            raise HTTPException(
+                403,
+                f"This registration was not approved. Reason: {reason}",
+            )
         raise HTTPException(
             403,
             "This registration was not approved. Please contact the Super Admin.",

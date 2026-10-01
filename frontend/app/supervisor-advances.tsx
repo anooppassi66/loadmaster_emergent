@@ -21,8 +21,10 @@ import {
   addSupervisorAdvance,
   addSupervisorSettlement,
   formatCurrency,
+  listDriverAdvanceCards,
   listSupervisorBalanceCards,
 } from "../src/store";
+import type { DriverAdvanceCard } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
@@ -40,6 +42,7 @@ export default function SupervisorAdvancesScreen() {
   const [rows, setRows] = useState<
     Awaited<ReturnType<typeof listSupervisorBalanceCards>>
   >([]);
+  const [driverRows, setDriverRows] = useState<DriverAdvanceCard[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   // If the balance loader throws (bad local cache, corrupt supervisor
   // record, etc.), we surface a red banner + a Retry button instead of
@@ -58,10 +61,15 @@ export default function SupervisorAdvancesScreen() {
   const load = useCallback(async () => {
     try {
       setLoadError(null);
-      setRows(await listSupervisorBalanceCards());
+      const [sup, drv] = await Promise.all([
+        listSupervisorBalanceCards(),
+        listDriverAdvanceCards(),
+      ]);
+      setRows(sup);
+      setDriverRows(drv);
     } catch (e: any) {
-      const msg = e?.message || "Could not load supervisor advances";
-      console.warn("[SupervisorAdvances] load failed:", msg, e);
+      const msg = e?.message || "Could not load advances";
+      console.warn("[Advances] load failed:", msg, e);
       setLoadError(msg);
       toast.show(msg, "error");
     }
@@ -92,12 +100,19 @@ export default function SupervisorAdvancesScreen() {
     }),
     { advance: 0, expenses: 0, settled: 0, remaining: 0 },
   );
+  // Fold driver advances into the same totals so the summary card
+  // reflects the full outstanding exposure (supervisors + drivers).
+  for (const d of driverRows) {
+    totals.advance += d.totalAdvance;
+    totals.settled += d.totalSettled;
+    totals.remaining += d.remaining;
+  }
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
-        title="Supervisor Advances"
-        subtitle="Advance & expense balances"
+        title="Advances"
+        subtitle="Supervisor & driver advance balances"
         onBack={() => router.back()}
       />
       <ScrollView
@@ -169,7 +184,15 @@ export default function SupervisorAdvancesScreen() {
             </Pressable>
           </View>
         ) : (
-          rows.map((b) => (
+          <>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="person" size={14} color={colors.brandPrimary} />
+              <Text style={styles.sectionTitle}>Supervisors</Text>
+              <View style={styles.sectionCountPill}>
+                <Text style={styles.sectionCountText}>{rows.length}</Text>
+              </View>
+            </View>
+            {rows.map((b) => (
             <View
               key={b.supervisorId}
               testID={`advance-card-${b.supervisorId}`}
@@ -285,8 +308,136 @@ export default function SupervisorAdvancesScreen() {
                 </Pressable>
               </View>
             </View>
-          ))
+            ))}
+          </>
         )}
+
+        {/* -------- Drivers advance section -------- */}
+        {driverRows.length > 0 ? (
+          <>
+            <View style={[styles.sectionHeader, { marginTop: spacing.lg }]}>
+              <Ionicons
+                name="car-sport"
+                size={14}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.sectionTitle}>Drivers</Text>
+              <View style={styles.sectionCountPill}>
+                <Text style={styles.sectionCountText}>
+                  {driverRows.length}
+                </Text>
+              </View>
+            </View>
+            {driverRows.map((d) => (
+              <View
+                key={d.driverId}
+                testID={`driver-advance-card-${d.driverId}`}
+                style={[
+                  styles.card,
+                  d.remaining === 0 ? styles.cardMuted : styles.cardHealthy,
+                ]}
+              >
+                <Pressable
+                  onPress={() => router.push(`/driver/${d.driverId}`)}
+                  style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.cardHeader}>
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>
+                        {(d.driver.name || "?").slice(0, 1).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.name} numberOfLines={1}>
+                        {d.driver.name}
+                      </Text>
+                      <Text style={styles.role}>Driver</Text>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.muted}
+                    />
+                  </View>
+                  <View style={styles.cardBigRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.bigLbl}>Advance Balance</Text>
+                      <Text style={styles.bigAmt}>
+                        {formatCurrency(d.remaining)}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.grid}>
+                    <Cell
+                      label="Total Advance"
+                      value={formatCurrency(d.totalAdvance)}
+                    />
+                    <Cell
+                      label="Today"
+                      value={formatCurrency(d.todayAdvance)}
+                    />
+                    <Cell
+                      label="Settled"
+                      value={formatCurrency(d.totalSettled)}
+                    />
+                  </View>
+                </Pressable>
+                <View style={styles.actionsRow}>
+                  <Pressable
+                    testID={`btn-give-driver-advance-${d.driverId}`}
+                    onPress={() =>
+                      router.push(
+                        `/add-expense?category=${encodeURIComponent(
+                          "Driver Advance",
+                        )}&driverId=${d.driverId}`,
+                      )
+                    }
+                    style={({ pressed }) => [
+                      styles.actionBtn,
+                      styles.actionBtnPrimary,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons name="add-circle" size={14} color="#FFFFFF" />
+                    <Text style={styles.actionBtnText}>Give Advance</Text>
+                  </Pressable>
+                  <Pressable
+                    testID={`btn-settle-driver-${d.driverId}`}
+                    onPress={() =>
+                      router.push(
+                        `/add-expense?category=${encodeURIComponent(
+                          "Driver Salary",
+                        )}&driverId=${d.driverId}${
+                          d.remaining > 0 ? `&amount=${d.remaining}` : ""
+                        }`,
+                      )
+                    }
+                    disabled={d.remaining <= 0}
+                    style={({ pressed }) => [
+                      styles.actionBtn,
+                      styles.actionBtnSecondary,
+                      (pressed || d.remaining <= 0) && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark-done"
+                      size={14}
+                      color={colors.brandPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.actionBtnText,
+                        { color: colors.brandPrimary },
+                      ]}
+                    >
+                      Settle Paid
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
       </ScrollView>
       <AdvanceModal
         state={advanceModal}
@@ -810,6 +961,35 @@ function SettleModal({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  sectionCountPill: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sectionCountText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
   errorCard: {
     padding: spacing.md,
     marginBottom: spacing.md,

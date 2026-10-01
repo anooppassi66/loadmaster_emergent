@@ -2845,6 +2845,64 @@ export async function listSupervisorBalanceCards(): Promise<
   return out;
 }
 
+// ------------------ Driver advance snapshots ------------------
+//
+// Mirrors `listSupervisorBalanceCards` but for drivers. A "driver
+// advance" is an expense of category "Driver Advance" with `driverId`
+// pointing at the driver; a "settlement" is a "Driver Salary" expense
+// against the same driver — salary payments reduce the outstanding
+// advance wallet. The returned shape intentionally matches the
+// supervisor card so the Advances screen can render both lists with
+// a single component.
+export type DriverAdvanceCard = {
+  driver: import("./types").Driver;
+  driverId: string;
+  totalAdvance: number;
+  todayAdvance: number;
+  totalSettled: number; // paid salary that offsets the wallet
+  remaining: number; // outstanding advance balance (never < 0)
+};
+
+export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
+  const [drivers, expenses] = await Promise.all([
+    listDrivers(),
+    listExpenses(),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const out: DriverAdvanceCard[] = drivers.map((d) => {
+    const mine = expenses.filter((e) => (e.driverId || "") === d.id);
+    const totalAdvance = mine
+      .filter((e) => (e.category || "").toLowerCase() === "driver advance")
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const todayAdvance = mine
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver advance" &&
+          (e.date || "").startsWith(today),
+      )
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const totalSettled = mine
+      .filter((e) => (e.category || "").toLowerCase() === "driver salary")
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const remaining = Math.max(totalAdvance - totalSettled, 0);
+    return {
+      driver: d,
+      driverId: d.id,
+      totalAdvance,
+      todayAdvance,
+      totalSettled,
+      remaining,
+    };
+  });
+  // Sort: drivers with highest outstanding advance first, then by name.
+  out.sort(
+    (a, b) =>
+      b.remaining - a.remaining ||
+      (a.driver.name || "").localeCompare(b.driver.name || ""),
+  );
+  return out;
+}
+
 // ============================================================
 // System notifications — in-app alerts scoped to a tenant.
 //

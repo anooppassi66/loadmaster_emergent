@@ -116,6 +116,16 @@ export default function UsersScreen() {
   const [subMgr, setSubMgr] = useState<{ open: boolean; user?: User }>({
     open: false,
   });
+  // Super Admin reject-reason modal. When the Super Admin taps "Reject"
+  // on a pending admin we don't flip the status immediately — we open
+  // this modal first and ask them to type a short reason so the admin
+  // sees it on their next sign-in attempt and knows what to fix.
+  const [rejectModal, setRejectModal] = useState<{
+    open: boolean;
+    user?: User;
+    reason: string;
+    busy: boolean;
+  }>({ open: false, reason: "", busy: false });
 
   const load = useCallback(async () => {
     const list = await listUsers();
@@ -370,14 +380,40 @@ export default function UsersScreen() {
     setSubMgr({ open: true, user: u });
   };
 
-  const rejectAdmin = async (u: User) => {
+  const rejectAdmin = (u: User) => {
+    // Open the reason modal — the actual reject happens on submit.
+    setRejectModal({
+      open: true,
+      user: u,
+      reason: (u as any).rejectionReason || "",
+      busy: false,
+    });
+  };
+
+  const confirmRejectAdmin = async () => {
+    const u = rejectModal.user;
+    if (!u) return;
+    const reason = rejectModal.reason.trim();
+    if (!reason) {
+      toast.show("Please type a short reason", "error");
+      return;
+    }
+    setRejectModal((m) => ({ ...m, busy: true }));
     try {
       // Soft reject — keep the record for audit but block sign-in.
-      await updateUser(u.id, { status: "rejected", disabled: true } as any);
+      // The reason is surfaced back to the admin on their next login
+      // attempt (backend handles it) and shown here for Super Admin audit.
+      await updateUser(u.id, {
+        status: "rejected",
+        disabled: true,
+        rejectionReason: reason,
+      } as any);
       await load();
       toast.show(`${u.name} rejected`);
+      setRejectModal({ open: false, reason: "", busy: false });
     } catch (e: any) {
       toast.show(e?.message || "Could not reject", "error");
+      setRejectModal((m) => ({ ...m, busy: false }));
     }
   };
 
@@ -386,7 +422,12 @@ export default function UsersScreen() {
   // one-tap undo the Super Admin needs when they reject someone by mistake.
   const restoreAdmin = async (u: User) => {
     try {
-      await updateUser(u.id, { status: "active", disabled: false } as any);
+      await updateUser(u.id, {
+        status: "active",
+        disabled: false,
+        // Clear the old rejection note so it doesn't linger on the row.
+        rejectionReason: "",
+      } as any);
       await load();
       toast.show(`${u.name} restored — can sign in again`);
     } catch (e: any) {
@@ -975,6 +1016,11 @@ export default function UsersScreen() {
                     {u.phone}
                     {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
                   </Text>
+                  {isRejected && (u as any).rejectionReason ? (
+                    <Text style={styles.rejectReasonLine} numberOfLines={2}>
+                      ✕ {(u as any).rejectionReason}
+                    </Text>
+                  ) : null}
                   {u.role !== "super_admin" ? (() => {
                     const s = summarizeSubscription(u);
                     if (s.status === "none") return null;
@@ -1222,6 +1268,85 @@ export default function UsersScreen() {
           await load();
         }}
       />
+
+      {/* Reject reason modal. Lets the Super Admin type a short reason
+          before an admin is marked rejected — the reason is surfaced
+          back to the admin on their next sign-in so they know what
+          to fix. */}
+      <Modal
+        visible={rejectModal.open}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          !rejectModal.busy &&
+          setRejectModal({ open: false, reason: "", busy: false })
+        }
+        testID="reject-reason-modal"
+      >
+        <View style={styles.formBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() =>
+              !rejectModal.busy &&
+              setRejectModal({ open: false, reason: "", busy: false })
+            }
+          />
+          <View style={styles.formSheet}>
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                Reject {rejectModal.user?.name || "Admin"}?
+              </Text>
+              <Text style={styles.rejectReasonHint}>
+                Type a short reason so{" "}
+                {rejectModal.user?.name
+                  ? `${rejectModal.user.name.split(" ")[0]}`
+                  : "they"}{" "}
+                knows what to fix. They&apos;ll see this on their next
+                sign-in attempt.
+              </Text>
+              <Field
+                testID="reject-reason-input"
+                label="Reason"
+                value={rejectModal.reason}
+                onChangeText={(t) =>
+                  setRejectModal((m) => ({ ...m, reason: t.slice(0, 160) }))
+                }
+                placeholder="e.g. Business name doesn't match GST certificate"
+                multiline
+                autoFocus
+                maxLength={160}
+                labelStyle={styles.popupFieldLabel}
+                inputWrapStyle={styles.popupFieldWrap}
+                style={[styles.popupFieldInput, { minHeight: 72 }]}
+              />
+              <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    testID="reject-reason-cancel"
+                    label="Cancel"
+                    variant="secondary"
+                    onPress={() =>
+                      setRejectModal({ open: false, reason: "", busy: false })
+                    }
+                    disabled={rejectModal.busy}
+                    fullWidth
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    testID="reject-reason-confirm"
+                    label={rejectModal.busy ? "Rejecting…" : "Reject"}
+                    variant="danger"
+                    onPress={confirmRejectAdmin}
+                    disabled={rejectModal.busy || !rejectModal.reason.trim()}
+                    fullWidth
+                  />
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1495,6 +1620,20 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 0.5,
+  },
+  rejectReasonLine: {
+    marginTop: 3,
+    fontSize: 12,
+    color: "#92400E",
+    fontStyle: "italic",
+    lineHeight: 16,
+  },
+  rejectReasonHint: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.sm,
+    lineHeight: 16,
   },
   restoreBtn: {
     flexDirection: "row",

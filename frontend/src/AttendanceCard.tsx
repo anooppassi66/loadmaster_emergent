@@ -11,9 +11,12 @@ type Props = {
   onChange?: () => void | Promise<void>;
   /** Plain mode — no card chrome (used inside bottom sheets). */
   plain?: boolean;
+  /** Read-only calendar (driver dashboard). Taps do nothing, "Mark
+   *  today" button is hidden, but month navigation + legend stay. */
+  readOnly?: boolean;
 };
 
-export function AttendanceCard({ driverId, attendance, onChange, plain }: Props) {
+export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly }: Props) {
   const now = new Date();
   const [attMonth, setAttMonth] = useState(
     () => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
@@ -140,15 +143,17 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
             Tap a date: Present → Half → Absent
           </Text>
         </View>
-        <Pressable
-          testID="driver-mark-today-btn"
-          onPress={markToday}
-          style={styles.markTodayBtn}
-          hitSlop={6}
-        >
-          <Ionicons name="checkmark" size={14} color={colors.onBrand} />
-          <Text style={styles.markTodayText}>Mark Today</Text>
-        </Pressable>
+        {readOnly ? null : (
+          <Pressable
+            testID="driver-mark-today-btn"
+            onPress={markToday}
+            style={styles.markTodayBtn}
+            hitSlop={6}
+          >
+            <Ionicons name="checkmark" size={14} color={colors.onBrand} />
+            <Text style={styles.markTodayText}>Mark Today</Text>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView
@@ -245,9 +250,11 @@ export function AttendanceCard({ driverId, attendance, onChange, plain }: Props)
             <Pressable
               key={cell.date}
               testID={`driver-att-day-${cell.date}`}
-              onPress={() =>
-                cell.isFuture ? explainFuture(cell.date) : cycle(cell.date)
-              }
+              onPress={() => {
+                if (readOnly) return;
+                if (cell.isFuture) return explainFuture(cell.date);
+                return cycle(cell.date);
+              }}
               style={styles.calCell}
             >
               <View

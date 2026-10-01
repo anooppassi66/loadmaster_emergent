@@ -32,6 +32,7 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { AttendanceCard } from "../src/AttendanceCard";
 import {
   formatCurrency,
   getDriver,
@@ -44,7 +45,6 @@ import {
   listMyUnreadNotifications,
   listTripsForDriver,
   markNotificationRead,
-  setAttendance,
   signOut,
   type SystemNotification,
 } from "../src/store";
@@ -103,7 +103,7 @@ function tripDateLabel(t: Trip): string | null {
   return null;
 }
 
-type AttStatus = "present" | "half" | "absent";
+type FinTab = "attendance" | "bhatta" | "salary";
 
 export default function DriverDashboardScreen() {
   const router = useRouter();
@@ -122,12 +122,9 @@ export default function DriverDashboardScreen() {
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
   const [driverExpenses, setDriverExpenses] = useState<Expense[]>([]);
   const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
-  const [todayAttendance, setTodayAttendance] = useState<AttStatus | null>(
-    null,
-  );
+  const [finTab, setFinTab] = useState<FinTab>("attendance");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [markingAtt, setMarkingAtt] = useState<AttStatus | null>(null);
 
   const load = useCallback(async () => {
     if (!user || !user.driverId) {
@@ -154,11 +151,6 @@ export default function DriverDashboardScreen() {
     setBhattas(bhs);
     // "Trip assigned" pings the admin pushed to this driver's login.
     setNotifs(unread.filter((n) => n.kind === "trip_assigned"));
-    const tk = todayKey();
-    const todayRow = att.find((a) => a.date === tk);
-    setTodayAttendance(
-      todayRow ? (todayRow.status as AttStatus) : null,
-    );
     // Company name for the header — online: the tenant's business
     // settings; offline: the admin's registered businessName from the
     // users cache. Falls back to a generic label so the header never
@@ -228,28 +220,8 @@ export default function DriverDashboardScreen() {
     router.replace("/login");
   };
 
-  const onMarkAttendance = async (status: AttStatus) => {
-    if (!user?.driverId) return;
-    setMarkingAtt(status);
-    try {
-      await setAttendance(user.driverId, todayKey(), status, undefined, "manual");
-      setTodayAttendance(status);
-      toast.success(
-        status === "present"
-          ? "Marked Present for today"
-          : status === "absent"
-            ? "Marked Absent for today"
-            : "Marked Half Day for today",
-      );
-    } catch (e: any) {
-      toast.show(e?.message || "Could not save attendance", "error");
-    } finally {
-      setMarkingAtt(null);
-    }
-  };
-
   // ---------- Aggregations (today + this month) ----------
-  const { todayTrips, monthTrips, monthKm, monthQty, totalEarnedPerDay } =
+  const { todayTrips, monthTrips, totalEarnedPerDay } =
     useMemo(() => {
       const now = new Date();
       const y = now.getFullYear();
@@ -290,8 +262,6 @@ export default function DriverDashboardScreen() {
       return {
         todayTrips: td,
         monthTrips: mt,
-        monthKm: Math.round(mk * 10) / 10,
-        monthQty: Math.round(mq * 100) / 100,
         totalEarnedPerDay: perDay,
       };
     }, [trips, driver]);
@@ -350,6 +320,16 @@ export default function DriverDashboardScreen() {
     const bhattaThisMonth = bhattas
       .filter((b) => (b.date || "").startsWith(mk))
       .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    // Advance wallet — running unpaid advance across ALL months.
+    // Total advance recorded − salary payments (payments settle
+    // whatever advance is outstanding first). Never negative.
+    const totalAdvance = driverExpenses
+      .filter((e) => (e.category || "").toLowerCase() === "driver advance")
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const totalPaidAllTime = driverExpenses
+      .filter((e) => (e.category || "").toLowerCase() === "driver salary")
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const advanceWallet = Math.max(totalAdvance - totalPaidAllTime, 0);
     return {
       earned,
       paid,
@@ -361,6 +341,7 @@ export default function DriverDashboardScreen() {
       payableDays,
       bhattaPending,
       bhattaThisMonth,
+      advanceWallet,
     };
   }, [driver, attendanceList, driverExpenses, bhattas]);
 
@@ -558,53 +539,11 @@ export default function DriverDashboardScreen() {
           </View>
         ))}
 
-        {/* ------------- Today's Attendance ------------- */}
-        <Text style={styles.sectionLabel}>TODAY&apos;S ATTENDANCE</Text>
-        <View style={styles.attCard}>
-          <Text style={styles.attHint}>
-            Mark your attendance for today · {friendlyDate(new Date().toISOString())}
-          </Text>
-          <View style={styles.attRow}>
-            {(
-              [
-                ["present", "Present", "#DCFCE7", "#166534"],
-                ["half", "Half Day", "#FEF3C7", "#B45309"],
-                ["absent", "Absent", "#FEE2E2", "#B91C1C"],
-              ] as [AttStatus, string, string, string][]
-            ).map(([key, label, bg, fg]) => {
-              const active = todayAttendance === key;
-              return (
-                <Pressable
-                  key={key}
-                  testID={`driver-att-${key}`}
-                  disabled={markingAtt !== null}
-                  onPress={() => onMarkAttendance(key)}
-                  style={({ pressed }) => [
-                    styles.attChip,
-                    active && {
-                      backgroundColor: bg,
-                      borderColor: fg,
-                    },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.attChipText,
-                      active && { color: fg },
-                    ]}
-                  >
-                    {markingAtt === key ? "…" : label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* ------------- Stats (today + month) ------------- */}
+        {/* -------- Trip counts (this month) --------
+            Compact 2-tile row: today vs this month total trips. KM and
+            QTY tiles were removed for a cleaner professional look. */}
         <Text style={styles.sectionLabel}>THIS MONTH</Text>
-        <View style={styles.statsRow}>
+        <View style={styles.statsRow2}>
           <View style={styles.statCard} testID="driver-stat-today">
             <Text style={styles.statLabel}>TODAY</Text>
             <Text style={styles.statValue}>{todayTrips}</Text>
@@ -619,125 +558,184 @@ export default function DriverDashboardScreen() {
               {monthTrips === 1 ? "trip" : "trips"}
             </Text>
           </View>
-          <View style={styles.statCard} testID="driver-stat-km">
-            <Text style={styles.statLabel}>KM</Text>
-            <Text style={styles.statValue}>{monthKm}</Text>
-            <Text style={styles.statSub}>this month</Text>
-          </View>
-          <View style={styles.statCard} testID="driver-stat-qty">
-            <Text style={styles.statLabel}>QTY</Text>
-            <Text style={styles.statValue}>{monthQty}</Text>
-            <Text style={styles.statSub}>tons</Text>
-          </View>
         </View>
 
-        {/* ------------- My Salary & Bhatta (view-only) -------------
-            Mirrors the numbers on the admin's driver profile. The
-            driver can only LOOK — marking/editing stays with admin. */}
-        <Text style={styles.sectionLabel}>MY SALARY &amp; BHATTA — THIS MONTH</Text>
-        <View style={styles.financeCard} testID="driver-finance-card">
-          {/* Attendance row */}
-          <View style={styles.financeRow}>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>PRESENT</Text>
-              <Text style={[styles.financeValue, { color: colors.success }]}>
-                {finance.present}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>HALF</Text>
-              <Text style={[styles.financeValue, { color: "#B45309" }]}>
-                {finance.half}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>ABSENT</Text>
-              <Text style={[styles.financeValue, { color: colors.error }]}>
-                {finance.absent}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>PAYABLE DAYS</Text>
-              <Text style={styles.financeValue}>
-                {finance.payableDays % 1 === 0
-                  ? finance.payableDays
-                  : finance.payableDays.toFixed(1)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.financeDivider} />
-          {/* Salary row */}
-          <View style={styles.financeRow}>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>EARNED</Text>
+        {/* ---------- Tab switcher: Attendance / Bhatta / Salary ----------
+            Marking attendance is now an admin/supervisor action — the
+            driver sees the full calendar in READ-ONLY mode. Bhatta lists
+            every payout date-wise. Salary is a clean 2×2 grid with the
+            Advance wallet balance (running unpaid advance). */}
+        <View style={styles.tabsRow}>
+          {(
+            [
+              ["attendance", "Attendance"],
+              ["bhatta", "Bhatta"],
+              ["salary", "Salary"],
+            ] as [FinTab, string][]
+          ).map(([k, label]) => (
+            <Pressable
+              key={k}
+              testID={`driver-fintab-${k}`}
+              onPress={() => setFinTab(k)}
+              style={[
+                styles.tabBtn,
+                finTab === k && styles.tabBtnActive,
+              ]}
+            >
               <Text
-                style={[styles.financeValue, { color: colors.success }]}
-                testID="driver-finance-earned"
-                numberOfLines={1}
-                adjustsFontSizeToFit
+                style={[
+                  styles.tabBtnText,
+                  finTab === k && styles.tabBtnTextActive,
+                ]}
               >
-                {formatCurrency(finance.earned)}
+                {label}
               </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>ADVANCE</Text>
-              <Text
-                style={[styles.financeValue, { color: "#B45309" }]}
-                testID="driver-finance-advance"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(finance.advance)}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>PAID</Text>
-              <Text
-                style={styles.financeValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(finance.paid)}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>BALANCE</Text>
-              <Text
-                style={[styles.financeValue, { color: colors.brandPrimary }]}
-                testID="driver-finance-balance"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(finance.balance)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.financeDivider} />
-          {/* Bhatta row */}
-          <View style={styles.financeRow}>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>BHATTA PENDING</Text>
-              <Text
-                style={[styles.financeValue, { color: "#B45309" }]}
-                testID="driver-finance-bhatta-pending"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(finance.bhattaPending)}
-              </Text>
-            </View>
-            <View style={styles.financeCell}>
-              <Text style={styles.financeLabel}>BHATTA THIS MONTH</Text>
-              <Text
-                style={styles.financeValue}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {formatCurrency(finance.bhattaThisMonth)}
-              </Text>
-            </View>
-          </View>
+            </Pressable>
+          ))}
         </View>
+
+        {finTab === "attendance" ? (
+          <View style={styles.tabPanel}>
+            <AttendanceCard
+              driverId={user.driverId!}
+              attendance={attendanceList}
+              readOnly
+              plain
+            />
+          </View>
+        ) : null}
+
+        {finTab === "bhatta" ? (
+          <View style={styles.tabPanel}>
+            <View style={styles.bhattaHeader}>
+              <Text style={styles.bhattaSummary}>
+                Pending: {formatCurrency(finance.bhattaPending)}   ·   This
+                month: {formatCurrency(finance.bhattaThisMonth)}
+              </Text>
+            </View>
+            {bhattas.length === 0 ? (
+              <Text style={styles.emptyLine}>No bhatta records yet.</Text>
+            ) : (
+              [...bhattas]
+                .sort((a, b) => (a.date < b.date ? 1 : -1))
+                .map((b) => (
+                  <View key={b.id} style={styles.rowLine}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowDate}>
+                        {friendlyDate(`${b.date}T00:00:00`)}
+                      </Text>
+                      {b.note ? (
+                        <Text style={styles.rowSub} numberOfLines={1}>
+                          {b.note}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.rowRight}>
+                      <Text style={styles.rowAmount}>
+                        {formatCurrency(Number(b.amount) || 0)}
+                      </Text>
+                      <View
+                        style={[
+                          styles.statusChip,
+                          b.status === "paid"
+                            ? { backgroundColor: "#DCFCE7" }
+                            : { backgroundColor: "#FEF3C7" },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusChipText,
+                            b.status === "paid"
+                              ? { color: "#166534" }
+                              : { color: "#B45309" },
+                          ]}
+                        >
+                          {b.status === "paid" ? "PAID" : "PENDING"}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                ))
+            )}
+          </View>
+        ) : null}
+
+        {finTab === "salary" ? (
+          <View style={styles.tabPanel}>
+            {/* Attendance mini summary */}
+            <View style={styles.attMini}>
+              <View style={styles.attMiniCell}>
+                <Text style={[styles.attMiniValue, { color: colors.success }]}>
+                  {finance.present}
+                </Text>
+                <Text style={styles.attMiniLabel}>PRESENT</Text>
+              </View>
+              <View style={styles.attMiniCell}>
+                <Text style={[styles.attMiniValue, { color: "#B45309" }]}>
+                  {finance.half}
+                </Text>
+                <Text style={styles.attMiniLabel}>HALF</Text>
+              </View>
+              <View style={styles.attMiniCell}>
+                <Text style={[styles.attMiniValue, { color: colors.error }]}>
+                  {finance.absent}
+                </Text>
+                <Text style={styles.attMiniLabel}>ABSENT</Text>
+              </View>
+              <View style={styles.attMiniCell}>
+                <Text style={styles.attMiniValue}>
+                  {finance.payableDays % 1 === 0
+                    ? finance.payableDays
+                    : finance.payableDays.toFixed(1)}
+                </Text>
+                <Text style={styles.attMiniLabel}>PAYABLE</Text>
+              </View>
+            </View>
+            {/* 2×2 salary grid — Earned / Advance / Paid / Balance */}
+            <View style={styles.salaryGrid}>
+              <View style={[styles.salaryTile, styles.tileGreen]}>
+                <Text style={styles.tileLabel}>EARNED</Text>
+                <Text style={[styles.tileValue, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatCurrency(finance.earned)}
+                </Text>
+              </View>
+              <View style={[styles.salaryTile, styles.tileAmber]}>
+                <Text style={styles.tileLabel}>ADVANCE</Text>
+                <Text style={[styles.tileValue, { color: "#B45309" }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatCurrency(finance.advance)}
+                </Text>
+              </View>
+              <View style={[styles.salaryTile, styles.tileGrey]}>
+                <Text style={styles.tileLabel}>PAID</Text>
+                <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatCurrency(finance.paid)}
+                </Text>
+              </View>
+              <View style={[styles.salaryTile, styles.tileBlue]}>
+                <Text style={styles.tileLabel}>BALANCE</Text>
+                <Text style={[styles.tileValue, { color: colors.brandPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatCurrency(finance.balance)}
+                </Text>
+              </View>
+            </View>
+            {/* Advance wallet — running unpaid advance across all months */}
+            <View style={styles.walletCard} testID="driver-advance-wallet">
+              <View style={styles.walletLeft}>
+                <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
+                <View>
+                  <Text style={styles.walletLabel}>ADVANCE WALLET</Text>
+                  <Text style={styles.walletSub}>
+                    Total advance you&apos;ve taken so far
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.walletValue}>
+                {formatCurrency(finance.advanceWallet)}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
 
         {/* ------------- Assigned trips (newest first) ------------- */}
         <View style={styles.tripsHeader}>
@@ -1120,6 +1118,158 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
+  },
+  statsRow2: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  tabsRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginTop: spacing.md,
+  },
+  tabBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+  },
+  tabBtnActive: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  tabBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.3,
+  },
+  tabBtnTextActive: { color: "#FFFFFF" },
+  tabPanel: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  bhattaHeader: { marginBottom: 4 },
+  bhattaSummary: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+    letterSpacing: 0.3,
+  },
+  emptyLine: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
+    paddingVertical: spacing.md,
+    textAlign: "center",
+  },
+  rowLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+    gap: spacing.sm,
+  },
+  rowDate: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  rowSub: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: 2 },
+  rowRight: { alignItems: "flex-end", gap: 4 },
+  rowAmount: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+  },
+  statusChip: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  statusChipText: { fontSize: 9, fontWeight: "900", letterSpacing: 0.6 },
+  attMini: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  attMiniCell: { flex: 1, alignItems: "center" },
+  attMiniValue: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+  },
+  attMiniLabel: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  salaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  salaryTile: {
+    width: "48%",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.md,
+    alignItems: "center",
+    gap: 4,
+  },
+  tileGreen: { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
+  tileAmber: { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" },
+  tileGrey: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
+  tileBlue: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary },
+  tileLabel: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+    color: colors.muted,
+  },
+  tileValue: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+    textAlign: "center",
+  },
+  walletCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    marginTop: spacing.sm,
+  },
+  walletLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  walletLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    letterSpacing: 0.6,
+  },
+  walletSub: { fontSize: 10, color: colors.muted, fontWeight: "700", marginTop: 2 },
+  walletValue: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontFamily: monoFont,
   },
   financeCard: {
     backgroundColor: colors.surface,
