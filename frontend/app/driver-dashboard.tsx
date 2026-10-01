@@ -44,11 +44,8 @@ import {
   listBhattas,
   listDriverAttendance,
   listExpenses,
-  listMyUnreadNotifications,
   listTripsForDriver,
-  markNotificationRead,
   signOut,
-  type SystemNotification,
 } from "../src/store";
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
@@ -118,7 +115,6 @@ export default function DriverDashboardScreen() {
   const [businessName, setBusinessName] = useState("");
   const [businessLogo, setBusinessLogo] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
-  const [notifs, setNotifs] = useState<SystemNotification[]>([]);
   // View-only finance snapshot (salary / bhatta / attendance month
   // summary) — mirrors the numbers on the admin's driver profile.
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
@@ -141,11 +137,10 @@ export default function DriverDashboardScreen() {
       router.replace("/login");
       return;
     }
-    const [d, ts, att, unread, exps, bhs] = await Promise.all([
+    const [d, ts, att, exps, bhs] = await Promise.all([
       getDriver(user.driverId),
       listTripsForDriver(user.driverId),
       listDriverAttendance(user.driverId),
-      listMyUnreadNotifications(),
       listExpenses(),
       listBhattas(user.driverId),
     ]);
@@ -166,8 +161,6 @@ export default function DriverDashboardScreen() {
     } catch {
       setWalletBal({ total: 0, remaining: 0 });
     }
-    // "Trip assigned" pings the admin pushed to this driver's login.
-    setNotifs(unread.filter((n) => n.kind === "trip_assigned"));
     // Company name for the header — online: the tenant's business
     // settings; offline: the admin's registered businessName from the
     // users cache. Falls back to a generic label so the header never
@@ -566,33 +559,9 @@ export default function DriverDashboardScreen() {
           <Ionicons name="chevron-forward" size={22} color="#2563EB" />
         </Pressable>
 
-        {/* ------------- Trip-assigned notifications -------------
-            Unread "trip_assigned" pings pushed by the admin. Tapping ✕
-            marks them read (read state stays local to this device). */}
-        {notifs.map((n) => (
-          <View key={n.id} style={styles.notifCard} testID={`driver-notif-${n.id}`}>
-            <View style={styles.notifIconWrap}>
-              <Ionicons name="cube" size={16} color={colors.onBrandSecondary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.notifTitle}>{n.title}</Text>
-              <Text style={styles.notifBody} numberOfLines={2}>
-                {n.body}
-              </Text>
-            </View>
-            <Pressable
-              testID={`driver-notif-dismiss-${n.id}`}
-              onPress={async () => {
-                await markNotificationRead(n.id);
-                setNotifs((prev) => prev.filter((x) => x.id !== n.id));
-              }}
-              hitSlop={8}
-              style={styles.notifClose}
-            >
-              <Ionicons name="close" size={16} color={colors.muted} />
-            </Pressable>
-          </View>
-        ))}
+        {/* "New trip assigned" notification cards removed per client
+            request (Oct 2026) — the dashboard goes straight from the
+            wallet card to the monthly stats. */}
 
         {/* -------- Trip counts (this month) --------
             Compact 2-tile row: today vs this month total trips. KM and
@@ -1428,43 +1397,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textAlign: "center",
     lineHeight: 16,
-  },
-  notifCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.brandSecondary,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-    padding: spacing.md,
-    marginTop: spacing.md,
-  },
-  notifIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-  },
-  notifTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.onBrandSecondary,
-    letterSpacing: 0.2,
-  },
-  notifBody: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.onBrandSecondary,
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  notifClose: {
-    padding: 4,
   },
   tripCard: {
     backgroundColor: colors.surface,

@@ -2757,3 +2757,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `_layout.tsx` AuthGate: `supervisor-balance` added to the driver's allowed routes.
 - Read-only for drivers by construction: edit pencil and clear-day trash only render for `L:` supervisor-ledger rows; driver rows are `E:`/`T:` so no mutating affordances appear.
 - Verified: driver Ramu sees Remaining ₹300.00, Total Advance ₹500.00, Trip Purchases ₹200.00 — matching the admin's view of the same driver.
+
+## 2026-10-01 — Trip-Assigned Notification Cards Removed from Driver Dashboard
+- Per client request ("looking not good"), the stacked "New trip assigned" notification cards are removed from `driver-dashboard.tsx` — the page now goes profile → MY WALLET → This Month stats → Attendance/Bhatta/Salary tabs → Assigned Loads. Related state, fetch (`listMyUnreadNotifications`/`markNotificationRead`) and styles deleted. (Backend `trip_assigned` notifications are still written; they just aren't rendered on the driver dashboard.)
