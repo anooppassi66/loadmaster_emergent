@@ -154,18 +154,6 @@ export default function SupervisorBalanceDetailScreen() {
     return [{ date: todayKey, rows: todayRows }];
   }, [snapshot, todayKey]);
 
-  // Only TODAY's advance-received transactions. Full advance history
-  // (across every date) is a tap away via the "See All" link.
-  const advances = useMemo(() => {
-    if (!snapshot) return [] as SupervisorLedgerRow[];
-    return snapshot.rows
-      .filter(
-        (r) => r.kind === "advance" && (r.date || "").slice(0, 10) === todayKey,
-      )
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-  }, [snapshot, todayKey]);
-  const totalAdvanced = advances.reduce((s, r) => s + Math.max(0, r.amount), 0);
-
   /* ── Date-wise Advance Payment sections ─────────────────────────
      One section per date that received a wallet advance. Under each
      date heading we list every load (Customer / DC / Qty / Rate /
@@ -769,79 +757,10 @@ export default function SupervisorBalanceDetailScreen() {
           </>
         ) : null}
 
-        {/* Dedicated Advance Payments section — TODAY's advances only.
-            Full history is one tap away via "See All" to keep the wallet
-            page short and scannable. */}
-        <View style={styles.sectionHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.timelineTitle}>
-              Advance Received — Today
-            </Text>
-            <Text style={styles.sectionSub}>{formatDay(todayKey)}</Text>
-          </View>
-          <Pressable
-            testID="sup-adv-see-all"
-            onPress={() =>
-              router.push(
-                isDriver
-                  ? `/driver-advance-history/${supervisorId}`
-                  : `/supervisor-advance-history/${supervisorId}`,
-              )
-            }
-            style={({ pressed }) => [
-              styles.linkBtn,
-              pressed && { opacity: 0.7 },
-            ]}
-            hitSlop={8}
-          >
-            <Text style={styles.linkBtnText}>See All</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color={colors.brandPrimary}
-            />
-          </Pressable>
-        </View>
-        <View style={styles.advCard} testID="sup-advance-details">
-          <View style={styles.advSummaryRow}>
-            <Text style={styles.advSummaryLbl}>Today's Advance Received</Text>
-            <Text style={styles.advSummaryAmt}>
-              {formatCurrency(totalAdvanced)}
-            </Text>
-          </View>
-          {advances.length === 0 ? (
-            <View style={styles.advEmpty}>
-              <Ionicons name="wallet-outline" size={22} color={colors.muted} />
-              <Text style={styles.advEmptyTxt}>
-                No advance payments received today.
-              </Text>
-            </View>
-          ) : (
-            advances.map((r) => (
-              <View key={`adv-${r.id}`} style={styles.advRow}>
-                <View style={styles.advDateBox}>
-                  <Text style={styles.advDateDay}>
-                    {formatAdvDay(r.date)}
-                  </Text>
-                  <Text style={styles.advDateMon}>
-                    {formatAdvMon(r.date)}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.advLabel}>{r.label || "Advance"}</Text>
-                  {r.note ? (
-                    <Text style={styles.advNote}>{r.note}</Text>
-                  ) : null}
-                </View>
-                <Text style={styles.advAmt}>
-                  +{formatCurrency(Math.max(0, r.amount))}
-                </Text>
-              </View>
-            ))
-          )}
-        </View>
-
-        <View style={{ height: spacing.md }} />
+        {/* The old "Advance Received — Today" card was removed per
+            client request (Oct 2026) — the date-wise Advance Payments
+            section above now shows every advance per date. Full advance
+            history stays one tap away via "See History" at the bottom. */}
 
         <View style={styles.sectionHead}>
           <View style={{ flex: 1 }}>
@@ -1379,18 +1298,6 @@ function formatSecDate(dayKey: string): string {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
-function formatAdvDay(iso: string): string {  if (!iso || iso === "—") return "—";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "—";
-  return String(d.getDate()).padStart(2, "0");
-}
-function formatAdvMon(iso: string): string {
-  if (!iso || iso === "—") return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, { month: "short" }).toUpperCase();
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   summaryCard: {
@@ -1705,15 +1612,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
   },
-  // ── Advance Payment Details section ─────────────────────────────
-  advCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: 8,
-  },
   // ── Date-wise Advance Payment sections ─────────────────────────
   advSecCard: {
     backgroundColor: colors.surface,
@@ -1833,84 +1731,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.6,
-    fontVariant: ["tabular-nums"],
-  },
-  advSummaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginBottom: 4,
-  },
-  advSummaryLbl: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  advSummaryAmt: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: colors.success,
-    fontVariant: ["tabular-nums"],
-  },
-  advEmpty: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: spacing.md,
-    gap: 6,
-  },
-  advEmptyTxt: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  advRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  advDateBox: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.sm,
-    backgroundColor: colors.brandTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  advDateDay: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    lineHeight: 18,
-  },
-  advDateMon: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: colors.brandPrimary,
-    letterSpacing: 0.4,
-  },
-  advLabel: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  advNote: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.muted,
-    marginTop: 1,
-  },
-  advAmt: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: colors.success,
     fontVariant: ["tabular-nums"],
   },
   // ── Edit / Clear row+day controls ──────────────────────────────

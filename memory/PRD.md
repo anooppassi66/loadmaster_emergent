@@ -2793,3 +2793,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **EDIT** → opens the existing Edit modal pointed at the day's first advance row (`openEdit`). Uses the already-wired `updateExpense` / `updateSupervisorLedgerEntry` paths — multi-device sync works automatically.
 - **DELETE** → Alert confirmation, then iterates ONLY the advance rows for that date (not loads/usage/settlements) and calls `deleteExpense` or new `deleteSupervisorLedgerEntry` import. Other dates, other advances, and all load/settlement rows are untouched.
 - Verified live on Srinu-1: three buttons render; SETTLE prefills ₹26,855 (Remaining Balance) with correct date — matches exact spec.
+
+## 2026-10-01 — "Advance Received — Today" Card Removed from Ledger Page
+- Per client screenshot request, removed the duplicate **ADVANCE RECEIVED — TODAY** card (summary row + per-row list + See All link) from `supervisor-balance/[id].tsx` — the date-wise Advance Payments sections now carry that info. Transaction History — Today and the See History button are untouched. Unused helpers (`formatAdvDay`/`formatAdvMon`, `advances`/`totalAdvanced` memos) and adv* styles deleted.
+- Full advance history remains available via the bottom "See History" button.
