@@ -2828,3 +2828,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-10-01 — Advances Page Typography: Second Size Decrease
 - User asked for a further font decrease (their screenshot showed the pre-fix state). Applied another step on `supervisor-advances.tsx`: Total Outstanding 28→25, Given/Used/Settled 13→12, Advance Balance 21→18, grid values 12→11, driver name 15→14. Hierarchy intact, zero wrapping (verified at 390px).
+
+## 2026-10-01 — SETTLE Button Hides Once a Card Is Settled
+- Advance Payment section footer: the SETTLE button now renders only when `remaining > 0`. A fully-settled card shows just EDIT + DELETE + the green SETTLED badge (no settle affordance on a ₹0/negative card). Verified: Ramu's 29-09 card lost SETTLE and kept EDIT/DELETE; the open 01-10 card still shows SETTLE.

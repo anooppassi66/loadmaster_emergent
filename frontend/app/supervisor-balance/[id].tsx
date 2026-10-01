@@ -667,18 +667,23 @@ export default function SupervisorBalanceDetailScreen() {
                 )}
                 <View style={styles.advSecFooter}>
                   <View style={styles.advSecActions}>
-                    <Pressable
-                      onPress={() => openSectionSettle(sec)}
-                      style={({ pressed }) => [
-                        styles.advSecActionBtn,
-                        styles.advSecActionSettle,
-                        pressed && { opacity: 0.75 },
-                      ]}
-                      testID={`advsec-settle-${sec.date}`}
-                    >
-                      <Ionicons name="checkmark-circle" size={13} color={colors.onBrand} />
-                      <Text style={styles.advSecActionTxt}>SETTLE</Text>
-                    </Pressable>
+                    {/* SETTLE only makes sense while money is pending —
+                        once the card is fully settled (₹0 remaining) it
+                        is hidden and the green SETTLED badge takes over. */}
+                    {sec.remaining > 0 ? (
+                      <Pressable
+                        onPress={() => openSectionSettle(sec)}
+                        style={({ pressed }) => [
+                          styles.advSecActionBtn,
+                          styles.advSecActionSettle,
+                          pressed && { opacity: 0.75 },
+                        ]}
+                        testID={`advsec-settle-${sec.date}`}
+                      >
+                        <Ionicons name="checkmark-circle" size={13} color={colors.onBrand} />
+                        <Text style={styles.advSecActionTxt}>SETTLE</Text>
+                      </Pressable>
+                    ) : null}
                     <Pressable
                       onPress={() => openSectionEdit(sec)}
                       style={({ pressed }) => [
