@@ -3045,7 +3045,10 @@ export type DriverAdvanceCard = {
   todayAdvance: number;
   totalUsed: number; // advance consumed during trips (bhatta from advance etc.)
   totalSettled: number; // paid salary that offsets the wallet
-  remaining: number; // outstanding advance balance (never < 0)
+  /** Outstanding advance balance. CAN go negative when the driver has
+   *  spent more advance than given — mirrors the supervisor wallet and
+   *  the ledger page, so every screen shows the same number. */
+  remaining: number;
 };
 
 export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
@@ -3110,10 +3113,10 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
     const totalSettled = mine
       .filter((e) => (e.category || "").toLowerCase() === "driver salary")
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const remaining = Math.max(
-      totalAdvance - totalUsed - totalSettled,
-      0,
-    );
+    // No clamping — a negative remaining means the driver spent more
+    // advance than they were given, and every screen (dashboard My
+    // Wallet, ledger, this card) must show that same figure.
+    const remaining = totalAdvance - totalUsed - totalSettled;
     return {
       driver: d,
       driverId: d.id,

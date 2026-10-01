@@ -36,7 +36,9 @@ import { useAuth } from "../../src/auth";
  *   • "Driver Advance Used"  → wallet DEBIT  (consumed on a trip)
  *
  * The running balance at the top is the live outstanding advance:
- *   remaining = Σ advances − Σ settlements − Σ usages (never below 0).
+ *   remaining = Σ advances − Σ settlements − Σ usages.
+ * Can go negative (driver spent more than given) — every wallet
+ * surface shows the same unclamped figure.
  */
 export default function DriverAdvanceHistoryScreen() {
   const router = useRouter();
@@ -139,7 +141,9 @@ export default function DriverAdvanceHistoryScreen() {
       else if (cat === "driver salary") settled += amt;
       else if (cat === "driver advance used") used += amt;
     }
-    const remaining = Math.max(advance - settled - used, 0);
+    // No clamping — matches the ledger page and dashboard My Wallet
+    // card exactly, including negative balances.
+    const remaining = advance - settled - used;
     return { advance, settled, used, remaining };
   }, [advanceRows]);
 
@@ -184,7 +188,9 @@ export default function DriverAdvanceHistoryScreen() {
           <Text
             style={[
               styles.summaryAmt,
-              totals.remaining === 0 && { color: colors.muted },
+              totals.remaining < 0
+                ? { color: colors.danger }
+                : totals.remaining === 0 && { color: colors.muted },
             ]}
           >
             {formatCurrency(totals.remaining)}

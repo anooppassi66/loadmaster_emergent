@@ -2766,3 +2766,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - KEPT: `driverAdvanceBalance` (via `listDriverAdvanceCards`) — it powers the Payment Type "Balance: ₹X" pill on the driver's Loading page.
 - Driver advances are now given ONLY from the Advances page (Give/Settle popups) — existing history rows are untouched.
 - Verified: admin trip page shows no advance box (driver row/bhatta intact); driver Loading page keeps Payment Type; lint clean.
+
+## 2026-10-01 — Driver Wallet Sync: Dashboard Matches Ledger (Negatives Included)
+- Per client report: Driver Dashboard MY WALLET showed ₹0.00 while the Advance & Expense Ledger showed −₹4,340.00 (Srinu-1). Root cause: dashboard card clamped `remaining` at 0; ledger doesn't clamp.
+- Fix: removed ALL clamps so every wallet surface shows the same unclamped Remaining Balance (can be negative when the driver spent more advance than given):
+  - `driver-dashboard.tsx` MY WALLET card → uses `formatCurrency(bal.remaining)` directly, red text when negative (matches ledger style).
+  - `listDriverAdvanceCards()` in store.ts → no `Math.max(…, 0)` clamp (admin Advances cards + Payment Type balance pill now match).
+  - `driver-advance-history/[id].tsx` totals → unclamped, red when negative.
+- Verified E2E: Ramu Driver dashboard MY WALLET = ledger Remaining Balance = −₹31,630.00 (₹500 advance − ₹32,130 advance-paid trip), both red.

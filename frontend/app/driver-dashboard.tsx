@@ -154,9 +154,12 @@ export default function DriverDashboardScreen() {
     // their admin sees on the driver advance card.
     try {
       const bal = await getDriverBalance(user.driverId);
+      // Show the EXACT remaining balance the Advance & Expense Ledger
+      // computes — including negative values (driver spent more advance
+      // than given). No clamping: both screens must always match.
       setWalletBal({
         total: bal.totalAdvance,
-        remaining: Math.max(bal.remaining, 0),
+        remaining: bal.remaining,
       });
     } catch {
       setWalletBal({ total: 0, remaining: 0 });
@@ -548,8 +551,13 @@ export default function DriverDashboardScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroWalletLabel}>MY WALLET</Text>
-            <Text style={styles.heroWalletValue}>
-              ₹{Math.round(walletBal.remaining).toLocaleString("en-IN")}.00
+            <Text
+              style={[
+                styles.heroWalletValue,
+                walletBal.remaining < 0 && { color: colors.danger },
+              ]}
+            >
+              {formatCurrency(walletBal.remaining)}
             </Text>
             <Text style={styles.heroWalletHint}>
               Advance received ₹
