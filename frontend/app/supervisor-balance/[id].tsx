@@ -74,6 +74,11 @@ export default function SupervisorBalanceDetailScreen() {
   const [driverUserId, setDriverUserId] = useState<string | null>(null);
   const [addAdvanceOpen, setAddAdvanceOpen] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
+  // When SETTLE is tapped from a date-wise Advance Payment section, the
+  // settlement must be written with THAT section's date — sections
+  // attach settlements same-date, so dating it "today" would leave the
+  // old section showing REMAINING forever. Null = generic settle (today).
+  const [settleDate, setSettleDate] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -290,18 +295,21 @@ export default function SupervisorBalanceDetailScreen() {
   const openSettle = () => {
     setAmount("");
     setNote("");
+    setSettleDate(null);
     setSettleOpen(true);
   };
 
   // ── Section-level actions (SETTLE / EDIT / DELETE per advance date)
   // Pre-fills the Settle modal with the section's remaining balance so
-  // one tap closes out that day's advance.
+  // one tap closes out that day's advance. The settlement is written
+  // with the SECTION's date so the section flips to SETTLED.
   const openSectionSettle = (sec: {
     date: string;
     remaining: number;
   }) => {
     setAmount(sec.remaining > 0 ? String(Math.round(sec.remaining)) : "");
     setNote(`Settlement for ${formatSecDate(sec.date)}`);
+    setSettleDate(sec.date);
     setSettleOpen(true);
   };
   // Opens the Edit modal pre-pointed at the day's advance row. If the
@@ -403,17 +411,24 @@ export default function SupervisorBalanceDetailScreen() {
     }
     setSaving(true);
     try {
+      // Section-initiated settles post on the section's own date so the
+      // date-wise Advance Payment section deducts it and flips to
+      // SETTLED; the generic Settle button keeps posting "today".
+      const date = settleDate || undefined;
       if (isDriver) {
         await addDriverSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
+          date,
         });
       } else {
         await addSupervisorSettlement(supervisorId, a, {
           note: note.trim() || "Balance settled",
+          date,
         });
       }
       toast.show(`Settled ${formatCurrency(a)}`);
       setSettleOpen(false);
+      setSettleDate(null);
       await load();
     } finally {
       setSaving(false);
@@ -815,7 +830,10 @@ export default function SupervisorBalanceDetailScreen() {
         transparent
         animationType="fade"
         visible={settleOpen}
-        onRequestClose={() => setSettleOpen(false)}
+        onRequestClose={() => {
+          setSettleOpen(false);
+          setSettleDate(null);
+        }}
       >
         <KeyboardAvoidingView
           style={styles.modalWrap}
@@ -826,6 +844,9 @@ export default function SupervisorBalanceDetailScreen() {
             <Text style={styles.modalHint}>
               Enter how much {isDriver ? driverName : supervisor?.name || "they"} returned. The amount and date
               are added to the history without touching earlier records.
+              {settleDate
+                ? ` This settlement posts to ${formatSecDate(settleDate)}.`
+                : ""}
             </Text>
             <TextInput
               testID="settle-amount"
@@ -846,7 +867,10 @@ export default function SupervisorBalanceDetailScreen() {
             />
             <View style={styles.modalActions}>
               <Pressable
-                onPress={() => setSettleOpen(false)}
+                onPress={() => {
+                  setSettleOpen(false);
+                  setSettleDate(null);
+                }}
                 style={[styles.modalBtn, styles.modalBtnGhost]}
               >
                 <Text style={styles.modalBtnGhostText}>Cancel</Text>

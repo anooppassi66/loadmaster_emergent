@@ -2803,3 +2803,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Also removed the now-dead clear-day modal, `confirmClear`, `clearDay`/`clearing` state, `grouped`/`todayKey` memos, `formatDay` helper, `clearSupervisorLedgerForDay`/`restoreSupervisorLedgerEntries` imports, and all day*/row*/dot*/confirm* styles.
 - Page flow now: summary card → ADVANCE PAYMENTS date-wise sections (SETTLE/EDIT/DELETE + SETTLED/REMAINING badges) → See History button. Full history still accessible via See History (supervisor-transaction-history / driver-advance-history pages).
 - Verified live on Srinu-1: section gone, advance sections + badges + actions all intact; lint clean.
+
+## 2026-10-01 — Section SETTLE Now Flips the Section to SETTLED
+- Bug: tapping SETTLE on a past-date Advance Payment section wrote the settlement with TODAY's date, but sections attach settlements same-date — so the old section kept showing REMAINING forever.
+- Fix: `settleDate` state — `openSectionSettle` passes the section's date; `submitSettle` writes the settlement with that date (`addSupervisorSettlement`/`addDriverSettlement` already accept `date`). Generic Settle button (null settleDate) still posts today. Modal hint shows "This settlement posts to DD-MM-YYYY" when section-initiated; cancel/close resets the date.
+- Verified E2E on Ramu: SETTLE → prefilled ₹500 + note "Settlement for 29-09-2026" + date hint → Mark Settled → section shows "Settlement Amount −₹500 · Remaining ₹0.00" and the badge flips to green SETTLED. Summary card updates (Settled ₹500).
