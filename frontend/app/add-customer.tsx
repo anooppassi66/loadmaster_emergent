@@ -234,7 +234,7 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-gstin"
             label="GSTIN (optional)"
-            placeholder="e.g. 36AAACK8655L1Z1 — auto-fills on invoices"
+            placeholder="Enter GSTIN"
             value={gstin}
             onChangeText={(t) => setGstin(t.toUpperCase())}
             autoCapitalize="characters"

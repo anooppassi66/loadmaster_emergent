@@ -667,7 +667,7 @@ export default function ProfileScreen() {
               <Field
                 testID="profile-business-name"
                 label="Business Name"
-                placeholder="e.g. GSM Suppliers"
+                placeholder="Enter Business Name"
                 value={businessName}
                 onChangeText={(t) => {
                   setBusinessName(t);
@@ -679,7 +679,7 @@ export default function ProfileScreen() {
               <Field
                 testID="profile-business-tagline"
                 label="Tagline"
-                placeholder="e.g. Trusted materials, fair prices"
+                placeholder="Enter Tagline"
                 value={tagline}
                 onChangeText={setTagline}
               />

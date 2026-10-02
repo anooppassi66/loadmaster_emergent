@@ -120,7 +120,7 @@ export default function AddLoadingPointScreen() {
               label="Loading Point Name *"
               value={name}
               onChangeText={setName}
-              placeholder="e.g. GSM Quarry, Ranga Plant"
+              placeholder="Enter Loading Point Name"
               autoCapitalize="words"
               error={error && !name.trim() ? error : undefined}
             />

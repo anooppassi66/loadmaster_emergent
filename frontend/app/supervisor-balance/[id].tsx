@@ -1057,7 +1057,7 @@ export default function SupervisorBalanceDetailScreen() {
               testID="edit-note"
               value={editNote}
               onChangeText={setEditNote}
-              placeholder="e.g. Cash on hand"
+              placeholder="Enter Note"
               placeholderTextColor={colors.muted}
               style={styles.input}
             />

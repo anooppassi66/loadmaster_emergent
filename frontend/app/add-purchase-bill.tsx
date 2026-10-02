@@ -291,7 +291,7 @@ export default function AddPurchaseBillScreen() {
             label="Seller Name *"
             value={sellerName}
             onChangeText={setSellerName}
-            placeholder="e.g. Sri Ram Cements"
+            placeholder="Enter Seller Name"
             error={errors.sellerName}
             autoCapitalize="words"
           />
@@ -309,7 +309,7 @@ export default function AddPurchaseBillScreen() {
             label="Invoice No. *"
             value={invoiceNo}
             onChangeText={setInvoiceNo}
-            placeholder="e.g. INV-2024-123"
+            placeholder="Enter Invoice Number"
             error={errors.invoiceNo}
           />
           <DateField

@@ -244,7 +244,7 @@ export default function BusinessSettingsScreen() {
           <Field
             testID="business-gstin"
             label="GSTIN"
-            placeholder="e.g. 36CBWPA2030B1Z6"
+            placeholder="Enter GSTIN"
             value={gstin}
             onChangeText={(t) =>
               setGstin(t.replace(/\s+/g, "").toUpperCase().slice(0, 15))
@@ -279,21 +279,21 @@ export default function BusinessSettingsScreen() {
           <Field
             testID="business-bank-name"
             label="Bank Name"
-            placeholder="e.g. HDFC Bank"
+            placeholder="Enter Bank Name"
             value={bankName}
             onChangeText={setBankName}
           />
           <Field
             testID="business-bank-holder"
             label="Account Holder Name"
-            placeholder="e.g. GSM Suppliers"
+            placeholder="Enter Account Holder Name"
             value={bankHolder}
             onChangeText={setBankHolder}
           />
           <Field
             testID="business-bank-acc"
             label="A/C Number"
-            placeholder="e.g. 50100123456789"
+            placeholder="Enter A/C Number"
             value={bankAcc}
             onChangeText={(t) => setBankAcc(t.replace(/[^\d]/g, "").slice(0, 20))}
             keyboardType="number-pad"
@@ -302,7 +302,7 @@ export default function BusinessSettingsScreen() {
           <Field
             testID="business-bank-ifsc"
             label="IFSC Code"
-            placeholder="e.g. HDFC0001234"
+            placeholder="Enter IFSC Code"
             value={bankIfsc}
             onChangeText={(t) =>
               setBankIfsc(t.replace(/\s+/g, "").toUpperCase().slice(0, 11))
@@ -314,7 +314,7 @@ export default function BusinessSettingsScreen() {
           <Field
             testID="business-bank-branch"
             label="Branch (optional)"
-            placeholder="e.g. Kukatpally, Hyderabad"
+            placeholder="Enter Branch"
             value={bankBranch}
             onChangeText={setBankBranch}
           />

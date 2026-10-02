@@ -801,7 +801,7 @@ function AdvanceModal({
             <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
             <TextInput
               testID="give-advance-amount"
-              placeholder="e.g. 20000"
+              placeholder="Enter Amount"
               placeholderTextColor={colors.muted}
               keyboardType="decimal-pad"
               value={amount}
@@ -1032,7 +1032,7 @@ function SettleModal({
             <Text style={modalStyles.lbl}>Who Received (optional)</Text>
             <TextInput
               testID="settle-received-by"
-              placeholder="e.g. Ravindar / Office Cashier"
+              placeholder="Enter Name"
               placeholderTextColor={colors.muted}
               value={receivedBy}
               onChangeText={setReceivedBy}

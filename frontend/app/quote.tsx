@@ -433,7 +433,7 @@ export default function QuoteScreen() {
           <Field
             testID="quote-place"
             label="Place of Supply"
-            placeholder="e.g. Telangana (36)"
+            placeholder="Enter Place of Supply"
             value={placeOfSupply}
             onChangeText={setPlaceOfSupply}
           />
@@ -466,14 +466,14 @@ export default function QuoteScreen() {
                 <Field
                   testID={`quote-line-${idx}-name`}
                   label="Item Name"
-                  placeholder="e.g. M.Sand"
+                  placeholder="Enter Item Name"
                   value={l.name}
                   onChangeText={(t) => updateLine(idx, { name: t })}
                 />
                 <Field
                   testID={`quote-line-${idx}-desc`}
                   label="Description (optional)"
-                  placeholder="e.g. Fine River sand"
+                  placeholder="Enter Description"
                   value={l.description}
                   onChangeText={(t) => updateLine(idx, { description: t })}
                 />

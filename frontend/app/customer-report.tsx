@@ -954,7 +954,7 @@ export default function CustomerReportScreen() {
               label="Name (optional)"
               value={sigs.leftName}
               onChangeText={(v) => setSigField("leftName", v)}
-              placeholder="e.g. Accountant / John Doe"
+              placeholder="Enter Name"
               maxLength={60}
             />
             <Text style={styles.sigSection}>Right Signature</Text>
@@ -971,7 +971,7 @@ export default function CustomerReportScreen() {
               label="Name (optional)"
               value={sigs.rightName}
               onChangeText={(v) => setSigField("rightName", v)}
-              placeholder="e.g. Driver / Site Supervisor"
+              placeholder="Enter Name"
               maxLength={60}
             />
             <View style={styles.sigActionsRow}>

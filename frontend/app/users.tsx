@@ -1311,7 +1311,7 @@ export default function UsersScreen() {
                 onChangeText={(t) =>
                   setRejectModal((m) => ({ ...m, reason: t.slice(0, 160) }))
                 }
-                placeholder="e.g. Business name doesn't match GST certificate"
+                placeholder="Enter Reason"
                 multiline
                 autoFocus
                 maxLength={160}

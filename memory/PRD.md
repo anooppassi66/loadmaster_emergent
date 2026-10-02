@@ -2878,3 +2878,25 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Per client request on the customer statement ("Lake Statement" reference): all table text is now CENTER-aligned in `src/pdf.ts` (buildStatementHTML) — `th` default changed from left to center, `td` base + `td.num` + `td.invno` changed from right to center, and the per-column inline `text-align:right` header overrides (DC No, QTY, Rate, Debit, Credit) removed.
 - Verified live in the app: Admin → Customer → View Statements preview shows every header and cell centered.
 - GST Statement (buildGstStatementHTML) intentionally untouched.
+
+## 2026-10-02 — Bhatta: Manual Entries Excluded from Loads, Note Required, Button → "Save Expenses"
+- **Loads/Trips counter**: Manual bhatta entries (no `tripId`) are allowances, not deliveries, so the "N loads" counter in both Admin → Allowances / Bhatta Details (`driver/[id].tsx`) and Driver → Bhatta tab (`driver-dashboard.tsx`) now counts ONLY trip-linked bhattas. `bhattaDayStats.count` + `groupBhattasByDate` → each day object now exposes a `tripLoads` field (`rows.filter(r=>!!r.tripId).length`); the day group header renders `"{date}"` alone when `tripLoads === 0`, or `"{date} · N load(s)"` when `tripLoads > 0`. The "Selected day" summary line hides the "· Loads N" segment entirely when no trip loads exist.
+- **Note is REQUIRED**: label changed from "Note (optional)" → "Note", placeholder changed from "e.g. extra load, waiting charge" → "Note write". Admin + Driver `onAddBhatta` now reject empty notes with a clear "Note is required." toast before calling `addBhatta`.
+- **Button**: "Save Bhatta" → "Save Expenses" (admin + driver dashboards).
+- Verified live as driver Sathi: empty note triggered the error, saving ₹250 with note "Tipper gress" created a PENDING row, PENDING header read "02-10-2026" (no "N loads") because both entries were manual, PAID header correctly showed "02-10-2026 · 1 load" (only DC 89 · Lake is trip-linked).
+
+## 2026-10-02 — Removed "e.g." / "Example" from All Input Placeholders
+- Per client request: no placeholder should show "e.g." or "Example"; placeholders must only describe what to enter based on the label. 30 placeholders updated across 15 files:
+  - `business-settings.tsx`: GSTIN, Bank Name, Account Holder Name, A/C Number, IFSC Code, Branch → "Enter {label}"
+  - `add-purchase-bill.tsx`: Seller Name, Invoice Number → "Enter {label}"
+  - `add-customer.tsx`: GSTIN → "Enter GSTIN"
+  - `create-new-trip.tsx`: Site Location → "Enter Site Location"
+  - `add-loading-point.tsx`: Loading Point Name → "Enter Loading Point Name"
+  - `supervisor-transaction-history/[id].tsx`, `supervisor-balance/[id].tsx`: Note → "Enter Note"
+  - `profile.tsx`: Business Name, Tagline → "Enter {label}"
+  - `customer-report.tsx`: left/right signature Name → "Enter Name"
+  - `users.tsx`: Reject reason → "Enter Reason"
+  - `supervisor-advances.tsx`: Advance Amount → "Enter Amount"; Received By → "Enter Name"
+  - `add-driver.tsx`: Monthly Salary, Daily Rent, PIN → "Enter {label}"
+  - `quote.tsx`: Place of Supply, Item Name, Description → "Enter {label}"
+  - `driver/[id].tsx` + `driver-dashboard.tsx`: Bhatta Amount → "Enter Amount"; Bhatta Note → "Note write"

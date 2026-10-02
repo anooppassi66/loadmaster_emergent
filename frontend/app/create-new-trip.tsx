@@ -319,7 +319,7 @@ export default function CreateNewTripScreen() {
                 <Field
                   testID="new-trip-site"
                   label="Site Location *"
-                  placeholder="e.g. Site 3, Kondapur Circle"
+                  placeholder="Enter Site Location"
                   value={siteLocation}
                   onChangeText={setSiteLocation}
                   multiline

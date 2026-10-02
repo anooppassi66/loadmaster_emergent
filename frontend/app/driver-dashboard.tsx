@@ -98,6 +98,10 @@ function groupBhattasByDate(list: DriverBhatta[]) {
         (a.createdAt || "").localeCompare(b.createdAt || ""),
       ),
       total: rows.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+      // Trip-linked loads for the day. Manual bhatta rows (no tripId)
+      // are allowances, not deliveries, so they are excluded from the
+      // "N loads" counter shown on each day group header.
+      tripLoads: rows.filter((r) => !!r.tripId).length,
     }))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 }
@@ -418,8 +422,12 @@ export default function DriverDashboardScreen() {
     const pending = rows
       .filter((b) => (b.status || "pending") !== "paid")
       .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    // The LOADS counter must only reflect trip-linked bhattas — manual
+    // allowance entries are not deliveries so they must never bump the
+    // "N loads" / "N trips" count on the driver's own view.
+    const tripLoads = rows.filter((b) => !!b.tripId).length;
     return {
-      count: rows.length,
+      count: tripLoads,
       total,
       pending,
       paid: Math.max(0, total - pending),
@@ -442,6 +450,11 @@ export default function DriverDashboardScreen() {
     const amt = Number(bhattaAmount) || 0;
     if (amt <= 0) {
       toast.show("Enter bhatta amount", "error");
+      return;
+    }
+    // Note is required so every manual bhatta entry carries its reason.
+    if (!bhattaNote.trim()) {
+      toast.show("Note is required", "error");
       return;
     }
     setBhattaBusy(true);
@@ -760,8 +773,8 @@ export default function DriverDashboardScreen() {
                 Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
                 {formatCurrency(bhattaDayStats.total)} · Pending{" "}
                 {formatCurrency(bhattaDayStats.pending)} · Paid{" "}
-                {formatCurrency(bhattaDayStats.paid)} · Loads{" "}
-                {bhattaDayStats.count}
+                {formatCurrency(bhattaDayStats.paid)}
+                {bhattaDayStats.count > 0 ? ` · Loads ${bhattaDayStats.count}` : ""}
               </Text>
 
               {/* Entry row — amount + date + save. Same inputs as the
@@ -771,7 +784,7 @@ export default function DriverDashboardScreen() {
                   <Field
                     testID="driver-bhatta-amount"
                     label="Amount (₹)"
-                    placeholder="e.g. 200"
+                    placeholder="Enter Amount"
                     value={bhattaAmount}
                     onChangeText={(v) => setBhattaAmount(v.replace(/[^\d.]/g, ""))}
                     keyboardType="decimal-pad"
@@ -801,8 +814,8 @@ export default function DriverDashboardScreen() {
               </View>
               <Field
                 testID="driver-bhatta-note"
-                label="Note (optional)"
-                placeholder="e.g. extra load, waiting charge"
+                label="Note"
+                placeholder="Note write"
                 value={bhattaNote}
                 onChangeText={setBhattaNote}
               />
@@ -817,7 +830,7 @@ export default function DriverDashboardScreen() {
               >
                 <Ionicons name="add-circle" size={16} color="#FFFFFF" />
                 <Text style={styles.bhattaSaveText}>
-                  {bhattaBusy ? "Saving…" : "Save Bhatta"}
+                  {bhattaBusy ? "Saving…" : "Save Expenses"}
                 </Text>
               </Pressable>
 
@@ -836,8 +849,10 @@ export default function DriverDashboardScreen() {
                   <View style={styles.bhattaDayHead}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.bhattaDayTitle} numberOfLines={1}>
-                        {formatDate(day.date + "T00:00:00")} · {day.rows.length}{" "}
-                        {day.rows.length === 1 ? "load" : "loads"}
+                        {formatDate(day.date + "T00:00:00")}
+                        {day.tripLoads > 0
+                          ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                          : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
                         Daily total {formatCurrency(day.total)}
@@ -888,8 +903,10 @@ export default function DriverDashboardScreen() {
                   <View style={styles.bhattaDayHead}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.bhattaDayTitle} numberOfLines={1}>
-                        {formatDate(day.date + "T00:00:00")} · {day.rows.length}{" "}
-                        {day.rows.length === 1 ? "load" : "loads"}
+                        {formatDate(day.date + "T00:00:00")}
+                        {day.tripLoads > 0
+                          ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                          : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
                         Daily total {formatCurrency(day.total)}

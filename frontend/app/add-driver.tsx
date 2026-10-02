@@ -442,7 +442,7 @@ export default function AddDriverScreen() {
               <Field
                 testID="add-driver-salary"
                 label="Monthly Salary (₹, optional)"
-                placeholder="e.g. 20000"
+                placeholder="Enter Monthly Salary"
                 value={salary}
                 onChangeText={(t) => {
                   setSalary(t.replace(/[^\d]/g, ""));
@@ -466,7 +466,7 @@ export default function AddDriverScreen() {
               <Field
                 testID="add-driver-rent"
                 label="Daily Rent (₹)"
-                placeholder="e.g. 800"
+                placeholder="Enter Daily Rent"
                 value={rent}
                 onChangeText={(t) => {
                   setRent(t.replace(/[^\d]/g, ""));
@@ -528,7 +528,7 @@ export default function AddDriverScreen() {
                       ? "New 4-digit PIN (leave blank to keep current)"
                       : "4-digit PIN"
                   }
-                  placeholder="e.g. 1234"
+                  placeholder="Enter 4-digit PIN"
                   value={loginPin}
                   onChangeText={(t) => {
                     setLoginPin(t.replace(/\D/g, "").slice(0, 4));
