@@ -2900,3 +2900,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - `add-driver.tsx`: Monthly Salary, Daily Rent, PIN → "Enter {label}"
   - `quote.tsx`: Place of Supply, Item Name, Description → "Enter {label}"
   - `driver/[id].tsx` + `driver-dashboard.tsx`: Bhatta Amount → "Enter Amount"; Bhatta Note → "Note write"
+
+## 2026-10-02 — Driver Dashboard: Attendance / Bhatta / Salary Tabs → Action Buttons + Bottom Sheets
+- Per client request the tab-style switcher on `app/driver-dashboard.tsx` is REMOVED. In its place: three independent elevated action buttons (Attendance — blue calendar icon, Bhatta — amber cash icon, Salary — green wallet icon) each with an up-chevron, in a single row under THIS MONTH stats.
+- New local `DashSheet` component (same pattern as admin's SectionSheet in `driver/[id].tsx`): `Modal` with `animationType="slide"`, dimmed backdrop (`rgba(15,23,42,0.45)`, tap-to-close, web gets fixed positioning + zIndex 999), white sheet with rounded top corners (18), header with bold title + circular down-arrow close button, independently scrolling content, bottom safe-area padding.
+- Buttons open their own sheet only: `sheet` state is `"attendance" | "bhatta" | "salary" | null`; sheets titled "Attendance Details", "Bhatta and Expenses", "Salary". No navigation, dashboard stays visible behind. Old `finTab` state, tabsRow/tabBtn/tabPanel styles and the in-page tab panels deleted.
+- Verified live as driver Sathi: each button opens the correct sheet (attendance calendar, bhatta form + groups, salary grid + advance wallet), down-arrow and backdrop both close, and the dashboard remains interactive behind/after.

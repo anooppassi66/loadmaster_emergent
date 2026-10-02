@@ -16,10 +16,11 @@
  *     so drivers can never accidentally reach admin/supervisor screens.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -150,7 +151,7 @@ export default function DriverDashboardScreen() {
   const [bhattaAmount, setBhattaAmount] = useState("");
   const [bhattaNote, setBhattaNote] = useState("");
   const [bhattaBusy, setBhattaBusy] = useState(false);
-  const [finTab, setFinTab] = useState<FinTab>("attendance");
+  const [sheet, setSheet] = useState<FinTab | null>(null);
   // MY WALLET hero card (supervisor-style) — live driver advance
   // wallet snapshot: total advance received vs remaining balance.
   const [walletBal, setWalletBal] = useState({ total: 0, remaining: 0 });
@@ -710,60 +711,60 @@ export default function DriverDashboardScreen() {
           </View>
         </View>
 
-        {/* ---------- Tab switcher: Attendance / Bhatta / Salary ----------
-            Marking attendance is now an admin/supervisor action — the
-            driver sees the full calendar in READ-ONLY mode. Bhatta lists
-            every payout date-wise. Salary is a clean 2×2 grid with the
-            Advance wallet balance (running unpaid advance). */}
-        <View style={styles.tabsRow}>
+        {/* ---------- Section buttons: Attendance / Bhatta / Salary ----------
+            Three independent action buttons (NOT tabs) — each opens its
+            own slide-up bottom sheet with that section's details while
+            the dashboard stays visible behind it. */}
+        <View style={styles.actionRow}>
           {(
             [
-              ["attendance", "Attendance"],
-              ["bhatta", "Bhatta"],
-              ["salary", "Salary"],
-            ] as [FinTab, string][]
-          ).map(([k, label]) => (
+              ["attendance", "Attendance", "calendar-outline", "#2563EB", "#EFF6FF"],
+              ["bhatta", "Bhatta", "cash-outline", "#B45309", "#FEF3C7"],
+              ["salary", "Salary", "wallet-outline", "#047857", "#ECFDF5"],
+            ] as [FinTab, string, any, string, string][]
+          ).map(([k, label, icon, tint, bg]) => (
             <Pressable
               key={k}
-              testID={`driver-fintab-${k}`}
-              onPress={() => setFinTab(k)}
-              style={[
-                styles.tabBtn,
-                finTab === k && styles.tabBtnActive,
+              testID={`driver-open-${k}`}
+              onPress={() => setSheet(k)}
+              style={({ pressed }) => [
+                styles.actionBtn,
+                pressed && { opacity: 0.9 },
               ]}
             >
-              <Text
-                style={[
-                  styles.tabBtnText,
-                  finTab === k && styles.tabBtnTextActive,
-                ]}
-              >
-                {label}
-              </Text>
+              <View style={[styles.actionIcon, { backgroundColor: bg }]}>
+                <Ionicons name={icon} size={20} color={tint} />
+              </View>
+              <Text style={styles.actionLabel}>{label}</Text>
+              <Ionicons name="chevron-up" size={13} color={colors.muted} />
             </Pressable>
           ))}
         </View>
 
-        {finTab === "attendance" ? (
-          <View style={styles.tabPanel}>
-            <AttendanceCard
-              driverId={user.driverId!}
-              attendance={attendanceList}
-              readOnly
-              plain
-            />
-          </View>
-        ) : null}
+        <DashSheet
+          visible={sheet === "attendance"}
+          title="Attendance Details"
+          onClose={() => setSheet(null)}
+        >
+          <AttendanceCard
+            driverId={user.driverId!}
+            attendance={attendanceList}
+            readOnly
+            plain
+          />
+        </DashSheet>
 
-        {finTab === "bhatta" ? (
-          <View style={styles.tabPanel}>
+        <DashSheet
+          visible={sheet === "bhatta"}
+          title="Bhatta and Expenses"
+          onClose={() => setSheet(null)}
+        >
             {/* Same design as Admin → Allowances / Bhatta Details
                 (driver/[id].tsx) — identical layout, summary lines,
                 entry form, grouping and status pills. The driver can
                 add his own bhatta; clearing / deleting stays with the
                 admin. */}
             <View>
-              <Text style={styles.sectionTitle}>Bhatta and Expenses</Text>
               <Text style={styles.sectionSub}>
                 This month: Pending {formatCurrency(bhattaTotals.pending)} ·
                 Paid {formatCurrency(bhattaTotals.paid)} · Monthly Total{" "}
@@ -950,11 +951,14 @@ export default function DriverDashboardScreen() {
                 <Text style={styles.bhattaEmpty}>No bhatta entries yet</Text>
               ) : null}
             </View>
-          </View>
-        ) : null}
+        </DashSheet>
 
-        {finTab === "salary" ? (
-          <View style={styles.tabPanel}>
+        <DashSheet
+          visible={sheet === "salary"}
+          title="Salary"
+          onClose={() => setSheet(null)}
+        >
+          <View>
             {/* Attendance mini summary */}
             <View style={styles.attMini}>
               <View style={styles.attMiniCell}>
@@ -1027,7 +1031,7 @@ export default function DriverDashboardScreen() {
               </Text>
             </View>
           </View>
-        ) : null}
+        </DashSheet>
 
 
         {/* ------------- Assigned trips (newest first) ------------- */}
@@ -1179,6 +1183,71 @@ export default function DriverDashboardScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** Slide-up bottom sheet used by the Attendance / Bhatta / Salary
+ *  action buttons. The dashboard stays visible behind a dimmed
+ *  backdrop; the sheet carries a clear title and a down-arrow close
+ *  button, and its content scrolls independently. */
+function DashSheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={styles.sheetBackdrop}>
+        <Pressable
+          testID="dash-sheet-backdrop"
+          style={{ flex: 1 }}
+          onPress={onClose}
+        />
+        <View
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          ]}
+        >
+          <View style={styles.sheetHead}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <Pressable
+              testID="dash-sheet-close"
+              onPress={onClose}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.sheetClose,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Ionicons
+                name="chevron-down"
+                size={20}
+                color={colors.onSurface}
+              />
+            </Pressable>
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: spacing.md, paddingTop: 2 }}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1416,48 +1485,90 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  tabsRow: {
+  // ── Section action buttons (Attendance / Bhatta / Salary) — distinct
+  // elevated cards with a tinted icon, label and up-chevron; each opens
+  // its own bottom sheet. NOT a tab bar. ──
+  actionRow: {
     flexDirection: "row",
-    gap: 6,
+    gap: spacing.sm,
     marginTop: spacing.md,
   },
-  tabBtn: {
+  actionBtn: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
     alignItems: "center",
-  },
-  tabBtnActive: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand,
-  },
-  tabBtnText: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.onSurface,
-    letterSpacing: 0.3,
-  },
-  tabBtnTextActive: { color: "#FFFFFF" },
-  tabPanel: {
-    marginTop: spacing.sm,
+    gap: 6,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.md,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
-  // ── Bhatta tab — styles copied verbatim from the admin Allowances /
-  // Bhatta Details screen (driver/[id].tsx) so both look identical. ──
-  sectionTitle: {
-    fontSize: 14,
+  actionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionLabel: {
+    fontSize: 12,
     fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: 0.2,
   },
+  // ── Bottom sheet (DashSheet) — slides up over the dimmed dashboard ──
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.45)",
+    justifyContent: "flex-end",
+    // Web: RNW modal portals can stack below sticky headers — pin the
+    // backdrop to the viewport with an explicit z-index.
+    ...(Platform.OS === "web"
+      ? ({
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 999,
+        } as any)
+      : {}),
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    maxHeight: "92%",
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+  },
+  sheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  sheetClose: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  // ── Bhatta sheet — styles copied verbatim from the admin Allowances /
+  // Bhatta Details screen (driver/[id].tsx) so both look identical. ──
   sectionSub: {
     fontSize: 12,
     fontWeight: "600",
