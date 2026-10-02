@@ -24,7 +24,7 @@ import {
   listBills,
   shareBillToWhatsApp,
 } from "../src/bills";
-import { sharePdf } from "../src/pdf";
+import { printPdf } from "../src/pdf";
 import { useSyncedLoader } from "../src/sync";
 
 /**
@@ -133,7 +133,7 @@ export default function BillsScreen() {
             ? b.bill1?.rstNo || b.id
             : b.bill2?.ticketNo || b.id;
       const filename = `bill-${b.template}-${rst}.pdf`;
-      await sharePdf(buildBillHTML(b), filename);
+      await printPdf(buildBillHTML(b), filename);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
     }

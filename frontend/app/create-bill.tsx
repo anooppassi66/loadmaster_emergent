@@ -38,7 +38,7 @@ import {
   saveBill,
   shareBillToWhatsApp,
 } from "../src/bills";
-import { sharePdf } from "../src/pdf";
+import { printPdf } from "../src/pdf";
 
 /**
  * Create Bill screen — manual entry + preview + print.
@@ -242,7 +242,7 @@ export default function CreateBillScreen() {
           : template === "bill3"
             ? bill3.dcNo || "draft"
             : bill2.ticketNo || "draft";
-      await sharePdf(previewHtml, `bill-${template}-${rst}.pdf`);
+      await printPdf(previewHtml, `bill-${template}-${rst}.pdf`);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
     }

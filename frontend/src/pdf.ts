@@ -616,6 +616,48 @@ export async function shareToWhatsApp(input: {
   }
 }
 
+/**
+ * PRINT path — opens the system printer picker instead of the share
+ * sheet. Native: expo-print's printAsync shows the Android print
+ * service / iOS AirPrint dialog with the printer list. Web: opens the
+ * bill in a new tab and triggers the browser's print dialog.
+ */
+export async function printPdf(html: string, filename: string): Promise<void> {
+  if (Platform.OS === "web") {
+    try {
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const w = window.open(url, "_blank");
+      if (!w) {
+        window.location.href = url;
+        return;
+      }
+      // Give the (font-heavy) bill a moment to render, then open the
+      // browser print dialog with the printer list.
+      setTimeout(() => {
+        try {
+          w.focus();
+          w.print();
+        } catch {
+          /* noop */
+        }
+      }, 1200);
+      setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    } catch {
+      const w = window.open("", "_blank");
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+        w.print();
+      }
+    }
+    return;
+  }
+  void filename;
+  await Print.printAsync({ html });
+}
+
 export async function sharePdf(html: string, filename: string): Promise<void> {
   // On web, open the statement in a new tab as a viewable page.
   // User can Save-as-PDF from the browser toolbar. No auto-print dialog.

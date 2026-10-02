@@ -2851,3 +2851,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `src/bills.ts` Bill 1: new `EMBEDDED_DOT_MATRIX_QUAD_FACE`; body font stack is now `'DotMatrix Quad', 'VT323', 'Space Mono', ...` (VT323/Space Mono remain fallbacks).
 - Quad is ~1.85× wider than VT323, so Bill 1's sizes were rescaled (body 19→12px, big values 34→21px, brand 30→20px, footer 15/14→11/10px) and the weigh-row grid columns widened (135/165/45/220/145px, gap 6) with nowrap on labels/values — zero overflow, verified by DOM measurement at 820px and in the app's live Bill Preview (iframe shows DotMatrix Quad "loaded").
 - Note: no font file was actually attached by the user (only a sample PNG from Sep 13); fetched the OFL-licensed original from the author's GitHub instead.
+
+## 2026-10-02 — Print Button Opens the Printer Picker
+- Bug: bill Print buttons (Create Bill preview + My Bills list) called `sharePdf` → native share sheet / web new-tab — the printer selection never appeared.
+- Fix: new `printPdf()` in `src/pdf.ts` — native: `Print.printAsync({ html })` (system print dialog with printer list, incl. Bluetooth/Wi-Fi printers via Android print services or AirPrint); web: opens the bill in a new tab and auto-triggers the browser print dialog after 1.2s (lets the embedded DotMatrix font load first). Both `create-bill.tsx` and `bills.tsx` Print buttons now use it. WhatsApp sharing path untouched (still sharePdf/share sheet).
+- Verified on web preview: tapping Print opens the bill tab (window.open called with the bill blob, DotMatrix Quad embedded). Native printer picker requires a real device to see.
