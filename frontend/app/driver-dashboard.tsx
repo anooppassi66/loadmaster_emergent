@@ -49,7 +49,9 @@ import {
   listExpenses,
   listTripsForDriver,
   signOut,
+  updateTrip,
 } from "../src/store";
+import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { Field } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
@@ -157,6 +159,9 @@ export default function DriverDashboardScreen() {
   const [walletBal, setWalletBal] = useState({ total: 0, remaining: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Loading → End Trip bottom-sheet flow (same as Trip Overview).
+  const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
+  const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
 
   const load = useCallback(async () => {
     if (!user || !user.driverId) {
@@ -474,6 +479,17 @@ export default function DriverDashboardScreen() {
       toast.show(e?.message || "Could not save bhatta", "error");
     } finally {
       setBhattaBusy(false);
+    }
+  };
+
+  /** Completed trip → Draft (same workflow as Trip Overview). */
+  const onMoveDraft = async (t: Trip) => {
+    try {
+      await updateTrip(t.id, { status: "draft" });
+      toast.show("Trip saved & moved to Draft", "success");
+      await load();
+    } catch (e: any) {
+      toast.show(e?.message || "Could not move to Draft", "error");
     }
   };
 
@@ -1095,7 +1111,9 @@ export default function DriverDashboardScreen() {
                               ? "#F59E0B"
                               : st === "draft"
                                 ? "#F59E0B"
-                                : "#2563EB",
+                                : st === "completed"
+                                  ? "#16A34A"
+                                  : "#2563EB",
                           },
                         ]}
                       >
@@ -1104,9 +1122,11 @@ export default function DriverDashboardScreen() {
                             ? "PENDING"
                             : st === "draft"
                               ? "IN REVIEW"
-                              : st === "loading"
-                                ? "LOADING"
-                                : "NEW"}
+                              : st === "completed"
+                                ? "COMPLETED"
+                                : st === "loading"
+                                  ? "LOADING"
+                                  : "NEW"}
                         </Text>
                       </View>
                     ) : null}
@@ -1149,32 +1169,57 @@ export default function DriverDashboardScreen() {
                     </Text>
                   </View>
                 ) : null}
-                {/* Loading button — the driver completes their assigned
-                    load directly from here (opens the Add Trip loading
-                    step with this trip pre-loaded). Draft/published
-                    trips show no action — the admin takes over from
-                    there. */}
-                {needsLoading ? (
+                {/* Trip flow buttons — same Loading → End Trip → Save &
+                    Move to Draft workflow as Trip Overview. Loading opens
+                    the Start Trip bottom sheet; End Trip opens the End
+                    Trip sheet; only a COMPLETED trip shows Save & Move
+                    to Draft. Draft/published trips show no action. */}
+                {needsLoading || st === "completed" ? (
                   <View style={styles.tripActionRow}>
-                    <Pressable
-                      testID={`driver-trip-loading-${t.id}`}
-                      onPress={() =>
-                        router.push(`/add-trip?editId=${t.id}` as any)
-                      }
-                      style={({ pressed }) => [
-                        styles.tripLoadingBtn,
-                        pressed && { opacity: 0.9 },
-                      ]}
-                    >
-                      <Ionicons
-                        name={st === "loading" ? "sync-outline" : "arrow-forward"}
-                        size={15}
-                        color="#FFFFFF"
-                      />
-                      <Text style={styles.tripLoadingBtnText}>
-                        {st === "loading" ? "Continue Loading" : "Loading"}
-                      </Text>
-                    </Pressable>
+                    {st === "completed" ? (
+                      <Pressable
+                        testID={`driver-trip-move-draft-${t.id}`}
+                        onPress={() => onMoveDraft(t)}
+                        style={({ pressed }) => [
+                          styles.tripLoadingBtn,
+                          { backgroundColor: "#16A34A" },
+                          pressed && { opacity: 0.9 },
+                        ]}
+                      >
+                        <Ionicons
+                          name="checkmark-done"
+                          size={15}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.tripLoadingBtnText}>
+                          Save & Move to Draft
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        testID={`driver-trip-loading-${t.id}`}
+                        onPress={() =>
+                          st === "loading"
+                            ? setEndTripTarget(t)
+                            : setStartTripTarget(t)
+                        }
+                        style={({ pressed }) => [
+                          styles.tripLoadingBtn,
+                          pressed && { opacity: 0.9 },
+                        ]}
+                      >
+                        <Ionicons
+                          name={
+                            st === "loading" ? "stop-circle-outline" : "arrow-forward"
+                          }
+                          size={15}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.tripLoadingBtnText}>
+                          {st === "loading" ? "End Trip" : "Loading"}
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -1182,6 +1227,28 @@ export default function DriverDashboardScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Loading → Start Trip / End Trip bottom sheets — the exact
+          same workflow Trip Overview offers admin & supervisor. The
+          driver row is locked to the signed-in driver. */}
+      <StartTripSheet
+        visible={!!startTripTarget}
+        trip={startTripTarget}
+        onClose={() => setStartTripTarget(null)}
+        onDone={load}
+        lockDriver={
+          user.driverId
+            ? { id: user.driverId, name: driver?.name || user.name || "Driver" }
+            : null
+        }
+        startedBy={{ userId: user.id, name: driver?.name || user.name || "Driver" }}
+      />
+      <EndTripSheet
+        visible={!!endTripTarget}
+        trip={endTripTarget}
+        onClose={() => setEndTripTarget(null)}
+        onDone={load}
+      />
     </View>
   );
 }

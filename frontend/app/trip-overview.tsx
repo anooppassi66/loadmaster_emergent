@@ -26,6 +26,7 @@ import {
   updateTrip,
 } from "../src/store";
 import { PickerModal } from "../src/Picker";
+import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import type { Driver, Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
@@ -132,6 +133,9 @@ export default function TripOverviewScreen() {
   // tapped, plus the picker visibility flag.
   const [assignTarget, setAssignTarget] = useState<Trip | null>(null);
   const [assigning, setAssigning] = useState(false);
+  // Loading → End Trip bottom-sheet flow: which trip is in which sheet.
+  const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
+  const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
 
   const load = useCallback(async () => {
     const [list, dr] = await Promise.all([listTrips(), listDrivers()]);
@@ -162,11 +166,15 @@ export default function TripOverviewScreen() {
     for (const t of trips) {
       if (t.status === "cancelled") {
         b.cancelled.push(t);
-      } else if (t.status === "new" || t.status === "loading") {
-        // "loading" means the admin already tapped Loading Order in
-        // Add Trip but hasn't saved a full Draft yet — still an
-        // in-flight new trip from the overview's perspective, so we
-        // bucket it exactly like "new".
+      } else if (
+        t.status === "new" ||
+        t.status === "loading" ||
+        t.status === "completed"
+      ) {
+        // "loading" = trip started from the Loading bottom sheet but not
+        // ended yet; "completed" = Trip End done, waiting for "Save &
+        // Move to Draft". Both are still in-flight new trips from the
+        // overview's perspective, so we bucket them exactly like "new".
         const d = tripDateISO(t);
         if (d < today) b.pending.push(t);
         else b.new.push(t);
@@ -281,6 +289,21 @@ export default function TripOverviewScreen() {
       }
     },
     [router, toast],
+  );
+
+  /** Completed trip → Draft. Only reachable after the full Loading →
+   *  End Trip flow finished (status "completed"). */
+  const onMoveDraft = useCallback(
+    async (t: Trip) => {
+      try {
+        await updateTrip(t.id, { status: "draft" });
+        toast.success("Trip saved & moved to Draft.");
+        await load();
+      } catch (e: any) {
+        toast.error(e?.message || "Could not move to Draft.");
+      }
+    },
+    [load, toast],
   );
 
   /** Count non-cancelled trips already assigned to a driver on the same
@@ -457,15 +480,24 @@ export default function TripOverviewScreen() {
                 <TripCard
                   key={t.id}
                   trip={t}
-                  statusColor={TABS.find((x) => x.key === active)!.color}
-                  statusLabel={active}
+                  statusColor={
+                    t.status === "completed"
+                      ? "#16A34A"
+                      : TABS.find((x) => x.key === active)!.color
+                  }
+                  statusLabel={t.status === "completed" ? "completed" : active}
                   onOpen={() => router.push(`/add-trip?editId=${t.id}` as any)}
                   onCancel={active === "cancelled" ? undefined : () => onCancel(t)}
                   onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
                   onReload={active === "cancelled" ? () => onReload(t) : undefined}
                   onAssign={
-                    active === "cancelled" ? undefined : () => setAssignTarget(t)
+                    active === "cancelled" || t.status === "completed"
+                      ? undefined
+                      : () => setAssignTarget(t)
                   }
+                  onStartTrip={() => setStartTripTarget(t)}
+                  onEndTrip={() => setEndTripTarget(t)}
+                  onMoveDraft={() => onMoveDraft(t)}
                 />
               ))}
             </View>
@@ -503,6 +535,22 @@ export default function TripOverviewScreen() {
         emptyText="No drivers yet — add one from Manage → Drivers"
         testID="assign-driver-picker"
       />
+
+      {/* Loading → Start Trip sheet (bottom popup) and End Trip sheet.
+          Shared with the Driver Dashboard so every role follows the
+          exact same workflow. */}
+      <StartTripSheet
+        visible={!!startTripTarget}
+        trip={startTripTarget}
+        onClose={() => setStartTripTarget(null)}
+        onDone={load}
+      />
+      <EndTripSheet
+        visible={!!endTripTarget}
+        trip={endTripTarget}
+        onClose={() => setEndTripTarget(null)}
+        onDone={load}
+      />
     </View>
   );
 }
@@ -516,6 +564,9 @@ function TripCard({
   onDelete,
   onReload,
   onAssign,
+  onStartTrip,
+  onEndTrip,
+  onMoveDraft,
 }: {
   trip: Trip;
   statusColor: string;
@@ -525,6 +576,9 @@ function TripCard({
   onDelete?: () => void;
   onReload?: () => void;
   onAssign?: () => void;
+  onStartTrip?: () => void;
+  onEndTrip?: () => void;
+  onMoveDraft?: () => void;
 }) {
   return (
     <Pressable
@@ -622,10 +676,13 @@ function TripCard({
           <Text style={styles.driverRowText}>Driver: {trip.driverName}</Text>
         </View>
       ) : null}
-      {/* Action row — Assign/Change Driver + Loading. The full-width
-          Cancel button was replaced by the compact ✕ icon next to the
-          status badge; `onCancel` still gates the whole row because
-          only non-cancelled tabs render it. */}
+      {/* Action row — Assign/Change Driver + Loading → End Trip flow.
+          The full-width Cancel button was replaced by the compact ✕
+          icon next to the status badge; `onCancel` still gates the
+          whole row because only non-cancelled tabs render it.
+          Flow: "new" → Loading opens the Start Trip sheet; "loading" →
+          End Trip opens the End Trip sheet; "completed" → only the
+          Save & Move to Draft button shows. */}
       {onCancel ? (
         <View style={styles.actionRow}>
           {onAssign ? (
@@ -656,26 +713,45 @@ function TripCard({
               </Text>
             </Pressable>
           ) : null}
-          <Pressable
-            testID={`trip-loading-${trip.id}`}
-            onPress={(e) => {
-              e.stopPropagation();
-              onOpen();
-            }}
-            style={({ pressed }) => [
-              styles.smallPrimary,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons
-              name={trip.status === "loading" ? "sync-outline" : "arrow-forward"}
-              size={14}
-              color="#FFFFFF"
-            />
-            <Text style={styles.smallPrimaryText}>
-              {trip.status === "loading" ? "Continue Loading" : "Loading"}
-            </Text>
-          </Pressable>
+          {trip.status === "completed" ? (
+            <Pressable
+              testID={`trip-move-draft-${trip.id}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                onMoveDraft?.();
+              }}
+              style={({ pressed }) => [
+                styles.smallPrimary,
+                { backgroundColor: "#16A34A" },
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
+              <Text style={styles.smallPrimaryText}>Save & Move to Draft</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              testID={`trip-loading-${trip.id}`}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (trip.status === "loading") onEndTrip?.();
+                else onStartTrip?.();
+              }}
+              style={({ pressed }) => [
+                styles.smallPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name={trip.status === "loading" ? "stop-circle-outline" : "arrow-forward"}
+                size={14}
+                color="#FFFFFF"
+              />
+              <Text style={styles.smallPrimaryText}>
+                {trip.status === "loading" ? "End Trip" : "Loading"}
+              </Text>
+            </Pressable>
+          )}
         </View>
       ) : (
         /* Cancelled cards — Reload reopens the trip back at the Loading

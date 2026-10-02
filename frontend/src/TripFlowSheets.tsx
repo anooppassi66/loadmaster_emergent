@@ -1,0 +1,763 @@
+/**
+ * Trip flow bottom sheets — the Loading → End Trip workflow shared by
+ * Trip Overview (admin / supervisor) and the Driver Dashboard.
+ *
+ *   StartTripSheet  — opened from a trip card's "Loading" button.
+ *                     Fields in this exact order: Trip Date, Vehicle
+ *                     Number, Select Driver, Driver Bhatta, Loading
+ *                     Point (Google Maps picker), Purchase Details,
+ *                     Start Trip button. Start Trip saves everything,
+ *                     flips the trip to status="loading" (button then
+ *                     reads "End Trip") and syncs via updateTrip.
+ *
+ *   EndTripSheet    — opened from the "End Trip" button. Contains the
+ *                     Site Location map picker and the Trip End button.
+ *                     Trip End saves the site location and flips the
+ *                     trip to status="completed" — only then does the
+ *                     card show the "Save & Move to Draft" button.
+ *
+ * Both sheets reuse the app's existing design language: slide-up Modal,
+ * grabber, bold title, close button, Field / SelectRow / PickerModal /
+ * LocationPickerModal — no new visual styles beyond the sheet chrome.
+ */
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { colors, monoFont, radius, spacing } from "./theme";
+import { Field, SelectRow } from "./ui";
+import { DateField } from "./DateField";
+import { PickerModal } from "./Picker";
+import {
+  LocationPickerModal,
+  type LocationPickerResult,
+} from "./LocationPickerModal";
+import {
+  addBhatta,
+  addLoadingPoint,
+  listDrivers,
+  listLoadingPoints,
+  listVehicles,
+  updateTrip,
+} from "./store";
+import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
+import { useToast } from "./Toast";
+
+/* ------------------------------ Sheet chrome ---------------------------- */
+
+function SheetShell({
+  visible,
+  title,
+  onClose,
+  testID,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  testID: string;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={styles.backdrop}>
+        <Pressable
+          testID={`${testID}-backdrop`}
+          style={{ flex: 1 }}
+          onPress={onClose}
+        />
+        <View
+          testID={testID}
+          style={[
+            styles.sheet,
+            { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          ]}
+        >
+          <View style={styles.grabber} />
+          <View style={styles.head}>
+            <Text style={styles.title}>{title}</Text>
+            <Pressable
+              testID={`${testID}-close`}
+              onPress={onClose}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.closeBtn,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Ionicons
+                name="chevron-down"
+                size={20}
+                color={colors.onSurface}
+              />
+            </Pressable>
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: spacing.md, paddingTop: 2 }}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/* ------------------------------- Helpers -------------------------------- */
+
+function toKey(iso: string | undefined): string {
+  const d = iso ? new Date(iso) : new Date();
+  if (!iso || isNaN(d.getTime())) {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function keyToDmy(key: string): string {
+  const m = key.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : key;
+}
+
+function dmyToKey(dmy: string): string | null {
+  const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  return m
+    ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
+    : null;
+}
+
+/* ----------------------------- Start Trip ------------------------------- */
+
+export function StartTripSheet({
+  visible,
+  trip,
+  onClose,
+  onDone,
+  lockDriver,
+  startedBy,
+}: {
+  visible: boolean;
+  trip: Trip | null;
+  onClose: () => void;
+  onDone: () => void | Promise<void>;
+  /** When set (driver role), the driver row is locked to this driver. */
+  lockDriver?: { id: string; name: string } | null;
+  /** Stamped on the trip when a driver starts their own load. */
+  startedBy?: { userId: string; name: string } | null;
+}) {
+  const toast = useToast();
+  const [dateKey, setDateKey] = useState("");
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const [driverName, setDriverName] = useState("");
+  const [bhattaAmt, setBhattaAmt] = useState("");
+  const [lpId, setLpId] = useState<string | null>(null);
+  const [lpName, setLpName] = useState("");
+  const [lpLat, setLpLat] = useState<number | null>(null);
+  const [lpLng, setLpLng] = useState<number | null>(null);
+  const [purchaseQty, setPurchaseQty] = useState("");
+  const [purchaseRate, setPurchaseRate] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  const [showVeh, setShowVeh] = useState(false);
+  const [showDriverPicker, setShowDriverPicker] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+
+  // (Re)load option lists + prefill every time the sheet opens.
+  useEffect(() => {
+    if (!visible || !trip) return;
+    setDateKey(toKey(trip.date));
+    setVehicleId(trip.vehicleId ?? null);
+    setDriverId(lockDriver?.id ?? trip.driverId ?? null);
+    setDriverName(lockDriver?.name ?? trip.driverName ?? "");
+    setBhattaAmt("");
+    setLpId(trip.loadingPointId ?? null);
+    setLpName(trip.loadingPointName || "");
+    setLpLat(trip.loadingLat ?? null);
+    setLpLng(trip.loadingLng ?? null);
+    setPurchaseQty(
+      trip.purchaseQuantity != null ? String(trip.purchaseQuantity) : "",
+    );
+    setPurchaseRate(
+      trip.purchaseRate != null ? String(trip.purchaseRate) : "",
+    );
+    setBusy(false);
+    Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
+      .then(([v, d, lp]) => {
+        setVehicles(v);
+        setDrivers(d);
+        setLoadingPoints(lp);
+      })
+      .catch(() => {});
+  }, [visible, trip, lockDriver]);
+
+  const vehicleLabel =
+    vehicles.find((v) => v.id === vehicleId)?.number ||
+    trip?.vehicleNumber ||
+    "";
+
+  const onLoadingMapSave = useCallback(
+    async (r: LocationPickerResult) => {
+      // Same behavior as Add Trip: the picked pin is persisted as a
+      // saved Loading Point (auto-named from the address).
+      const nextIdx = loadingPoints.length + 1;
+      const autoName =
+        r.address && r.address.trim().length > 0
+          ? r.address.split(",")[0].trim().slice(0, 60)
+          : `Loading Point ${nextIdx}`;
+      try {
+        const created = await addLoadingPoint({
+          name: autoName,
+          lat: r.lat,
+          lng: r.lng,
+        });
+        setLoadingPoints((prev) => [...prev, created]);
+        setLpId(created.id);
+        setLpName(created.name);
+      } catch {
+        // Offline create failed — keep the raw pin on the trip itself.
+        setLpId(null);
+        setLpName(autoName);
+      }
+      setLpLat(r.lat);
+      setLpLng(r.lng);
+      setShowMap(false);
+    },
+    [loadingPoints.length],
+  );
+
+  const onStart = useCallback(async () => {
+    if (!trip || busy) return;
+    const drvId = lockDriver?.id ?? driverId;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      toast.error("Select a valid trip date.");
+      return;
+    }
+    if (!vehicleId) {
+      toast.error("Select the vehicle number.");
+      return;
+    }
+    if (!drvId) {
+      toast.error("Select the driver.");
+      return;
+    }
+    if (lpLat == null || lpLng == null) {
+      toast.error("Pick the loading point on the map.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateTrip(trip.id, {
+        date: new Date(`${dateKey}T00:00:00`).toISOString(),
+        vehicleId,
+        driverId: drvId,
+        loadingPointId: lpId,
+        loadingPointName: lpName || undefined,
+        loadingLat: lpLat,
+        loadingLng: lpLng,
+        purchaseQuantity: purchaseQty ? Number(purchaseQty) : undefined,
+        purchaseRate: purchaseRate ? Number(purchaseRate) : undefined,
+        status: "loading",
+        ...(startedBy
+          ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
+          : {}),
+      });
+      // Optional driver bhatta — same auto-entry convention as Add Trip
+      // (trip-linked, so it counts as a load on the bhatta ledger).
+      const amt = Number(bhattaAmt) || 0;
+      if (amt > 0) {
+        const loadLabel = `${trip.dcNo ? `DC ${trip.dcNo}` : "Load"}${
+          trip.customerName ? ` · ${trip.customerName}` : ""
+        }`;
+        await addBhatta({
+          driverId: drvId,
+          date: dateKey,
+          amount: amt,
+          tripId: trip.id,
+          tripLabel: loadLabel,
+        });
+      }
+      toast.success("Trip started");
+      await onDone();
+      onClose();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not start the trip.");
+    } finally {
+      setBusy(false);
+    }
+  }, [
+    trip,
+    busy,
+    lockDriver,
+    driverId,
+    dateKey,
+    vehicleId,
+    lpLat,
+    lpLng,
+    lpId,
+    lpName,
+    purchaseQty,
+    purchaseRate,
+    startedBy,
+    bhattaAmt,
+    toast,
+    onDone,
+    onClose,
+  ]);
+
+  return (
+    <SheetShell
+      visible={visible}
+      title="Loading"
+      onClose={onClose}
+      testID="start-trip-sheet"
+    >
+      {/* Field order is fixed by the client: Trip Date → Vehicle Number
+          → Select Driver → Driver Bhatta → Loading Point → Purchase
+          Details → Start Trip. */}
+      <DateField
+        testID="start-trip-date"
+        label="Trip Date"
+        value={keyToDmy(dateKey)}
+        onChange={(dmy) => {
+          const k = dmyToKey(dmy);
+          if (k) setDateKey(k);
+        }}
+      />
+      <View style={{ height: spacing.sm }} />
+      <SelectRow
+        testID="start-trip-vehicle"
+        label="Vehicle Number"
+        value={vehicleLabel}
+        placeholder="Select Vehicle Number"
+        onPress={() => setShowVeh(true)}
+      />
+      <View style={{ height: spacing.sm }} />
+      <SelectRow
+        testID="start-trip-driver"
+        label="Select Driver"
+        value={driverName}
+        placeholder="Select Driver"
+        locked={!!lockDriver}
+        onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
+      />
+      <View style={{ height: spacing.sm }} />
+      <Field
+        testID="start-trip-bhatta"
+        label="Driver Bhatta"
+        placeholder="Enter Amount"
+        value={bhattaAmt}
+        onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
+        keyboardType="decimal-pad"
+        mono
+      />
+      <View style={{ height: spacing.sm }} />
+      {/* Loading Point — same map-picker design as the Add Trip page
+          (bordered card, bold label, map icon + mono text box). */}
+      <View style={styles.groupCard}>
+        <Text style={styles.gpsLabel}>Loading Point</Text>
+        <Pressable
+          testID="start-trip-loading-point"
+          onPress={() => setShowMap(true)}
+          style={({ pressed }) => [
+            styles.gpsPicker,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons
+            name={lpLat != null && lpLng != null ? "location" : "map"}
+            size={16}
+            color={
+              lpLat != null && lpLng != null ? colors.success : colors.brand
+            }
+          />
+          <Text
+            style={[
+              styles.gpsPickerText,
+              lpLat == null && styles.gpsPickerPlaceholder,
+            ]}
+            numberOfLines={1}
+          >
+            {lpName ||
+              (lpLat != null && lpLng != null
+                ? `${lpLat.toFixed(4)}, ${lpLng.toFixed(4)}`
+                : "Tap to pick on map")}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+        </Pressable>
+      </View>
+      {/* Purchase Details — amber badge + bordered card, same design as
+          the Add Trip page's PURCHASE QUANTITY card. */}
+      <View style={styles.groupCard}>
+        <View style={[styles.groupBadge, { backgroundColor: colors.warning }]}>
+          <Text style={styles.groupBadgeText}>PURCHASE DETAILS</Text>
+        </View>
+        <View style={styles.twoCol}>
+          <View style={{ flex: 1 }}>
+            <Field
+              testID="start-trip-purchase-qty"
+              label="Purchase Quantity"
+              placeholder="Enter Quantity"
+              value={purchaseQty}
+              onChangeText={(v) => setPurchaseQty(v.replace(/[^\d.]/g, ""))}
+              keyboardType="decimal-pad"
+              mono
+            />
+          </View>
+          <View style={{ width: spacing.sm }} />
+          <View style={{ flex: 1 }}>
+            <Field
+              testID="start-trip-purchase-rate"
+              label="Purchase Rate"
+              placeholder="Enter Rate"
+              value={purchaseRate}
+              onChangeText={(v) => setPurchaseRate(v.replace(/[^\d.]/g, ""))}
+              keyboardType="decimal-pad"
+              mono
+            />
+          </View>
+        </View>
+      </View>
+
+      <Pressable
+        testID="start-trip-submit"
+        onPress={onStart}
+        disabled={busy}
+        style={({ pressed }) => [
+          styles.primaryBtn,
+          (pressed || busy) && { opacity: 0.85 },
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <>
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>Start Trip</Text>
+          </>
+        )}
+      </Pressable>
+
+      <PickerModal
+        visible={showVeh}
+        onClose={() => setShowVeh(false)}
+        title="Vehicle Number"
+        options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
+        onSelect={(id) => {
+          setVehicleId(id);
+          setShowVeh(false);
+        }}
+        emptyText="No vehicles yet — add one from Manage → Vehicles"
+        testID="start-trip-vehicle-picker"
+      />
+      <PickerModal
+        visible={showDriverPicker}
+        onClose={() => setShowDriverPicker(false)}
+        title="Select Driver"
+        options={drivers.map((d) => ({ id: d.id, label: d.name }))}
+        onSelect={(id) => {
+          setDriverId(id);
+          setDriverName(drivers.find((d) => d.id === id)?.name || "");
+          setShowDriverPicker(false);
+        }}
+        emptyText="No drivers yet — add one from Manage → Drivers"
+        testID="start-trip-driver-picker"
+      />
+      <LocationPickerModal
+        visible={showMap}
+        onClose={() => setShowMap(false)}
+        onConfirm={onLoadingMapSave}
+        title="Loading Point"
+        initial={
+          lpLat != null && lpLng != null
+            ? { address: lpName, lat: lpLat, lng: lpLng }
+            : null
+        }
+      />
+    </SheetShell>
+  );
+}
+
+/* ------------------------------ End Trip -------------------------------- */
+
+export function EndTripSheet({
+  visible,
+  trip,
+  onClose,
+  onDone,
+}: {
+  visible: boolean;
+  trip: Trip | null;
+  onClose: () => void;
+  onDone: () => void | Promise<void>;
+}) {
+  const toast = useToast();
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [address, setAddress] = useState("");
+  const [showMap, setShowMap] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!visible || !trip) return;
+    setLat(trip.deliveryLat ?? null);
+    setLng(trip.deliveryLng ?? null);
+    setAddress(trip.deliveryAddress || "");
+    setBusy(false);
+  }, [visible, trip]);
+
+  const onMapSave = useCallback((r: LocationPickerResult) => {
+    setLat(r.lat);
+    setLng(r.lng);
+    setAddress(r.address || "");
+    setShowMap(false);
+    toast.success("Site location saved");
+  }, [toast]);
+
+  const onEnd = useCallback(async () => {
+    if (!trip || busy) return;
+    if (lat == null || lng == null) {
+      toast.error("Pick the site location on the map.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateTrip(trip.id, {
+        deliveryLat: lat,
+        deliveryLng: lng,
+        deliveryAddress: address || null,
+        // Keep the ledger-readable landmark in sync when it was empty.
+        ...(!trip.siteLandmark && address
+          ? { siteLandmark: address.split(",")[0].trim().slice(0, 60) }
+          : {}),
+        status: "completed",
+      });
+      toast.success("Trip ended — marked Completed");
+      await onDone();
+      onClose();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not end the trip.");
+    } finally {
+      setBusy(false);
+    }
+  }, [trip, busy, lat, lng, address, toast, onDone, onClose]);
+
+  return (
+    <SheetShell
+      visible={visible}
+      title="End Trip"
+      onClose={onClose}
+      testID="end-trip-sheet"
+    >
+      {/* Site Location — same map-picker design as the Add Trip page. */}
+      <View style={styles.groupCard}>
+        <Text style={styles.gpsLabel}>Site Location</Text>
+        <Pressable
+          testID="end-trip-sitelocation"
+          onPress={() => setShowMap(true)}
+          style={({ pressed }) => [
+            styles.gpsPicker,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons
+            name={lat != null && lng != null ? "location" : "map"}
+            size={16}
+            color={lat != null && lng != null ? colors.success : colors.brand}
+          />
+          <Text
+            style={[
+              styles.gpsPickerText,
+              lat == null && styles.gpsPickerPlaceholder,
+            ]}
+            numberOfLines={1}
+          >
+            {address
+              ? address.split(",").slice(0, 2).join(",")
+              : lat != null && lng != null
+                ? `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+                : "Tap to pick on map"}
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+        </Pressable>
+      </View>
+
+      <Pressable
+        testID="end-trip-submit"
+        onPress={onEnd}
+        disabled={busy}
+        style={({ pressed }) => [
+          styles.primaryBtn,
+          (pressed || busy) && { opacity: 0.85 },
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <>
+            <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>Trip End</Text>
+          </>
+        )}
+      </Pressable>
+
+      <LocationPickerModal
+        visible={showMap}
+        onClose={() => setShowMap(false)}
+        onConfirm={onMapSave}
+        title="Site Location"
+        initial={
+          lat != null && lng != null ? { address, lat, lng } : null
+        }
+      />
+    </SheetShell>
+  );
+}
+
+/* -------------------------------- Styles -------------------------------- */
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.45)",
+    justifyContent: "flex-end",
+    // Web: pin the modal above sticky headers.
+    ...(Platform.OS === "web"
+      ? ({
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 999,
+        } as any)
+      : {}),
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    maxHeight: "92%",
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginTop: spacing.sm,
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: -0.2,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  // ── Add Trip page design tokens (copied 1:1 so the popup inputs look
+  // exactly like the Add Trip loading-step inputs). ──
+  groupCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  groupBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginBottom: spacing.md,
+  },
+  groupBadgeText: {
+    color: "#fff",
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  gpsLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginBottom: 6,
+    letterSpacing: 0.2,
+  },
+  gpsPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 44,
+    paddingHorizontal: spacing.sm + 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  gpsPickerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+    fontFamily: monoFont,
+  },
+  gpsPickerPlaceholder: {
+    color: colors.muted,
+    fontWeight: "500",
+    fontFamily: undefined as any,
+  },
+  twoCol: {
+    flexDirection: "row",
+  },
+  primaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.brandPrimary,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    marginTop: spacing.md,
+  },
+  primaryBtnText: {
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
+  },
+});
