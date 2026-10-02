@@ -19,7 +19,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Platform,
   Pressable,
@@ -37,7 +36,6 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import { AttendanceCard } from "../src/AttendanceCard";
 import {
   addBhatta,
-  deleteBhatta,
   formatCurrency,
   formatDate,
   getDriver,
@@ -49,8 +47,6 @@ import {
   listDriverAttendance,
   listExpenses,
   listTripsForDriver,
-  markBhattaDayPaid,
-  markBhattaPaid,
   signOut,
 } from "../src/store";
 import { Field } from "../src/ui";
@@ -145,6 +141,7 @@ export default function DriverDashboardScreen() {
   const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
   // Bhatta tab form state — mirrors the admin Allowances / Bhatta
   // Details screen exactly (amount + date + note, Save Bhatta).
+  // Clearing / deleting entries stays an admin-only action.
   const [bhattaDate, setBhattaDate] = useState(todayKey());
   const [bhattaAmount, setBhattaAmount] = useState("");
   const [bhattaNote, setBhattaNote] = useState("");
@@ -437,7 +434,9 @@ export default function DriverDashboardScreen() {
     [paidBhattas],
   );
 
-  // ---------- Bhatta handlers — same flow as the admin screen ----------
+  // ---------- Bhatta handlers — driver can ADD his own bhatta entry
+  // (same flow as the admin screen); clearing / deleting stays
+  // admin-only, so no other mutation handlers live here. ----------
   const onAddBhatta = async () => {
     if (!user?.driverId || bhattaBusy) return;
     const amt = Number(bhattaAmount) || 0;
@@ -452,7 +451,6 @@ export default function DriverDashboardScreen() {
         amount: amt,
         date: bhattaDate,
         note: bhattaNote,
-        status: "pending",
       });
       setBhattaAmount("");
       setBhattaNote("");
@@ -462,55 +460,6 @@ export default function DriverDashboardScreen() {
       toast.show(e?.message || "Could not save bhatta", "error");
     } finally {
       setBhattaBusy(false);
-    }
-  };
-
-  const onMarkBhattaPaid = async (bhattaId: string) => {
-    try {
-      await markBhattaPaid(bhattaId);
-      toast.show("Bhatta cleared", "success");
-      await load();
-    } catch (e: any) {
-      toast.show(e?.message || "Could not clear bhatta", "error");
-    }
-  };
-
-  const onMarkBhattaDayPaid = async (date: string) => {
-    try {
-      const changed = await markBhattaDayPaid(user.driverId!, date);
-      toast.show(
-        changed > 0
-          ? `Cleared ${changed} bhatta${changed > 1 ? "s" : ""} for ${formatDate(date)}`
-          : "Nothing to clear",
-        changed > 0 ? "success" : "info",
-      );
-      await load();
-    } catch (e: any) {
-      toast.show(e?.message || "Could not clear day", "error");
-    }
-  };
-
-  const onDeleteBhatta = async (b: DriverBhatta) => {
-    const go = async () => {
-      try {
-        await deleteBhatta(b.id);
-        toast.show("Bhatta deleted", "success");
-        await load();
-      } catch (e: any) {
-        toast.show(e?.message || "Could not delete bhatta", "error");
-      }
-    };
-    const msg = `Delete bhatta ${formatCurrency(Number(b.amount) || 0)} of ${formatDate(b.date)}?`;
-    if (
-      typeof globalThis !== "undefined" &&
-      typeof (globalThis as any).confirm === "function"
-    ) {
-      if ((globalThis as any).confirm(msg)) await go();
-    } else {
-      Alert.alert("Delete bhatta?", msg, [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => void go() },
-      ]);
     }
   };
 
@@ -797,226 +746,193 @@ export default function DriverDashboardScreen() {
           <View style={styles.tabPanel}>
             {/* Same design as Admin → Allowances / Bhatta Details
                 (driver/[id].tsx) — identical layout, summary lines,
-                grouping, buttons and status pills. */}
-            <Text style={styles.sectionTitle}>Daily Bhatta</Text>
-            <Text style={styles.sectionSub}>
-              This month pending {formatCurrency(bhattaTotals.pending)} ·
-              paid {formatCurrency(bhattaTotals.paid)} · total{" "}
-              {formatCurrency(bhattaTotals.total)}
-            </Text>
-            <Text style={styles.sectionSub}>
-              {bhattaDayStats.count > 0
-                ? `${formatDate(bhattaDate)} — ${bhattaDayStats.count} bhatta${
-                    bhattaDayStats.count > 1 ? "s" : ""
-                  } · pending ${formatCurrency(
-                    bhattaDayStats.pending,
-                  )} · paid ${formatCurrency(bhattaDayStats.paid)} · total ${formatCurrency(
-                    bhattaDayStats.total,
-                  )}`
-                : `${formatDate(bhattaDate)} — no bhatta entries yet`}
-            </Text>
-            <View style={styles.bhattaEntryRow}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="driver-bhatta-amount"
-                  label="Amount"
-                  value={bhattaAmount}
-                  onChangeText={setBhattaAmount}
-                  placeholder="Bhatta amount"
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <DateField
-                  testID="driver-bhatta-date"
-                  label="Date"
-                  value={(() => {
-                    const [yy, mm, dd] = bhattaDate.split("-");
-                    return `${dd}-${mm}-${yy}`;
-                  })()}
-                  onChange={(v) => {
-                    const m = v.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-                    if (m) {
-                      setBhattaDate(
-                        `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
-                      );
-                    }
-                  }}
-                />
-              </View>
-            </View>
-            <Field
-              testID="driver-bhatta-note"
-              label="Note (optional)"
-              value={bhattaNote}
-              onChangeText={setBhattaNote}
-              placeholder="Add note"
-            />
-            <Pressable
-              testID="driver-bhatta-save"
-              onPress={onAddBhatta}
-              disabled={bhattaBusy}
-              style={({ pressed }) => [
-                styles.bhattaSaveBtn,
-                (pressed || bhattaBusy) && { opacity: 0.75 },
-              ]}
-            >
-              {bhattaBusy ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.bhattaSaveText}>Save Bhatta</Text>
-              )}
-            </Pressable>
+                entry form, grouping and status pills. The driver can
+                add his own bhatta; clearing / deleting stays with the
+                admin. */}
+            <View>
+              <Text style={styles.sectionTitle}>Bhatta and Expenses</Text>
+              <Text style={styles.sectionSub}>
+                This month: Pending {formatCurrency(bhattaTotals.pending)} ·
+                Paid {formatCurrency(bhattaTotals.paid)} · Monthly Total{" "}
+                {formatCurrency(bhattaTotals.total)}
+              </Text>
+              <Text style={styles.sectionSub}>
+                Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
+                {formatCurrency(bhattaDayStats.total)} · Pending{" "}
+                {formatCurrency(bhattaDayStats.pending)} · Paid{" "}
+                {formatCurrency(bhattaDayStats.paid)} · Loads{" "}
+                {bhattaDayStats.count}
+              </Text>
 
-            {pendingBhattas.length > 0 ? (
-              <View style={styles.bhattaGroup}>
-                <Text style={styles.sectionTitle}>
-                  Pending Bhatta ({pendingBhattas.length})
+              {/* Entry row — amount + date + save. Same inputs as the
+                  admin screen so the driver logs an allowance himself. */}
+              <View style={styles.bhattaEntryRow}>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    testID="driver-bhatta-amount"
+                    label="Amount (₹)"
+                    placeholder="e.g. 200"
+                    value={bhattaAmount}
+                    onChangeText={(v) => setBhattaAmount(v.replace(/[^\d.]/g, ""))}
+                    keyboardType="decimal-pad"
+                    mono
+                  />
+                </View>
+                <View style={{ width: spacing.sm }} />
+                <View style={{ flex: 1 }}>
+                  <DateField
+                    testID="driver-bhatta-date"
+                    label="Date"
+                    value={(() => {
+                      // DateField works in DD-MM-YYYY; bhattaDate is YYYY-MM-DD.
+                      const m = bhattaDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                      return m ? `${m[3]}-${m[2]}-${m[1]}` : bhattaDate;
+                    })()}
+                    onChange={(dmy) => {
+                      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+                      if (m) {
+                        setBhattaDate(
+                          `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`,
+                        );
+                      }
+                    }}
+                  />
+                </View>
+              </View>
+              <Field
+                testID="driver-bhatta-note"
+                label="Note (optional)"
+                placeholder="e.g. extra load, waiting charge"
+                value={bhattaNote}
+                onChangeText={setBhattaNote}
+              />
+              <Pressable
+                testID="driver-bhatta-save"
+                onPress={onAddBhatta}
+                disabled={bhattaBusy}
+                style={({ pressed }) => [
+                  styles.bhattaSaveBtn,
+                  (pressed || bhattaBusy) && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="add-circle" size={16} color="#FFFFFF" />
+                <Text style={styles.bhattaSaveText}>
+                  {bhattaBusy ? "Saving…" : "Save Bhatta"}
                 </Text>
-                <Text style={styles.sectionSub}>
-                  Tap Clear after you receive the cash for a load, or use
-                  Clear Day to close an entire date at once.
+              </Pressable>
+
+              {/* Pending — grouped by date, every load stays a separate row */}
+              {pendingBhattas.length > 0 ? (
+                <Text style={[styles.bhattaGroup, { color: "#B45309" }]}>
+                  PENDING BHATTA ({pendingBhattas.length})
                 </Text>
-                {pendingBhattaDays.map((day) => (
-                  <View
-                    key={`pending-day-${day.date}`}
-                    style={styles.bhattaDayGroup}
-                    testID={`driver-bhatta-day-pending-${day.date}`}
-                  >
-                    <View style={styles.bhattaDayHead}>
-                      <Text style={styles.bhattaDayTitle}>
-                        {formatDate(day.date)}
+              ) : null}
+              {pendingBhattaDays.map((day) => (
+                <View
+                  key={day.date}
+                  style={styles.bhattaDayGroup}
+                  testID={`driver-bhatta-day-pending-${day.date}`}
+                >
+                  <View style={styles.bhattaDayHead}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.bhattaDayTitle} numberOfLines={1}>
+                        {formatDate(day.date + "T00:00:00")} · {day.rows.length}{" "}
+                        {day.rows.length === 1 ? "load" : "loads"}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
-                        {formatCurrency(day.total)}
+                        Daily total {formatCurrency(day.total)}
                       </Text>
-                      <Pressable
-                        onPress={() => onMarkBhattaDayPaid(day.date)}
-                        style={({ pressed }) => [
-                          styles.bhattaDayClearBtn,
-                          pressed && { opacity: 0.8 },
-                        ]}
-                        testID={`driver-bhatta-day-clear-${day.date}`}
-                      >
-                        <Text style={styles.bhattaDayClearText}>
-                          Clear Day
-                        </Text>
-                      </Pressable>
                     </View>
-                    {day.rows.map((b) => (
-                      <View
-                        key={b.id}
-                        style={styles.bhattaRow}
-                        testID={`driver-bhatta-row-${b.id}`}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.bhattaLoad}>
-                            {bhattaLoadLabel(b)}
-                          </Text>
-                          <View style={styles.bhattaPendingPill}>
-                            <Text style={styles.bhattaPendingPillText}>
-                              Pending
-                            </Text>
-                          </View>
-                          {b.note ? (
-                            <Text style={styles.bhattaNote}>{b.note}</Text>
-                          ) : null}
-                        </View>
-                        <Text style={styles.bhattaAmt}>
-                          {formatCurrency(Number(b.amount) || 0)}
-                        </Text>
-                        <Pressable
-                          onPress={() => onMarkBhattaPaid(b.id)}
-                          style={({ pressed }) => [
-                            styles.bhattaPayBtn,
-                            pressed && { opacity: 0.85 },
-                          ]}
-                          testID={`driver-bhatta-clear-${b.id}`}
-                        >
-                          <Text style={styles.bhattaPayText}>Clear</Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => void onDeleteBhatta(b)}
-                          style={({ pressed }) => [
-                            styles.bhattaDelBtn,
-                            pressed && { opacity: 0.7 },
-                          ]}
-                          testID={`driver-bhatta-del-${b.id}`}
-                        >
-                          <Ionicons
-                            name="trash-outline"
-                            size={14}
-                            color={colors.danger}
-                          />
-                        </Pressable>
-                      </View>
-                    ))}
                   </View>
-                ))}
-              </View>
-            ) : null}
-            {paidBhattas.length > 0 ? (
-              <View style={styles.bhattaGroup}>
-                <Text style={styles.sectionTitle}>
-                  Paid / Cleared Bhatta ({paidBhattas.length})
+                  {day.rows.map((b) => (
+                    <View
+                      key={b.id}
+                      style={styles.bhattaRow}
+                      testID={`driver-bhatta-row-${b.id}`}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.bhattaLoad} numberOfLines={1}>
+                          {bhattaLoadLabel(b)}
+                        </Text>
+                        <Text style={styles.bhattaAmt}>
+                          {formatCurrency(b.amount)}
+                        </Text>
+                        {b.note ? (
+                          <Text style={styles.bhattaNote} numberOfLines={1}>
+                            {b.note}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={styles.bhattaPendingPill}>
+                        <Text style={styles.bhattaPendingPillText}>
+                          PENDING
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+
+              {/* Paid — date-wise history with paid timestamp, load rows kept */}
+              {paidBhattas.length > 0 ? (
+                <Text style={[styles.bhattaGroup, { color: colors.success }]}>
+                  PAID / CLEARED BHATTA ({paidBhattas.length})
                 </Text>
-                <Text style={styles.sectionSub}>
-                  Cleared loads stay visible here with the exact time
-                  stamp, so you can cross-check with the admin.
-                </Text>
-                {paidBhattaDays.map((day) => (
-                  <View
-                    key={`paid-day-${day.date}`}
-                    style={styles.bhattaDayGroup}
-                    testID={`driver-bhatta-day-paid-${day.date}`}
-                  >
-                    <View style={styles.bhattaDayHead}>
-                      <Text style={styles.bhattaDayTitle}>
-                        {formatDate(day.date)}
+              ) : null}
+              {paidBhattaDays.map((day) => (
+                <View
+                  key={day.date}
+                  style={styles.bhattaDayGroup}
+                  testID={`driver-bhatta-day-paid-${day.date}`}
+                >
+                  <View style={styles.bhattaDayHead}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.bhattaDayTitle} numberOfLines={1}>
+                        {formatDate(day.date + "T00:00:00")} · {day.rows.length}{" "}
+                        {day.rows.length === 1 ? "load" : "loads"}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
-                        {formatCurrency(day.total)}
+                        Daily total {formatCurrency(day.total)}
                       </Text>
                     </View>
-                    {day.rows.map((b) => (
-                      <View
-                        key={b.id}
-                        style={[styles.bhattaRow, styles.bhattaRowPaid]}
-                        testID={`driver-bhatta-row-${b.id}`}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.bhattaLoad}>
-                            {bhattaLoadLabel(b)}
-                          </Text>
-                          <View style={styles.bhattaPaidPill}>
-                            <Text style={styles.bhattaPaidPillText}>
-                              Paid
-                            </Text>
-                          </View>
-                          {b.paidAt ? (
-                            <Text style={styles.bhattaPaidAt}>
-                              Cleared{" "}
-                              {new Date(b.paidAt).toLocaleString([], {
-                                day: "2-digit",
-                                month: "short",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </Text>
-                          ) : null}
-                        </View>
+                  </View>
+                  {day.rows.map((b) => (
+                    <View
+                      key={b.id}
+                      style={[styles.bhattaRow, styles.bhattaRowPaid]}
+                      testID={`driver-bhatta-row-${b.id}`}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.bhattaLoad} numberOfLines={1}>
+                          {bhattaLoadLabel(b)}
+                        </Text>
                         <Text style={styles.bhattaAmt}>
-                          {formatCurrency(Number(b.amount) || 0)}
+                          {formatCurrency(b.amount)}
+                        </Text>
+                        {b.note ? (
+                          <Text style={styles.bhattaNote} numberOfLines={1}>
+                            {b.note}
+                          </Text>
+                        ) : null}
+                        <Text style={styles.bhattaPaidAt}>
+                          Paid{" "}
+                          {b.paidAt
+                            ? `${formatDate(b.paidAt)} ${new Date(b.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`
+                            : ""}
                         </Text>
                       </View>
-                    ))}
-                  </View>
-                ))}
-              </View>
-            ) : null}
-            {bhattas.length === 0 ? (
-              <Text style={styles.bhattaEmpty}>No bhatta entries yet</Text>
-            ) : null}
+                      <View style={styles.bhattaPaidPill}>
+                        <Text style={styles.bhattaPaidPillText}>PAID</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+
+              {bhattas.length === 0 ? (
+                <Text style={styles.bhattaEmpty}>No bhatta entries yet</Text>
+              ) : null}
+            </View>
           </View>
         ) : null}
 
@@ -1520,163 +1436,137 @@ const styles = StyleSheet.create({
   // ── Bhatta tab — styles copied verbatim from the admin Allowances /
   // Bhatta Details screen (driver/[id].tsx) so both look identical. ──
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 14,
+    fontWeight: "800",
     color: colors.onSurface,
+    letterSpacing: 0.2,
   },
   sectionSub: {
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: "600",
     color: colors.muted,
-    fontWeight: "700",
+    marginTop: 2,
   },
   bhattaEntryRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   bhattaSaveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.sm,
+    paddingVertical: 12,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
   bhattaSaveText: {
-    color: colors.onBrand,
-    fontWeight: "900",
-    fontSize: 13,
-    letterSpacing: 0.3,
+    color: "#FFFFFF",
+    fontWeight: "800",
+    fontSize: 14,
   },
   bhattaGroup: {
-    marginTop: spacing.md,
-    gap: spacing.sm,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+    marginTop: spacing.sm,
+    marginBottom: 2,
   },
   bhattaDayGroup: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    padding: spacing.sm,
-    backgroundColor: colors.surfaceTertiary,
-    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.surface,
   },
   bhattaDayHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+    paddingVertical: 6,
   },
   bhattaDayTitle: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
-  bhattaDayTotal: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.onSurface,
-    fontFamily: monoFont,
-  },
-  bhattaDayClearBtn: {
-    backgroundColor: colors.brandPrimary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-  },
-  bhattaDayClearText: {
-    color: colors.onBrand,
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.4,
-  },
-  bhattaLoad: {
     fontSize: 12,
     fontWeight: "900",
     color: colors.onSurface,
   },
+  bhattaDayTotal: {
+    fontFamily: monoFont,
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    marginTop: 1,
+  },
+  bhattaLoad: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
   bhattaPendingPill: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.brandPrimarySoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginTop: 2,
+    backgroundColor: "#FEF3C7",
+    borderColor: "#FDE68A",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   bhattaPendingPillText: {
-    color: colors.brandPrimary,
+    color: "#92400E",
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 0.5,
-    textTransform: "uppercase",
   },
   bhattaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   bhattaRowPaid: {
-    opacity: 0.7,
+    opacity: 0.85,
   },
   bhattaAmt: {
+    fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "900",
-    color: colors.onSurface,
-    fontFamily: monoFont,
+    color: colors.brandPrimary,
+    marginTop: 2,
   },
   bhattaNote: {
     fontSize: 11,
     color: colors.muted,
-    fontWeight: "600",
     marginTop: 2,
   },
   bhattaPaidAt: {
     fontSize: 11,
     color: colors.muted,
-    fontWeight: "600",
     marginTop: 2,
-  },
-  bhattaPayBtn: {
-    backgroundColor: colors.brandPrimary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 6,
-  },
-  bhattaPayText: {
-    color: colors.onBrand,
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.4,
-  },
-  bhattaDelBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
   },
   bhattaPaidPill: {
-    alignSelf: "flex-start",
-    backgroundColor: "#DCFCE7",
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginTop: 2,
+    backgroundColor: "#ECFDF5",
+    borderColor: "#A7F3D0",
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   bhattaPaidPillText: {
-    color: "#166534",
+    color: "#065F46",
     fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
+    letterSpacing: 0.6,
   },
   bhattaEmpty: {
     fontSize: 12,
-    fontWeight: "700",
     color: colors.muted,
-    paddingVertical: spacing.md,
+    fontStyle: "italic",
+    marginTop: spacing.sm,
     textAlign: "center",
   },
   attMini: {
