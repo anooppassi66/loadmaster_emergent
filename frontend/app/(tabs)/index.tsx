@@ -989,54 +989,47 @@ function DriverSheet({
         >
           <View style={styles.dsheetGrabber} />
           <Text style={styles.dsheetTitle}>Driver</Text>
+          <Text style={styles.dsheetSubtitle}>Choose an option</Text>
+          <View style={{ marginTop: spacing.md }}>
+            <Pressable
+              testID="driver-sheet-new"
+              onPress={() => {
+                onClose();
+                // Defer navigation slightly so the sheet can unmount first.
+                setTimeout(onNewDriver, 60);
+              }}
+              style={({ pressed }) => [
+                styles.dsheetOption,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.dsheetOptionEmoji}>👤</Text>
+              <Text style={styles.dsheetOptionLabel}>New Driver</Text>
+            </Pressable>
+            <Pressable
+              testID="driver-sheet-performance"
+              onPress={() => {
+                onClose();
+                setTimeout(onPerformance, 60);
+              }}
+              style={({ pressed }) => [
+                styles.dsheetOption,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.dsheetOptionEmoji}>📊</Text>
+              <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
+            </Pressable>
+          </View>
           <Pressable
-            testID="driver-sheet-new"
-            onPress={() => {
-              onClose();
-              // Defer navigation slightly so the sheet can unmount first.
-              setTimeout(onNewDriver, 60);
-            }}
+            testID="driver-sheet-cancel"
+            onPress={onClose}
             style={({ pressed }) => [
-              styles.dsheetOption,
+              styles.dsheetCancel,
               pressed && { opacity: 0.85 },
             ]}
           >
-            <View
-              style={[
-                styles.dsheetOptionIcon,
-                { backgroundColor: "#EFF6FF" },
-              ]}
-            >
-              <Ionicons name="person-add-outline" size={20} color="#2563EB" />
-            </View>
-            <Text style={styles.dsheetOptionLabel}>New Driver</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-          <Pressable
-            testID="driver-sheet-performance"
-            onPress={() => {
-              onClose();
-              setTimeout(onPerformance, 60);
-            }}
-            style={({ pressed }) => [
-              styles.dsheetOption,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <View
-              style={[
-                styles.dsheetOptionIcon,
-                { backgroundColor: "#ECFDF5" },
-              ]}
-            >
-              <Ionicons
-                name="stats-chart-outline"
-                size={20}
-                color="#047857"
-              />
-            </View>
-            <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            <Text style={styles.dsheetCancelText}>Cancel</Text>
           </Pressable>
         </Animated.View>
       </View>
@@ -1947,36 +1940,55 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   dsheetTitle: {
-    fontSize: 16,
-    fontWeight: "800",
+    fontSize: 20,
+    fontWeight: "900",
     color: colors.onSurface,
     textAlign: "center",
-    marginBottom: spacing.md,
+    letterSpacing: -0.3,
   },
+  dsheetSubtitle: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: "center",
+    marginTop: 4,
+  },
+  // Options match the shared ActionSheet style (same as "Give Advance
+  // To"): big light-blue rounded buttons with an emoji on the left and
+  // a bold navy label.
   dsheetOption: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.brandSecondary,
     borderRadius: radius.md,
     paddingVertical: 14,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.brandTertiary,
   },
-  dsheetOptionIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: "center",
-    justifyContent: "center",
+  dsheetOptionEmoji: {
+    fontSize: 18,
+    width: 24,
+    textAlign: "center",
   },
   dsheetOptionLabel: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "800",
-    color: colors.onSurface,
+    color: colors.brand,
+  },
+  dsheetCancel: {
+    marginTop: spacing.xs,
+    paddingVertical: 14,
+    alignItems: "center",
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  dsheetCancelText: {
+    color: colors.onSurfaceSecondary,
+    fontWeight: "700",
+    fontSize: 15,
   },
 
 });
