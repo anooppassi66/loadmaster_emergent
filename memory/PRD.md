@@ -2860,3 +2860,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-02 — Bill 1 Aligned to the Printed Reference Slip
 - Per the client's reference photo: kept the current field set (NO DC NO / SOURCE rows added per instruction "don't add DC No and source"), refined style to match the impact-printed slip: "VEHICLE NO:" colon attached, "OPERATOR'S SIGNATURE:" colon attached, dashed separators lightened (2px → 1.5px), airier row spacing (weigh rows 32→38px, info cells 30→36px, signature margin 16→18px).
 - Verified in the app preview with the reference's own data (RST 1289, TB08T3619, SAND, 17960/5250 → NET 12710 KG) — layout matches the reference 1:1. (Preview iframe clips the right edge at phone width — pre-existing scaling; printed/PDF output is full-width.)
+
+## 2026-10-02 — Driver Bhatta Tab = Admin Allowances / Bhatta Details Design
+- Driver dashboard → Bhatta tab now reuses the EXACT admin bhatta UI (from `driver/[id].tsx`): "Daily Bhatta" title, "This month pending/paid/total" + selected-day summary lines, Amount + Date (📅 DateField) + Note form with Save Bhatta button, day-grouped **Pending Bhatta (n)** cards (date · total · Clear Day button · per-row PENDING pill + Clear + trash), **Paid / Cleared Bhatta (n)** cards with PAID pill + cleared timestamp, empty state text.
+- Same helpers copied verbatim (`groupBhattasByDate`, `bhattaLoadLabel`); handlers call the same store functions (`addBhatta`, `markBhattaPaid`, `markBhattaDayPaid`, `deleteBhatta`) so admin and driver always see the same numbers. Old flat-list bhatta UI + unused styles/helpers removed.
+- Verified live as a driver: all sections render; pending groups show per-day totals with Clear Day and per-row Clear/delete.
+- NOTE for next agent: test driver Ramu (9887766777/5555) was DISABLED by the admin during their own testing — I re-enabled him for this test and set him back to disabled afterwards.
