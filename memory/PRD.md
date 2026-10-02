@@ -2906,3 +2906,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - New local `DashSheet` component (same pattern as admin's SectionSheet in `driver/[id].tsx`): `Modal` with `animationType="slide"`, dimmed backdrop (`rgba(15,23,42,0.45)`, tap-to-close, web gets fixed positioning + zIndex 999), white sheet with rounded top corners (18), header with bold title + circular down-arrow close button, independently scrolling content, bottom safe-area padding.
 - Buttons open their own sheet only: `sheet` state is `"attendance" | "bhatta" | "salary" | null`; sheets titled "Attendance Details", "Bhatta and Expenses", "Salary". No navigation, dashboard stays visible behind. Old `finTab` state, tabsRow/tabBtn/tabPanel styles and the in-page tab panels deleted.
 - Verified live as driver Sathi: each button opens the correct sheet (attendance calendar, bhatta form + groups, salary grid + advance wallet), down-arrow and backdrop both close, and the dashboard remains interactive behind/after.
+
+## 2026-10-02 — Driver Details Card: Smaller Name + Plain-Text Phone
+- `app/driver/[id].tsx` profile card: driver name font size reduced 22 → 17 (still bold/professional).
+- Phone number no longer renders as a tappable call chip — the Pressable + call icon + blue pill were removed and replaced with a plain `Text` (new `phonePlain` style: 13px, weight 700, onSurfaceSecondary). Unused `callChip`/`callChipText` styles and the `Linking` import removed. Header subtitle still shows the number.
+- Verified live on Admin → Driver (Sathi): name visibly smaller, phone "9000000023" displays as plain text with no icon/button look.

@@ -2,7 +2,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Alert,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -540,15 +539,11 @@ export default function DriverDetailsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{driver?.name || "Driver"}</Text>
               {driver?.phone ? (
-                <Pressable
-                  testID="driver-call-btn"
-                  onPress={() => Linking.openURL(`tel:${driver.phone}`)}
-                  hitSlop={6}
-                  style={styles.callChip}
-                >
-                  <Ionicons name="call" size={14} color={colors.brandPrimary} />
-                  <Text style={styles.callChipText}>{driver.phone}</Text>
-                </Pressable>
+                // Plain text phone number — no call icon, no button
+                // styling; the number is display-only on this card.
+                <Text style={styles.phonePlain} testID="driver-phone-text">
+                  {driver.phone}
+                </Text>
               ) : (
                 <Text style={styles.phoneMuted}>No phone on file</Text>
               )}
@@ -1671,22 +1666,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   avatarText: { fontSize: 26, fontWeight: "900" },
-  name: { fontSize: 22, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.3 },
-  callChip: {
-    marginTop: 6,
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.brandTertiary,
-  },
-  callChipText: {
-    color: colors.brandPrimary,
-    fontWeight: "800",
+  name: { fontSize: 17, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.2 },
+  phonePlain: {
+    marginTop: 2,
     fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
   },
   phoneMuted: { fontSize: 12, color: colors.muted, marginTop: 2 },
   statsGrid: {
