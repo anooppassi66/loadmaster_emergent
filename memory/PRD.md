@@ -2845,3 +2845,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Fix**: `originalPaymentSource` state captured at edit-prefill; admin edits/publishes now re-save the trip's original paymentSource verbatim. Only brand-new admin-authored trips default to "admin_paid". Supervisor/driver saves unchanged.
 - **Data repair**: Sathi's DC 90 trip (Lake, 23.8T × ₹500 = ₹11,900) flipped back to `paymentSource: "advance"` in Mongo.
 - Verified live: Sathi's 02-10 card shows Customer: Lake / DC 90 / −₹11,900.00 / Remaining ₹8,100.00 with REMAINING badge; summary Remaining Balance ₹8,100.00 — trip is published AND the deduction persists.
+
+## 2026-10-02 — Bill 1 Now Uses the Real "Dot Matrix Quad" Font
+- Font file: `DotMatrixQuad-Regular.ttf` (SIL OFL, Stefan Schmidt — github.com/Gissio/font_DotMatrix) saved at `frontend/assets/fonts/` and embedded as base64 in new `src/dotmatrixquad-base64.ts` (~848KB, same pattern as VT323/Space Mono) so PDF export works fully offline.
+- `src/bills.ts` Bill 1: new `EMBEDDED_DOT_MATRIX_QUAD_FACE`; body font stack is now `'DotMatrix Quad', 'VT323', 'Space Mono', ...` (VT323/Space Mono remain fallbacks).
+- Quad is ~1.85× wider than VT323, so Bill 1's sizes were rescaled (body 19→12px, big values 34→21px, brand 30→20px, footer 15/14→11/10px) and the weigh-row grid columns widened (135/165/45/220/145px, gap 6) with nowrap on labels/values — zero overflow, verified by DOM measurement at 820px and in the app's live Bill Preview (iframe shows DotMatrix Quad "loaded").
+- Note: no font file was actually attached by the user (only a sample PNG from Sep 13); fetched the OFL-licensed original from the author's GitHub instead.

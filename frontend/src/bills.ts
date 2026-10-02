@@ -5,6 +5,7 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { SPACE_MONO_BASE64 } from "./spacemono-base64";
 import { VT323_BASE64 } from "./vt323-base64";
+import { DOT_MATRIX_QUAD_BASE64 } from "./dotmatrixquad-base64";
 
 /**
  * Inline @font-face rule that guarantees the printed bill renders in
@@ -35,6 +36,23 @@ const EMBEDDED_VT323_FACE = `
   @font-face {
     font-family: 'VT323';
     src: url(data:font/ttf;base64,${VT323_BASE64}) format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+  }
+`;
+
+/**
+ * Inline @font-face rule for Dot Matrix Quad — the client's chosen
+ * typeface for Bill 1 (SIL Open Font License, Stefan Schmidt). This is
+ * the exact dot-matrix style from their reference sample. Embedded as
+ * base64 so PDF export + offline print both carry the font; VT323 and
+ * Space Mono remain in the stack purely as safety fallbacks.
+ */
+const EMBEDDED_DOT_MATRIX_QUAD_FACE = `
+  @font-face {
+    font-family: 'DotMatrix Quad';
+    src: url(data:font/ttf;base64,${DOT_MATRIX_QUAD_BASE64}) format('truetype');
     font-weight: 400;
     font-style: normal;
     font-display: block;
@@ -480,6 +498,7 @@ export function buildBill1HTML(d: Bill1Data): string {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
+  ${EMBEDDED_DOT_MATRIX_QUAD_FACE}
   ${EMBEDDED_VT323_FACE}
   ${EMBEDDED_SPACE_MONO_FACE}
   * { box-sizing: border-box; }
@@ -492,24 +511,26 @@ export function buildBill1HTML(d: Bill1Data): string {
     print-color-adjust: exact;
   }
   body {
-    /* DotMatrix look via VT323 — every glyph on Bill 1 (labels, data,
-       headings, totals, footer) shares this family so the receipt
-       reads like a genuine impact-printer slip. Space Mono / Courier
-       stay as safety fallbacks in case VT323 fails to register on a
-       very old PDF renderer. */
-    font-family: 'VT323', 'Space Mono', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
+    /* DotMatrix Quad — the client's exact requested typeface — renders
+       every glyph on Bill 1 (labels, data, headings, totals, footer)
+       so the receipt reads like a genuine impact-printer slip. VT323,
+       Space Mono and Courier stay as safety fallbacks in case the
+       embedded face fails to register on a very old PDF renderer.
+       Base size is 12px: Quad runs ~1.85× wider than VT323, so the
+       whole slip is rescaled to keep every column on one line. */
+    font-family: 'DotMatrix Quad', 'VT323', 'Space Mono', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 400;
-    font-size: 19px;
+    font-size: 12px;
     line-height: 1.15;
-    padding: 22px 32px;
+    padding: 16px 24px;
     min-width: 820px;
     font-feature-settings: "zero" on, "ss01" on;
   }
   .slip { max-width: 820px; margin: 0 auto; }
   .brand {
     text-align: center;
-    font-size: 30px;
-    letter-spacing: 8px;
+    font-size: 20px;
+    letter-spacing: 6px;
     margin: 4px 0 8px;
   }
   hr.rule {
@@ -521,12 +542,12 @@ export function buildBill1HTML(d: Bill1Data): string {
   }
   /* Base label styling — matches the small labels in the reference
      (RST NO, VEHICLE NO, GROSS WT, KG, DATE:, TIME:, CUSTOMER, etc). */
-  .lbl { font-size: 19px; font-weight: 400; }
+  .lbl { font-size: 12px; font-weight: 400; }
   /* Big-value styling — RST value, VEHICLE value, and the three
-     weight numbers. Roughly 1.8× the label size so it visually
+     weight numbers. Roughly 1.75× the label size so it visually
      dominates the slip, matching the reference receipt. */
-  .big { font-size: 34px; font-weight: 400; letter-spacing: 1px; }
-  .val { font-size: 19px; font-weight: 400; }
+  .big { font-size: 21px; font-weight: 400; letter-spacing: 1px; }
+  .val { font-size: 12px; font-weight: 400; }
   /* Two-column info grid — left cell = RST/CUSTOMER, right cell =
      VEHICLE/MATERIAL. Fixed 50/50 split so labels stack under each
      other whatever the value width. */
@@ -542,35 +563,40 @@ export function buildBill1HTML(d: Bill1Data): string {
     display: flex;
     align-items: baseline;
     line-height: 1.05;
-    min-height: 42px;
+    min-height: 30px;
   }
+  /* Labels never break mid-word ("VEHICLE NO" stays on one line). */
+  .grid.info .lbl { white-space: nowrap; }
   .weigh { margin: 6px 0; }
   .wrow {
+    /* Columns sized for DotMatrix Quad's wider glyphs — labels, big
+       weight values, KG, DATE:DD/MM/YYYY and TIME:HH:MM all sit on a
+       single line without overlap. */
     display: grid;
-    grid-template-columns: 90px 150px 40px 200px 130px;
+    grid-template-columns: 135px 165px 45px 220px 145px;
     align-items: center;
-    column-gap: 8px;
+    column-gap: 6px;
     line-height: 1.05;
-    min-height: 44px;
+    min-height: 32px;
   }
   .wrow .wlbl { white-space: nowrap; }
-  .wrow .wval { text-align: left; }
+  .wrow .wval { text-align: left; white-space: nowrap; }
   .signrow {
     /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE :"
        with the actual sign-line filled in by hand on the paper copy. */
-    margin: 22px 0 4px;
-    font-size: 19px;
+    margin: 16px 0 4px;
+    font-size: 12px;
   }
   .signrow .lbl { white-space: nowrap; }
   .footer {
     text-align: center;
-    margin-top: 12px;
-    letter-spacing: 3px;
+    margin-top: 10px;
+    letter-spacing: 2px;
   }
-  .footer .l1 { font-size: 15px; font-weight: 700; }
-  .footer .l2 { font-size: 14px; font-weight: 700; margin-top: 2px; letter-spacing: 4px; }
+  .footer .l1 { font-size: 11px; font-weight: 700; }
+  .footer .l2 { font-size: 10px; font-weight: 700; margin-top: 2px; letter-spacing: 3px; }
   @media print {
-    body { padding: 6mm 8mm; min-width: 0; font-size: 13px; }
+    body { padding: 6mm 8mm; min-width: 0; font-size: 12px; }
     .slip { max-width: none; }
   }
 </style>
