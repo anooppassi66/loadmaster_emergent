@@ -195,6 +195,14 @@ export default function AddTripScreen() {
   const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
     "advance",
   );
+  // The paymentSource saved on the trip record being edited (may be
+  // undefined for legacy trips). Admins don't see the Payment Type
+  // picker, so on edit/approve we write THIS back verbatim — publishing
+  // must never wipe a supervisor/driver's "advance" choice off the
+  // advance ledger.
+  const [originalPaymentSource, setOriginalPaymentSource] = useState<
+    "advance" | "admin_paid" | undefined
+  >(undefined);
   // Supervisor's current cash-advance balance — read once on mount so we
   // can display a "Insufficient balance" warning when they pick Advance
   // Payment for a purchase larger than what they hold.
@@ -360,10 +368,12 @@ export default function AddTripScreen() {
       setPurchaseQty(pQty);
       setPurchaseRate(pRate);
       // Preserve the original payment source on edit; default to "advance"
-      // when the record predates this feature.
+      // when the record predates this feature. The raw value is kept in
+      // originalPaymentSource so admin edits re-save it verbatim.
       setPaymentSource(
         t.paymentSource === "admin_paid" ? "admin_paid" : "advance",
       );
+      setOriginalPaymentSource(t.paymentSource);
       if (approvingNow) {
         // Draft trips are saved with sale qty/rate = 0 by the supervisor.
         // Pre-fill sale QTY from purchase QTY so admin only enters the RATE.
@@ -838,10 +848,17 @@ export default function AddTripScreen() {
       status,
       // Persist payment source so the advance ledger knows whether to
       // deduct this trip's purchase. Supervisors & drivers (Loading
-      // page) see the Payment Type picker; for admin/super_admin
-      // authored trips we default to "admin_paid" (they don't have an
-      // advance ledger).
-      paymentSource: isSupervisor || isDriver ? paymentSource : "admin_paid",
+      // page) see the Payment Type picker and save their choice. When an
+      // ADMIN edits or PUBLISHES the trip, the original payment source
+      // is preserved verbatim — publishing must never hide/reset an
+      // advance-paid trip expense from the Advance Payment record.
+      // Only brand-new admin-authored trips default to "admin_paid".
+      paymentSource:
+        isSupervisor || isDriver
+          ? paymentSource
+          : editing
+            ? originalPaymentSource
+            : "admin_paid",
     };
     // Attribute the trip to whoever completes & saves this form. For
     // brand-new trips that's the creator; for quick-created "new" trips

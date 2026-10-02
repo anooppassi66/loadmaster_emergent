@@ -2839,3 +2839,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-01 — Add Expense Page: Chips Reverted, Driver Categories Shown in Recent List
 - Removed the recent-amount suggestion chips under Amount (client: "remove recent amount showing") — chips, `recentAmounts` logic, and styles deleted.
 - RECENT EXPENSES list on the Add Expense page now shows ALL categories including **Driver Advance** and **Driver Salary** (previously filtered out by a HIDDEN set in `add-expense.tsx`). Verified live: Driver Salary ₹20,000.00 and Driver Advance ₹10,000.00 rows appear. (The main Expenses ledger page is a separate screen and is untouched.)
+
+## 2026-10-02 — Publishing No Longer Removes Advance-Paid Trip Expenses
+- **Bug**: when the admin edited/published a trip, `add-trip.tsx` saved `paymentSource: "admin_paid"` for all non-supervisor/non-driver roles — wiping the driver's/supervisor's Advance Payment choice. The trip expense disappeared from the Advance Payment card and the remaining balance reset (e.g. Sathi's ₹20,000 advance showed "No loads" after his ₹11,900 DC 90 trip was published).
+- **Fix**: `originalPaymentSource` state captured at edit-prefill; admin edits/publishes now re-save the trip's original paymentSource verbatim. Only brand-new admin-authored trips default to "admin_paid". Supervisor/driver saves unchanged.
+- **Data repair**: Sathi's DC 90 trip (Lake, 23.8T × ₹500 = ₹11,900) flipped back to `paymentSource: "advance"` in Mongo.
+- Verified live: Sathi's 02-10 card shows Customer: Lake / DC 90 / −₹11,900.00 / Remaining ₹8,100.00 with REMAINING badge; summary Remaining Balance ₹8,100.00 — trip is published AND the deduction persists.
