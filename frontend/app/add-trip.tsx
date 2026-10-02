@@ -38,7 +38,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 
-import { BillPhotoField } from "../src/BillPhotoField";
+import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { hasAccess, useAuth } from "../src/auth";
@@ -218,9 +218,6 @@ export default function AddTripScreen() {
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
-  // PURCHASE QUANTITY info tooltip — the helper copy moved off-screen
-  // behind an ⓘ icon; tapping the icon toggles this bubble.
-  const [showPurchaseInfo, setShowPurchaseInfo] = useState(false);
   // The trip's original creator when editing — preserved on save so the
   // "Created by" line never disappears (null when the trip never had one,
   // e.g. quick-created via Create New Trip before attribution existed).
@@ -1307,140 +1304,35 @@ export default function AddTripScreen() {
             )}
             </View>
           </View>
-          {/* Purchase section (entered first) */}
-          <View style={styles.groupCard}>
-            <View style={styles.unitRow}>
-              <View style={[styles.groupBadge, { backgroundColor: colors.warning, marginBottom: 0, flexDirection: "row", alignItems: "center", gap: 6 }]}>
-                <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
-                {/* ⓘ — helper copy lives behind this icon; tap to show
-                    the explanation, tap again to hide it. */}
-                <Pressable
-                  testID="purchase-info-icon"
-                  onPress={() => setShowPurchaseInfo((v) => !v)}
-                  hitSlop={8}
-                >
-                  <Ionicons
-                    name="information-circle"
-                    size={16}
-                    color="#FFFFFF"
-                  />
-                </Pressable>
-              </View>
-              {/* Weight unit toggle — applied to BOTH purchase & sale so
-                  a supervisor thinking in KG doesn't have to switch twice. */}
-              <View style={styles.unitToggle} testID="weight-unit-toggle">
-                <Pressable
-                  testID="unit-ton"
-                  onPress={() => switchUnit("ton")}
-                  style={[
-                    styles.unitToggleBtn,
-                    weightUnit === "ton" && styles.unitToggleBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.unitToggleText,
-                      weightUnit === "ton" && styles.unitToggleTextActive,
-                    ]}
-                  >
-                    M.Ton
-                  </Text>
-                </Pressable>
-                <Pressable
-                  testID="unit-kg"
-                  onPress={() => switchUnit("kg")}
-                  style={[
-                    styles.unitToggleBtn,
-                    weightUnit === "kg" && styles.unitToggleBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.unitToggleText,
-                      weightUnit === "kg" && styles.unitToggleTextActive,
-                    ]}
-                  >
-                    KG
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-            {/* Helper copy — hidden by default, shown only while the
-                ⓘ icon on the PURCHASE QUANTITY badge is toggled on. */}
-            {showPurchaseInfo ? (
-              <Text style={styles.groupHint} testID="purchase-info-text">
-                Required — what you paid the seller. Used to track profit per trip.
-              </Text>
-            ) : null}
-            {/* Two OPTIONAL photos, side by side: the weigh slip and the
-                royalty / e-way bill. A missing weigh slip is flagged on the
-                Trip Card instead of blocking the save. */}
-            <View style={styles.photoRow}>
-              <View style={{ flex: 1 }}>
-                <BillPhotoField
-                  testID="add-trip-bill-photo"
-                  label="Weigh Slip"
-                  value={billPhoto}
-                  compact
-                  onChange={(uri) => setBillPhoto(uri)}
-                />
-              </View>
-              <View style={{ width: spacing.md }} />
-              <View style={{ flex: 1 }}>
-                <BillPhotoField
-                  testID="add-trip-royalty-photo"
-                  label="Royalty / E-Way Bill"
-                  value={royaltyPhoto}
-                  compact
-                  onChange={(uri) => setRoyaltyPhoto(uri)}
-                />
-              </View>
-            </View>
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-purchase-qty"
-                  label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
-                  placeholder="0.00"
-                  value={purchaseQty}
-                  onChangeText={(v) => {
-                    setPurchaseQty(v);
-                    // Auto-mirror to sale unless user has manually changed sale
-                    if (!saleQtyManual) setQty(v);
-                    if (errors.purchaseQuantity)
-                      setErrors((e) => ({ ...e, purchaseQuantity: undefined }));
-                  }}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.purchaseQuantity}
-                />
-              </View>
-              <View style={{ width: spacing.md }} />
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-purchase-rate"
-                  label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
-                  placeholder="0.00"
-                  value={purchaseRate}
-                  onChangeText={(v) => {
-                    setPurchaseRate(v);
-                    if (errors.purchaseRate)
-                      setErrors((e) => ({ ...e, purchaseRate: undefined }));
-                  }}
-                  keyboardType="decimal-pad"
-                  mono
-                  error={errors.purchaseRate}
-                />
-              </View>
-            </View>
-            <View style={[styles.totalPill, { backgroundColor: "#FEF3C7", borderColor: "#FDE68A" }]}>
-              <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
-                Total Cost
-              </Text>
-              <Text testID="add-trip-purchase-amount" style={[styles.totalPillValue, { color: "#92400E" }]}>
-                {formatCurrency(purchaseAmount)}
-              </Text>
-            </View>
+          {/* Purchase section (entered first) — the exact card lives in
+              src/PurchaseQuantityCard.tsx so the Loading bottom sheet
+              renders the identical inputs (ⓘ info icon, M.Ton/KG unit
+              toggle, Weigh Slip + Royalty / E-Way Bill photos, quantity
+              & rate fields, Total Cost pill). No copies, one source. */}
+          <PurchaseQuantityCard
+            purchaseQty={purchaseQty}
+            purchaseRate={purchaseRate}
+            onChangePurchaseQty={(v) => {
+              setPurchaseQty(v);
+              // Auto-mirror to sale unless user has manually changed sale
+              if (!saleQtyManual) setQty(v);
+              if (errors.purchaseQuantity)
+                setErrors((e) => ({ ...e, purchaseQuantity: undefined }));
+            }}
+            onChangePurchaseRate={(v) => {
+              setPurchaseRate(v);
+              if (errors.purchaseRate)
+                setErrors((e) => ({ ...e, purchaseRate: undefined }));
+            }}
+            weightUnit={weightUnit}
+            onSwitchUnit={switchUnit}
+            billPhoto={billPhoto}
+            royaltyPhoto={royaltyPhoto}
+            onChangeBillPhoto={setBillPhoto}
+            onChangeRoyaltyPhoto={setRoyaltyPhoto}
+            qtyError={errors.purchaseQuantity}
+            rateError={errors.purchaseRate}
+          >
             {showPaymentType ? (
               <View style={styles.paymentSourceWrap} testID="payment-source">
                 <View style={styles.paymentHeaderRow}>
@@ -1506,7 +1398,7 @@ export default function AddTripScreen() {
                 )}
               </View>
             ) : null}
-          </View>
+          </PurchaseQuantityCard>
 
           {/* Sale section — hidden for supervisors */}
           {hideSale ? null : (
@@ -2091,12 +1983,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.lg,
   },
-  // Side-by-side weigh slip + royalty/e-way bill photo inputs inside the
-  // Purchase Quantity card.
-  photoRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-  },
   groupBadge: {
     alignSelf: "flex-start",
     paddingHorizontal: spacing.md,
@@ -2109,43 +1995,6 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: "800",
     letterSpacing: 0.8,
-  },
-  unitRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  unitToggle: {
-    flexDirection: "row",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 999,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  unitToggleBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  unitToggleBtnActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  unitToggleText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.3,
-  },
-  unitToggleTextActive: {
-    color: "#FFFFFF",
-  },
-  groupHint: {
-    color: colors.muted,
-    fontSize: 12,
-    marginBottom: spacing.md,
-    marginTop: -spacing.sm,
   },
   totalPill: {
     borderWidth: 1,

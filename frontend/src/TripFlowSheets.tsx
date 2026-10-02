@@ -5,10 +5,14 @@
  *   StartTripSheet  — opened from a trip card's "Loading" button.
  *                     Fields in this exact order: Trip Date, Vehicle
  *                     Number, Select Driver, Driver Bhatta, Loading
- *                     Point (Google Maps picker), Purchase Details,
- *                     Start Trip button. Start Trip saves everything,
- *                     flips the trip to status="loading" (button then
- *                     reads "End Trip") and syncs via updateTrip.
+ *                     Point (Google Maps picker), the shared Add Trip
+ *                     PURCHASE QUANTITY card (PurchaseQuantityCard —
+ *                     ⓘ info icon, M.Ton/KG toggle, Weigh Slip +
+ *                     Royalty / E-Way Bill photos, qty & rate, Total
+ *                     Cost pill), Start Trip button. Start Trip saves
+ *                     everything, flips the trip to status="loading"
+ *                     (button then reads "End Trip") and syncs via
+ *                     updateTrip.
  *
  *   EndTripSheet    — opened from the "End Trip" button. Contains the
  *                     Site Location map picker and the Trip End button.
@@ -36,6 +40,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field, SelectRow } from "./ui";
+import { PurchaseQuantityCard } from "./PurchaseQuantityCard";
 import { DateField } from "./DateField";
 import { PickerModal } from "./Picker";
 import {
@@ -174,6 +179,14 @@ export function StartTripSheet({
   const [lpLng, setLpLng] = useState<number | null>(null);
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
+  const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
+    undefined,
+  );
+  // Weight unit toggle — the same control the Add Trip page renders on
+  // its PURCHASE QUANTITY card. Storage stays ton-based, so a kg entry
+  // is converted with the page's own math before saving.
+  const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
   const [busy, setBusy] = useState(false);
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -201,6 +214,10 @@ export function StartTripSheet({
     setPurchaseRate(
       trip.purchaseRate != null ? String(trip.purchaseRate) : "",
     );
+    setBillPhoto(trip.billPhoto);
+    setRoyaltyPhoto(trip.royaltyPhoto);
+    // Trips are stored in tons, so the sheet always opens on M.Ton.
+    setWeightUnit("ton");
     setBusy(false);
     Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
       .then(([v, d, lp]) => {
@@ -246,6 +263,28 @@ export function StartTripSheet({
     [loadingPoints.length],
   );
 
+  // Same unit-switch math as the Add Trip page (qty ×1000 / ÷1000, rate
+  // scaled inversely so the total stays unchanged) — here it converts
+  // only the purchase pair because the sheet has no sale fields.
+  const switchPurchaseUnit = useCallback(
+    (next: "ton" | "kg") => {
+      if (next === weightUnit) return;
+      const qtyFactor = next === "kg" ? 1000 : 1 / 1000;
+      const rateFactor = next === "kg" ? 1 / 1000 : 1000;
+      const conv = (v: string, f: number) => {
+        const n = parseFloat(v);
+        if (isNaN(n) || n === 0) return v;
+        const r = n * f;
+        // Avoid float artefacts like 25.900000000000002
+        return String(Math.round(r * 10000) / 10000);
+      };
+      setPurchaseQty((v) => conv(v, qtyFactor));
+      setPurchaseRate((v) => conv(v, rateFactor));
+      setWeightUnit(next);
+    },
+    [weightUnit],
+  );
+
   const onStart = useCallback(async () => {
     if (!trip || busy) return;
     const drvId = lockDriver?.id ?? driverId;
@@ -267,6 +306,23 @@ export function StartTripSheet({
     }
     setBusy(true);
     try {
+      // Convert kg-typed values into the canonical ton pair — identical
+      // math to the Add Trip page's toTonPair (storage always speaks
+      // tons so ledgers / P&L / PDFs stay consistent).
+      const pq = parseFloat(purchaseQty);
+      const pr = parseFloat(purchaseRate);
+      const purchaseTonsQty =
+        weightUnit === "ton"
+          ? purchaseQty
+          : isNaN(pq)
+            ? ""
+            : String(+(pq / 1000).toFixed(4));
+      const purchaseTonsRate =
+        weightUnit === "ton"
+          ? purchaseRate
+          : isNaN(pr)
+            ? ""
+            : String(+(pr * 1000).toFixed(4));
       await updateTrip(trip.id, {
         date: new Date(`${dateKey}T00:00:00`).toISOString(),
         vehicleId,
@@ -275,8 +331,10 @@ export function StartTripSheet({
         loadingPointName: lpName || undefined,
         loadingLat: lpLat,
         loadingLng: lpLng,
-        purchaseQuantity: purchaseQty ? Number(purchaseQty) : undefined,
-        purchaseRate: purchaseRate ? Number(purchaseRate) : undefined,
+        purchaseQuantity: purchaseTonsQty ? Number(purchaseTonsQty) : undefined,
+        purchaseRate: purchaseTonsRate ? Number(purchaseTonsRate) : undefined,
+        billPhoto,
+        royaltyPhoto,
         status: "loading",
         ...(startedBy
           ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
@@ -318,6 +376,9 @@ export function StartTripSheet({
     lpName,
     purchaseQty,
     purchaseRate,
+    weightUnit,
+    billPhoto,
+    royaltyPhoto,
     startedBy,
     bhattaAmt,
     toast,
@@ -333,8 +394,8 @@ export function StartTripSheet({
       testID="start-trip-sheet"
     >
       {/* Field order is fixed by the client: Trip Date → Vehicle Number
-          → Select Driver → Driver Bhatta → Loading Point → Purchase
-          Details → Start Trip. */}
+          → Select Driver → Driver Bhatta → Loading Point → the shared
+          Add Trip PURCHASE QUANTITY card → Start Trip. */}
       <DateField
         testID="start-trip-date"
         label="Trip Date"
@@ -406,38 +467,22 @@ export function StartTripSheet({
           <Ionicons name="chevron-forward" size={14} color={colors.muted} />
         </Pressable>
       </View>
-      {/* Purchase Details — amber badge + bordered card, same design as
-          the Add Trip page's PURCHASE QUANTITY card. */}
-      <View style={styles.groupCard}>
-        <View style={[styles.groupBadge, { backgroundColor: colors.warning }]}>
-          <Text style={styles.groupBadgeText}>PURCHASE DETAILS</Text>
-        </View>
-        <View style={styles.twoCol}>
-          <View style={{ flex: 1 }}>
-            <Field
-              testID="start-trip-purchase-qty"
-              label="Purchase Quantity"
-              placeholder="Enter Quantity"
-              value={purchaseQty}
-              onChangeText={(v) => setPurchaseQty(v.replace(/[^\d.]/g, ""))}
-              keyboardType="decimal-pad"
-              mono
-            />
-          </View>
-          <View style={{ width: spacing.sm }} />
-          <View style={{ flex: 1 }}>
-            <Field
-              testID="start-trip-purchase-rate"
-              label="Purchase Rate"
-              placeholder="Enter Rate"
-              value={purchaseRate}
-              onChangeText={(v) => setPurchaseRate(v.replace(/[^\d.]/g, ""))}
-              keyboardType="decimal-pad"
-              mono
-            />
-          </View>
-        </View>
-      </View>
+      {/* Purchase section — the exact PURCHASE QUANTITY card from the
+          Add Trip page (shared component, no re-created inputs): ⓘ info
+          icon, M.Ton/KG unit toggle, Weigh Slip + Royalty / E-Way Bill
+          photos, quantity & rate fields, Total Cost pill. */}
+      <PurchaseQuantityCard
+        purchaseQty={purchaseQty}
+        purchaseRate={purchaseRate}
+        onChangePurchaseQty={setPurchaseQty}
+        onChangePurchaseRate={setPurchaseRate}
+        weightUnit={weightUnit}
+        onSwitchUnit={switchPurchaseUnit}
+        billPhoto={billPhoto}
+        royaltyPhoto={royaltyPhoto}
+        onChangeBillPhoto={setBillPhoto}
+        onChangeRoyaltyPhoto={setRoyaltyPhoto}
+      />
 
       <Pressable
         testID="start-trip-submit"
@@ -699,19 +744,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
-  groupBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    marginBottom: spacing.md,
-  },
-  groupBadgeText: {
-    color: "#fff",
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-  },
   gpsLabel: {
     fontSize: 12,
     fontWeight: "700",
@@ -741,9 +773,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontWeight: "500",
     fontFamily: undefined as any,
-  },
-  twoCol: {
-    flexDirection: "row",
   },
   primaryBtn: {
     flexDirection: "row",

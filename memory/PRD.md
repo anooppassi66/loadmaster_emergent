@@ -1,5 +1,10 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — Loading popup reuses Add Trip inputs verbatim)
+- **Shared `PurchaseQuantityCard`** (`/app/frontend/src/PurchaseQuantityCard.tsx`): the Add Trip page's PURCHASE QUANTITY card was extracted 1:1 (amber badge + ⓘ info-icon toggle + helper copy, M.Ton/KG unit switch, Weigh Slip + Royalty / E-Way Bill photo fields, Quantity & Rate inputs, Total Cost pill). The Add Trip page now renders this component (its Payment Type section passes through as `children`; sale-qty auto-mirror stays in the page). Zero duplicated input design.
+- **Loading (Start Trip) bottom sheet** (`/app/frontend/src/TripFlowSheets.tsx`) now renders the same `PurchaseQuantityCard` instead of its old plain "PURCHASE DETAILS" card — per client rule: no new input designs inside the popup, only the existing Add Trip inputs. kg→ton conversion on save uses the page's own `toTonPair` math; Weigh Slip/Royalty photos save via `updateTrip` → `billPhoto`/`royaltyPhoto` and sync to Mongo (fields already existed on the Trip model). Applies to Admin, Supervisor, and Driver (all share this sheet).
+- Verified live: photos attach in the popup and persist server-side (billPhoto/royaltyPhoto lengths > 0 on GET /api/trips); unit toggle converts 10t/₹500 → 10000kg/₹0.5 and back; Start Trip still flips status to "loading" → "End Trip" button; Add Trip page regression-clean (sale mirror + Total Cost intact).
+
 ## Latest changes (Oct 2026 — Driver Advance Parity v4)
 - **Admin Direct Pay toggle (Add Trip)**: Below the Give Advance for Trip method chips, a new toggle lets the admin pick **Driver Wallet** (default — credited to wallet, reduces on usage) or **Admin Direct Pay** (cash handed over directly — logged for audit but does not touch the wallet balance). Mirrors the Supervisor Advance Payment vs Company Payment toggle.
 - **Driver Loading page**: Drivers execute trips via the same Add Trip screen (opened in editing mode with `editId`), so the Give Advance / Use from Advance / Admin Direct Pay options surface automatically on the Driver Loading flow too.
