@@ -2873,3 +2873,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Clearing (row Clear / Clear Day) and deleting stay ADMIN-ONLY — those buttons are not rendered on the driver side.
 - Verified live as Sathi (9000000023): form renders 1:1 with admin, saving ₹150 instantly updates the summary lines and creates the PENDING BHATTA (1) group; paid history renders with PAID pills + timestamps.
 - Note: 6 old "pending" bhattas for Sathi in DB are `deleted:true` tombstones from earlier tests — correctly hidden by the app (not a bug). Test bhatta removed and Sathi's PIN restored to 9023 after verification.
+
+## 2026-10-02 — Customer Statement PDF: Table Text Center-Aligned
+- Per client request on the customer statement ("Lake Statement" reference): all table text is now CENTER-aligned in `src/pdf.ts` (buildStatementHTML) — `th` default changed from left to center, `td` base + `td.num` + `td.invno` changed from right to center, and the per-column inline `text-align:right` header overrides (DC No, QTY, Rate, Debit, Credit) removed.
+- Verified live in the app: Admin → Customer → View Statements preview shows every header and cell centered.
+- GST Statement (buildGstStatementHTML) intentionally untouched.

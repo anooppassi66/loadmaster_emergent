@@ -157,10 +157,10 @@ export function buildLedgerHTML(input: {
   .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 18px; }
   .net-hint { font-size: 10.5px; color: #64748B; margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; table-layout: fixed; }
-  th { background: #F1F5F9; color: #334155; text-align: left; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
-  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
-  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; }
-  td.invno { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: right; font-size: 10.5px; word-break: break-all; }
+  th { background: #F1F5F9; color: #334155; text-align: center; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
+  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; text-align: center; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: center; }
+  td.invno { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: center; font-size: 10.5px; word-break: break-all; }
   td.billcell { text-align: center; color: #16A34A; font-weight: 800; }
   col.c-date { width: 11%; }
   col.c-invno { width: 11%; }
@@ -211,14 +211,14 @@ export function buildLedgerHTML(input: {
       <thead>
         <tr>
           <th>Date</th>
-          <th style="text-align:right">DC No</th>
+          <th>DC No</th>
           <th>Item Name</th>
           <th>Site Location</th>
-          <th style="text-align:right">QTY</th>
-          <th style="text-align:right">Rate</th>
-          <th style="text-align:right">Debit(-)</th>
-          <th style="text-align:right">Credit(+)</th>
-          <th style="text-align:center">Bill</th>
+          <th>QTY</th>
+          <th>Rate</th>
+          <th>Debit(-)</th>
+          <th>Credit(+)</th>
+          <th>Bill</th>
         </tr>
       </thead>
       <tbody>
