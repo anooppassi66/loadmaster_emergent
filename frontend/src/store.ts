@@ -3354,12 +3354,19 @@ export async function markNotificationRead(id: string): Promise<void> {
   const me = await getCurrentUser();
   if (!me) return;
   const list = await listAllNotificationsRaw();
+  // The read mark must reach the SERVER, not just this device's cache:
+  // previously it was local-only, so any full re-sync (pull-to-refresh,
+  // fresh login, another device) restored `readBy: []` and the bell
+  // badge lit up again even though the user had cleared everything.
+  let patch: { readBy: string[]; updatedAt: string } | null = null;
   const next = list.map((n) => {
     if (n.id !== id) return n;
-    const readBy = new Set([...(n.readBy || []), me.id]);
-    return { ...n, readBy: Array.from(readBy) };
+    const readBy = Array.from(new Set([...(n.readBy || []), me.id]));
+    patch = { readBy, updatedAt: new Date().toISOString() };
+    return { ...n, ...patch };
   });
   await writeList(K.systemNotifications, next);
+  if (patch) await pushUpdate("system_notifications", id, patch);
 }
 
 /** Mark every currently-visible notification as read for the user. */

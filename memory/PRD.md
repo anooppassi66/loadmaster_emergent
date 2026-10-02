@@ -2911,3 +2911,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `app/driver/[id].tsx` profile card: driver name font size reduced 22 → 17 (still bold/professional).
 - Phone number no longer renders as a tappable call chip — the Pressable + call icon + blue pill were removed and replaced with a plain `Text` (new `phonePlain` style: 13px, weight 700, onSurfaceSecondary). Unused `callChip`/`callChipText` styles and the `Linking` import removed. Header subtitle still shows the number.
 - Verified live on Admin → Driver (Sathi): name visibly smaller, phone "9000000023" displays as plain text with no icon/button look.
+
+## 2026-10-02 — Notification Bell: Read State Now Syncs to Server (Badge No Longer Resurrects)
+- Root cause: `markNotificationRead` in `src/store.ts` only wrote `readBy` to the LOCAL cache (no `pushUpdate`, no `updatedAt` bump). So clearing notifications was device-local: any full re-sync (pull-to-refresh on Home, fresh login, another device) hard-replaced the cache with server copies still marked `readBy: []` → the bell badge lit up again with stale counts while the user expected an empty list.
+- Fix: `markNotificationRead` now builds `{ readBy, updatedAt: now }` and calls `pushUpdate("system_notifications", id, patch)` after the local write — read state persists server-side and propagates to all devices via delta sync (backend `make_crud("system_notifications")` already supported updates).
+- Existing behavior confirmed correct: badges (amber follow-ups / red reminders) render only when count > 0; notifications page shows "You're all caught up" empty state when nothing remains.
+- Verified live as admin Ravi: badge showed 6 → Notifications → Clear all → empty state renders, both badges gone on Home, and badge stays gone after pull-to-refresh full re-sync. Server records confirmed updated with readBy.
