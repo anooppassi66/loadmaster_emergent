@@ -455,7 +455,7 @@ export function buildBill1HTML(d: Bill1Data): string {
     <span class="big">&nbsp;&nbsp;${esc(d.rstNo)}</span>
   </div>
   <div class="cell">
-    <span class="lbl">VEHICLE NO</span>
+    <span class="lbl">VEHICLE NO:</span>
     <span class="big">&nbsp;${esc(d.vehicleNo)}</span>
   </div>
   <div class="cell">
@@ -535,9 +535,9 @@ export function buildBill1HTML(d: Bill1Data): string {
   }
   hr.rule {
     border: none;
-    /* Dashed rule mimics the impact-printer separator. Thicker dashes
-       than the browser default so it prints darkly on plain paper. */
-    border-top: 2px dashed #111;
+    /* Thin dashed rule — matches the light impact-printer separator on
+       the reference slip. */
+    border-top: 1.5px dashed #111;
     margin: 6px 0;
   }
   /* Base label styling — matches the small labels in the reference
@@ -563,28 +563,29 @@ export function buildBill1HTML(d: Bill1Data): string {
     display: flex;
     align-items: baseline;
     line-height: 1.05;
-    min-height: 30px;
+    min-height: 36px;
   }
-  /* Labels never break mid-word ("VEHICLE NO" stays on one line). */
+  /* Labels never break mid-word ("VEHICLE NO:" stays on one line). */
   .grid.info .lbl { white-space: nowrap; }
   .weigh { margin: 6px 0; }
   .wrow {
     /* Columns sized for DotMatrix Quad's wider glyphs — labels, big
        weight values, KG, DATE:DD/MM/YYYY and TIME:HH:MM all sit on a
-       single line without overlap. */
+       single line without overlap. Row height matches the airy spacing
+       of the reference impact-printed slip. */
     display: grid;
     grid-template-columns: 135px 165px 45px 220px 145px;
     align-items: center;
     column-gap: 6px;
     line-height: 1.05;
-    min-height: 32px;
+    min-height: 38px;
   }
   .wrow .wlbl { white-space: nowrap; }
   .wrow .wval { text-align: left; white-space: nowrap; }
   .signrow {
-    /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE :"
+    /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE:"
        with the actual sign-line filled in by hand on the paper copy. */
-    margin: 16px 0 4px;
+    margin: 18px 0 4px;
     font-size: 12px;
   }
   .signrow .lbl { white-space: nowrap; }
@@ -609,7 +610,7 @@ export function buildBill1HTML(d: Bill1Data): string {
     <hr class="rule" />
     ${weighBlock}
     <hr class="rule" />
-    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE :</span></div>
+    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE:</span></div>
     ${(footer1 || footer2)
       ? `<div class="footer">${footer1 ? `<div class="l1">${esc(footer1)}</div>` : ""}${footer2 ? `<div class="l2">${esc(footer2)}</div>` : ""}</div>`
       : ""}
