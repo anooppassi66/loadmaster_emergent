@@ -52,6 +52,7 @@ import {
   updateTrip,
 } from "../src/store";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
+import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { Field } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
@@ -1132,6 +1133,12 @@ export default function DriverDashboardScreen() {
                     ) : null}
                   </View>
                 </View>
+                {/* Loading → Completed → Draft progress — same glanceable
+                    timeline as the Trip Overview cards. */}
+                <TripStatusTimeline
+                  status={t.status}
+                  testID={`driver-trip-timeline-${t.id}`}
+                />
                 <View style={styles.tripRow}>
                   <Ionicons name="cube-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={1}>

@@ -27,6 +27,7 @@ import {
 } from "../src/store";
 import { PickerModal } from "../src/Picker";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
+import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import type { Driver, Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
@@ -626,6 +627,12 @@ function TripCard({
           ) : null}
         </View>
       </View>
+      {/* Loading → Completed → Draft progress — glanceable status of the
+          in-flight trip. Renders nothing for cancelled trips. */}
+      <TripStatusTimeline
+        status={trip.status}
+        testID={`trip-timeline-${trip.id}`}
+      />
       <View style={styles.rowLine}>
         <Ionicons name="cube-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText}>{trip.materialName || "-"}</Text>

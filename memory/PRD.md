@@ -1,5 +1,10 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — Trip Status Timeline on cards)
+- **New shared `TripStatusTimeline`** (`/app/frontend/src/TripStatusTimeline.tsx`): a compact one-row `Loading → Completed → Draft` stepper — green ✓ dots + filled track for done steps, brand-ring dot for the active (next) step, gray hollow dots for future steps. State derives purely from `trip.status` (new → Loading active; loading → 1 done; completed → 2 done + Draft active; draft → all done; cancelled/published → hidden).
+- Rendered on every in-flight trip card: **Trip Overview** (`trip-overview.tsx`, under the card header) and **Driver Dashboard** (`driver-dashboard.tsx`, under the load card header).
+- Verified live across all statuses via state flips: new/loading/completed step states + button pairing (Loading / End Trip / Save & Move to Draft), cancelled tab renders zero timelines, driver dashboard shows all-done for IN REVIEW drafts and hides the timeline on published loads.
+
 ## Latest changes (Oct 2026 — Loading popup reuses Add Trip inputs verbatim)
 - **Shared `PurchaseQuantityCard`** (`/app/frontend/src/PurchaseQuantityCard.tsx`): the Add Trip page's PURCHASE QUANTITY card was extracted 1:1 (amber badge + ⓘ info-icon toggle + helper copy, M.Ton/KG unit switch, Weigh Slip + Royalty / E-Way Bill photo fields, Quantity & Rate inputs, Total Cost pill). The Add Trip page now renders this component (its Payment Type section passes through as `children`; sale-qty auto-mirror stays in the page). Zero duplicated input design.
 - **Loading (Start Trip) bottom sheet** (`/app/frontend/src/TripFlowSheets.tsx`) now renders the same `PurchaseQuantityCard` instead of its old plain "PURCHASE DETAILS" card — per client rule: no new input designs inside the popup, only the existing Add Trip inputs. kg→ton conversion on save uses the page's own `toTonPair` math; Weigh Slip/Royalty photos save via `updateTrip` → `billPhoto`/`royaltyPhoto` and sync to Mongo (fields already existed on the Trip model). Applies to Admin, Supervisor, and Driver (all share this sheet).
