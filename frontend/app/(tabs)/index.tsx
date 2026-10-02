@@ -1,7 +1,11 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Animated,
   Image,
+  Modal,
+  PanResponder,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -70,6 +74,8 @@ export default function HomeScreen() {
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
+  // Driver quick-action bottom sheet (New Driver / Driver Performance).
+  const [driverSheetOpen, setDriverSheetOpen] = useState(false);
   // Live count of trips in "new"/"loading" shown as a badge on the
   // Trip Overview quick-action tile.
   const [newTripCount, setNewTripCount] = useState(0);
@@ -615,14 +621,14 @@ export default function HomeScreen() {
                 iconColor="#DC2626"
               />
             ) : null}
-            {hasAccess(me, "canAccessPayments") ? (
+            {hasAccess(me, "canAccessDrivers") ? (
               <ActionTile
-                testID="home-action-add-payment"
+                testID="home-action-driver"
                 iconSet="mdi"
-                iconName="currency-inr"
-                label="Add Payment"
-                onPress={() => router.push("/add-payment")}
-                iconColor="#16A34A"
+                iconName="steering"
+                label="Driver"
+                onPress={() => setDriverSheetOpen(true)}
+                iconColor="#EA580C"
               />
             ) : null}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
@@ -889,7 +895,152 @@ export default function HomeScreen() {
           here; it has been removed in favour of the mode=driver filter
           on the Advances page which shows driver cards with inline
           Give Advance / Settle Paid popups. */}
+
+      {/* Driver quick action — bottom sheet with exactly two options:
+          New Driver and Driver Performance. */}
+      <DriverSheet
+        visible={driverSheetOpen}
+        onClose={() => setDriverSheetOpen(false)}
+        onNewDriver={() => router.push("/add-driver")}
+        onPerformance={() => router.push("/driver-performance")}
+      />
     </View>
+  );
+}
+
+/** Driver quick-action bottom sheet — slides up smoothly from the
+ *  bottom over the dimmed Home screen with exactly two options:
+ *  New Driver and Driver Performance. Dismiss by tapping the backdrop
+ *  or swiping the sheet down (grabber gesture). */
+function DriverSheet({
+  visible,
+  onClose,
+  onNewDriver,
+  onPerformance,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onNewDriver: () => void;
+  onPerformance: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) translateY.setValue(0);
+  }, [visible, translateY]);
+
+  const closeAnimated = useCallback(() => {
+    Animated.timing(translateY, {
+      toValue: 400,
+      duration: 180,
+      useNativeDriver: true,
+    }).start(() => {
+      onClose();
+      translateY.setValue(0);
+    });
+  }, [translateY, onClose]);
+
+  // Swipe-down to dismiss. The responder only claims MOVE gestures
+  // (dy > 4) so normal taps still reach the option buttons.
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 4,
+      onPanResponderMove: (_e, g) => {
+        if (g.dy > 0) translateY.setValue(g.dy);
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 80 || g.vy > 0.5) {
+          closeAnimated();
+        } else {
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    }),
+  ).current;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
+      <View style={styles.dsheetBackdrop}>
+        <Pressable
+          testID="driver-sheet-backdrop"
+          style={{ flex: 1 }}
+          onPress={onClose}
+        />
+        <Animated.View
+          testID="driver-sheet"
+          style={[
+            styles.dsheet,
+            {
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+              transform: [{ translateY }],
+            },
+          ]}
+          {...pan.panHandlers}
+        >
+          <View style={styles.dsheetGrabber} />
+          <Text style={styles.dsheetTitle}>Driver</Text>
+          <Pressable
+            testID="driver-sheet-new"
+            onPress={() => {
+              onClose();
+              // Defer navigation slightly so the sheet can unmount first.
+              setTimeout(onNewDriver, 60);
+            }}
+            style={({ pressed }) => [
+              styles.dsheetOption,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View
+              style={[
+                styles.dsheetOptionIcon,
+                { backgroundColor: "#EFF6FF" },
+              ]}
+            >
+              <Ionicons name="person-add-outline" size={20} color="#2563EB" />
+            </View>
+            <Text style={styles.dsheetOptionLabel}>New Driver</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+          <Pressable
+            testID="driver-sheet-performance"
+            onPress={() => {
+              onClose();
+              setTimeout(onPerformance, 60);
+            }}
+            style={({ pressed }) => [
+              styles.dsheetOption,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View
+              style={[
+                styles.dsheetOptionIcon,
+                { backgroundColor: "#ECFDF5" },
+              ]}
+            >
+              <Ionicons
+                name="stats-chart-outline"
+                size={20}
+                color="#047857"
+              />
+            </View>
+            <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1762,6 +1913,70 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     textTransform: "uppercase",
     marginTop: 2,
+  },
+  // ── Driver quick-action bottom sheet ──
+  dsheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+    justifyContent: "flex-end",
+    // Web: pin the modal backdrop above sticky headers.
+    ...(Platform.OS === "web"
+      ? ({
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 999,
+        } as any)
+      : {}),
+  },
+  dsheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  dsheetGrabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: spacing.md,
+  },
+  dsheetTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    textAlign: "center",
+    marginBottom: spacing.md,
+  },
+  dsheetOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  dsheetOptionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dsheetOptionLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
 
 });

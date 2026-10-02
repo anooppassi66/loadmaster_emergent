@@ -2917,3 +2917,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix: `markNotificationRead` now builds `{ readBy, updatedAt: now }` and calls `pushUpdate("system_notifications", id, patch)` after the local write — read state persists server-side and propagates to all devices via delta sync (backend `make_crud("system_notifications")` already supported updates).
 - Existing behavior confirmed correct: badges (amber follow-ups / red reminders) render only when count > 0; notifications page shows "You're all caught up" empty state when nothing remains.
 - Verified live as admin Ravi: badge showed 6 → Notifications → Clear all → empty state renders, both badges gone on Home, and badge stays gone after pull-to-refresh full re-sync. Server records confirmed updated with readBy.
+
+## 2026-10-02 — Quick Actions: "Add Payment" Tile → "Driver" Tile + Bottom Sheet
+- `app/(tabs)/index.tsx`: the "Add Payment" quick-action tile is REMOVED and replaced (same grid slot, same ActionTile design) with a "Driver" tile (mdi `steering`, orange #EA580C), gated by `canAccessDrivers`.
+- New `DriverSheet` component (local to index.tsx): slide-up `Modal` bottom sheet with grabber, "Driver" title, and exactly two option rows — **New Driver** (person-add icon → `/add-driver`) and **Driver Performance** (stats icon → `/driver-performance`). Dismiss via backdrop tap or swipe-down (`PanResponder` + `Animated` translateY, close threshold 80px / vy 0.5, springs back otherwise). Web backdrop pinned with fixed positioning + zIndex 999 like other sheets.
+- Verified live as admin: tile renders in grid, sheet opens, both options navigate to the correct pages, backdrop tap closes the sheet. No other Quick Actions tiles touched.
