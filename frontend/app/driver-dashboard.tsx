@@ -53,6 +53,7 @@ import {
 } from "../src/store";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
+import { TripPaidBadge } from "../src/TripPaidBadge";
 import { Field } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
@@ -1139,6 +1140,9 @@ export default function DriverDashboardScreen() {
                   status={t.status}
                   testID={`driver-trip-timeline-${t.id}`}
                 />
+                {/* "Supplier Paid ✓ · payee · date" — only for trips
+                    whose purchase was paid via the Pay Now QR flow. */}
+                <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
                 <View style={styles.tripRow}>
                   <Ionicons name="cube-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={1}>

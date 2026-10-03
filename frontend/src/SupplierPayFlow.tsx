@@ -69,15 +69,26 @@ type ScannedPayee = {
 function WebQrScanner({
   onScan,
   onError,
+  torch,
+  onTorchSupport,
 }: {
   onScan: (data: string) => void;
   onError: () => void;
+  /** Flashlight for dim quarry cabins — applied via track constraints
+   *  where the browser/device supports it. */
+  torch: boolean;
+  /** Reports whether this camera can do torch at all; the toggle
+   *  button stays hidden when it can't. */
+  onTorchSupport: (supported: boolean) => void;
 }) {
   const videoEl = useRef<HTMLVideoElement | null>(null);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
   const onScanRef = useRef(onScan);
   onScanRef.current = onScan;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const onTorchSupportRef = useRef(onTorchSupport);
+  onTorchSupportRef.current = onTorchSupport;
 
   useEffect(() => {
     if (Platform.OS !== "web") return;
@@ -108,13 +119,21 @@ function WebQrScanner({
         await v.play().catch(() => {});
         // Some devices only honor autofocus via applyConstraints after
         // the track is live — best effort, harmless when unsupported.
+        const track = stream.getVideoTracks()[0];
+        trackRef.current = track;
         try {
-          const track = stream.getVideoTracks()[0];
           await (track as any).applyConstraints({
             advanced: [{ focusMode: "continuous" } as any],
           });
         } catch {
           /* best effort */
+        }
+        // Torch capability — Chrome/Android exposes it on rear cameras.
+        try {
+          const caps = (track as any).getCapabilities?.();
+          onTorchSupportRef.current(!!caps?.torch);
+        } catch {
+          /* no torch */
         }
 
         const Detector = (window as any).BarcodeDetector;
@@ -144,9 +163,24 @@ function WebQrScanner({
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      trackRef.current = null;
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  // Flip the flashlight once the track is live — no-op where the
+  // capability check above already said torch is unsupported.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    try {
+      (track as any)
+        .applyConstraints({ advanced: [{ torch } as any] })
+        .catch(() => {});
+    } catch {
+      /* unsupported */
+    }
+  }, [torch]);
 
   // Plain DOM <video> — RN-web renders lowercase tags as real elements.
   return (
@@ -165,6 +199,35 @@ function WebQrScanner({
       muted
       playsInline
     />
+  );
+}
+
+/** Round flashlight toggle overlaid on the scanner viewfinder. */
+function TorchButton({
+  torch,
+  onToggle,
+}: {
+  torch: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Pressable
+      testID="pay-torch-toggle"
+      onPress={onToggle}
+      hitSlop={8}
+      accessibilityLabel={torch ? "Turn flashlight off" : "Turn flashlight on"}
+      style={({ pressed }) => [
+        st.torchBtn,
+        torch && st.torchBtnOn,
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      <Ionicons
+        name={torch ? "flashlight" : "flashlight-outline"}
+        size={18}
+        color={torch ? "#0B1220" : "#FFFFFF"}
+      />
+    </Pressable>
   );
 }
 
@@ -217,6 +280,10 @@ export function SupplierPayFlow({
   const [camError, setCamError] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
+  // Flashlight toggle for dim quarry cabins. Native always offers it;
+  // on web the button appears only if the camera reports torch support.
+  const [torch, setTorch] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
 
   // Fresh state every time the flow opens.
   useEffect(() => {
@@ -227,6 +294,8 @@ export function SupplierPayFlow({
     setManual("");
     setBusy(false);
     setCamError(false);
+    setTorch(false);
+    setTorchSupported(false);
     scannedRef.current = false;
   }, [visible]);
 
@@ -419,10 +488,19 @@ export function SupplierPayFlow({
                   <WebQrScanner
                     onScan={onScanned}
                     onError={() => setCamError(true)}
+                    torch={torch}
+                    onTorchSupport={setTorchSupported}
                   />
                   <View pointerEvents="none" style={st.frameWrap}>
                     <View style={st.frame} />
                   </View>
+                  {/* Flashlight — only when this camera supports torch */}
+                  {torchSupported ? (
+                    <TorchButton
+                      torch={torch}
+                      onToggle={() => setTorch((v) => !v)}
+                    />
+                  ) : null}
                 </View>
               )
             ) : !permission ? (
@@ -432,6 +510,7 @@ export function SupplierPayFlow({
                 <CameraView
                   style={StyleSheet.absoluteFill}
                   facing="back"
+                  enableTorch={torch}
                   barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
                   onBarcodeScanned={(e) => onScanned(e.data)}
                   onMountError={() => setCamError(true)}
@@ -440,6 +519,10 @@ export function SupplierPayFlow({
                 <View pointerEvents="none" style={st.frameWrap}>
                   <View style={st.frame} />
                 </View>
+                <TorchButton
+                  torch={torch}
+                  onToggle={() => setTorch((v) => !v)}
+                />
               </View>
             ) : permission.canAskAgain ? (
               <View style={st.permBox}>
@@ -765,6 +848,20 @@ const st = StyleSheet.create({
     borderColor: colors.success,
     borderRadius: 18,
     backgroundColor: "transparent",
+  },
+  torchBtn: {
+    position: "absolute",
+    right: 12,
+    bottom: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  torchBtnOn: {
+    backgroundColor: "#FDE047",
   },
   permBox: {
     flex: 1,

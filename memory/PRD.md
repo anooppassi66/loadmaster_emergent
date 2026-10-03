@@ -2973,3 +2973,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trip Overview buckets now include `"completed"` in the New/Pending split (same tabs, no new tab); the status pill on the card renders in green with label `COMPLETED`. All status transitions call the existing `updateTrip` which pushes to server via `pushUpdate("trips", …)` so every device + role sees the change on the next sync poll.
 - Verified live end-to-end as admin Ravi (trip Sandeep · 6MM · mureh2ho-pho1gyx): Loading popup opened → fields pre-filled from trip → vehicle TS31TA0524 picked → driver Sathi picked → bhatta ₹100 → purchase 10 × 500 → Start Trip saved → card button flipped to "End Trip" → End Trip popup → Trip End saved → card badge turned COMPLETED with green "Save & Move to Draft" button → tapped → trip moved out of New list into Draft.
 - Design/permissions unchanged: card layout, colors, fonts, Add Trip page itself, Google Maps modal, ScreenHeader, PickerModal, and existing permission gates (`canAccessTrips`, driver scoping) are all untouched.
+
+## 2026-10-03 — "Supplier Paid ✓" Badge on Trip Cards + Scanner Torch Toggle
+- `src/TripPaidBadge.tsx` (built previous session) is now WIRED IN: rendered on trip cards in `app/trip-overview.tsx` (admin/supervisor) and `app/driver-dashboard.tsx` (driver), directly under the `TripStatusTimeline`. Shows "Supplier Paid · <payee name or UPI ID> · <dd Mon>" whenever `trip.purchasePaidVia === "upi"`; renders nothing for unpaid trips.
+- `src/SupplierPayFlow.tsx` QR scanner now has a flashlight/torch toggle (round button, bottom-right of the viewfinder, `pay-torch-toggle` testID):
+  - Native: `enableTorch` prop on `CameraView`, button always visible.
+  - Web (`WebQrScanner`): torch applied via `track.applyConstraints({ advanced: [{ torch }] })`; the button only appears when `track.getCapabilities().torch` is true, so browsers without torch never show a dead button. BarcodeDetector decode loop untouched.
+- Backend `Trip` model already accepts `purchasePaid*` fields (server.py ~line 490), so badge data survives delta sync.
+- Verified live as admin Ravi: trip card shows green "Supplier Paid · Lakshmi Quarry · 03 Oct" pill; Driver Dashboard (Sathi) renders unchanged with no badge on unpaid trips. Lint clean on all touched files.
+- Test data note: trip `murubhud-pb63n85` (Sandeep · 6MM, New tab) was marked paid directly in DB (with `updatedAt` bump so delta sync propagates it) to verify the badge; also `mu3mir1h-zdyq4hk` (older M.Sand trip). Harmless demo data.
