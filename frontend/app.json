@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.emergent.customertrips.dnix9e",
       "infoPlist": {
-        "NSCameraUsageDescription": "Attach a photo of the bill to a trip",
+        "NSCameraUsageDescription": "Attach bill photos and scan supplier UPI QR codes",
         "NSPhotoLibraryUsageDescription": "Attach a bill photo from your library",
         "NSLocationWhenInUseUsageDescription": "Pin loading points & delivery sites on your trips",
         "NSContactsUsageDescription": "Pick a customer or driver phone number",

@@ -580,6 +580,7 @@ export function StartTripSheet({
         onChangeRoyaltyPhoto={setRoyaltyPhoto}
         qtyError={errors.purchaseQty}
         rateError={errors.purchaseRate}
+        tripId={trip?.id}
       />
 
       <Pressable

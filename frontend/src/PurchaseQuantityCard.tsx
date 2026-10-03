@@ -14,24 +14,17 @@
  */
 
 import { useMemo, useState, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import * as IntentLauncher from "expo-intent-launcher";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field } from "./ui";
 import { BillPhotoField } from "./BillPhotoField";
-import { formatCurrency, getMyAdminScope } from "./store";
-import { apiGetBusinessSettings } from "./api";
+import { formatCurrency } from "./store";
 import { useToast } from "./Toast";
+import {
+  SupplierPayFlow,
+  type SupplierPaymentInfo,
+} from "./SupplierPayFlow";
 
 /**
  * M.Ton quantity auto-decimal — lorries are weighed in two-digit
@@ -61,6 +54,8 @@ export function PurchaseQuantityCard({purchaseQty,
   onChangeRoyaltyPhoto,
   qtyError,
   rateError,
+  tripId,
+  onPurchasePaid,
   children,
 }: {
   purchaseQty: string;
@@ -75,6 +70,11 @@ export function PurchaseQuantityCard({purchaseQty,
   onChangeRoyaltyPhoto: (uri?: string) => void;
   qtyError?: string;
   rateError?: string;
+  /** Trip being started/edited — a successful supplier payment is saved
+   *  onto it immediately. Absent on the create form. */
+  tripId?: string;
+  /** Create-form host merges this into its own save payload. */
+  onPurchasePaid?: (info: SupplierPaymentInfo) => void;
   /** Extra content rendered inside the card under the Total Cost pill
    *  (the Add Trip page passes its Payment Type section here). */
   children?: ReactNode;
@@ -89,19 +89,12 @@ export function PurchaseQuantityCard({purchaseQty,
     return +(q * r).toFixed(2);
   }, [purchaseQty, purchaseRate]);
 
-  // ── Pay Now (UPI) ────────────────────────────────────────────────
-  // Real UPI deep-links only. The amount is ALWAYS the exact Total Cost
-  // shown in the pill (Quantity × Rate, 2dp). Android fires the proper
-  // package-targeted VIEW intent — PhonePe: com.phonepe.app, Google Pay:
-  // com.google.android.apps.nbu.paisa.user; "Scanner" fires the generic
-  // upi:// intent so any installed UPI app's scan flow can handle it.
-  // iOS falls back to the apps' own URL schemes (phonepe://, tez://).
-  // If nothing can handle the intent → "Payment app not installed."
+  // ── Pay Now — OUTGOING supplier payment only ─────────────────────
+  // Opens the QR-scan → confirm → UPI-intent flow (SupplierPayFlow).
+  // The amount is ALWAYS the exact Total Cost shown in this pill
+  // (Quantity × Rate) — it is never edited inside the payment flow.
   const toast = useToast();
   const [payOpen, setPayOpen] = useState(false);
-  const [payBusy, setPayBusy] = useState<"scanner" | "phonepe" | "gpay" | null>(
-    null,
-  );
 
   const onPayNow = () => {
     if (purchaseAmount <= 0) {
@@ -109,100 +102,6 @@ export function PurchaseQuantityCard({purchaseQty,
       return;
     }
     setPayOpen(true);
-  };
-
-  const onPickPayment = async (target: "scanner" | "phonepe" | "gpay") => {
-    if (payBusy) return;
-    setPayBusy(target);
-    try {
-      // Payee details come from Business Settings → UPI ID (editable per
-      // tenant). Offline / unset → the apps still open with the amount
-      // pre-filled and let the user pick the payee.
-      let vpa = "";
-      let payee = "";
-      try {
-        const scope = await getMyAdminScope();
-        const s = await apiGetBusinessSettings(scope);
-        vpa = (s?.upiId || "").trim();
-        payee = (s?.businessName || "").trim();
-      } catch {
-        /* offline — proceed without payee prefill */
-      }
-      const params = new URLSearchParams();
-      if (vpa) params.set("pa", vpa);
-      if (payee) params.set("pn", payee);
-      params.set("am", purchaseAmount.toFixed(2)); // exact Total Cost
-      params.set("cu", "INR");
-      params.set("tn", "Trip purchase payment");
-      const upiUrl = `upi://pay?${params.toString()}`;
-      if (Platform.OS === "android") {
-        // Native app: proper package-targeted VIEW intent.
-        const packageName =
-          target === "phonepe"
-            ? "com.phonepe.app"
-            : target === "gpay"
-              ? "com.google.android.apps.nbu.paisa.user"
-              : undefined;
-        await IntentLauncher.startActivityAsync(
-          "android.intent.action.VIEW",
-          packageName ? { data: upiUrl, packageName } : { data: upiUrl },
-        );
-        setPayOpen(false);
-      } else if (Platform.OS === "web") {
-        // Android Chrome CAN hand UPI links to installed apps — an
-        // intent:// URL targets the exact app (PhonePe / GPay), a bare
-        // upi:// URL opens the system chooser (Scanner). iOS browsers
-        // use the apps' own schemes.
-        const qs = params.toString();
-        const isAndroidBrowser =
-          typeof navigator !== "undefined" &&
-          /Android/i.test(navigator.userAgent);
-        let url: string;
-        if (isAndroidBrowser) {
-          const pkg =
-            target === "phonepe"
-              ? "com.phonepe.app"
-              : target === "gpay"
-                ? "com.google.android.apps.nbu.paisa.user"
-                : null;
-          url = pkg
-            ? `intent://pay?${qs}#Intent;scheme=upi;package=${pkg};end`
-            : `upi://pay?${qs}`;
-        } else {
-          url =
-            target === "phonepe"
-              ? `phonepe://pay?${qs}`
-              : target === "gpay"
-                ? `tez://upi/pay?${qs}`
-                : `upi://pay?${qs}`;
-        }
-        window.location.href = url;
-        setPayOpen(false);
-        // Hand-off heuristic: when a payment app takes over, the browser
-        // tab backgrounds within a moment. Still visible after 1.8s →
-        // nothing handled the link → the spec'd "not installed" message.
-        setTimeout(() => {
-          if (document.visibilityState === "visible") {
-            toast.error("Payment app not installed.");
-          }
-        }, 1800);
-      } else {
-        const schemeUrl =
-          target === "phonepe"
-            ? upiUrl.replace("upi://", "phonepe://")
-            : target === "gpay"
-              ? upiUrl.replace("upi://pay", "tez://upi/pay")
-              : upiUrl;
-        const can = await Linking.canOpenURL(schemeUrl).catch(() => false);
-        if (!can) throw new Error("not-installed");
-        await Linking.openURL(schemeUrl);
-        setPayOpen(false);
-      }
-    } catch {
-      toast.error("Payment app not installed.");
-    } finally {
-      setPayBusy(null);
-    }
   };
 
   return (
@@ -368,57 +267,16 @@ export function PurchaseQuantityCard({purchaseQty,
         </View>
       </View>
       {children}
-      {/* Pay Now chooser — small centered popup, no page navigation. */}
-      <Modal
+      {/* Pay Now — scan the supplier's UPI QR, confirm payee + amount,
+          then fire the standard UPI intent. Strictly an OUTGOING
+          supplier payment; nothing here collects money. */}
+      <SupplierPayFlow
         visible={payOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPayOpen(false)}
-      >
-        <View style={styles.payBackdrop}>
-          <Pressable
-            testID="pay-now-backdrop"
-            style={StyleSheet.absoluteFill}
-            onPress={() => setPayOpen(false)}
-          />
-          <View style={styles.payCard} testID="pay-now-popup">
-            <Text style={styles.payTitle}>
-              Pay {formatCurrency(purchaseAmount)}
-            </Text>
-            <Text style={styles.paySub}>Select payment app</Text>
-            {(
-              [
-                { key: "scanner", label: "Scanner", icon: "scan-outline", tint: colors.brand },
-                { key: "phonepe", label: "PhonePe", icon: "phone-portrait-outline", tint: "#5F259F" },
-                { key: "gpay", label: "Google Pay", icon: "logo-google", tint: "#1A73E8" },
-              ] as const
-            ).map((o) => (
-              <Pressable
-                key={o.key}
-                testID={`pay-option-${o.key}`}
-                onPress={() => onPickPayment(o.key)}
-                disabled={payBusy !== null}
-                style={({ pressed }) => [
-                  styles.payOption,
-                  pressed && { opacity: 0.85 },
-                ]}
-              >
-                <View
-                  style={[styles.payOptionIcon, { backgroundColor: `${o.tint}1A` }]}
-                >
-                  {payBusy === o.key ? (
-                    <ActivityIndicator size={16} color={o.tint} />
-                  ) : (
-                    <Ionicons name={o.icon} size={18} color={o.tint} />
-                  )}
-                </View>
-                <Text style={styles.payOptionText}>{o.label}</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.muted} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      </Modal>
+        amount={purchaseAmount}
+        tripId={tripId}
+        onClose={() => setPayOpen(false)}
+        onPaid={onPurchasePaid}
+      />
     </View>
   );
 }
@@ -523,52 +381,5 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 11,
     fontWeight: "800",
-  },
-  payBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(15,23,42,0.45)",
-    justifyContent: "center",
-    padding: spacing.lg,
-  },
-  payCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  payTitle: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-    textAlign: "center",
-  },
-  paySub: {
-    fontSize: 11,
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 2,
-    marginBottom: spacing.sm,
-  },
-  payOption: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-  },
-  payOptionIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  payOptionText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.onSurface,
   },
 });

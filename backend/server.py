@@ -486,6 +486,12 @@ class Trip(BaseModel):
     # - "advance" (default): deducts from the supervisor's cash advance.
     # - "admin_paid":  admin paid the purchase directly; no ledger deduction.
     paymentSource: Optional[str] = "advance"
+    # Outgoing supplier payment recorded via Pay Now (UPI QR scan).
+    purchasePaidVia: Optional[str] = None
+    purchasePaidAt: Optional[str] = None
+    purchasePaidToName: Optional[str] = None
+    purchasePaidToVpa: Optional[str] = None
+    purchasePaidAmount: Optional[float] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
     # When this trip has been billed on a GST invoice, its debit is not
@@ -665,8 +671,6 @@ class BusinessSettings(BaseModel):
     bankAccountNumber: Optional[str] = ""
     bankIfsc: Optional[str] = ""
     bankBranch: Optional[str] = ""
-    # Payee UPI ID used by the Pay Now deep-links (PhonePe / GPay / Scanner).
-    upiId: Optional[str] = ""
     updatedAt: str = Field(default_factory=now_iso)
 
 
@@ -685,7 +689,6 @@ class BusinessPatch(BaseModel):
     bankAccountNumber: Optional[str] = None
     bankIfsc: Optional[str] = None
     bankBranch: Optional[str] = None
-    upiId: Optional[str] = None
 
 
 # ---------- Security helpers ----------
@@ -888,7 +891,6 @@ def _empty_business_settings() -> Dict[str, Any]:
         "bankAccountNumber": "",
         "bankIfsc": "",
         "bankBranch": "",
-        "upiId": "",
         "updatedAt": now_iso(),
     }
 

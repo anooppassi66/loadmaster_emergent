@@ -1,0 +1,638 @@
+/**
+ * SupplierPayFlow — the Pay Now flow for OUTGOING supplier/vendor
+ * payments only. This is never a collection / "Receive Money" flow.
+ *
+ *   1. Scan    — device camera scans the supplier's UPI QR code
+ *                (`upi://pay?pa=…&pn=…`). Camera permission is asked in
+ *                context (the user just tapped Pay Now); blocked state
+ *                offers "Open Settings". Web gets a paste fallback
+ *                because browsers may lack a usable camera.
+ *   2. Confirm — "Pay ₹<Total Cost> to <Payee Name>" with the UPI ID
+ *                shown. The amount ALWAYS comes from the card's
+ *                existing Total Cost — it is never editable here.
+ *   3. Pay     — standard UPI intent with pa/pn + the exact amount:
+ *                Android app → VIEW intent (system UPI app chooser),
+ *                Android Chrome → upi:// handoff, iOS → Linking.
+ *   4. Result  — Android app: RESULT_OK (-1) marks success, anything
+ *                else (or a Status=FAILED response) is treated as
+ *                cancelled/failed. Browsers / iOS can't report results,
+ *                so the user confirms manually after returning.
+ *                Success → purchasePaid* fields saved on the trip (when
+ *                tripId is known) + "Payment Successful".
+ *                Cancel/fail → the purchase is NOT marked paid.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import * as IntentLauncher from "expo-intent-launcher";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, monoFont, radius, spacing } from "./theme";
+import { formatCurrency, updateTrip } from "./store";
+import { useToast } from "./Toast";
+
+export type SupplierPaymentInfo = {
+  purchasePaidVia: "upi";
+  purchasePaidAt: string;
+  purchasePaidToName: string;
+  purchasePaidToVpa: string;
+  purchasePaidAmount: number;
+};
+
+type ScannedPayee = { vpa: string; name: string };
+
+/** Parse a UPI QR payload like `upi://pay?pa=vendor@okhdfc&pn=Vendor` —
+ *  a bare `vendor@bank` handle is also accepted (payee name unknown). */
+function parseUpiQr(raw: string): ScannedPayee | null {
+  try {
+    const t = raw.trim();
+    if (!t) return null;
+    if (/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(t)) return { vpa: t, name: "" };
+    const m = t.match(/^upi:\/\/pay\?(.+)$/i);
+    if (!m) return null;
+    const params = new URLSearchParams(m[1]);
+    const vpa = (params.get("pa") || "").trim();
+    if (!vpa) return null;
+    return { vpa, name: (params.get("pn") || "").trim() };
+  } catch {
+    return null;
+  }
+}
+
+export function SupplierPayFlow({
+  visible,
+  amount,
+  tripId,
+  onClose,
+  onPaid,
+}: {
+  visible: boolean;
+  /** The existing Total Cost (Quantity × Rate) — read-only here. */
+  amount: number;
+  /** When set, a successful payment is written onto the trip at once. */
+  tripId?: string;
+  onClose: () => void;
+  /** Hosts without a trip id yet (Add Trip create form) merge this
+   *  into their own save payload. */
+  onPaid?: (info: SupplierPaymentInfo) => void;
+}) {
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const [stage, setStage] = useState<"scan" | "confirm" | "verify">("scan");
+  const [payee, setPayee] = useState<ScannedPayee | null>(null);
+  const [scanError, setScanError] = useState("");
+  const [manual, setManual] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [camError, setCamError] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const scannedRef = useRef(false);
+
+  // Fresh state every time the flow opens.
+  useEffect(() => {
+    if (!visible) return;
+    setStage("scan");
+    setPayee(null);
+    setScanError("");
+    setManual("");
+    setBusy(false);
+    setCamError(false);
+    scannedRef.current = false;
+  }, [visible]);
+
+  // Camera permission is requested only in this context (clear user
+  // intent: they tapped Pay Now). Nothing is asked at app start. Web
+  // handles its own getUserMedia prompt inside CameraView.
+  useEffect(() => {
+    if (!visible || Platform.OS === "web") return;
+    if (permission && !permission.granted && permission.canAskAgain) {
+      requestPermission();
+    }
+  }, [visible, permission, requestPermission]);
+
+  const onScanned = useCallback((raw: string) => {
+    if (scannedRef.current) return;
+    const p = parseUpiQr(raw);
+    if (!p) {
+      // Keep scanning — just flag that the last frame wasn't a UPI QR.
+      setScanError("Not a UPI QR code — scan the supplier's payment QR");
+      return;
+    }
+    scannedRef.current = true;
+    setScanError("");
+    setPayee(p);
+    setStage("confirm");
+  }, []);
+
+  const markPaid = useCallback(async () => {
+    const info: SupplierPaymentInfo = {
+      purchasePaidVia: "upi",
+      purchasePaidAt: new Date().toISOString(),
+      purchasePaidToName: payee?.name || "",
+      purchasePaidToVpa: payee?.vpa || "",
+      purchasePaidAmount: amount,
+    };
+    if (tripId) {
+      try {
+        await updateTrip(tripId, info);
+      } catch {
+        /* offline — the sync outbox replays it */
+      }
+    }
+    onPaid?.(info);
+    toast.success("Payment Successful");
+    onClose();
+  }, [amount, payee, tripId, onPaid, onClose, toast]);
+
+  const cancelUnpaid = useCallback(
+    (msg: string) => {
+      toast.error(msg);
+      onClose();
+    },
+    [onClose, toast],
+  );
+
+  const launchPayment = useCallback(async () => {
+    if (!payee || busy) return;
+    setBusy(true);
+    const params = new URLSearchParams();
+    params.set("pa", payee.vpa);
+    if (payee.name) params.set("pn", payee.name);
+    params.set("am", amount.toFixed(2)); // exact Total Cost
+    params.set("cu", "INR");
+    params.set("tn", "Supplier payment");
+    const upiUrl = `upi://pay?${params.toString()}`;
+    try {
+      if (Platform.OS === "android") {
+        // No package target → the system shows every installed UPI app.
+        const res = await IntentLauncher.startActivityAsync(
+          "android.intent.action.VIEW",
+          { data: upiUrl },
+        );
+        const blob = `${res?.data ?? ""} ${JSON.stringify(res?.extra ?? {})}`;
+        const failed = /status\s*=\s*fail/i.test(blob);
+        if (res && res.resultCode === -1 && !failed) {
+          await markPaid();
+        } else {
+          cancelUnpaid("Payment cancelled — purchase not marked as paid.");
+        }
+      } else if (Platform.OS === "web") {
+        // Android Chrome hands upi:// to the installed UPI apps.
+        window.location.href = upiUrl;
+        // Browsers can't report the outcome — confirm after returning.
+        setStage("verify");
+      } else {
+        const can = await Linking.canOpenURL(upiUrl).catch(() => false);
+        if (!can) throw new Error("no-upi-app");
+        await Linking.openURL(upiUrl);
+        setStage("verify");
+      }
+    } catch {
+      cancelUnpaid("Payment app not installed.");
+    } finally {
+      setBusy(false);
+    }
+  }, [payee, busy, amount, markPaid, cancelUnpaid]);
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={st.root}>
+        {/* Header */}
+        <View style={[st.header, { paddingTop: insets.top + spacing.md }]}>
+          <Text style={st.title}>
+            {stage === "scan"
+              ? "Scan Supplier's UPI QR"
+              : stage === "confirm"
+                ? "Confirm Payment"
+                : "Finish in Your UPI App"}
+          </Text>
+          <Pressable
+            testID="pay-flow-close"
+            onPress={onClose}
+            hitSlop={10}
+            style={({ pressed }) => [st.closeBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="close" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
+
+        {stage === "scan" ? (
+          <View style={st.scanBody}>
+            {Platform.OS === "web" ? (
+              // Browsers: attempt the camera (QR decode works on HTTPS);
+              // on any failure the paste box below is the fallback.
+              camError ? null : (
+                <View style={st.cameraWrap}>
+                  <CameraView
+                    style={StyleSheet.absoluteFill}
+                    facing="back"
+                    barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                    onBarcodeScanned={(e) => onScanned(e.data)}
+                    onMountError={() => setCamError(true)}
+                  />
+                  <View pointerEvents="none" style={st.frameWrap}>
+                    <View style={st.frame} />
+                  </View>
+                </View>
+              )
+            ) : !permission ? (
+              <ActivityIndicator color="#FFFFFF" size="large" />
+            ) : permission.granted ? (
+              <View style={st.cameraWrap}>
+                <CameraView
+                  style={StyleSheet.absoluteFill}
+                  facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                  onBarcodeScanned={(e) => onScanned(e.data)}
+                  onMountError={() => setCamError(true)}
+                />
+                {/* Viewfinder frame */}
+                <View pointerEvents="none" style={st.frameWrap}>
+                  <View style={st.frame} />
+                </View>
+              </View>
+            ) : permission.canAskAgain ? (
+              <View style={st.permBox}>
+                <Ionicons name="camera-outline" size={40} color="#FFFFFF" />
+                <Text style={st.permText}>
+                  Camera access is needed to scan the supplier&apos;s UPI QR
+                  code.
+                </Text>
+                <Pressable
+                  testID="pay-allow-camera"
+                  onPress={() => requestPermission()}
+                  style={({ pressed }) => [
+                    st.primaryBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={st.primaryBtnText}>Allow Camera</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={st.permBox}>
+                <Ionicons name="camera-outline" size={40} color="#FFFFFF" />
+                <Text style={st.permText}>
+                  Camera access is blocked. Enable it in Settings to scan the
+                  supplier&apos;s UPI QR code.
+                </Text>
+                <Pressable
+                  testID="pay-open-settings"
+                  onPress={() => Linking.openSettings()}
+                  style={({ pressed }) => [
+                    st.primaryBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={st.primaryBtnText}>Open Settings</Text>
+                </Pressable>
+              </View>
+            )}
+
+            {scanError ? (
+              <Text style={st.scanError} testID="pay-scan-error">
+                {scanError}
+              </Text>
+            ) : null}
+            <Text style={st.hint}>
+              Point at the supplier&apos;s PhonePe / Google Pay / Paytm QR
+            </Text>
+
+            {/* Web / no-camera fallback: paste the QR contents or a bare
+                UPI ID. Keeps the flow testable end-to-end in a browser. */}
+            {Platform.OS === "web" ? (
+              <View style={st.manualBox}>
+                <TextInput
+                  testID="pay-manual-upi"
+                  placeholder="Paste UPI QR link or UPI ID"
+                  placeholderTextColor="rgba(255,255,255,0.55)"
+                  value={manual}
+                  onChangeText={setManual}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={st.manualInput}
+                />
+                <Pressable
+                  testID="pay-manual-continue"
+                  onPress={() => {
+                    scannedRef.current = false;
+                    onScanned(manual);
+                  }}
+                  style={({ pressed }) => [
+                    st.primaryBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={st.primaryBtnText}>Continue</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          /* ── Confirm / Verify — same compact card language as the
+               rest of the app ── */
+          <View style={st.confirmBody}>
+            <View style={st.card} testID="pay-confirm-card">
+              <Text style={st.cardKicker}>
+                {stage === "confirm" ? "PAY" : "PAYING"}
+              </Text>
+              <Text style={st.cardAmount} testID="pay-confirm-amount">
+                {formatCurrency(amount)}
+              </Text>
+              <Text style={st.cardTo}>to</Text>
+              <Text style={st.cardPayee} testID="pay-confirm-payee">
+                {payee?.name || payee?.vpa}
+              </Text>
+              {payee?.name ? (
+                <Text style={st.cardVpa} testID="pay-confirm-vpa">
+                  {payee.vpa}
+                </Text>
+              ) : null}
+              <Text style={st.cardNote}>Amount = Total Cost of this trip</Text>
+
+              {stage === "confirm" ? (
+                <>
+                  <Pressable
+                    testID="pay-confirm-pay"
+                    onPress={launchPayment}
+                    disabled={busy}
+                    style={({ pressed }) => [
+                      st.primaryBtn,
+                      (pressed || busy) && { opacity: 0.85 },
+                    ]}
+                  >
+                    {busy ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Ionicons
+                          name="arrow-up-circle"
+                          size={16}
+                          color="#FFFFFF"
+                        />
+                        <Text style={st.primaryBtnText}>Pay Now</Text>
+                      </>
+                    )}
+                  </Pressable>
+                  <Pressable
+                    testID="pay-confirm-rescan"
+                    onPress={() => {
+                      scannedRef.current = false;
+                      setPayee(null);
+                      setStage("scan");
+                    }}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      st.linkBtn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Text style={st.linkText}>Scan a different QR</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="pay-confirm-cancel"
+                    onPress={() =>
+                      cancelUnpaid("Payment cancelled — purchase not marked as paid.")
+                    }
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      st.linkBtn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Text style={st.cancelText}>Cancel</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={st.verifyText}>
+                    Complete the payment in your UPI app, then come back and
+                    confirm.
+                  </Text>
+                  <Pressable
+                    testID="pay-verify-done"
+                    onPress={markPaid}
+                    disabled={busy}
+                    style={({ pressed }) => [
+                      st.primaryBtn,
+                      (pressed || busy) && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                    <Text style={st.primaryBtnText}>Payment Done — Save</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="pay-verify-cancel"
+                    onPress={() =>
+                      cancelUnpaid("Payment not completed — not marked as paid.")
+                    }
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      st.linkBtn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Text style={st.cancelText}>Cancel</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const st = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#0B1220",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  title: {
+    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scanBody: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+  },
+  cameraWrap: {
+    flex: 1,
+    borderRadius: radius.md,
+    overflow: "hidden",
+    backgroundColor: "#000000",
+  },
+  frameWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  frame: {
+    width: 230,
+    height: 230,
+    borderWidth: 3,
+    borderColor: colors.success,
+    borderRadius: 18,
+    backgroundColor: "transparent",
+  },
+  permBox: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  permText: {
+    color: "rgba(255,255,255,0.85)",
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 19,
+  },
+  scanError: {
+    color: "#FCA5A5",
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "center",
+    marginTop: spacing.md,
+  },
+  hint: {
+    color: "rgba(255,255,255,0.65)",
+    fontSize: 12,
+    textAlign: "center",
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  manualBox: {
+    gap: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  manualInput: {
+    backgroundColor: "rgba(255,255,255,0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.25)",
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    color: "#FFFFFF",
+    fontSize: 14,
+  },
+  confirmBody: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.lg,
+    alignItems: "center",
+  },
+  cardKicker: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    color: colors.muted,
+  },
+  cardAmount: {
+    fontFamily: monoFont,
+    fontSize: 30,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginTop: 4,
+  },
+  cardTo: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: spacing.sm,
+  },
+  cardPayee: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.onSurface,
+    textAlign: "center",
+  },
+  cardVpa: {
+    fontFamily: monoFont,
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  cardNote: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  verifyText: {
+    fontSize: 12.5,
+    color: colors.onSurfaceSecondary,
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  primaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: colors.success,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    alignSelf: "stretch",
+  },
+  primaryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  linkBtn: {
+    marginTop: spacing.sm,
+    paddingVertical: 6,
+  },
+  linkText: {
+    color: colors.brand,
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  cancelText: {
+    color: colors.muted,
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+});

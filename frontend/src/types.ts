@@ -178,6 +178,13 @@ export type Trip = {
    * Defaults to "advance" for backward-compatibility.
    */
   paymentSource?: "advance" | "admin_paid";
+  /** Outgoing supplier payment recorded via Pay Now (UPI QR scan).
+   *  Set together when the payment succeeds; all absent when unpaid. */
+  purchasePaidVia?: "upi";
+  purchasePaidAt?: string;
+  purchasePaidToName?: string;
+  purchasePaidToVpa?: string;
+  purchasePaidAmount?: number;
 };
 
 export type UserRole = "super_admin" | "admin" | "supervisor" | "driver";

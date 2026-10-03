@@ -39,6 +39,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
+import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { hasAccess, useAuth } from "../src/auth";
@@ -195,6 +196,11 @@ export default function AddTripScreen() {
   const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
     "advance",
   );
+  // Set when the purchase is paid via Pay Now (UPI QR scan) while this
+  // form is open — merged into the save payload so a brand-new trip
+  // carries its payment record from the start.
+  const [purchasePaidInfo, setPurchasePaidInfo] =
+    useState<SupplierPaymentInfo | null>(null);
   // The paymentSource saved on the trip record being edited (may be
   // undefined for legacy trips). Admins don't see the Payment Type
   // picker, so on edit/approve we write THIS back verbatim — publishing
@@ -856,6 +862,11 @@ export default function AddTripScreen() {
           : editing
             ? originalPaymentSource
             : "admin_paid",
+      // If the purchase was paid via Pay Now (UPI QR scan) during this
+      // form session, carry the payment record with the save. On edit
+      // the flow already persisted it directly, so this rewrite is
+      // idempotent there.
+      ...(purchasePaidInfo ?? {}),
     };
     // Attribute the trip to whoever completes & saves this form. For
     // brand-new trips that's the creator; for quick-created "new" trips
@@ -1332,6 +1343,8 @@ export default function AddTripScreen() {
             onChangeRoyaltyPhoto={setRoyaltyPhoto}
             qtyError={errors.purchaseQuantity}
             rateError={errors.purchaseRate}
+            tripId={editing && editId ? String(editId) : undefined}
+            onPurchasePaid={setPurchasePaidInfo}
           >
             {showPaymentType ? (
               <View style={styles.paymentSourceWrap} testID="payment-source">

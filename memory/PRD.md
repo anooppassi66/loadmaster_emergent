@@ -1,5 +1,14 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — Pay Now = outgoing supplier UPI payment via QR scan)
+- **Pay Now (in the existing Total Cost pill) opens a full-screen QR scanner** (`/app/frontend/src/SupplierPayFlow.tsx`, `expo-camera` QR-only). Strictly OUTGOING supplier/vendor payment — no receive/collect flow anywhere. Loading popup design untouched otherwise.
+- Flow: scan supplier's UPI QR (`upi://pay?pa=…&pn=…` parsed; invalid QR → inline "Not a UPI QR code") → confirmation card "Pay ₹<Total Cost> to <Payee Name>" + UPI ID (amount always = existing Total Cost, never editable) → Pay Now fires the standard UPI intent (Android app: package-less VIEW intent → system UPI chooser; Android Chrome: `upi://` handoff; iOS: Linking) → success saves `purchasePaidVia/At/ToName/ToVpa/Amount` on the trip + "Payment Successful" toast; cancel/fail → "not marked as paid" toast, nothing saved.
+- Result detection: Android app uses `startActivityAsync` resultCode (RESULT_OK −1, with Status=FAILED scan of the response). Browser/iOS can't report outcomes → "Payment Done — Save" manual confirm stage.
+- Persistence: Loading sheet passes `tripId` (saved instantly via updateTrip); Add Trip create-form merges the payment info into its save payload (`purchasePaidInfo` state); edit form does both (idempotent).
+- Camera permission: contextual request on opening the scanner; blocked → "Open Settings" (`Linking.openSettings()`). Web gets a paste-UPI-link fallback box (headless/no-camera safe). iOS camera usage text updated to cover QR scanning.
+- Reverted the previous Business-Settings "UPI ID" field + chooser popup (superseded by QR scan flow).
+- Fixed crash: `tripId={trip?.id}` (StartTripSheet renders with null trip while closed).
+
 ## Latest changes (Oct 2026 — Pay Now via UPI in the Total Cost pill)
 - **Pay Now button** sits next to the calculated amount in the existing Total Cost pill of the shared `PurchaseQuantityCard` (Loading popup + Add Trip page). Total Cost = Quantity × Rate was already live; the pill design is otherwise untouched.
 - Tapping Pay Now opens a small centered chooser — **Scanner / PhonePe / Google Pay** — showing the exact amount ("Pay ₹5,000.00"). No new page.
