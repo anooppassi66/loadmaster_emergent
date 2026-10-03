@@ -37,6 +37,7 @@ import {
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as IntentLauncher from "expo-intent-launcher";
+import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { formatCurrency, updateTrip } from "./store";
@@ -50,7 +51,11 @@ export type SupplierPaymentInfo = {
   purchasePaidAmount: number;
 };
 
-type ScannedPayee = { vpa: string; name: string };
+type ScannedPayee = {
+  vpa: string;
+  name: string;
+  rawParams?: Record<string, string>;
+};
 
 /**
  * WebQrScanner — the browser camera done properly. expo-camera's web
@@ -175,7 +180,11 @@ function parseUpiQr(raw: string): ScannedPayee | null {
     const params = new URLSearchParams(m[1]);
     const vpa = (params.get("pa") || "").trim();
     if (!vpa) return null;
-    return { vpa, name: (params.get("pn") || "").trim() };
+    const rawParams: Record<string, string> = {};
+    params.forEach((val, key) => {
+      rawParams[key] = val;
+    });
+    return { vpa, name: (params.get("pn") || "").trim(), rawParams };
   } catch {
     return null;
   }
@@ -273,47 +282,105 @@ export function SupplierPayFlow({
     [onClose, toast],
   );
 
-  const launchPayment = useCallback(async () => {
-    if (!payee || busy) return;
-    setBusy(true);
-    const params = new URLSearchParams();
-    params.set("pa", payee.vpa);
-    if (payee.name) params.set("pn", payee.name);
-    params.set("am", amount.toFixed(2)); // exact Total Cost
-    params.set("cu", "INR");
-    params.set("tn", "Supplier payment");
-    const upiUrl = `upi://pay?${params.toString()}`;
+  const copyUpiId = useCallback(async () => {
+    if (!payee?.vpa) return;
     try {
-      if (Platform.OS === "android") {
-        // No package target → the system shows every installed UPI app.
-        const res = await IntentLauncher.startActivityAsync(
-          "android.intent.action.VIEW",
-          { data: upiUrl },
-        );
-        const blob = `${res?.data ?? ""} ${JSON.stringify(res?.extra ?? {})}`;
-        const failed = /status\s*=\s*fail/i.test(blob);
-        if (res && res.resultCode === -1 && !failed) {
-          await markPaid();
-        } else {
-          cancelUnpaid("Payment cancelled — purchase not marked as paid.");
-        }
-      } else if (Platform.OS === "web") {
-        // Android Chrome hands upi:// to the installed UPI apps.
-        window.location.href = upiUrl;
-        // Browsers can't report the outcome — confirm after returning.
-        setStage("verify");
-      } else {
-        const can = await Linking.canOpenURL(upiUrl).catch(() => false);
-        if (!can) throw new Error("no-upi-app");
-        await Linking.openURL(upiUrl);
-        setStage("verify");
-      }
+      await Clipboard.setStringAsync(payee.vpa);
+      toast.success(`Copied UPI ID: ${payee.vpa}`);
     } catch {
-      cancelUnpaid("Payment app not installed.");
-    } finally {
-      setBusy(false);
+      toast.error("Could not copy UPI ID");
     }
-  }, [payee, busy, amount, markPaid, cancelUnpaid]);
+  }, [payee?.vpa, toast]);
+
+  const launchPayment = useCallback(
+    async (targetApp?: "any" | "phonepe" | "gpay") => {
+      if (!payee || busy) return;
+      setBusy(true);
+      const params = new URLSearchParams(payee.rawParams || {});
+      params.set("pa", payee.vpa);
+      if (payee.name) params.set("pn", payee.name);
+      params.set("am", amount.toFixed(2)); // exact Total Cost
+      params.set("cu", "INR");
+      if (!params.has("tn")) params.set("tn", "Supplier payment");
+      const upiUrl = `upi://pay?${params.toString()}`;
+      try {
+        if (Platform.OS === "android") {
+          const packageName =
+            targetApp === "phonepe"
+              ? "com.phonepe.app"
+              : targetApp === "gpay"
+                ? "com.google.android.apps.nbu.paisa.user"
+                : undefined;
+          const res = await IntentLauncher.startActivityAsync(
+            "android.intent.action.VIEW",
+            packageName ? { data: upiUrl, packageName } : { data: upiUrl },
+          );
+          const blob = `${res?.data ?? ""} ${JSON.stringify(res?.extra ?? {})}`;
+          const failed = /status\s*=\s*fail/i.test(blob);
+          if (res && res.resultCode === -1 && !failed) {
+            await markPaid();
+          } else {
+            // Keep on verify stage so user can manually confirm if app didn't return result
+            setStage("verify");
+          }
+        } else if (Platform.OS === "web") {
+          // Android Chrome: trigger custom scheme without navigating the window away
+          const isAndroid =
+            typeof navigator !== "undefined" &&
+            /Android/i.test(navigator.userAgent);
+          let targetUrl: string;
+          if (isAndroid) {
+            const pkg =
+              targetApp === "phonepe"
+                ? "com.phonepe.app"
+                : targetApp === "gpay"
+                  ? "com.google.android.apps.nbu.paisa.user"
+                  : null;
+            targetUrl = pkg
+              ? `intent://pay?${params.toString()}#Intent;scheme=upi;package=${pkg};end`
+              : `upi://pay?${params.toString()}`;
+          } else {
+            targetUrl =
+              targetApp === "phonepe"
+                ? `phonepe://pay?${params.toString()}`
+                : targetApp === "gpay"
+                  ? `tez://upi/pay?${params.toString()}`
+                  : `upi://pay?${params.toString()}`;
+          }
+          try {
+            const a = document.createElement("a");
+            a.href = targetUrl;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              try {
+                document.body.removeChild(a);
+              } catch {
+                /* noop */
+              }
+            }, 600);
+          } catch {
+            window.location.assign(targetUrl);
+          }
+          // Move to verify so user can confirm upon returning
+          setStage("verify");
+        } else {
+          const can = await Linking.canOpenURL(upiUrl).catch(() => false);
+          if (!can) throw new Error("no-upi-app");
+          await Linking.openURL(upiUrl);
+          setStage("verify");
+        }
+      } catch {
+        toast.error("Could not open payment app. Use 'Copy UPI ID' to pay directly.");
+        setStage("verify");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [payee, busy, amount, markPaid, toast],
+  );
 
   return (
     <Modal
@@ -466,10 +533,22 @@ export function SupplierPayFlow({
               <Text style={st.cardPayee} testID="pay-confirm-payee">
                 {payee?.name || payee?.vpa}
               </Text>
-              {payee?.name ? (
-                <Text style={st.cardVpa} testID="pay-confirm-vpa">
-                  {payee.vpa}
-                </Text>
+
+              {payee?.vpa ? (
+                <Pressable
+                  testID="pay-copy-vpa"
+                  onPress={copyUpiId}
+                  style={({ pressed }) => [
+                    st.vpaChip,
+                    pressed && { opacity: 0.75 },
+                  ]}
+                  hitSlop={8}
+                >
+                  <Text style={st.cardVpa} testID="pay-confirm-vpa">
+                    {payee.vpa}
+                  </Text>
+                  <Ionicons name="copy-outline" size={13} color={colors.brandPrimary} />
+                </Pressable>
               ) : null}
               <Text style={st.cardNote}>Amount = Total Cost of this trip</Text>
 
@@ -477,7 +556,7 @@ export function SupplierPayFlow({
                 <>
                   <Pressable
                     testID="pay-confirm-pay"
-                    onPress={launchPayment}
+                    onPress={() => launchPayment("any")}
                     disabled={busy}
                     style={({ pressed }) => [
                       st.primaryBtn,
@@ -493,10 +572,66 @@ export function SupplierPayFlow({
                           size={16}
                           color="#FFFFFF"
                         />
-                        <Text style={st.primaryBtnText}>Pay Now</Text>
+                        <Text style={st.primaryBtnText}>
+                          Pay {formatCurrency(amount)}
+                        </Text>
                       </>
                     )}
                   </Pressable>
+
+                  {/* Direct App Launchers */}
+                  <View style={st.directAppRow}>
+                    <Pressable
+                      testID="pay-app-phonepe"
+                      onPress={() => launchPayment("phonepe")}
+                      disabled={busy}
+                      style={({ pressed }) => [
+                        st.directAppBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="phone-portrait-outline"
+                        size={14}
+                        color="#5F259F"
+                      />
+                      <Text style={[st.directAppText, { color: "#5F259F" }]}>
+                        PhonePe
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      testID="pay-app-gpay"
+                      onPress={() => launchPayment("gpay")}
+                      disabled={busy}
+                      style={({ pressed }) => [
+                        st.directAppBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons name="logo-google" size={14} color="#1A73E8" />
+                      <Text style={[st.directAppText, { color: "#1A73E8" }]}>
+                        GPay
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      testID="pay-app-copy"
+                      onPress={copyUpiId}
+                      style={({ pressed }) => [
+                        st.directAppBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="copy-outline"
+                        size={14}
+                        color={colors.onSurface}
+                      />
+                      <Text style={st.directAppText}>Copy ID</Text>
+                    </Pressable>
+                  </View>
+
                   <Pressable
                     testID="pay-confirm-rescan"
                     onPress={() => {
@@ -529,8 +664,7 @@ export function SupplierPayFlow({
               ) : (
                 <>
                   <Text style={st.verifyText}>
-                    Complete the payment in your UPI app, then come back and
-                    confirm.
+                    Complete payment in your UPI app, then tap below to mark this trip purchase as paid.
                   </Text>
                   <Pressable
                     testID="pay-verify-done"
@@ -548,6 +682,19 @@ export function SupplierPayFlow({
                     />
                     <Text style={st.primaryBtnText}>Payment Done — Save</Text>
                   </Pressable>
+
+                  <Pressable
+                    testID="pay-verify-retry"
+                    onPress={() => setStage("confirm")}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      st.linkBtn,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Text style={st.linkText}>Try another payment app</Text>
+                  </Pressable>
+
                   <Pressable
                     testID="pay-verify-cancel"
                     onPress={() =>
@@ -698,8 +845,46 @@ const st = StyleSheet.create({
   cardVpa: {
     fontFamily: monoFont,
     fontSize: 12,
-    color: colors.muted,
-    marginTop: 2,
+    color: colors.brandPrimary,
+    fontWeight: "700",
+  },
+  vpaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    marginTop: 4,
+  },
+  directAppRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    width: "100%",
+    marginTop: spacing.sm,
+  },
+  directAppBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+  },
+  directAppText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
   cardNote: {
     fontSize: 11,

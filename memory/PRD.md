@@ -1,5 +1,13 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — Supplier Pay Flow fixes: no blank screens + Copy UPI ID option)
+- **Fixed white screen on browser payment launch**: replaced direct `window.location.href = upiUrl` (which unloaded the React DOM into a blank browser page) with a safe background link click (`a.click()`). The app stays alive and visible throughout payment.
+- **Added "Copy UPI ID" chip & Direct App buttons** (`/app/frontend/src/SupplierPayFlow.tsx`):
+  - Next to the payee UPI ID (e.g. `6302501652@ybl`), there is a one-tap **[📋 Copy]** chip that uses `expo-clipboard` to copy the VPA to clipboard and shows "Copied UPI ID".
+  - Dedicated buttons for **PhonePe**, **GPay**, and **UPI App** to launch directly into the chosen app.
+  - If PhonePe or a bank's fraud filter blocks a third-party deep link ("payment declined for security reasons"), the user can tap "Copy ID", open their payment app, paste the ID to pay, and tap "Payment Done — Save" upon returning.
+- **Trip Persistence**: On tapping "Payment Done — Save", the trip record stores `purchasePaidVia: "upi"`, `purchasePaidAmount`, `purchasePaidToName`, `purchasePaidToVpa`, and `purchasePaidAt`.
+
 ## Latest changes (Oct 2026 — QR scanner sharpness + auto-detection fix)
 - **Browser scanner rewritten** (`WebQrScanner` inside `SupplierPayFlow.tsx`): expo-camera's web path used a low-res getUserMedia with no focus control (blurred preview, no detection). Now: hi-res stream (1920×1080 ideal, `focusMode: "continuous"` set at getUserMedia AND re-applied via `applyConstraints`), decode via Chrome's native `BarcodeDetector` (qr_code, 200ms polling). Handles every standard PhonePe / GPay / Paytm `upi://pay?pa=…&pn=…` QR + bare VPA handles. No camera / no BarcodeDetector (e.g. Safari) → paste-UPI fallback box remains.
 - Native (Expo Go / APK) path unchanged — CameraView autofocuses by default there.
