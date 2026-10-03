@@ -163,7 +163,13 @@ export function PurchaseQuantityCard({purchaseQty,
       }
       setPayOpen(false);
     } catch {
-      toast.error("Payment app not installed.");
+      toast.error(
+        // Browsers can never host UPI apps — say so plainly instead of
+        // the (there misleading) "not installed" message.
+        Platform.OS === "web"
+          ? "UPI payment works only in the Android app — open this app in Expo Go or the installed APK to pay."
+          : "Payment app not installed.",
+      );
     } finally {
       setPayBusy(null);
     }
