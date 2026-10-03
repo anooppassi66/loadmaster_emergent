@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, monoFont, radius, spacing } from "./theme";
 
@@ -90,11 +90,31 @@ function ToastHost({
 }) {
   const insets = useSafeAreaInsets();
   const visible = items.length > 0;
-  // Wrapping the toast layer in its own transparent Modal guarantees it
-  // sits above every other Modal in the tree — including the Give
-  // Advance / Settle Paid popups. On both iOS and Android a Modal
-  // mounted AFTER another Modal is drawn on top, and this one mounts
-  // dynamically whenever a toast fires so the ordering is always right.
+  const layer = (
+    <View
+      pointerEvents="box-none"
+      style={[styles.host, { paddingTop: insets.top + spacing.md }]}
+    >
+      {items.map((it) => (
+        <ToastCard key={it.id} item={it} onDismiss={onDismiss} />
+      ))}
+    </View>
+  );
+  // Web: RN-web Modal portals stack by mount order, and the bottom
+  // sheets force `zIndex: 999` on their fixed backdrops — which beats
+  // a default-stacked Modal portal and clips the toast. So on web we
+  // skip the Modal entirely and render a plain fixed layer with a much
+  // higher z-index in the root stacking context. Guaranteed on top.
+  if (Platform.OS === "web") {
+    if (!visible) return null;
+    return (
+      <View pointerEvents="box-none" style={styles.hostWeb}>
+        {layer}
+      </View>
+    );
+  }
+  // Native: a transparent Modal mounted AFTER every other Modal is
+  // drawn on top — including the Give Advance / Settle Paid popups.
   return (
     <Modal
       visible={visible}
@@ -105,14 +125,7 @@ function ToastHost({
       presentationStyle="overFullScreen"
       onRequestClose={() => {}}
     >
-      <View
-        pointerEvents="box-none"
-        style={[styles.host, { paddingTop: insets.top + spacing.md }]}
-      >
-        {items.map((it) => (
-          <ToastCard key={it.id} item={it} onDismiss={onDismiss} />
-        ))}
-      </View>
+      {layer}
     </Modal>
   );
 }
@@ -248,6 +261,15 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: "center",
     zIndex: 9999,
+  },
+  // Web-only outer layer: fixed to the viewport with a z-index far above
+  // the bottom sheets' fixed backdrops (zIndex 999).
+  hostWeb: {
+    position: "fixed" as any,
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 99999,
   },
   card: {
     flexDirection: "row",

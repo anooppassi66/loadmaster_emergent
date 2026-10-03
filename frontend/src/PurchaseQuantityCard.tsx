@@ -136,6 +136,7 @@ export function PurchaseQuantityCard({purchaseQty,
       params.set("tn", "Trip purchase payment");
       const upiUrl = `upi://pay?${params.toString()}`;
       if (Platform.OS === "android") {
+        // Native app: proper package-targeted VIEW intent.
         const packageName =
           target === "phonepe"
             ? "com.phonepe.app"
@@ -146,11 +147,46 @@ export function PurchaseQuantityCard({purchaseQty,
           "android.intent.action.VIEW",
           packageName ? { data: upiUrl, packageName } : { data: upiUrl },
         );
+        setPayOpen(false);
+      } else if (Platform.OS === "web") {
+        // Android Chrome CAN hand UPI links to installed apps — an
+        // intent:// URL targets the exact app (PhonePe / GPay), a bare
+        // upi:// URL opens the system chooser (Scanner). iOS browsers
+        // use the apps' own schemes.
+        const qs = params.toString();
+        const isAndroidBrowser =
+          typeof navigator !== "undefined" &&
+          /Android/i.test(navigator.userAgent);
+        let url: string;
+        if (isAndroidBrowser) {
+          const pkg =
+            target === "phonepe"
+              ? "com.phonepe.app"
+              : target === "gpay"
+                ? "com.google.android.apps.nbu.paisa.user"
+                : null;
+          url = pkg
+            ? `intent://pay?${qs}#Intent;scheme=upi;package=${pkg};end`
+            : `upi://pay?${qs}`;
+        } else {
+          url =
+            target === "phonepe"
+              ? `phonepe://pay?${qs}`
+              : target === "gpay"
+                ? `tez://upi/pay?${qs}`
+                : `upi://pay?${qs}`;
+        }
+        window.location.href = url;
+        setPayOpen(false);
+        // Hand-off heuristic: when a payment app takes over, the browser
+        // tab backgrounds within a moment. Still visible after 1.8s →
+        // nothing handled the link → the spec'd "not installed" message.
+        setTimeout(() => {
+          if (document.visibilityState === "visible") {
+            toast.error("Payment app not installed.");
+          }
+        }, 1800);
       } else {
-        // Web browsers can't host UPI apps — go straight to the spec'd
-        // message instead of trusting RN-web's canOpenURL (it resolves
-        // true even when nothing can handle the scheme).
-        if (Platform.OS === "web") throw new Error("not-installed");
         const schemeUrl =
           target === "phonepe"
             ? upiUrl.replace("upi://", "phonepe://")
@@ -160,16 +196,10 @@ export function PurchaseQuantityCard({purchaseQty,
         const can = await Linking.canOpenURL(schemeUrl).catch(() => false);
         if (!can) throw new Error("not-installed");
         await Linking.openURL(schemeUrl);
+        setPayOpen(false);
       }
-      setPayOpen(false);
     } catch {
-      toast.error(
-        // Browsers can never host UPI apps — say so plainly instead of
-        // the (there misleading) "not installed" message.
-        Platform.OS === "web"
-          ? "UPI payment works only in the Android app — open this app in Expo Go or the installed APK to pay."
-          : "Payment app not installed.",
-      );
+      toast.error("Payment app not installed.");
     } finally {
       setPayBusy(null);
     }
