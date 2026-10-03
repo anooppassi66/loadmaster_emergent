@@ -2,11 +2,14 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
 import { useToast } from "./Toast";
+import { listMyUnreadNotifications } from "./store";
+import { useSyncedLoader } from "./sync";
 import type { UserPermissions } from "./types";
 
 type IonName = React.ComponentProps<typeof Ionicons>["name"];
@@ -58,6 +61,26 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const { user } = useAuth();
   const router = useRouter();
   const toast = useToast();
+
+  // Unread notification count — badges the Trips tab. Reloads on mount
+  // and whenever the sync bus fires (polls, other devices, mark-read).
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const loadUnread = useCallback(async () => {
+    if (!user) {
+      setUnreadNotifs(0);
+      return;
+    }
+    try {
+      const list = await listMyUnreadNotifications();
+      setUnreadNotifs(list.length);
+    } catch {
+      /* keep last known count */
+    }
+  }, [user]);
+  useEffect(() => {
+    loadUnread();
+  }, [loadUnread]);
+  useSyncedLoader(loadUnread);
 
   // Show every tab the user's role is entitled to. Denied per-tab
   // permissions no longer HIDE the tab — instead we mark it disabled
@@ -169,6 +192,15 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               color={iconColor}
             />
           )}
+          {/* Unread-notification count lives on the Trips tab (the
+              All Trips header bell was removed). Hidden at zero. */}
+          {route.name === "trips" && unreadNotifs > 0 ? (
+            <View style={styles.tabBadge} testID="tab-trips-notif-badge">
+              <Text style={styles.tabBadgeText}>
+                {unreadNotifs > 99 ? "99+" : unreadNotifs}
+              </Text>
+            </View>
+          ) : null}
         </View>
         <Text style={[styles.label, { color: textColor }]}>
           {label}
@@ -298,6 +330,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
+  },
+  tabBadge: {
+    position: "absolute",
+    top: -6,
+    right: 8,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: colors.error,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+  },
+  tabBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9.5,
+    fontWeight: "800",
+    lineHeight: 11,
   },
   label: {
     fontSize: 11,

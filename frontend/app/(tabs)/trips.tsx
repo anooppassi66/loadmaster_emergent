@@ -211,10 +211,10 @@ export default function TripsScreen() {
   // refetches automatically.
   useSyncedLoader(load);
 
-  // For supervisors: count their own pending drafts (drives the bell badge)
-  // and detect when one of their drafts flips to published (drives the
-  // celebratory toast). We track previously-seen draft IDs in a ref so we
-  // only fire the toast once per approval.
+  // For supervisors: track their own pending drafts to detect when one
+  // flips to published (drives the celebratory toast). We track
+  // previously-seen draft IDs in a ref so we only fire the toast once
+  // per approval.
   const seenDraftIdsRef = useRef<Set<string> | null>(null);
   const myPendingDrafts = useMemo(
     () =>
@@ -225,20 +225,6 @@ export default function TripsScreen() {
         : [],
     [trips, isSupervisor, me?.id],
   );
-  const myDraftCount = myPendingDrafts.length;
-
-  // For Admins & Super Admins: count of supervisor-submitted drafts in
-  // their scope that are still awaiting approval. This drives the same
-  // notification bell so admins never miss a fresh submission.
-  const adminPendingDraftsCount = useMemo(() => {
-    if (isSupervisor) return 0;
-    return trips.filter((t) => t.status === "draft").length;
-  }, [trips, isSupervisor]);
-  const followUpsCount = useMemo(
-    () => customers.filter((c) => c.followUp).length,
-    [customers],
-  );
-  const adminBellCount = followUpsCount + adminPendingDraftsCount;
 
   useEffect(() => {
     if (!isSupervisor || !me?.id) return;
@@ -566,54 +552,9 @@ export default function TripsScreen() {
           )}
         </View>
         <View style={styles.headerActions}>
-          {me ? (
-            <Pressable
-              testID="trips-followups-bell"
-              onPress={() => {
-                if (isSupervisor) {
-                  toast.show(
-                    myDraftCount > 0
-                      ? `⏳ ${myDraftCount} draft${myDraftCount > 1 ? "s" : ""} waiting for admin approval`
-                      : "✅ No drafts pending — you're all caught up!",
-                  );
-                } else {
-                  // Give admins a quick verbal breakdown before routing to
-                  // the full notifications list.
-                  if (adminPendingDraftsCount > 0) {
-                    toast.show(
-                      `📝 ${adminPendingDraftsCount} draft${adminPendingDraftsCount > 1 ? "s" : ""} from your supervisors awaiting your approval`,
-                    );
-                  }
-                  router.push("/notifications");
-                }
-              }}
-              style={({ pressed }) => [
-                styles.iconAction,
-                pressed && { opacity: 0.75 },
-              ]}
-              hitSlop={6}
-            >
-              <Ionicons
-                name="notifications"
-                size={20}
-                color={colors.brandPrimary}
-              />
-              {(isSupervisor ? myDraftCount : adminBellCount) > 0 ? (
-                <View
-                  style={[
-                    styles.bellBadge,
-                    !isSupervisor && adminPendingDraftsCount > 0
-                      ? styles.bellBadgeAmber
-                      : null,
-                  ]}
-                >
-                  <Text style={styles.bellBadgeText}>
-                    {isSupervisor ? myDraftCount : adminBellCount}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          ) : null}
+          {/* Notification bell + count badge removed from this header —
+              unread alerts now badge the Trips tab in the bottom
+              navigation instead. */}
           {/* Expense + Attendance shortcuts removed per user request
               (Sep 2026). Both are still reachable from the supervisor
               Home Quick Actions grid — the top-bar is intentionally
@@ -1672,31 +1613,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
     position: "relative",
-  },
-  bellBadge: {
-    position: "absolute",
-    top: -3,
-    right: -3,
-    minWidth: 16,
-    height: 16,
-    paddingHorizontal: 4,
-    borderRadius: 8,
-    backgroundColor: "#DC2626",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  // Amber badge signals a supervisor draft nudge (as opposed to plain
-  // follow-up reminders which stay red).
-  bellBadgeAmber: {
-    backgroundColor: colors.warning,
-  },
-  bellBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "900",
-    lineHeight: 10,
   },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   searchRow: {
