@@ -448,6 +448,16 @@ class Driver(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class LoadingPoint(BaseModel):
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    name: str
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 class Trip(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
@@ -1754,6 +1764,7 @@ async def _delete_customer_cascade(
 
 make_crud("customers", "customers", Customer)
 make_crud("materials", "materials", Material)
+make_crud("loading_points", "loading_points", LoadingPoint)
 make_crud("vehicles", "vehicles", Vehicle)
 make_crud("drivers", "drivers", Driver)
 make_crud("system_notifications", "system_notifications", SystemNotification)
@@ -1847,6 +1858,7 @@ async def sync(since: Optional[str] = None):
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
         "system_notifications": await _fetch("system_notifications"),
+        "loading_points": await _fetch("loading_points"),
     }
 
 

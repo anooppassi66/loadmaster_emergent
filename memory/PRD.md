@@ -2997,3 +2997,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   2. `app/(tabs)/trips.tsx` draft card chip falls back to `tripRouteKm(item)` (live pin-to-pin calc) when `distanceKm` is null, so ALL existing trips with saved pins show KM without any data migration.
 - `src/TripDistanceRow.tsx` `tripRouteKm` now prefers the stored `distanceKm` first so Trip Overview / Driver Dashboard / Draft cards always show the same number.
 - Verified live as admin Ravi on All Trips: draft cards Jah DC 93 → "📏 0.4 km" and Sandeep DC 92 → "📏 11.4 km" (both computed from their real saved pins). Lint clean.
+
+## 2026-10-03 — KM on Sale/Published Cards + Loading Points Now Sync Across Devices
+- Root cause of "km missing" on the Lakescap DC 95 card: the trip had `loadingPointId`/`loadingPointName` but NO `loadingLat/Lng` (its "Kukatpally" loading point carried no copied pin), and — deeper — the `loading_points` collection was NEVER synced: backend had no CRUD route and `/api/sync` didn't return it, so points stayed on whichever phone created them.
+- Backend (`server.py`): added `LoadingPoint` pydantic model, registered `make_crud("loading_points", …)`, and added `loading_points` to the `/api/sync` payload. Device-created loading points (name + GPS pin) now propagate to every device like any other entity.
+- Frontend (`src/sync.ts`): `loading_points` added to `ENTITY_KEYS` + the merge loop, so polls pull points into the local cache.
+- Display healing (`src/TripDistanceRow.tsx`): `tripRouteKm(trip, loadingPoints?)` — when the trip row lacks a loading pin, it resolves the origin from the saved Loading Point (by id, then by case-insensitive name) before giving up. Order: stored `distanceKm` → trip's own pins → saved point's pin.
+- All three trip-card surfaces now pass their loaded loading points: All Trips draft/sale cards (`(tabs)/trips.tsx`), Trip Overview (`trip-overview.tsx` — `loadingPoints` threaded into the module-level `TripCard` as a prop), and Driver Dashboard (`driver-dashboard.tsx`).
+- Verified live as admin Ravi: Lakescap DC 95 card (Kukatpally → Kokapet) shows "📏 12.9 km"; draft chips unchanged. Lint clean; backend restarted; `/api/sync` returns `loading_points`.

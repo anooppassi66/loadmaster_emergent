@@ -47,6 +47,7 @@ import {
   listBhattas,
   listDriverAttendance,
   listExpenses,
+  listLoadingPoints,
   listTripsForDriver,
   signOut,
   updateTrip,
@@ -60,7 +61,7 @@ import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
 import { useAuth } from "../src/auth";
-import type { Attendance, Driver, DriverBhatta, Expense, Trip } from "../src/types";
+import type { Attendance, Driver, DriverBhatta, Expense, LoadingPoint, Trip } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 
@@ -149,6 +150,7 @@ export default function DriverDashboardScreen() {
   const [attendanceList, setAttendanceList] = useState<Attendance[]>([]);
   const [driverExpenses, setDriverExpenses] = useState<Expense[]>([]);
   const [bhattas, setBhattas] = useState<DriverBhatta[]>([]);
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   // Bhatta tab form state — mirrors the admin Allowances / Bhatta
   // Details screen exactly (amount + date + note, Save Bhatta).
   // Clearing / deleting entries stays an admin-only action.
@@ -176,18 +178,20 @@ export default function DriverDashboardScreen() {
       router.replace("/login");
       return;
     }
-    const [d, ts, att, exps, bhs] = await Promise.all([
+    const [d, ts, att, exps, bhs, lp] = await Promise.all([
       getDriver(user.driverId),
       listTripsForDriver(user.driverId),
       listDriverAttendance(user.driverId),
       listExpenses(),
       listBhattas(user.driverId),
+      listLoadingPoints(),
     ]);
     setDriver(d);
     setTrips(ts);
     setAttendanceList(att);
     setDriverExpenses(exps.filter((e) => e.driverId === user.driverId));
     setBhattas(bhs);
+    setLoadingPoints(lp);
     // MY WALLET hero card numbers — same aggregator the admin's
     // Advances page uses, so the driver sees the exact same balance
     // their admin sees on the driver advance card.
@@ -1146,7 +1150,11 @@ export default function DriverDashboardScreen() {
                 <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
                 {/* Loading → End distance (great-circle), appears only
                     when both pins have been saved. */}
-                <TripDistanceRow trip={t} testID={`driver-trip-distance-${t.id}`} />
+                <TripDistanceRow
+                  trip={t}
+                  loadingPoints={loadingPoints}
+                  testID={`driver-trip-distance-${t.id}`}
+                />
                 <View style={styles.tripRow}>
                   <Ionicons name="cube-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={1}>

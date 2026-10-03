@@ -18,6 +18,7 @@ import {
   getMyAdminScope,
   listCustomers,
   listDrivers,
+  listLoadingPoints,
   listMaterials,
   listQuotes,
   listTrips,
@@ -25,7 +26,7 @@ import {
   listVehicles,
   signOut,
 } from "../../src/store";
-import type { Customer, Driver, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
+import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
@@ -88,6 +89,7 @@ export default function TripsScreen() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
   const [query, setQuery] = useState("");
@@ -142,13 +144,14 @@ export default function TripsScreen() {
     } catch {
       serverTrips = null; // fall through to local cache
     }
-    const [c, m, v, dr, us, qs] = await Promise.all([
+    const [c, m, v, dr, us, qs, lp] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listUsers(),
       listQuotes(),
+      listLoadingPoints(),
     ]);
     const t = serverTrips ?? (await listTrips());
     // Primary sort: newest-created first. If both share a createdAt (or one
@@ -166,6 +169,7 @@ export default function TripsScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    setLoadingPoints(lp);
     setUsers(us);
     setInvoices(qs);
     // Supervisor wallet snapshot no longer fetched here — the Home tab
@@ -1041,7 +1045,7 @@ export default function TripsScreen() {
                   const km =
                     item.distanceKm != null && item.distanceKm > 0
                       ? item.distanceKm
-                      : tripRouteKm(item);
+                      : tripRouteKm(item, loadingPoints);
                   if (km == null || km <= 0) return null;
                   return <MiniChip label={`📏 ${km} km`} tone="info" />;
                 })()}

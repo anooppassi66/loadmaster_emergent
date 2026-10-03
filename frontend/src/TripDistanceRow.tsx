@@ -11,17 +11,38 @@ import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { haversineKm } from "./geo";
 import { colors, spacing } from "./theme";
-import type { Trip } from "./types";
+import type { LoadingPoint, Trip } from "./types";
 
-/** Great-circle km between loading pin and end/site pin, or `null`.
- *  Prefers the stored `distanceKm` (written when the trip ended) so
- *  every surface shows the same number. */
-export function tripRouteKm(trip: Trip): number | null {
+/**
+ * Great-circle km between loading pin and end/site pin, or `null`.
+ * Prefers the stored `distanceKm` (written when the trip ended) so
+ * every surface shows the same number. When the trip row itself is
+ * missing the loading pin, falls back to the saved Loading Point's
+ * coordinates (matched by id, then by name) so trips whose pin was
+ * never copied still show KM on devices that know the point.
+ */
+export function tripRouteKm(
+  trip: Trip,
+  loadingPoints?: LoadingPoint[],
+): number | null {
   if (trip.distanceKm != null && trip.distanceKm > 0) return trip.distanceKm;
-  const from =
+  let from =
     trip.loadingLat != null && trip.loadingLng != null
       ? { lat: trip.loadingLat, lng: trip.loadingLng }
       : null;
+  if (!from && loadingPoints && loadingPoints.length > 0) {
+    const want = (trip.loadingPointName || "").trim().toLowerCase();
+    const lp =
+      loadingPoints.find((p) => p.id === trip.loadingPointId) ||
+      (want
+        ? loadingPoints.find(
+            (p) => p.name.trim().toLowerCase() === want,
+          )
+        : undefined);
+    if (lp && lp.lat != null && lp.lng != null) {
+      from = { lat: lp.lat, lng: lp.lng };
+    }
+  }
   const toEnd =
     trip.deliveryLat != null && trip.deliveryLng != null
       ? { lat: trip.deliveryLat, lng: trip.deliveryLng }
@@ -34,12 +55,14 @@ export function tripRouteKm(trip: Trip): number | null {
 
 export function TripDistanceRow({
   trip,
+  loadingPoints,
   testID,
 }: {
   trip: Trip;
+  loadingPoints?: LoadingPoint[];
   testID?: string;
 }) {
-  const km = tripRouteKm(trip);
+  const km = tripRouteKm(trip, loadingPoints);
   if (km == null) return null;
   return (
     <View style={styles.row} testID={testID}>

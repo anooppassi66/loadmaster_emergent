@@ -20,6 +20,7 @@ import {
   formatDate,
   getCurrentUser,
   listDrivers,
+  listLoadingPoints,
   listTrips,
   pushSystemNotification,
   restoreTrip,
@@ -30,7 +31,7 @@ import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
 import { TripDistanceRow } from "../src/TripDistanceRow";
-import type { Driver, Trip } from "../src/types";
+import type { Driver, LoadingPoint, Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
 /**
@@ -130,6 +131,7 @@ export default function TripOverviewScreen() {
   const toast = useToast();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [active, setActive] = useState<TabKey>("new");
   const [refreshing, setRefreshing] = useState(false);
   // Driver-assignment state — the trip whose "Assign Driver" button was
@@ -141,9 +143,14 @@ export default function TripOverviewScreen() {
   const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
 
   const load = useCallback(async () => {
-    const [list, dr] = await Promise.all([listTrips(), listDrivers()]);
+    const [list, dr, lp] = await Promise.all([
+      listTrips(),
+      listDrivers(),
+      listLoadingPoints(),
+    ]);
     setTrips(list);
     setDrivers(dr);
+    setLoadingPoints(lp);
   }, []);
 
   useFocusEffect(
@@ -483,6 +490,7 @@ export default function TripOverviewScreen() {
                 <TripCard
                   key={t.id}
                   trip={t}
+                  loadingPoints={loadingPoints}
                   statusColor={
                     t.status === "completed"
                       ? "#16A34A"
@@ -562,6 +570,7 @@ function TripCard({
   trip,
   statusColor,
   statusLabel,
+  loadingPoints,
   onOpen,
   onCancel,
   onDelete,
@@ -574,6 +583,7 @@ function TripCard({
   trip: Trip;
   statusColor: string;
   statusLabel: string;
+  loadingPoints?: LoadingPoint[];
   onOpen: () => void;
   onCancel?: () => void;
   onDelete?: () => void;
@@ -640,7 +650,11 @@ function TripCard({
       <TripPaidBadge trip={trip} testID={`trip-paid-badge-${trip.id}`} />
       {/* Loading-pin → End-pin great-circle distance, hidden until
           both pins exist. */}
-      <TripDistanceRow trip={trip} testID={`trip-distance-${trip.id}`} />
+      <TripDistanceRow
+        trip={trip}
+        loadingPoints={loadingPoints}
+        testID={`trip-distance-${trip.id}`}
+      />
       <View style={styles.rowLine}>
         <Ionicons name="cube-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText}>{trip.materialName || "-"}</Text>
