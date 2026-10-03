@@ -1,5 +1,10 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — QR scanner sharpness + auto-detection fix)
+- **Browser scanner rewritten** (`WebQrScanner` inside `SupplierPayFlow.tsx`): expo-camera's web path used a low-res getUserMedia with no focus control (blurred preview, no detection). Now: hi-res stream (1920×1080 ideal, `focusMode: "continuous"` set at getUserMedia AND re-applied via `applyConstraints`), decode via Chrome's native `BarcodeDetector` (qr_code, 200ms polling). Handles every standard PhonePe / GPay / Paytm `upi://pay?pa=…&pn=…` QR + bare VPA handles. No camera / no BarcodeDetector (e.g. Safari) → paste-UPI fallback box remains.
+- Native (Expo Go / APK) path unchanged — CameraView autofocuses by default there.
+- Verified: stubbed-detector run auto-advanced scan → confirm ("₹5,000.00 to Lakshmi Aggregates / vendor@okhdfc") with zero taps; paste fallback and invalid-QR error still intact.
+
 ## Latest changes (Oct 2026 — Pay Now = outgoing supplier UPI payment via QR scan)
 - **Pay Now (in the existing Total Cost pill) opens a full-screen QR scanner** (`/app/frontend/src/SupplierPayFlow.tsx`, `expo-camera` QR-only). Strictly OUTGOING supplier/vendor payment — no receive/collect flow anywhere. Loading popup design untouched otherwise.
 - Flow: scan supplier's UPI QR (`upi://pay?pa=…&pn=…` parsed; invalid QR → inline "Not a UPI QR code") → confirmation card "Pay ₹<Total Cost> to <Payee Name>" + UPI ID (amount always = existing Total Cost, never editable) → Pay Now fires the standard UPI intent (Android app: package-less VIEW intent → system UPI chooser; Android Chrome: `upi://` handoff; iOS: Linking) → success saves `purchasePaidVia/At/ToName/ToVpa/Amount` on the trip + "Payment Successful" toast; cancel/fail → "not marked as paid" toast, nothing saved.

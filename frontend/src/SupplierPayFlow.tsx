@@ -52,6 +52,117 @@ export type SupplierPaymentInfo = {
 
 type ScannedPayee = { vpa: string; name: string };
 
+/**
+ * WebQrScanner — the browser camera done properly. expo-camera's web
+ * path uses a low-res getUserMedia with no focus control, which is why
+ * the preview looked blurred and QRs never decoded. Here we request a
+ * high-resolution stream with CONTINUOUS AUTOFOCUS (sharp QR pixels)
+ * and decode with Chrome's native BarcodeDetector (fast, on-device,
+ * reads every standard PhonePe / Google Pay / Paytm UPI QR). Any
+ * failure → onError, and the paste fallback below takes over.
+ */
+function WebQrScanner({
+  onScan,
+  onError,
+}: {
+  onScan: (data: string) => void;
+  onError: () => void;
+}) {
+  const videoEl = useRef<HTMLVideoElement | null>(null);
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    let stream: MediaStream | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    (async () => {
+      try {
+        const constraints: any = {
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            // High-res stream — default VGA is exactly what made the QR
+            // look blurred and undecodable.
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            // Continuous autofocus (honored by Chrome on Android).
+            focusMode: "continuous",
+          },
+        };
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (stopped) throw new Error("unmounted");
+        const v = videoEl.current;
+        if (!v) throw new Error("no-video");
+        v.srcObject = stream;
+        v.muted = true;
+        v.setAttribute("playsinline", "true");
+        await v.play().catch(() => {});
+        // Some devices only honor autofocus via applyConstraints after
+        // the track is live — best effort, harmless when unsupported.
+        try {
+          const track = stream.getVideoTracks()[0];
+          await (track as any).applyConstraints({
+            advanced: [{ focusMode: "continuous" } as any],
+          });
+        } catch {
+          /* best effort */
+        }
+
+        const Detector = (window as any).BarcodeDetector;
+        if (!Detector) throw new Error("no-barcode-detector");
+        const detector = new Detector({ formats: ["qr_code"] });
+
+        const tick = async () => {
+          if (stopped) return;
+          try {
+            if (v.readyState >= 2) {
+              const codes = await detector.detect(v);
+              if (codes && codes.length && codes[0].rawValue) {
+                onScanRef.current(String(codes[0].rawValue));
+                return; // parent advances to the confirm stage
+              }
+            }
+          } catch {
+            /* keep polling */
+          }
+          timer = setTimeout(tick, 200);
+        };
+        tick();
+      } catch {
+        if (!stopped) onErrorRef.current();
+      }
+    })();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  // Plain DOM <video> — RN-web renders lowercase tags as real elements.
+  return (
+    <video
+      ref={videoEl as any}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+      }}
+      muted
+      playsInline
+    />
+  );
+}
+
 /** Parse a UPI QR payload like `upi://pay?pa=vendor@okhdfc&pn=Vendor` —
  *  a bare `vendor@bank` handle is also accepted (payee name unknown). */
 function parseUpiQr(raw: string): ScannedPayee | null {
@@ -233,16 +344,14 @@ export function SupplierPayFlow({
         {stage === "scan" ? (
           <View style={st.scanBody}>
             {Platform.OS === "web" ? (
-              // Browsers: attempt the camera (QR decode works on HTTPS);
-              // on any failure the paste box below is the fallback.
+              // Browser: hi-res autofocus stream + native BarcodeDetector
+              // (WebQrScanner). On any failure the paste box below is
+              // the fallback.
               camError ? null : (
                 <View style={st.cameraWrap}>
-                  <CameraView
-                    style={StyleSheet.absoluteFill}
-                    facing="back"
-                    barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-                    onBarcodeScanned={(e) => onScanned(e.data)}
-                    onMountError={() => setCamError(true)}
+                  <WebQrScanner
+                    onScan={onScanned}
+                    onError={() => setCamError(true)}
                   />
                   <View pointerEvents="none" style={st.frameWrap}>
                     <View style={st.frame} />
