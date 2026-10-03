@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
 import { useToast } from "./Toast";
-import { listMyUnreadNotifications } from "./store";
+import { listTrips } from "./store";
 import { useSyncedLoader } from "./sync";
 import type { UserPermissions } from "./types";
 
@@ -62,25 +62,36 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const router = useRouter();
   const toast = useToast();
 
-  // Unread notification count — badges the Trips tab. Reloads on mount
-  // and whenever the sync bus fires (polls, other devices, mark-read).
-  const [unreadNotifs, setUnreadNotifs] = useState(0);
-  const loadUnread = useCallback(async () => {
+  // Trips-tab badge = exact count of DRAFT trips still in the
+  // "DRAFT — needs sale details" state. Supervisors count only their
+  // own drafts; admins / super admins count every draft in their
+  // tenant scope (listTrips is already scope-filtered). Hidden at 0.
+  // Reloads on mount and on every sync-bus fire, so the count updates
+  // automatically when a draft is created, completed, edited, or
+  // removed — on this device or any other.
+  const [draftCount, setDraftCount] = useState(0);
+  const loadDraftCount = useCallback(async () => {
     if (!user) {
-      setUnreadNotifs(0);
+      setDraftCount(0);
       return;
     }
     try {
-      const list = await listMyUnreadNotifications();
-      setUnreadNotifs(list.length);
+      const trips = await listTrips();
+      setDraftCount(
+        user.role === "supervisor"
+          ? trips.filter(
+              (t) => t.status === "draft" && t.createdByUserId === user.id,
+            ).length
+          : trips.filter((t) => t.status === "draft").length,
+      );
     } catch {
       /* keep last known count */
     }
   }, [user]);
   useEffect(() => {
-    loadUnread();
-  }, [loadUnread]);
-  useSyncedLoader(loadUnread);
+    loadDraftCount();
+  }, [loadDraftCount]);
+  useSyncedLoader(loadDraftCount);
 
   // Show every tab the user's role is entitled to. Denied per-tab
   // permissions no longer HIDE the tab — instead we mark it disabled
@@ -192,12 +203,12 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               color={iconColor}
             />
           )}
-          {/* Unread-notification count lives on the Trips tab (the
-              All Trips header bell was removed). Hidden at zero. */}
-          {route.name === "trips" && unreadNotifs > 0 ? (
-            <View style={styles.tabBadge} testID="tab-trips-notif-badge">
+          {/* Draft-count badge on the Trips tab — exact number of
+              "DRAFT — needs sale details" trips. Hidden at zero. */}
+          {route.name === "trips" && draftCount > 0 ? (
+            <View style={styles.tabBadge} testID="tab-trips-draft-badge">
               <Text style={styles.tabBadgeText}>
-                {unreadNotifs > 99 ? "99+" : unreadNotifs}
+                {draftCount > 99 ? "99+" : draftCount}
               </Text>
             </View>
           ) : null}
