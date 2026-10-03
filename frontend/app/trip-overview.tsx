@@ -29,6 +29,7 @@ import { PickerModal } from "../src/Picker";
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
+import { TripDistanceRow } from "../src/TripDistanceRow";
 import type { Driver, Trip } from "../src/types";
 import { useToast } from "../src/Toast";
 
@@ -637,6 +638,9 @@ function TripCard({
       {/* "Supplier Paid ✓ · payee · date" — appears only once the
           Pay Now QR flow has marked this trip's purchase paid. */}
       <TripPaidBadge trip={trip} testID={`trip-paid-badge-${trip.id}`} />
+      {/* Loading-pin → End-pin great-circle distance, hidden until
+          both pins exist. */}
+      <TripDistanceRow trip={trip} testID={`trip-distance-${trip.id}`} />
       <View style={styles.rowLine}>
         <Ionicons name="cube-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText}>{trip.materialName || "-"}</Text>

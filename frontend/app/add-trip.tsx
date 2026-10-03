@@ -1343,7 +1343,7 @@ export default function AddTripScreen() {
             onChangeRoyaltyPhoto={setRoyaltyPhoto}
             qtyError={errors.purchaseQuantity}
             rateError={errors.purchaseRate}
-            tripId={editing && editId ? String(editId) : undefined}
+            tripId={editing && params.editId ? String(params.editId) : undefined}
             onPurchasePaid={setPurchasePaidInfo}
           >
             {showPaymentType ? (

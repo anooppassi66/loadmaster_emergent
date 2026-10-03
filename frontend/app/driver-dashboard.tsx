@@ -54,6 +54,7 @@ import {
 import { StartTripSheet, EndTripSheet } from "../src/TripFlowSheets";
 import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
+import { TripDistanceRow } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
@@ -1143,6 +1144,9 @@ export default function DriverDashboardScreen() {
                 {/* "Supplier Paid ✓ · payee · date" — only for trips
                     whose purchase was paid via the Pay Now QR flow. */}
                 <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
+                {/* Loading → End distance (great-circle), appears only
+                    when both pins have been saved. */}
+                <TripDistanceRow trip={t} testID={`driver-trip-distance-${t.id}`} />
                 <View style={styles.tripRow}>
                   <Ionicons name="cube-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={1}>

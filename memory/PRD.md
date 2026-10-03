@@ -2982,3 +2982,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Backend `Trip` model already accepts `purchasePaid*` fields (server.py ~line 490), so badge data survives delta sync.
 - Verified live as admin Ravi: trip card shows green "Supplier Paid · Lakshmi Quarry · 03 Oct" pill; Driver Dashboard (Sathi) renders unchanged with no badge on unpaid trips. Lint clean on all touched files.
 - Test data note: trip `murubhud-pb63n85` (Sandeep · 6MM, New tab) was marked paid directly in DB (with `updatedAt` bump so delta sync propagates it) to verify the badge; also `mu3mir1h-zdyq4hk` (older M.Sand trip). Harmless demo data.
+
+## 2026-10-03 — Crash Fix (Approve/Draft) + Loading→End Route Distance on Trip Cards
+- **Crash fix**: `app/add-trip.tsx` line 1346 used an undefined `editId` reference inside the SupplierPayFlow tripId prop, which blew up the page as soon as it rendered in edit/approve mode ("editId is not defined"). Changed to `params.editId` (the actual `useLocalSearchParams` key already in scope). Approve and Save Draft now open without crashing.
+- **Route distance on trip cards**: new `src/TripDistanceRow.tsx` computes the great-circle distance between the trip's Loading pin and End pin via existing `haversineKm` (falls back to the legacy `siteLat/Lng` when `deliveryLat/Lng` is empty). Renders a compact "📏 Route: 13.9 km (approx)" row under the Supplier Paid badge in both `app/trip-overview.tsx` (admin + supervisor) and `app/driver-dashboard.tsx` (driver). Hidden entirely when either pin is missing.
+- **Route distance in End Trip popup**: `src/TripFlowSheets.tsx` EndTripSheet now shows the same "Route: X km (approx)" line below the site-location picker the moment the driver drops the end pin — using the trip's `loadingLat/Lng` from the earlier Start Trip step. Helpful confirmation of trip length before saving.
+- Everything is purely computed from existing coordinate fields — no new DB fields, no new user input, no backend changes.
+- Verified live as admin Ravi: trip card renders green Supplier Paid badge and `Route: 13.9 km (approx)` row together under the status timeline; lint clean on all touched files.

@@ -55,7 +55,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
-import { getCurrentCoords } from "./geo";
+import { getCurrentCoords, haversineKm } from "./geo";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
@@ -756,6 +756,29 @@ export function EndTripSheet({
             {locError}
           </Text>
         ) : null}
+        {/* Live Loading → End distance (great-circle). Shown as soon
+            as the end pin is placed so the driver sees the trip
+            length before saving. Needs the trip's loading pin to
+            exist — otherwise skip the row. */}
+        {(() => {
+          const km =
+            trip && trip.loadingLat != null && trip.loadingLng != null && lat != null && lng != null
+              ? haversineKm(
+                  { lat: trip.loadingLat, lng: trip.loadingLng },
+                  { lat, lng },
+                )
+              : null;
+          if (km == null) return null;
+          return (
+            <View style={styles.distanceRow} testID="end-trip-distance">
+              <Ionicons name="speedometer-outline" size={14} color={colors.brand} />
+              <Text style={styles.distanceText}>
+                Route: {km.toFixed(1)} km{" "}
+                <Text style={styles.distanceApprox}>(approx)</Text>
+              </Text>
+            </View>
+          );
+        })()}
       </View>
 
       <Pressable
@@ -907,6 +930,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     marginTop: 6,
+  },
+  distanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 8,
+  },
+  distanceText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  distanceApprox: {
+    color: colors.muted,
+    fontWeight: "500",
   },
   primaryBtn: {
     flexDirection: "row",
