@@ -13,8 +13,11 @@ import { haversineKm } from "./geo";
 import { colors, spacing } from "./theme";
 import type { Trip } from "./types";
 
-/** Great-circle km between loading pin and end/site pin, or `null`. */
+/** Great-circle km between loading pin and end/site pin, or `null`.
+ *  Prefers the stored `distanceKm` (written when the trip ended) so
+ *  every surface shows the same number. */
 export function tripRouteKm(trip: Trip): number | null {
+  if (trip.distanceKm != null && trip.distanceKm > 0) return trip.distanceKm;
   const from =
     trip.loadingLat != null && trip.loadingLng != null
       ? { lat: trip.loadingLat, lng: trip.loadingLng }

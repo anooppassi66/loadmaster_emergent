@@ -700,6 +700,16 @@ export function EndTripSheet({
         ...(!trip.siteLandmark && address
           ? { siteLandmark: address.split(",")[0].trim().slice(0, 60) }
           : {}),
+        // Persist the Loading → End great-circle distance so draft
+        // cards and ledgers can show KM without recomputing pins.
+        ...(trip.loadingLat != null && trip.loadingLng != null
+          ? {
+              distanceKm: haversineKm(
+                { lat: trip.loadingLat, lng: trip.loadingLng },
+                { lat, lng },
+              ),
+            }
+          : {}),
         status: "completed",
       });
       toast.success("Trip ended — marked Completed");

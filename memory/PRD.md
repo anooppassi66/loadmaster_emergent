@@ -2989,3 +2989,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Route distance in End Trip popup**: `src/TripFlowSheets.tsx` EndTripSheet now shows the same "Route: X km (approx)" line below the site-location picker the moment the driver drops the end pin — using the trip's `loadingLat/Lng` from the earlier Start Trip step. Helpful confirmation of trip length before saving.
 - Everything is purely computed from existing coordinate fields — no new DB fields, no new user input, no backend changes.
 - Verified live as admin Ravi: trip card renders green Supplier Paid badge and `Route: 13.9 km (approx)` row together under the status timeline; lint clean on all touched files.
+
+## 2026-10-03 — KM Distance Chip on Draft Cards (All Trips Tab)
+- The Draft cards in `app/(tabs)/trips.tsx` already had a `📏 km` MiniChip but it only rendered when `trip.distanceKm` was set — and nothing in the quick Create New Trip → Loading → End Trip flow ever wrote that field, so the chip never appeared.
+- Fix (two parts):
+  1. `src/TripFlowSheets.tsx` EndTripSheet now persists `distanceKm = haversineKm(loadingPin, endPin)` in the `updateTrip` payload when the driver ends a trip (only when the trip's loading pin exists). Future trips carry the number in the DB — ledgers/PDFs can use it directly.
+  2. `app/(tabs)/trips.tsx` draft card chip falls back to `tripRouteKm(item)` (live pin-to-pin calc) when `distanceKm` is null, so ALL existing trips with saved pins show KM without any data migration.
+- `src/TripDistanceRow.tsx` `tripRouteKm` now prefers the stored `distanceKm` first so Trip Overview / Driver Dashboard / Draft cards always show the same number.
+- Verified live as admin Ravi on All Trips: draft cards Jah DC 93 → "📏 0.4 km" and Sandeep DC 92 → "📏 11.4 km" (both computed from their real saved pins). Lint clean.

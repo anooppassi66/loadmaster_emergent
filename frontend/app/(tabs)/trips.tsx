@@ -31,6 +31,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
 import { DateField } from "../../src/DateField";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
@@ -1033,9 +1034,17 @@ export default function TripsScreen() {
                 />
                 <MiniChip label={`Qty ${displayQty}`} tone="neutral" />
                 <MiniChip label={`₹${displayRate}`} tone="neutral" />
-                {item.distanceKm != null && item.distanceKm > 0 ? (
-                  <MiniChip label={`📏 ${item.distanceKm} km`} tone="info" />
-                ) : null}
+                {(() => {
+                  // Stored distanceKm first (written at End Trip);
+                  // fall back to a live pin-to-pin calc for trips
+                  // saved before distanceKm was persisted.
+                  const km =
+                    item.distanceKm != null && item.distanceKm > 0
+                      ? item.distanceKm
+                      : tripRouteKm(item);
+                  if (km == null || km <= 0) return null;
+                  return <MiniChip label={`📏 ${km} km`} tone="info" />;
+                })()}
               </View>
               <View
                 style={[styles.rowBottomLine, { flexWrap: "wrap", gap: 4 }]}
