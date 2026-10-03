@@ -38,6 +38,7 @@ export default function BusinessSettingsScreen() {
   const [bankAcc, setBankAcc] = useState("");
   const [bankIfsc, setBankIfsc] = useState("");
   const [bankBranch, setBankBranch] = useState("");
+  const [upiId, setUpiId] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -55,6 +56,7 @@ export default function BusinessSettingsScreen() {
       setBankAcc(s.bankAccountNumber || "");
       setBankIfsc(s.bankIfsc || "");
       setBankBranch(s.bankBranch || "");
+      setUpiId(s.upiId || "");
     } catch (e: any) {
       toast.show(e?.message || "Failed to load settings", "error");
     }
@@ -82,6 +84,7 @@ export default function BusinessSettingsScreen() {
         bankAccountNumber: bankAcc.trim(),
         bankIfsc: bankIfsc.trim().toUpperCase(),
         bankBranch: bankBranch.trim(),
+        upiId: upiId.trim(),
       }, scope);
       toast.success("Business settings saved");
       router.back();
@@ -317,6 +320,20 @@ export default function BusinessSettingsScreen() {
             placeholder="Enter Branch"
             value={bankBranch}
             onChangeText={setBankBranch}
+          />
+
+          <Text style={styles.sectionHead}>
+            UPI PAYMENTS (used by Pay Now)
+          </Text>
+          <Field
+            testID="business-upi-id"
+            label="UPI ID"
+            placeholder="Enter UPI ID"
+            value={upiId}
+            onChangeText={(t) => setUpiId(t.replace(/\s+/g, ""))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            mono
           />
 
           <Button

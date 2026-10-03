@@ -14,15 +14,42 @@
  */
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import * as IntentLauncher from "expo-intent-launcher";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field } from "./ui";
 import { BillPhotoField } from "./BillPhotoField";
-import { formatCurrency } from "./store";
+import { formatCurrency, getMyAdminScope } from "./store";
+import { apiGetBusinessSettings } from "./api";
+import { useToast } from "./Toast";
 
-export function PurchaseQuantityCard({
-  purchaseQty,
+/**
+ * M.Ton quantity auto-decimal — lorries are weighed in two-digit
+ * tonnage, so the decimal point lands after the first two digits as
+ * the user types: 23900 → 23.900 · 12500 → 12.500 · 2350 → 23.50.
+ * Extra digits keep flowing after the decimal point. Applies ONLY to
+ * the M.Ton Quantity input — KG mode and the Rate field stay plain
+ * numeric entry.
+ */
+function formatTonQuantity(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  // A leading zero only clutters the integer part once decimals begin.
+  if (digits.length > 2) digits = digits.replace(/^0+/, "") || "0";
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+}
+
+export function PurchaseQuantityCard({purchaseQty,
   purchaseRate,
   onChangePurchaseQty,
   onChangePurchaseRate,
@@ -61,6 +88,86 @@ export function PurchaseQuantityCard({
     if (isNaN(q) || isNaN(r)) return 0;
     return +(q * r).toFixed(2);
   }, [purchaseQty, purchaseRate]);
+
+  // ── Pay Now (UPI) ────────────────────────────────────────────────
+  // Real UPI deep-links only. The amount is ALWAYS the exact Total Cost
+  // shown in the pill (Quantity × Rate, 2dp). Android fires the proper
+  // package-targeted VIEW intent — PhonePe: com.phonepe.app, Google Pay:
+  // com.google.android.apps.nbu.paisa.user; "Scanner" fires the generic
+  // upi:// intent so any installed UPI app's scan flow can handle it.
+  // iOS falls back to the apps' own URL schemes (phonepe://, tez://).
+  // If nothing can handle the intent → "Payment app not installed."
+  const toast = useToast();
+  const [payOpen, setPayOpen] = useState(false);
+  const [payBusy, setPayBusy] = useState<"scanner" | "phonepe" | "gpay" | null>(
+    null,
+  );
+
+  const onPayNow = () => {
+    if (purchaseAmount <= 0) {
+      toast.error("Enter quantity and rate first");
+      return;
+    }
+    setPayOpen(true);
+  };
+
+  const onPickPayment = async (target: "scanner" | "phonepe" | "gpay") => {
+    if (payBusy) return;
+    setPayBusy(target);
+    try {
+      // Payee details come from Business Settings → UPI ID (editable per
+      // tenant). Offline / unset → the apps still open with the amount
+      // pre-filled and let the user pick the payee.
+      let vpa = "";
+      let payee = "";
+      try {
+        const scope = await getMyAdminScope();
+        const s = await apiGetBusinessSettings(scope);
+        vpa = (s?.upiId || "").trim();
+        payee = (s?.businessName || "").trim();
+      } catch {
+        /* offline — proceed without payee prefill */
+      }
+      const params = new URLSearchParams();
+      if (vpa) params.set("pa", vpa);
+      if (payee) params.set("pn", payee);
+      params.set("am", purchaseAmount.toFixed(2)); // exact Total Cost
+      params.set("cu", "INR");
+      params.set("tn", "Trip purchase payment");
+      const upiUrl = `upi://pay?${params.toString()}`;
+      if (Platform.OS === "android") {
+        const packageName =
+          target === "phonepe"
+            ? "com.phonepe.app"
+            : target === "gpay"
+              ? "com.google.android.apps.nbu.paisa.user"
+              : undefined;
+        await IntentLauncher.startActivityAsync(
+          "android.intent.action.VIEW",
+          packageName ? { data: upiUrl, packageName } : { data: upiUrl },
+        );
+      } else {
+        // Web browsers can't host UPI apps — go straight to the spec'd
+        // message instead of trusting RN-web's canOpenURL (it resolves
+        // true even when nothing can handle the scheme).
+        if (Platform.OS === "web") throw new Error("not-installed");
+        const schemeUrl =
+          target === "phonepe"
+            ? upiUrl.replace("upi://", "phonepe://")
+            : target === "gpay"
+              ? upiUrl.replace("upi://pay", "tez://upi/pay")
+              : upiUrl;
+        const can = await Linking.canOpenURL(schemeUrl).catch(() => false);
+        if (!can) throw new Error("not-installed");
+        await Linking.openURL(schemeUrl);
+      }
+      setPayOpen(false);
+    } catch {
+      toast.error("Payment app not installed.");
+    } finally {
+      setPayBusy(null);
+    }
+  };
 
   return (
     <View style={styles.groupCard}>
@@ -169,7 +276,13 @@ export function PurchaseQuantityCard({
             label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
             placeholder="0.00"
             value={purchaseQty}
-            onChangeText={onChangePurchaseQty}
+            onChangeText={(v) =>
+              onChangePurchaseQty(
+                // M.Ton entry auto-places the decimal after the first
+                // two digits (23900 → 23.900). KG entry is untouched.
+                weightUnit === "ton" ? formatTonQuantity(v) : v,
+              )
+            }
             keyboardType="decimal-pad"
             mono
             error={qtyError}
@@ -193,11 +306,83 @@ export function PurchaseQuantityCard({
         <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
           Total Cost
         </Text>
-        <Text testID="add-trip-purchase-amount" style={[styles.totalPillValue, { color: "#92400E" }]}>
-          {formatCurrency(purchaseAmount)}
-        </Text>
+        <View style={styles.totalRight}>
+          <Text
+            testID="add-trip-purchase-amount"
+            style={[styles.totalPillValue, { color: "#92400E", flexShrink: 1 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
+            {formatCurrency(purchaseAmount)}
+          </Text>
+          {/* Pay Now — opens the small Scanner / PhonePe / Google Pay
+              chooser; pure addition, nothing else in the pill changed. */}
+          <Pressable
+            testID="pay-now-btn"
+            onPress={onPayNow}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.payNowBtn,
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <Ionicons name="wallet-outline" size={12} color="#FFFFFF" />
+            <Text style={styles.payNowText}>Pay Now</Text>
+          </Pressable>
+        </View>
       </View>
       {children}
+      {/* Pay Now chooser — small centered popup, no page navigation. */}
+      <Modal
+        visible={payOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPayOpen(false)}
+      >
+        <View style={styles.payBackdrop}>
+          <Pressable
+            testID="pay-now-backdrop"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPayOpen(false)}
+          />
+          <View style={styles.payCard} testID="pay-now-popup">
+            <Text style={styles.payTitle}>
+              Pay {formatCurrency(purchaseAmount)}
+            </Text>
+            <Text style={styles.paySub}>Select payment app</Text>
+            {(
+              [
+                { key: "scanner", label: "Scanner", icon: "scan-outline", tint: colors.brand },
+                { key: "phonepe", label: "PhonePe", icon: "phone-portrait-outline", tint: "#5F259F" },
+                { key: "gpay", label: "Google Pay", icon: "logo-google", tint: "#1A73E8" },
+              ] as const
+            ).map((o) => (
+              <Pressable
+                key={o.key}
+                testID={`pay-option-${o.key}`}
+                onPress={() => onPickPayment(o.key)}
+                disabled={payBusy !== null}
+                style={({ pressed }) => [
+                  styles.payOption,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View
+                  style={[styles.payOptionIcon, { backgroundColor: `${o.tint}1A` }]}
+                >
+                  {payBusy === o.key ? (
+                    <ActivityIndicator size={16} color={o.tint} />
+                  ) : (
+                    <Ionicons name={o.icon} size={18} color={o.tint} />
+                  )}
+                </View>
+                <Text style={styles.payOptionText}>{o.label}</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.muted} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -282,5 +467,72 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontWeight: "800",
     fontSize: 18,
+  },
+  totalRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 1,
+  },
+  payNowBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.success,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  payNowText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  payBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.45)",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  payCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  payTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    textAlign: "center",
+  },
+  paySub: {
+    fontSize: 11,
+    color: colors.muted,
+    textAlign: "center",
+    marginTop: 2,
+    marginBottom: spacing.sm,
+  },
+  payOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+  },
+  payOptionIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  payOptionText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
   },
 });

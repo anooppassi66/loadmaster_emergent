@@ -14,7 +14,8 @@
         "NSCameraUsageDescription": "Attach a photo of the bill to a trip",
         "NSPhotoLibraryUsageDescription": "Attach a bill photo from your library",
         "NSLocationWhenInUseUsageDescription": "Pin loading points & delivery sites on your trips",
-        "NSContactsUsageDescription": "Pick a customer or driver phone number"
+        "NSContactsUsageDescription": "Pick a customer or driver phone number",
+        "LSApplicationQueriesSchemes": ["upi", "phonepe", "tez"]
       }
     },
     "android": {

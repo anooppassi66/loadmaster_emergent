@@ -1,5 +1,12 @@
 # GSM Suppliers — Product Requirements
 
+## Latest changes (Oct 2026 — Pay Now via UPI in the Total Cost pill)
+- **Pay Now button** sits next to the calculated amount in the existing Total Cost pill of the shared `PurchaseQuantityCard` (Loading popup + Add Trip page). Total Cost = Quantity × Rate was already live; the pill design is otherwise untouched.
+- Tapping Pay Now opens a small centered chooser — **Scanner / PhonePe / Google Pay** — showing the exact amount ("Pay ₹5,000.00"). No new page.
+- **Real UPI deep-links** (`expo-intent-launcher` on Android): PhonePe → `upi://pay?…&am=<TotalCost>&cu=INR` via explicit package `com.phonepe.app`; Google Pay → package `com.google.android.apps.nbu.paisa.user`; Scanner → generic `upi://` VIEW intent (any UPI app). iOS falls back to `phonepe://` / `tez://upi/pay` schemes (declared in `LSApplicationQueriesSchemes`). Amount passed is always `purchaseAmount.toFixed(2)` — exactly the Total Cost. Not installed → toast **"Payment app not installed."** (verified for all three options on web). Amount 0 → guard toast "Enter quantity and rate first".
+- **Payee UPI ID is configurable**: new `upiId` field on `BusinessSettings` (backend model + patch + `_empty_business_settings`, frontend `api.ts` type) and a new **"UPI PAYMENTS (used by Pay Now)"** section with a UPI ID field on the Business Settings screen. When set, `pa`/`pn` are pre-filled in the intent; when empty, apps open with just the amount.
+- NOTE: actual app launching must be tested on a real Android device with PhonePe/GPay installed (Expo Go is fine — `expo-intent-launcher` ships with it). Web preview always shows "Payment app not installed."
+
 ## Latest changes (Oct 2026 — Trip Status Timeline on cards)
 - **New shared `TripStatusTimeline`** (`/app/frontend/src/TripStatusTimeline.tsx`): a compact one-row `Loading → Completed → Draft` stepper — green ✓ dots + filled track for done steps, brand-ring dot for the active (next) step, gray hollow dots for future steps. State derives purely from `trip.status` (new → Loading active; loading → 1 done; completed → 2 done + Draft active; draft → all done; cancelled/published → hidden).
 - Rendered on every in-flight trip card: **Trip Overview** (`trip-overview.tsx`, under the card header) and **Driver Dashboard** (`driver-dashboard.tsx`, under the load card header).

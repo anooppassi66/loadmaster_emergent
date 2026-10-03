@@ -32,6 +32,7 @@ export function DateField({
   onChange,
   testID,
   locked,
+  error,
 }: {
   label: string;
   value: string;
@@ -39,6 +40,8 @@ export function DateField({
   testID?: string;
   /** Read-only captured date — light green, picker disabled. */
   locked?: boolean;
+  /** Inline red error — same treatment as Field / SelectRow. */
+  error?: string;
 }) {
   const [open, setOpen] = useState(false);
   const currentDate = parse(value) || new Date();
@@ -74,7 +77,13 @@ export function DateField({
     return (
       <View style={s.wrap}>
         <Text style={s.label}>{label}</Text>
-        <View style={[s.inputWrap, locked ? s.inputWrapLocked : null]}>
+        <View
+          style={[
+            s.inputWrap,
+            locked ? s.inputWrapLocked : null,
+            error ? s.inputWrapError : null,
+          ]}
+        >
           {/* @ts-ignore React Native Web accepts native input */}
           <input
             data-testid={testID}
@@ -102,6 +111,14 @@ export function DateField({
             }}
           />
         </View>
+        {error ? (
+          <Text
+            style={s.errorText}
+            testID={testID ? `${testID}-error` : undefined}
+          >
+            {error}
+          </Text>
+        ) : null}
       </View>
     );
   }
@@ -117,12 +134,21 @@ export function DateField({
         style={({ pressed }) => [
           s.inputWrap,
           locked ? s.inputWrapLocked : null,
+          error ? s.inputWrapError : null,
           pressed && !locked && { opacity: 0.85 },
         ]}
       >
         <Text style={s.value}>{value || "DD-MM-YYYY"}</Text>
         <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
       </Pressable>
+      {error ? (
+        <Text
+          style={s.errorText}
+          testID={testID ? `${testID}-error` : undefined}
+        >
+          {error}
+        </Text>
+      ) : null}
       {open ? (
         <DateTimePicker
           value={currentDate}
@@ -164,6 +190,16 @@ const s = StyleSheet.create({
   inputWrapLocked: {
     backgroundColor: colors.successBg,
     borderColor: "#A7F3D0",
+  },
+  inputWrapError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorBg,
+  },
+  errorText: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 6,
   },
   value: {
     flex: 1,

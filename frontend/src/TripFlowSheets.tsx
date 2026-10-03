@@ -55,6 +55,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
+import { getCurrentCoords } from "./geo";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
@@ -188,6 +189,16 @@ export function StartTripSheet({
   // is converted with the page's own math before saving.
   const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
   const [busy, setBusy] = useState(false);
+  // Inline red errors for required fields — set on Start Trip press,
+  // cleared one-by-one as the user fixes each field.
+  const [errors, setErrors] = useState<{
+    date?: string;
+    vehicle?: string;
+    driver?: string;
+    loadingPoint?: string;
+    purchaseQty?: string;
+    purchaseRate?: string;
+  }>({});
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -195,6 +206,8 @@ export function StartTripSheet({
   const [showVeh, setShowVeh] = useState(false);
   const [showDriverPicker, setShowDriverPicker] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  // GPS capture in progress for the "Use current location" action.
+  const [capturingGps, setCapturingGps] = useState(false);
 
   // (Re)load option lists + prefill every time the sheet opens.
   useEffect(() => {
@@ -218,7 +231,9 @@ export function StartTripSheet({
     setRoyaltyPhoto(trip.royaltyPhoto);
     // Trips are stored in tons, so the sheet always opens on M.Ton.
     setWeightUnit("ton");
+    setErrors({});
     setBusy(false);
+    setCapturingGps(false);
     Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
       .then(([v, d, lp]) => {
         setVehicles(v);
@@ -258,10 +273,49 @@ export function StartTripSheet({
       }
       setLpLat(r.lat);
       setLpLng(r.lng);
+      setErrors((e) => ({ ...e, loadingPoint: undefined }));
       setShowMap(false);
     },
     [loadingPoints.length],
   );
+
+  // "Use current location" — same convention as the Add Trip page:
+  // capture the device GPS on tap (contextual permission request) and
+  // auto-save it as a fresh Loading Point, selected in one go — no
+  // map needed.
+  const onUseCurrentLocation = useCallback(async () => {
+    if (capturingGps) return;
+    setCapturingGps(true);
+    try {
+      const c = await getCurrentCoords();
+      if (!c) {
+        toast.error("Couldn't read GPS. Enable Location and try again.");
+        return;
+      }
+      const nextIdx = loadingPoints.length + 1;
+      const autoName = `Loading Point ${nextIdx}`;
+      try {
+        const created = await addLoadingPoint({
+          name: autoName,
+          lat: c.lat,
+          lng: c.lng,
+        });
+        setLoadingPoints((prev) => [...prev, created]);
+        setLpId(created.id);
+        setLpName(created.name);
+      } catch {
+        // Offline create failed — keep the raw pin on the trip itself.
+        setLpId(null);
+        setLpName(autoName);
+      }
+      setLpLat(c.lat);
+      setLpLng(c.lng);
+      setErrors((e) => ({ ...e, loadingPoint: undefined }));
+      toast.success(`Saved as ${autoName}`);
+    } finally {
+      setCapturingGps(false);
+    }
+  }, [capturingGps, loadingPoints.length, toast]);
 
   // Same unit-switch math as the Add Trip page (qty ×1000 / ÷1000, rate
   // scaled inversely so the total stays unchanged) — here it converts
@@ -288,20 +342,22 @@ export function StartTripSheet({
   const onStart = useCallback(async () => {
     if (!trip || busy) return;
     const drvId = lockDriver?.id ?? driverId;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
-      toast.error("Select a valid trip date.");
-      return;
-    }
-    if (!vehicleId) {
-      toast.error("Select the vehicle number.");
-      return;
-    }
-    if (!drvId) {
-      toast.error("Select the driver.");
-      return;
-    }
-    if (lpLat == null || lpLng == null) {
-      toast.error("Pick the loading point on the map.");
+    // Every input is required (only Trip Bhatta and the two photos stay
+    // optional). Each empty required field gets the red inline error;
+    // the toast is just the summary nudge.
+    const errs: typeof errors = {};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) errs.date = "Select the trip date";
+    if (!vehicleId) errs.vehicle = "Select the vehicle number";
+    if (!drvId) errs.driver = "Select the driver";
+    if (lpLat == null || lpLng == null)
+      errs.loadingPoint = "Pick the loading point on the map";
+    if (!purchaseQty.trim() || isNaN(Number(purchaseQty)))
+      errs.purchaseQty = "Enter the quantity";
+    if (!purchaseRate.trim() || isNaN(Number(purchaseRate)))
+      errs.purchaseRate = "Enter the rate";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      toast.error("Fill all required fields marked *");
       return;
     }
     setBusy(true);
@@ -398,34 +454,38 @@ export function StartTripSheet({
           Add Trip PURCHASE QUANTITY card → Start Trip. */}
       <DateField
         testID="start-trip-date"
-        label="Trip Date"
+        label="Trip Date *"
         value={keyToDmy(dateKey)}
         onChange={(dmy) => {
           const k = dmyToKey(dmy);
           if (k) setDateKey(k);
+          setErrors((e) => ({ ...e, date: undefined }));
         }}
+        error={errors.date}
       />
       <View style={{ height: spacing.sm }} />
       <SelectRow
         testID="start-trip-vehicle"
-        label="Vehicle Number"
+        label="Vehicle Number *"
         value={vehicleLabel}
         placeholder="Select Vehicle Number"
         onPress={() => setShowVeh(true)}
+        error={errors.vehicle}
       />
       <View style={{ height: spacing.sm }} />
       <SelectRow
         testID="start-trip-driver"
-        label="Select Driver"
+        label="Select Driver *"
         value={driverName}
         placeholder="Select Driver"
         locked={!!lockDriver}
         onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
+        error={errors.driver}
       />
       <View style={{ height: spacing.sm }} />
       <Field
         testID="start-trip-bhatta"
-        label="Driver Bhatta"
+        label="Trip Bhatta"
         placeholder="Enter Amount"
         value={bhattaAmt}
         onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
@@ -436,12 +496,13 @@ export function StartTripSheet({
       {/* Loading Point — same map-picker design as the Add Trip page
           (bordered card, bold label, map icon + mono text box). */}
       <View style={styles.groupCard}>
-        <Text style={styles.gpsLabel}>Loading Point</Text>
+        <Text style={styles.gpsLabel}>Loading Point *</Text>
         <Pressable
           testID="start-trip-loading-point"
           onPress={() => setShowMap(true)}
           style={({ pressed }) => [
             styles.gpsPicker,
+            errors.loadingPoint ? styles.gpsPickerError : null,
             pressed && { opacity: 0.85 },
           ]}
         >
@@ -466,6 +527,35 @@ export function StartTripSheet({
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.muted} />
         </Pressable>
+        {/* "Use current location" — one-tap GPS select, same option the
+            Add Trip page's loading-point picker offers. */}
+        <Pressable
+          testID="start-trip-use-current-location"
+          onPress={onUseCurrentLocation}
+          disabled={capturingGps}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.useLocRow,
+            (pressed || capturingGps) && { opacity: 0.7 },
+          ]}
+        >
+          {capturingGps ? (
+            <ActivityIndicator size={12} color={colors.success} />
+          ) : (
+            <Ionicons name="locate" size={14} color={colors.success} />
+          )}
+          <Text style={styles.useLocText}>
+            {capturingGps ? "Reading GPS…" : "Use current location"}
+          </Text>
+        </Pressable>
+        {errors.loadingPoint ? (
+          <Text
+            style={styles.errorText}
+            testID="start-trip-loading-point-error"
+          >
+            {errors.loadingPoint}
+          </Text>
+        ) : null}
       </View>
       {/* Purchase section — the exact PURCHASE QUANTITY card from the
           Add Trip page (shared component, no re-created inputs): ⓘ info
@@ -474,14 +564,22 @@ export function StartTripSheet({
       <PurchaseQuantityCard
         purchaseQty={purchaseQty}
         purchaseRate={purchaseRate}
-        onChangePurchaseQty={setPurchaseQty}
-        onChangePurchaseRate={setPurchaseRate}
+        onChangePurchaseQty={(v) => {
+          setPurchaseQty(v);
+          setErrors((e) => ({ ...e, purchaseQty: undefined }));
+        }}
+        onChangePurchaseRate={(v) => {
+          setPurchaseRate(v);
+          setErrors((e) => ({ ...e, purchaseRate: undefined }));
+        }}
         weightUnit={weightUnit}
         onSwitchUnit={switchPurchaseUnit}
         billPhoto={billPhoto}
         royaltyPhoto={royaltyPhoto}
         onChangeBillPhoto={setBillPhoto}
         onChangeRoyaltyPhoto={setRoyaltyPhoto}
+        qtyError={errors.purchaseQty}
+        rateError={errors.purchaseRate}
       />
 
       <Pressable
@@ -510,6 +608,7 @@ export function StartTripSheet({
         options={vehicles.map((v) => ({ id: v.id, label: v.number }))}
         onSelect={(id) => {
           setVehicleId(id);
+          setErrors((e) => ({ ...e, vehicle: undefined }));
           setShowVeh(false);
         }}
         emptyText="No vehicles yet — add one from Manage → Vehicles"
@@ -523,6 +622,7 @@ export function StartTripSheet({
         onSelect={(id) => {
           setDriverId(id);
           setDriverName(drivers.find((d) => d.id === id)?.name || "");
+          setErrors((e) => ({ ...e, driver: undefined }));
           setShowDriverPicker(false);
         }}
         emptyText="No drivers yet — add one from Manage → Drivers"
@@ -562,12 +662,14 @@ export function EndTripSheet({
   const [address, setAddress] = useState("");
   const [showMap, setShowMap] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible || !trip) return;
     setLat(trip.deliveryLat ?? null);
     setLng(trip.deliveryLng ?? null);
     setAddress(trip.deliveryAddress || "");
+    setLocError(null);
     setBusy(false);
   }, [visible, trip]);
 
@@ -575,6 +677,7 @@ export function EndTripSheet({
     setLat(r.lat);
     setLng(r.lng);
     setAddress(r.address || "");
+    setLocError(null);
     setShowMap(false);
     toast.success("Site location saved");
   }, [toast]);
@@ -582,6 +685,7 @@ export function EndTripSheet({
   const onEnd = useCallback(async () => {
     if (!trip || busy) return;
     if (lat == null || lng == null) {
+      setLocError("Pick the site location on the map");
       toast.error("Pick the site location on the map.");
       return;
     }
@@ -616,12 +720,13 @@ export function EndTripSheet({
     >
       {/* Site Location — same map-picker design as the Add Trip page. */}
       <View style={styles.groupCard}>
-        <Text style={styles.gpsLabel}>Site Location</Text>
+        <Text style={styles.gpsLabel}>Site Location *</Text>
         <Pressable
           testID="end-trip-sitelocation"
           onPress={() => setShowMap(true)}
           style={({ pressed }) => [
             styles.gpsPicker,
+            locError ? styles.gpsPickerError : null,
             pressed && { opacity: 0.85 },
           ]}
         >
@@ -645,6 +750,11 @@ export function EndTripSheet({
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.muted} />
         </Pressable>
+        {locError ? (
+          <Text style={styles.errorText} testID="end-trip-sitelocation-error">
+            {locError}
+          </Text>
+        ) : null}
       </View>
 
       <Pressable
@@ -773,6 +883,29 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontWeight: "500",
     fontFamily: undefined as any,
+  },
+  gpsPickerError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorBg,
+  },
+  useLocRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.sm,
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+  },
+  useLocText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.success,
+  },
+  errorText: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 6,
   },
   primaryBtn: {
     flexDirection: "row",

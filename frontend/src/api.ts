@@ -166,6 +166,8 @@ export type BusinessSettings = {
   bankAccountNumber?: string;
   bankIfsc?: string;
   bankBranch?: string;
+  /** Payee UPI ID used by the Pay Now deep-links (PhonePe / GPay / Scanner). */
+  upiId?: string;
 };
 export const apiGetBusinessSettings = (adminId?: string | null) =>
   api.get<BusinessSettings>(
