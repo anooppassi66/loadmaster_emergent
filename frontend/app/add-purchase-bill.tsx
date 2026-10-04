@@ -139,52 +139,76 @@ export default function AddPurchaseBillScreen() {
     // The camera option adds `capture="environment"` so mobile browsers
     // open the camera instead of the file picker.
     if (Platform.OS === "web") {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = "image/*";
-      if (fromCamera) input.setAttribute("capture", "environment");
-      input.onchange = async (e: any) => {
-        const file: File | undefined = e.target.files?.[0];
-        if (!file) return;
-        setSaving(true);
-        try {
-          const raw: string = await new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result || ""));
-            r.onerror = reject;
-            r.readAsDataURL(file);
-          });
-          try {
-            const img: HTMLImageElement = await new Promise((res, rej) => {
-              const i = new window.Image();
-              i.onload = () => res(i);
-              i.onerror = rej;
-              i.src = raw;
-            });
-            const MAX_W = 1024;
-            const scale = Math.min(1, MAX_W / (img.width || MAX_W));
-            const w = Math.round((img.width || MAX_W) * scale);
-            const h = Math.round((img.height || MAX_W) * scale);
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-              setBillPhoto(raw);
-              return;
-            }
-            ctx.drawImage(img, 0, 0, w, h);
-            const jpeg = canvas.toDataURL("image/jpeg", 0.6);
-            setBillPhoto(jpeg.length < raw.length ? jpeg : raw);
-          } catch {
-            setBillPhoto(raw);
-          }
-        } finally {
-          setSaving(false);
-        }
-      };
-      input.click();
-      return;
+      // Suspend App Lock for the WHOLE picker session — the mobile
+      // browser hides the tab while its camera/file UI is open, which
+      // the lock gate reads as "user left the app" (same fix as
+      // BillPhotoField). The promise resolves only after the file is
+      // processed or the picker is dismissed.
+      return withNativePickerSuspension(
+        () =>
+          new Promise<void>((resolve) => {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "image/*";
+            if (fromCamera) input.setAttribute("capture", "environment");
+            let settled = false;
+            const done = () => {
+              if (settled) return;
+              settled = true;
+              resolve();
+            };
+            input.addEventListener("cancel", done);
+            const onFocusFallback = () => {
+              // Give onchange a beat to deliver the file before
+              // treating the session as dismissed.
+              setTimeout(done, 1500);
+              window.removeEventListener("focus", onFocusFallback);
+            };
+            window.addEventListener("focus", onFocusFallback);
+            input.onchange = async (e: any) => {
+              const file: File | undefined = e.target.files?.[0];
+              if (!file) return done();
+              setSaving(true);
+              try {
+                const raw: string = await new Promise((res, rej) => {
+                  const r = new FileReader();
+                  r.onload = () => res(String(r.result || ""));
+                  r.onerror = rej;
+                  r.readAsDataURL(file);
+                });
+                try {
+                  const img: HTMLImageElement = await new Promise((res, rej) => {
+                    const i = new window.Image();
+                    i.onload = () => res(i);
+                    i.onerror = rej;
+                    i.src = raw;
+                  });
+                  const MAX_W = 1024;
+                  const scale = Math.min(1, MAX_W / (img.width || MAX_W));
+                  const w = Math.round((img.width || MAX_W) * scale);
+                  const h = Math.round((img.height || MAX_W) * scale);
+                  const canvas = document.createElement("canvas");
+                  canvas.width = w;
+                  canvas.height = h;
+                  const ctx = canvas.getContext("2d");
+                  if (!ctx) {
+                    setBillPhoto(raw);
+                    return;
+                  }
+                  ctx.drawImage(img, 0, 0, w, h);
+                  const jpeg = canvas.toDataURL("image/jpeg", 0.6);
+                  setBillPhoto(jpeg.length < raw.length ? jpeg : raw);
+                } catch {
+                  setBillPhoto(raw);
+                }
+              } finally {
+                setSaving(false);
+                done();
+              }
+            };
+            input.click();
+          }),
+      );
     }
     setSaving(true);
     try {

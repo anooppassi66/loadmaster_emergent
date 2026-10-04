@@ -15,13 +15,36 @@ export async function pickAndCompressLogo(
 ): Promise<string | undefined> {
   const WEB_MAX_KB = 400;
   if (Platform.OS === "web") {
-    return await new Promise((resolve) => {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = "image/*";
-      input.onchange = async (e: any) => {
-        const file: File | undefined = e.target.files?.[0];
-        if (!file) return resolve(undefined);
+    // Suspend App Lock for the whole picker session — the mobile
+    // browser hides the tab while its camera/file UI is open (same fix
+    // as BillPhotoField). The promise resolves only after the file is
+    // processed or the picker is dismissed.
+    return withNativePickerSuspension(
+      () =>
+        new Promise((resolve) => {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/*";
+          // Mobile browsers open the camera when `capture` is set.
+          if (fromCamera) input.setAttribute("capture", "environment");
+          // `handled` guards the focus fallback from resolving while a
+          // file is mid-processing — the chosen photo must never be
+          // dropped because the fallback fired first.
+          let handled = false;
+          input.addEventListener("cancel", () => {
+            if (!handled) resolve(undefined);
+          });
+          const onFocusFallback = () => {
+            setTimeout(() => {
+              if (!handled) resolve(undefined);
+            }, 1500);
+            window.removeEventListener("focus", onFocusFallback);
+          };
+          window.addEventListener("focus", onFocusFallback);
+          input.onchange = async (e: any) => {
+            handled = true;
+            const file: File | undefined = e.target.files?.[0];
+            if (!file) return resolve(undefined);
         // Compress on the web too via a canvas
         const url = URL.createObjectURL(file);
         const img = new (window as any).Image();
@@ -52,10 +75,11 @@ export async function pickAndCompressLogo(
           URL.revokeObjectURL(url);
           resolve(undefined);
         };
-        img.src = url;
-      };
-      input.click();
-    });
+            img.src = url;
+          };
+          input.click();
+        }),
+    );
   }
   return await withNativePickerSuspension(async () => {
     const perm = fromCamera

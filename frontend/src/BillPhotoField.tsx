@@ -130,24 +130,53 @@ export function BillPhotoField({
   }, [value]);
 
   const pickFromWeb = async (fromCamera = false) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    // Mobile browsers open the camera directly when `capture` is set;
-    // desktop browsers just show the regular file picker.
-    if (fromCamera) input.setAttribute("capture", "environment");
-    input.onchange = async (e: any) => {
-      const file: File | undefined = e.target.files?.[0];
-      if (!file) return;
-      setBusy(true);
-      try {
-        const compressed = await compressImageOnWeb(file);
-        onChange(compressed);
-      } finally {
-        setBusy(false);
-      }
-    };
-    input.click();
+    // The mobile browser HIDES the document while its camera / file
+    // picker UI is open, and the App Lock gate reads that as the user
+    // leaving the app → PIN screen on return (the exact bug reported on
+    // the Driver Loading page). Suspend re-locking for the WHOLE picker
+    // session: this promise resolves only after a file is processed or
+    // the picker is dismissed, not when it opens.
+    return withNativePickerSuspension(
+      () =>
+        new Promise<void>((resolve) => {
+          const input = document.createElement("input");
+          input.type = "file";
+          input.accept = "image/*";
+          // Mobile browsers open the camera directly when `capture` is
+          // set; desktop browsers just show the regular file picker.
+          if (fromCamera) input.setAttribute("capture", "environment");
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          input.onchange = async (e: any) => {
+            const file: File | undefined = e.target.files?.[0];
+            if (!file) return done();
+            setBusy(true);
+            try {
+              const compressed = await compressImageOnWeb(file);
+              onChange(compressed);
+            } finally {
+              setBusy(false);
+              done();
+            }
+          };
+          // Chrome/Android fires `cancel` when the picker is dismissed
+          // without a file. Older browsers: fall back to a focus timer.
+          input.addEventListener("cancel", done);
+          const onFocusFallback = () => {
+            // Picker closed; give onchange a beat to deliver the file
+            // before treating the session as cancelled, so the
+            // suspension always unwinds either way.
+            setTimeout(done, 1500);
+            window.removeEventListener("focus", onFocusFallback);
+          };
+          window.addEventListener("focus", onFocusFallback);
+          input.click();
+        }),
+    );
   };
 
   const pickFromLibrary = async () => {
