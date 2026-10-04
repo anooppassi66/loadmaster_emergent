@@ -3100,3 +3100,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Also fixed the testing agent's design note: the "Convert Trips → GST Invoice" button on `app/customer/[id].tsx` was gated on `customer.gstin` — now gated on `isGstCust` (Customer Type, GSTIN fallback for legacy), so GST-typed customers without a GSTIN still get the Convert flow.
 - Verified live (web preview, admin Ravi): Non-GST → 0 GSTIN inputs; GST → 1 GSTIN input with "Enter GSTIN" placeholder; switching back hides it again. Lint clean.
 - Prior iteration 50 (testing agent) PASSED all Customer Type tests: schema sync round-trip, selector persistence on edit, trip billType inheritance, All Trips GST/Non-GST tab filtering, GST ledger view switch, legacy regression.
+
+## 2026-10-04 — Bill Type Info Icon + Details Popup
+- User request: add an info icon next to the Bill Type text on the Add Trip page; tapping it opens details.
+- `app/add-trip.tsx`: ⓘ icon (testID `bill-type-info`) beside the BILL TYPE label opens a modal explaining: Non-GST Bill (regular bill, Non-GST tab), GST Bill (tax invoice, GST tab, convertible to GST invoice from the customer ledger), and that Bill Type is inherited from the customer's Customer Type (change via Customer page). Shows the current trip's resolved type + customer name; "Got it" / backdrop tap closes.
+- Verified live (web preview, admin Ravi): popup opens with all sections, closes correctly. Lint clean.

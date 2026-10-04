@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -139,6 +140,7 @@ export default function AddTripScreen() {
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [deliveryAddress, setDeliveryAddress] = useState<string>("");
   const [showLoadingPointPicker, setShowLoadingPointPicker] = useState(false);
+  const [showBillTypeInfo, setShowBillTypeInfo] = useState(false);
   const [showLoadingMap, setShowLoadingMap] = useState(false);
   const [showDeliveryMap, setShowDeliveryMap] = useState(false);
   const [showRouteMap, setShowRouteMap] = useState(false);
@@ -1452,13 +1454,82 @@ export default function AddTripScreen() {
                 customer's Customer Type (set on the New Customer page).
                 Read-only here; drives the All Trips → Non-GST / GST tabs. */}
             <View style={styles.paymentSourceWrap} testID="bill-type">
-              <Text style={styles.paymentSourceLabel}>Bill Type</Text>
+              <View style={styles.billTypeLabelRow}>
+                <Text style={styles.paymentSourceLabel}>Bill Type</Text>
+                <Pressable
+                  testID="bill-type-info"
+                  onPress={() => setShowBillTypeInfo(true)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Bill Type details"
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color={colors.brandPrimary}
+                  />
+                </Pressable>
+              </View>
               <Text style={styles.paymentSourceHint}>
                 {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"} —
                 inherited from the customer&rsquo;s type. Change it on the
                 Customer page.
               </Text>
             </View>
+            {/* Bill Type details popup — opened from the ⓘ icon above. */}
+            <Modal
+              visible={showBillTypeInfo}
+              transparent
+              animationType="fade"
+              onRequestClose={() => setShowBillTypeInfo(false)}
+            >
+              <Pressable
+                style={styles.infoBackdrop}
+                onPress={() => setShowBillTypeInfo(false)}
+              >
+                <Pressable style={styles.infoCard} onPress={() => {}}>
+                  <View style={styles.infoHeader}>
+                    <Ionicons
+                      name="information-circle"
+                      size={22}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={styles.infoTitle}>Bill Type</Text>
+                  </View>
+                  <Text style={styles.infoText}>
+                    <Text style={styles.infoStrong}>Non-GST Bill</Text> — a
+                    regular bill without GST. These trips appear under the
+                    Non-GST tab on the All Trips page.
+                  </Text>
+                  <Text style={styles.infoText}>
+                    <Text style={styles.infoStrong}>GST Bill</Text> — a tax
+                    invoice with GST. These trips appear under the GST tab and
+                    can be converted into a GST invoice from the
+                    customer&rsquo;s ledger page.
+                  </Text>
+                  <Text style={styles.infoText}>
+                    Bill Type is not chosen per trip — it is inherited
+                    automatically from the customer&rsquo;s{" "}
+                    <Text style={styles.infoStrong}>Customer Type</Text> (set
+                    on the New Customer page). To change it, edit the
+                    customer.
+                  </Text>
+                  <View style={styles.infoCurrent}>
+                    <Text style={styles.infoCurrentText}>
+                      This trip:{" "}
+                      {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"}
+                      {custName ? ` · ${custName}` : ""}
+                    </Text>
+                  </View>
+                  <Button
+                    testID="bill-type-info-close"
+                    label="Got it"
+                    onPress={() => setShowBillTypeInfo(false)}
+                    fullWidth
+                  />
+                </Pressable>
+              </Pressable>
+            </Modal>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Field
@@ -2067,6 +2138,56 @@ const styles = StyleSheet.create({
   paymentSourceWrap: {
     marginTop: spacing.md,
     gap: 8,
+  },
+  billTypeLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  infoBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  infoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.md,
+  },
+  infoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  infoTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  infoText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.onSurfaceSecondary,
+    lineHeight: 19,
+  },
+  infoStrong: {
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  infoCurrent: {
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+  },
+  infoCurrentText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.onBrandTertiary,
   },
   paymentSourceLabel: {
     fontSize: 11,
