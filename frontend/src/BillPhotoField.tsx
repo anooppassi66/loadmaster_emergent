@@ -155,24 +155,27 @@ export function BillPhotoField({
       await pickFromWeb();
       return;
     }
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      if (!perm.canAskAgain) setPermBlocked(true);
-      return;
-    }
     setBusy(true);
     try {
-      const res = await withAppLockSuppressed(() =>
-        ImagePicker.launchImageLibraryAsync({
+      // Suppression wraps the WHOLE transition — the system permission
+      // dialog AND the picker both background the app, and either one
+      // must never drop the user back to the App Lock / Login screen.
+      await withAppLockSuppressed(async () => {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          if (!perm.canAskAgain) setPermBlocked(true);
+          return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ImagePicker.MediaTypeOptions.Images,
           quality: 0.7,
-        }),
-      );
-      if (res.canceled) return;
-      const asset = res.assets?.[0];
-      if (!asset?.uri) return;
-      const compressed = await toCompressedDataUri(asset.uri);
-      onChange(compressed || asset.uri);
+        });
+        if (res.canceled) return;
+        const asset = res.assets?.[0];
+        if (!asset?.uri) return;
+        const compressed = await toCompressedDataUri(asset.uri);
+        onChange(compressed || asset.uri);
+      });
     } finally {
       setBusy(false);
     }
@@ -184,21 +187,24 @@ export function BillPhotoField({
       await pickFromWeb(true);
       return;
     }
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      if (!perm.canAskAgain) setPermBlocked(true);
-      return;
-    }
     setBusy(true);
     try {
-      const res = await withAppLockSuppressed(() =>
-        ImagePicker.launchCameraAsync({ quality: 0.7 }),
-      );
-      if (res.canceled) return;
-      const asset = res.assets?.[0];
-      if (!asset?.uri) return;
-      const compressed = await toCompressedDataUri(asset.uri);
-      onChange(compressed || asset.uri);
+      // Same full-transition suppression as the gallery path — the
+      // camera intent + its permission prompt must preserve the
+      // session and return to this screen with the photo attached.
+      await withAppLockSuppressed(async () => {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          if (!perm.canAskAgain) setPermBlocked(true);
+          return;
+        }
+        const res = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+        if (res.canceled) return;
+        const asset = res.assets?.[0];
+        if (!asset?.uri) return;
+        const compressed = await toCompressedDataUri(asset.uri);
+        onChange(compressed || asset.uri);
+      });
     } finally {
       setBusy(false);
     }
@@ -282,15 +288,13 @@ export function BillPhotoField({
           </View>
         </View>
       ) : (
-        /* Camera-first: the primary tap opens the camera immediately —
-           snapping the bill on-site is the dominant flow. Gallery stays
-           available as a small secondary link for saved screenshots. */
+        /* Every tap opens the Camera / Gallery chooser popup — the
+           standalone "or pick from Gallery" link was removed per
+           request; the gallery option lives inside the popup only. */
         <View>
           <Pressable
             testID={`${testID}-camera`}
-            onPress={() =>
-              Platform.OS === "web" ? setChooser(true) : pickFromCamera()
-            }
+            onPress={() => setChooser(true)}
             disabled={busy}
             style={({ pressed }) => [
               s.cameraPrimary,
@@ -307,28 +311,7 @@ export function BillPhotoField({
               ]}
               numberOfLines={1}
             >
-              {busy
-                ? "…"
-                : Platform.OS === "web"
-                  ? "Choose Photo"
-                  : "Take Photo"}
-            </Text>
-          </Pressable>
-          {/* Gallery stays available on every platform (compact
-              included) — the camera is never the only option. */}
-          <Pressable
-            testID={`${testID}-gallery`}
-            onPress={pickFromLibrary}
-            disabled={busy}
-            hitSlop={6}
-            style={({ pressed }) => [
-              s.galleryLink,
-              pressed && { opacity: 0.7 },
-              busy && { opacity: 0.6 },
-            ]}
-          >
-            <Text style={s.galleryLinkText}>
-              {busy ? "Compressing…" : "or pick from Gallery"}
+              {busy ? "…" : "Choose Photo"}
             </Text>
           </Pressable>
         </View>
@@ -425,18 +408,6 @@ const s = StyleSheet.create({
     color: colors.brand,
     fontWeight: "800",
     fontSize: 15,
-  },
-  galleryLink: {
-    alignSelf: "center",
-    marginTop: spacing.sm,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  galleryLinkText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
-    textDecorationLine: "underline",
   },
   btn: {
     flex: 1,

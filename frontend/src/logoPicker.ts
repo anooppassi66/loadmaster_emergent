@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
+import { withAppLockSuppressed } from "./AppLock";
 
 /**
  * Pick a square business-logo image (gallery or camera) and return a
@@ -56,28 +57,30 @@ export async function pickAndCompressLogo(
       input.click();
     });
   }
-  const perm = fromCamera
-    ? await ImagePicker.requestCameraPermissionsAsync()
-    : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) return undefined;
-  const res = fromCamera
-    ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
-    : await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.7,
-      });
-  if (res.canceled) return undefined;
-  const asset = res.assets?.[0];
-  if (!asset?.uri) return undefined;
-  // Resize to 256×256 and compress as JPEG (much smaller than PNG for photos)
-  const out = await ImageManipulator.manipulateAsync(
-    asset.uri,
-    [{ resize: { width: 256, height: 256 } }],
-    {
-      compress: 0.6,
-      format: ImageManipulator.SaveFormat.JPEG,
-      base64: true,
-    },
-  );
-  return out.base64 ? `data:image/jpeg;base64,${out.base64}` : undefined;
+  return await withAppLockSuppressed(async () => {
+    const perm = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return undefined;
+    const res = fromCamera
+      ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+        });
+    if (res.canceled) return undefined;
+    const asset = res.assets?.[0];
+    if (!asset?.uri) return undefined;
+    // Resize to 256×256 and compress as JPEG (much smaller than PNG for photos)
+    const out = await ImageManipulator.manipulateAsync(
+      asset.uri,
+      [{ resize: { width: 256, height: 256 } }],
+      {
+        compress: 0.6,
+        format: ImageManipulator.SaveFormat.JPEG,
+        base64: true,
+      },
+    );
+    return out.base64 ? `data:image/jpeg;base64,${out.base64}` : undefined;
+  });
 }

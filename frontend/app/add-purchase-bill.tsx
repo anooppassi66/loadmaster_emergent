@@ -186,35 +186,35 @@ export default function AddPurchaseBillScreen() {
       input.click();
       return;
     }
-    // Native: camera or gallery per the chooser — each path asks its
-    // own permission in context.
-    const perm = fromCamera
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert(
-        "Permission needed",
-        fromCamera
-          ? "Allow camera access to snap the GST bill."
-          : "Allow photo library access to attach the GST bill.",
-      );
-      return;
-    }
     setSaving(true);
     try {
-      const res = await withAppLockSuppressed(() =>
-        fromCamera
-          ? ImagePicker.launchCameraAsync({ quality: 0.7 })
-          : ImagePicker.launchImageLibraryAsync({
+      // Suppression spans the permission dialog AND the camera/gallery
+      // intent so returning never hits the App Lock / Login screen.
+      await withAppLockSuppressed(async () => {
+        const perm = fromCamera
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert(
+            "Permission needed",
+            fromCamera
+              ? "Allow camera access to snap the GST bill."
+              : "Allow photo library access to attach the GST bill.",
+          );
+          return;
+        }
+        const res = fromCamera
+          ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
+          : await ImagePicker.launchImageLibraryAsync({
               mediaTypes: ImagePicker.MediaTypeOptions.Images,
               quality: 0.7,
-            }),
-      );
-      if (res.canceled || !res.assets?.[0]) return;
-      const asset = res.assets[0];
-      if (!asset.uri) return;
-      const compressed = await compressNativeImage(asset.uri);
-      setBillPhoto(compressed || asset.uri);
+            });
+        if (res.canceled || !res.assets?.[0]) return;
+        const asset = res.assets[0];
+        if (!asset.uri) return;
+        const compressed = await compressNativeImage(asset.uri);
+        setBillPhoto(compressed || asset.uri);
+      });
     } finally {
       setSaving(false);
     }

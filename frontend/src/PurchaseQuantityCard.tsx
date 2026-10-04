@@ -187,7 +187,7 @@ export function PurchaseQuantityCard({purchaseQty,
         <View style={{ flex: 1 }}>
           <BillPhotoField
             testID="add-trip-bill-photo"
-            label="Weigh Slip"
+            label="Weight Slip"
             value={billPhoto}
             compact
             onChange={onChangeBillPhoto}
