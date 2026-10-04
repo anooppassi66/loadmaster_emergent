@@ -114,10 +114,12 @@ export function suspendAppLockRelock() {
 export function resumeAppLockRelock() {
   SUSPEND_RELOCK_COUNT = Math.max(0, SUSPEND_RELOCK_COUNT - 1);
   if (SUSPEND_RELOCK_COUNT === 0) {
-    // Grace tail: the focus/AppState event that fires right AFTER the
-    // overlay closes must still count as trusted, otherwise the re-lock
-    // trips the very moment the picker dismisses.
-    SUPPRESS_RELOCK_UNTIL = Date.now() + 2_000;
+    // Long grace tail: on some Android builds the `active` AppState
+    // event is delivered 5–15 seconds AFTER the camera intent closes
+    // (OS batches the activity resume with other work). A short 2s
+    // tail let the gate re-lock in that window; 30s matches the gate's
+    // own 30s grace-period and keeps parity with brief backgrounding.
+    SUPPRESS_RELOCK_UNTIL = Date.now() + 30_000;
     // Picker returned normally — process survived, bypass not needed.
     AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
   }
@@ -154,38 +156,46 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // time the user changes so profile toggle updates immediately on
   // the next cold-start (and current session too, via effect below).
   const [lockEnabled, setLockEnabled] = useState<boolean | null>(null);
+  // Have we checked the persisted trusted-native flag yet? Until this
+  // flips true, we must NOT render the PIN overlay — otherwise a
+  // cold-start triggered by Android killing the process mid-camera
+  // flashes PIN for ~200ms before our async markSessionUnlocked() can
+  // run. This gate is the real "camera returned to Login/PIN" fix.
+  const [trustedChecked, setTrustedChecked] = useState(false);
 
   // Load the current setting whenever the signed-in user changes.
   useEffect(() => {
     if (!user) {
       setLockEnabled(null);
+      // No user → never show PIN; treat trust as resolved.
+      setTrustedChecked(true);
       return;
     }
     let cancelled = false;
+    setTrustedChecked(false);
     (async () => {
-      const enabled = await isAppLockEnabled(user.id);
-      if (!cancelled) {
-        setLockEnabled(enabled);
-        // If the user has disabled App Lock, don't briefly flash the
-        // PIN keypad on cold-start.
-        if (!enabled) markSessionUnlocked();
-        // Cold-start INSIDE a trusted native picker: Android killed the
-        // process while the camera/gallery was open. Skip the PIN so the
-        // user lands back in the app — never on Login. Flag is fresh for
-        // 5 minutes and cleared on every check (normal returns already
-        // cleared it, so this only fires after a genuine kill).
-        try {
-          const ts = await AsyncStorage.getItem(TRUSTED_NATIVE_KEY);
-          if (ts) {
-            AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
-            if (Date.now() - Number(ts) < 5 * 60 * 1000) {
-              markSessionUnlocked();
-            }
-          }
-        } catch {
-          /* storage hiccup — normal lock behaviour */
+      // Read enabled setting + trusted-native flag IN PARALLEL so the
+      // gate can decide locked-vs-unlocked in a single state flip.
+      const [enabled, ts] = await Promise.all([
+        isAppLockEnabled(user.id),
+        AsyncStorage.getItem(TRUSTED_NATIVE_KEY).catch(() => null),
+      ]);
+      if (cancelled) return;
+      setLockEnabled(enabled);
+      if (!enabled) {
+        markSessionUnlocked();
+      } else if (ts) {
+        // Fresh (< 5 min) trusted flag → the process was killed while
+        // a native picker was open. Unlock the session so we land
+        // back INSIDE the app, not on the PIN screen.
+        AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
+        if (Date.now() - Number(ts) < 5 * 60 * 1000) {
+          markSessionUnlocked();
         }
       }
+      // Allow the gate render path to proceed in the SAME tick as the
+      // other state updates above, so there's no PIN flash.
+      setTrustedChecked(true);
     })();
     return () => {
       cancelled = true;
@@ -298,7 +308,11 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // Whether the lock overlay should be shown right now. Skipped
   // entirely when the user has disabled App Lock in Profile.
   const locked =
-    ready && !!user && lockEnabled !== false && !sessionUnlocked;
+    ready &&
+    !!user &&
+    lockEnabled !== false &&
+    !sessionUnlocked &&
+    trustedChecked;
 
   // PIN entry state.
   const [pin, setPin] = useState("");
