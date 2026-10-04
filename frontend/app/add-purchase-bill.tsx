@@ -20,6 +20,7 @@ import { withAppLockSuppressed } from "../src/AppLock";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
+import { ActionSheet } from "../src/ActionSheet";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
 import {
@@ -129,13 +130,19 @@ export default function AddPurchaseBillScreen() {
     return Object.keys(e).length === 0;
   };
 
-  const onPickPhoto = async () => {
+  // Camera / Gallery chooser for the GST bill photo.
+  const [photoChooser, setPhotoChooser] = useState(false);
+
+  const onPickPhoto = async (fromCamera = false) => {
     // Web: use a hidden <input type="file"> + canvas resize for compression
     // so the base64 payload fits inside the ~5 MB localStorage quota.
+    // The camera option adds `capture="environment"` so mobile browsers
+    // open the camera instead of the file picker.
     if (Platform.OS === "web") {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
+      if (fromCamera) input.setAttribute("capture", "environment");
       input.onchange = async (e: any) => {
         const file: File | undefined = e.target.files?.[0];
         if (!file) return;
@@ -179,22 +186,29 @@ export default function AddPurchaseBillScreen() {
       input.click();
       return;
     }
-    // Native: permission + ImagePicker + ImageManipulator resize/compress.
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    // Native: camera or gallery per the chooser — each path asks its
+    // own permission in context.
+    const perm = fromCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert(
         "Permission needed",
-        "Allow photo library access to attach the GST bill.",
+        fromCamera
+          ? "Allow camera access to snap the GST bill."
+          : "Allow photo library access to attach the GST bill.",
       );
       return;
     }
     setSaving(true);
     try {
       const res = await withAppLockSuppressed(() =>
-        ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          quality: 0.7,
-        }),
+        fromCamera
+          ? ImagePicker.launchCameraAsync({ quality: 0.7 })
+          : ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ImagePicker.MediaTypeOptions.Images,
+              quality: 0.7,
+            }),
       );
       if (res.canceled || !res.assets?.[0]) return;
       const asset = res.assets[0];
@@ -362,7 +376,7 @@ export default function AddPurchaseBillScreen() {
           ) : (
             <Pressable
               testID="pb-upload-photo"
-              onPress={onPickPhoto}
+              onPress={() => setPhotoChooser(true)}
               style={({ pressed }) => [
                 styles.upload,
                 pressed && { opacity: 0.85 },
@@ -370,9 +384,34 @@ export default function AddPurchaseBillScreen() {
             >
               <Ionicons name="cloud-upload" size={20} color={colors.brandPrimary} />
               <Text style={styles.uploadText}>Upload GST Bill</Text>
-              <Text style={styles.uploadHint}>JPG / PNG from your gallery</Text>
+              <Text style={styles.uploadHint}>Camera or gallery — JPG / PNG</Text>
             </Pressable>
           )}
+
+          <ActionSheet
+            visible={photoChooser}
+            onClose={() => setPhotoChooser(false)}
+            title="GST Bill Photo"
+            subtitle="Camera or gallery"
+            testID="pb-photo-source"
+            actions={[
+              {
+                key: "camera",
+                label: "Take Photo",
+                icon: "📷",
+                tone: "brand",
+                testID: "pb-photo-camera",
+                onPress: () => onPickPhoto(true),
+              },
+              {
+                key: "gallery",
+                label: "Choose from Gallery",
+                icon: "🖼️",
+                testID: "pb-photo-gallery",
+                onPress: () => onPickPhoto(false),
+              },
+            ]}
+          />
 
           <Field
             testID="pb-note"

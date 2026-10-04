@@ -72,12 +72,33 @@ export async function getCurrentCoords(): Promise<Coords | null> {
         );
       });
     }
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) return null;
-    const pos = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-    return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const perm = await Location.getForegroundPermissionsAsync();
+    let granted = perm.granted;
+    // Ask in context only when we still can — a permanent denial must
+    // not loop the system prompt.
+    if (!granted && perm.canAskAgain) {
+      const req = await Location.requestForegroundPermissionsAsync();
+      granted = req.granted;
+    }
+    if (!granted) return null;
+    try {
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    } catch {
+      // GPS radio off / fix timed out (common inside quarry cabins) —
+      // fall back to the last known fix before giving up.
+      try {
+        const last = await Location.getLastKnownPositionAsync();
+        if (last) {
+          return { lat: last.coords.latitude, lng: last.coords.longitude };
+        }
+      } catch {
+        /* no cached fix either */
+      }
+      return null;
+    }
   } catch {
     return null;
   }

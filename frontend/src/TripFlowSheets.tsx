@@ -25,7 +25,7 @@
  * LocationPickerModal — no new visual styles beyond the sheet chrome.
  */
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -50,13 +50,17 @@ import {
 import {
   addBhatta,
   addLoadingPoint,
+  formatCurrency,
+  getCurrentUser,
+  getSupervisorBalance,
+  listDriverAdvanceCards,
   listDrivers,
   listLoadingPoints,
   listVehicles,
   updateTrip,
 } from "./store";
 import { getCurrentCoords, haversineKm } from "./geo";
-import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
+import type { Driver, LoadingPoint, Trip, User, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
 /* ------------------------------ Sheet chrome ---------------------------- */
@@ -209,6 +213,17 @@ export function StartTripSheet({
   // GPS capture in progress for the "Use current location" action.
   const [capturingGps, setCapturingGps] = useState(false);
 
+  // ── Payment Type — the SAME input supervisors/drivers get on the
+  // Add Trip page (Advance Payment vs Company Payment + balance pill).
+  const [me, setMe] = useState<User | null>(null);
+  const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
+    "advance",
+  );
+  const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
+  const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
+  const isSupervisorRole = me?.role === "supervisor";
+  const isDriverRole = me?.role === "driver";
+
   // (Re)load option lists + prefill every time the sheet opens.
   useEffect(() => {
     if (!visible || !trip) return;
@@ -229,19 +244,81 @@ export function StartTripSheet({
     );
     setBillPhoto(trip.billPhoto);
     setRoyaltyPhoto(trip.royaltyPhoto);
+    // Restore the trip's saved payment source (same as Add Trip edit).
+    setPaymentSource(
+      trip.paymentSource === "admin_paid" ? "admin_paid" : "advance",
+    );
     // Trips are stored in tons, so the sheet always opens on M.Ton.
     setWeightUnit("ton");
     setErrors({});
     setBusy(false);
     setCapturingGps(false);
-    Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
-      .then(([v, d, lp]) => {
+    Promise.all([
+      listVehicles(),
+      listDrivers(),
+      listLoadingPoints(),
+      getCurrentUser(),
+    ])
+      .then(([v, d, lp, u]) => {
         setVehicles(v);
         setDrivers(d);
         setLoadingPoints(lp);
+        setMe(u);
       })
       .catch(() => {});
   }, [visible, trip, lockDriver]);
+
+  // Supervisor advance wallet — same fetch + empty-wallet lock as the
+  // Add Trip page (getSupervisorBalance drives the Advances screen too).
+  useEffect(() => {
+    if (!visible || !isSupervisorRole || !me?.id) return;
+    (async () => {
+      try {
+        const snap = await getSupervisorBalance(me.id);
+        setAdvanceBalance(snap.remaining);
+        // Empty wallet → lock to Company Payment so a stale "advance"
+        // default can't ping an empty ledger (same rule as Add Trip).
+        if ((snap.remaining || 0) <= 0) setPaymentSource("admin_paid");
+      } catch {
+        /* offline — picker stays hidden */
+      }
+    })();
+  }, [visible, isSupervisorRole, me?.id]);
+
+  // Driver advance wallet — follows the locked/selected driver, same
+  // listDriverAdvanceCards aggregator the Add Trip page uses.
+  const effectiveDriverId = lockDriver?.id ?? driverId;
+  useEffect(() => {
+    if (!visible || !isDriverRole || !effectiveDriverId) return;
+    (async () => {
+      try {
+        const cards = await listDriverAdvanceCards();
+        const mine = cards.find((c) => c.driverId === effectiveDriverId);
+        setDriverAdvanceBalance(mine?.remaining || 0);
+        if ((mine?.remaining || 0) <= 0) setPaymentSource("admin_paid");
+      } catch {
+        /* offline — picker stays hidden */
+      }
+    })();
+  }, [visible, isDriverRole, effectiveDriverId]);
+
+  // Identical show-rule to the Add Trip page: supervisors & drivers
+  // only, and only while their advance wallet holds money.
+  const paymentTypeBalance = isSupervisorRole
+    ? advanceBalance
+    : isDriverRole
+      ? driverAdvanceBalance
+      : null;
+  const showPaymentType =
+    (isSupervisorRole || isDriverRole) &&
+    paymentTypeBalance !== null &&
+    paymentTypeBalance > 0;
+  const purchaseAmount = useMemo(() => {
+    const q = parseFloat(purchaseQty);
+    const r = parseFloat(purchaseRate);
+    if (isNaN(q) || isNaN(r)) return 0;
+    return +(q * r).toFixed(2);
+  }, [purchaseQty, purchaseRate]);
 
   const vehicleLabel =
     vehicles.find((v) => v.id === vehicleId)?.number ||
@@ -391,6 +468,11 @@ export function StartTripSheet({
         purchaseRate: purchaseTonsRate ? Number(purchaseTonsRate) : undefined,
         billPhoto,
         royaltyPhoto,
+        // Payment Type — supervisors & drivers save whose cash paid
+        // the seller. Admins never write it from this sheet, so a
+        // worker's "advance" choice survives any later admin edit
+        // (same preserve rule as the Add Trip page).
+        ...(isSupervisorRole || isDriverRole ? { paymentSource } : {}),
         status: "loading",
         ...(startedBy
           ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
@@ -435,6 +517,9 @@ export function StartTripSheet({
     weightUnit,
     billPhoto,
     royaltyPhoto,
+    paymentSource,
+    isSupervisorRole,
+    isDriverRole,
     startedBy,
     bhattaAmt,
     toast,
@@ -581,7 +666,77 @@ export function StartTripSheet({
         qtyError={errors.purchaseQty}
         rateError={errors.purchaseRate}
         tripId={trip?.id}
-      />
+      >
+        {/* Payment Type — rendered INSIDE the purchase card exactly
+            like the Add Trip page (children slot under the Total Cost
+            pill). Same labels, same balance pill, same warn/hint copy.
+            Admins never see it: they have no advance wallet. */}
+        {showPaymentType ? (
+          <View style={styles.paymentSourceWrap} testID="payment-source">
+            <View style={styles.paymentHeaderRow}>
+              <Text style={styles.paymentSourceLabel}>Payment Type</Text>
+              <Text style={styles.advanceBalPill}>
+                Balance: {formatCurrency(paymentTypeBalance ?? 0)}
+              </Text>
+            </View>
+            <View style={styles.paymentSourceRow}>
+              <Pressable
+                testID="payment-source-advance"
+                onPress={() => setPaymentSource("advance")}
+                style={[
+                  styles.paymentSourceBtn,
+                  paymentSource === "advance" &&
+                    styles.paymentSourceBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.paymentSourceText,
+                    paymentSource === "advance" &&
+                      styles.paymentSourceTextActive,
+                  ]}
+                >
+                  Advance Payment
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="payment-source-admin"
+                onPress={() => setPaymentSource("admin_paid")}
+                style={[
+                  styles.paymentSourceBtn,
+                  paymentSource === "admin_paid" &&
+                    styles.paymentSourceBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.paymentSourceText,
+                    paymentSource === "admin_paid" &&
+                      styles.paymentSourceTextActive,
+                  ]}
+                >
+                  Company Payment
+                </Text>
+              </Pressable>
+            </View>
+            {paymentSource === "advance" &&
+            paymentTypeBalance !== null &&
+            purchaseAmount > paymentTypeBalance ? (
+              <Text style={styles.paymentSourceWarn}>
+                ⚠️ Insufficient Advance Balance — you only have{" "}
+                {formatCurrency(paymentTypeBalance)}. Ask your admin for a
+                fresh advance or switch to Company Payment.
+              </Text>
+            ) : (
+              <Text style={styles.paymentSourceHint}>
+                {paymentSource === "advance"
+                  ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
+                  : "This trip won't touch your advance balance — company paid the seller directly."}
+              </Text>
+            )}
+          </View>
+        ) : null}
+      </PurchaseQuantityCard>
 
       <Pressable
         testID="start-trip-submit"
@@ -955,6 +1110,76 @@ const styles = StyleSheet.create({
   distanceApprox: {
     color: colors.muted,
     fontWeight: "500",
+  },
+  // Payment Type block — copied 1:1 from the Add Trip page so the
+  // Loading sheet shows the identical input.
+  paymentSourceWrap: {
+    marginTop: spacing.md,
+    gap: 8,
+  },
+  paymentHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  paymentSourceLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  advanceBalPill: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  paymentSourceRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  paymentSourceBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paymentSourceBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  paymentSourceText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  paymentSourceTextActive: {
+    color: colors.brandPrimary,
+  },
+  paymentSourceHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 15,
+  },
+  paymentSourceWarn: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.danger,
+    lineHeight: 17,
+    backgroundColor: "#FEE2E2",
+    padding: 8,
+    borderRadius: 8,
   },
   primaryBtn: {
     flexDirection: "row",

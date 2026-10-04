@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { colors, radius, spacing } from "./theme";
 import { withAppLockSuppressed } from "./AppLock";
+import { ActionSheet } from "./ActionSheet";
 
 async function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -99,6 +100,10 @@ export function BillPhotoField({
   const [permBlocked, setPermBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  // Camera / Gallery chooser — every entry point (empty-state tap on
+  // web, Replace on all platforms) offers BOTH so a photo input is
+  // never gallery-only.
+  const [chooser, setChooser] = useState(false);
 
   // Detect URIs we know won't render inside the installed APK:
   //   - Any `file://` URI from a prior install becomes a dangling path
@@ -124,10 +129,13 @@ export function BillPhotoField({
     setImgFailed(false);
   }, [value]);
 
-  const pickFromWeb = async () => {
+  const pickFromWeb = async (fromCamera = false) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
+    // Mobile browsers open the camera directly when `capture` is set;
+    // desktop browsers just show the regular file picker.
+    if (fromCamera) input.setAttribute("capture", "environment");
     input.onchange = async (e: any) => {
       const file: File | undefined = e.target.files?.[0];
       if (!file) return;
@@ -172,7 +180,8 @@ export function BillPhotoField({
 
   const pickFromCamera = async () => {
     if (Platform.OS === "web") {
-      await pickFromWeb();
+      // Mobile browsers honour the capture hint and open the camera.
+      await pickFromWeb(true);
       return;
     }
     const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -243,7 +252,7 @@ export function BillPhotoField({
             <View style={[s.actionRow, compact && s.actionRowCompact]}>
               <Pressable
                 testID={`${testID}-replace`}
-                onPress={pickFromLibrary}
+                onPress={() => setChooser(true)}
                 disabled={busy}
                 style={[
                   s.miniBtn,
@@ -279,7 +288,9 @@ export function BillPhotoField({
         <View>
           <Pressable
             testID={`${testID}-camera`}
-            onPress={pickFromCamera}
+            onPress={() =>
+              Platform.OS === "web" ? setChooser(true) : pickFromCamera()
+            }
             disabled={busy}
             style={({ pressed }) => [
               s.cameraPrimary,
@@ -303,23 +314,23 @@ export function BillPhotoField({
                   : "Take Photo"}
             </Text>
           </Pressable>
-          {Platform.OS !== "web" && !compact ? (
-            <Pressable
-              testID={`${testID}-gallery`}
-              onPress={pickFromLibrary}
-              disabled={busy}
-              hitSlop={6}
-              style={({ pressed }) => [
-                s.galleryLink,
-                pressed && { opacity: 0.7 },
-                busy && { opacity: 0.6 },
-              ]}
-            >
-              <Text style={s.galleryLinkText}>
-                {busy ? "Compressing…" : "or pick from Gallery"}
-              </Text>
-            </Pressable>
-          ) : null}
+          {/* Gallery stays available on every platform (compact
+              included) — the camera is never the only option. */}
+          <Pressable
+            testID={`${testID}-gallery`}
+            onPress={pickFromLibrary}
+            disabled={busy}
+            hitSlop={6}
+            style={({ pressed }) => [
+              s.galleryLink,
+              pressed && { opacity: 0.7 },
+              busy && { opacity: 0.6 },
+            ]}
+          >
+            <Text style={s.galleryLinkText}>
+              {busy ? "Compressing…" : "or pick from Gallery"}
+            </Text>
+          </Pressable>
         </View>
       )}
       {permBlocked ? (
@@ -336,6 +347,31 @@ export function BillPhotoField({
           </Pressable>
         </View>
       ) : null}
+
+      <ActionSheet
+        visible={chooser}
+        onClose={() => setChooser(false)}
+        title={label}
+        subtitle="Camera or gallery"
+        testID={`${testID}-source`}
+        actions={[
+          {
+            key: "camera",
+            label: "Take Photo",
+            icon: "📷",
+            tone: "brand",
+            testID: `${testID}-choose-camera`,
+            onPress: pickFromCamera,
+          },
+          {
+            key: "gallery",
+            label: "Choose from Gallery",
+            icon: "🖼️",
+            testID: `${testID}-choose-gallery`,
+            onPress: pickFromLibrary,
+          },
+        ]}
+      />
 
       <Modal
         visible={preview}
