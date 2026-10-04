@@ -153,6 +153,12 @@ export type Trip = {
   // via the card's "Save & Move to Draft" button (this is the state
   // that the existing Draft Trips list shows).
   status?: "new" | "loading" | "completed" | "draft" | "published" | "cancelled";
+  /**
+   * Bill type chosen when the trip's sale details are saved: "gst" or
+   * "non_gst". Drives the All Trips → Draft / Non-GST / GST tabs.
+   * Trips saved before this field existed count as Non-GST.
+   */
+  billType?: "gst" | "non_gst" | null;
   createdByUserId?: string | null;
   /** When this trip is billed on a GST invoice its debit is not counted
    *  again in the ledger — the invoice total supersedes it. */

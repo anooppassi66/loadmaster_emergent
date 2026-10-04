@@ -116,8 +116,12 @@ export default function TripsScreen() {
   >(null);
   // Supervisor-only view mode: toggle between their pending drafts and
   // their recently approved trip history.
-  const [supervisorView, setSupervisorView] = useState<"drafts" | "approved">(
-    "drafts",
+  // All Trips tabs — every trip appears in exactly ONE tab: Draft
+  // (sale details pending) / Non-GST / GST (published, split by bill
+  // type). Derived from live trip data, so a trip moves to the correct
+  // tab automatically the moment its status or bill type changes.
+  const [tripTab, setTripTab] = useState<"draft" | "non_gst" | "gst">(
+    "draft",
   );
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
@@ -252,6 +256,30 @@ export default function TripsScreen() {
     seenDraftIdsRef.current = currentDraftIds;
   }, [myPendingDrafts, trips, isSupervisor, me?.id, toast]);
 
+  // Tab pill counts — computed on the scoped base (BEFORE the active
+  // tab's filter) so each pill always shows its real number.
+  const tabCounts = useMemo(() => {
+    const base = trips.filter(
+      (t) =>
+        !t.deleted &&
+        t.status !== "new" &&
+        t.status !== "loading" &&
+        t.status !== "cancelled",
+    );
+    const scoped = isSupervisor
+      ? base.filter((t) => t.createdByUserId === me?.id)
+      : base;
+    const drafts = scoped.filter((t) => t.status === "draft").length;
+    const gst = scoped.filter(
+      (t) => t.status !== "draft" && t.billType === "gst",
+    ).length;
+    return {
+      draft: drafts,
+      gst,
+      non_gst: scoped.length - drafts - gst,
+    };
+  }, [trips, isSupervisor, me?.id]);
+
   const filtered = useMemo(() => {
     // "All Trips" is the operational ledger — only trips that have
     // actually been loaded (status: draft) or completed (published)
@@ -264,21 +292,25 @@ export default function TripsScreen() {
         t.status !== "loading" &&
         t.status !== "cancelled",
     );
-    // Supervisors have a Drafts / Approved toggle. Drafts = anyone's
-    // pending drafts in their scope (currently just theirs). Approved =
-    // published trips they authored so they can see their published
-    // contributions history.
-    let scoped: Trip[];
-    if (isSupervisor) {
-      scoped =
-        supervisorView === "drafts"
-          ? opTrips.filter((t) => t.status === "draft")
-          : opTrips.filter(
-              (t) =>
-                t.status !== "draft" && t.createdByUserId === me?.id,
-            );
+    // Scope first: supervisors only ever see their own work.
+    let scoped: Trip[] = isSupervisor
+      ? opTrips.filter((t) => t.createdByUserId === me?.id)
+      : opTrips;
+    // Then the tab — Draft / Non-GST / GST are mutually exclusive
+    // buckets, so a trip appears in exactly one tab and moves
+    // automatically when its status or bill type changes.
+    if (tripTab === "draft") {
+      scoped = scoped.filter((t) => t.status === "draft");
+    } else if (tripTab === "gst") {
+      scoped = scoped.filter(
+        (t) => t.status !== "draft" && t.billType === "gst",
+      );
     } else {
-      scoped = opTrips;
+      // Non-GST: published trips never marked GST (legacy trips with
+      // no billType land here too).
+      scoped = scoped.filter(
+        (t) => t.status !== "draft" && t.billType !== "gst",
+      );
     }
     // Apply structured "Filter by" selections BEFORE search — search
     // then further narrows results. Each dimension is independent.
@@ -375,7 +407,7 @@ export default function TripsScreen() {
     vehicles,
     drivers,
     isSupervisor,
-    supervisorView,
+    tripTab,
     me?.id,
     filterCustomerId,
     filterMaterialId,
@@ -546,9 +578,11 @@ export default function TripsScreen() {
                 Hi 👋 {me.name.split(" ")[0]}
               </Text>
               <Text style={styles.greetSub} numberOfLines={1}>
-                {supervisorView === "drafts"
+                {tripTab === "draft"
                   ? "Your draft trips awaiting approval"
-                  : "Your recently approved trips"}
+                  : tripTab === "gst"
+                    ? "Your GST-billed trips"
+                    : "Your Non-GST trips"}
               </Text>
             </>
           ) : (
@@ -589,90 +623,59 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
-      {isSupervisor ? (
-        <View style={styles.segmentWrap}>
-          <Pressable
-            testID="sup-view-drafts"
-            onPress={() => setSupervisorView("drafts")}
-            style={[
-              styles.segmentBtn,
-              supervisorView === "drafts" && styles.segmentBtnActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                supervisorView === "drafts" && styles.segmentTextActive,
+      {/* All Trips tabs — every trip lives in exactly ONE tab and
+          moves automatically when its status/bill type changes.
+          Pills show real counts from the scoped base (tabCounts). */}
+      <View style={styles.segmentWrap}>
+        {(
+          [
+            { key: "draft", label: "Draft" },
+            { key: "non_gst", label: "Non-GST" },
+            { key: "gst", label: "GST" },
+          ] as const
+        ).map((tab) => {
+          const n = tabCounts[tab.key];
+          const active = tripTab === tab.key;
+          return (
+            <Pressable
+              key={tab.key}
+              testID={`trips-tab-${tab.key}`}
+              onPress={() => setTripTab(tab.key)}
+              style={({ pressed }) => [
+                styles.segmentBtn,
+                active && styles.segmentBtnActive,
+                pressed && { opacity: 0.75 },
               ]}
             >
-              Drafts
-            </Text>
-            {(() => {
-              const n = trips.filter(
-                (t) => t.status === "draft" && t.createdByUserId === me?.id,
-              ).length;
-              return n > 0 ? (
+              <Text
+                style={[
+                  styles.segmentText,
+                  active && styles.segmentTextActive,
+                ]}
+              >
+                {tab.label}
+              </Text>
+              {n > 0 ? (
                 <View
                   style={[
                     styles.segmentPill,
-                    supervisorView === "drafts" && styles.segmentPillActive,
+                    active && styles.segmentPillActive,
                   ]}
                 >
                   <Text
                     style={[
                       styles.segmentPillText,
-                      supervisorView === "drafts" && styles.segmentPillTextActive,
+                      active && styles.segmentPillTextActive,
                     ]}
                   >
                     {n}
                   </Text>
                 </View>
-              ) : null;
-            })()}
-          </Pressable>
-          <Pressable
-            testID="sup-view-approved"
-            onPress={() => setSupervisorView("approved")}
-            style={[
-              styles.segmentBtn,
-              supervisorView === "approved" && styles.segmentBtnActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                supervisorView === "approved" && styles.segmentTextActive,
-              ]}
-            >
-              Approved
-            </Text>
-            {(() => {
-              const n = trips.filter(
-                (t) =>
-                  t.status !== "draft" && t.createdByUserId === me?.id,
-              ).length;
-              return n > 0 ? (
-                <View
-                  style={[
-                    styles.segmentPill,
-                    supervisorView === "approved" && styles.segmentPillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentPillText,
-                      supervisorView === "approved" &&
-                        styles.segmentPillTextActive,
-                    ]}
-                  >
-                    {n}
-                  </Text>
-                </View>
-              ) : null;
-            })()}
-          </Pressable>
-        </View>
-      ) : null}
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
       <View style={styles.searchWrap}>
         <View style={styles.searchRow}>
           <TextInput
@@ -798,20 +801,20 @@ export default function TripsScreen() {
           ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>
-              {isSupervisor
-                ? supervisorView === "drafts"
-                  ? "No pending drafts"
-                  : "No approved trips yet"
-                : "No trips yet"}
+              {tripTab === "draft"
+                ? "No draft trips"
+                : tripTab === "gst"
+                  ? "No GST trips yet"
+                  : "No Non-GST trips yet"}
             </Text>
             <Text style={styles.emptyText}>
-              {isSupervisor
-                ? supervisorView === "drafts"
+              {tripTab === "draft"
+                ? isSupervisor
                   ? "Add a new draft trip — it will appear here until your admin approves it."
-                  : "Trips your admin approves will land here so you can track your delivery history."
-                : "Log your first delivery to start building the ledger."}
+                  : "Trips saved as drafts will show up here for approval."
+                : "Trips appear here once their sale details are saved with this bill type."}
             </Text>
-            {!isSupervisor || supervisorView === "drafts" ? (
+            {!isSupervisor || tripTab === "draft" ? (
               <Pressable
                 testID="trips-empty-add"
                 onPress={() => router.push("/add-trip")}
@@ -830,14 +833,14 @@ export default function TripsScreen() {
           const loads = s.data?.length || 0;
           const drafts = s.draftCount || 0;
           const published = loads - drafts;
-          const supApproved = isSupervisor && supervisorView === "approved";
+          const supApproved = isSupervisor && tripTab !== "draft";
           return (
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>{s.title}</Text>
                 <Text style={styles.sectionSub}>
                   {isSupervisor
-                    ? supervisorView === "drafts"
+                    ? tripTab === "draft"
                       ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
                       : `${published} approved ${published === 1 ? "trip" : "trips"}`
                     : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}

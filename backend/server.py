@@ -489,6 +489,10 @@ class Trip(BaseModel):
     loadingByUserId: Optional[str] = None
     loadingByName: Optional[str] = None
     status: Optional[str] = "published"  # "draft" | "published"
+    # "gst" | "non_gst" — set when sale details are saved; drives the
+    # All Trips → Draft / Non-GST / GST tabs. Legacy trips count as
+    # non-GST (field absent).
+    billType: Optional[str] = None
     createdByUserId: Optional[str] = None
     approvedByUserId: Optional[str] = None
     approvedAt: Optional[str] = None

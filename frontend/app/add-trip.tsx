@@ -146,6 +146,9 @@ export default function AddTripScreen() {
   // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
+  // Bill Type — GST / Non-GST, picked when sale details are saved.
+  // Drives the All Trips tabs. Defaults to Non-GST; restored on edit.
+  const [billType, setBillType] = useState<"gst" | "non_gst">("non_gst");
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
@@ -394,6 +397,8 @@ export default function AddTripScreen() {
           setSaleQtyManual(true);
         }
       }
+      // Bill Type — restore the saved choice (default Non-GST).
+      setBillType(t.billType === "gst" ? "gst" : "non_gst");
       setDateText(isoToDateText(t.date));
       const autoBhatta = await resolveAutoBhatta(
         t.driverId ?? null,
@@ -874,6 +879,11 @@ export default function AddTripScreen() {
           : editing
             ? originalPaymentSource
             : "admin_paid",
+      // Bill Type — only written when the Sale section is on screen
+      // (admin saving/publishing sale details). Supervisor/driver and
+      // Loading-step saves never touch it, so a saved GST/Non-GST
+      // choice can't be wiped by a later partial save.
+      ...(!hideSale ? { billType } : {}),
       // If the purchase was paid via Pay Now (UPI QR scan) during this
       // form session, carry the payment record with the save. On edit
       // the flow already persisted it directly, so this rewrite is
@@ -1433,6 +1443,49 @@ export default function AddTripScreen() {
           <View style={styles.groupCard}>
             <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
               <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
+            </View>
+
+            {/* Bill Type — GST / Non-GST. Chosen here when the sale is
+                saved; drives the All Trips → Non-GST / GST tabs. Same
+                segmented style as Payment Type above. */}
+            <View style={styles.paymentSourceWrap} testID="bill-type">
+              <Text style={styles.paymentSourceLabel}>Bill Type</Text>
+              <View style={styles.paymentSourceRow}>
+                <Pressable
+                  testID="bill-type-non-gst"
+                  onPress={() => setBillType("non_gst")}
+                  style={[
+                    styles.paymentSourceBtn,
+                    billType === "non_gst" && styles.paymentSourceBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.paymentSourceText,
+                      billType === "non_gst" && styles.paymentSourceTextActive,
+                    ]}
+                  >
+                    Non-GST Bill
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="bill-type-gst"
+                  onPress={() => setBillType("gst")}
+                  style={[
+                    styles.paymentSourceBtn,
+                    billType === "gst" && styles.paymentSourceBtnActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.paymentSourceText,
+                      billType === "gst" && styles.paymentSourceTextActive,
+                    ]}
+                  >
+                    GST Bill
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
