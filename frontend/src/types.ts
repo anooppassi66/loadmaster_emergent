@@ -7,6 +7,11 @@ export type Customer = {
   address?: string;
   /** Customer's GST number — auto-fills the Bill To GSTIN on quotes/invoices. */
   gstin?: string;
+  /** Customer Type picked on the New Customer page. Trips inherit this
+   *  automatically as their Bill Type (drives the All Trips GST /
+   *  Non-GST tabs), and GST customers get the GST-invoice ledger view.
+   *  Undefined on legacy records = treated as Non-GST. */
+  customerType?: "gst" | "non_gst" | null;
   /** Optional GPS pin for the customer's default delivery site. Used
    *  to pre-fill the Delivery Location on a new trip and compute an
    *  approximate Haversine distance. */
@@ -154,8 +159,9 @@ export type Trip = {
   // that the existing Draft Trips list shows).
   status?: "new" | "loading" | "completed" | "draft" | "published" | "cancelled";
   /**
-   * Bill type chosen when the trip's sale details are saved: "gst" or
-   * "non_gst". Drives the All Trips → Draft / Non-GST / GST tabs.
+   * Bill type inherited from the customer's Customer Type when the
+   * trip's sale details are saved: "gst" or "non_gst". Drives the
+   * All Trips → Draft / Non-GST / GST tabs.
    * Trips saved before this field existed count as Non-GST.
    */
   billType?: "gst" | "non_gst" | null;

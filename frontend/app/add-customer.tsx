@@ -47,6 +47,10 @@ export default function AddCustomerScreen() {
   const [gstin, setGstin] = useState("");
   const [opening, setOpening] = useState("");
   const [advance, setAdvance] = useState("");
+  // Customer Type — GST / Non-GST. Trips inherit this as their Bill Type.
+  const [customerType, setCustomerType] = useState<"gst" | "non_gst">(
+    "non_gst",
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const { user: me } = useAuth();
@@ -73,6 +77,7 @@ export default function AddCustomerScreen() {
       setGstin(c.gstin || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
+      setCustomerType(c.customerType === "gst" ? "gst" : "non_gst");
       setOwnerAdminId(c.adminId || null);
     })();
   }, [params.editId]);
@@ -119,6 +124,7 @@ export default function AddCustomerScreen() {
         phone,
         address,
         gstin: gstin.trim().toUpperCase() || undefined,
+        customerType,
         openingBalance:
           openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
             ? openingBalance
@@ -231,16 +237,67 @@ export default function AddCustomerScreen() {
             numberOfLines={3}
             style={{ minHeight: 76, textAlignVertical: "top" }}
           />
-          <Field
-            testID="add-customer-gstin"
-            label="GSTIN (optional)"
-            placeholder="Enter GSTIN"
-            value={gstin}
-            onChangeText={(t) => setGstin(t.toUpperCase())}
-            autoCapitalize="characters"
-            maxLength={15}
-            mono
-          />
+          <View style={styles.typeWrap} testID="customer-type">
+            <Text style={styles.typeLabel}>Customer Type</Text>
+            <View style={styles.typeRow}>
+              <Pressable
+                testID="customer-type-non-gst"
+                onPress={() => {
+                  setCustomerType("non_gst");
+                  // GSTIN is only meaningful for GST customers — clear any
+                  // in-flight value so it isn't saved while hidden.
+                  setGstin("");
+                }}
+                style={[
+                  styles.typeBtn,
+                  customerType === "non_gst" && styles.typeBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    customerType === "non_gst" && styles.typeTextActive,
+                  ]}
+                >
+                  Non-GST
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="customer-type-gst"
+                onPress={() => setCustomerType("gst")}
+                style={[
+                  styles.typeBtn,
+                  customerType === "gst" && styles.typeBtnActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.typeText,
+                    customerType === "gst" && styles.typeTextActive,
+                  ]}
+                >
+                  GST
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.typeHint}>
+              {customerType === "gst"
+                ? "Trips & invoices for this customer will be treated as GST."
+                : "Trips for this customer will be treated as Non-GST."}
+            </Text>
+          </View>
+          {customerType === "gst" ? (
+            <Field
+              testID="add-customer-gstin"
+              label="GSTIN (optional)"
+              placeholder="Enter GSTIN"
+              value={gstin}
+              onChangeText={(t) => setGstin(t.toUpperCase())}
+              autoCapitalize="characters"
+              maxLength={15}
+              mono
+            />
+          ) : null}
           <Field
             testID="add-customer-opening"
             label="Opening Balance (optional)"
@@ -288,6 +345,50 @@ export default function AddCustomerScreen() {
 }
 
 const styles = StyleSheet.create({
+  typeWrap: {
+    marginBottom: spacing.md,
+    gap: 8,
+  },
+  typeLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  typeRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  typeBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  typeBtnActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  typeText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  typeTextActive: {
+    color: colors.brandPrimary,
+  },
+  typeHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    lineHeight: 15,
+  },
   footer: {
     padding: spacing.lg,
     backgroundColor: colors.surface,

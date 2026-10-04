@@ -146,9 +146,6 @@ export default function AddTripScreen() {
   // Sale
   const [qty, setQty] = useState("");
   const [rate, setRate] = useState("");
-  // Bill Type — GST / Non-GST, picked when sale details are saved.
-  // Drives the All Trips tabs. Defaults to Non-GST; restored on edit.
-  const [billType, setBillType] = useState<"gst" | "non_gst">("non_gst");
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
@@ -397,8 +394,6 @@ export default function AddTripScreen() {
           setSaleQtyManual(true);
         }
       }
-      // Bill Type — restore the saved choice (default Non-GST).
-      setBillType(t.billType === "gst" ? "gst" : "non_gst");
       setDateText(isoToDateText(t.date));
       const autoBhatta = await resolveAutoBhatta(
         t.driverId ?? null,
@@ -483,6 +478,13 @@ export default function AddTripScreen() {
     paymentTypeBalance > 0;
 
   const custName = customers.find((c) => c.id === customerId)?.name;
+  // Bill Type is inherited from the customer's Customer Type (set on the
+  // New Customer page) — there is no per-trip toggle anymore. Trips saved
+  // before this change keep their stored billType.
+  const derivedBillType: "gst" | "non_gst" =
+    customers.find((c) => c.id === customerId)?.customerType === "gst"
+      ? "gst"
+      : "non_gst";
   const matName = materials.find((m) => m.id === materialId)?.name;
   const vehNum = vehicles.find((v) => v.id === vehicleId)?.number;
   const driverName = drivers.find((d) => d.id === driverId)?.name;
@@ -879,11 +881,12 @@ export default function AddTripScreen() {
           : editing
             ? originalPaymentSource
             : "admin_paid",
-      // Bill Type — only written when the Sale section is on screen
-      // (admin saving/publishing sale details). Supervisor/driver and
-      // Loading-step saves never touch it, so a saved GST/Non-GST
-      // choice can't be wiped by a later partial save.
-      ...(!hideSale ? { billType } : {}),
+      // Bill Type — inherited from the selected customer's Customer Type.
+      // Only written when the Sale section is on screen (admin
+      // saving/publishing sale details). Supervisor/driver Loading-step
+      // saves never touch it, so a saved value can't be wiped by a
+      // later partial save.
+      ...(!hideSale ? { billType: derivedBillType } : {}),
       // If the purchase was paid via Pay Now (UPI QR scan) during this
       // form session, carry the payment record with the save. On edit
       // the flow already persisted it directly, so this rewrite is
@@ -1445,47 +1448,16 @@ export default function AddTripScreen() {
               <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
             </View>
 
-            {/* Bill Type — GST / Non-GST. Chosen here when the sale is
-                saved; drives the All Trips → Non-GST / GST tabs. Same
-                segmented style as Payment Type above. */}
+            {/* Bill Type — inherited automatically from the selected
+                customer's Customer Type (set on the New Customer page).
+                Read-only here; drives the All Trips → Non-GST / GST tabs. */}
             <View style={styles.paymentSourceWrap} testID="bill-type">
               <Text style={styles.paymentSourceLabel}>Bill Type</Text>
-              <View style={styles.paymentSourceRow}>
-                <Pressable
-                  testID="bill-type-non-gst"
-                  onPress={() => setBillType("non_gst")}
-                  style={[
-                    styles.paymentSourceBtn,
-                    billType === "non_gst" && styles.paymentSourceBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.paymentSourceText,
-                      billType === "non_gst" && styles.paymentSourceTextActive,
-                    ]}
-                  >
-                    Non-GST Bill
-                  </Text>
-                </Pressable>
-                <Pressable
-                  testID="bill-type-gst"
-                  onPress={() => setBillType("gst")}
-                  style={[
-                    styles.paymentSourceBtn,
-                    billType === "gst" && styles.paymentSourceBtnActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.paymentSourceText,
-                      billType === "gst" && styles.paymentSourceTextActive,
-                    ]}
-                  >
-                    GST Bill
-                  </Text>
-                </Pressable>
-              </View>
+              <Text style={styles.paymentSourceHint}>
+                {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"} —
+                inherited from the customer&rsquo;s type. Change it on the
+                Customer page.
+              </Text>
             </View>
             <View style={styles.row}>
               <View style={{ flex: 1 }}>

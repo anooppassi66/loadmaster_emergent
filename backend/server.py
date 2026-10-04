@@ -382,6 +382,7 @@ class Customer(BaseModel):
     phone: Optional[str] = ""
     address: Optional[str] = ""
     gstin: Optional[str] = ""  # customer GST number — auto-fills invoice Bill To
+    customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
     followUp: Optional[bool] = False

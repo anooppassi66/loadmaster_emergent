@@ -578,8 +578,13 @@ export default function CustomerLedgerScreen() {
   );
 
   /** GST customers see the invoice-centric columns; non-GST customers see
-   *  the detailed trip columns (site, qty, rate) instead of Status. */
-  const isGstCust = !!((customer?.gstin || "").trim());
+   *  the detailed trip columns (site, qty, rate) instead of Status.
+   *  Driven by the Customer Type field; legacy customers without it fall
+   *  back to GSTIN presence. */
+  const isGstCust =
+    customer?.customerType != null
+      ? customer.customerType === "gst"
+      : !!((customer?.gstin || "").trim());
 
   /** Open the convert modal — preselects every uninvoiced trip. */
   const openConvertModal = () => {
@@ -1111,11 +1116,10 @@ export default function CustomerLedgerScreen() {
             <Text style={styles.shareCtaText}>View Statements</Text>
           </Pressable>
 
-          {/* Convert Trips → GST Invoice — shown only for GST customers with
-              at least one uninvoiced trip. Keeps the ledger balances honest. */}
-          {!isSupervisor &&
-          customer?.gstin &&
-          uninvoicedTrips.length > 0 ? (
+          {/* Convert Trips → GST Invoice — shown only for GST-typed
+              customers with at least one uninvoiced trip. Keeps the
+              ledger balances honest. */}
+          {!isSupervisor && isGstCust && uninvoicedTrips.length > 0 ? (
             <Pressable
               testID="ledger-convert-gst-btn"
               onPress={openConvertModal}

@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 50 — Customer Type (GST/Non-GST) feature: backend + frontend verification as Admin Ravi on the public URL (390x844 mobile viewport). BACKEND 6/6 pytest passed: Customer model accepts/returns customerType via POST /api/customers and round-trips through GET /api/sync (gst create, editable gst->non_gst PATCH, legacy no-type stays None), and Trip.billType round-trips via POST /api/trips + /api/sync (legacy trips keep None). FRONTEND all passed: (1) New Customer page shows the Customer Type segmented selector (testIDs customer-type / customer-type-non-gst / customer-type-gst) above GSTIN with Non-GST selected by default (hint 'Trips for this customer will be treated as Non-GST.'); tapping GST flips the hint and saving persists customerType='gst' server-side (verified via GET /api/customers). (2) Edit mode restores name/GSTIN and keeps GST selected (hint text + active border style rgb(37,99,235) on the GST segment). (3) Add Trip: the old Bill Type segmented toggle is GONE — a read-only hint (testID bill-type, zero interactive children) shows 'GST Bill — inherited from the customer's type' for the GST customer and 'Non-GST Bill' for a legacy customer (Jah). (4) Trip saved by admin (sale qty 10 / rate 100, purchase 10/50, vehicle+driver required) persisted with billType='gst' (verified server-side); All Trips GST tab count went 1→2, the trip row appears under GST and is excluded from Non-GST (Non-GST stayed 22). (5) GST customer ledger renders the GST-invoice view (DC / INV NO, ITEM, Status columns; detailed Item Name/QTY/Rate hidden) and the 'Convert Trips to GST Invoice' button appears (customer had GSTIN + 1 uninvoiced trip) and the convert modal opens with INV-000018 auto-peek, 5% GST split and correct totals (₹1,000 subtotal / ₹50 GST / ₹1,050 total). (6) Legacy regression: customer without customerType shows the Non-GST hint on Add Trip and the detailed ledger columns (DC NO / ITEM NAME), with no GST Status column. CLEANUP: all TEST customers/trips soft-deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_50.json",
+    "/app/backend/tests/test_iteration_50_customer_type.py",
+    "/app/test_reports/pytest/iteration_50.xml",
+    "/tmp/it50_addcust_gst.png",
+    "/tmp/it50_editcust.png",
+    "/tmp/it50_addtrip_gst.png",
+    "/tmp/it50_addtrip_nongst.png",
+    "/tmp/it50c_tab_gst.png",
+    "/tmp/it50c_ledger.png",
+    "/tmp/it50c_convert.png"
+  ],
+  "action_items": [
+    "No product fixes required — the Customer Type feature works end-to-end as specified.",
+    "Design note (non-blocking, product decision): customer/[id].tsx:1121-1123 gates the 'Convert Trips to GST Invoice' button on customer.gstin (AND uninvoicedTrips>0), not on customerType==='gst'. A GST-typed customer WITHOUT a GSTIN gets the GST ledger columns but no Convert button. If GST customers without GSTIN should still be invoiceable, loosen that condition to isGstCust.",
+    "Pre-existing (same as iterations 47-49): router.back() after add-customer save on a history-less web session logs the dev-only 'GO_BACK was not handled' console warning — cosmetic, does not affect save or mobile."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:484-487 — derivedBillType reads customers.find(...).customerType === 'gst' ? 'gst' : 'non_gst'; correct legacy default.",
+    "add-trip.tsx:889 — billType is only written when !hideSale, so supervisor/driver Loading-step saves can never wipe a previously-saved billType. Correct per spec.",
+    "add-trip.tsx:1454-1461 — read-only hint reuses styles.paymentSourceWrap with testID='bill-type'; no Pressable children remain (verified 0 interactive descendants in DOM). Old toggle fully removed.",
+    "add-customer.tsx:50-53,80,127 — customerType state defaults 'non_gst', restored on edit via c.customerType==='gst' check, and always included in the save payload. Persistence confirmed server-side.",
+    "customer/[id].tsx:584-586 — isGstCust prefers customerType with GSTIN-presence fallback for legacy rows; drives ledger columns + convert flow correctly.",
+    "(tabs)/trips.tsx:273-313 — tab buckets unchanged; legacy trips (billType absent) land in Non-GST; counts mutually exclusive. Verified live: GST 1→2 on save, Non-GST unchanged at 22.",
+    "backend server.py:385 — Customer.customerType Optional[str]=None passes through make_crud + /api/sync without allow-list filtering; legacy rows keep None (treated as Non-GST by all clients)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_50_customer_type.py",
+    "/app/test_reports/iteration_50.json"
+  ],
+  "success_rate": {"backend": "100% (6/6 pytest)", "frontend": "100% — all feature checks passed; two early harness-only failures (readonly auto DC field, required purchase qty/rate + driver) were test-script issues, not app bugs"},
+  "seed_data_creation": "Created and FULLY CLEANED UP (soft-deleted): customers muu2t4us-o0qumjr (UI), TEST-it50-gstcust, TEST-it50-gstcust2 (API-seeded for UI trip flow), and trip muu3320q-rvms5gh. Pytest TEST-ct-*/TEST-bt-* rows also soft-deleted via fixture teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Harness lessons for Add Trip via Playwright: (1) add-trip-dcno is READONLY (auto-generated 'DC NNN') — never fill it. (2) Save requires FIVE inputs: customer, material, purchase qty/rate (add-trip-purchase-qty / add-trip-purchase-rate), sale qty/rate (add-trip-qty / add-trip-rate), vehicle AND driver (add-trip-driver). Missing any leaves red error borders and blocks save silently. (3) Ravi's tenant ids: material M.Sand=mtwjs5lg-bfzvv52, vehicle TS31TA0524=mtvgkkim-vy4nk20, driver Sathi=mupw47wf-ojv5v9y. (4) AppLock re-locks after every page.goto — re-enter applock-key 9,6,6,6. (5) Ledger TH labels render uppercase via CSS textTransform — assert case-insensitively. (6) API-seeded customers need ~8-10s before they appear in the app's local store (15s sync poll). (7) Convert-to-GST button (ledger-convert-gst-btn) only renders when customer has gstin AND >=1 uninvoiced trip.",
+  "rca_of_issue": "No product bugs found. Two harness-only failures during script development: (a) page.fill on add-trip-dcno timed out because the field is readonly (auto-generated DC number) — skipped it; (b) first trip-save attempts silently no-oped because Purchase Quantity/Rate and Driver are required fields — filling add-trip-purchase-qty / add-trip-purchase-rate / driver resolved it and the save then persisted billType='gst' correctly."
+}
