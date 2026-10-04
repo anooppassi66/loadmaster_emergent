@@ -3059,3 +3059,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix (`src/BillPhotoField.tsx`, `app/add-purchase-bill.tsx`, `src/logoPicker.ts`): each web picker now returns a promise that resolves ONLY after the file is processed (`onchange`), the picker is dismissed (`cancel` event, Chrome 113+), or a 1.5s post-focus fallback — all wrapped in `withNativePickerSuspension` (unlimited duration, 30s return grace). `logoPicker` additionally guards with a `handled` flag so the fallback can't drop a chosen photo. Suspension now spans the entire browser-camera session on web AND native, for Weigh Slip, Royalty/E-Way Bill, GST Bill, and business logo.
 - Verified on the user's EXACT environment (web preview, driver Sathi, Driver Dashboard → Loading sheet → Choose Photo → Take Photo path): photo attaches to Weight Slip, user stays on the sheet, NO PIN, NO Login — including with a simulated browser hide→show cycle while the picker was open.
 - Note: driver Sathi's wallet currently positive (₹7,020) so Payment Type shows on his Loading sheet too.
+
+## 2026-10-04 — Fresh Advance Amount in Insufficient-Balance Warning
+- The PAYMENT TYPE warning on the Loading sheet AND the Add Trip page now computes the exact shortfall live: `freshAdvance = totalCost − advanceBalance` (never hard-coded).
+- New copy (both files, identical): "⚠️ Insufficient Advance Balance / You only have ₹X available. / Ask your admin for a fresh advance of ₹Y or switch to Company Payment."
+- Rules unchanged & verified: shows only when Advance Payment is selected AND total > balance (balance ≥ total → plain hint instead); Company Payment never shows the restriction, only the neutral "won't touch your advance balance" hint.
+- Verified live as driver Sathi: 23.9 T × ₹700 = ₹16,730.00 total, balance ₹7,020.00 → warning shows "fresh advance of ₹9,710.00"; toggling Company Payment swaps to the neutral hint.

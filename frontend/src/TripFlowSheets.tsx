@@ -819,9 +819,12 @@ export function StartTripSheet({
             paymentTypeBalance !== null &&
             purchaseAmount > paymentTypeBalance ? (
               <Text style={styles.paymentSourceWarn}>
-                ⚠️ Insufficient Advance Balance — you only have{" "}
-                {formatCurrency(paymentTypeBalance)}. Ask your admin for a
-                fresh advance or switch to Company Payment.
+                ⚠️ Insufficient Advance Balance{"\n"}
+                You only have {formatCurrency(paymentTypeBalance)}{" "}
+                available.{"\n"}
+                Ask your admin for a fresh advance of{" "}
+                {formatCurrency(purchaseAmount - paymentTypeBalance)} or
+                switch to Company Payment.
               </Text>
             ) : (
               <Text style={styles.paymentSourceHint}>
