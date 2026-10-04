@@ -22,6 +22,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
+import { ListSkeleton } from "../../src/ListSkeleton";
 
 function todayKey(): string {
   const d = new Date();
@@ -41,6 +42,10 @@ export default function DriversScreen() {
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const [d, t, a] = await Promise.all([
       listDrivers(),
@@ -55,6 +60,7 @@ export default function DriversScreen() {
     );
     setTrips(t);
     setAttendance(a);
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -158,7 +164,11 @@ export default function DriversScreen() {
           <Text style={styles.sectionTitle}>All Drivers</Text>
         </View>
 
-        {drivers.length === 0 ? (
+        {/* Skeleton while the first fetch runs — the empty card only
+            appears after the load confirms there are no drivers. */}
+        {!firstLoadDone && drivers.length === 0 ? (
+          <ListSkeleton rows={4} />
+        ) : drivers.length === 0 ? (
           <View style={styles.empty}>
             <MaterialCommunityIcons
               name="account-hard-hat-outline"

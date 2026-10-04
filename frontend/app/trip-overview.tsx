@@ -14,6 +14,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
+import { ListSkeleton } from "../src/ListSkeleton";
 import {
   cancelTrip,
   deleteTrip,
@@ -142,6 +143,10 @@ export default function TripOverviewScreen() {
   const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
   const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const [list, dr, lp] = await Promise.all([
       listTrips(),
@@ -151,6 +156,7 @@ export default function TripOverviewScreen() {
     setTrips(list);
     setDrivers(dr);
     setLoadingPoints(lp);
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -443,7 +449,9 @@ export default function TripOverviewScreen() {
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        {filtered.length === 0 ? (
+        {!firstLoadDone && filtered.length === 0 ? (
+          <ListSkeleton rows={4} />
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons name="cube-outline" size={40} color={colors.muted} />
             <Text style={styles.emptyTitle}>

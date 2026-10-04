@@ -34,6 +34,7 @@ import { useAuth } from "../src/auth";
 import { useToast } from "../src/Toast";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
+import { ListSkeleton } from "../src/ListSkeleton";
 import {
   currentGstMonth,
   dismissGstReminder,
@@ -86,6 +87,10 @@ export default function NotificationsScreen() {
     row?: CustomerBalance;
   }>({ open: false });
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const list = await getAllCustomerBalances();
     setAll(list);
@@ -119,6 +124,7 @@ export default function NotificationsScreen() {
     // System notifications (draft trip pings for admins, follow-up
     // cleared alerts for supervisors, etc.)
     setInAppNotifications(await listMyUnreadNotifications());
+    setFirstLoadDone(true);
   }, [isSupervisor, me?.role]);
 
   useFocusEffect(
@@ -547,7 +553,11 @@ export default function NotificationsScreen() {
         ) : null}
 
         {/* List */}
-        {flagged.length === 0 ? (
+        {/* Skeleton while the first fetch runs — the empty states only
+            appear after the load confirms nothing is flagged. */}
+        {!firstLoadDone && flagged.length === 0 ? (
+          <ListSkeleton rows={3} />
+        ) : flagged.length === 0 ? (
           hasReminderCards ? (
             <View style={styles.inlineEmpty} testID="notif-inline-empty">
               <Ionicons

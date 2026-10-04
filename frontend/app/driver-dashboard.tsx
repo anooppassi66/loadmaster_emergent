@@ -60,6 +60,7 @@ import { Field } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
+import { ListSkeleton } from "../src/ListSkeleton";
 import { useAuth } from "../src/auth";
 import type { Attendance, Driver, DriverBhatta, Expense, LoadingPoint, Trip } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -168,6 +169,10 @@ export default function DriverDashboardScreen() {
   const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
   const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     if (!user || !user.driverId) {
       // Somehow a driver signed in without a linked Driver record —
@@ -192,6 +197,7 @@ export default function DriverDashboardScreen() {
     setDriverExpenses(exps.filter((e) => e.driverId === user.driverId));
     setBhattas(bhs);
     setLoadingPoints(lp);
+    setFirstLoadDone(true);
     // MY WALLET hero card numbers — same aggregator the admin's
     // Advances page uses, so the driver sees the exact same balance
     // their admin sees on the driver advance card.
@@ -1062,7 +1068,11 @@ export default function DriverDashboardScreen() {
           <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
           <Text style={styles.tripsCount}>{trips.length}</Text>
         </View>
-        {trips.length === 0 ? (
+        {/* Skeleton while the first fetch runs — "No trips assigned"
+            only appears once the load confirms an empty list. */}
+        {!firstLoadDone && trips.length === 0 ? (
+          <ListSkeleton rows={3} />
+        ) : trips.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons
               name="car-outline"

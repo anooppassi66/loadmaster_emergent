@@ -61,7 +61,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
-import { getCurrentCoords, haversineKm } from "./geo";
+import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "./geo";
 import type { Driver, LoadingPoint, Trip, User, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
@@ -268,7 +268,12 @@ export function StartTripSheet({
         setMe(u);
       })
       .catch(() => {});
-  }, [visible, trip, lockDriver]);
+    // Deps: lockDriver?.id (NOT the object) — the driver dashboard
+    // reloads `driver` on every sync tick with a fresh object identity,
+    // and a prefill re-run here would WIPE the fields the user just
+    // entered (this exact race erased the loading point right after
+    // "Use current location" saved it).
+  }, [visible, trip, lockDriver?.id, lockDriver?.name]);
 
   // Supervisor advance wallet — same fetch + empty-wallet lock as the
   // Add Trip page (getSupervisorBalance drives the Advances screen too).
@@ -452,14 +457,34 @@ export function StartTripSheet({
   const onUseCurrentLocation = useCallback(async () => {
     if (capturingGps) return;
     setCapturingGps(true);
+    // Clear any previous error so the red text doesn't linger while we
+    // retry.
+    setErrors((e) => ({ ...e, loadingPoint: undefined }));
     try {
-      const c = await getCurrentCoords();
-      if (!c) {
-        toast.error("Couldn't read GPS. Enable Location and try again.");
+      const res = await getCurrentCoordsDetailed();
+      if (!res.coords) {
+        // Specific, actionable message — and it stays visible under the
+        // input, not just a toast the driver can miss.
+        setErrors((e) => ({
+          ...e,
+          loadingPoint:
+            res.error === "denied"
+              ? "Location permission blocked — allow Location for this app/browser and try again, or tap above to pick on the map."
+              : res.error === "unsupported"
+                ? "This device/browser doesn't support GPS — tap above to pick on the map."
+                : "Couldn't read GPS — turn on device Location and try again, or tap above to pick on the map.",
+        }));
+        toast.error("Couldn't read your current location.");
         return;
       }
+      const c = res.coords;
+      // Reverse-geocode so the input shows the PLACE NAME (e.g.
+      // "Kukatpally, Hyderabad") — not a generic "Loading Point N".
+      const addr = await reverseGeocodeCoords(c.lat, c.lng);
       const nextIdx = loadingPoints.length + 1;
-      const autoName = `Loading Point ${nextIdx}`;
+      const autoName = addr
+        ? addr.split(",").slice(0, 2).join(",").trim().slice(0, 60)
+        : `Loading Point ${nextIdx}`;
       try {
         const created = await addLoadingPoint({
           name: autoName,

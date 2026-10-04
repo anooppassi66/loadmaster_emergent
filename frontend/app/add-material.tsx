@@ -14,6 +14,7 @@ import { addMaterial, deleteMaterial, listMaterials } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
@@ -27,6 +28,10 @@ export default function AddMaterialScreen() {
   const [name, setName] = useState("");
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const list = await listMaterials();
     // Newest-added first.
@@ -35,6 +40,7 @@ export default function AddMaterialScreen() {
         (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
       ),
     );
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -100,7 +106,9 @@ export default function AddMaterialScreen() {
           {null}
 
           <Text style={styles.section}>SAVED MATERIALS ({items.length})</Text>
-          {items.length === 0 ? (
+          {!firstLoadDone && items.length === 0 ? (
+            <ListSkeleton rows={3} />
+          ) : items.length === 0 ? (
             <Text style={styles.emptyText}>No materials yet</Text>
           ) : (
             items.map((m) => (

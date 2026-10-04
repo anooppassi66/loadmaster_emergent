@@ -36,6 +36,7 @@ import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
+import { ListSkeleton } from "../../src/ListSkeleton";
 import { useToast } from "../../src/Toast";
 
 const MONTHS = [
@@ -125,6 +126,10 @@ export default function TripsScreen() {
   // removed from the Trips screen on Sep 2026. The same wallet, with a
   // richer pastel design, now lives on the supervisor Home tab.
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     // SERVER-FIRST: fetch trips directly from the backend so every
     // device logged into the same admin displays the EXACT same list.
@@ -175,6 +180,7 @@ export default function TripsScreen() {
     // Supervisor wallet snapshot no longer fetched here — the Home tab
     // renders its own richer wallet card and calls `getSupervisorBalance`
     // there.
+    setFirstLoadDone(true);
   }, []);
 
   /** invoiceId → invoice number, so a billed Load Card can show
@@ -785,6 +791,11 @@ export default function TripsScreen() {
           paddingBottom: spacing.xl,
         }}
         ListEmptyComponent={
+          // Skeleton until the first fetch answers — the "No trips yet"
+          // copy renders only once the list is confirmed empty.
+          !firstLoadDone ? (
+            <ListSkeleton rows={4} />
+          ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>
               {isSupervisor
@@ -812,6 +823,7 @@ export default function TripsScreen() {
               </Pressable>
             ) : null}
           </View>
+          )
         }
         renderSectionHeader={({ section }) => {
           const s = section as any;

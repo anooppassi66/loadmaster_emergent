@@ -14,6 +14,7 @@ import { addVehicle, deleteVehicle, listVehicles } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
@@ -28,6 +29,10 @@ export default function AddVehicleScreen() {
   const [items, setItems] = useState<Vehicle[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const list = await listVehicles();
     setItems(
@@ -35,6 +40,7 @@ export default function AddVehicleScreen() {
         (a.createdAt || "") < (b.createdAt || "") ? 1 : -1,
       ),
     );
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -100,7 +106,9 @@ export default function AddVehicleScreen() {
           {null}
 
           <Text style={styles.section}>SAVED VEHICLES ({items.length})</Text>
-          {items.length === 0 ? (
+          {!firstLoadDone && items.length === 0 ? (
+            <ListSkeleton rows={3} />
+          ) : items.length === 0 ? (
             <Text style={styles.emptyText}>No vehicles yet</Text>
           ) : (
             items.map((v) => (

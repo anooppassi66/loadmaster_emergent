@@ -44,7 +44,7 @@ import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
-import { getCurrentCoords, haversineKm } from "../src/geo";
+import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "../src/geo";
 import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 
@@ -667,14 +667,26 @@ export default function AddTripScreen() {
   const onUseCurrentLocationForLoadingPoint = async () => {
     setCapturingLoading(true);
     try {
-      const c = await getCurrentCoords();
-      if (!c) {
-        toast.error("Couldn't read GPS. Enable Location and try again.");
+      const res = await getCurrentCoordsDetailed();
+      if (!res.coords) {
+        // Specific, actionable message per failure reason.
+        toast.error(
+          res.error === "denied"
+            ? "Location permission blocked — allow Location for this app/browser and try again."
+            : res.error === "unsupported"
+              ? "This device/browser doesn't support GPS — pick the point on the map instead."
+              : "Couldn't read GPS — turn on device Location and try again.",
+        );
         return;
       }
-      // Pick a friendly auto-name based on existing count.
+      const c = res.coords;
+      // Reverse-geocode so the input shows the PLACE NAME (e.g.
+      // "Kukatpally, Hyderabad") — not a generic "Loading Point N".
+      const addr = await reverseGeocodeCoords(c.lat, c.lng);
       const nextIdx = loadingPoints.length + 1;
-      const autoName = `Loading Point ${nextIdx}`;
+      const autoName = addr
+        ? addr.split(",").slice(0, 2).join(",").trim().slice(0, 60)
+        : `Loading Point ${nextIdx}`;
       const created = await addLoadingPoint({
         name: autoName,
         lat: c.lat,

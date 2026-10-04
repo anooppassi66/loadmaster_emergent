@@ -22,6 +22,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { CustomerCard } from "../../src/CustomerCard";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
+import { ListSkeleton } from "../../src/ListSkeleton";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
@@ -53,6 +54,10 @@ export default function CustomersScreen() {
     "all",
   );
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const r = await getAllCustomerBalances();
     // Newest-created customer first — makes freshly added rows land at the top.
@@ -64,6 +69,7 @@ export default function CustomersScreen() {
         return ca < cb ? 1 : -1;
       }),
     );
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -382,6 +388,11 @@ export default function CustomersScreen() {
           paddingBottom: spacing.xl,
         }}
         ListEmptyComponent={
+          // Skeleton until the first fetch answers — the empty copy
+          // renders only once the list is confirmed empty.
+          !firstLoadDone ? (
+            <ListSkeleton rows={4} />
+          ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No customers yet</Text>
             <Text style={styles.emptyText}>
@@ -395,6 +406,7 @@ export default function CustomersScreen() {
               <Text style={styles.emptyCtaText}>+ New Customer</Text>
             </Pressable>
           </View>
+          )
         }
         renderItem={({ item }) => (
           <CustomerCard

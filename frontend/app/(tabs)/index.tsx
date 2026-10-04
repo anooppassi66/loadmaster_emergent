@@ -48,6 +48,7 @@ import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { fullResync, useSyncedLoader } from "../../src/sync";
+import { ListSkeleton } from "../../src/ListSkeleton";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -90,6 +91,10 @@ export default function HomeScreen() {
   // Driver Advance; both options open the Advances page filtered to
   // the selected mode where cards have inline Give/Settle popups.
   const [advanceChooserOpen, setAdvanceChooserOpen] = useState(false);
+
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
     const [
@@ -182,6 +187,7 @@ export default function HomeScreen() {
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
+    setFirstLoadDone(true);
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
@@ -731,7 +737,9 @@ export default function HomeScreen() {
               <Text style={styles.link}>+ Add →</Text>
             </Pressable>
           </View>
-          {allPayments.length === 0 ? (
+          {!firstLoadDone && allPayments.length === 0 ? (
+            <ListSkeleton rows={2} />
+          ) : allPayments.length === 0 ? (
             <Card>
               <Text style={styles.emptyTitle}>No payments yet</Text>
               <Text style={styles.emptyText}>
@@ -804,7 +812,9 @@ export default function HomeScreen() {
               <Text style={styles.link}>View all →</Text>
             </Pressable>
           </View>
-          {customers.length === 0 ? (
+          {!firstLoadDone && customers.length === 0 ? (
+            <ListSkeleton rows={2} />
+          ) : customers.length === 0 ? (
             <Card>
               <Text style={styles.emptyTitle}>No customers yet</Text>
               <Text style={styles.emptyText}>

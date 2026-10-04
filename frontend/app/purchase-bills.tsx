@@ -24,6 +24,7 @@ import {
 import type { PurchaseBill } from "../src/types";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
+import { ListSkeleton } from "../src/ListSkeleton";
 
 type Tab = "pending" | "filed";
 
@@ -35,8 +36,13 @@ export default function PurchaseBillsScreen() {
   const [tab, setTab] = useState<Tab>("pending");
   const [refreshing, setRefreshing] = useState(false);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     setBills(await listPurchaseBills());
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -146,7 +152,9 @@ export default function PurchaseBillsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {visible.length === 0 ? (
+        {!firstLoadDone && visible.length === 0 ? (
+          <ListSkeleton rows={4} />
+        ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons
               name={tab === "pending" ? "receipt-outline" : "checkmark-done-circle"}

@@ -23,6 +23,7 @@ import { useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import type { Driver, Expense } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
@@ -105,6 +106,10 @@ export default function AddExpenseScreen() {
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; item?: Expense }>({ open: false });
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const [list, dr] = await Promise.all([listExpenses(), listDrivers()]);
     // Freshly recorded expense first (falls back to date for legacy
@@ -123,6 +128,7 @@ export default function AddExpenseScreen() {
     if (newDrv && dr.some((x) => x.id === newDrv)) {
       setDriverId(newDrv);
     }
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -385,7 +391,9 @@ export default function AddExpenseScreen() {
           {!editing ? (
             <>
               <Text style={styles.section}>RECENT EXPENSES</Text>
-              {items.length === 0 ? (
+              {!firstLoadDone && items.length === 0 ? (
+              <ListSkeleton rows={3} />
+            ) : items.length === 0 ? (
                 <Text style={styles.empty}>No expenses yet</Text>
               ) : (
                 items.slice(0, 12).map((e) => (

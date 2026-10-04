@@ -20,6 +20,7 @@ import {
   updateUser,
 } from "../src/store";
 import { fullResync, useSyncedLoader } from "../src/sync";
+import { ListSkeleton } from "../src/ListSkeleton";
 import { apiCleanupUsers } from "../src/api";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import {
@@ -127,6 +128,10 @@ export default function UsersScreen() {
     busy: boolean;
   }>({ open: false, reason: "", busy: false });
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const list = await listUsers();
     // sort: super_admin first, then admin, then supervisor. Within each by createdAt.
@@ -169,6 +174,7 @@ export default function UsersScreen() {
         setFormOpen(true);
       }
     }
+    setFirstLoadDone(true);
   }, [editId]);
 
   // Ref on the main list ScrollView so we can jump-scroll to the top
@@ -972,6 +978,9 @@ export default function UsersScreen() {
               <Text style={styles.refreshText}>Refresh</Text>
             </Pressable>
           </View>
+          {!firstLoadDone && visibleItems.length === 0 ? (
+            <ListSkeleton rows={4} />
+          ) : null}
           {visibleItems.map((u) => {
             const av = pickAvatarColor(u.name);
             const creator =

@@ -41,6 +41,7 @@ import {
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
+import { ListSkeleton } from "../../src/ListSkeleton";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
 
@@ -75,6 +76,10 @@ export default function PnLScreen() {
     "customer" | "material" | "vehicle" | "driver" | null
   >(null);
 
+  // True only after the FIRST data fetch completes — keeps skeletons
+  // up and empty states hidden while the backend/local load runs.
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+
   const load = useCallback(async () => {
     const [d, t, _e, cs, ms, vs, ds, bs] = await Promise.all([
       getDailyPnL(),
@@ -96,6 +101,7 @@ export default function PnLScreen() {
     // _e is fetched to keep the data warm for future features but
     // currently P&L uses the pre-aggregated `days` for expenses.
     void _e;
+    setFirstLoadDone(true);
   }, []);
 
   useFocusEffect(
@@ -610,7 +616,9 @@ export default function PnLScreen() {
         {/* Breakdown card */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Daily Breakdown</Text>
-          {filtered.length === 0 ? (
+          {!firstLoadDone && filtered.length === 0 ? (
+            <ListSkeleton rows={3} />
+          ) : filtered.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyTitle}>No activity yet</Text>
               <Text style={styles.emptyText}>
