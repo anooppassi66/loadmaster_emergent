@@ -21,7 +21,7 @@ import {
   apiPatchBusinessSettings,
 } from "../src/api";
 import { getMyAdminScope } from "../src/store";
-import { withAppLockSuppressed } from "../src/AppLock";
+import { withNativePickerSuspension } from "../src/AppLock";
 import { pickAndCompressLogo } from "../src/logoPicker";
 
 export default function BusinessSettingsScreen() {
@@ -102,7 +102,7 @@ export default function BusinessSettingsScreen() {
       // re-lock and the save flow gets interrupted (the user then
       // sees the PIN prompt and thinks the logo save "kicked them
       // out to Login").
-      const b64 = await withAppLockSuppressed(() =>
+      const b64 = await withNativePickerSuspension(() =>
         pickAndCompressLogo(fromCamera),
       );
       if (!b64) {

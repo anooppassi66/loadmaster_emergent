@@ -56,6 +56,27 @@ function isReLockSuppressed() {
 }
 
 /**
+ * Long-running native pickers (camera, gallery, document pickers) can
+ * hold the user for MINUTES — framing a weigh-slip photo at a busy
+ * weighbridge easily exceeds the 60s trusted window above, and the
+ * app then re-locks to the PIN/Login screen on return, losing the
+ * in-progress form. Suspend re-locking for the whole picker session
+ * instead (same reference-counted mechanism the map picker uses);
+ * `resumeAppLockRelock` leaves a 2s grace tail so the return event
+ * itself is trusted.
+ */
+export async function withNativePickerSuspension<T>(
+  fn: () => Promise<T>,
+): Promise<T> {
+  suspendAppLockRelock();
+  try {
+    return await fn();
+  } finally {
+    resumeAppLockRelock();
+  }
+}
+
+/**
  * ---- Long-lived overlay suspension -------------------------------------
  *
  * `withAppLockSuppressed` covers SHORT native transitions (60s window).

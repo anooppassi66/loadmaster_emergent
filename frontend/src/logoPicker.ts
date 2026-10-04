@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
-import { withAppLockSuppressed } from "./AppLock";
+import { withNativePickerSuspension } from "./AppLock";
 
 /**
  * Pick a square business-logo image (gallery or camera) and return a
@@ -57,7 +57,7 @@ export async function pickAndCompressLogo(
       input.click();
     });
   }
-  return await withAppLockSuppressed(async () => {
+  return await withNativePickerSuspension(async () => {
     const perm = fromCamera
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();

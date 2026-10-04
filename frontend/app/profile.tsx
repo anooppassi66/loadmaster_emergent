@@ -36,7 +36,7 @@ import { Button, Field } from "../src/ui";
 import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
 import { pickAndCompressLogo } from "../src/logoPicker";
-import { withAppLockSuppressed } from "../src/AppLock";
+import { withNativePickerSuspension } from "../src/AppLock";
 
 /**
  * Self-service profile editor — every signed-in user can update their own
@@ -209,7 +209,7 @@ export default function ProfileScreen() {
     setLogoBusy(true);
     try {
       // Suppress the App Lock re-prompt while the OS gallery/camera is open.
-      const b64 = await withAppLockSuppressed(() =>
+      const b64 = await withNativePickerSuspension(() =>
         pickAndCompressLogo(fromCamera),
       );
       if (!b64) return; // user cancelled or permission denied

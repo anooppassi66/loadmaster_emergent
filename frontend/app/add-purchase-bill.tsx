@@ -16,7 +16,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { withAppLockSuppressed } from "../src/AppLock";
+import { withNativePickerSuspension } from "../src/AppLock";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
@@ -190,7 +190,7 @@ export default function AddPurchaseBillScreen() {
     try {
       // Suppression spans the permission dialog AND the camera/gallery
       // intent so returning never hits the App Lock / Login screen.
-      await withAppLockSuppressed(async () => {
+      await withNativePickerSuspension(async () => {
         const perm = fromCamera
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();

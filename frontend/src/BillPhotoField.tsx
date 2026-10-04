@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { colors, radius, spacing } from "./theme";
-import { withAppLockSuppressed } from "./AppLock";
+import { withNativePickerSuspension } from "./AppLock";
 import { ActionSheet } from "./ActionSheet";
 
 async function readFileAsBase64(file: File): Promise<string> {
@@ -160,7 +160,7 @@ export function BillPhotoField({
       // Suppression wraps the WHOLE transition — the system permission
       // dialog AND the picker both background the app, and either one
       // must never drop the user back to the App Lock / Login screen.
-      await withAppLockSuppressed(async () => {
+      await withNativePickerSuspension(async () => {
         const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
           if (!perm.canAskAgain) setPermBlocked(true);
@@ -192,7 +192,7 @@ export function BillPhotoField({
       // Same full-transition suppression as the gallery path — the
       // camera intent + its permission prompt must preserve the
       // session and return to this screen with the photo attached.
-      await withAppLockSuppressed(async () => {
+      await withNativePickerSuspension(async () => {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
           if (!perm.canAskAgain) setPermBlocked(true);
