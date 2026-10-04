@@ -1446,35 +1446,27 @@ export default function AddTripScreen() {
           {/* Sale section — hidden for supervisors */}
           {hideSale ? null : (
           <View style={styles.groupCard}>
-            <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
-              <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
-            </View>
-
-            {/* Bill Type — inherited automatically from the selected
-                customer's Customer Type (set on the New Customer page).
-                Read-only here; drives the All Trips → Non-GST / GST tabs. */}
-            <View style={styles.paymentSourceWrap} testID="bill-type">
-              <View style={styles.billTypeLabelRow}>
-                <Text style={styles.paymentSourceLabel}>Bill Type</Text>
-                <Pressable
-                  testID="bill-type-info"
-                  onPress={() => setShowBillTypeInfo(true)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="Bill Type details"
-                >
-                  <Ionicons
-                    name="information-circle-outline"
-                    size={16}
-                    color={colors.brandPrimary}
-                  />
-                </Pressable>
+            <View style={styles.saleBadgeRow}>
+              <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
+                <Text style={styles.groupBadgeText}>SALE QUANTITY</Text>
               </View>
-              <Text style={styles.paymentSourceHint}>
-                {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"} —
-                inherited from the customer&rsquo;s type. Change it on the
-                Customer page.
-              </Text>
+              {/* Bill Type ⓘ — opens the details popup. The Bill Type itself
+                  is inherited from the customer's Customer Type (New Customer
+                  page); intentionally no text label shown here. */}
+              <Pressable
+                testID="bill-type-info"
+                onPress={() => setShowBillTypeInfo(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Bill Type details"
+                style={styles.saleInfoIcon}
+              >
+                <Ionicons
+                  name="information-circle-outline"
+                  size={18}
+                  color={colors.brandPrimary}
+                />
+              </Pressable>
             </View>
             {/* Bill Type details popup — opened from the ⓘ icon above. */}
             <Modal
@@ -2139,10 +2131,15 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     gap: 8,
   },
-  billTypeLabelRow: {
+  saleBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
+  },
+  saleInfoIcon: {
+    // Aligns the ⓘ vertically with the badge (which carries the
+    // marginBottom that separates the row from the fields below).
+    marginBottom: spacing.md,
   },
   infoBackdrop: {
     flex: 1,

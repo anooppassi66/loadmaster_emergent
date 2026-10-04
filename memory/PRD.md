@@ -3105,3 +3105,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request: add an info icon next to the Bill Type text on the Add Trip page; tapping it opens details.
 - `app/add-trip.tsx`: ⓘ icon (testID `bill-type-info`) beside the BILL TYPE label opens a modal explaining: Non-GST Bill (regular bill, Non-GST tab), GST Bill (tax invoice, GST tab, convertible to GST invoice from the customer ledger), and that Bill Type is inherited from the customer's Customer Type (change via Customer page). Shows the current trip's resolved type + customer name; "Got it" / backdrop tap closes.
 - Verified live (web preview, admin Ravi): popup opens with all sections, closes correctly. Lint clean.
+
+## 2026-10-04 — Bill Type Text Removed; Info Icon Beside SALE QUANTITY
+- User request: remove the Bill Type label + hint text from the Add Trip sale section; keep only the ⓘ info icon beside the SALE QUANTITY badge.
+- `app/add-trip.tsx`: Bill Type label/hint block removed; the ⓘ icon (testID `bill-type-info`) now sits inline next to the SALE QUANTITY badge and still opens the same details popup (GST vs Non-GST, inheritance from Customer Type, current trip's resolved type).
+- Verified live (web preview, admin Ravi): no Bill Type text on page, icon present, popup opens/closes correctly. Lint clean.
