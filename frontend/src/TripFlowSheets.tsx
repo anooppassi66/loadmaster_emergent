@@ -28,6 +28,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Modal,
   Platform,
   Pressable,
@@ -36,6 +37,7 @@ import {
   Text,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
@@ -320,6 +322,93 @@ export function StartTripSheet({
     return +(q * r).toFixed(2);
   }, [purchaseQty, purchaseRate]);
 
+  // ---- Camera-survival draft ------------------------------------------
+  // Android can KILL the app process while the camera/gallery is open,
+  // which used to wipe the entire Loading form (photo included) and
+  // drop the user on Login. We persist the form the instant the app
+  // backgrounds, and restore it when the sheet reopens with a fresh
+  // draft — so Loading → Camera → OK → back always keeps every field.
+  // Drafts are cleared on successful save and on user-initiated close.
+  const draftKey = trip ? `gsm:startTripDraft:${trip.id}` : null;
+  const clearDraft = useCallback(() => {
+    if (draftKey) AsyncStorage.removeItem(draftKey).catch(() => {});
+  }, [draftKey]);
+
+  // Persist on backgrounding (camera/permission screens included).
+  useEffect(() => {
+    if (!visible || !trip || !draftKey || Platform.OS === "web") return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") return;
+      const draft = {
+        savedAt: Date.now(),
+        dateKey,
+        vehicleId,
+        driverId,
+        bhatta: bhattaAmt,
+        lpName,
+        lpLat,
+        lpLng,
+        purchaseQty,
+        purchaseRate,
+        weightUnit,
+        billPhoto,
+        royaltyPhoto,
+        paymentSource,
+      };
+      AsyncStorage.setItem(draftKey, JSON.stringify(draft)).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [
+    visible,
+    trip,
+    draftKey,
+    dateKey,
+    vehicleId,
+    driverId,
+    bhattaAmt,
+    lpName,
+    lpLat,
+    lpLng,
+    purchaseQty,
+    purchaseRate,
+    weightUnit,
+    billPhoto,
+    royaltyPhoto,
+    paymentSource,
+  ]);
+
+  // Restore a draft left by a process death (only fresh < 30 min).
+  // Declared AFTER the prefill effect above so restored values win.
+  useEffect(() => {
+    if (!visible || !trip || !draftKey) return;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(draftKey);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (!d || Date.now() - (d.savedAt || 0) > 30 * 60 * 1000) {
+          AsyncStorage.removeItem(draftKey).catch(() => {});
+          return;
+        }
+        if (d.dateKey) setDateKey(d.dateKey);
+        if (d.vehicleId) setVehicleId(d.vehicleId);
+        if (d.driverId) setDriverId(d.driverId);
+        if (d.bhatta != null) setBhattaAmt(d.bhatta);
+        if (d.lpName) setLpName(d.lpName);
+        if (d.lpLat != null) setLpLat(d.lpLat);
+        if (d.lpLng != null) setLpLng(d.lpLng);
+        if (d.purchaseQty != null) setPurchaseQty(d.purchaseQty);
+        if (d.purchaseRate != null) setPurchaseRate(d.purchaseRate);
+        if (d.weightUnit) setWeightUnit(d.weightUnit);
+        if (d.billPhoto) setBillPhoto(d.billPhoto);
+        if (d.royaltyPhoto) setRoyaltyPhoto(d.royaltyPhoto);
+        if (d.paymentSource) setPaymentSource(d.paymentSource);
+      } catch {
+        /* corrupted draft — ignore */
+      }
+    })();
+  }, [visible, trip, draftKey]);
+
   const vehicleLabel =
     vehicles.find((v) => v.id === vehicleId)?.number ||
     trip?.vehicleNumber ||
@@ -495,6 +584,8 @@ export function StartTripSheet({
       }
       toast.success("Trip started");
       await onDone();
+      // Saved — the camera-survival draft is no longer needed.
+      clearDraft();
       onClose();
     } catch (e: any) {
       toast.error(e?.message || "Could not start the trip.");
@@ -522,6 +613,7 @@ export function StartTripSheet({
     isDriverRole,
     startedBy,
     bhattaAmt,
+    clearDraft,
     toast,
     onDone,
     onClose,
@@ -531,7 +623,11 @@ export function StartTripSheet({
     <SheetShell
       visible={visible}
       title="Loading"
-      onClose={onClose}
+      onClose={() => {
+        // User-initiated close = discard the camera-survival draft.
+        clearDraft();
+        onClose();
+      }}
       testID="start-trip-sheet"
     >
       {/* Field order is fixed by the client: Trip Date → Vehicle Number

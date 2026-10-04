@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import * as ScreenCapture from "expo-screen-capture";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";
@@ -31,17 +32,29 @@ import { isAppLockEnabled, subscribeAppLockChange } from "./appLockSetting";
  * cycles exactly like before.
  */
 let SUPPRESS_RELOCK_UNTIL = 0;
+// Cold-start escape hatch: while a trusted native picker (camera,
+// gallery) is open, Android may KILL our process to free memory. The
+// timestamp below is persisted to AsyncStorage so that if the app
+// cold-starts back into that picker session, the App Lock gate skips
+// the PIN instead of dumping the user on Login/PIN with their photo
+// and form lost. 5-minute freshness window; cleared when the picker
+// returns normally.
+const TRUSTED_NATIVE_KEY = "gsm:trustedNativeAt";
 export function beginTrustedNativeAction() {
   // Give the OS up to 60s to swap back — most pickers return well
   // under that. Long enough to cover slow permission prompts, short
   // enough that a rogue caller can't disable App Lock forever.
   SUPPRESS_RELOCK_UNTIL = Date.now() + 60_000;
+  AsyncStorage.setItem(TRUSTED_NATIVE_KEY, String(Date.now())).catch(
+    () => {},
+  );
 }
 export function endTrustedNativeAction() {
   // Small grace window after the promise resolves so the
   // AppState/visibility event (which fires slightly after resolve on
   // Android/web) still counts as trusted.
   SUPPRESS_RELOCK_UNTIL = Date.now() + 2_000;
+  AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
 }
 export async function withAppLockSuppressed<T>(fn: () => Promise<T>): Promise<T> {
   beginTrustedNativeAction();
@@ -92,6 +105,11 @@ export async function withNativePickerSuspension<T>(
 let SUSPEND_RELOCK_COUNT = 0;
 export function suspendAppLockRelock() {
   SUSPEND_RELOCK_COUNT += 1;
+  // Same persisted flag as beginTrustedNativeAction — a process death
+  // DURING a suspended overlay (camera etc.) must cold-start unlocked.
+  AsyncStorage.setItem(TRUSTED_NATIVE_KEY, String(Date.now())).catch(
+    () => {},
+  );
 }
 export function resumeAppLockRelock() {
   SUSPEND_RELOCK_COUNT = Math.max(0, SUSPEND_RELOCK_COUNT - 1);
@@ -100,6 +118,8 @@ export function resumeAppLockRelock() {
     // overlay closes must still count as trusted, otherwise the re-lock
     // trips the very moment the picker dismisses.
     SUPPRESS_RELOCK_UNTIL = Date.now() + 2_000;
+    // Picker returned normally — process survived, bypass not needed.
+    AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
   }
 }
 
@@ -149,6 +169,22 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
         // If the user has disabled App Lock, don't briefly flash the
         // PIN keypad on cold-start.
         if (!enabled) markSessionUnlocked();
+        // Cold-start INSIDE a trusted native picker: Android killed the
+        // process while the camera/gallery was open. Skip the PIN so the
+        // user lands back in the app — never on Login. Flag is fresh for
+        // 5 minutes and cleared on every check (normal returns already
+        // cleared it, so this only fires after a genuine kill).
+        try {
+          const ts = await AsyncStorage.getItem(TRUSTED_NATIVE_KEY);
+          if (ts) {
+            AsyncStorage.removeItem(TRUSTED_NATIVE_KEY).catch(() => {});
+            if (Date.now() - Number(ts) < 5 * 60 * 1000) {
+              markSessionUnlocked();
+            }
+          }
+        } catch {
+          /* storage hiccup — normal lock behaviour */
+        }
       }
     })();
     return () => {
