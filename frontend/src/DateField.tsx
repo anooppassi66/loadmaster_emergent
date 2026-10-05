@@ -20,7 +20,8 @@ function fmt(d: Date): string {
 }
 
 function parse(text: string): Date | null {
-  const m = text.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  // Accept both separators so a pasted DD/MM/YYYY value still parses.
+  const m = text.trim().match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
   if (!m) return null;
   const d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
   return isNaN(d.getTime()) ? null : d;
@@ -59,7 +60,10 @@ export function DateField({
   };
 
   if (Platform.OS === "web") {
-    // Convert DD-MM-YYYY <-> YYYY-MM-DD for native web input
+    // Convert DD-MM-YYYY <-> YYYY-MM-DD for the hidden native picker.
+    // The transparent <input type="date"> overlays the whole row and
+    // opens the browser calendar on tap; the visible text ALWAYS shows
+    // DD/MM/YYYY regardless of the browser's locale.
     const toWeb = (v: string) => {
       const d = parse(v);
       if (!d) return "";
@@ -84,32 +88,36 @@ export function DateField({
             error ? s.inputWrapError : null,
           ]}
         >
-          {/* @ts-ignore React Native Web accepts native input */}
-          <input
-            data-testid={testID}
-            type="date"
-            value={toWeb(value)}
-            readOnly={!!locked}
-            disabled={!!locked}
-            onChange={(e: any) => {
-              if (locked) return;
-              const d = fromWeb(e.target.value);
-              if (d) onChange(fmt(d));
-            }}
-            style={{
-              flex: 1,
-              fontFamily: monoFont,
-              fontSize: 16,
-              color: colors.onSurface,
-              border: "none",
-              outline: "none",
-              background: "transparent",
-              paddingTop: 0,
-              paddingBottom: 0,
-              paddingLeft: 0,
-              paddingRight: 0,
-            }}
-          />
+          <Text style={s.value}>
+            {value ? value.split("-").join("/") : "DD/MM/YYYY"}
+          </Text>
+          <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
+          {!locked ? (
+            /* @ts-ignore React Native Web accepts native input */
+            <input
+              data-testid={testID}
+              type="date"
+              value={toWeb(value)}
+              onChange={(e: any) => {
+                const d = fromWeb(e.target.value);
+                if (d) onChange(fmt(d));
+              }}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: "100%",
+                height: "100%",
+                opacity: 0,
+                cursor: "pointer",
+                border: "none",
+                padding: 0,
+                margin: 0,
+              }}
+            />
+          ) : null}
         </View>
         {error ? (
           <Text
@@ -138,7 +146,9 @@ export function DateField({
           pressed && !locked && { opacity: 0.85 },
         ]}
       >
-        <Text style={s.value}>{value || "DD-MM-YYYY"}</Text>
+        <Text style={s.value}>
+          {value ? value.split("-").join("/") : "DD/MM/YYYY"}
+        </Text>
         <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
       </Pressable>
       {error ? (

@@ -3131,3 +3131,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - 🏠 deliveryAddress row removed from the card; 📍 siteLandmark row unchanged.
   - km chip (testID `trip-route-{id}`) now opens a "Trip Route" popup (testID `trip-route-popup`): LOADING POINT (name + GPS coords) → 📏 X km (approx) → SITE LOCATION (siteLandmark name + full delivery address). Read-only; Close button or backdrop tap dismisses.
 - Verified live (admin Ravi, Draft tab): Miyapur shown, Candeur address gone from card, popup shows all sections incl. full address + 14.4 km, closes correctly. Lint clean.
+
+## 2026-10-05 — App-Wide DD/MM/YYYY Date Format
+- User request: every date input must use the date-picker format DD/MM/YYYY (e.g. 05/10/2026); no other date formats anywhere.
+- **Input fields** (all keep their existing wire formats — only the DISPLAY changed, so no screen parsers broke):
+  - `src/DateField.tsx` (shared by ~14 screens): native row now shows `value` with slashes + placeholder "DD/MM/YYYY"; parse() tolerates both `-` and `/`. Web: the native `<input type="date">` is now a transparent overlay (opens the browser calendar on tap) while the visible text always shows DD/MM/YYYY regardless of browser locale.
+  - `app/supervisor-advances.tsx` DateInput: same overlay pattern; toDisplay() → DD/MM/YYYY.
+  - `app/create-bill.tsx` PickerField: same overlay pattern; date shows DD/MM/YYYY (its wire format already was), time shows HH:mm.
+- **Displays**: `store.ts formatDate` (50+ usages: trip cards, ledgers, invoices, PDFs, notifications) now outputs DD/MM/YYYY and accepts `-` or `/` input; `pdf.ts fmtDmy` (GST statement) → slashes; "Trip Date:" on trip-overview + driver-dashboard wrapped in formatDate (was raw ISO 2026-10-04); trips.tsx section headers ("Sun, 05/10/2026") and Created-by line; bills.tsx list date; SubscriptionManager; supervisor transaction/advance history day headers (weekday kept: "Sun, 05/10/2026").
+- Left unchanged by design: month-year labels ("October 2026" pickers), calendar day chips (attendance), create-bill print templates (already DD/MM/YYYY).
+- Verified live: Add Trip DC DATE shows 05/10/2026, picking 15 Oct via the native picker updates the display to 15/10/2026; Driver Dashboard Trip Date shows 03/10/2026 (no ISO remaining). Lint clean on all 13 touched files.

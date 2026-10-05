@@ -270,13 +270,13 @@ export function buildLedgerHTML(input: {
 /* Used for GST-registered customers instead of the trip ledger.       */
 /* ------------------------------------------------------------------ */
 
-/** DD-MM-YYYY like the reference statement. */
+/** DD/MM/YYYY like the reference statement. */
 function fmtDmy(iso: string): string {
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   if (isNaN(d.getTime())) return iso;
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}-${mm}-${d.getFullYear()}`;
+  return `${dd}/${mm}/${d.getFullYear()}`;
 }
 
 export function buildGstStatementHTML(input: {

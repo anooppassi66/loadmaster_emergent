@@ -615,7 +615,7 @@ export type PurchaseBill = {
   sellerName: string;
   sellerGstin?: string;
   invoiceNo: string;
-  invoiceDate: string; // DD-MM-YYYY (DateField display format; formatDate tolerates legacy ISO)
+  invoiceDate: string; // DD-MM-YYYY on the wire (displayed as DD/MM/YYYY; formatDate tolerates legacy ISO)
   taxableAmount: number;
   totalAmount: number;
   billPhoto?: string; // data URL / file URI

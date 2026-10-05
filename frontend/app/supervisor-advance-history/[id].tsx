@@ -150,12 +150,10 @@ function formatDay(iso: string): string {
   if (!iso || iso === "—") return "No date";
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    weekday: "short",
-  });
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const wd = d.toLocaleDateString(undefined, { weekday: "short" });
+  return `${wd}, ${dd}/${mm}/${d.getFullYear()}`;
 }
 function formatAdvDay(iso: string): string {
   if (!iso || iso === "—") return "—";

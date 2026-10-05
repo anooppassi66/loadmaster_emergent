@@ -700,9 +700,9 @@ function TripCard({
       <View style={styles.rowLine}>
         <Ionicons name="calendar-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText}>
-          Trip Date: {tripDateISO(trip)}
+          Trip Date: {formatDate(tripDateISO(trip))}
           {trip.cancelledAt
-            ? `  ·  Cancelled: ${new Date(trip.cancelledAt).toLocaleDateString("en-IN")}`
+            ? `  ·  Cancelled: ${formatDate(trip.cancelledAt)}`
             : ""}
         </Text>
       </View>

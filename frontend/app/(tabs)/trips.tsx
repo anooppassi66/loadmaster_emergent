@@ -491,7 +491,7 @@ export default function TripsScreen() {
       const d = new Date(`${k}T00:00:00`);
       const label =
         k && !isNaN(d.getTime())
-          ? `${DAYS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`
+          ? `${DAYS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`
           : "Unscheduled";
       return { key: k, title: label, total, data: items, draftCount };
     });
@@ -1093,7 +1093,7 @@ export default function TripsScreen() {
                 );
                 if (!creator) return null;
                 const dt = new Date(item.createdAt);
-                const dtStr = `${dt.getDate().toString().padStart(2, "0")} ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+                const dtStr = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
                 return (
                   <Text style={styles.createdBy}>
                     Created by: {creator.name} — {dtStr}

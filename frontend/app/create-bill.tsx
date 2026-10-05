@@ -1417,10 +1417,29 @@ function PickerField({
 
   if (Platform.OS === "web") {
     const inputValue = mode === "date" ? toIsoDate(value) : value;
+    // The transparent native input overlays the whole row and opens the
+    // browser picker on tap; the visible text ALWAYS shows DD/MM/YYYY
+    // (date) or HH:mm (time) regardless of the browser's locale.
     return (
       <View style={pickerStyles.wrap}>
         <Text style={pickerStyles.label}>{label}</Text>
         <View style={pickerStyles.inputWrap}>
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 15,
+              fontWeight: 700,
+              color: colors.onSurface,
+              fontFamily: digital ? digitalFont : undefined,
+            }}
+          >
+            {value || (mode === "date" ? "DD/MM/YYYY" : "HH:MM")}
+          </Text>
+          <Ionicons
+            name={mode === "date" ? "calendar-outline" : "time-outline"}
+            size={16}
+            color={colors.muted}
+          />
           {/* @ts-ignore -- native input on web */}
           <input
             data-testid={testID}
@@ -1431,22 +1450,19 @@ function PickerField({
               onChange(mode === "date" ? fromIsoDate(v) : v);
             }}
             style={{
-              flex: 1,
-              fontSize: 15,
-              fontWeight: 700,
-              color: colors.onSurface,
-              border: "none",
-              outline: "none",
-              background: "transparent",
-              padding: 0,
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
               width: "100%",
-              fontFamily: digital ? digitalFont : undefined,
+              height: "100%",
+              opacity: 0,
+              cursor: "pointer",
+              border: "none",
+              padding: 0,
+              margin: 0,
             }}
-          />
-          <Ionicons
-            name={mode === "date" ? "calendar-outline" : "time-outline"}
-            size={16}
-            color={colors.muted}
           />
         </View>
       </View>

@@ -1183,7 +1183,7 @@ export default function DriverDashboardScreen() {
                 <View style={styles.tripRow}>
                   <Ionicons name="calendar-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText}>
-                    Trip Date: {tripDateISO(t)}
+                    Trip Date: {formatDate(tripDateISO(t))}
                   </Text>
                 </View>
                 {/* Show WHO assigned the load only. The driver's own

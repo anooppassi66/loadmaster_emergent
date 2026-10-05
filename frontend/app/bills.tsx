@@ -323,11 +323,7 @@ function BillRow({
   onOpen: (b: Bill) => void;
 }) {
   const created = new Date(bill.createdAt);
-  const dateLbl = created.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  const dateLbl = `${String(created.getDate()).padStart(2, "0")}/${String(created.getMonth() + 1).padStart(2, "0")}/${created.getFullYear()}`;
   const timeLbl = created.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",

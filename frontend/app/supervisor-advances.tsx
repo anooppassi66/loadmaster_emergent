@@ -619,7 +619,7 @@ function parseIso(v: string): Date {
 }
 function toDisplay(v: string): string {
   const d = parseIso(v);
-  return `${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`;
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
 /**
@@ -641,8 +641,12 @@ function DateInput({
   const current = parseIso(value);
 
   if (Platform.OS === "web") {
+    // The transparent native input overlays the row and opens the
+    // browser calendar on tap; the visible text always shows DD/MM/YYYY.
     return (
       <View style={modalStyles.dateWrap}>
+        <Text style={modalStyles.dateText}>{toDisplay(value)}</Text>
+        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
         {/* @ts-ignore React Native Web accepts native <input> */}
         <input
           data-testid={testID}
@@ -652,17 +656,20 @@ function DateInput({
             if (e?.target?.value) onChange(e.target.value);
           }}
           style={{
-            flex: 1,
-            fontSize: 15,
-            fontWeight: 700,
-            color: colors.onSurface,
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: "100%",
+            height: "100%",
+            opacity: 0,
+            cursor: "pointer",
             border: "none",
-            outline: "none",
-            background: "transparent",
             padding: 0,
+            margin: 0,
           }}
         />
-        <Ionicons name="calendar-outline" size={18} color={colors.muted} />
       </View>
     );
   }
