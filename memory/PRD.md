@@ -3180,3 +3180,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `app/driver-dashboard.tsx` (driver's own view): same label updates for consistency ("Total amount", "Expenses entry"). No delete buttons there (unchanged).
 - Verified live (admin Ravi): Ranj sheet shows "Total amount" + "Expenses entry" + trash icon on the manual row; Sathi's sheet shows trip rows (DC 3 · Twins etc.) with Clear but NO trash, one expenses-entry row WITH trash, paid rows without trash. Lint clean.
 - Note: observed client/server drift (7 of Sathi's old manual bhattas deleted on the user's phone but still pending on server) — normal offline-outbox behavior, reconciles on next sync from that device.
+
+## 2026-10-05 — Draft Trip Cards: Hide Amount
+- User report: draft trip cards on All Trips were showing a total amount (₹13,007.50 etc.) — that figure was the purchase cost (qty × purchase rate), misleading when the sale isn't finalized.
+- `app/(tabs)/trips.tsx`: draft cards now show "—" in the amount slot instead of any computed amount. Qty/rate chips (purchase data for the approver) are unchanged; the day-header totals and published-trip amounts are untouched.
+- Verified live: both draft cards show "—"; GST tab published trips still show real amounts and day totals. Lint clean.

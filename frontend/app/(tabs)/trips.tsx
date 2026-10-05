@@ -919,7 +919,9 @@ export default function TripsScreen() {
                     isDraft && { color: "#92400E" },
                   ]}
                 >
-                  {formatCurrency(displayAmount)}
+                  {/* Drafts have no finalized sale — never show the
+                      purchase cost as if it were the bill amount. */}
+                  {isDraft ? "—" : formatCurrency(displayAmount)}
                 </Text>
               </View>
               <View style={styles.rowMid}>
