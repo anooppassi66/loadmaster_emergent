@@ -3141,3 +3141,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Displays**: `store.ts formatDate` (50+ usages: trip cards, ledgers, invoices, PDFs, notifications) now outputs DD/MM/YYYY and accepts `-` or `/` input; `pdf.ts fmtDmy` (GST statement) → slashes; "Trip Date:" on trip-overview + driver-dashboard wrapped in formatDate (was raw ISO 2026-10-04); trips.tsx section headers ("Sun, 05/10/2026") and Created-by line; bills.tsx list date; SubscriptionManager; supervisor transaction/advance history day headers (weekday kept: "Sun, 05/10/2026").
 - Left unchanged by design: month-year labels ("October 2026" pickers), calendar day chips (attendance), create-bill print templates (already DD/MM/YYYY).
 - Verified live: Add Trip DC DATE shows 05/10/2026, picking 15 Oct via the native picker updates the display to 15/10/2026; Driver Dashboard Trip Date shows 03/10/2026 (no ISO remaining). Lint clean on all 13 touched files.
+
+## 2026-10-05 — Statement PDF Date Verification (DD/MM/YYYY)
+- Generated the GST "Statement of Accounts" for customer Twins (GST type, GSTIN set) via Customer → View Statements.
+- Found & fixed the last dash-format holdout: the GST statement's range label builder in `app/customer/[id].tsx` (`fy` default "01-04-YYYY To 31-03-YYYY" and the `dmy()` filter-window label) — both now emit slashes.
+- Result: statement HTML contains 0 ISO dates, 0 DD-MM-YYYY dates, 0 "DD Mon YYYY" dates; all printed dates (range label, opening balance row) read DD/MM/YYYY. Regular ledger path (buildLedgerHTML) and all other PDFs (salary slip, business report, P&L, quotes/invoices, customer report) route through `formatDate`/`fmtDmy`, both slash-based since the previous change.
+- Lint clean.

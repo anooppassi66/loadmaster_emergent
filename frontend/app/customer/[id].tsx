@@ -419,11 +419,11 @@ export default function CustomerLedgerScreen() {
       const fy = (() => {
         const n = new Date();
         const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1;
-        return `01-04-${y} To 31-03-${y + 1}`;
+        return `01/04/${y} To 31/03/${y + 1}`;
       })();
       const dmy = (iso: string) => {
         const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
-        return `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+        return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
       };
       const custForPdf: Customer = filterWindow
         ? { ...customer, openingBalance: 0, advancePayment: 0 }
