@@ -1715,11 +1715,13 @@ export default function AddTripScreen() {
         visible={showDriver}
         onClose={() => setShowDriver(false)}
         title="Select Driver"
-        options={drivers.map((d) => ({
-          id: d.id,
-          label: d.name,
-          hint: d.phone,
-        }))}
+        options={drivers
+          .filter((d) => !d.disabled || d.id === driverId)
+          .map((d) => ({
+            id: d.id,
+            label: d.name,
+            hint: d.phone,
+          }))}
         onSelect={(id) => {
           setDriverId(id);
           setErrors((e) => ({ ...e, driver: undefined }));

@@ -899,7 +899,9 @@ export function StartTripSheet({
         visible={showDriverPicker}
         onClose={() => setShowDriverPicker(false)}
         title="Select Driver"
-        options={drivers.map((d) => ({ id: d.id, label: d.name }))}
+        options={drivers
+          .filter((d) => !d.disabled || d.id === driverId)
+          .map((d) => ({ id: d.id, label: d.name }))}
         onSelect={(id) => {
           setDriverId(id);
           setDriverName(drivers.find((d) => d.id === id)?.name || "");

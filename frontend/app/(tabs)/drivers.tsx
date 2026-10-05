@@ -224,9 +224,19 @@ export default function DriversScreen() {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {driver.name}
-                    </Text>
+                    <View style={styles.nameRow}>
+                      <Text style={styles.name} numberOfLines={1}>
+                        {driver.name}
+                      </Text>
+                      {driver.disabled ? (
+                        <View
+                          style={styles.disabledPill}
+                          testID={`driver-disabled-${driver.id}`}
+                        >
+                          <Text style={styles.disabledPillText}>Disabled</Text>
+                        </View>
+                      ) : null}
+                    </View>
                     <Text style={styles.meta} numberOfLines={1}>
                       {driver.phone || "No phone"}
                       {driver.driverType === "rent"
@@ -413,6 +423,24 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   meta: { fontSize: 12, color: colors.muted, marginTop: 2, fontWeight: "600" },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  disabledPill: {
+    backgroundColor: colors.errorBg,
+    borderRadius: radius.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  disabledPillText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: colors.error,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
   pillsRow: {
     flexDirection: "row",
     alignItems: "center",

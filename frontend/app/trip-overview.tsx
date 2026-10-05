@@ -546,10 +546,12 @@ export default function TripOverviewScreen() {
             ? `Assign Driver — ${assignTarget.customerName || "Trip"}`
             : "Assign Driver"
         }
-        options={drivers.map((d) => ({
-          id: d.id,
-          label: d.name,
-        }))}
+        options={drivers
+          .filter((d) => !d.disabled || d.id === assignTarget?.driverId)
+          .map((d) => ({
+            id: d.id,
+            label: d.name,
+          }))}
         onSelect={onPickDriver}
         emptyText="No drivers yet — add one from Manage → Drivers"
         testID="assign-driver-picker"

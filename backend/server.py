@@ -436,6 +436,8 @@ class Driver(BaseModel):
     driverType: Optional[str] = "salaried"  # "salaried" | "rent"
     monthlySalary: Optional[float] = 0
     dailyRent: Optional[float] = 0
+    # Deactivated driver — hidden from pickers; linked login is blocked.
+    disabled: Optional[bool] = False
     # Shift pattern: "24h" | "day" | "night". Drives the per-day earned
     # rule on the frontend (÷15 for 24h, ÷days-in-month otherwise).
     dutyType: Optional[str] = "day"

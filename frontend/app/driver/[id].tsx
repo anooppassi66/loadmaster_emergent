@@ -28,6 +28,8 @@ import {
   listVehicles,
   markBhattaDayPaid,
   markBhattaPaid,
+  updateDriver,
+  updateUser,
 } from "../../src/store";
 import type {
   Attendance,
@@ -45,7 +47,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { pickAvatarColor } from "../../src/CustomerCard";
 import { AttendanceCard } from "../../src/AttendanceCard";
 import { DateField } from "../../src/DateField";
-import { Card, Field } from "../../src/ui";
+import { Button, Card, Field } from "../../src/ui";
 import { useAuth } from "../../src/auth";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
@@ -116,6 +118,12 @@ export default function DriverDetailsScreen() {
     null | "salary" | "attendance" | "bhatta" | "trips" | "expenses"
   >(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  // Disable/enable driver + change login PIN (from the ⋯ menu).
+  const [confirmDisable, setConfirmDisable] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [pinErr, setPinErr] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -512,6 +520,45 @@ export default function DriverDetailsScreen() {
     router.back();
   };
 
+  // Change Login PIN — quick PIN reset from the ⋯ menu without opening
+  // the full Edit Driver form. Only offered when login is enabled.
+  const onSavePin = async () => {
+    if (!driver?.userId) return;
+    const pin = newPin.trim();
+    if (!/^\d{4}$/.test(pin)) {
+      setPinErr("Enter exactly 4 digits.");
+      return;
+    }
+    setPinBusy(true);
+    try {
+      await updateUser(driver.userId, { pin });
+      toast.success(`Login PIN updated for ${driver.name}.`);
+      setPinModalOpen(false);
+      setNewPin("");
+    } catch (e: any) {
+      setPinErr(e?.message || "Could not update PIN. Try a different one.");
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  // Disable/Enable — hides the driver from all pickers and blocks their
+  // login (when enabled). Trips & history are untouched.
+  const onToggleDisable = async () => {
+    if (!driver || !id) return;
+    const next = !driver.disabled;
+    await updateDriver(id, { disabled: next });
+    if (driver.userId) {
+      try {
+        await updateUser(driver.userId, { disabled: next });
+      } catch {
+        // Offline — the driver flag is saved; the login flag syncs on retry.
+      }
+    }
+    toast.success(next ? `${driver.name} disabled.` : `${driver.name} enabled.`);
+    await load();
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
@@ -537,7 +584,17 @@ export default function DriverDetailsScreen() {
               </Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{driver?.name || "Driver"}</Text>
+              <View style={styles.nameRowWrap}>
+                <Text style={styles.name}>{driver?.name || "Driver"}</Text>
+                {driver?.disabled ? (
+                  <View
+                    style={styles.disabledPill}
+                    testID="driver-disabled-badge"
+                  >
+                    <Text style={styles.disabledPillText}>Disabled</Text>
+                  </View>
+                ) : null}
+              </View>
               {driver?.phone ? (
                 // Plain text phone number — no call icon, no button
                 // styling; the number is display-only on this card.
@@ -1407,6 +1464,30 @@ export default function DriverDetailsScreen() {
             testID: "driver-edit",
             onPress: () => id && router.push(`/add-driver?editId=${id}`),
           },
+          ...(driver?.loginEnabled && driver?.userId
+            ? [
+                {
+                  key: "pin",
+                  label: "Change Login PIN",
+                  icon: "🔑",
+                  tone: "brand" as const,
+                  testID: "driver-change-pin",
+                  onPress: () => {
+                    setNewPin("");
+                    setPinErr("");
+                    setPinModalOpen(true);
+                  },
+                },
+              ]
+            : []),
+          {
+            key: "disable",
+            label: driver?.disabled ? "Enable Driver" : "Disable Driver",
+            icon: driver?.disabled ? "✓" : "🚫",
+            tone: driver?.disabled ? ("success" as const) : ("danger" as const),
+            testID: "driver-toggle-disable",
+            onPress: () => setConfirmDisable(true),
+          },
           {
             key: "delete",
             label: "Delete Driver",
@@ -1434,6 +1515,80 @@ export default function DriverDetailsScreen() {
           },
         ]}
       />
+      <ActionSheet
+        testID="driver-confirm-disable"
+        visible={confirmDisable}
+        onClose={() => setConfirmDisable(false)}
+        title={
+          driver?.disabled
+            ? `Enable ${driver?.name || "driver"}?`
+            : `Disable ${driver?.name || "driver"}?`
+        }
+        subtitle={
+          driver?.disabled
+            ? "They will show in driver lists again and their login (if any) will work."
+            : "Hidden from driver pickers and login (if any) stops working. Trips & records stay."
+        }
+        actions={[
+          {
+            key: "confirm",
+            label: driver?.disabled ? "Enable" : "Disable",
+            icon: driver?.disabled ? "✓" : "🚫",
+            tone: driver?.disabled ? "success" : "danger",
+            testID: "driver-confirm-disable-btn",
+            onPress: async () => {
+              setConfirmDisable(false);
+              await onToggleDisable();
+            },
+          },
+        ]}
+      />
+      {/* Change Login PIN — quick reset without opening Edit Driver. */}
+      <Modal
+        visible={pinModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPinModalOpen(false)}
+      >
+        <Pressable
+          style={styles.pinBackdrop}
+          onPress={() => !pinBusy && setPinModalOpen(false)}
+        >
+          <Pressable
+            style={styles.pinCard}
+            onPress={() => {}}
+            testID="driver-pin-modal"
+          >
+            <Text style={styles.pinTitle}>Change Login PIN</Text>
+            <Text style={styles.pinSub}>
+              {driver?.name} signs in with {driver?.phone}. Set a new 4-digit
+              PIN.
+            </Text>
+            <Field
+              testID="driver-new-pin"
+              label="New 4-digit PIN"
+              placeholder="Enter 4-digit PIN"
+              value={newPin}
+              onChangeText={(t) => {
+                setNewPin(t.replace(/\D/g, "").slice(0, 4));
+                if (pinErr) setPinErr("");
+              }}
+              keyboardType="number-pad"
+              maxLength={4}
+              secureTextEntry
+              mono
+              error={pinErr || undefined}
+            />
+            <Button
+              testID="driver-pin-save"
+              label={pinBusy ? "Saving…" : "Save PIN"}
+              onPress={onSavePin}
+              disabled={pinBusy}
+              fullWidth
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1667,6 +1822,50 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 26, fontWeight: "900" },
   name: { fontSize: 17, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.2 },
+  nameRowWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  disabledPill: {
+    backgroundColor: colors.errorBg,
+    borderRadius: radius.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  disabledPillText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: colors.error,
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  pinBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  pinCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.md,
+  },
+  pinTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  pinSub: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.onSurfaceSecondary,
+    lineHeight: 19,
+  },
   phonePlain: {
     marginTop: 2,
     fontSize: 13,

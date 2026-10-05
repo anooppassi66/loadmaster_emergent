@@ -418,6 +418,7 @@ export async function updateDriver(
     dailyRent?: number;
     userId?: string | null;
     loginEnabled?: boolean;
+    disabled?: boolean;
   },
 ): Promise<Driver | null> {
   // RAW list — writing a scope-filtered list back to storage would
@@ -465,6 +466,11 @@ export async function updateDriver(
           ? true
           : undefined
         : cur.loginEnabled,
+    // Stored as an explicit boolean (unlike loginEnabled's true/undefined
+    // pattern) so a re-enable always serializes `false` on the wire and
+    // clears a previously-synced `true` on the server.
+    disabled:
+      patch.disabled !== undefined ? patch.disabled === true : cur.disabled,
   };
   list[idx] = next;
   await writeList(K.drivers, list);

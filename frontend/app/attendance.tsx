@@ -76,8 +76,11 @@ export default function AttendanceListScreen() {
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return drivers;
-    return drivers.filter(
+    // Disabled drivers are never offered for marking — their past
+    // attendance records still show in history views.
+    const active = drivers.filter((d) => !d.disabled);
+    if (!query) return active;
+    return active.filter(
       (d) =>
         d.name.toLowerCase().includes(query) ||
         (d.phone || "").includes(query),

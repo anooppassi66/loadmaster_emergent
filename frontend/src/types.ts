@@ -85,6 +85,10 @@ export type Driver = {
    *  can sign in with their phone + PIN. Kept as an explicit flag so
    *  the admin can see the state even before the User row syncs down. */
   loginEnabled?: boolean;
+  /** When true the driver is deactivated: hidden from driver pickers
+   *  (trips, attendance, expenses) and their login (if any) is blocked.
+   *  Historical records still show their name. */
+  disabled?: boolean;
 };
 
 export type Trip = {

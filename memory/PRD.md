@@ -3163,3 +3163,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Saving still upserts the SAME trip-linked bhatta row via addBhatta(tripId) — editing the amount updates the Loading entry, no duplicates.
 - Also fixed the hint's date to display DD/MM/YYYY (`dateText` wire is DD-MM-YYYY).
 - Verified live (admin Ravi, DC 9 with Loading bhatta 321): field shows 321, editable, typing 450 works, no "locked" copy. Test bhatta cleaned up. Lint clean.
+
+## 2026-10-05 — Driver Detail Menu: Change Login PIN + Disable/Enable Driver
+- User request: on the driver detail page (⋯ menu), add "Driver PIN change" and "Driver disable" options.
+- **Change Login PIN** (`driver-change-pin`, only shown when the driver has login enabled): opens a modal (`driver-pin-modal`) with a new 4-digit PIN field → `updateUser(userId, {pin})` (existing flow hashes the PIN, enforces per-admin driver PIN uniqueness, syncs backend). Inline error on duplicate PIN.
+- **Disable/Enable Driver** (`driver-toggle-disable`): confirm sheet → sets `Driver.disabled` (new field on types.ts + backend Driver model + `updateDriver` patch — note: `updateDriver` builds the record field-by-field, so `disabled` had to be added there explicitly; first attempt silently dropped it). When the driver has a login, `User.disabled` is toggled to match so sign-in stops/works accordingly.
+- Disabled drivers: "Disabled" badge on the driver detail header and on the Drivers tab card; hidden from ALL driver pickers — Add Trip, Loading sheet, Trip Overview assign-driver, Add Expense, Attendance marking (the currently-assigned driver on an existing trip still shows). Historical records unaffected.
+- Verified live (driver Ranj): menu shows both options; PIN 2288→1234→2288 both succeeded with toast; disable → badge + "Enable Driver" in menu; enable → badge gone. Final state restored (enabled, PIN 2288). Lint clean on all 9 touched files.
+
+### Follow-up fix (same session)
+- `updateDriver` initially stored `disabled` as true/undefined — JSON drops `undefined`, so a RE-ENABLE never cleared the server's `disabled:true` (server kept the driver disabled while the app showed enabled). Fixed: `disabled` now stores an explicit boolean so `false` always serializes on the wire. Re-tested disable→enable: server record confirmed `disabled:false`. (Note: `loginEnabled` uses the same true/undefined pattern — potential same-class issue if a login toggle-off is ever synced after being true on server; not user-reported, left as-is.)
