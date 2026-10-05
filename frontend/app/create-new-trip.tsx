@@ -19,19 +19,10 @@ import { Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
-import { addTrip, listCustomers, listMaterials, listTrips } from "../src/store";
+import { addTrip, listCustomers, listMaterials, listTrips, nextDcNo } from "../src/store";
 import { consumeLastAdded } from "../src/pickerHints";
 import { useAuth } from "../src/auth";
-import type { Customer, Material, Trip } from "../src/types";
-
-function nextDcFromTrips(trips: { dcNo?: string | null }[]): number {
-  let max = 0;
-  for (const t of trips) {
-    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
-    if (!isNaN(n) && n > max) max = n;
-  }
-  return max + 1;
-}
+import type { Customer, Material } from "../src/types";
 
 type MatRow = { id: string; materialId?: string; count: number };
 function newMatRow(seed: number): MatRow {
@@ -64,7 +55,6 @@ export default function CreateNewTripScreen() {
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
-  const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [customerId, setCustomerId] = useState<string | undefined>();
   const [matRows, setMatRows] = useState<MatRow[]>([newMatRow(0)]);
   const [siteLocation, setSiteLocation] = useState("");
@@ -118,7 +108,6 @@ export default function CreateNewTripScreen() {
       ]);
       setCustomers(c);
       setMaterials(m);
-      setAllTrips(trips);
       // Distinct previously-used site locations, most recent first.
       const seen = new Set<string>();
       const sites: string[] = [];
@@ -243,7 +232,7 @@ export default function CreateNewTripScreen() {
     const isoDate = `${dm[3]}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}T12:00:00.000Z`;
     // DC numbers are generated here (next challan + running cursor) and
     // stored on each trip record; they are not shown on this quick screen.
-    let dcCursor = nextDcFromTrips(allTrips);
+    let dcCursor = parseInt(await nextDcNo(), 10);
     setSaving(true);
     try {
       // For each material row, create `row.count` separate trip records —

@@ -3197,3 +3197,18 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request: draft cards MUST show the real purchase amount (qty × purchase rate), and the day-header summary must total draft purchase amounts too — never force ₹0.00 when an amount exists.
 - `app/(tabs)/trips.tsx`: reverted the "—" placeholder — draft cards render `formatCurrency(purchaseQuantity × purchaseRate)` again; the day-header total now adds each draft's purchase amount instead of 0 (published trips still use the sale amount; supervisor view unchanged).
 - Verified live: draft DC 14 (26.9 × 550) shows ₹14,795.00 on the card AND in the day header. Lint clean.
+
+## 2026-10-05 — DC Number Sequence Fix + Driver Expense Delete
+### DC Number duplicates (root causes + fixes)
+- Root causes found: (1) `deleteTrip` hard-removed trips from the local cache, so the next-trip DC calc never saw deleted trips and REUSED their numbers (DB had DC 1 ×3, DC 2 ×2, DC 3 ×4, DC 11 ×2); (2) offline multi-device creation can pick the same next number; (3) deleting a trip left its pending bhattas behind as orphan rows that later collided visually with the reused DC label.
+- Fixes:
+  - `store.ts`: per-tenant DC high-water mark in AsyncStorage (`gsm:dc_highwater:{adminId}`) — bumped on every `addTrip`; `nextDcNo()` = max(high-water, highest known trip DC) + 1. Deleted numbers are never reused on that device. Used by add-trip (mount + edit fallback + save-time re-claim if the shown DC got taken while the form was open) and create-new-trip.
+  - `server.py` trip-create safety net: a pushed trip whose dcNo already exists on a DIFFERENT trip in the same tenant (deleted tombstones included) is reassigned to max+1; the correction syncs back down. Verified via curl: dup 14→15, free 999 kept, idempotent re-push unchanged.
+  - `deleteTrip` now removes the trip's PENDING trip-linked bhattas (paid ones are settled history, untouched).
+  - One-time data cleanup: 31 orphaned pending bhattas (trips already deleted) tombstoned server-side → they sync off all devices. The visible "DC 11 twice" pair is gone.
+  - Bhatta sheets (admin driver page + driver dashboard) now sort rows within each day group by DC number ascending; expenses entries (no DC) last in entry order.
+- Known edge (self-healing): a brand-new device/browser with no local watermark may briefly SUGGEST a deleted trip's DC; the server net reassigns at push and syncs the correction back.
+
+### Driver dashboard: expense delete button
+- `driver-dashboard.tsx` (driver's own Bhatta and Expenses): saved EXPENSES entries (manual rows, `!tripId`) now show a red trash button; tapping it asks "Delete expense? … This cannot be undone." (Cancel/Delete) before permanently deleting via `deleteBhatta`. Trip/Loading rows have no delete button. No delete exists while entering (the form only creates on Save Expenses).
+- Note: Alert.alert is a no-op on the WEB preview (RN Web limitation, same as all existing admin delete confirmations) — the confirmation shows correctly on the phone. Verified live as driver Ranj: 2 expenses rows show trash icons, 6 DC trip rows show none, record kept on dismiss.

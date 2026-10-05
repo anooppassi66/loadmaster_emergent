@@ -1669,6 +1669,30 @@ def make_crud(name: str, collection: str, ModelCls):
                     await db[collection].find_one({"id": payload["id"]})
                 )
             return strip_mongo_id(existing)
+        # DC NUMBER SAFETY NET (trips only): two devices creating trips
+        # offline can independently pick the same "next" DC number. When a
+        # pushed trip's dcNo already belongs to a DIFFERENT trip in the
+        # same tenant, reassign it to the highest DC + 1 (deleted trips
+        # included — a used DC is never recycled). The corrected record
+        # flows back to clients on the next /api/sync pull.
+        if collection == "trips":
+            dc = (payload.get("dcNo") or "").strip()
+            adm = payload.get("adminId")
+            if dc and adm:
+                clash = await db[collection].find_one(
+                    {"adminId": adm, "dcNo": dc, "id": {"$ne": payload["id"]}}
+                )
+                if clash:
+                    nums: List[int] = []
+                    async for t in db[collection].find(
+                        {"adminId": adm}, {"dcNo": 1}
+                    ):
+                        digits = "".join(
+                            ch for ch in str(t.get("dcNo") or "") if ch.isdigit()
+                        )
+                        if digits:
+                            nums.append(int(digits))
+                    payload["dcNo"] = str((max(nums) if nums else 0) + 1)
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so
         # strip it before returning (FastAPI can't serialize ObjectId).

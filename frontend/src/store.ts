@@ -1202,6 +1202,9 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   };
   list.push(t);
   await writeList(K.trips, list);
+  // Record the DC high-water mark so a later delete can never free this
+  // number for reuse.
+  await bumpDcHighWater(t.adminId, t.dcNo);
   pushEntity("trips", t);
   // Auto-attendance: selecting a driver on a saved trip marks that driver
   // Present for the trip date (one record per driver+date).
@@ -1306,12 +1309,75 @@ export async function deleteTrip(id: string): Promise<void> {
     list.filter((t) => t.id !== id),
   );
   pushDelete("trips", id);
+  // A deleted trip's PENDING trip-linked bhattas must not linger as
+  // phantom payable rows (they also LOOK like duplicate DC numbers when
+  // a later trip reuses the label). Paid bhattas are settled financial
+  // history and are left untouched.
+  try {
+    const bhattas = await readList<DriverBhatta>(K.driverBhattas);
+    const orphans = bhattas.filter(
+      (b) => b.tripId === id && b.status !== "paid",
+    );
+    if (orphans.length) {
+      const orphanIds = new Set(orphans.map((o) => o.id));
+      await writeList(
+        K.driverBhattas,
+        bhattas.filter((b) => !orphanIds.has(b.id)),
+      );
+      for (const o of orphans) pushDelete("driver_bhattas", o.id);
+    }
+  } catch {
+    /* never block the trip delete */
+  }
   // If this was the driver's last active trip that day, clear the auto
   // attendance record (manual attendance rows are left untouched).
   try {
     await syncAutoTripAttendance(removed?.driverId, removed ? toISTDayKey(removed.date) : null);
   } catch {
     /* attendance is derived — never block the trip delete */
+  }
+}
+
+// ------------------ DC number sequence ------------------
+/** Per-tenant high-water mark for DC numbers. Lives outside the trips
+ *  list so DELETING a trip never frees its DC number for reuse. Bumped on
+ *  every trip creation; `nextDcNo` returns max(high-water, highest known
+ *  trip DC) + 1. Two devices creating trips while BOTH offline can still
+ *  pick the same next number — the backend's trip-create endpoint
+ *  reassigns those on push and the correction syncs back down. */
+function dcHighWaterKey(scope: string | null): string {
+  return `gsm:dc_highwater:${scope || "all"}`;
+}
+
+export async function nextDcNo(): Promise<string> {
+  const scope = await getMyAdminScope();
+  const list = await listAllTripsRaw();
+  let max = 0;
+  for (const t of list) {
+    if (scope !== null && t.adminId !== scope) continue;
+    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
+    if (!isNaN(n) && n > max) max = n;
+  }
+  const stored = parseInt(
+    (await AsyncStorage.getItem(dcHighWaterKey(scope))) || "0",
+    10,
+  );
+  return String(Math.max(max, isNaN(stored) ? 0 : stored) + 1);
+}
+
+async function bumpDcHighWater(
+  adminId: string | null | undefined,
+  dcNo?: string | null,
+): Promise<void> {
+  const n = parseInt(String(dcNo || "").replace(/[^\d]/g, ""), 10);
+  if (isNaN(n)) return;
+  try {
+    const key = dcHighWaterKey(adminId ?? null);
+    const cur = parseInt((await AsyncStorage.getItem(key)) || "0", 10);
+    if (n > (isNaN(cur) ? 0 : cur))
+      await AsyncStorage.setItem(key, String(n));
+  } catch {
+    /* best-effort — never block a trip save */
   }
 }
 

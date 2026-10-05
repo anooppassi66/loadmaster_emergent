@@ -28,6 +28,7 @@ import {
   listMaterials,
   listTrips,
   listVehicles,
+  nextDcNo,
   pushSystemNotification,
   StorageQuotaError,
   updateTrip,
@@ -49,15 +50,6 @@ import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "../
 import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 
-
-function nextDcFromTrips(trips: { dcNo?: string | null }[]): string {
-  let max = 0;
-  for (const t of trips) {
-    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
-    if (!isNaN(n) && n > max) max = n;
-  }
-  return String(max + 1);
-}
 
 type Errors = Partial<Record<
   | "customer"
@@ -252,7 +244,7 @@ export default function AddTripScreen() {
     // Auto-suggest the next DC number for a brand-new trip. Never overwrite
     // something the user already typed (functional update keeps `cur`).
     if (!params.editId) {
-      const nextDc = nextDcFromTrips(trips);
+      const nextDc = await nextDcNo();
       setDcNo((cur) => cur || nextDc);
     }
     // If we just returned from an inline "+ Add New" picker flow, auto-select
@@ -342,7 +334,7 @@ export default function AddTripScreen() {
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
       setDriverId(t.driverId ?? null);
-      setDcNo(t.dcNo || nextDcFromTrips(await listTrips()));
+      setDcNo(t.dcNo || (await nextDcNo()));
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
@@ -832,12 +824,29 @@ export default function AddTripScreen() {
     // speaks tons so downstream ledgers/PDFs stay consistent.
     const saleTons = toTonPair(qty, rate);
     const purchaseTons = toTonPair(purchaseQty, purchaseRate);
+    // DC re-claim at save time: the number shown while the form was open
+    // may have been taken by another trip since (two forms open, or a
+    // sync from another device). Never save a duplicate — bump to the
+    // next free number instead. Existing trips always keep their DC.
+    let dcToSave = dcNo;
+    if (!editing) {
+      const all = await listTrips();
+      const taken = all.some(
+        (t) =>
+          String(t.dcNo || "").replace(/[^\d]/g, "") ===
+          String(dcNo || "").replace(/[^\d]/g, ""),
+      );
+      if (!dcNo.trim() || taken) {
+        dcToSave = await nextDcNo();
+        setDcNo(dcToSave);
+      }
+    }
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
       vehicleId: vehicleId || null,
       driverId: driverId || null,
-      dcNo,
+      dcNo: dcToSave,
       billPhoto,
       royaltyPhoto,
       siteLandmark,
@@ -918,7 +927,7 @@ export default function AddTripScreen() {
         const dayKey = m
           ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
           : iso.slice(0, 10);
-        const loadLabel = `${dcNo ? `DC ${dcNo}` : "Load"}${custName ? ` · ${custName}` : ""}`;
+        const loadLabel = `${dcToSave ? `DC ${dcToSave}` : "Load"}${custName ? ` · ${custName}` : ""}`;
         await addBhatta({
           driverId,
           date: dayKey,

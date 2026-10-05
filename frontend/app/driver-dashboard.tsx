@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Modal,
   Platform,
@@ -37,6 +38,7 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import { AttendanceCard } from "../src/AttendanceCard";
 import {
   addBhatta,
+  deleteBhatta,
   formatCurrency,
   formatDate,
   getDriver,
@@ -91,6 +93,12 @@ function tripDateISO(t: Trip): string {
 /** Bhatta helpers — copied verbatim from the admin's Allowances / Bhatta
  *  Details screen (driver/[id].tsx) so the driver's Bhatta tab renders
  *  the exact same design and grouping. */
+/** Extract the numeric DC from a trip-linked bhatta label ("DC 11 · Twins"). */
+function bhattaDcNum(b: DriverBhatta): number | null {
+  const m = (b.tripLabel || "").match(/DC\s*(\d+)/i);
+  return m ? parseInt(m[1], 10) : null;
+}
+
 function groupBhattasByDate(list: DriverBhatta[]) {
   const map = new Map<string, DriverBhatta[]>();
   for (const b of list) {
@@ -102,9 +110,16 @@ function groupBhattasByDate(list: DriverBhatta[]) {
   return [...map.entries()]
     .map(([date, rows]) => ({
       date,
-      rows: [...rows].sort((a, b) =>
-        (a.createdAt || "").localeCompare(b.createdAt || ""),
-      ),
+      rows: [...rows].sort((a, b) => {
+        // Trip rows in DC-number order (low → high); expenses entries
+        // (no DC) after them in entry order.
+        const da = bhattaDcNum(a);
+        const db = bhattaDcNum(b);
+        if (da != null && db != null) return da - db;
+        if (da != null) return -1;
+        if (db != null) return 1;
+        return (a.createdAt || "").localeCompare(b.createdAt || "");
+      }),
       total: rows.reduce((s, r) => s + (Number(r.amount) || 0), 0),
       // Trip-linked loads for the day. Manual bhatta rows (no tripId)
       // are allowances, not deliveries, so they are excluded from the
@@ -257,6 +272,35 @@ export default function DriverDashboardScreen() {
   // This is what makes a deleted / cancelled / newly assigned trip
   // appear or disappear here WITHOUT a manual refresh.
   usePoll(5000);
+
+  // Delete a SAVED expenses entry (manual bhatta). Only expenses entries
+  // can be deleted — trip rows from the Loading page are managed with
+  // their trip. Always asks for confirmation first.
+  const onDeleteExpense = useCallback(
+    (b: DriverBhatta) => {
+      Alert.alert(
+        "Delete expense?",
+        `Delete this expenses entry of ${formatCurrency(b.amount)}? This cannot be undone.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await deleteBhatta(b.id);
+                toast.success("Expense deleted.");
+                await load();
+              } catch (e: any) {
+                toast.error(e?.message || "Could not delete expense.");
+              }
+            },
+          },
+        ],
+      );
+    },
+    [load, toast],
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -913,6 +957,26 @@ export default function DriverDashboardScreen() {
                           PENDING
                         </Text>
                       </View>
+                      {/* Delete — only on saved expenses entries (never
+                          on Loading/trip rows), always with a
+                          confirmation popup. */}
+                      {!b.tripId ? (
+                        <Pressable
+                          testID={`bhatta-del-${b.id}`}
+                          onPress={() => onDeleteExpense(b)}
+                          hitSlop={10}
+                          style={({ pressed }) => [
+                            styles.bhattaDelBtn,
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={14}
+                            color="#B91C1C"
+                          />
+                        </Pressable>
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -1758,6 +1822,16 @@ const styles = StyleSheet.create({
   },
   bhattaRowPaid: {
     opacity: 0.85,
+  },
+  bhattaDelBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FDECEC",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
   bhattaAmt: {
     fontFamily: monoFont,
