@@ -1119,7 +1119,12 @@ export default function AddTripScreen() {
               Quantity card). Delivery coords auto-fill from the customer's
               saved site pin, so there's no separate Delivery Location
               input. ------------------------------------------- */}
-          {driverRouteHistory.length > 0 && !isLoadingStep ? (
+          {/* Recent-routes chips — quick-fill convenience on the Add
+              Trip form only. Hidden on the Approve Trip page per client
+              request (Oct 2026): during approval the locations must
+              stay exactly what the driver captured, never silently
+              overwritten by a history chip. */}
+          {driverRouteHistory.length > 0 && !isLoadingStep && !isApproveMode ? (
             <View style={styles.routeHistoryWrap}>
               <View style={styles.routeHistoryHeader}>
                 <Ionicons name="repeat" size={12} color={colors.brand} />

@@ -3264,3 +3264,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request (Telugu): in the "Convert to GST Invoice" popup, always show trips with the highest/latest DC number on top (DC 13 → 12 → 11 …), applied automatically every time the popup opens.
 - `app/customer/[id].tsx`: `uninvoicedTrips` memo now sorts by numeric DC descending (digits extracted from dcNo; trips without a DC sink to the bottom, newest trip date as tiebreak). Affects only the popup list; selection/totals logic unchanged.
 - Verified live (admin Ravindar, customer Twins, 3 temp trips DC 21/22/23 — hard-deleted after): popup renders DC 23 → 22 → 21 with all preselected; no invoice created. Lint clean.
+
+## 2026-10-05 — Approve Trip: "Recent Routes" section removed
+- User request (Telugu): completely remove the "RECENT ROUTES FOR <driver>" chips section from the Approve Trip page.
+- `app/add-trip.tsx`: route-history block condition is now `driverRouteHistory.length > 0 && !isLoadingStep && !isApproveMode` — hidden in Approve mode, still available on the plain Add Trip form. Rationale comment added (approval must never overwrite driver-captured locations via a history chip).
+- Verified live (admin Ravindar, draft trip DC 17 / driver Ranj): Approve Trip page renders without the section; Loading Point / Site Location / Distance / Purchase Quantity / Approve & Publish all intact. Lint clean.
