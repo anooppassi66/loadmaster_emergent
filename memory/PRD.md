@@ -3303,3 +3303,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Verified live (admin Ravindar):
   • Sathi (nothing paid): Balance ₹2,226.00 (red, "Still due to the driver this month"); Net payable now ₹2,226.00.
   • Ranj (3.5d earned, ₹10k salary + ₹20k advance in Oct): Balance −₹27,403.00 (amber, "Overpaid — adjusts from future earnings"); Net payable now ₹0.00. Formula/sign/colour all match. Lint clean.
+
+## 2026-10-05 — Salary popup: Net-payable green box + progress bar removed (redundant)
+- User asked to evaluate: does the green "Net payable now (after all past advances)" box duplicate the new month breakdown? Verdict: its lifetime scope (lifetimeEarned − lifetimePaid, clamped ≥ 0) adds no distinct actionable info once "Balance for this month" is signed/explained, and the clamped ₹0.00 was the original source of confusion. The "100% of earned amount paid" bar was same-month math and clamped at 100% even when 800%+ was paid — misleading.
+- `app/driver/[id].tsx`: removed the netPayBox block, the progress bar block, `salaryPercent`, and styles netPayBox/netPayLabel/netPayValue + progressWrap/progressTrack/progressFill/progressText. `netPayableNow` (lifetimeEarned − lifetimePaid ≥ 0) is STILL computed — it labels the Pay button ("Pay ₹X" when payable > 0).
+- Verified live (Ranj): breakdown intact (Earned +₹4,081 / Paid −₹16,000 / Advance −₹20,000 / Balance −₹31,919 Overpaid), green box + bar gone, Pay Salary / Give Advance / Share Slip / Salary PDF intact. Lint clean.

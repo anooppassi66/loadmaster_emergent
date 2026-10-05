@@ -462,15 +462,6 @@ export default function DriverDetailsScreen() {
   // earnings (advance carried into future). No clamping — the user
   // explicitly asked for clarity (Oct 2026 redesign).
   const monthBalance = earnedThisMonth - paidThisMonth - advanceThisMonth;
-  const salaryPercent =
-    earnedThisMonth > 0
-      ? Math.min(
-          100,
-          Math.round(
-            ((paidThisMonth + advanceThisMonth) / earnedThisMonth) * 100,
-          ),
-        )
-      : 0;
 
   // Build last 6 months breakdown
   const monthOptions = useMemo(() => {
@@ -948,51 +939,13 @@ export default function DriverDetailsScreen() {
             </View>
           </View>
 
-          {/* Net payable now — lifetime earned minus everything ever
-              paid (salary + ALL past advances), always visible in one
-              green highlighted box so the admin instantly knows the
-              exact amount to hand over. The old amber "Outstanding
-              advance / wallet" pill was removed per client request
-              (Oct 2026) — this box replaces it. */}
-          <View style={styles.netPayBox} testID="driver-net-payable">
-            <Ionicons
-              name="cash-outline"
-              size={26}
-              color="#16A34A"
-              style={{ marginRight: spacing.sm }}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.netPayLabel}>
-                Net payable now (after all past advances):
-              </Text>
-              <Text style={styles.netPayValue}>
-                {formatCurrency(netPayableNow)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Progress bar */}
-          {dailyRate > 0 && earnedThisMonth > 0 ? (
-            <View style={styles.progressWrap}>
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      width: `${salaryPercent}%`,
-                      backgroundColor:
-                        salaryPercent >= 100
-                          ? colors.success
-                          : colors.brandPrimary,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={styles.progressText}>
-                {salaryPercent}% of earned amount paid
-              </Text>
-            </View>
-          ) : null}
+          {/* (Oct 2026) The "Net payable now" green box and the "% of
+              earned amount paid" progress bar were REMOVED per client
+              request — the signed "Balance for this month" row above
+              already tells the admin exactly what is due or overpaid,
+              so both were redundant/misleading (the bar clamped at 100%
+              even when 800%+ was paid). netPayableNow is still computed
+              below and used only to label the Pay button. */}
 
           <View style={styles.paySalaryRow}>
             <Pressable
@@ -2325,26 +2278,6 @@ const styles = StyleSheet.create({
     maxWidth: 170,
     textAlign: "right",
   },
-  progressWrap: {
-    marginBottom: spacing.md,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.surfaceSecondary,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  progressText: {
-    marginTop: 6,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "700",
-    textAlign: "center",
-  },
   paySalaryBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -2357,30 +2290,6 @@ const styles = StyleSheet.create({
   paySalaryRow: {
     flexDirection: "row",
     alignItems: "stretch",
-  },
-  netPayBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-    borderRadius: radius.lg,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1.5,
-    borderColor: "#BBF7D0",
-  },
-  netPayLabel: {
-    color: "#166534",
-    fontSize: 13,
-    fontWeight: "800",
-    letterSpacing: 0.1,
-  },
-  netPayValue: {
-    fontFamily: monoFont,
-    fontWeight: "900",
-    color: "#16A34A",
-    fontSize: 20,
-    marginTop: 2,
   },
   paySalaryText: {
     color: colors.onBrand,
