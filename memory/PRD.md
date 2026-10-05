@@ -3173,3 +3173,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ### Follow-up fix (same session)
 - `updateDriver` initially stored `disabled` as true/undefined — JSON drops `undefined`, so a RE-ENABLE never cleared the server's `disabled:true` (server kept the driver disabled while the app showed enabled). Fixed: `disabled` now stores an explicit boolean so `false` always serializes on the wire. Re-tested disable→enable: server record confirmed `disabled:false`. (Note: `loginEnabled` uses the same true/undefined pattern — potential same-class issue if a login toggle-off is ever synced after being true on server; not user-reported, left as-is.)
+
+## 2026-10-05 — Bhatta & Expenses Sheet: Labels + Delete Rule
+- User requests (driver bhatta sheet): (1) "Daily total" → "Total amount"; (2) "Manual entry" → "Expenses entry"; (3) trash/delete button only on expenses-entry rows — never on Loading (trip-linked) rows.
+- `app/driver/[id].tsx` (admin view): labels updated; the per-row trash button now renders only when `!b.tripId` (manual/expenses entries). Trip-linked rows keep Clear/Clear Day but no delete. Paid rows unchanged (no delete).
+- `app/driver-dashboard.tsx` (driver's own view): same label updates for consistency ("Total amount", "Expenses entry"). No delete buttons there (unchanged).
+- Verified live (admin Ravi): Ranj sheet shows "Total amount" + "Expenses entry" + trash icon on the manual row; Sathi's sheet shows trip rows (DC 3 · Twins etc.) with Clear but NO trash, one expenses-entry row WITH trash, paid rows without trash. Lint clean.
+- Note: observed client/server drift (7 of Sathi's old manual bhattas deleted on the user's phone but still pending on server) — normal offline-outbox behavior, reconciles on next sync from that device.

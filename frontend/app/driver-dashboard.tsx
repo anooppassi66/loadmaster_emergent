@@ -115,7 +115,7 @@ function groupBhattasByDate(list: DriverBhatta[]) {
 }
 
 function bhattaLoadLabel(b: DriverBhatta): string {
-  return b.tripLabel || (b.tripId ? "Trip load" : "Manual entry");
+  return b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
 }
 
 
@@ -885,7 +885,7 @@ export default function DriverDashboardScreen() {
                           : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
-                        Daily total {formatCurrency(day.total)}
+                        Total amount {formatCurrency(day.total)}
                       </Text>
                     </View>
                   </View>
@@ -939,7 +939,7 @@ export default function DriverDashboardScreen() {
                           : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
-                        Daily total {formatCurrency(day.total)}
+                        Total amount {formatCurrency(day.total)}
                       </Text>
                     </View>
                   </View>

@@ -82,7 +82,7 @@ function groupBhattasByDate(list: DriverBhatta[]) {
 }
 
 function bhattaLoadLabel(b: DriverBhatta): string {
-  return b.tripLabel || (b.tripId ? "Trip load" : "Manual entry");
+  return b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
 }
 
 export default function DriverDetailsScreen() {
@@ -1238,7 +1238,7 @@ export default function DriverDetailsScreen() {
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
-                    Daily total {formatCurrency(day.total)}
+                    Total amount {formatCurrency(day.total)}
                   </Text>
                 </View>
                 <Pressable
@@ -1284,17 +1284,22 @@ export default function DriverDetailsScreen() {
                     <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     <Text style={styles.bhattaPayText}>Clear</Text>
                   </Pressable>
-                  <Pressable
-                    testID={`bhatta-del-${b.id}`}
-                    onPress={() => onDeleteBhatta(b)}
-                    hitSlop={10}
-                    style={({ pressed }) => [
-                      styles.bhattaDelBtn,
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <Ionicons name="trash-outline" size={14} color="#B91C1C" />
-                  </Pressable>
+                  {/* Delete only on expenses entries typed here — rows
+                      that came from the Loading page (trip-linked) are
+                      managed with the trip, never deleted from here. */}
+                  {!b.tripId ? (
+                    <Pressable
+                      testID={`bhatta-del-${b.id}`}
+                      onPress={() => onDeleteBhatta(b)}
+                      hitSlop={10}
+                      style={({ pressed }) => [
+                        styles.bhattaDelBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
             </View>
@@ -1317,7 +1322,7 @@ export default function DriverDetailsScreen() {
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
-                    Daily total {formatCurrency(day.total)}
+                    Total amount {formatCurrency(day.total)}
                   </Text>
                 </View>
               </View>
