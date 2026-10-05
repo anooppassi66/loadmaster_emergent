@@ -571,9 +571,20 @@ export default function CustomerLedgerScreen() {
   };
 
   /** Trips that haven't been billed on a GST invoice yet — the pool for the
-   *  "Convert to GST Invoice" flow. */
+   *  "Convert to GST Invoice" flow. Always shown latest → oldest DC so the
+   *  highest DC number sits on top every time the popup opens. */
   const uninvoicedTrips = useMemo(
-    () => trips.filter((t) => !t.invoicedInInvoiceId),
+    () =>
+      trips
+        .filter((t) => !t.invoicedInInvoiceId)
+        .sort((a, b) => {
+          const na = parseInt(String(a.dcNo || "").replace(/[^\d]/g, ""), 10);
+          const nb = parseInt(String(b.dcNo || "").replace(/[^\d]/g, ""), 10);
+          const va = isNaN(na) ? -1 : na;
+          const vb = isNaN(nb) ? -1 : nb;
+          if (va !== vb) return vb - va; // highest DC first
+          return (b.date || "").localeCompare(a.date || ""); // newest date tiebreak
+        }),
     [trips],
   );
 

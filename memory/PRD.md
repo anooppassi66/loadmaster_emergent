@@ -3259,3 +3259,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Also fixed (testing-agent minor): login fresh-app race in `app/login.tsx` — if the phone isn't in the local users cache yet, force a fullResync once before verifyLogin, so cold-open logins no longer throw false "Phone number and PIN do not match". Wrong PINs on known phones never retry (no double lockout counting); offline unaffected.
 - Data note: driver Sathi (9000000023 / PIN 9023) was left DISABLED + soft-deleted driver row by a previous test — restored (user.disabled=false, driver.deleted=false). TEST900/TEST901 trips re-tombstoned after verification.
 - Verified by testing_agent (iteration 51, all PASS): full lifecycle New → (Start Loading, auto-jump) → Loading → (End Trip, auto-jump) → In Review → Submit for Review → admin publish → trip disappears + auto-fallback; live badge counts; manual taps; sync-poll stability; all-empty state; header/wallet/stats/sheets regression. Empty-tab no-bounce + login fix re-verified via screenshots. Lint clean.
+
+## 2026-10-05 — GST Invoice Popup: DC latest → oldest order
+- User request (Telugu): in the "Convert to GST Invoice" popup, always show trips with the highest/latest DC number on top (DC 13 → 12 → 11 …), applied automatically every time the popup opens.
+- `app/customer/[id].tsx`: `uninvoicedTrips` memo now sorts by numeric DC descending (digits extracted from dcNo; trips without a DC sink to the bottom, newest trip date as tiebreak). Affects only the popup list; selection/totals logic unchanged.
+- Verified live (admin Ravindar, customer Twins, 3 temp trips DC 21/22/23 — hard-deleted after): popup renders DC 23 → 22 → 21 with all preselected; no invoice created. Lint clean.
