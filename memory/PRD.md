@@ -3192,3 +3192,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix: new module-level `tripDayKey()` in trips.tsx converts to the LOCAL calendar day; used by the day-grouping, the Month filter, and the month-options builder (same bug class at month boundaries). Header now always equals the card's Trip Date.
 - Verified: node test in both UTC and Asia/Kolkata — header label === card formatDate in both; live preview shows matching headers/cards (04/10 with 04/10 cards in the UTC test browser). Lint clean.
 - Note: trip-overview.tsx and driver-dashboard.tsx already converted to local dates correctly (their own tripDateISO) — no change needed there.
+
+## 2026-10-05 — Draft Cards: Show Purchase Amount (reversal of previous hiding)
+- User request: draft cards MUST show the real purchase amount (qty × purchase rate), and the day-header summary must total draft purchase amounts too — never force ₹0.00 when an amount exists.
+- `app/(tabs)/trips.tsx`: reverted the "—" placeholder — draft cards render `formatCurrency(purchaseQuantity × purchaseRate)` again; the day-header total now adds each draft's purchase amount instead of 0 (published trips still use the sale amount; supervisor view unchanged).
+- Verified live: draft DC 14 (26.9 × 550) shows ₹14,795.00 on the card AND in the day header. Lint clean.

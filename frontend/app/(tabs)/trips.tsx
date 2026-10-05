@@ -496,13 +496,19 @@ export default function TripsScreen() {
       const items = byDay.get(k)!;
       // Supervisors always see the purchase-side total in their daily
       // header — matches the card body which hides sale details from them.
+      // Drafts count at their PURCHASE amount (qty × purchase rate) — the
+      // real money on the load — instead of being forced to ₹0.00.
       const total = isSupervisor
         ? items.reduce(
             (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
             0,
           )
         : items.reduce(
-            (s, t) => s + (t.status === "draft" ? 0 : t.amount),
+            (s, t) =>
+              s +
+              (t.status === "draft"
+                ? (t.purchaseQuantity || 0) * (t.purchaseRate || 0)
+                : t.amount),
             0,
           );
       const draftCount = items.filter((t) => t.status === "draft").length;
@@ -937,9 +943,9 @@ export default function TripsScreen() {
                     isDraft && { color: "#92400E" },
                   ]}
                 >
-                  {/* Drafts have no finalized sale — never show the
-                      purchase cost as if it were the bill amount. */}
-                  {isDraft ? "—" : formatCurrency(displayAmount)}
+                  {/* Drafts show the PURCHASE amount (qty × purchase rate)
+                      — the real money on the load — per user request. */}
+                  {formatCurrency(displayAmount)}
                 </Text>
               </View>
               <View style={styles.rowMid}>
