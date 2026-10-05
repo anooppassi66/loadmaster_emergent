@@ -39,6 +39,18 @@ import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { useToast } from "../../src/Toast";
 
+/** The trip's LOCAL calendar date as YYYY-MM-DD — the same day the card
+ *  renders via formatDate(). Never slice the raw ISO string: trips saved
+ *  at IST midnight are stored as the previous UTC day (…T18:30:00Z), so a
+ *  raw slice puts them under the wrong day/month group. */
+function tripDayKey(iso: string): string {
+  if (!iso) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso; // date-only, no shift
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const MONTHS = [
   "January",
   "February",
@@ -338,7 +350,7 @@ export default function TripsScreen() {
     }
     if (filterMonth) {
       scoped = scoped.filter(
-        (t) => (t.date || "").slice(0, 7) === filterMonth,
+        (t) => tripDayKey(t.date).slice(0, 7) === filterMonth,
       );
     }
     // Custom date range — inclusive on both ends. Trip dates are ISO so
@@ -427,7 +439,7 @@ export default function TripsScreen() {
   const monthOptions = useMemo(() => {
     const s = new Set<string>();
     for (const t of trips) {
-      const k = (t.date || "").slice(0, 7);
+      const k = tripDayKey(t.date).slice(0, 7);
       if (k) s.add(k);
     }
     return Array.from(s)
@@ -462,13 +474,19 @@ export default function TripsScreen() {
   }, []);
 
   const sections = useMemo(() => {
-    // Group by trip DATE (YYYY-MM-DD), newest day first. Within a day,
-    // trips keep the incoming order (newest-created first from the
-    // store). Section header shows "Wed, 01 Oct 2026" plus the day
+    // Group by trip DATE (local calendar day), newest day first. Within a
+    // day, trips keep the incoming order (newest-created first from the
+    // store). Section header shows "Sun, 05/10/2026" plus the day
     // total — makes daily reconciliation much easier than month groups.
+    //
+    // IMPORTANT: the key comes from tripDayKey — the trip's LOCAL date,
+    // the same one the card renders via formatDate(). Slicing the raw ISO
+    // string would take the UTC date, and trips saved at IST midnight are
+    // stored as the previous UTC day (…T18:30:00Z) — that put cards under
+    // the wrong day header.
     const byDay = new Map<string, Trip[]>();
     for (const t of filtered) {
-      const key = (t.date || "").slice(0, 10); // YYYY-MM-DD
+      const key = tripDayKey(t.date);
       if (!byDay.has(key)) byDay.set(key, []);
       byDay.get(key)!.push(t);
     }

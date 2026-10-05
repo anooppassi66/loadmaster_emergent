@@ -3185,3 +3185,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User report: draft trip cards on All Trips were showing a total amount (₹13,007.50 etc.) — that figure was the purchase cost (qty × purchase rate), misleading when the sale isn't finalized.
 - `app/(tabs)/trips.tsx`: draft cards now show "—" in the amount slot instead of any computed amount. Qty/rate chips (purchase data for the approver) are unchanged; the day-header totals and published-trip amounts are untouched.
 - Verified live: both draft cards show "—"; GST tab published trips still show real amounts and day totals. Lint clean.
+
+## 2026-10-05 — Day-Group Header Date Mismatch FIXED
+- User report: GST tab group header showed "Sun, 04/10/2026" while the cards inside showed trip date 05/10/2026.
+- Root cause: the sections grouper in `app/(tabs)/trips.tsx` keyed days by slicing the raw ISO string (`t.date.slice(0,10)`) — the UTC date. Trips saved at IST midnight are stored as the previous UTC day (…T18:30:00Z), so the header lagged one day behind the card (which renders the LOCAL date via formatDate).
+- Fix: new module-level `tripDayKey()` in trips.tsx converts to the LOCAL calendar day; used by the day-grouping, the Month filter, and the month-options builder (same bug class at month boundaries). Header now always equals the card's Trip Date.
+- Verified: node test in both UTC and Asia/Kolkata — header label === card formatDate in both; live preview shows matching headers/cards (04/10 with 04/10 cards in the UTC test browser). Lint clean.
+- Note: trip-overview.tsx and driver-dashboard.tsx already converted to local dates correctly (their own tripDateISO) — no change needed there.
