@@ -3232,3 +3232,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Salary is now REQUIRED for salaried drivers: empty → inline "Monthly salary is required"; non-numeric or ≤ 0 → "Enter a valid monthly salary". Save blocked until valid.
   - Info (ⓘ) icon beside the label; tap opens a modal "How salary is calculated" (testID `add-driver-salary-info-close`) with two sections (Day/Night = Salary ÷ days in month; 24h = Salary ÷ 15) + worked examples + Present-day note.
 - Verified live (admin Ravi): all 8 UI checks pass — label renamed, chips centered, required error fires, popup opens with both formulas, closes correctly. Lint clean.
+
+## 2026-10-05 — Monthly Salary hint removed
+- `app/add-driver.tsx`: removed the helper text under the Monthly Salary input ("Day/Night duty: ÷ days in month · 24h duty: ÷ 15 — earned on Present days only" and the live ≈₹ per-day estimate). The ⓘ info popup stays as the single source of the formula explanation.
+- Lint clean; verified live (screenshot shows clean input with no bottom text).

@@ -489,13 +489,6 @@ export default function AddDriverScreen() {
                 mono
                 error={errors.salary}
               />
-              <Text style={styles.hintText}>
-                {salary && Number(salary) > 0
-                  ? dutyType === "24h"
-                    ? `≈ ₹${Math.round(Number(salary) / 15).toLocaleString("en-IN")} per Present day (24h: ÷ 15)`
-                    : `≈ ₹${Math.round(Number(salary) / 30).toLocaleString("en-IN")} per Present day (÷ days in month)`
-                  : "Day/Night duty: ÷ days in month · 24h duty: ÷ 15 — earned on Present days only"}
-              </Text>
             </>
           ) : (
             <>
