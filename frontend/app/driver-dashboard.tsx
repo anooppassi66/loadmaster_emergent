@@ -93,12 +93,6 @@ function tripDateISO(t: Trip): string {
 /** Bhatta helpers — copied verbatim from the admin's Allowances / Bhatta
  *  Details screen (driver/[id].tsx) so the driver's Bhatta tab renders
  *  the exact same design and grouping. */
-/** Extract the numeric DC from a trip-linked bhatta label ("DC 11 · Twins"). */
-function bhattaDcNum(b: DriverBhatta): number | null {
-  const m = (b.tripLabel || "").match(/DC\s*(\d+)/i);
-  return m ? parseInt(m[1], 10) : null;
-}
-
 function groupBhattasByDate(list: DriverBhatta[]) {
   const map = new Map<string, DriverBhatta[]>();
   for (const b of list) {
@@ -110,16 +104,11 @@ function groupBhattasByDate(list: DriverBhatta[]) {
   return [...map.entries()]
     .map(([date, rows]) => ({
       date,
-      rows: [...rows].sort((a, b) => {
-        // Trip rows in DC-number order (low → high); expenses entries
-        // (no DC) after them in entry order.
-        const da = bhattaDcNum(a);
-        const db = bhattaDcNum(b);
-        if (da != null && db != null) return da - db;
-        if (da != null) return -1;
-        if (db != null) return 1;
-        return (a.createdAt || "").localeCompare(b.createdAt || "");
-      }),
+      rows: [...rows].sort((a, b) =>
+        // Newest entry first — latest on top. DC numbers increase over
+        // time, so within a day this also reads highest-DC first.
+        (b.createdAt || "").localeCompare(a.createdAt || ""),
+      ),
       total: rows.reduce((s, r) => s + (Number(r.amount) || 0), 0),
       // Trip-linked loads for the day. Manual bhatta rows (no tripId)
       // are allowances, not deliveries, so they are excluded from the

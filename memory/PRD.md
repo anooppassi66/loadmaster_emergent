@@ -3212,3 +3212,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ### Driver dashboard: expense delete button
 - `driver-dashboard.tsx` (driver's own Bhatta and Expenses): saved EXPENSES entries (manual rows, `!tripId`) now show a red trash button; tapping it asks "Delete expense? … This cannot be undone." (Cancel/Delete) before permanently deleting via `deleteBhatta`. Trip/Loading rows have no delete button. No delete exists while entering (the form only creates on Save Expenses).
 - Note: Alert.alert is a no-op on the WEB preview (RN Web limitation, same as all existing admin delete confirmations) — the confirmation shows correctly on the phone. Verified live as driver Ranj: 2 expenses rows show trash icons, 6 DC trip rows show none, record kept on dismiss.
+
+## 2026-10-05 — Bhatta & Expenses: Newest Entry On Top
+- User request: latest entry always at the top; sort by date & time descending (newest → oldest).
+- `groupBhattasByDate` in `driver-dashboard.tsx` and `driver/[id].tsx`: rows within a day group now sort by createdAt DESC (replaced last session's DC-ascending row sort; DC numbers increase over time so newest-first naturally reads highest-DC first within a day). Day groups already sort newest-date-first.
+- Verified live (driver Ranj): 05/10/2026 group on top with the newest expenses entry (₹300 "2509") first, then ₹500, DC 13, DC 11; 04/10/2026 group below. Lint clean (2 pre-existing unrelated warnings in driver-dashboard).
