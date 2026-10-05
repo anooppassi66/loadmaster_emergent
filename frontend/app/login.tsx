@@ -18,6 +18,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   commitSignIn,
   getUserById,
+  getUserByPhone,
   hasAnyUser,
   updateUser,
   verifyLogin,
@@ -165,7 +166,22 @@ export default function LoginScreen() {
 
     setBusy(true);
     try {
-      const u = await verifyLogin(p, pin);
+      // Fresh-app race guard: on a cold open the local users cache can
+      // still be mid-resync, so a valid phone may look "unknown" and
+      // produce a false mismatch. Only when the phone is NOT in the
+      // local cache do we force a resync and retry once — wrong PINs
+      // on known phones never retry (no double lockout counting), and
+      // offline simply falls through with the original error.
+      let u: User;
+      const cached = await getUserByPhone(p);
+      if (!cached) {
+        try {
+          await fullResync();
+        } catch {
+          /* offline — fall back to whatever the cache holds */
+        }
+      }
+      u = await verifyLogin(p, pin);
       // Super Admin 2FA gate — only kicks in when:
       //   - the account is a Super Admin
       //   - a Gmail is on file (opt-in via Profile)

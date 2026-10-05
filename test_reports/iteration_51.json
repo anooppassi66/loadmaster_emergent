@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 51 — Driver Dashboard ASSIGNED LOADS 3-tab automatic flow (New/Loading/In Review), tested end-to-end as driver Sathi (9000000023/9023) on the public URL at 390x844. ALL SPEC FLOWS PASSED: (1) Created trip TEST900 (status 'new', driverId=Sathi, Ravi tenant) as super admin via API; it synced to the driver dashboard within the 5s poll. (2) Exactly 3 tabs render (loads-tab-new/loading/review) — no 'Done'/'On Trip' anywhere. (3) New tab auto-selected (first non-empty) with trip card + 'Start Loading'. (4) Start Trip sheet (vehicle picker, GPS 'Use current location', purchase qty 10/rate 500) submitted -> sheet closed and tab AUTO-JUMPED to 'Loading' with NO manual tap; card showed 'End Trip', badge 'Loading 1', wallet deducted advance (20,000 -> 15,000). (5) End Trip sheet (GPS site pin) submitted -> AUTO-JUMPED to 'In Review'; card showed COMPLETED + Route 5.5 km + 'Submit for Review'; backend verified status=completed, distanceKm=5.5, pins persisted. (6) Manual tapping between NON-EMPTY tabs works in all directions. (7) State stable across 5s sync polls. (8) Submit for Review moved trip completed->draft (backend verified), card stayed in In Review with 'In admin review' note. (9) Admin publish (status=published) -> trip disappeared from driver list within ~13s and the tab AUTO-FELL-BACK to the non-empty New tab (trip TEST901) without any tap; with all tabs empty it showed 'No loads waiting for review.' empty state. (10) Regression: header (business name + driver), profile card, MY WALLET, THIS MONTH stats, Attendance/Bhatta/Salary sheets all render/open/close correctly. ONE MEDIUM BUG: manual tap on an EMPTY tab instantly bounces back to the first non-empty tab (fallback effect can't distinguish user tap from data change), so empty-tab empty states are unreachable. DATA FIX: driver record mupw47wf-ojv5v9y was soft-deleted in Mongo (user was re-enabled but driver row was not) — restored deleted:false, otherwise the dashboard profile would never load.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "frontend-local signIn (login.tsx)", "issue": "Pre-existing race: verifyLogin validates against the AsyncStorage users cache filled by fullResync() on mount; submitting login within ~1-2s of a fresh app load returns false 'Phone number and PIN do not match'. Suggest gating the Login button until initial resync finishes, or falling back to POST /api/signin when online."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DriverDashboard ASSIGNED LOADS tabs", "issue": "Manually tapping an EMPTY tab never switches: the empty-tab fallback effect (driver-dashboard.tsx:358-366) fires on any loadsTab whose group is empty and resets to null (auto-pick), bouncing the user back within the same render cycle. Empty-state texts ('No new loads assigned.' / 'No trips loading right now.' / 'No loads waiting for review.') are unreachable via tapping. Spec says manual tapping between the 3 tabs must still work. Fix: only fall back when the active tab's group transitions from non-empty -> empty due to a DATA change (track prev counts in a ref), not when loadsTab was just set by a user tap.", "testID": "loads-tab-new / loads-tab-loading / loads-tab-review", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "console", "issue": "Web-preview console warnings only (non-blocking): 'shadow* style props deprecated — use boxShadow', 'props.pointerEvents deprecated', 'useNativeDriver not supported (JS fallback)', and pre-existing '[Layout children]: No route named \"wallet\" exists in nested children'. No deprecated expo packages (expo-av / expo-barcode-scanner / expo-background-fetch) present in package.json. Reference: /app/frontend/package.json"}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_51.json",
+    "/tmp/it51_01_new_tab.png",
+    "/tmp/it51_02_start_sheet.png",
+    "/tmp/it51_03_loading_tab.png",
+    "/tmp/it51_04_end_sheet.png",
+    "/tmp/it51_05_review_tab.png",
+    "/tmp/it51_06_review_screen.png",
+    "/tmp/it51_08_fallback.png"
+  ],
+  "action_items": [
+    "MEDIUM: Fix empty-tab bounce — driver-dashboard.tsx:358-366 fallback effect should only auto-reset loadsTab when the active tab BECAME empty from a data change (compare previous loadsGroups counts via a ref), so a deliberate manual tap on an empty tab stays and shows its empty state.",
+    "MINOR (pre-existing, product decision): login.tsx — consider disabling Login until the mount-time fullResync() completes (or online fallback to /api/signin) to avoid false 'Phone number and PIN do not match' on fresh devices when the user taps fast.",
+    "No other fixes required — the 3-tab automatic flow (New -> Loading -> In Review), auto-jump on Start/End Trip, live badges, approved-trip hiding, and non-empty fallback all work as specified."
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx:306-320 loadsGroups — new/loading/(completed|draft) buckets; published & cancelled correctly excluded from all tabs.",
+    "driver-dashboard.tsx:336-353 prevStatusRef transition effect — jumps to 'loading' on entering loading and 'review' on entering completed/draft; verified live for both own-device actions and sync-poll-driven changes (admin publish).",
+    "driver-dashboard.tsx:358-366 empty-tab fallback — works for the data-change case (verified: publish emptied In Review -> fell back to New with TEST901, no manual tap) but over-fires on manual taps of empty tabs (see MEDIUM bug).",
+    "TripFlowSheets.tsx:534-620 Start Trip validation requires date/vehicle/driver/loading-pin/purchase qty+rate; status 'loading' written via updateTrip; optional bhatta is trip-linked. End Trip (1008-1048) requires site pin and writes status 'completed' + haversine distanceKm.",
+    "Mongo fix applied by tester: drivers.mupw47wf-ojv5v9y had deleted:true (leftover from a previous test's disable flow) while users.mupw486y-i0bbd5j was enabled — restored deleted:false/disabled:false so the driver profile loads. deleteDriver() soft-deletes the driver AND disables the user; re-enabling must restore BOTH rows."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_51.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only iteration; sync endpoints used as-is and verified working: POST/PATCH/DELETE /api/trips, 5s sync poll)", "frontend": "95% — every spec flow passed; only deviation is the empty-tab manual-tap bounce"},
+  "seed_data_creation": "Created and FULLY CLEANED UP (soft-deleted via DELETE /api/trips): trip 0072a993-0714-4d81-8b6f-62d350a78004 (DC TEST900, new->loading->completed->draft->published full lifecycle) and trip 3ebd3b58-4f05-46d5-9c1c-d10fa1c1ac89 (DC TEST901, new). Also soft-deleted the auto-attendance residue auto:mupw47wf-ojv5v9y:2026-01-29. Driver Sathi (user mupw486y-i0bbd5j / driver mupw47wf-ojv5v9y) left ENABLED with driver record restored (deleted:false).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Harness lessons: (1) Login is FULLY LOCAL (store.verifyLogin vs AsyncStorage users) — always wait ~10s after the login screen appears for mount-time fullResync() before submitting, else false 'Phone number and PIN do not match'. (2) 'Use current location' buttons work in Playwright via page.context.grant_permissions(['geolocation']) + set_geolocation — avoids the Google Maps iframe picker entirely (reverse geocode succeeds, needs ~4-5s). (3) Bottom-sheet ScrollViews: elements below the fold need scroll_into_view_if_needed() + force click. (4) DashSheet close: use [data-testid='dash-sheet-close'], NOT the backdrop (covers nearly whole viewport at 390x844). (5) Sathi: user mupw486y-i0bbd5j, driver mupw47wf-ojv5v9y, tenant admin Ravindar 3ae13683-0cc5-44f7-bd6e-45fb36e642ac; customer Twins muu5dyfu-8b2x3ar; material M.Sand mtwjs5lg-bfzvv52; vehicle TS31TA0524 mtvgkkim-vy4nk20. (6) page.context is a PROPERTY here, not callable. (7) Trips API allows writes with just X-User-Id header (legacy pass-through).",
+  "rca_of_issue": "Empty-tab tap bounce: driver taps an empty tab -> setLoadsTab(key) -> render shows empty state -> useEffect([loadsGroups, loadsTab]) at driver-dashboard.tsx:358-366 sees loadsGroups[loadsTab].length===0 with remaining>0 -> setLoadsTab(null) -> auto-pick first non-empty. The effect has no way to know the emptiness was user-chosen vs data-driven. Repro: with a trip only in Loading, tap 'New' -> view never switches. Fix sketch: keep a ref of previous group counts; only reset loadsTab when the active group went from >0 to 0. Second issue (login race): login.tsx load() runs fullResync() async on mount while the Login button is immediately tappable; verifyLogin reads only the local users cache, so an early submit on a fresh device finds no users -> false credential error (verified live, then succeeded after a 10s wait with identical credentials)."
+}

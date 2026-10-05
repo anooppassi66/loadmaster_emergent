@@ -16,7 +16,7 @@
  *     so drivers can never accidentally reach admin/supervisor screens.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -147,11 +147,13 @@ export default function DriverDashboardScreen() {
 
   const [driver, setDriver] = useState<Driver | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
-  // ASSIGNED LOADS tabs: New → On Trip → In Review → Done.
+  // ASSIGNED LOADS tabs: New → Loading → In Review (3-tab automatic
+  // flow). Approved/published trips leave the list entirely — the
+  // driver has no action left on them.
   // null = auto-pick the first non-empty tab so the driver always lands
   // on the tab that needs action.
   const [loadsTab, setLoadsTab] = useState<
-    "new" | "loading" | "review" | "done" | null
+    "new" | "loading" | "review" | null
   >(null);
   const [businessName, setBusinessName] = useState("");
   const [businessLogo, setBusinessLogo] = useState<string | null>(null);
@@ -298,35 +300,83 @@ export default function DriverDashboardScreen() {
   );
 
   // Tab groups for ASSIGNED LOADS. Workflow: New → (Start Loading) →
-  // On Trip → (End Trip) → In Review (Submit → admin approval) → Done.
-  // Cancelled trips are hidden from the driver entirely.
+  // Loading → (End Trip) → In Review (Submit → admin approval).
+  // Approved/published trips drop off the driver's list entirely, and
+  // cancelled trips are hidden too.
   const loadsGroups = useMemo(() => {
-    const g: Record<"new" | "loading" | "review" | "done", Trip[]> = {
+    const g: Record<"new" | "loading" | "review", Trip[]> = {
       new: [],
       loading: [],
       review: [],
-      done: [],
     };
     for (const t of trips) {
       const st = t.status || "new";
       if (st === "new") g.new.push(t);
       else if (st === "loading") g.loading.push(t);
       else if (st === "completed" || st === "draft") g.review.push(t);
-      else if (st === "published") g.done.push(t);
+      // published (APPROVED) → hidden, no driver action remains.
     }
     return g;
   }, [trips]);
 
-  const activeLoadsTab: "new" | "loading" | "review" | "done" =
+  const activeLoadsTab: "new" | "loading" | "review" =
     loadsTab ??
     (loadsGroups.new.length
       ? "new"
       : loadsGroups.loading.length
         ? "loading"
-        : loadsGroups.review.length
-          ? "review"
-          : "done");
+        : "review");
   const visibleTrips = loadsGroups[activeLoadsTab];
+
+  // AUTOMATIC TAB FLOW — watch trip status transitions (from this
+  // device's actions AND from the sync poll pulling admin/other-device
+  // changes) and jump straight to the tab that now needs attention:
+  // a trip entering "loading" → Loading tab, entering completed/draft
+  // → In Review tab. No manual tapping needed as the trip progresses.
+  const prevStatusRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    const next = new Map<string, string>();
+    let jumpTo: "new" | "loading" | "review" | null = null;
+    for (const t of trips) {
+      const st = t.status || "new";
+      next.set(t.id, st);
+      const before = prev.get(t.id);
+      if (!before || before === st) continue;
+      if (st === "loading") jumpTo = "loading";
+      else if (st === "completed" || st === "draft") jumpTo = "review";
+      // → published: trip leaves the list; the fallback effect below
+      // re-lands the driver on the next stage that has loads.
+    }
+    prevStatusRef.current = next;
+    if (jumpTo) setLoadsTab(jumpTo);
+  }, [trips]);
+
+  // If the tab the driver is on just emptied out BECAUSE OF DATA
+  // (e.g. its last trip was approved and left the list), fall back to
+  // auto-pick so the screen always shows the stage that still has
+  // work. A manual tap on an already-empty tab must NOT bounce — so
+  // only reset when that group transitioned non-empty → empty.
+  const prevGroupSizesRef = useRef<Record<
+    "new" | "loading" | "review",
+    number
+  > | null>(null);
+  useEffect(() => {
+    const prev = prevGroupSizesRef.current;
+    prevGroupSizesRef.current = {
+      new: loadsGroups.new.length,
+      loading: loadsGroups.loading.length,
+      review: loadsGroups.review.length,
+    };
+    if (!loadsTab || !prev) return;
+    if (prev[loadsTab] > 0 && loadsGroups[loadsTab].length === 0) {
+      const remaining =
+        loadsGroups.new.length +
+        loadsGroups.loading.length +
+        loadsGroups.review.length;
+      if (remaining > 0) setLoadsTab(null);
+    }
+  }, [loadsGroups, loadsTab]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -1158,16 +1208,16 @@ export default function DriverDashboardScreen() {
           <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
           <Text style={styles.tripsCount}>{visibleTrips.length}</Text>
         </View>
-        {/* Tabs: New → On Trip → In Review → Done. The driver should
-            always know "what needs my action right now". */}
+        {/* Tabs: New → Loading → In Review. The active tab follows the
+            trip flow automatically; the driver can also tap to peek at
+            another stage. */}
         {trips.length > 0 ? (
           <View style={styles.loadsTabRow}>
             {(
               [
                 ["new", "New"],
-                ["loading", "On Trip"],
+                ["loading", "Loading"],
                 ["review", "In Review"],
-                ["done", "Done"],
               ] as const
             ).map(([key, label]) => {
               const count = loadsGroups[key].length;
@@ -1236,10 +1286,8 @@ export default function DriverDashboardScreen() {
               {activeLoadsTab === "new"
                 ? "No new loads assigned."
                 : activeLoadsTab === "loading"
-                  ? "No trips in progress."
-                  : activeLoadsTab === "review"
-                    ? "No loads waiting for review."
-                    : "No completed loads yet."}
+                  ? "No trips loading right now."
+                  : "No loads waiting for review."}
             </Text>
           </View>
         ) : (

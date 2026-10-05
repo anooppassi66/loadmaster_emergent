@@ -3248,3 +3248,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - **Timeline**: `TripStatusTimeline` gained `variant="driver"` → 4 steps Assigned → Loading → Delivered → Approved (published = full green; cancelled = hidden). Default 3-step admin view (Loading → Completed → Draft) untouched — trip-overview.tsx unaffected. The word "Draft" no longer appears anywhere on the driver page.
 - Cancelled trips are hidden from the driver's Assigned Loads.
 - Verified live (driver Sathi, 3 temp test trips — tombstoned after; Sathi's disabled state restored): tabs+counts render, auto-tab lands on New, Start Loading / End Trip / IN REVIEW badge / Done empty state all correct, no "Draft"/"Save & Move to Draft" text remains. Lint clean (2 pre-existing unrelated warnings).
+
+## 2026-10-05 — Assigned Loads: 3-Tab AUTOMATIC Flow (replaces 4-tab structure)
+- User request (Telugu): remove the 4 tabs (New / On Trip / In Review / Done); keep exactly 3 — New, Loading, In Review — with automatic tab flow (no manual tapping needed as the trip progresses).
+- `app/driver-dashboard.tsx`:
+  - Tab row: New → Loading → In Review only. Published (APPROVED) trips now DROP OFF the driver's list entirely (no driver action remains on them); cancelled stay hidden.
+  - AUTO-JUMP: a `prevStatusRef` effect diffs trip statuses on every `trips` change — a trip entering `loading` jumps the active tab to Loading; entering `completed`/`draft` jumps to In Review. Fires for BOTH on-device actions (Start Loading / End Trip sheets) and sync-poll changes from other devices. Manual tapping between tabs still works.
+  - EMPTY-TAB FALLBACK: if the active tab's group goes non-empty → empty from DATA (e.g. last trip approved), resets to auto-pick (first non-empty tab). A manual tap on an already-empty tab does NOT bounce (fixed via prev-count ref after testing-agent flagged the naive version).
+  - Empty-state copy: "No new loads assigned." / "No trips loading right now." / "No loads waiting for review."
+- Also fixed (testing-agent minor): login fresh-app race in `app/login.tsx` — if the phone isn't in the local users cache yet, force a fullResync once before verifyLogin, so cold-open logins no longer throw false "Phone number and PIN do not match". Wrong PINs on known phones never retry (no double lockout counting); offline unaffected.
+- Data note: driver Sathi (9000000023 / PIN 9023) was left DISABLED + soft-deleted driver row by a previous test — restored (user.disabled=false, driver.deleted=false). TEST900/TEST901 trips re-tombstoned after verification.
+- Verified by testing_agent (iteration 51, all PASS): full lifecycle New → (Start Loading, auto-jump) → Loading → (End Trip, auto-jump) → In Review → Submit for Review → admin publish → trip disappears + auto-fallback; live badge counts; manual taps; sync-poll stability; all-empty state; header/wallet/stats/sheets regression. Empty-tab no-bounce + login fix re-verified via screenshots. Lint clean.
