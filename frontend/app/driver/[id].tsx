@@ -1286,10 +1286,9 @@ export default function DriverDetailsScreen() {
                     <Ionicons name="checkmark" size={12} color="#FFFFFF" />
                     <Text style={styles.bhattaPayText}>Clear</Text>
                   </Pressable>
-                  {/* Delete only on expenses entries typed here — rows
-                      that came from the Loading page (trip-linked) are
-                      managed with the trip, never deleted from here. */}
-                  {!b.tripId ? (
+                  {/* Delete — ADMIN ONLY, on every entry (DC/bhatta rows
+                      AND expenses entries). Supervisors never see it. */}
+                  {!isSupervisor ? (
                     <Pressable
                       testID={`bhatta-del-${b.id}`}
                       onPress={() => onDeleteBhatta(b)}
@@ -1352,6 +1351,20 @@ export default function DriverDetailsScreen() {
                   <View style={styles.bhattaPaidPill}>
                     <Text style={styles.bhattaPaidPillText}>PAID</Text>
                   </View>
+                  {/* Delete — ADMIN ONLY, every entry incl. paid rows. */}
+                  {!isSupervisor ? (
+                    <Pressable
+                      testID={`bhatta-del-${b.id}`}
+                      onPress={() => onDeleteBhatta(b)}
+                      hitSlop={10}
+                      style={({ pressed }) => [
+                        styles.bhattaDelBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Ionicons name="trash-outline" size={14} color="#B91C1C" />
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
             </View>

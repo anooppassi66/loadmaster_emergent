@@ -3217,3 +3217,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request: latest entry always at the top; sort by date & time descending (newest → oldest).
 - `groupBhattasByDate` in `driver-dashboard.tsx` and `driver/[id].tsx`: rows within a day group now sort by createdAt DESC (replaced last session's DC-ascending row sort; DC numbers increase over time so newest-first naturally reads highest-DC first within a day). Day groups already sort newest-date-first.
 - Verified live (driver Ranj): 05/10/2026 group on top with the newest expenses entry (₹300 "2509") first, then ₹500, DC 13, DC 11; 04/10/2026 group below. Lint clean (2 pre-existing unrelated warnings in driver-dashboard).
+
+## 2026-10-05 — Admin-Only Delete on EVERY Bhatta/Expenses Entry
+- User request: Admin → driver Allowances / Bhatta Details page gets a Delete option on EVERY entry (DC/bhatta rows AND expenses entries, pending and paid); supervisors must never see or use it.
+- `app/driver/[id].tsx`: the per-row trash button condition changed from `!b.tripId` (expenses only) to `!isSupervisor` (admin only, all entry types). Paid-section rows got the same admin-only delete button. The existing Alert.alert confirmation ("Delete bhatta entry?" → Cancel/Delete) covers all rows.
+- Note: `store.deleteBhatta` has no paid-record guard — admins can delete settled entries too (their explicit choice, confirmation-gated).
+- Verified live: admin Ravi sees trash icons on both "Expenses entry ₹300" and "DC 13 · Twins" rows; supervisor Giri's driver page doesn't even render the Allowances/Bhatta section (plus the `!isSupervisor` gate) — double protection. Lint clean.
