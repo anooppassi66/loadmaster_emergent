@@ -126,6 +126,9 @@ export default function TripsScreen() {
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  // Trip Route details popup — opened from the 📏 km chip on a card;
+  // read-only Loading Point + Site Location details.
+  const [routeInfo, setRouteInfo] = useState<Trip | null>(null);
   // (Removed) Supervisor's "My Wallet" snapshot state — the card was
   // removed from the Trips screen on Sep 2026. The same wallet, with a
   // richer pastel design, now lives on the supervisor Home tab.
@@ -961,30 +964,9 @@ export default function TripsScreen() {
                   </Text>
                 </View>
               ) : null}
-              {(() => {
-                // Show the trip's own saved delivery address (from the
-                // map picker) when present. The customer's default
-                // address is intentionally NOT shown here — per user
-                // feedback the 🏠 row should only reflect the trip's
-                // site/delivery address, not the customer's office
-                // address (was confusing on trips with no GPS pin).
-                const addr = (item.deliveryAddress || "").trim();
-                if (!addr) return null;
-                if (
-                  item.siteLandmark &&
-                  item.siteLandmark.trim().toLowerCase() ===
-                    addr.toLowerCase()
-                )
-                  return null;
-                return (
-                  <View style={styles.siteRow}>
-                    <Text style={styles.siteIcon}>🏠</Text>
-                    <Text style={styles.addrText} numberOfLines={2}>
-                      {addr}
-                    </Text>
-                  </View>
-                );
-              })()}
+              {/* The full delivery address is intentionally NOT shown on
+                  the card — it lives in the Trip Route popup (tap the
+                  📏 km chip) so the card stays clean. */}
               {/* Compact 2-line detail block. Line 1: material / qty /
                   rate / km. Line 2: vehicle / driver / View Bill. */}
               <View style={styles.rowBottomLine}>
@@ -1003,7 +985,18 @@ export default function TripsScreen() {
                       ? item.distanceKm
                       : tripRouteKm(item, loadingPoints);
                   if (km == null || km <= 0) return null;
-                  return <MiniChip label={`📏 ${km} km`} tone="info" />;
+                  // Tappable — opens the Trip Route popup with the
+                  // Loading Point and Site Location details.
+                  return (
+                    <Pressable
+                      testID={`trip-route-${item.id}`}
+                      onPress={() => setRouteInfo(item)}
+                      hitSlop={6}
+                      style={({ pressed }) => pressed && { opacity: 0.7 }}
+                    >
+                      <MiniChip label={`📏 ${km} km`} tone="info" />
+                    </Pressable>
+                  );
                 })()}
               </View>
               <View
@@ -1166,6 +1159,83 @@ export default function TripsScreen() {
         visible={!!billPreview}
         onClose={() => setBillPreview(undefined)}
       />
+
+      {/* Trip Route details — read-only popup opened from the 📏 km
+          chip. Shows the Loading Point and Site Location details. */}
+      <Modal
+        visible={!!routeInfo}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRouteInfo(null)}
+      >
+        <Pressable
+          style={styles.routeBackdrop}
+          onPress={() => setRouteInfo(null)}
+        >
+          <Pressable
+            style={styles.routeCard}
+            onPress={() => {}}
+            testID="trip-route-popup"
+          >
+            <View style={styles.routeHeader}>
+              <Ionicons name="navigate" size={20} color={colors.brandPrimary} />
+              <Text style={styles.routeTitle}>Trip Route</Text>
+            </View>
+            {routeInfo ? (
+              <>
+                <View style={styles.routeSection}>
+                  <Text style={styles.routeLabel}>LOADING POINT</Text>
+                  <Text style={styles.routeValue}>
+                    {routeInfo.loadingPointName || "Not set"}
+                  </Text>
+                  {routeInfo.loadingLat != null &&
+                  routeInfo.loadingLng != null ? (
+                    <Text style={styles.routeCoords}>
+                      {routeInfo.loadingLat.toFixed(5)},{" "}
+                      {routeInfo.loadingLng.toFixed(5)}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.routeArrowRow}>
+                  <Ionicons name="arrow-down" size={14} color={colors.muted} />
+                  {(() => {
+                    const km =
+                      routeInfo.distanceKm != null && routeInfo.distanceKm > 0
+                        ? routeInfo.distanceKm
+                        : tripRouteKm(routeInfo, loadingPoints);
+                    return km != null && km > 0 ? (
+                      <Text style={styles.routeKmText}>
+                        📏 {km} km (approx)
+                      </Text>
+                    ) : null;
+                  })()}
+                </View>
+                <View style={styles.routeSection}>
+                  <Text style={styles.routeLabel}>SITE LOCATION</Text>
+                  <Text style={styles.routeValue}>
+                    {routeInfo.siteLandmark || "Not set"}
+                  </Text>
+                  {(routeInfo.deliveryAddress || "").trim() ? (
+                    <Text style={styles.routeCoords}>
+                      {routeInfo.deliveryAddress}
+                    </Text>
+                  ) : null}
+                </View>
+              </>
+            ) : null}
+            <Pressable
+              testID="trip-route-close"
+              onPress={() => setRouteInfo(null)}
+              style={({ pressed }) => [
+                styles.routeCloseBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.routeCloseText}>Close</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Filter By — bottom sheet with categories. Tapping a category
           opens a scoped picker; the sheet then re-appears (state kept)
@@ -1916,12 +1986,77 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     fontWeight: "600",
   },
-  addrText: {
+  routeBackdrop: {
     flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  routeCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.sm,
+  },
+  routeHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.xs,
+  },
+  routeTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  routeSection: {
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 2,
+  },
+  routeLabel: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.6,
+  },
+  routeValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  routeCoords: {
     fontSize: 12,
-    color: colors.onSurfaceSecondary,
     fontWeight: "500",
-    lineHeight: 16,
+    color: colors.onSurfaceSecondary,
+    lineHeight: 17,
+  },
+  routeArrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingLeft: spacing.md,
+  },
+  routeKmText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: colors.info,
+  },
+  routeCloseBtn: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.brand,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  routeCloseText: {
+    color: colors.onBrand,
+    fontSize: 14,
+    fontWeight: "800",
   },
   createdBy: {
     marginTop: spacing.sm,

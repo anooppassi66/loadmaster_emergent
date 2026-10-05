@@ -3124,3 +3124,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Trip cards on the All Trips page (`app/(tabs)/trips.tsx`) now show a "View POD" button (green checkmark icon, testID `trip-pod-{id}`) next to View Slip / View Royalty whenever `trip.podPhoto` exists. Tapping opens the same full-screen photo preview popup used by the other documents.
 - Covers all tabs (Draft / Non-GST / GST) since it's on the shared card.
 - Verified live (admin Ravi): "View POD" renders on cards with a POD, tap opens the full-screen preview with the photo. Lint clean.
+
+## 2026-10-05 — Trip Card Cleanup + Tappable KM Chip (Trip Route Popup)
+- User requests: (1) remove the long 🏠 delivery-address row (e.g. "Candeur Skyline Experience Center, Kokapet Main Rd…") from trip cards; (2) KEEP the 📍 site-location name row (e.g. Miyapur — explicit user follow-up "Don't remove miyapur"); (3) make the 📏 km chip tappable → read-only popup showing Loading Point and Site Location details.
+- `app/(tabs)/trips.tsx`:
+  - 🏠 deliveryAddress row removed from the card; 📍 siteLandmark row unchanged.
+  - km chip (testID `trip-route-{id}`) now opens a "Trip Route" popup (testID `trip-route-popup`): LOADING POINT (name + GPS coords) → 📏 X km (approx) → SITE LOCATION (siteLandmark name + full delivery address). Read-only; Close button or backdrop tap dismisses.
+- Verified live (admin Ravi, Draft tab): Miyapur shown, Candeur address gone from card, popup shows all sections incl. full address + 14.4 km, closes correctly. Lint clean.
