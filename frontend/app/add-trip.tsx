@@ -1591,7 +1591,7 @@ export default function AddTripScreen() {
           <View
             style={[
               styles.allowanceBox,
-              (!driverId || allowanceLocked) && styles.allowanceBoxDisabled,
+              !driverId && styles.allowanceBoxDisabled,
             ]}
           >
             <Field
@@ -1603,18 +1603,21 @@ export default function AddTripScreen() {
               }
               placeholder={driverId ? "Enter amount" : "Select driver first"}
               value={driverAllowance}
-              editable={!!driverId && !allowanceLocked}
-              onChangeText={(v) =>
-                setDriverAllowance(v.replace(/[^\d.]/g, ""))
-              }
+              editable={!!driverId}
+              onChangeText={(v) => {
+                setDriverAllowance(v.replace(/[^\d.]/g, ""));
+                // Manual edit takes ownership — the driver-switch
+                // re-resolution must not overwrite what the admin typed.
+                setAllowanceLocked(false);
+              }}
               keyboardType="decimal-pad"
               mono
             />
             <Text style={styles.allowanceHint}>
               {allowanceLocked
-                ? "Entered on the Loading page for this trip — locked here."
+                ? "Carried over from the Loading page — you can edit it here."
                 : driverId
-                  ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Bhatta.`
+                  ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText.split("-").join("/")}. Track it in Driver → Bhatta.`
                   : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
             </Text>
           </View>

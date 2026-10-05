@@ -3156,3 +3156,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Loading sheet (TripFlowSheets) already behaves correctly (no default prefill; saves only when an amount is typed, trip-linked via addBhatta) — unchanged.
 - Verified live (admin Ravi, draft DC 9 / driver Sathi whose usual bhatta is 200): with a trip-linked Loading bhatta of 321 the Publish field showed exactly 321 (locked); after removing it the field was EMPTY. Test record cleaned up. Lint clean.
 - Note: mid-test, draft trips DC 6/DC 7 were soft-deleted by live user activity — not a code issue; retested on DC 9.
+
+## 2026-10-05 — Bhatta Field Editable on Approve & Publish
+- User request: the carried-over bhatta input on the Publish page must NOT be locked — admin can edit it.
+- `app/add-trip.tsx`: bhatta field now `editable={!!driverId}` (lock removed); editing it clears `allowanceLocked` so the driver-switch re-resolution never overwrites a manual edit; box no longer renders in the disabled style when a value is carried over. Hint copy for carried-over values: "Carried over from the Loading page — you can edit it here."
+- Saving still upserts the SAME trip-linked bhatta row via addBhatta(tripId) — editing the amount updates the Loading entry, no duplicates.
+- Also fixed the hint's date to display DD/MM/YYYY (`dateText` wire is DD-MM-YYYY).
+- Verified live (admin Ravi, DC 9 with Loading bhatta 321): field shows 321, editable, typing 450 works, no "locked" copy. Test bhatta cleaned up. Lint clean.
