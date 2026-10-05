@@ -456,11 +456,12 @@ export default function DriverDetailsScreen() {
   const netOwedToDriver = lifetimeEarned - lifetimePaid;
   const netPayableNow = Math.max(0, netOwedToDriver);
 
-  // Kept for the "% paid" progress bar within the current month
-  const salaryBalance = Math.max(
-    earnedThisMonth - paidThisMonth - advanceThisMonth,
-    0,
-  );
+  // Signed monthly balance — shows the real sign so the admin instantly
+  // understands overpayment vs due. Positive = still owed to driver for
+  // this month; negative = we already paid more than this month's
+  // earnings (advance carried into future). No clamping — the user
+  // explicitly asked for clarity (Oct 2026 redesign).
+  const monthBalance = earnedThisMonth - paidThisMonth - advanceThisMonth;
   const salaryPercent =
     earnedThisMonth > 0
       ? Math.min(
@@ -681,7 +682,7 @@ export default function DriverDetailsScreen() {
                 label: "Salary Details",
                 sub:
                   dailyRate > 0
-                    ? `Earned ${formatCurrency(earnedThisMonth)} · Balance ${formatCurrency(salaryBalance)}`
+                    ? `Earned ${formatCurrency(earnedThisMonth)} · Balance ${formatCurrency(monthBalance)}`
                     : "No salary / rent set",
               },
               {
@@ -829,72 +830,120 @@ export default function DriverDetailsScreen() {
             })}
           </ScrollView>
 
-          {/* Earned (auto from attendance) / Paid / Advance / Balance —
-              2×2 grid so long amounts (₹52,000.00) never overlap on
-              narrow phones. Dividers dropped in favour of card spacing. */}
-          <View style={styles.salaryRow}>
-            <View style={styles.salaryCell}>
-              <Text style={styles.salaryCellLabel}>EARNED</Text>
+          {/* ---- This month breakdown ----
+              Clear, receipt-style vertical layout. Reads top-to-bottom:
+                Earned  −  Paid  −  Advance  =  Balance
+              Plus a plain-language sign-aware explanation. User
+              explicitly asked for a simple, confusion-free view
+              (Oct 2026 redesign). The old 2×2 grid is gone. */}
+          <View style={styles.breakdownCard}>
+            <View style={styles.breakdownHeader}>
+              <Text style={styles.breakdownTitle}>This month</Text>
+              <Text style={styles.breakdownSub}>
+                {(() => {
+                  const [y, m] = salaryMonth.split("-").map(Number);
+                  return new Date(y, (m || 1) - 1, 1).toLocaleString(
+                    "en-US",
+                    { month: "long", year: "numeric" },
+                  );
+                })()}
+              </Text>
+            </View>
+
+            <View style={styles.breakdownRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breakdownLabel}>Earned</Text>
+                <Text style={styles.breakdownHint}>
+                  {Number.isInteger(presentDaysThisMonth)
+                    ? presentDaysThisMonth
+                    : presentDaysThisMonth.toFixed(1)}{" "}
+                  payable day
+                  {presentDaysThisMonth === 1 ? "" : "s"}
+                  {dailyRate > 0 ? ` × ${formatCurrency(dailyRate)}` : ""}
+                </Text>
+              </View>
               <Text
                 testID="driver-salary-earned"
+                style={[styles.breakdownAmt, { color: colors.brandPrimary }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[styles.salaryCellValue, { color: colors.brandPrimary }]}
+                minimumFontScale={0.65}
               >
-                {dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
-              </Text>
-              <Text style={styles.salaryCellSub}>
-                {Number.isInteger(presentDaysThisMonth)
-                  ? presentDaysThisMonth
-                  : presentDaysThisMonth.toFixed(1)}{" "}
-                payable day
-                {presentDaysThisMonth === 1 ? "" : "s"}
+                +{dailyRate > 0 ? formatCurrency(earnedThisMonth) : "—"}
               </Text>
             </View>
-            <View style={styles.salaryCell}>
-              <Text style={styles.salaryCellLabel}>PAID</Text>
+
+            <View style={styles.breakdownRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breakdownLabel}>Paid</Text>
+                <Text style={styles.breakdownHint}>Salary payments</Text>
+              </View>
               <Text
                 testID="driver-salary-paid"
+                style={[styles.breakdownAmt, { color: colors.success }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[styles.salaryCellValue, { color: colors.success }]}
+                minimumFontScale={0.65}
               >
-                {formatCurrency(paidThisMonth)}
+                −{formatCurrency(paidThisMonth)}
               </Text>
             </View>
-            <View style={styles.salaryCell}>
-              <Text style={styles.salaryCellLabel}>ADVANCE</Text>
+
+            <View style={[styles.breakdownRow, styles.breakdownRowLast]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breakdownLabel}>Advance</Text>
+                <Text style={styles.breakdownHint}>
+                  Given during this month
+                </Text>
+              </View>
               <Text
                 testID="driver-salary-advance"
+                style={[styles.breakdownAmt, { color: "#B45309" }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.6}
-                style={[
-                  styles.salaryCellValue,
-                  { color: "#B45309" },
-                ]}
+                minimumFontScale={0.65}
               >
-                {formatCurrency(advanceThisMonth)}
+                −{formatCurrency(advanceThisMonth)}
               </Text>
             </View>
-            <View style={styles.salaryCell}>
-              <Text style={styles.salaryCellLabel}>BALANCE</Text>
+
+            <View style={styles.breakdownDivider} />
+
+            <View style={styles.breakdownRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.breakdownTotalLabel}>
+                  Balance for this month
+                </Text>
+                <Text style={styles.breakdownHint}>
+                  {dailyRate <= 0
+                    ? "Set a monthly salary to see this"
+                    : monthBalance > 0
+                      ? "Still due to the driver this month"
+                      : monthBalance < 0
+                        ? "Overpaid — adjusts from future earnings"
+                        : "All settled for this month"}
+                </Text>
+              </View>
               <Text
                 testID="driver-salary-balance"
+                style={[
+                  styles.breakdownTotalAmt,
+                  {
+                    color:
+                      monthBalance > 0
+                        ? colors.error
+                        : monthBalance < 0
+                          ? "#B45309"
+                          : colors.success,
+                  },
+                ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
-                style={[
-                  styles.salaryCellValue,
-                  {
-                    color:
-                      salaryBalance > 0 ? colors.error : colors.success,
-                  },
-                ]}
               >
-                {dailyRate > 0 ? formatCurrency(salaryBalance) : "—"}
+                {dailyRate <= 0
+                  ? "—"
+                  : `${monthBalance < 0 ? "−" : ""}${formatCurrency(Math.abs(monthBalance))}`}
               </Text>
             </View>
           </View>
@@ -2206,40 +2255,75 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurface,
   },
-  salaryRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+  // ---- This-month breakdown card (Oct 2026 redesign) ----
+  breakdownCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
     marginBottom: spacing.md,
+  },
+  breakdownHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  breakdownTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.3,
+  },
+  breakdownSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+  },
+  breakdownRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
     gap: spacing.sm,
   },
-  salaryCell: {
-    // 2×2 grid — soft grey cells inside the bordered container card.
-    width: "48%",
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
+  breakdownRowLast: {
+    paddingBottom: 2,
   },
-  salaryCellLabel: {
-    fontSize: 10,
+  breakdownLabel: {
+    fontSize: 13,
     fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.6,
+    color: colors.onSurface,
   },
-  salaryCellValue: {
+  breakdownHint: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
+  },
+  breakdownAmt: {
     fontFamily: monoFont,
     fontSize: 15,
     fontWeight: "900",
-    marginTop: 4,
+    maxWidth: 150,
+    textAlign: "right",
   },
-  salaryCellSub: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: colors.muted,
-    marginTop: 2,
-    textAlign: "center",
+  breakdownDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 6,
+  },
+  breakdownTotalLabel: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  breakdownTotalAmt: {
+    fontFamily: monoFont,
+    fontSize: 18,
+    fontWeight: "900",
+    maxWidth: 170,
+    textAlign: "right",
   },
   progressWrap: {
     marginBottom: spacing.md,

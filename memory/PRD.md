@@ -3285,3 +3285,21 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request (Telugu): Driver Advances page driver cards — remove "Settle Paid" button entirely; put "View Details" in its place; remove the right-side chevron (>) and tap-anywhere navigation on the card; card must be fully non-clickable — ONLY "View Details" opens the Driver Advance Details page; keep design/spacing/fonts/colors/amounts/Give Advance untouched.
 - `app/supervisor-advances.tsx` (driver cards only, supervisor cards unchanged): card body Pressable → plain View; chevron icon removed; Settle Paid Pressable replaced with "View Details" (testID `btn-view-driver-<id>`, same actionBtnSecondary style, eye-outline icon, always enabled) navigating to `/supervisor-balance/<id>?type=driver`. SettleModal kept for supervisor cards.
 - Verified live (admin Ravindar): no Settle Paid on driver cards; View Details present beside Give Advance; card-body tap does NOT navigate; View Details opens the driver's Advance & expense ledger. Lint clean.
+
+## 2026-10-05 — Salary Details: logic & UI redesigned for clarity
+- User report (Telugu): "₹0 Balance ఎలా వస్తుందో అర్థం కావడం లేదు" — the 4-tile grid clamped Balance to 0 and hid the fact that paid+advance > earned, so admins couldn't tell overpayment from a settled month.
+- `app/driver/[id].tsx`:
+  - `salaryBalance` (clamped) replaced with signed `monthBalance = earned − paid − advance`.
+  - 2×2 salary grid (EARNED/PAID/ADVANCE/BALANCE) replaced with a receipt-style vertical breakdown card:
+      Earned (3.5 payable days × ₹741.94)         +₹2,597.00
+      Paid (Salary payments)                       −₹10,000.00
+      Advance (Given during this month)            −₹20,000.00
+      ─────────────────────────────
+      Balance for this month                       −₹27,403.00
+      Overpaid — adjusts from future earnings
+    Signed amounts with +/− prefixes; Balance colour-codes red (still due), amber (overpaid), green (all settled this month); hint line beneath Balance explains the sign in plain language.
+  - Lifetime "Net payable now" box retained below — that's the all-time figure the admin pays today. Progress bar + Pay/Give Advance/Share Slip/Salary PDF buttons untouched.
+  - Styles: dropped unused `salaryRow`/`salaryCell`/`salaryCellLabel`/`salaryCellValue`/`salaryCellSub`; added `breakdownCard` and family. Day-level attendance accordion row still shows "Earned ₹X · Balance ₹Y" using the new signed monthBalance.
+- Verified live (admin Ravindar):
+  • Sathi (nothing paid): Balance ₹2,226.00 (red, "Still due to the driver this month"); Net payable now ₹2,226.00.
+  • Ranj (3.5d earned, ₹10k salary + ₹20k advance in Oct): Balance −₹27,403.00 (amber, "Overpaid — adjusts from future earnings"); Net payable now ₹0.00. Formula/sign/colour all match. Lint clean.
