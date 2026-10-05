@@ -3110,3 +3110,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request: remove the Bill Type label + hint text from the Add Trip sale section; keep only the ⓘ info icon beside the SALE QUANTITY badge.
 - `app/add-trip.tsx`: Bill Type label/hint block removed; the ⓘ icon (testID `bill-type-info`) now sits inline next to the SALE QUANTITY badge and still opens the same details popup (GST vs Non-GST, inheritance from Customer Type, current trip's resolved type).
 - Verified live (web preview, admin Ravi): no Bill Type text on page, icon present, popup opens/closes correctly. Lint clean.
+
+## 2026-10-05 — End Trip Sheet: Use Current Location + POD Photo
+- User request: add "Use current location" to the End Trip sheet's Site Location, and add a POD (Proof of Delivery) file input with a Camera/Gallery choose popup.
+- `src/TripFlowSheets.tsx` (EndTripSheet):
+  - "Use current location" row under the Site Location picker (testID `end-trip-use-current-location`) — one-tap GPS capture via `getCurrentCoordsDetailed` + Nominatim reverse-geocode for the place name; persistent inline error messages (permission blocked / GPS off / unsupported) matching the Loading sheet pattern.
+  - POD photo input (testID `end-trip-pod`) using the shared `BillPhotoField` — label "POD Photo (optional)", Choose Photo popup with Take Photo / Choose from Gallery, AppLock camera suspension built in. Restored when re-opening the sheet.
+  - Trip End now saves `podPhoto` along with the site pin (same pattern as billPhoto).
+- Schema: `Trip.podPhoto?: string` added to `src/types.ts` and backend Trip model (`server.py`). Backend restarted.
+- Verified live (web preview, admin Ravi, trip flipped to loading for the test then restored to new): End Trip sheet shows Use current location + POD input; POD popup shows Take Photo / Choose from Gallery. Lint clean.

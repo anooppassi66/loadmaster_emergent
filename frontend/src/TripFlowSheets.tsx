@@ -43,6 +43,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field, SelectRow } from "./ui";
 import { PurchaseQuantityCard } from "./PurchaseQuantityCard";
+import { BillPhotoField } from "./BillPhotoField";
 import { DateField } from "./DateField";
 import { PickerModal } from "./Picker";
 import {
@@ -943,12 +944,18 @@ export function EndTripSheet({
   const [showMap, setShowMap] = useState(false);
   const [busy, setBusy] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
+  // POD (Proof of Delivery) photo — optional, restored when re-opening
+  // the sheet for a trip that already has one.
+  const [podPhoto, setPodPhoto] = useState<string | undefined>(undefined);
+  // GPS capture in progress for the "Use current location" action.
+  const [capturingGps, setCapturingGps] = useState(false);
 
   useEffect(() => {
     if (!visible || !trip) return;
     setLat(trip.deliveryLat ?? null);
     setLng(trip.deliveryLng ?? null);
     setAddress(trip.deliveryAddress || "");
+    setPodPhoto(trip.podPhoto);
     setLocError(null);
     setBusy(false);
   }, [visible, trip]);
@@ -961,6 +968,40 @@ export function EndTripSheet({
     setShowMap(false);
     toast.success("Site location saved");
   }, [toast]);
+
+  // "Use current location" — one-tap GPS select, same option the Loading
+  // sheet offers: capture device GPS (contextual permission request),
+  // reverse-geocode to a place name, fill the site pin without opening
+  // the map.
+  const onUseCurrentLocation = useCallback(async () => {
+    if (capturingGps) return;
+    setCapturingGps(true);
+    setLocError(null);
+    try {
+      const res = await getCurrentCoordsDetailed();
+      if (!res.coords) {
+        // Specific, actionable message that stays visible under the
+        // input — not just a toast the driver can miss.
+        setLocError(
+          res.error === "denied"
+            ? "Location permission blocked — allow Location for this app/browser and try again, or tap above to pick on the map."
+            : res.error === "unsupported"
+              ? "This device/browser doesn't support GPS — tap above to pick on the map."
+              : "Couldn't read GPS — turn on device Location and try again, or tap above to pick on the map.",
+        );
+        toast.error("Couldn't read your current location.");
+        return;
+      }
+      const c = res.coords;
+      const addr = await reverseGeocodeCoords(c.lat, c.lng);
+      setLat(c.lat);
+      setLng(c.lng);
+      setAddress(addr || "");
+      toast.success("Current location captured");
+    } finally {
+      setCapturingGps(false);
+    }
+  }, [capturingGps, toast]);
 
   const onEnd = useCallback(async () => {
     if (!trip || busy) return;
@@ -975,6 +1016,9 @@ export function EndTripSheet({
         deliveryLat: lat,
         deliveryLng: lng,
         deliveryAddress: address || null,
+        // POD (Proof of Delivery) photo — saved together with the site
+        // pin, same as the Weigh Slip on the Loading sheet.
+        podPhoto,
         // Keep the ledger-readable landmark in sync when it was empty.
         ...(!trip.siteLandmark && address
           ? { siteLandmark: address.split(",")[0].trim().slice(0, 60) }
@@ -999,7 +1043,7 @@ export function EndTripSheet({
     } finally {
       setBusy(false);
     }
-  }, [trip, busy, lat, lng, address, toast, onDone, onClose]);
+  }, [trip, busy, lat, lng, address, podPhoto, toast, onDone, onClose]);
 
   return (
     <SheetShell
@@ -1040,6 +1084,27 @@ export function EndTripSheet({
           </Text>
           <Ionicons name="chevron-forward" size={14} color={colors.muted} />
         </Pressable>
+        {/* "Use current location" — one-tap GPS select, same option the
+            Loading sheet offers. */}
+        <Pressable
+          testID="end-trip-use-current-location"
+          onPress={onUseCurrentLocation}
+          disabled={capturingGps}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.useLocRow,
+            (pressed || capturingGps) && { opacity: 0.7 },
+          ]}
+        >
+          {capturingGps ? (
+            <ActivityIndicator size={12} color={colors.success} />
+          ) : (
+            <Ionicons name="locate" size={14} color={colors.success} />
+          )}
+          <Text style={styles.useLocText}>
+            {capturingGps ? "Reading GPS…" : "Use current location"}
+          </Text>
+        </Pressable>
         {locError ? (
           <Text style={styles.errorText} testID="end-trip-sitelocation-error">
             {locError}
@@ -1068,6 +1133,18 @@ export function EndTripSheet({
             </View>
           );
         })()}
+      </View>
+
+      {/* POD — Proof of Delivery photo (optional). Same Choose Photo
+          popup (Camera / Gallery) as the Weigh Slip on the Loading
+          sheet, with AppLock suspension built in. */}
+      <View style={styles.groupCard}>
+        <BillPhotoField
+          label="POD Photo (optional)"
+          value={podPhoto}
+          onChange={setPodPhoto}
+          testID="end-trip-pod"
+        />
       </View>
 
       <Pressable

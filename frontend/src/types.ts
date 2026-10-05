@@ -95,6 +95,9 @@ export type Trip = {
   dcNo: string;
   billPhoto?: string; // weigh slip photo — data URL or file URI
   royaltyPhoto?: string; // royalty / e-way bill photo — data URL or file URI
+  /** Proof-of-Delivery photo captured on the End Trip sheet — data URL
+   *  or file URI. */
+  podPhoto?: string;
   siteLandmark?: string;
   /** ID of the LoadingPoint (origin) the trip started from. */
   loadingPointId?: string | null;

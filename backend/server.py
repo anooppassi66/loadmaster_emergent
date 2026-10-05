@@ -467,6 +467,7 @@ class Trip(BaseModel):
     dcNo: Optional[str] = ""
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
+    podPhoto: Optional[str] = None  # proof-of-delivery photo from the End Trip sheet
     siteLandmark: Optional[str] = ""
     distanceKm: Optional[float] = None
     materialId: str
