@@ -19,7 +19,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -272,32 +271,24 @@ export default function DriverDashboardScreen() {
 
   // Delete a SAVED expenses entry (manual bhatta). Only expenses entries
   // can be deleted — trip rows from the Loading page are managed with
-  // their trip. Always asks for confirmation first.
-  const onDeleteExpense = useCallback(
-    (b: DriverBhatta) => {
-      Alert.alert(
-        "Delete expense?",
-        `Delete this expenses entry of ${formatCurrency(b.amount)}? This cannot be undone.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Delete",
-            style: "destructive",
-            onPress: async () => {
-              try {
-                await deleteBhatta(b.id);
-                toast.success("Expense deleted.");
-                await load();
-              } catch (e: any) {
-                toast.error(e?.message || "Could not delete expense.");
-              }
-            },
-          },
-        ],
-      );
-    },
-    [load, toast],
-  );
+  // their trip. Opens an in-app confirmation modal (NOT Alert.alert —
+  // on Android, Alert renders BEHIND the open Bhatta bottom sheet, so
+  // the driver saw nothing happen; on web it's a complete no-op).
+  const [expenseDeleteTarget, setExpenseDeleteTarget] =
+    useState<DriverBhatta | null>(null);
+
+  const onConfirmDeleteExpense = useCallback(async () => {
+    const b = expenseDeleteTarget;
+    if (!b) return;
+    setExpenseDeleteTarget(null);
+    try {
+      await deleteBhatta(b.id);
+      toast.success("Expense deleted.");
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message || "Could not delete expense.");
+    }
+  }, [expenseDeleteTarget, load, toast]);
 
   // Tab groups for ASSIGNED LOADS. Workflow: New → (Start Loading) →
   // Loading → (End Trip) → In Review (Submit → admin approval).
@@ -1034,12 +1025,12 @@ export default function DriverDashboardScreen() {
                         </Text>
                       </View>
                       {/* Delete — only on saved expenses entries (never
-                          on Loading/trip rows), always with a
-                          confirmation popup. */}
+                          on Loading/trip rows), always with an in-app
+                          confirmation modal. */}
                       {!b.tripId ? (
                         <Pressable
                           testID={`bhatta-del-${b.id}`}
-                          onPress={() => onDeleteExpense(b)}
+                          onPress={() => setExpenseDeleteTarget(b)}
                           hitSlop={10}
                           style={({ pressed }) => [
                             styles.bhattaDelBtn,
@@ -1499,6 +1490,56 @@ export default function DriverDashboardScreen() {
         onClose={() => setEndTripTarget(null)}
         onDone={load}
       />
+
+      {/* Delete-expense confirmation — a real stacked Modal (renders
+          ABOVE the open Bhatta sheet). Alert.alert can't be used here:
+          on Android it appears BEHIND an open Modal so the driver saw
+          nothing when tapping delete; on web it's a no-op. */}
+      <Modal
+        visible={!!expenseDeleteTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setExpenseDeleteTarget(null)}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIconWrap}>
+              <Ionicons name="trash-outline" size={22} color="#B91C1C" />
+            </View>
+            <Text style={styles.confirmTitle}>Delete expense?</Text>
+            <Text style={styles.confirmMsg}>
+              {expenseDeleteTarget
+                ? `Delete this expenses entry of ${formatCurrency(expenseDeleteTarget.amount)}? This cannot be undone.`
+                : ""}
+            </Text>
+            <View style={styles.confirmRow}>
+              <Pressable
+                testID="expense-del-cancel"
+                onPress={() => setExpenseDeleteTarget(null)}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.confirmBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="expense-del-confirm"
+                onPress={onConfirmDeleteExpense}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  styles.confirmBtnDanger,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={[styles.confirmBtnText, { color: "#FFFFFF" }]}>
+                  Delete
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1839,6 +1880,66 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   // ── Bottom sheet (DashSheet) — slides up over the dimmed dashboard ──
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  confirmCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+  },
+  confirmIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.sm,
+  },
+  confirmTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginBottom: 4,
+  },
+  confirmMsg: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    textAlign: "center",
+    marginBottom: spacing.md,
+  },
+  confirmRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    width: "100%",
+  },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  confirmBtnDanger: {
+    backgroundColor: "#B91C1C",
+    borderColor: "#B91C1C",
+  },
+  confirmBtnText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
   sheetBackdrop: {
     flex: 1,
     backgroundColor: "rgba(15,23,42,0.45)",

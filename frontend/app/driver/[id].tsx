@@ -452,9 +452,8 @@ export default function DriverDetailsScreen() {
   }, [attendance, rateForMonth]);
 
   // Positive → we still owe the driver. Negative → driver owes us
-  // (i.e. outstanding advance that hasn't been worked off yet).
+  // (i.e. past advances exceed earnings, so nothing is payable yet).
   const netOwedToDriver = lifetimeEarned - lifetimePaid;
-  const outstandingAdvance = Math.max(0, -netOwedToDriver);
   const netPayableNow = Math.max(0, netOwedToDriver);
 
   // Kept for the "% paid" progress bar within the current month
@@ -900,32 +899,28 @@ export default function DriverDetailsScreen() {
             </View>
           </View>
 
-          {/* Lifetime carry-over — auto-adjusts advances against future earnings */}
-          {outstandingAdvance > 0 ? (
-            <View style={styles.carryPill} testID="driver-advance-carry">
-              <Ionicons name="wallet-outline" size={14} color="#B45309" />
-              <Text style={styles.carryText}>
-                Outstanding advance to recover:{" "}
-                <Text style={styles.carryAmt}>
-                  {formatCurrency(outstandingAdvance)}
-                </Text>
-                {"  "}(auto-adjusts from next earnings)
+          {/* Net payable now — lifetime earned minus everything ever
+              paid (salary + ALL past advances), always visible in one
+              green highlighted box so the admin instantly knows the
+              exact amount to hand over. The old amber "Outstanding
+              advance / wallet" pill was removed per client request
+              (Oct 2026) — this box replaces it. */}
+          <View style={styles.netPayBox} testID="driver-net-payable">
+            <Ionicons
+              name="cash-outline"
+              size={26}
+              color="#16A34A"
+              style={{ marginRight: spacing.sm }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.netPayLabel}>
+                Net payable now (after all past advances):
+              </Text>
+              <Text style={styles.netPayValue}>
+                {formatCurrency(netPayableNow)}
               </Text>
             </View>
-          ) : netPayableNow > 0 ? (
-            <View
-              style={[styles.carryPill, { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" }]}
-              testID="driver-net-payable"
-            >
-              <Ionicons name="cash-outline" size={14} color="#16A34A" />
-              <Text style={[styles.carryText, { color: "#166534" }]}>
-                Net payable now (after all past advances):{" "}
-                <Text style={[styles.carryAmt, { color: "#16A34A" }]}>
-                  {formatCurrency(netPayableNow)}
-                </Text>
-              </Text>
-            </View>
-          ) : null}
+          </View>
 
           {/* Progress bar */}
           {dailyRate > 0 && earnedThisMonth > 0 ? (
@@ -2279,28 +2274,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "stretch",
   },
-  carryPill: {
+  netPayBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
     marginBottom: spacing.md,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    backgroundColor: "#FEF3C7",
-    borderWidth: 1,
-    borderColor: "#FDE68A",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    backgroundColor: "#F0FDF4",
+    borderWidth: 1.5,
+    borderColor: "#BBF7D0",
   },
-  carryText: {
-    flex: 1,
-    color: "#92400E",
-    fontSize: 11.5,
-    fontWeight: "700",
+  netPayLabel: {
+    color: "#166534",
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.1,
   },
-  carryAmt: {
+  netPayValue: {
     fontFamily: monoFont,
     fontWeight: "900",
-    color: "#B45309",
+    color: "#16A34A",
+    fontSize: 20,
+    marginTop: 2,
   },
   paySalaryText: {
     color: colors.onBrand,

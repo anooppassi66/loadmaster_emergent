@@ -3269,3 +3269,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User request (Telugu): completely remove the "RECENT ROUTES FOR <driver>" chips section from the Approve Trip page.
 - `app/add-trip.tsx`: route-history block condition is now `driverRouteHistory.length > 0 && !isLoadingStep && !isApproveMode` — hidden in Approve mode, still available on the plain Add Trip form. Rationale comment added (approval must never overwrite driver-captured locations via a history chip).
 - Verified live (admin Ravindar, draft trip DC 17 / driver Ranj): Approve Trip page renders without the section; Loading Point / Site Location / Distance / Purchase Quantity / Approve & Publish all intact. Lint clean.
+
+## 2026-10-05 — Driver Bhatta delete: fix unresponsive Delete button
+- User report (Telugu): driver app → Bhatta and Expenses → Delete button does nothing.
+- ROOT CAUSE: the confirmation used `Alert.alert` from INSIDE the Bhatta bottom-sheet (a RN Modal). On Android, Alert renders BEHIND an open Modal (looks like nothing happens); on web it's a complete no-op.
+- Fix (`app/driver-dashboard.tsx`): replaced Alert with a stacked in-app confirmation Modal (`expenseDeleteTarget` state, testIDs `expense-del-cancel` / `expense-del-confirm`) that renders ABOVE the sheet — works on Android, iOS and web. Removed the now-unused Alert import.
+- Verified live (driver Sathi, web): created ₹55 test expense → trash → confirm modal appears above sheet → Delete → row removed, totals updated. Test row deleted.
+
+## 2026-10-05 — Admin Salary popup: "Advance Wallet" replaced by Net Payable box
+- User request (Telugu + design mock): Driver Page → Salary popup — remove the "Advance Wallet" (amber "Outstanding advance to recover") section entirely; in its place always show a green highlighted box: money icon + "Net payable now (after all past advances):" with the net payable amount below it (e.g. ₹1,855.00). Past advances must be included in the calculation; existing salary/advance logic unchanged (UI display only).
+- `app/driver/[id].tsx`: the conditional outstanding-advance/net-payable pill replaced with an always-visible green box (`netPayBox`/`netPayLabel`/`netPayValue` styles, testID `driver-net-payable`). Amount = existing `netPayableNow` (lifetimeEarned − lifetime salary+advance payments, min 0) — calculation logic untouched. Removed unused `outstandingAdvance` var and carryPill/carryText/carryAmt styles.
+- Verified live (admin Ravindar, driver Sathi): green box shows "Net payable now (after all past advances): ₹2,226.00" (same value as the old pill — logic untouched); amber advance pill gone; Pay / Give Advance / Share Slip / Salary PDF all intact. Lint clean.
