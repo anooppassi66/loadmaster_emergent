@@ -428,8 +428,14 @@ export default function DriverDashboardScreen() {
           driver.driverType === "salaried" &&
           typeof driver.monthlySalary === "number"
         ) {
-          const divisor = driver.dutyType === "24h" ? 15 : 30;
-          perDay = Math.round(driver.monthlySalary / divisor);
+        // Divisor must be the actual days in THIS month (÷30 for Sep,
+        // ÷31 for Oct) — same math as the admin Salary Details sheet.
+        // A hardcoded 30 here made the profile card show ₹767 while
+        // every salary calculation used ₹742 (÷31) — the "salary
+        // showing error" the client reported (Oct 2026).
+        const divisor =
+          driver.dutyType === "24h" ? 15 : new Date(y, m + 1, 0).getDate();
+        perDay = Math.round(driver.monthlySalary / divisor);
         }
       }
       return {
@@ -486,35 +492,34 @@ export default function DriverDashboardScreen() {
           (e.date || "").startsWith(mk),
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const balance = Math.max(earned - paid - advance, 0);
+    // Signed monthly balance — NO clamping. Positive = admin still owes
+    // the driver this month; negative = paid/advanced more than earned
+    // (adjusts from future earnings). Same formula + wording as the
+    // admin's Salary Details sheet (Oct 2026 redesign).
+    const balance = earned - paid - advance;
     const bhattaPending = bhattas
       .filter((b) => b.status !== "paid")
       .reduce((s, b) => s + (Number(b.amount) || 0), 0);
     const bhattaThisMonth = bhattas
       .filter((b) => (b.date || "").startsWith(mk))
       .reduce((s, b) => s + (Number(b.amount) || 0), 0);
-    // Advance wallet — running unpaid advance across ALL months.
-    // Total advance recorded − salary payments (payments settle
-    // whatever advance is outstanding first). Never negative.
-    const totalAdvance = driverExpenses
-      .filter((e) => (e.category || "").toLowerCase() === "driver advance")
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const totalPaidAllTime = driverExpenses
-      .filter((e) => (e.category || "").toLowerCase() === "driver salary")
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const advanceWallet = Math.max(totalAdvance - totalPaidAllTime, 0);
+    const monthLabel = now.toLocaleString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
     return {
       earned,
       paid,
       advance,
       balance,
+      rate,
+      monthLabel,
       present,
       half,
       absent,
       payableDays,
       bhattaPending,
       bhattaThisMonth,
-      advanceWallet,
     };
   }, [driver, attendanceList, driverExpenses, bhattas]);
 
@@ -1148,47 +1153,112 @@ export default function DriverDashboardScreen() {
                 <Text style={styles.attMiniLabel}>PAYABLE</Text>
               </View>
             </View>
-            {/* 2×2 salary grid — Earned / Advance / Paid / Balance */}
-            <View style={styles.salaryGrid}>
-              <View style={[styles.salaryTile, styles.tileGreen]}>
-                <Text style={styles.tileLabel}>EARNED</Text>
-                <Text style={[styles.tileValue, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatCurrency(finance.earned)}
-                </Text>
+            {/* ---- This month breakdown ----
+                Same receipt-style layout + signed balance as the
+                admin's Salary Details sheet (Oct 2026 redesign):
+                  Earned − Paid − Advance = Balance
+                The old 2×2 grid + "Advance Wallet" card (which showed
+                a confusing clamped ₹0.00) are gone. */}
+            <View style={styles.breakdownCard}>
+              <View style={styles.breakdownHeader}>
+                <Text style={styles.breakdownTitle}>This month</Text>
+                <Text style={styles.breakdownSub}>{finance.monthLabel}</Text>
               </View>
-              <View style={[styles.salaryTile, styles.tileAmber]}>
-                <Text style={styles.tileLabel}>ADVANCE</Text>
-                <Text style={[styles.tileValue, { color: "#B45309" }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatCurrency(finance.advance)}
-                </Text>
-              </View>
-              <View style={[styles.salaryTile, styles.tileGrey]}>
-                <Text style={styles.tileLabel}>PAID</Text>
-                <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatCurrency(finance.paid)}
-                </Text>
-              </View>
-              <View style={[styles.salaryTile, styles.tileBlue]}>
-                <Text style={styles.tileLabel}>BALANCE</Text>
-                <Text style={[styles.tileValue, { color: colors.brandPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatCurrency(finance.balance)}
-                </Text>
-              </View>
-            </View>
-            {/* Advance wallet — running unpaid advance across all months */}
-            <View style={styles.walletCard} testID="driver-advance-wallet">
-              <View style={styles.walletLeft}>
-                <Ionicons name="wallet-outline" size={18} color={colors.brandPrimary} />
-                <View>
-                  <Text style={styles.walletLabel}>ADVANCE WALLET</Text>
-                  <Text style={styles.walletSub}>
-                    Total advance you&apos;ve taken so far
+
+              <View style={styles.breakdownRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.breakdownLabel}>Earned</Text>
+                  <Text style={styles.breakdownHint}>
+                    {finance.payableDays % 1 === 0
+                      ? finance.payableDays
+                      : finance.payableDays.toFixed(1)}{" "}
+                    payable day
+                    {finance.payableDays === 1 ? "" : "s"}
+                    {finance.rate > 0
+                      ? ` × ${formatCurrency(finance.rate)}`
+                      : ""}
                   </Text>
                 </View>
+                <Text
+                  testID="driver-sheet-earned"
+                  style={[styles.breakdownAmt, { color: colors.brandPrimary }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  +{formatCurrency(finance.earned)}
+                </Text>
               </View>
-              <Text style={styles.walletValue}>
-                {formatCurrency(finance.advanceWallet)}
-              </Text>
+
+              <View style={styles.breakdownRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.breakdownLabel}>Paid</Text>
+                  <Text style={styles.breakdownHint}>Salary payments</Text>
+                </View>
+                <Text
+                  testID="driver-sheet-paid"
+                  style={[styles.breakdownAmt, { color: colors.success }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  −{formatCurrency(finance.paid)}
+                </Text>
+              </View>
+
+              <View style={[styles.breakdownRow, styles.breakdownRowLast]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.breakdownLabel}>Advance</Text>
+                  <Text style={styles.breakdownHint}>
+                    Given during this month
+                  </Text>
+                </View>
+                <Text
+                  testID="driver-sheet-advance"
+                  style={[styles.breakdownAmt, { color: "#B45309" }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  −{formatCurrency(finance.advance)}
+                </Text>
+              </View>
+
+              <View style={styles.breakdownDivider} />
+
+              <View style={styles.breakdownRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.breakdownTotalLabel}>
+                    Balance for this month
+                  </Text>
+                  <Text style={styles.breakdownHint}>
+                    {finance.balance > 0
+                      ? "Admin still owes you this much"
+                      : finance.balance < 0
+                        ? "Paid more than earned — adjusts from future earnings"
+                        : "All settled for this month"}
+                  </Text>
+                </View>
+                <Text
+                  testID="driver-sheet-balance"
+                  style={[
+                    styles.breakdownTotalAmt,
+                    {
+                      color:
+                        finance.balance > 0
+                          ? colors.error
+                          : finance.balance < 0
+                            ? "#B45309"
+                            : colors.success,
+                    },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {`${finance.balance < 0 ? "−" : ""}${formatCurrency(Math.abs(finance.balance))}`}
+                </Text>
+              </View>
             </View>
           </View>
         </DashSheet>
@@ -2146,60 +2216,75 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginTop: 2,
   },
-  salaryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  salaryTile: {
-    width: "48%",
-    borderRadius: radius.md,
+  // ---- This-month breakdown card (same as admin Salary Details,
+  // Oct 2026 redesign) ----
+  breakdownCard: {
     borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    alignItems: "center",
-    gap: 4,
+    backgroundColor: colors.surfaceSecondary,
   },
-  tileGreen: { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
-  tileAmber: { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" },
-  tileGrey: { backgroundColor: colors.surfaceSecondary, borderColor: colors.border },
-  tileBlue: { backgroundColor: colors.brandTertiary, borderColor: colors.brandSecondary },
-  tileLabel: {
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-    color: colors.muted,
+  breakdownHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
   },
-  tileValue: {
-    fontSize: 18,
+  breakdownTitle: {
+    fontSize: 13,
     fontWeight: "900",
     color: colors.onSurface,
-    fontFamily: monoFont,
-    textAlign: "center",
+    letterSpacing: 0.3,
   },
-  walletCard: {
+  breakdownSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+  },
+  breakdownRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-    marginTop: spacing.sm,
+    paddingVertical: 10,
+    gap: spacing.sm,
   },
-  walletLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
-  walletLabel: {
+  breakdownRowLast: {
+    paddingBottom: 2,
+  },
+  breakdownLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  breakdownHint: {
     fontSize: 11,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    letterSpacing: 0.6,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    marginTop: 2,
   },
-  walletSub: { fontSize: 10, color: colors.muted, fontWeight: "700", marginTop: 2 },
-  walletValue: {
+  breakdownAmt: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "900",
+    maxWidth: 150,
+    textAlign: "right",
+  },
+  breakdownDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 6,
+  },
+  breakdownTotalLabel: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  breakdownTotalAmt: {
+    fontFamily: monoFont,
     fontSize: 18,
     fontWeight: "900",
-    color: colors.brandPrimary,
-    fontFamily: monoFont,
+    maxWidth: 170,
+    textAlign: "right",
   },
   // MY WALLET hero card — pixel-matched to the supervisor "MY WALLET"
   // card on the Home tab (light-blue pastel panel, white circular
