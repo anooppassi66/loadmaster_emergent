@@ -25,14 +25,90 @@ const STEPS = [
   { key: "draft", label: "Draft" },
 ] as const;
 
+/** Driver-facing wording — the full journey from the driver's point of
+ *  view. "Draft" (an admin concept) is never shown to drivers. */
+const DRIVER_STEPS = [
+  { key: "assigned", label: "Assigned" },
+  { key: "loading", label: "Loading" },
+  { key: "delivered", label: "Delivered" },
+  { key: "approved", label: "Approved" },
+] as const;
+
 export function TripStatusTimeline({
   status,
   testID,
+  variant = "default",
 }: {
   status?: Trip["status"];
   testID?: string;
+  /** "driver" renders Assigned → Loading → Delivered → Approved and keeps
+   *  the full green bar on approved (published) trips. Default is the
+   *  admin/supervisor 3-step Loading → Completed → Draft view. */
+  variant?: "default" | "driver";
 }) {
   const st = status || "new";
+
+  if (variant === "driver") {
+    if (st === "cancelled") return null;
+    // new=assigned done; loading=loading done; completed/draft=delivered
+    // done (waiting on admin); published=everything done.
+    const doneCount =
+      st === "new"
+        ? 1
+        : st === "loading"
+          ? 2
+          : st === "published"
+            ? 4
+            : 3; // completed | draft
+    return (
+      <View style={styles.wrap} testID={testID}>
+        {DRIVER_STEPS.map((s, i) => {
+          const done = i < doneCount;
+          const active = i === doneCount;
+          return (
+            <Fragment key={s.key}>
+              {i > 0 ? (
+                <View
+                  style={[
+                    styles.connector,
+                    i <= doneCount && styles.connectorDone,
+                  ]}
+                />
+              ) : null}
+              <View
+                style={styles.step}
+                testID={testID ? `${testID}-${s.key}` : undefined}
+              >
+                <View
+                  style={[
+                    styles.dot,
+                    done && styles.dotDone,
+                    active && styles.dotActive,
+                  ]}
+                >
+                  {done ? (
+                    <Ionicons name="checkmark" size={9} color="#FFFFFF" />
+                  ) : active ? (
+                    <View style={styles.dotActiveInner} />
+                  ) : null}
+                </View>
+                <Text
+                  style={[
+                    styles.stepLabel,
+                    done && styles.stepLabelDone,
+                    active && styles.stepLabelActive,
+                  ]}
+                >
+                  {s.label}
+                </Text>
+              </View>
+            </Fragment>
+          );
+        })}
+      </View>
+    );
+  }
+
   if (st === "cancelled" || st === "published") return null;
   // How many of the 3 steps are DONE: loading=1, completed=2, draft=3.
   const doneCount =

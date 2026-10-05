@@ -3236,3 +3236,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-05 — Monthly Salary hint removed
 - `app/add-driver.tsx`: removed the helper text under the Monthly Salary input ("Day/Night duty: ÷ days in month · 24h duty: ÷ 15 — earned on Present days only" and the live ≈₹ per-day estimate). The ⓘ info popup stays as the single source of the formula explanation.
 - Lint clean; verified live (screenshot shows clean input with no bottom text).
+
+## 2026-10-05 — Assigned Loads: Tabs & Workflow Restructure (user-approved UX rec)
+- User asked for a UX recommendation first (no changes), then approved via "best judgment": 4-tab structure with English status names.
+- **Tabs** (`driver-dashboard.tsx`): New → On Trip → In Review → Done, each with a live count pill. Auto-selects the first non-empty tab on load (driver lands on the tab needing action); manual tap overrides. Per-tab empty states.
+  - New = status new (action: **Start Loading**, was "Loading")
+  - On Trip = loading (action: **End Trip**)
+  - In Review = completed + draft — completed shows **Submit for Review** (was "Save & Move to Draft"); draft shows read-only note "In admin review — no action needed from you."
+  - Done = published (badge **APPROVED**, view-only)
+- **Badges**: NEW blue, LOADING amber (#D97706), COMPLETED green, IN REVIEW orange (#EA580C), APPROVED green — published trips now show a badge (were badge-less). Offline-queued keeps PENDING amber (#F59E0B).
+- **Timeline**: `TripStatusTimeline` gained `variant="driver"` → 4 steps Assigned → Loading → Delivered → Approved (published = full green; cancelled = hidden). Default 3-step admin view (Loading → Completed → Draft) untouched — trip-overview.tsx unaffected. The word "Draft" no longer appears anywhere on the driver page.
+- Cancelled trips are hidden from the driver's Assigned Loads.
+- Verified live (driver Sathi, 3 temp test trips — tombstoned after; Sathi's disabled state restored): tabs+counts render, auto-tab lands on New, Start Loading / End Trip / IN REVIEW badge / Done empty state all correct, no "Draft"/"Save & Move to Draft" text remains. Lint clean (2 pre-existing unrelated warnings).

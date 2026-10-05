@@ -147,6 +147,12 @@ export default function DriverDashboardScreen() {
 
   const [driver, setDriver] = useState<Driver | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
+  // ASSIGNED LOADS tabs: New → On Trip → In Review → Done.
+  // null = auto-pick the first non-empty tab so the driver always lands
+  // on the tab that needs action.
+  const [loadsTab, setLoadsTab] = useState<
+    "new" | "loading" | "review" | "done" | null
+  >(null);
   const [businessName, setBusinessName] = useState("");
   const [businessLogo, setBusinessLogo] = useState<string | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -290,6 +296,37 @@ export default function DriverDashboardScreen() {
     },
     [load, toast],
   );
+
+  // Tab groups for ASSIGNED LOADS. Workflow: New → (Start Loading) →
+  // On Trip → (End Trip) → In Review (Submit → admin approval) → Done.
+  // Cancelled trips are hidden from the driver entirely.
+  const loadsGroups = useMemo(() => {
+    const g: Record<"new" | "loading" | "review" | "done", Trip[]> = {
+      new: [],
+      loading: [],
+      review: [],
+      done: [],
+    };
+    for (const t of trips) {
+      const st = t.status || "new";
+      if (st === "new") g.new.push(t);
+      else if (st === "loading") g.loading.push(t);
+      else if (st === "completed" || st === "draft") g.review.push(t);
+      else if (st === "published") g.done.push(t);
+    }
+    return g;
+  }, [trips]);
+
+  const activeLoadsTab: "new" | "loading" | "review" | "done" =
+    loadsTab ??
+    (loadsGroups.new.length
+      ? "new"
+      : loadsGroups.loading.length
+        ? "loading"
+        : loadsGroups.review.length
+          ? "review"
+          : "done");
+  const visibleTrips = loadsGroups[activeLoadsTab];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -1119,8 +1156,59 @@ export default function DriverDashboardScreen() {
         {/* ------------- Assigned trips (newest first) ------------- */}
         <View style={styles.tripsHeader}>
           <Text style={styles.sectionLabel}>ASSIGNED LOADS</Text>
-          <Text style={styles.tripsCount}>{trips.length}</Text>
+          <Text style={styles.tripsCount}>{visibleTrips.length}</Text>
         </View>
+        {/* Tabs: New → On Trip → In Review → Done. The driver should
+            always know "what needs my action right now". */}
+        {trips.length > 0 ? (
+          <View style={styles.loadsTabRow}>
+            {(
+              [
+                ["new", "New"],
+                ["loading", "On Trip"],
+                ["review", "In Review"],
+                ["done", "Done"],
+              ] as const
+            ).map(([key, label]) => {
+              const count = loadsGroups[key].length;
+              const active = activeLoadsTab === key;
+              return (
+                <Pressable
+                  key={key}
+                  testID={`loads-tab-${key}`}
+                  onPress={() => setLoadsTab(key)}
+                  style={[styles.loadsTab, active && styles.loadsTabActive]}
+                >
+                  <Text
+                    style={[
+                      styles.loadsTabText,
+                      active && styles.loadsTabTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                  {count > 0 ? (
+                    <View
+                      style={[
+                        styles.loadsTabCount,
+                        active && styles.loadsTabCountActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.loadsTabCountText,
+                          active && styles.loadsTabCountTextActive,
+                        ]}
+                      >
+                        {count}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         {/* Skeleton while the first fetch runs — "No trips assigned"
             only appears once the load confirms an empty list. */}
         {!firstLoadDone && trips.length === 0 ? (
@@ -1137,8 +1225,25 @@ export default function DriverDashboardScreen() {
               a load.
             </Text>
           </View>
+        ) : visibleTrips.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={28}
+              color={colors.muted}
+            />
+            <Text style={styles.emptyText}>
+              {activeLoadsTab === "new"
+                ? "No new loads assigned."
+                : activeLoadsTab === "loading"
+                  ? "No trips in progress."
+                  : activeLoadsTab === "review"
+                    ? "No loads waiting for review."
+                    : "No completed loads yet."}
+            </Text>
+          </View>
         ) : (
-          trips.map((t) => {
+          visibleTrips.map((t) => {
             const st = (t.status || "new") as string;
             const dayLabel = tripDateLabel(t);
             const needsLoading = st === "new" || st === "loading";
@@ -1172,41 +1277,45 @@ export default function DriverDashboardScreen() {
                         </Text>
                       </View>
                     ) : null}
-                    {!isPublishedTrip(t) ? (
-                      <View
-                        style={[
-                          styles.tripStatusPill,
-                          {
-                            backgroundColor: isPending
-                              ? "#F59E0B"
-                              : st === "draft"
-                                ? "#F59E0B"
-                                : st === "completed"
-                                  ? "#16A34A"
-                                  : "#2563EB",
-                          },
-                        ]}
-                      >
-                        <Text style={styles.tripStatusPillText}>
-                          {isPending
-                            ? "PENDING"
+                    <View
+                      style={[
+                        styles.tripStatusPill,
+                        {
+                          backgroundColor: isPending
+                            ? "#F59E0B"
                             : st === "draft"
-                              ? "IN REVIEW"
-                              : st === "completed"
-                                ? "COMPLETED"
+                              ? "#EA580C"
+                              : st === "completed" || st === "published"
+                                ? "#16A34A"
+                                : st === "loading"
+                                  ? "#D97706"
+                                  : "#2563EB",
+                        },
+                      ]}
+                    >
+                      <Text style={styles.tripStatusPillText}>
+                        {isPending
+                          ? "PENDING"
+                          : st === "draft"
+                            ? "IN REVIEW"
+                            : st === "completed"
+                              ? "COMPLETED"
+                              : st === "published"
+                                ? "APPROVED"
                                 : st === "loading"
                                   ? "LOADING"
                                   : "NEW"}
-                        </Text>
-                      </View>
-                    ) : null}
+                      </Text>
+                    </View>
                   </View>
                 </View>
-                {/* Loading → Completed → Draft progress — same glanceable
-                    timeline as the Trip Overview cards. */}
+                {/* Assigned → Loading → Delivered → Approved progress —
+                    driver-facing wording (never shows the admin "Draft"
+                    concept). */}
                 <TripStatusTimeline
                   status={t.status}
                   testID={`driver-trip-timeline-${t.id}`}
+                  variant="driver"
                 />
                 {/* "Supplier Paid ✓ · payee · date" — only for trips
                     whose purchase was paid via the Pay Now QR flow. */}
@@ -1255,11 +1364,11 @@ export default function DriverDashboardScreen() {
                     </Text>
                   </View>
                 ) : null}
-                {/* Trip flow buttons — same Loading → End Trip → Save &
-                    Move to Draft workflow as Trip Overview. Loading opens
-                    the Start Trip bottom sheet; End Trip opens the End
-                    Trip sheet; only a COMPLETED trip shows Save & Move
-                    to Draft. Draft/published trips show no action. */}
+                {/* Trip flow actions. New → Start Loading (opens the
+                    Start Trip sheet); On Trip → End Trip (opens the End
+                    Trip sheet); COMPLETED → Submit for Review (moves the
+                    trip into admin review); trips already IN REVIEW show
+                    a read-only note; APPROVED shows nothing. */}
                 {needsLoading || st === "completed" ? (
                   <View style={styles.tripActionRow}>
                     {st === "completed" ? (
@@ -1278,7 +1387,7 @@ export default function DriverDashboardScreen() {
                           color="#FFFFFF"
                         />
                         <Text style={styles.tripLoadingBtnText}>
-                          Save & Move to Draft
+                          Submit for Review
                         </Text>
                       </Pressable>
                     ) : (
@@ -1302,10 +1411,17 @@ export default function DriverDashboardScreen() {
                           color="#FFFFFF"
                         />
                         <Text style={styles.tripLoadingBtnText}>
-                          {st === "loading" ? "End Trip" : "Loading"}
+                          {st === "loading" ? "End Trip" : "Start Loading"}
                         </Text>
                       </Pressable>
                     )}
+                  </View>
+                ) : st === "draft" ? (
+                  <View style={styles.tripReviewNoteRow}>
+                    <Ionicons name="time-outline" size={13} color="#EA580C" />
+                    <Text style={styles.tripReviewNoteText}>
+                      In admin review — no action needed from you.
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -2015,6 +2131,68 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.divider,
     marginHorizontal: spacing.sm,
+  },
+  // ASSIGNED LOADS tabs
+  loadsTabRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginBottom: spacing.md,
+  },
+  loadsTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  loadsTabActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  loadsTabText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+  },
+  loadsTabTextActive: {
+    color: "#FFFFFF",
+  },
+  loadsTabCount: {
+    minWidth: 17,
+    height: 17,
+    borderRadius: 999,
+    backgroundColor: "#EFF6FF",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  loadsTabCountActive: {
+    backgroundColor: "rgba(255,255,255,0.25)",
+  },
+  loadsTabCountText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: colors.brand,
+  },
+  loadsTabCountTextActive: {
+    color: "#FFFFFF",
+  },
+  tripReviewNoteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  tripReviewNoteText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#EA580C",
+    flex: 1,
   },
   tripsCount: {
     fontSize: 11,
