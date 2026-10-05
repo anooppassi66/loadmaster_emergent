@@ -422,14 +422,11 @@ export default function SupervisorAdvancesScreen() {
                   d.remaining === 0 ? styles.cardMuted : styles.cardHealthy,
                 ]}
               >
-                <Pressable
-                  onPress={() =>
-                    router.push(
-                      `/supervisor-balance/${d.driverId}?type=driver`,
-                    )
-                  }
-                  style={({ pressed }) => [pressed && { opacity: 0.85 }]}
-                >
+                {/* Card body is NOT clickable — per client request (Oct
+                    2026) the ONLY way into the Driver Advance Details
+                    page is the "View Details" button below. No chevron,
+                    no tap-anywhere navigation. */}
+                <View>
                   <View style={styles.cardHeader}>
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>
@@ -442,11 +439,6 @@ export default function SupervisorAdvancesScreen() {
                       </Text>
                       <Text style={styles.role}>Driver</Text>
                     </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={colors.muted}
-                    />
                   </View>
                   <View style={styles.cardBigRow}>
                     <View style={{ flex: 1 }}>
@@ -479,7 +471,7 @@ export default function SupervisorAdvancesScreen() {
                       value={formatCurrency(d.totalSettled)}
                     />
                   </View>
-                </Pressable>
+                </View>
                 <View style={styles.actionsRow}>
                   <Pressable
                     testID={`btn-give-driver-advance-${d.driverId}`}
@@ -499,25 +491,25 @@ export default function SupervisorAdvancesScreen() {
                     <Ionicons name="add-circle" size={14} color="#FFFFFF" />
                     <Text style={styles.actionBtnText}>Give Advance</Text>
                   </Pressable>
+                  {/* "Settle Paid" removed per client request — replaced
+                      by "View Details" (same slot, same secondary style),
+                      the single navigation trigger into the driver's
+                      Advance Details page. Always enabled. */}
                   <Pressable
-                    testID={`btn-settle-driver-${d.driverId}`}
+                    testID={`btn-view-driver-${d.driverId}`}
                     onPress={() =>
-                      setSettleModal({
-                        kind: "driver",
-                        targetId: d.driverId,
-                        name: d.driver.name,
-                        currentBalance: d.remaining,
-                      })
+                      router.push(
+                        `/supervisor-balance/${d.driverId}?type=driver`,
+                      )
                     }
-                    disabled={d.remaining <= 0}
                     style={({ pressed }) => [
                       styles.actionBtn,
                       styles.actionBtnSecondary,
-                      (pressed || d.remaining <= 0) && { opacity: 0.55 },
+                      pressed && { opacity: 0.85 },
                     ]}
                   >
                     <Ionicons
-                      name="checkmark-done"
+                      name="eye-outline"
                       size={14}
                       color={colors.brandPrimary}
                     />
@@ -527,7 +519,7 @@ export default function SupervisorAdvancesScreen() {
                         { color: colors.brandPrimary },
                       ]}
                     >
-                      Settle Paid
+                      View Details
                     </Text>
                   </Pressable>
                 </View>
