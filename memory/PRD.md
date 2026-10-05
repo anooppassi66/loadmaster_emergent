@@ -3223,3 +3223,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `app/driver/[id].tsx`: the per-row trash button condition changed from `!b.tripId` (expenses only) to `!isSupervisor` (admin only, all entry types). Paid-section rows got the same admin-only delete button. The existing Alert.alert confirmation ("Delete bhatta entry?" → Cancel/Delete) covers all rows.
 - Note: `store.deleteBhatta` has no paid-record guard — admins can delete settled entries too (their explicit choice, confirmation-gated).
 - Verified live: admin Ravi sees trash icons on both "Expenses entry ₹300" and "DC 13 · Twins" rows; supervisor Giri's driver page doesn't even render the Allowances/Bhatta section (plus the `!isSupervisor` gate) — double protection. Lint clean.
+
+## 2026-10-05 — Add Driver page: UI polish + required salary
+- `app/add-driver.tsx`:
+  - "DUTY" label → "DUTY TYPE".
+  - Duty chips (24 Hours Duty / Day Duty / Night Duty): icon and label now wrapped in a flex row `dutyChipInner` with alignItems/justifyContent center and `includeFontPadding:false` so emoji + text align perfectly centered horizontally AND vertically on all three.
+  - "MONTHLY SALARY (₹, OPTIONAL)" → "MONTHLY SALARY (₹)" as a separate label row above the Field (empty Field label, same visual spacing).
+  - Salary is now REQUIRED for salaried drivers: empty → inline "Monthly salary is required"; non-numeric or ≤ 0 → "Enter a valid monthly salary". Save blocked until valid.
+  - Info (ⓘ) icon beside the label; tap opens a modal "How salary is calculated" (testID `add-driver-salary-info-close`) with two sections (Day/Night = Salary ÷ days in month; 24h = Salary ÷ 15) + worked examples + Present-day note.
+- Verified live (admin Ravi): all 8 UI checks pass — label renamed, chips centered, required error fires, popup opens with both formulas, closes correctly. Lint clean.

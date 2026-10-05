@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -49,6 +50,8 @@ export default function AddDriverScreen() {
   const [phone, setPhone] = useState("");
   const [driverType, setDriverType] = useState<DType>("salaried");
   const [dutyType, setDutyType] = useState<DutyType>("day");
+  // Monthly Salary info popup — opened from the ⓘ icon beside the label.
+  const [salaryInfoOpen, setSalaryInfoOpen] = useState(false);
   const [salary, setSalary] = useState("");
   const [rent, setRent] = useState("");
   const [items, setItems] = useState<Driver[]>([]);
@@ -153,8 +156,15 @@ export default function AddDriverScreen() {
     if (!name.trim()) e.name = "Driver name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
-    if (driverType === "salaried" && salary && isNaN(Number(salary)))
-      e.salary = "Salary must be a number";
+    if (driverType === "salaried") {
+      // Monthly salary is REQUIRED for salaried drivers (used for day-wise
+      // earnings; cannot leave empty).
+      if (!salary.trim()) {
+        e.salary = "Monthly salary is required";
+      } else if (isNaN(Number(salary)) || Number(salary) <= 0) {
+        e.salary = "Enter a valid monthly salary";
+      }
+    }
     if (driverType === "rent" && rent && isNaN(Number(rent)))
       e.rent = "Daily rent must be a number";
     // Login toggle validation — phone is REQUIRED for driver sign-in
@@ -398,7 +408,7 @@ export default function AddDriverScreen() {
           </View>
 
           {/* Duty shift — 24 Hours / Day / Night */}
-          <Text style={styles.fieldLabel}>DUTY</Text>
+          <Text style={styles.fieldLabel}>DUTY TYPE</Text>
           <View style={styles.typeRow}>
             {(
               [
@@ -417,14 +427,24 @@ export default function AddDriverScreen() {
                   dutyType === key && styles.typeChipActive,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.dutyChipText,
-                    dutyType === key && styles.typeChipTextActive,
-                  ]}
-                >
-                  {icon} {label}
-                </Text>
+                <View style={styles.dutyChipInner}>
+                  <Text
+                    style={[
+                      styles.dutyIcon,
+                      dutyType === key && styles.typeChipTextActive,
+                    ]}
+                  >
+                    {icon}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.dutyChipText,
+                      dutyType === key && styles.typeChipTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </View>
               </Pressable>
             ))}
           </View>
@@ -439,9 +459,25 @@ export default function AddDriverScreen() {
 
           {driverType === "salaried" ? (
             <>
+              <View style={styles.salaryLabelRow}>
+                <Text style={styles.fieldLabel}>MONTHLY SALARY (₹)</Text>
+                <Pressable
+                  testID="add-driver-salary-info"
+                  onPress={() => setSalaryInfoOpen(true)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Salary calculation details"
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color={colors.brand}
+                  />
+                </Pressable>
+              </View>
               <Field
                 testID="add-driver-salary"
-                label="Monthly Salary (₹, optional)"
+                label=""
                 placeholder="Enter Monthly Salary"
                 value={salary}
                 onChangeText={(t) => {
@@ -671,6 +707,65 @@ export default function AddDriverScreen() {
           />
         </View>
       </KeyboardAvoidingView>
+
+      {/* Monthly Salary info popup — opened from the ⓘ icon. */}
+      <Modal
+        visible={salaryInfoOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSalaryInfoOpen(false)}
+      >
+        <Pressable
+          style={styles.infoBackdrop}
+          onPress={() => setSalaryInfoOpen(false)}
+        >
+          <Pressable style={styles.infoCard} onPress={() => {}}>
+            <View style={styles.infoHeader}>
+              <Ionicons
+                name="information-circle"
+                size={22}
+                color={colors.brand}
+              />
+              <Text style={styles.infoTitle}>How salary is calculated</Text>
+            </View>
+            <Text style={styles.infoText}>
+              The driver&rsquo;s daily earning depends on the duty type and is
+              only credited on days marked{" "}
+              <Text style={styles.infoStrong}>Present</Text> in Attendance.
+            </Text>
+            <View style={styles.infoSection}>
+              <Text style={styles.infoLabel}>DAY DUTY · NIGHT DUTY</Text>
+              <Text style={styles.infoValue}>
+                Monthly Salary ÷ days in month
+              </Text>
+              <Text style={styles.infoCoords}>
+                e.g. ₹30,000 in October → ₹30,000 ÷ 31 ≈ ₹968 per Present day
+              </Text>
+            </View>
+            <View style={styles.infoSection}>
+              <Text style={styles.infoLabel}>24 HOURS DUTY</Text>
+              <Text style={styles.infoValue}>Monthly Salary ÷ 15</Text>
+              <Text style={styles.infoCoords}>
+                e.g. ₹30,000 ÷ 15 = ₹2,000 per Present day
+              </Text>
+            </View>
+            <Text style={styles.infoText}>
+              Absent or Holiday days are not paid. Change the duty type above
+              to switch the formula.
+            </Text>
+            <Pressable
+              testID="add-driver-salary-info-close"
+              onPress={() => setSalaryInfoOpen(false)}
+              style={({ pressed }) => [
+                styles.infoCloseBtn,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.infoCloseText}>Got it</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -747,16 +842,108 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   typeChipTextActive: { color: colors.onBrand },
-  // Duty chips — three across, single-line label
+  // Duty chips — three across, icon + label perfectly centered
   dutyChip: {
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 6,
+    justifyContent: "center",
+  },
+  dutyChipInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    flexWrap: "nowrap",
+  },
+  dutyIcon: {
+    fontSize: 13,
+    lineHeight: 16,
   },
   dutyChipText: {
     fontSize: 11,
     fontWeight: "800",
     color: colors.onSurface,
     textAlign: "center",
+    includeFontPadding: false,
+  },
+  // Monthly Salary label row (label + ⓘ icon)
+  salaryLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 4,
+  },
+  // Monthly Salary info popup
+  infoBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  infoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 420,
+    gap: spacing.sm,
+  },
+  infoHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.xs,
+  },
+  infoTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  infoText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.muted,
+    lineHeight: 19,
+  },
+  infoStrong: {
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  infoSection: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 2,
+  },
+  infoLabel: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: colors.muted,
+    letterSpacing: 0.6,
+  },
+  infoValue: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: colors.onSurface,
+  },
+  infoCoords: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.muted,
+    lineHeight: 17,
+  },
+  infoCloseBtn: {
+    marginTop: spacing.sm,
+    backgroundColor: colors.brand,
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  infoCloseText: {
+    color: colors.onBrand,
+    fontSize: 14,
+    fontWeight: "800",
   },
   typeChipHint: {
     fontSize: 10,
