@@ -3119,3 +3119,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Trip End now saves `podPhoto` along with the site pin (same pattern as billPhoto).
 - Schema: `Trip.podPhoto?: string` added to `src/types.ts` and backend Trip model (`server.py`). Backend restarted.
 - Verified live (web preview, admin Ravi, trip flipped to loading for the test then restored to new): End Trip sheet shows Use current location + POD input; POD popup shows Take Photo / Choose from Gallery. Lint clean.
+
+## 2026-10-05 — POD Photo on Trip Cards
+- Trip cards on the All Trips page (`app/(tabs)/trips.tsx`) now show a "View POD" button (green checkmark icon, testID `trip-pod-{id}`) next to View Slip / View Royalty whenever `trip.podPhoto` exists. Tapping opens the same full-screen photo preview popup used by the other documents.
+- Covers all tabs (Draft / Non-GST / GST) since it's on the shared card.
+- Verified live (admin Ravi): "View POD" renders on cards with a POD, tap opens the full-screen preview with the photo. Lint clean.

@@ -1070,6 +1070,26 @@ export default function TripsScreen() {
                     <Text style={styles.viewDocText}>View Royalty</Text>
                   </Pressable>
                 ) : null}
+                {/* POD — Proof of Delivery photo saved on the End Trip
+                    sheet. Opens in the same photo preview popup. */}
+                {item.podPhoto ? (
+                  <Pressable
+                    testID={`trip-pod-${item.id}`}
+                    onPress={() => setBillPreview(item.podPhoto)}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.viewDocBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark-done-outline"
+                      size={11}
+                      color={colors.success}
+                    />
+                    <Text style={styles.viewDocText}>View POD</Text>
+                  </Pressable>
+                ) : null}
               </View>
               {(() => {
                 // Prefer the driver who completed the loading step
