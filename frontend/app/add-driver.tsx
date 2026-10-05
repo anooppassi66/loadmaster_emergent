@@ -713,38 +713,47 @@ export default function AddDriverScreen() {
           onPress={() => setSalaryInfoOpen(false)}
         >
           <Pressable style={styles.infoCard} onPress={() => {}}>
-            <View style={styles.infoHeader}>
-              <Ionicons
-                name="information-circle"
-                size={22}
-                color={colors.brand}
-              />
-              <Text style={styles.infoTitle}>How salary is calculated</Text>
+            {/* Same "Monthly Salary" card design as the Salary Details
+                sheet on the driver page — rendered LIVE from the values
+                in this form (salary amount + duty type), so the admin
+                sees exactly what the per-day rate will be before
+                saving. (Oct 2026 client request.) */}
+            <View style={styles.salaryPreviewCard}>
+              <Text style={styles.salaryPreviewTitle}>
+                Monthly Salary
+                {dutyType === "24h"
+                  ? "  ·  🕛 24h"
+                  : dutyType === "night"
+                    ? "  ·  🌙 Night"
+                    : "  ·  ☀️ Day"}
+              </Text>
+              <Text style={styles.salaryPreviewSub}>
+                {Number(salary) > 0
+                  ? `₹${Number(salary).toLocaleString("en-IN")}/mo · ₹${(() => {
+                      const now = new Date();
+                      const dim = new Date(
+                        now.getFullYear(),
+                        now.getMonth() + 1,
+                        0,
+                      ).getDate();
+                      const perDay = Math.round(
+                        dutyType === "24h"
+                          ? Number(salary) / 15
+                          : Number(salary) / dim,
+                      );
+                      return perDay.toLocaleString("en-IN");
+                    })()} per Present day${
+                      dutyType === "24h"
+                        ? " (24h: ÷ 15)"
+                        : ` (÷ ${new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()})`
+                    }`
+                  : "Enter the monthly salary above to see the per-day rate"}
+              </Text>
             </View>
             <Text style={styles.infoText}>
-              The driver&rsquo;s daily earning depends on the duty type and is
-              only credited on days marked{" "}
+              Earned only on days marked{" "}
               <Text style={styles.infoStrong}>Present</Text> in Attendance.
-            </Text>
-            <View style={styles.infoSection}>
-              <Text style={styles.infoLabel}>DAY DUTY · NIGHT DUTY</Text>
-              <Text style={styles.infoValue}>
-                Monthly Salary ÷ days in month
-              </Text>
-              <Text style={styles.infoCoords}>
-                e.g. ₹30,000 in October → ₹30,000 ÷ 31 ≈ ₹968 per Present day
-              </Text>
-            </View>
-            <View style={styles.infoSection}>
-              <Text style={styles.infoLabel}>24 HOURS DUTY</Text>
-              <Text style={styles.infoValue}>Monthly Salary ÷ 15</Text>
-              <Text style={styles.infoCoords}>
-                e.g. ₹30,000 ÷ 15 = ₹2,000 per Present day
-              </Text>
-            </View>
-            <Text style={styles.infoText}>
-              Absent or Holiday days are not paid. Change the duty type above
-              to switch the formula.
+              Absent or Holiday days are not paid.
             </Text>
             <Pressable
               testID="add-driver-salary-info-close"
@@ -872,26 +881,37 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.45)",
     alignItems: "center",
     justifyContent: "center",
-    padding: spacing.xl,
+    padding: spacing.md,
   },
   infoCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    padding: spacing.md,
     width: "100%",
     maxWidth: 420,
     gap: spacing.sm,
   },
-  infoHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: spacing.xs,
+  // Monthly Salary preview card — mirrors the "Monthly Salary · 🌙 Night /
+  // ₹23,000/mo · ₹742 per Present day (÷ 31)" card on the driver page
+  // Salary Details sheet (Oct 2026 client request).
+  salaryPreviewCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
   },
-  infoTitle: {
-    fontSize: 16,
+  salaryPreviewTitle: {
+    fontSize: 20,
     fontWeight: "900",
     color: colors.onSurface,
+    letterSpacing: 0.1,
+  },
+  salaryPreviewSub: {
+    marginTop: 6,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.muted,
   },
   infoText: {
     fontSize: 13,
@@ -902,29 +922,6 @@ const styles = StyleSheet.create({
   infoStrong: {
     fontWeight: "800",
     color: colors.onSurface,
-  },
-  infoSection: {
-    backgroundColor: "#F8FAFC",
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
-  },
-  infoLabel: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: colors.muted,
-    letterSpacing: 0.6,
-  },
-  infoValue: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.onSurface,
-  },
-  infoCoords: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: colors.muted,
-    lineHeight: 17,
   },
   infoCloseBtn: {
     marginTop: spacing.sm,
