@@ -294,25 +294,18 @@ export default function AddTripScreen() {
     async (
       drvId?: string | null,
       tripId?: string,
-      dmy?: string,
     ): Promise<{ amount: string; locked: boolean }> => {
       if (!editing || !drvId) return { amount: "", locked: false };
       const list = await listBhattas();
-      // 1) This trip already has a linked bhatta → show it, locked.
-      const linked = tripId ? list.find((b) => b.tripId === tripId) : undefined;
-      if (linked) return { amount: String(linked.amount), locked: true };
-      // 2) Same driver + same date already has a load bhatta → reuse that rate.
-      const m = (dmy || "").trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-      const dayKey = m
-        ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
-        : "";
-      const sameDay = dayKey
-        ? list.find((b) => b.driverId === drvId && b.date === dayKey)
+      // ONLY the trip-specific bhatta entered on the Loading page carries
+      // over to Approve & Publish — matched by trip AND driver. Never
+      // fall back to the driver's usual/default bhatta and never auto-
+      // fill 0: when Loading had no bhatta, this field stays EMPTY.
+      const linked = tripId
+        ? list.find((b) => b.tripId === tripId && b.driverId === drvId)
         : undefined;
-      const latest = list.find((b) => b.driverId === drvId);
-      const pick = sameDay || latest;
-      return pick
-        ? { amount: String(pick.amount), locked: true }
+      return linked
+        ? { amount: String(linked.amount), locked: true }
         : { amount: "", locked: false };
     },
     [editing],
@@ -397,22 +390,20 @@ export default function AddTripScreen() {
         }
       }
       setDateText(isoToDateText(t.date));
-      const autoBhatta = await resolveAutoBhatta(
-        t.driverId ?? null,
-        t.id,
-        isoToDateText(t.date),
-      );
+      const autoBhatta = await resolveAutoBhatta(t.driverId ?? null, t.id);
       setDriverAllowance(autoBhatta.amount);
       setAllowanceLocked(autoBhatta.locked);
     })();
   }, [params.editId, isSupervisor, resolveAutoBhatta]);
 
   // Approve/edit only: if the locked bhatta is showing and the approver
-  // switches driver, follow the newly selected driver's usual bhatta amount.
+  // switches driver, re-resolve — only a Loading-entered bhatta linked to
+  // this trip AND the new driver carries over; otherwise the field
+  // empties (never the new driver's default).
   useEffect(() => {
     if (!editing || !allowanceLocked) return;
     (async () => {
-      const auto = await resolveAutoBhatta(driverId, params.editId, dateText);
+      const auto = await resolveAutoBhatta(driverId, params.editId);
       if (auto.amount) {
         setDriverAllowance(auto.amount);
       } else {
@@ -420,7 +411,7 @@ export default function AddTripScreen() {
         setAllowanceLocked(false);
       }
     })();
-  }, [editing, allowanceLocked, driverId, dateText, params.editId, resolveAutoBhatta]);
+  }, [editing, allowanceLocked, driverId, params.editId, resolveAutoBhatta]);
 
   // Live driver advance balance for the "Use from Advance" field. Pulls
   // the per-driver card data (same aggregator the Advances page uses) so
@@ -1621,7 +1612,7 @@ export default function AddTripScreen() {
             />
             <Text style={styles.allowanceHint}>
               {allowanceLocked
-                ? `Auto-filled from ${driverName || "driver"} bhatta — locked on Approve.`
+                ? "Entered on the Loading page for this trip — locked here."
                 : driverId
                   ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText}. Track it in Driver → Bhatta.`
                   : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}

@@ -3147,3 +3147,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Found & fixed the last dash-format holdout: the GST statement's range label builder in `app/customer/[id].tsx` (`fy` default "01-04-YYYY To 31-03-YYYY" and the `dmy()` filter-window label) — both now emit slashes.
 - Result: statement HTML contains 0 ISO dates, 0 DD-MM-YYYY dates, 0 "DD Mon YYYY" dates; all printed dates (range label, opening balance row) read DD/MM/YYYY. Regular ledger path (buildLedgerHTML) and all other PDFs (salary slip, business report, P&L, quotes/invoices, customer report) route through `formatDate`/`fmtDmy`, both slash-based since the previous change.
 - Lint clean.
+
+## 2026-10-05 — Driver Bhatta: Loading → Publish Carry-Over (Exact, No Defaults)
+- User rules: bhatta entered on Loading → show that exact amount on Approve & Publish; no Loading bhatta → field stays EMPTY; never the driver's default (e.g. ₹200); never auto-fill 0.
+- Root cause: `resolveAutoBhatta` in `app/add-trip.tsx` had fallback steps — after checking the trip-linked bhatta it reused the driver's same-day or LATEST bhatta (the "usual" amount). Removed both fallbacks: the resolver now returns ONLY the bhatta record linked to this trip AND this driver (matched on tripId + driverId), otherwise `{ amount: "", locked: false }`.
+- Driver-switch effect on the approve page re-resolves the same way: switching driver → field empties unless the Loading bhatta belongs to the new driver.
+- Locked hint copy updated: "Entered on the Loading page for this trip — locked here."
+- Loading sheet (TripFlowSheets) already behaves correctly (no default prefill; saves only when an amount is typed, trip-linked via addBhatta) — unchanged.
+- Verified live (admin Ravi, draft DC 9 / driver Sathi whose usual bhatta is 200): with a trip-linked Loading bhatta of 321 the Publish field showed exactly 321 (locked); after removing it the field was EMPTY. Test record cleaned up. Lint clean.
+- Note: mid-test, draft trips DC 6/DC 7 were soft-deleted by live user activity — not a code issue; retested on DC 9.
