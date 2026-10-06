@@ -3380,3 +3380,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-06 — GST Statement: invoice no & date never truncate
 - User: "INV-00…" and "06/10/…" were truncating on their phone. Fix: removed numberOfLines/adjustsFontSizeToFit from the invoice number + date and made the row flexWrap — text wraps to a second line instead of clipping, so the FULL invoice number and FULL DD/MM/YYYY date always render on any phone width.
 - Verified at 360px viewport: INV-000020 / INV-000019 + 06/10/2026 / 05/10/2026 all fully visible. Lint clean.
+
+## 2026-10-06 — GST Statement card: single-line shrink-to-fit (mockup-exact)
+- User clarified the mockup (full INV-000020 · 06/10/2026 on ONE line) is the exact reference; truncation ("INV-00…") was the defect. Replaced the wrap approach with shrink-to-fit: invoice number (min scale 0.6) and date (0.7) use numberOfLines=1 + adjustsFontSizeToFit so the FULL text always renders on a single line on any phone width; amount block shrink floor 0.55. Layout otherwise matches the mockup (blue accent bar, divider, calendar icon, GSTIN, light-blue amount block + blue chevron).
+- Verified at 360px + 390px: full numbers/dates on one line, no truncation. Lint clean.

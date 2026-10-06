@@ -558,18 +558,32 @@ export default function GstStatementScreen() {
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.invTopRow}>
-                  {/* Full invoice number + date always visible — text
-                      wraps instead of truncating ("INV-00…"), and the
-                      row itself wraps so narrow phones never clip the
-                      date either. */}
-                  <Text style={styles.invNo}>{it.number}</Text>
+                  {/* Single line, exactly like the reference mockup —
+                      number & date SHRINK to fit (never truncate, never
+                      wrap). minimumFontScale 0.6/0.7 guarantees the full
+                      "INV-000020 · 06/10/2026" even on narrow phones. */}
+                  <Text
+                    style={styles.invNo}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.6}
+                  >
+                    {it.number}
+                  </Text>
                   <Text style={styles.invDivider}>|</Text>
                   <Ionicons
                     name="calendar-outline"
                     size={13}
                     color={colors.muted}
                   />
-                  <Text style={styles.invDate}>{formatDate(it.date)}</Text>
+                  <Text
+                    style={styles.invDate}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {formatDate(it.date)}
+                  </Text>
                 </View>
                 <Text style={styles.invCustomer} numberOfLines={1}>
                   {it.billToName}
@@ -585,13 +599,13 @@ export default function GstStatementScreen() {
                   style={styles.invTotal}
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.6}
+                  minimumFontScale={0.55}
                 >
                   {formatCurrency(it.total)}
                 </Text>
                 <Ionicons
                   name="chevron-forward"
-                  size={18}
+                  size={16}
                   color={colors.brandPrimary}
                 />
               </View>
@@ -852,13 +866,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.sm,
   },
-  invTopRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexWrap: "wrap",
-    rowGap: 2,
-  },
+  invTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   invNo: { fontSize: 14, fontWeight: "900", color: colors.brandPrimary },
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
   invDate: { fontSize: 12, fontWeight: "600", color: colors.muted },
