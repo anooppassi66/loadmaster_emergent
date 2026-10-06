@@ -3366,3 +3366,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User: no new/custom fonts — same app font for headings, month, tabs, search, summary, amounts, invoice details, buttons, labels; design/layout unchanged.
 - `app/gst-statement.tsx`: removed every `fontFamily: monoFont` override (amounts, invoice numbers, detail modal values) and the unused monoFont import; dropped the `.mono` class in the statement PDF HTML so the PDF uses one clean font too. Sizes/weights/colours untouched — only the font family now matches the app default everywhere.
 - Verified via screenshots (page + invoice detail sheet): all text renders in the app font. Lint clean.
+
+## 2026-10-06 — GST Statement: invoice list redesigned to client mockup
+- User provided a target mockup for the invoice list. `app/gst-statement.tsx` cards now match it:
+  • Section head = blue document icon + "INVOICES IN THIS PERIOD" (bold dark, no longer grey small caps).
+  • Card = white, rounded, 4px blue left accent bar. Row 1: blue invoice number | divider | calendar icon + date. Row 2: bold customer name. Row 3: grey GSTIN. Right: big bold total on a light-blue (#EFF6FF) block + blue chevron. Taxable/GST line removed from the card (still in the detail sheet).
+  • Long numbers auto-shrink (adjustsFontSizeToFit) so invoice numbers never wrap.
+- Verified live: both INV-000020 and INV-000019 render on single lines exactly like the mockup; tap → detail sheet still works. Lint clean.

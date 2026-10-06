@@ -535,45 +535,78 @@ export default function GstStatementScreen() {
         </View>
 
         {/* Invoice list */}
-        <Text style={styles.listTitle}>INVOICES IN THIS PERIOD</Text>
+        <View style={styles.listTitleRow}>
+          <Ionicons
+            name="document-text"
+            size={20}
+            color={colors.brandPrimary}
+          />
+          <Text style={styles.listTitle}>INVOICES IN THIS PERIOD</Text>
+        </View>
         {invoices.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="receipt-outline" size={28} color={colors.muted} />
             <Text style={styles.emptyText}>No invoices in this period.</Text>
           </View>
         ) : (
-          invoices.map((it) => {
-            const gst = (it.cgstAmount || 0) + (it.sgstAmount || 0);
-            return (
-              <Pressable
-                key={it.id}
-                testID={`gst-inv-${it.number}`}
-                onPress={() => setSelected(it)}
-                style={({ pressed }) => [styles.invCard, pressed && { opacity: 0.92 }]}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <View style={styles.invTopRow}>
-                    <Text style={styles.invNo}>{it.number}</Text>
-                    <Text style={styles.invDate}>{formatDate(it.date)}</Text>
-                  </View>
-                  <Text style={styles.invCustomer} numberOfLines={1}>
-                    {it.billToName}
-                    {it.billToGstin ? ` · ${it.billToGstin}` : ""}
+          invoices.map((it) => (
+            <Pressable
+              key={it.id}
+              testID={`gst-inv-${it.number}`}
+              onPress={() => setSelected(it)}
+              style={({ pressed }) => [styles.invCard, pressed && { opacity: 0.92 }]}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.invTopRow}>
+                  <Text
+                    style={styles.invNo}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {it.number}
                   </Text>
-                  <View style={styles.invAmtRow}>
-                    <Text style={styles.invAmt}>Taxable {formatCurrency(it.subTotal)}</Text>
-                    <Text style={styles.invAmt}>GST {formatCurrency(gst)}</Text>
-                  </View>
-                </View>
-                <View style={styles.invRight}>
-                  <Text style={styles.invTotal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                    {formatCurrency(it.total)}
+                  <Text style={styles.invDivider}>|</Text>
+                  <Ionicons
+                    name="calendar-outline"
+                    size={14}
+                    color={colors.muted}
+                  />
+                  <Text
+                    style={styles.invDate}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
+                    {formatDate(it.date)}
                   </Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
                 </View>
-              </Pressable>
-            );
-          })
+                <Text style={styles.invCustomer} numberOfLines={1}>
+                  {it.billToName}
+                </Text>
+                {it.billToGstin ? (
+                  <Text style={styles.invGstin} numberOfLines={1}>
+                    {it.billToGstin}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.invAmountWrap}>
+                <Text
+                  style={styles.invTotal}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {formatCurrency(it.total)}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={colors.brandPrimary}
+                />
+              </View>
+            </Pressable>
+          ))
         )}
       </ScrollView>
 
@@ -801,13 +834,18 @@ const styles = StyleSheet.create({
     borderColor: "#BBF7D0",
   },
   exportBtnText: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
-  listTitle: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.muted,
-    letterSpacing: 0.6,
+  listTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  listTitle: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    letterSpacing: 0.4,
   },
   emptyWrap: { alignItems: "center", paddingVertical: spacing.xl, gap: 8 },
   emptyText: { fontSize: 13, fontWeight: "700", color: colors.muted },
@@ -817,28 +855,44 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.brandPrimary,
+    borderRadius: radius.lg,
     padding: spacing.md,
     marginBottom: spacing.sm,
     gap: spacing.sm,
   },
   invTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  invNo: { fontSize: 13, fontWeight: "900", color: colors.brandPrimary },
-  invDate: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  invNo: { fontSize: 16, fontWeight: "900", color: colors.brandPrimary },
+  invDivider: { fontSize: 14, fontWeight: "400", color: colors.border },
+  invDate: { fontSize: 13, fontWeight: "600", color: colors.muted },
   invCustomer: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  invAmtRow: { flexDirection: "row", gap: spacing.md, marginTop: 4 },
-  invAmt: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary },
-  invRight: { alignItems: "flex-end", gap: 4 },
-  invTotal: {
     fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
-    maxWidth: 130,
+    marginTop: 4,
+  },
+  invGstin: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 2,
+  },
+  invAmountWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#EFF6FF",
+    borderRadius: radius.md,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    maxWidth: 165,
+    flexShrink: 0,
+  },
+  invTotal: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
   },
   detailBackdrop: {
     flex: 1,
