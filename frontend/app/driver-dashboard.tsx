@@ -526,27 +526,35 @@ export default function DriverDashboardScreen() {
   // ---------- Bhatta tab (admin "Allowances / Bhatta Details" design) —
   // identical grouping/summary math to driver/[id].tsx so both screens
   // show the same numbers in the same layout. ----------
-  const bhattaMonth = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  }, []);
-  const bhattaMonthList = useMemo(
-    () => bhattas.filter((b) => (b.date || "").startsWith(bhattaMonth)),
-    [bhattas, bhattaMonth],
-  );
-  const bhattaTotals = useMemo(() => {
-    const pending = bhattaMonthList
-      .filter((b) => (b.status || "pending") !== "paid")
-      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
-    const paid = bhattaMonthList
-      .filter((b) => (b.status || "pending") === "paid")
-      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
-    return { pending, paid, total: pending + paid };
-  }, [bhattaMonthList]);
   const pendingBhattas = useMemo(
     () => bhattas.filter((b) => (b.status || "pending") !== "paid"),
     [bhattas],
   );
+  // Due summary cards — ONLY pending (due) amounts, split into
+  // trip-linked loads vs manual expense entries; paid amounts are never
+  // mixed in and deleted rows are already purged by the sync layer
+  // (pending trip-bhattas also cascade-delete with their trip).
+  // Same cards as the admin screen (Oct 2026 client request).
+  const bhattaSummary = useMemo(() => {
+    let tripCount = 0;
+    let tripAmount = 0;
+    let expenseAmount = 0;
+    for (const b of pendingBhattas) {
+      const amt = Number(b.amount) || 0;
+      if (b.tripId) {
+        tripCount += 1;
+        tripAmount += amt;
+      } else {
+        expenseAmount += amt;
+      }
+    }
+    return {
+      tripCount,
+      tripAmount,
+      expenseAmount,
+      totalDue: tripAmount + expenseAmount,
+    };
+  }, [pendingBhattas]);
   const paidBhattas = useMemo(
     () => bhattas.filter((b) => (b.status || "pending") === "paid"),
     [bhattas],
@@ -910,11 +918,46 @@ export default function DriverDashboardScreen() {
                 add his own bhatta; clearing / deleting stays with the
                 admin. */}
             <View>
-              <Text style={styles.sectionSub}>
-                This month: Pending {formatCurrency(bhattaTotals.pending)} ·
-                Paid {formatCurrency(bhattaTotals.paid)} · Monthly Total{" "}
-                {formatCurrency(bhattaTotals.total)}
-              </Text>
+              {/* Due summary cards — ONLY what is still payable right
+                  now (pending trips + pending expense entries = total
+                  due). Paid amounts are never mixed in. Same cards as
+                  the admin screen (Oct 2026 client request). */}
+              <View style={styles.dueCardsRow}>
+                <View style={styles.dueCard} testID="bhatta-due-trips">
+                  <Text style={styles.dueCardLabel}>PENDING TRIPS</Text>
+                  <Text style={styles.dueCardBig}>
+                    {bhattaSummary.tripCount}{" "}
+                    {bhattaSummary.tripCount === 1 ? "Trip" : "Trips"}
+                  </Text>
+                  <Text style={styles.dueCardDue}>
+                    {formatCurrency(bhattaSummary.tripAmount)} Due
+                  </Text>
+                </View>
+                <View style={styles.dueCard} testID="bhatta-due-expenses">
+                  <Text style={styles.dueCardLabel}>PENDING EXPENSES</Text>
+                  <Text style={styles.dueCardBig}>
+                    {formatCurrency(bhattaSummary.expenseAmount)}
+                  </Text>
+                  <Text style={styles.dueCardDue}>Due</Text>
+                </View>
+              </View>
+              <View style={styles.dueTotalCard} testID="bhatta-due-total">
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.dueTotalLabel}>TOTAL DUE</Text>
+                  <Text style={styles.dueTotalSub} numberOfLines={1}>
+                    Trips {formatCurrency(bhattaSummary.tripAmount)} +
+                    Expenses {formatCurrency(bhattaSummary.expenseAmount)}
+                  </Text>
+                </View>
+                <Text
+                  style={styles.dueTotalAmt}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.6}
+                >
+                  {formatCurrency(bhattaSummary.totalDue)} Due
+                </Text>
+              </View>
               <Text style={styles.sectionSub}>
                 Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
                 {formatCurrency(bhattaDayStats.total)} · Pending{" "}
@@ -2062,6 +2105,71 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
+  },
+  // ---- Due summary cards (Oct 2026) — pending trips / pending
+  // expenses / total due. Amber = pending, red = total due. ----
+  dueCardsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  dueCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    backgroundColor: "#FFFBEB",
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 2,
+  },
+  dueCardLabel: {
+    fontSize: 10,
+    fontWeight: "900",
+    color: "#92400E",
+    letterSpacing: 0.5,
+  },
+  dueCardBig: {
+    fontFamily: monoFont,
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginTop: 2,
+  },
+  dueCardDue: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#B45309",
+  },
+  dueTotalCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    backgroundColor: "#FEF2F2",
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  dueTotalLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: colors.error,
+    letterSpacing: 0.5,
+  },
+  dueTotalSub: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    marginTop: 2,
+  },
+  dueTotalAmt: {
+    fontFamily: monoFont,
+    fontSize: 20,
+    fontWeight: "900",
+    color: colors.error,
+    maxWidth: 180,
+    textAlign: "right",
   },
   bhattaEntryRow: {
     flexDirection: "row",

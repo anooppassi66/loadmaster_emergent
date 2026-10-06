@@ -3320,3 +3320,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   1. Salary sheet 2×2 grid + ADVANCE WALLET card replaced with the SAME receipt-style breakdown as the admin Salary Details sheet: Earned (payable days × rate) / Paid / Advance with +/− signs, then signed "Balance for this month" with a plain-language hint ("Admin still owes you this much" / "Paid more than earned — adjusts from future earnings" / "All settled for this month"). finance.balance is now SIGNED (no clamp); advanceWallet computation removed. Attendance mini row (PRESENT/HALF/ABSENT/PAYABLE) kept.
   2. BUG FIX — profile card "PER PRESENT DAY" used a hardcoded ÷30 divisor (₹23,000/30 = ₹767) while every salary calculation uses the actual days in month (÷31 = ₹742 in Oct). Now uses `new Date(y, m+1, 0).getDate()` — profile card, salary sheet and admin page all agree.
 - Verified live (driver Sathi): sheet shows Earned +₹2,226 / Paid −₹0 / Advance −₹0 / Balance ₹2,226 "Admin still owes you this much"; ADVANCE WALLET gone; PER PRESENT DAY now ₹742.00 (was ₹767.00). Lint clean (2 pre-existing unused-var warnings only).
+
+## 2026-10-06 — Bhatta & Expenses: 3 Due summary cards (admin driver page + driver app)
+- User request (Telugu): replace the old "This month: Pending · Paid · Monthly Total" text with 3 summary cards on the Bhatta and Expenses page (admin driver/[id].tsx AND driver-dashboard.tsx):
+  1. PENDING TRIPS — count of pending trip-linked loads + their total ("3 Trips" / "₹190.00 Due")
+  2. PENDING EXPENSES — only the pending manual-expense amount due ("₹550.00 Due"); paid never shown
+  3. TOTAL DUE — auto sum ("Trips ₹190.00 + Expenses ₹550.00 | ₹740.00 Due")
+- Rules honoured: summary counts ONLY pending/due amounts (status !== "paid"); paid entries remain in the PAID/CLEARED history with PAID pill; deleted rows can't leak (sync purges deleted rows from the local cache; pending trip-bhattas cascade-delete with their trip in deleteTrip).
+- New `bhattaSummary` memo in both files (tripCount/tripAmount/expenseAmount/totalDue) + dueCardsRow/dueCard/dueTotalCard styles (amber pending cards, red total card). testIDs: bhatta-due-trips / bhatta-due-expenses / bhatta-due-total. Removed now-unused bhattaTotals/bhattaMonthList/bhattaMonth memos in driver-dashboard (admin page keeps bhattaTotals for the section row subtitle).
+- Verified live: driver app Sathi → 0 Trips ₹0 + Expenses ₹200 = Total ₹200 Due; admin Ranj → 3 Trips ₹190 + Expenses ₹550 = Total ₹740 Due. History sections + Clear/delete actions untouched. Lint clean.
