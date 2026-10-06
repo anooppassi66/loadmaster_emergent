@@ -3390,3 +3390,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix (`app/gst-statement.tsx`): card fonts back to the compact set (no 14 / customer 14 / GSTIN 11 / date 12 / total 15, normal padding); every card text capped with maxFontSizeMultiplier={1.1} so the phone's system font-size setting can no longer blow up the layout; number+date row allows wrapping as a last resort (full text ALWAYS renders, wraps only when the phone is genuinely too narrow). Amount block keeps shrink-to-fit.
 - Also fixed a duplicated JSX block left by an earlier edit (parse error → blank page).
 - Verified at 360px: INV-000020 full on one line; INV-000019 (large amount) wraps the date below the number with FULL text, nothing cut. Lint clean.
+
+## 2026-10-06 — GST card final layout (INV-020 form, no icon, title-case heading)
+- Latest mockup locked in: cards show SHORT invoice numbers — "INV-000020" → "INV-020" via displayInvNo() (strips leading zeros, min 3 digits; legal full number stays on PDF/detail sheet). This is what makes number+date fit one line.
+- Calendar icon REMOVED — date only (06/10/2026).
+- Heading: "Invoices in this Period" (title case, compact 13px).
+- Order: newest first (INV-020 → INV-019) — already guaranteed by date-desc/number-desc sort.
+- Card design/colors/spacing/font otherwise untouched. Verified: INV-020/INV-019 full + ordered, full dates, no truncation. Lint clean.

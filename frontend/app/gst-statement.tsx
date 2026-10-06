@@ -97,6 +97,15 @@ function periodRange(p: Period): { start: string; end: string; label: string } {
   };
 }
 
+/** Card display number: strip excess leading zeros so it always fits
+ *  on one line — "INV-000020" shows as "INV-020" (minimum 3 digits;
+ *  the legal full number stays on the PDF and detail sheet). */
+const displayInvNo = (n: string) =>
+  n.replace(
+    /^([A-Za-z]+-?)0*(\d+)$/,
+    (_, prefix: string, digits: string) => prefix + digits.padStart(3, "0"),
+  );
+
 export default function GstStatementScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
@@ -537,11 +546,11 @@ export default function GstStatementScreen() {
         {/* Invoice list */}
         <View style={styles.listTitleRow}>
           <Ionicons
-            name="document-text-outline"
-            size={22}
+            name="document-text"
+            size={20}
             color={colors.brandPrimary}
           />
-          <Text style={styles.listTitle}>INVOICES IN THIS PERIOD</Text>
+          <Text style={styles.listTitle}>Invoices in this Period</Text>
         </View>
         {invoices.length === 0 ? (
           <View style={styles.emptyWrap}>
@@ -558,22 +567,16 @@ export default function GstStatementScreen() {
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.invTopRow}>
-                  {/* Mockup look with a hard guarantee: maxFontSizeMultiplier
-                      caps the PHONE's system font scaling (the real cause
-                      of "INV-00…" truncation on the client's device) and
-                      the row wraps as a last resort — the full invoice
-                      number + full date ALWAYS render. */}
+                  {/* Short invoice number + full date, icon-free (per
+                      client). maxFontSizeMultiplier caps the phone's
+                      system font scaling so nothing ever truncates;
+                      the row wraps only as a last resort. */}
                   <Text style={styles.invNo} maxFontSizeMultiplier={1.1}>
-                    {it.number}
+                    {displayInvNo(it.number)}
                   </Text>
                   <Text style={styles.invDivider} maxFontSizeMultiplier={1.1}>
                     |
                   </Text>
-                  <Ionicons
-                    name="calendar-outline"
-                    size={14}
-                    color={colors.muted}
-                  />
                   <Text style={styles.invDate} maxFontSizeMultiplier={1.1}>
                     {formatDate(it.date)}
                   </Text>
