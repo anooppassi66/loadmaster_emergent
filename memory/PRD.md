@@ -3350,3 +3350,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   • Total Expenses ₹21,510 → ₹23,010 ✅
   • Remaining Balance ₹25,490 → ₹23,990 ✅
   • New "Advance used · HP Pump 25L · −₹1,500" row shows on 06-10-2026 section with correct Remaining ₹26,990 after it. Test entry re-soft-deleted. Lint clean.
+
+## 2026-10-06 — NEW: GST Statement page (Zoho Books-style report)
+- User asked for a clean accounting-style GST summary design. Reviewed existing state: /invoices = plain document list, /gst-pending = filing checklist, CGST/SGST split existed only inside PDFs — no on-screen GST dashboard.
+- NEW `/app/frontend/app/gst-statement.tsx` (read-only report over existing invoices — creation workflow untouched):
+  • Period picker: ‹ › month chevrons + chips This Month / Last Month / Last 3 Months / This FY (Indian FY Apr–Mar).
+  • Search: customer / GSTIN / invoice number.
+  • Green summary card: TAXABLE, CGST (effective %), SGST (effective %), IGST 0% (₹0.00 — data model has no IGST yet), divider, GRAND TOTAL + "N invoices · M customers".
+  • Export row: PDF (full statement HTML: biz header + summary + invoice table + totals), Share (WhatsApp with PDF + summary text), Excel (CSV: native via expo-file-system legacy + expo-sharing; web via blob download).
+  • Invoice cards (number, DD/MM/YYYY date, customer · GSTIN, Taxable + GST, Total, chevron) → tap opens detail bottom-sheet: per-item name/HSN/qty×rate/taxable, CGST/SGST split per item, Taxable/CGST/SGST/IGST/Grand Total block, PDF + Share buttons (reuses buildQuoteHTML/sharePdf/shareToWhatsApp + business settings).
+- Entry points: Home tile "GST Statement" (mdi file-chart-outline, canAccessReports) after Invoice tile; "GST" header button on the /invoices page (QuotesList, invoice-only).
+- Verified live (admin Ravindar): October 2026 → Taxable ₹1,23,095 · CGST ₹3,077.38 · SGST ₹3,077.38 · IGST ₹0.00 · Grand ₹1,29,249.75 (2 invoices · 1 customer); cards for INV-000020/000019; detail sheet with item HSN + tax split + Grand Total; Last Month chip switches to September; search "Twins" filters. Lint clean.

@@ -245,6 +245,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 <Text style={styles.headerNewBtnText}>Quote</Text>
               </Pressable>
             ) : null}
+            {fixedType === "invoice" ? (
+              <Pressable
+                testID="qh-gst-statement"
+                onPress={() => router.push("/gst-statement")}
+                hitSlop={8}
+                style={styles.headerInvBtn}
+              >
+                <Ionicons name="stats-chart-outline" size={16} color="#fff" />
+                <Text style={styles.headerNewBtnText}>GST</Text>
+              </Pressable>
+            ) : null}
             {fixedType !== "quote" ? (
               <Pressable
                 testID="qh-new-invoice"

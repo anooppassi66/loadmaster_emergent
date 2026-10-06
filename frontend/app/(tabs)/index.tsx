@@ -659,6 +659,16 @@ export default function HomeScreen() {
             ) : null}
             {hasAccess(me, "canAccessReports") ? (
               <ActionTile
+                testID="home-action-gst-statement"
+                iconSet="mdi"
+                iconName="file-chart-outline"
+                label="GST Statement"
+                onPress={() => router.push("/gst-statement")}
+                iconColor="#0D9488"
+              />
+            ) : null}
+            {hasAccess(me, "canAccessReports") ? (
+              <ActionTile
                 testID="home-action-gst-purchase-bills"
                 iconSet="mdi"
                 iconName="file-document-outline"
