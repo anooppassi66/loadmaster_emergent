@@ -1,7 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -359,49 +358,47 @@ export default function SupervisorBalanceDetailScreen() {
   };
   // DELETE scoped to a single advance date — only the advance rows
   // for that date are removed. Loads, usage expenses, and settlements
-  // are left untouched.
+  // are left untouched. Uses an in-app confirmation modal instead of
+  // Alert.alert: Alert is a complete no-op on web and unreliable when
+  // modals are involved on Android — the button looked broken/errored
+  // to the client (Oct 2026).
+  const [deleteSectionTarget, setDeleteSectionTarget] = useState<{
+    date: string;
+  } | null>(null);
   const deleteSectionAdvance = (sec: { date: string }) => {
-    Alert.alert(
-      "Delete Advance?",
-      `Remove all advance entries recorded on ${formatSecDate(sec.date)}? Loads and settlements on this date are kept.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            if (!snapshot) return;
-            const targets = snapshot.rows.filter(
-              (r) =>
-                r.kind === "advance" &&
-                (r.date || "").slice(0, 10) === sec.date &&
-                r.amount > 0,
-            );
-            let removed = 0;
-            for (const r of targets) {
-              const raw = r.id.replace(/^[LE]:/, "");
-              try {
-                if (r.id.startsWith("L:")) {
-                  await deleteSupervisorLedgerEntry(raw);
-                } else {
-                  await deleteExpense(raw);
-                }
-                removed++;
-              } catch {
-                /* best-effort — continue */
-              }
-            }
-            toast.show(
-              removed
-                ? `Deleted ${removed} advance ${removed === 1 ? "entry" : "entries"}`
-                : "Nothing to delete",
-              removed ? "success" : "info",
-            );
-            await load();
-          },
-        },
-      ],
+    setDeleteSectionTarget(sec);
+  };
+  const confirmDeleteSectionAdvance = async () => {
+    const sec = deleteSectionTarget;
+    setDeleteSectionTarget(null);
+    if (!sec || !snapshot) return;
+    const targets = snapshot.rows.filter(
+      (r) =>
+        r.kind === "advance" &&
+        (r.date || "").slice(0, 10) === sec.date &&
+        r.amount > 0,
     );
+    let removed = 0;
+    for (const r of targets) {
+      const raw = r.id.replace(/^[LE]:/, "");
+      try {
+        if (r.id.startsWith("L:")) {
+          await deleteSupervisorLedgerEntry(raw);
+        } else {
+          await deleteExpense(raw);
+        }
+        removed++;
+      } catch {
+        /* best-effort — continue */
+      }
+    }
+    toast.show(
+      removed
+        ? `Deleted ${removed} advance ${removed === 1 ? "entry" : "entries"}`
+        : "Nothing to delete",
+      removed ? "success" : "info",
+    );
+    await load();
   };
   const submitAdvance = async () => {
     const a = parseFloat(amount);
@@ -1087,6 +1084,54 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Delete-advance confirmation — in-app modal (Alert.alert is a
+          no-op on web and unreliable over modals on Android). */}
+      <Modal
+        visible={!!deleteSectionTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteSectionTarget(null)}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIconWrap}>
+              <Ionicons name="trash-outline" size={22} color="#B91C1C" />
+            </View>
+            <Text style={styles.confirmTitle}>Delete Advance?</Text>
+            <Text style={styles.confirmMsg}>
+              {deleteSectionTarget
+                ? `Remove all advance entries recorded on ${formatSecDate(deleteSectionTarget.date)}? Loads and settlements on this date are kept.`
+                : ""}
+            </Text>
+            <View style={styles.confirmRow}>
+              <Pressable
+                testID="advsec-del-cancel"
+                onPress={() => setDeleteSectionTarget(null)}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.confirmBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="advsec-del-confirm"
+                onPress={confirmDeleteSectionAdvance}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  styles.confirmBtnDanger,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={[styles.confirmBtnText, { color: "#FFFFFF" }]}>
+                  Delete
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1312,6 +1357,67 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     color: colors.muted,
+  },
+  // Delete-advance confirmation modal
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  confirmCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "center",
+  },
+  confirmIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FEE2E2",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.sm,
+  },
+  confirmTitle: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginBottom: 4,
+  },
+  confirmMsg: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+    textAlign: "center",
+    marginBottom: spacing.md,
+  },
+  confirmRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    width: "100%",
+  },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    backgroundColor: colors.surfaceSecondary,
+  },
+  confirmBtnDanger: {
+    backgroundColor: "#B91C1C",
+    borderColor: "#B91C1C",
+  },
+  confirmBtnText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
   modalBtnPrimary: {
     backgroundColor: colors.brandPrimary,
