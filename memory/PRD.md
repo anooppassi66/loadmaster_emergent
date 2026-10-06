@@ -3361,3 +3361,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   • Invoice cards (number, DD/MM/YYYY date, customer · GSTIN, Taxable + GST, Total, chevron) → tap opens detail bottom-sheet: per-item name/HSN/qty×rate/taxable, CGST/SGST split per item, Taxable/CGST/SGST/IGST/Grand Total block, PDF + Share buttons (reuses buildQuoteHTML/sharePdf/shareToWhatsApp + business settings).
 - Entry points: Home tile "GST Statement" (mdi file-chart-outline, canAccessReports) after Invoice tile; "GST" header button on the /invoices page (QuotesList, invoice-only).
 - Verified live (admin Ravindar): October 2026 → Taxable ₹1,23,095 · CGST ₹3,077.38 · SGST ₹3,077.38 · IGST ₹0.00 · Grand ₹1,29,249.75 (2 invoices · 1 customer); cards for INV-000020/000019; detail sheet with item HSN + tax split + Grand Total; Last Month chip switches to September; search "Twins" filters. Lint clean.
+
+## 2026-10-06 — GST Statement: font consistency fix
+- User: no new/custom fonts — same app font for headings, month, tabs, search, summary, amounts, invoice details, buttons, labels; design/layout unchanged.
+- `app/gst-statement.tsx`: removed every `fontFamily: monoFont` override (amounts, invoice numbers, detail modal values) and the unused monoFont import; dropped the `.mono` class in the statement PDF HTML so the PDF uses one clean font too. Sizes/weights/colours untouched — only the font family now matches the app default everywhere.
+- Verified via screenshots (page + invoice detail sheet): all text renders in the app font. Lint clean.

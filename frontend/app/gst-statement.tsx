@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import {
@@ -186,7 +186,7 @@ export default function GstStatementScreen() {
         (it, i) => `
         <tr>
           <td>${i + 1}</td>
-          <td class="mono">${it.number}</td>
+          <td>${it.number}</td>
           <td>${formatDate(it.date)}</td>
           <td>${it.billToName}${it.billToGstin ? `<div class="gstin">${it.billToGstin}</div>` : ""}</td>
           <td class="r">${formatCurrency(it.subTotal)}</td>
@@ -209,7 +209,6 @@ export default function GstStatementScreen() {
       th{background:#F1F5F9;text-align:left;font-size:10px;letter-spacing:.4px;text-transform:uppercase;color:#475569;padding:8px}
       td{padding:8px;border-bottom:1px solid #E2E8F0;vertical-align:top}
       .r{text-align:right}
-      .mono{font-family:ui-monospace,Menlo,monospace}
       .gstin{font-size:10px;color:#64748B}
       .strong{font-weight:800}
       tfoot td{font-weight:800;border-top:2px solid #0F172A;border-bottom:none}
@@ -760,7 +759,6 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   summaryVal: {
-    fontFamily: monoFont,
     fontSize: 16,
     fontWeight: "900",
     color: colors.onSurface,
@@ -780,7 +778,6 @@ const styles = StyleSheet.create({
   grandLbl: { fontSize: 11, fontWeight: "900", color: "#166534", letterSpacing: 0.5 },
   grandSub: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
   grandVal: {
-    fontFamily: monoFont,
     fontSize: 22,
     fontWeight: "900",
     color: "#16A34A",
@@ -826,7 +823,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   invTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  invNo: { fontFamily: monoFont, fontSize: 13, fontWeight: "900", color: colors.brandPrimary },
+  invNo: { fontSize: 13, fontWeight: "900", color: colors.brandPrimary },
   invDate: { fontSize: 11, fontWeight: "700", color: colors.muted },
   invCustomer: {
     fontSize: 13,
@@ -838,7 +835,6 @@ const styles = StyleSheet.create({
   invAmt: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary },
   invRight: { alignItems: "flex-end", gap: 4 },
   invTotal: {
-    fontFamily: monoFont,
     fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
@@ -857,7 +853,7 @@ const styles = StyleSheet.create({
     maxHeight: "85%",
   },
   detailHead: { flexDirection: "row", alignItems: "flex-start", marginBottom: spacing.sm },
-  detailNo: { fontFamily: monoFont, fontSize: 17, fontWeight: "900", color: colors.brandPrimary },
+  detailNo: { fontSize: 17, fontWeight: "900", color: colors.brandPrimary },
   detailMeta: { fontSize: 13, fontWeight: "700", color: colors.onSurface, marginTop: 2 },
   detailGstin: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
   itemRow: {
@@ -871,7 +867,7 @@ const styles = StyleSheet.create({
   itemName: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
   itemMeta: { fontSize: 11, fontWeight: "700", color: colors.muted, marginTop: 2 },
   itemTax: { fontSize: 11, fontWeight: "700", color: colors.onSurfaceSecondary, marginTop: 2 },
-  itemTotal: { fontFamily: monoFont, fontSize: 13, fontWeight: "900", color: colors.onSurface },
+  itemTotal: { fontSize: 13, fontWeight: "900", color: colors.onSurface },
   detailTotals: { marginTop: spacing.sm },
   detailTotalRow: {
     flexDirection: "row",
@@ -879,7 +875,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   detailTotalLbl: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
-  detailTotalVal: { fontFamily: monoFont, fontSize: 13, fontWeight: "800", color: colors.onSurface },
+  detailTotalVal: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
   detailGrandRow: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
@@ -887,7 +883,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   detailGrandLbl: { fontSize: 14, fontWeight: "900", color: colors.onSurface },
-  detailGrandVal: { fontFamily: monoFont, fontSize: 16, fontWeight: "900", color: "#16A34A" },
+  detailGrandVal: { fontSize: 16, fontWeight: "900", color: "#16A34A" },
   detailActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   detailActionBtn: {
     flex: 1,
