@@ -3384,3 +3384,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## 2026-10-06 — GST Statement card: single-line shrink-to-fit (mockup-exact)
 - User clarified the mockup (full INV-000020 · 06/10/2026 on ONE line) is the exact reference; truncation ("INV-00…") was the defect. Replaced the wrap approach with shrink-to-fit: invoice number (min scale 0.6) and date (0.7) use numberOfLines=1 + adjustsFontSizeToFit so the FULL text always renders on a single line on any phone width; amount block shrink floor 0.55. Layout otherwise matches the mockup (blue accent bar, divider, calendar icon, GSTIN, light-blue amount block + blue chevron).
 - Verified at 360px + 390px: full numbers/dates on one line, no truncation. Lint clean.
+
+## 2026-10-06 — GST card final: smaller fonts + never-cut numbers/dates
+- User: decrease font size AND show full invoice number/date (no cut letters). Root cause of recurring truncation: the client's phone uses enlarged SYSTEM font scaling, and RN's adjustsFontSizeToFit is a no-op on Android/web for row text.
+- Fix (`app/gst-statement.tsx`): card fonts back to the compact set (no 14 / customer 14 / GSTIN 11 / date 12 / total 15, normal padding); every card text capped with maxFontSizeMultiplier={1.1} so the phone's system font-size setting can no longer blow up the layout; number+date row allows wrapping as a last resort (full text ALWAYS renders, wraps only when the phone is genuinely too narrow). Amount block keeps shrink-to-fit.
+- Also fixed a duplicated JSX block left by an earlier edit (parse error → blank page).
+- Verified at 360px: INV-000020 full on one line; INV-000019 (large amount) wraps the date below the number with FULL text, nothing cut. Lint clean.

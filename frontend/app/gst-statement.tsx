@@ -537,8 +537,8 @@ export default function GstStatementScreen() {
         {/* Invoice list */}
         <View style={styles.listTitleRow}>
           <Ionicons
-            name="document-text"
-            size={20}
+            name="document-text-outline"
+            size={22}
             color={colors.brandPrimary}
           />
           <Text style={styles.listTitle}>INVOICES IN THIS PERIOD</Text>
@@ -558,38 +558,39 @@ export default function GstStatementScreen() {
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.invTopRow}>
-                  {/* Single line, exactly like the reference mockup —
-                      number & date SHRINK to fit (never truncate, never
-                      wrap). minimumFontScale 0.6/0.7 guarantees the full
-                      "INV-000020 · 06/10/2026" even on narrow phones. */}
-                  <Text
-                    style={styles.invNo}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.6}
-                  >
+                  {/* Mockup look with a hard guarantee: maxFontSizeMultiplier
+                      caps the PHONE's system font scaling (the real cause
+                      of "INV-00…" truncation on the client's device) and
+                      the row wraps as a last resort — the full invoice
+                      number + full date ALWAYS render. */}
+                  <Text style={styles.invNo} maxFontSizeMultiplier={1.1}>
                     {it.number}
                   </Text>
-                  <Text style={styles.invDivider}>|</Text>
+                  <Text style={styles.invDivider} maxFontSizeMultiplier={1.1}>
+                    |
+                  </Text>
                   <Ionicons
                     name="calendar-outline"
-                    size={13}
+                    size={14}
                     color={colors.muted}
                   />
-                  <Text
-                    style={styles.invDate}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.7}
-                  >
+                  <Text style={styles.invDate} maxFontSizeMultiplier={1.1}>
                     {formatDate(it.date)}
                   </Text>
                 </View>
-                <Text style={styles.invCustomer} numberOfLines={1}>
+                <Text
+                  style={styles.invCustomer}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.1}
+                >
                   {it.billToName}
                 </Text>
                 {it.billToGstin ? (
-                  <Text style={styles.invGstin} numberOfLines={1}>
+                  <Text
+                    style={styles.invGstin}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.1}
+                  >
                     {it.billToGstin}
                   </Text>
                 ) : null}
@@ -600,12 +601,13 @@ export default function GstStatementScreen() {
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.55}
+                  maxFontSizeMultiplier={1.1}
                 >
                   {formatCurrency(it.total)}
                 </Text>
                 <Ionicons
                   name="chevron-forward"
-                  size={16}
+                  size={18}
                   color={colors.brandPrimary}
                 />
               </View>
@@ -846,7 +848,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   listTitle: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: 0.4,
@@ -866,7 +868,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.sm,
   },
-  invTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  invTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    rowGap: 2,
+  },
   invNo: { fontSize: 14, fontWeight: "900", color: colors.brandPrimary },
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
   invDate: { fontSize: 12, fontWeight: "600", color: colors.muted },
@@ -874,7 +882,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
-    marginTop: 4,
+    marginTop: 5,
   },
   invGstin: {
     fontSize: 11,
@@ -883,14 +891,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   invAmountWrap: {
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 4,
     backgroundColor: "#EFF6FF",
     borderRadius: radius.md,
     paddingHorizontal: 8,
-    paddingVertical: 10,
-    maxWidth: 155,
+    maxWidth: 160,
     flexShrink: 0,
   },
   invTotal: {
