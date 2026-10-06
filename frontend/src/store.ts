@@ -2946,7 +2946,15 @@ export async function getDriverBalance(driverId: string): Promise<{
   );
   const walletAdvances = advances.filter(walletOnly);
   const usages = expenses.filter(
-    (e) => (e.category || "").toLowerCase() === "driver advance used",
+    (e) =>
+      (e.category || "").toLowerCase() === "driver advance used" ||
+      // Diesel/Fuel entries recorded from the ledger "Add Diesel / Fuel"
+      // button are generic wallet usages — they deduct from the driver's
+      // advance balance just like a trip purchase. Matching on
+      // category OR note so legacy rows (noted "diesel"/"fuel" without
+      // a category) also roll in. (Oct 2026)
+      /diesel|fuel/i.test(e.category || "") ||
+      /diesel|fuel/i.test(e.note || ""),
   );
   const settlements = expenses.filter(
     (e) => (e.category || "").toLowerCase() === "driver salary",

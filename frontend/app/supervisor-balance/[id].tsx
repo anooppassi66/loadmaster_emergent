@@ -16,6 +16,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   addDriverAdvance,
   addDriverSettlement,
+  addExpense,
   addSupervisorAdvance,
   addSupervisorSettlement,
   deleteExpense,
@@ -73,6 +74,17 @@ export default function SupervisorBalanceDetailScreen() {
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [driverUserId, setDriverUserId] = useState<string | null>(null);
   const [addAdvanceOpen, setAddAdvanceOpen] = useState(false);
+  // Dedicated "Add Diesel / Fuel" sheet — captures amount, date and an
+  // optional note (pump name / litres) and posts an expense entry
+  // categorised "Diesel/Fuel" so the summary tile and ledger rows pick
+  // it up automatically (Oct 2026 client request).
+  const [addFuelOpen, setAddFuelOpen] = useState(false);
+  const [fuelAmount, setFuelAmount] = useState("");
+  const [fuelNote, setFuelNote] = useState("");
+  const [fuelDate, setFuelDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [fuelSaving, setFuelSaving] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   // Date the settlement posts to. Editable in the modal (YYYY-MM-DD).
   // Section SETTLE prefills the section's own date so that section
@@ -321,6 +333,44 @@ export default function SupervisorBalanceDetailScreen() {
     setSettleDate(new Date().toISOString().slice(0, 10));
     setSettleAdvanceDate(null);
     setSettleOpen(true);
+  };
+  // Reset + open the dedicated Diesel / Fuel sheet. Amount is the only
+  // required field; today's date and an empty note are the defaults.
+  const openAddFuel = () => {
+    setFuelAmount("");
+    setFuelNote("");
+    setFuelDate(new Date().toISOString().slice(0, 10));
+    setAddFuelOpen(true);
+  };
+  const saveFuel = async () => {
+    const amt = Number((fuelAmount || "").replace(/,/g, ""));
+    if (!amt || amt <= 0) {
+      toast.show("Enter a valid fuel amount", "error");
+      return;
+    }
+    setFuelSaving(true);
+    try {
+      // Diesel/Fuel is just a regular wallet expense with a fixed
+      // category — the snapshot picker in store.ts matches it by
+      // /diesel|fuel/i to roll into totalDiesel and the ledger rows
+      // flow through as "usage" items on the matching advance date.
+      await addExpense({
+        date: fuelDate,
+        category: "Diesel/Fuel",
+        amount: amt,
+        note: fuelNote.trim() || undefined,
+        driverId: isDriver ? supervisorId : null,
+        createdByUserId: isDriver ? null : supervisorId,
+        paymentSource: "advance",
+      });
+      toast.show("Diesel / Fuel entry saved", "success");
+      setAddFuelOpen(false);
+      await load();
+    } catch (e: any) {
+      toast.show(e?.message || "Could not save fuel entry", "error");
+    } finally {
+      setFuelSaving(false);
+    }
   };
 
   // ── Section-level actions (SETTLE / EDIT / DELETE per advance date)
@@ -602,6 +652,25 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </View>
 
+        {/* Primary quick-action — the ONE missing input flow before
+            today: diesel/fuel paid out of the advance wallet. Taps open
+            a dedicated amount+note sheet; the saved entry rolls into
+            the Diesel/Fuel summary tile above and shows up as a usage
+            row on the matching advance date card below. */}
+        <View style={styles.quickActions}>
+          <Pressable
+            testID="ledger-add-fuel"
+            onPress={openAddFuel}
+            style={({ pressed }) => [
+              styles.fuelBtn,
+              pressed && { opacity: 0.9 },
+            ]}
+          >
+            <Ionicons name="car-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.fuelBtnText}>Add Diesel / Fuel</Text>
+          </Pressable>
+        </View>
+
         <View style={{ height: spacing.sm }} />
 
         {/* ── ADVANCE PAYMENTS — DATE WISE ──────────────────────────
@@ -866,6 +935,79 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Add Diesel / Fuel modal — standalone sheet so the admin never
+          has to leave the ledger page. Saves as an expense with
+          category "Diesel/Fuel"; the summary + usage rows pick it up. */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={addFuelOpen}
+        onRequestClose={() => setAddFuelOpen(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalWrap}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Add Diesel / Fuel</Text>
+            <Text style={styles.modalHint}>
+              Fuel paid out of {isDriver ? driverName : supervisor?.name || "their"}&rsquo;s advance
+              wallet. It will reduce the Remaining Balance and appear
+              under Diesel / Fuel.
+            </Text>
+            <TextInput
+              testID="fuel-amount"
+              placeholder="₹ Amount"
+              placeholderTextColor={colors.muted}
+              keyboardType="decimal-pad"
+              value={fuelAmount}
+              onChangeText={setFuelAmount}
+              style={styles.input}
+              autoFocus
+            />
+            <TextInput
+              testID="fuel-date"
+              placeholder="Date (YYYY-MM-DD)"
+              placeholderTextColor={colors.muted}
+              value={fuelDate}
+              onChangeText={setFuelDate}
+              style={styles.input}
+            />
+            <TextInput
+              testID="fuel-note"
+              placeholder="Pump / Litres (optional)"
+              placeholderTextColor={colors.muted}
+              value={fuelNote}
+              onChangeText={setFuelNote}
+              style={styles.input}
+            />
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setAddFuelOpen(false)}
+                style={[styles.modalBtn, styles.modalBtnGhost]}
+              >
+                <Text style={styles.modalBtnGhostText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="fuel-save"
+                disabled={fuelSaving}
+                onPress={saveFuel}
+                style={[
+                  styles.modalBtn,
+                  styles.modalBtnPrimary,
+                  fuelSaving && { opacity: 0.6 },
+                ]}
+              >
+                <Text style={styles.modalBtnText}>
+                  {fuelSaving ? "Saving…" : "Save Fuel"}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
 
       {/* Settle modal */}
       <Modal
@@ -1196,6 +1338,28 @@ const styles = StyleSheet.create({
   summaryCell: {
     width: "50%",
     paddingVertical: 6,
+  },
+  // Quick-action row above Advance Payments (Add Diesel / Fuel button)
+  quickActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  fuelBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandPrimary,
+  },
+  fuelBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
   },
   summaryCellLabel: {
     fontSize: 10,

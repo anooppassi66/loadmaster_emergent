@@ -3336,3 +3336,17 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix: stacked in-app confirmation Modal ("Delete Advance? …" Cancel/Delete, testIDs advsec-del-cancel / advsec-del-confirm) + confirmDeleteSectionAdvance handler (same delete logic: only that date's advance rows, loads/settlements kept). Alert import removed.
 - Verified live: modal opens on DELETE, Cancel keeps data, Delete removes the section's advance entries and updates balances.
 - ⚠️ INCIDENT (resolved): while testing the delete, the user was simultaneously editing Ranj's advances on their phone — they deleted the old ₹20,000 advance and created a NEW ₹30,000 advance dated 2026-10-06, the SAME date as my ₹5 test row. My section-delete test removed both. I restored the user's ₹30,000 advance (expenses.muw5wud6-qobqrm7 deleted=false) immediately and re-verified it shows on the ledger. My ₹5 test row stays deleted. Lesson: never run destructive delete tests on live data the user is actively editing.
+
+## 2026-10-06 — Diesel / Fuel workflow added
+- User asked: Trip Purchases and Diesel/Fuel both show on the ledger but Diesel/Fuel is always ₹0 — no clear way to input or deduct it. Requested a clean workflow.
+- Decision (after suggesting A/B/C options): **Option A** (ledger-page button) only. Driver-app bhatta sheet writes to the `bhattas` collection (per-trip allowance), not `expenses`, so adding a Diesel/Fuel chip there would mix two different data models — wrong fit. Admin/supervisor manages the advance wallet, so the input belongs on the ledger page.
+- `app/supervisor-balance/[id].tsx`:
+  • Prominent primary button "🚗 Add Diesel / Fuel" (testID `ledger-add-fuel`) between the Summary pane and the Advance Payments section head — same brand colour as the hero.
+  • Dedicated modal with Amount / Date / Pump / Litres (optional). testIDs fuel-amount, fuel-date, fuel-note, fuel-save.
+  • `saveFuel()` calls `addExpense({ category:"Diesel/Fuel", driverId, paymentSource:"advance", … })` and reloads the snapshot.
+- `src/store.ts` `getDriverBalance`: expenses matching /diesel|fuel/i on category OR note are now included in `usages` (so they deduct from totalExpenses + remaining and roll into totalDiesel via the existing filter). Previously only "Driver Advance Used" counted — a diesel entry would save to DB but never move the hero numbers.
+- Verified live (admin Ravindar, Ranj driver, ₹1,500 HP Pump 25L):
+  • Diesel/Fuel tile ₹0 → ₹1,500 ✅
+  • Total Expenses ₹21,510 → ₹23,010 ✅
+  • Remaining Balance ₹25,490 → ₹23,990 ✅
+  • New "Advance used · HP Pump 25L · −₹1,500" row shows on 06-10-2026 section with correct Remaining ₹26,990 after it. Test entry re-soft-deleted. Lint clean.
