@@ -3376,3 +3376,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## 2026-10-06 — GST Statement: card font sizes reduced
 - User asked to decrease font size on the invoice list. Scaled the card + section header down one notch (inv no 16→14, customer 15→14, GSTIN 12→11, date 13→12, total 16→15, section title 15→13); layout/design unchanged. Verified via screenshot. Lint clean.
+
+## 2026-10-06 — GST Statement: invoice no & date never truncate
+- User: "INV-00…" and "06/10/…" were truncating on their phone. Fix: removed numberOfLines/adjustsFontSizeToFit from the invoice number + date and made the row flexWrap — text wraps to a second line instead of clipping, so the FULL invoice number and FULL DD/MM/YYYY date always render on any phone width.
+- Verified at 360px viewport: INV-000020 / INV-000019 + 06/10/2026 / 05/10/2026 all fully visible. Lint clean.

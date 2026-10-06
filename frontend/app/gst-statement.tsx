@@ -558,28 +558,18 @@ export default function GstStatementScreen() {
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.invTopRow}>
-                  <Text
-                    style={styles.invNo}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.75}
-                  >
-                    {it.number}
-                  </Text>
+                  {/* Full invoice number + date always visible — text
+                      wraps instead of truncating ("INV-00…"), and the
+                      row itself wraps so narrow phones never clip the
+                      date either. */}
+                  <Text style={styles.invNo}>{it.number}</Text>
                   <Text style={styles.invDivider}>|</Text>
                   <Ionicons
                     name="calendar-outline"
-                    size={14}
+                    size={13}
                     color={colors.muted}
                   />
-                  <Text
-                    style={styles.invDate}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                  >
-                    {formatDate(it.date)}
-                  </Text>
+                  <Text style={styles.invDate}>{formatDate(it.date)}</Text>
                 </View>
                 <Text style={styles.invCustomer} numberOfLines={1}>
                   {it.billToName}
@@ -862,7 +852,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     gap: spacing.sm,
   },
-  invTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  invTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+    rowGap: 2,
+  },
   invNo: { fontSize: 14, fontWeight: "900", color: colors.brandPrimary },
   invDivider: { fontSize: 12, fontWeight: "400", color: colors.border },
   invDate: { fontSize: 12, fontWeight: "600", color: colors.muted },
