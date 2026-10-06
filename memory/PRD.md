@@ -3373,3 +3373,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   • Card = white, rounded, 4px blue left accent bar. Row 1: blue invoice number | divider | calendar icon + date. Row 2: bold customer name. Row 3: grey GSTIN. Right: big bold total on a light-blue (#EFF6FF) block + blue chevron. Taxable/GST line removed from the card (still in the detail sheet).
   • Long numbers auto-shrink (adjustsFontSizeToFit) so invoice numbers never wrap.
 - Verified live: both INV-000020 and INV-000019 render on single lines exactly like the mockup; tap → detail sheet still works. Lint clean.
+
+## 2026-10-06 — GST Statement: card font sizes reduced
+- User asked to decrease font size on the invoice list. Scaled the card + section header down one notch (inv no 16→14, customer 15→14, GSTIN 12→11, date 13→12, total 16→15, section title 15→13); layout/design unchanged. Verified via screenshot. Lint clean.
