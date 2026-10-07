@@ -3453,3 +3453,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   **5. Storage model (no schema change)**: PAY writes the SAME supervisor_ledger / driver settlement row with an internal `[REIM] ` note prefix. Balance math (`getSupervisorBalance` + `getDriverBalance`) and the sections memo subtract REIM rows from totalSettled (making remaining climb toward ₹0 from the red side); the UI strips the tag for display, titles the row "Paid to Driver by Owner", shows `+₹X` in green, and keeps the running "Rem:" column consistent.
   **6. Delete cascade** continues as before (available only at Remaining = ₹0; confirmation modal lists counts of advance payments / trips / expenses / settlements; permanent deletion propagates everywhere via sync tombstones).
 - Testing: iteration_55 — PAY E2E + partial PAY + accounting cap (clamp) + delete cascade + COLLECT regression + top-summary math all PASS live on Giri's future-date test section; zero test residue post-cleanup; no console errors.
+
+## 2026-10-07 — Advance card polish + driver-role buttons unlocked
+- FONT/LAYOUT polish on the advance date card (client feedback "fonts peddaga unnayi", bottom section cramped):
+  - Root cause of "big fonts": client phone runs enlarged system fonts → every Text in the card now has maxFontSizeMultiplier={1.1} (same rule as GST cards). Base sizes also trimmed: date 15→14, total 20→17, row title 14→13, row sub 12→11, amounts 15→14, Rem 11→10.5, row padding 10→8, card margin 16→12.
+  - Bottom section redesigned: slim ONE-LINE status strip (🟡 "Pending · ₹X to Owner" / 🟢 "Advance Fully Settled" / 🔵 "Overpaid · Owner to pay Driver ₹X") + SEPARATE right-aligned actions row (EDIT ghost always; COLLECT/PAY compact pill or DELETE ghost at ₹0). Amount no longer duplicated inside the button.
+  - Payment rows: edit/delete icons moved from under-title to compact 13px right-side ghosts next to amount; subtitle = "12:05 PM · Given by Sandeep".
+- DRIVER ROLE FIX (client: "driver advance page not showing pay/delete/edit buttons, only showing admin and supervisor"):
+  - Removed the readOnly gate in `app/driver-advance-history/[id].tsx` (was `me?.role === "driver"` hiding Delete + View Trip). All roles now see the same actions.
+  - The ledger page `/supervisor-balance/[id]?type=driver` never had a gate — drivers opening MY WALLET already get COLLECT/PAY/EDIT/DELETE.
+  - Updated stale _layout.tsx comment accordingly.
+- Verified live: Giri's card shows new strip + compact COLLECT pill + EDIT; lint clean; expo restarted.
+- NOTE: driver-role login couldn't be E2E-tested (Sathi's PIN 5555 is stale — "Phone number and PIN do not match"). Ask user for a current driver PIN to verify on a driver session.

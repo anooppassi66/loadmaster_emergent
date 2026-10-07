@@ -823,17 +823,28 @@ export default function SupervisorBalanceDetailScreen() {
                     total advance on the right. One calm row, no noise. */}
                 <View style={styles.advSecHeadRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.advSecDate}>
+                    <Text
+                      style={styles.advSecDate}
+                      maxFontSizeMultiplier={1.1}
+                    >
                       {formatSecDate(sec.date)}
                     </Text>
-                    <Text style={styles.advSecDateSub}>
+                    <Text
+                      style={styles.advSecDateSub}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.1}
+                    >
                       Advance Amount
                       {sec.payments.length > 1
                         ? ` · ${sec.payments.length} payments`
                         : ""}
                     </Text>
                   </View>
-                  <Text style={styles.advSecTotal}>
+                  <Text
+                    style={styles.advSecTotal}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.1}
+                  >
                     {formatCurrency(sec.advanceTotal)}
                   </Text>
                 </View>
@@ -861,51 +872,63 @@ export default function SupervisorBalanceDetailScreen() {
                           />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.advSecRowTitle}>
+                          <Text
+                            style={styles.advSecRowTitle}
+                            maxFontSizeMultiplier={1.1}
+                          >
                             {p.paymentMethod || "Payment"}
                           </Text>
-                          <Text style={styles.advSecRowSub}>
+                          <Text
+                            style={styles.advSecRowSub}
+                            maxFontSizeMultiplier={1.1}
+                          >
                             {[
-                              p.givenBy ? `Given by ${p.givenBy}` : null,
                               formatTimeHM(p.createdAt),
+                              p.givenBy ? `Given by ${p.givenBy}` : null,
                             ]
                               .filter(Boolean)
                               .join(" · ")}
                           </Text>
-                          <View style={styles.advSecRowActions}>
-                            <Pressable
-                              testID={`pay-edit-${p.id}`}
-                              onPress={() => openEdit(p)}
-                              hitSlop={8}
-                              style={({ pressed }) =>
-                                pressed && { opacity: 0.6 }
-                              }
-                            >
-                              <Ionicons
-                                name="create-outline"
-                                size={15}
-                                color={colors.muted}
-                              />
-                            </Pressable>
-                            <Pressable
-                              testID={`pay-del-${p.id}`}
-                              onPress={() => setDeleteRowTarget(p)}
-                              hitSlop={8}
-                              style={({ pressed }) =>
-                                pressed && { opacity: 0.6 }
-                              }
-                            >
-                              <Ionicons
-                                name="trash-outline"
-                                size={15}
-                                color={colors.muted}
-                              />
-                            </Pressable>
-                          </View>
                         </View>
-                        <Text style={styles.advSecPayAmt}>
+                        <Text
+                          style={styles.advSecPayAmt}
+                          maxFontSizeMultiplier={1.1}
+                        >
                           {formatCurrency(p.amount)}
                         </Text>
+                        {/* Compact ghost actions pinned to the right of
+                            the amount — keeps the title column clean
+                            and stops the icons from dominating the row. */}
+                        <View style={styles.advSecRowActions}>
+                          <Pressable
+                            testID={`pay-edit-${p.id}`}
+                            onPress={() => openEdit(p)}
+                            hitSlop={10}
+                            style={({ pressed }) =>
+                              pressed && { opacity: 0.6 }
+                            }
+                          >
+                            <Ionicons
+                              name="create-outline"
+                              size={13}
+                              color={colors.muted}
+                            />
+                          </Pressable>
+                          <Pressable
+                            testID={`pay-del-${p.id}`}
+                            onPress={() => setDeleteRowTarget(p)}
+                            hitSlop={10}
+                            style={({ pressed }) =>
+                              pressed && { opacity: 0.6 }
+                            }
+                          >
+                            <Ionicons
+                              name="trash-outline"
+                              size={13}
+                              color={colors.muted}
+                            />
+                          </Pressable>
+                        </View>
                       </View>
                     ))
                   : null}
@@ -942,14 +965,26 @@ export default function SupervisorBalanceDetailScreen() {
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.advSecRowTitle}>{it.title}</Text>
+                        <Text
+                          style={styles.advSecRowTitle}
+                          maxFontSizeMultiplier={1.1}
+                        >
+                          {it.title}
+                        </Text>
                         {formatTimeHM(it.sortKey) ? (
-                          <Text style={styles.advSecRowSub}>
+                          <Text
+                            style={styles.advSecRowSub}
+                            maxFontSizeMultiplier={1.1}
+                          >
                             {formatTimeHM(it.sortKey)}
                           </Text>
                         ) : null}
                         {it.lines.map((l, i) => (
-                          <Text key={i} style={styles.advSecRowSub}>
+                          <Text
+                            key={i}
+                            style={styles.advSecRowSub}
+                            maxFontSizeMultiplier={1.1}
+                          >
                             {l}
                           </Text>
                         ))}
@@ -961,6 +996,7 @@ export default function SupervisorBalanceDetailScreen() {
                             it.kind === "settlement" &&
                               styles.advSecSettleAmt,
                           ]}
+                          maxFontSizeMultiplier={1.1}
                         >
                           {it.kind === "settlement" &&
                           it.title === "Paid to Driver by Owner"
@@ -968,60 +1004,102 @@ export default function SupervisorBalanceDetailScreen() {
                             : "−"}
                           {formatCurrency(it.amount)}
                         </Text>
-                        <Text style={styles.advSecRem}>
+                        <Text
+                          style={styles.advSecRem}
+                          maxFontSizeMultiplier={1.1}
+                        >
                           Rem: {formatCurrency(it.remainingAfter)}
                         </Text>
                       </View>
                     </View>
                   ))
                 )}
-                {/* Status banner — the automatic message AND its
-                    action live in one inset panel so the card ends
-                    with a single clear statement instead of competing
-                    buttons (client rules, Oct 2026):
-                    Remaining > 0 → amber "to be given to Owner" +
-                                     dark SETTLE inside.
-                    Remaining = 0 → green "Advance Fully Settled" +
-                                     DELETE ghost inside (delete is
-                                     ONLY allowed once fully settled).
-                    Remaining < 0 → neutral gray, extra owed to the
-                                     driver/supervisor by the Owner. */}
+                {/* Status strip + actions row (client-approved
+                    redesign, Oct 2026): the automatic settlement
+                    status lives on a slim tinted strip; the actions
+                    sit on a separate right-aligned row below it, so
+                    the amount is stated exactly ONCE and the buttons
+                    never squeeze the message.
+                    > 0 → amber "Pending · ₹X to Owner" + COLLECT pill
+                    = 0 → green "Advance Fully Settled" + EDIT/DELETE
+                    < 0 → gray "Overpaid · Owner to pay …" + PAY pill */}
                 {sec.remaining === 0 ? (
                   <View
                     style={[
-                      styles.advSecBanner,
+                      styles.advSecStatusStrip,
                       { backgroundColor: "#ECFDF5" },
                     ]}
                     testID={`advsec-settled-${sec.date}`}
                   >
                     <Text
-                      style={[styles.advSecBannerTxt, { color: "#047857" }]}
+                      style={[styles.advSecStatusTxt, { color: "#047857" }]}
+                      maxFontSizeMultiplier={1.1}
                     >
                       🟢 Advance Fully Settled
                     </Text>
-                    <Pressable
-                      onPress={() => openSectionEdit(sec)}
-                      hitSlop={6}
-                      testID={`advsec-edit-${sec.date}`}
-                      style={({ pressed }) => [
-                        styles.advSecGhostBtn,
-                        pressed && { opacity: 0.6 },
-                      ]}
+                  </View>
+                ) : sec.remaining > 0 ? (
+                  <View
+                    style={[
+                      styles.advSecStatusStrip,
+                      { backgroundColor: "#FFFBEB" },
+                    ]}
+                    testID={`advsec-remaining-${sec.date}`}
+                  >
+                    <Text
+                      style={[styles.advSecStatusTxt, { color: "#B45309" }]}
+                      maxFontSizeMultiplier={1.1}
                     >
-                      <Ionicons
-                        name="create-outline"
-                        size={14}
-                        color={colors.muted}
-                      />
-                      <Text
-                        style={[
-                          styles.advSecGhostTxt,
-                          { color: colors.muted },
-                        ]}
-                      >
-                        EDIT
-                      </Text>
-                    </Pressable>
+                      🟡 Pending · {formatCurrency(sec.remaining)} to Owner
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.advSecStatusStrip,
+                      { backgroundColor: colors.surfaceSecondary },
+                    ]}
+                    testID={`advsec-extra-${sec.date}`}
+                  >
+                    <Text
+                      style={[
+                        styles.advSecStatusTxt,
+                        { color: colors.onSurfaceSecondary },
+                      ]}
+                      maxFontSizeMultiplier={1.1}
+                    >
+                      🔵 Overpaid · Owner to pay{" "}
+                      {isDriver ? "Driver" : "Supervisor"}{" "}
+                      {formatCurrency(Math.abs(sec.remaining))}
+                    </Text>
+                  </View>
+                )}
+                {/* Actions row — right-aligned with breathing room
+                    above. DELETE exists ONLY once fully settled (client
+                    rule); COLLECT / PAY are compact pills that don't
+                    repeat the amount (already on the status strip). */}
+                <View style={styles.advSecActionsRow}>
+                  <Pressable
+                    onPress={() => openSectionEdit(sec)}
+                    hitSlop={6}
+                    testID={`advsec-edit-${sec.date}`}
+                    style={({ pressed }) => [
+                      styles.advSecGhostBtn,
+                      pressed && { opacity: 0.6 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="create-outline"
+                      size={14}
+                      color={colors.muted}
+                    />
+                    <Text
+                      style={[styles.advSecGhostTxt, { color: colors.muted }]}
+                    >
+                      EDIT
+                    </Text>
+                  </Pressable>
+                  {sec.remaining === 0 ? (
                     <Pressable
                       onPress={() => deleteSectionAdvance(sec)}
                       hitSlop={6}
@@ -1045,35 +1123,7 @@ export default function SupervisorBalanceDetailScreen() {
                         DELETE
                       </Text>
                     </Pressable>
-                  </View>
-                ) : sec.remaining > 0 ? (
-                  <View
-                    style={[
-                      styles.advSecBanner,
-                      { backgroundColor: "#FFFBEB" },
-                    ]}
-                    testID={`advsec-remaining-${sec.date}`}
-                  >
-                    <Text
-                      style={[styles.advSecBannerTxt, { color: "#B45309" }]}
-                    >
-                      🟡 {formatCurrency(sec.remaining)} to be given to Owner
-                    </Text>
-                    <Pressable
-                      onPress={() => openSectionEdit(sec)}
-                      hitSlop={6}
-                      testID={`advsec-edit-${sec.date}`}
-                      style={({ pressed }) => [
-                        styles.advSecGhostBtn,
-                        pressed && { opacity: 0.6 },
-                      ]}
-                    >
-                      <Ionicons
-                        name="create-outline"
-                        size={14}
-                        color={colors.muted}
-                      />
-                    </Pressable>
+                  ) : sec.remaining > 0 ? (
                     <Pressable
                       onPress={() => openSectionSettle(sec)}
                       testID={`advsec-settle-${sec.date}`}
@@ -1087,43 +1137,9 @@ export default function SupervisorBalanceDetailScreen() {
                         size={13}
                         color={colors.onBrand}
                       />
-                      <Text style={styles.advSecSettleBtnTxt}>
-                        COLLECT {formatCurrency(sec.remaining)}
-                      </Text>
+                      <Text style={styles.advSecSettleBtnTxt}>COLLECT</Text>
                     </Pressable>
-                  </View>
-                ) : (
-                  <View
-                    style={[
-                      styles.advSecBanner,
-                      { backgroundColor: colors.surfaceSecondary },
-                    ]}
-                    testID={`advsec-extra-${sec.date}`}
-                  >
-                    <Text
-                      style={[
-                        styles.advSecBannerTxt,
-                        { color: colors.onSurfaceSecondary },
-                      ]}
-                    >
-                      🔵 {formatCurrency(Math.abs(sec.remaining))} to be given
-                      to {isDriver ? "Driver" : "Supervisor"} by Owner
-                    </Text>
-                    <Pressable
-                      onPress={() => openSectionEdit(sec)}
-                      hitSlop={6}
-                      testID={`advsec-edit-${sec.date}`}
-                      style={({ pressed }) => [
-                        styles.advSecGhostBtn,
-                        pressed && { opacity: 0.6 },
-                      ]}
-                    >
-                      <Ionicons
-                        name="create-outline"
-                        size={14}
-                        color={colors.muted}
-                      />
-                    </Pressable>
+                  ) : (
                     <Pressable
                       onPress={() => openSectionPay(sec)}
                       testID={`advsec-pay-${sec.date}`}
@@ -1137,12 +1153,10 @@ export default function SupervisorBalanceDetailScreen() {
                         size={13}
                         color={colors.onBrand}
                       />
-                      <Text style={styles.advSecSettleBtnTxt}>
-                        PAY {formatCurrency(Math.abs(sec.remaining))}
-                      </Text>
+                      <Text style={styles.advSecSettleBtnTxt}>PAY</Text>
                     </Pressable>
-                  </View>
-                )}
+                  )}
+                </View>
               </View>
             ))}
             <View style={{ height: spacing.sm }} />
@@ -2026,16 +2040,19 @@ const styles = StyleSheet.create({
   },
   // ── Date-wise Advance Payment sections ─────────────────────────
   // ── Advance date card (clean redesign, Oct 2026) ─────────────────
-  // White card, 1px hairline border, generous padding, lg gap between
-  // stacked cards. Color is semantic only: red = deduction, green =
-  // money returned, amber/green/gray = the status banner tint.
+  // White card, 1px hairline border, comfortable padding, md gap
+  // between stacked cards. Color is semantic only: red = deduction,
+  // green = money returned, amber/green/gray = status strip tint.
+  // Font sizes intentionally modest — the client phone runs enlarged
+  // system fonts, so every Text in the card also carries
+  // maxFontSizeMultiplier={1.1} in the JSX.
   advSecCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   advSecHeadRow: {
     flexDirection: "row",
@@ -2044,19 +2061,19 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   advSecDate: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
   },
   advSecDateSub: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
   },
   advSecTotal: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: "900",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
@@ -2076,27 +2093,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   advSecRowBorder: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   advSecIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     backgroundColor: colors.surfaceSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
   advSecRowTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     color: colors.onSurface,
   },
   advSecRowSub: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
@@ -2104,17 +2121,18 @@ const styles = StyleSheet.create({
   },
   advSecRowActions: {
     flexDirection: "row",
-    gap: 14,
-    marginTop: 6,
+    alignItems: "center",
+    gap: 10,
+    marginLeft: 4,
   },
   advSecPayAmt: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
     fontVariant: ["tabular-nums"],
   },
   advSecDedAmt: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "900",
     color: colors.danger,
     fontVariant: ["tabular-nums"],
@@ -2123,26 +2141,32 @@ const styles = StyleSheet.create({
     color: "#059669",
   },
   advSecRem: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: "700",
     color: colors.muted,
     marginTop: 3,
     fontVariant: ["tabular-nums"],
   },
-  advSecBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+  // Slim ONE-LINE status strip (Pending / Settled / Overpaid). The
+  // action buttons were moved OUT of the strip onto their own row
+  // below so the message never wraps three lines on small phones.
+  advSecStatusStrip: {
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 9,
     marginTop: spacing.md,
   },
-  advSecBannerTxt: {
-    flex: 1,
-    fontSize: 12.5,
+  advSecStatusTxt: {
+    fontSize: 12,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
+  },
+  advSecActionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 14,
+    marginTop: 10,
   },
   advSecGhostBtn: {
     flexDirection: "row",
@@ -2162,8 +2186,8 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   advSecSettleBtnTxt: {
     color: colors.onBrand,
