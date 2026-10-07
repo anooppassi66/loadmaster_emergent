@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Add/Edit Trip: Recent routes section removed)
+- **Removed the "Recent routes for {driver}" chip row** from the shared Add/Edit Trip form (`/app/frontend/app/add-trip.tsx`) per client request. The Route & distance card (Loading Point / Site Location / Distance) now sits directly under Material.
+- Deleted the now-unused `driverRouteHistory` memo, `applyRouteFromHistory` callback, `routeHistory*`/`routeChip*` styles, and the `allTrips` state (form no longer fetches the trip list on load).
+- Verified live: form renders clean with no gaps where the section used to be; lint clean.
+
+
 ## Latest changes (Oct 2026 — P&L range chips: Today / Yesterday / MTD / Previous month / All)
 - **P&L screen** (`/app/frontend/app/(tabs)/pnl.tsx`): removed "Last 7 days" and "Last 30 days" chips. New chips: **Today, Yesterday, Month till date, Previous month, All** (default: Month till date).
 - New `rangeWindow()` helper computes an inclusive [start, end) local-time window per chip; used by both the on-screen Daily Breakdown filter and the filtered-PDF export so they always match.
