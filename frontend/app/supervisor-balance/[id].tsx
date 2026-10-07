@@ -169,16 +169,25 @@ export default function SupervisorBalanceDetailScreen() {
       amount: number;
       remainingAfter: number;
     };
-    // Per-date wallet advances (admin direct-pay rows carry amount 0
-    // in the snapshot feed, so they never open a section).
-    const advByDate = new Map<string, number>();
+    // Per-date wallet advances — keep the individual payment rows too,
+    // so a date with MULTIPLE payments (Cash + PhonePe + GPay…) can
+    // show a payment-wise breakdown inside its card (Oct 2026).
+    // (Admin direct-pay rows carry amount 0 in the snapshot feed, so
+    // they never open a section.)
+    const advByDate = new Map<
+      string,
+      { total: number; rows: SupervisorLedgerRow[] }
+    >();
     const usageByDate = new Map<string, SupervisorLedgerRow[]>();
     const settleByDate = new Map<string, SupervisorLedgerRow[]>();
     for (const r of snapshot.rows) {
       const d = dayKeyOf(r.date);
       if (!d) continue;
       if (r.kind === "advance" && r.amount > 0) {
-        advByDate.set(d, (advByDate.get(d) || 0) + r.amount);
+        const cur = advByDate.get(d) || { total: 0, rows: [] };
+        cur.total += r.amount;
+        cur.rows.push(r);
+        advByDate.set(d, cur);
       } else if (r.kind === "expense") {
         const list = usageByDate.get(d) || [];
         list.push(r);
@@ -219,14 +228,18 @@ export default function SupervisorBalanceDetailScreen() {
     const sectionsArr: {
       date: string;
       advanceTotal: number;
+      payments: SupervisorLedgerRow[];
       items: Item[];
       remaining: number;
     }[] = [...advByDate.entries()]
-      .map(([date, total]) => ({
+      .map(([date, v]) => ({
         date,
-        advanceTotal: total,
+        advanceTotal: v.total,
+        payments: [...v.rows].sort((a, b) =>
+          (a.createdAt || "").localeCompare(b.createdAt || ""),
+        ),
         items: [] as Item[],
-        remaining: total,
+        remaining: v.total,
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
     // Every load / usage that drew from the advance wallet, in
@@ -444,6 +457,37 @@ export default function SupervisorBalanceDetailScreen() {
       removed ? "success" : "info",
     );
     await load();
+  };
+  // Per-payment delete (breakdown rows inside a date card) — removes
+  // ONLY that single payment, never its siblings on the same date.
+  const [deleteRowTarget, setDeleteRowTarget] =
+    useState<SupervisorLedgerRow | null>(null);
+  const confirmDeleteRow = async () => {
+    const r = deleteRowTarget;
+    setDeleteRowTarget(null);
+    if (!r) return;
+    const raw = r.id.replace(/^[LE]:/, "");
+    try {
+      if (r.id.startsWith("L:")) {
+        await deleteSupervisorLedgerEntry(raw);
+      } else {
+        await deleteExpense(raw);
+      }
+      toast.show("Advance payment deleted", "success");
+    } catch (e: any) {
+      toast.show(e?.message || "Could not delete payment", "error");
+    }
+    await load();
+  };
+  // Icon per payment method for the breakdown rows.
+  const methodIcon = (m?: string | null): string => {
+    const v = (m || "").toLowerCase();
+    if (v === "cash") return "cash-outline";
+    if (v.includes("phone") || v.includes("gpay") || v.includes("upi") || v.includes("paytm"))
+      return "phone-portrait-outline";
+    if (v.includes("bank") || v.includes("card") || v.includes("online"))
+      return "card-outline";
+    return "wallet-outline";
   };
   const submitAdvance = async () => {
     const a = parseFloat(amount);
@@ -692,7 +736,57 @@ export default function SupervisorBalanceDetailScreen() {
                 <Text style={styles.advSecHead}>
                   {formatSecDate(sec.date)} · Advance Amount{" "}
                   {formatCurrency(sec.advanceTotal)}
+                  {sec.payments.length > 1
+                    ? ` (${sec.payments.length} payments)`
+                    : ""}
                 </Text>
+                {/* Payment-wise breakdown — only when the day received
+                    MULTIPLE payments (Cash + PhonePe + GPay…). Single-
+                    payment days keep the clean look. Each payment can
+                    be edited / deleted individually. */}
+                {sec.payments.length > 1 ? (
+                  <View style={styles.payBreakWrap}>
+                    {sec.payments.map((p) => (
+                      <View key={p.id} style={styles.payBreakRow}>
+                        <Ionicons
+                          name={methodIcon(p.paymentMethod) as any}
+                          size={13}
+                          color={colors.onSurfaceSecondary}
+                        />
+                        <Text style={styles.payBreakLabel} numberOfLines={1}>
+                          {p.paymentMethod || "Payment"}
+                        </Text>
+                        <Text style={styles.payBreakAmt}>
+                          {formatCurrency(p.amount)}
+                        </Text>
+                        <Pressable
+                          testID={`pay-edit-${p.id}`}
+                          onPress={() => openEdit(p)}
+                          hitSlop={8}
+                          style={({ pressed }) => pressed && { opacity: 0.6 }}
+                        >
+                          <Ionicons
+                            name="create-outline"
+                            size={15}
+                            color={colors.brandPrimary}
+                          />
+                        </Pressable>
+                        <Pressable
+                          testID={`pay-del-${p.id}`}
+                          onPress={() => setDeleteRowTarget(p)}
+                          hitSlop={8}
+                          style={({ pressed }) => pressed && { opacity: 0.6 }}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={15}
+                            color={colors.danger}
+                          />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {sec.items.length === 0 ? (
                   <Text style={styles.advSecEmpty}>
                     No loads or settlements on this date.
@@ -1222,8 +1316,9 @@ export default function SupervisorBalanceDetailScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Delete-advance confirmation — in-app modal (Alert.alert is a
-          no-op on web and unreliable over modals on Android). */}
+      {/* Delete-advance (whole date) confirmation — in-app modal
+          (Alert.alert is a no-op on web and unreliable over modals on
+          Android). */}
       <Modal
         visible={!!deleteSectionTarget}
         transparent
@@ -1255,6 +1350,54 @@ export default function SupervisorBalanceDetailScreen() {
               <Pressable
                 testID="advsec-del-confirm"
                 onPress={confirmDeleteSectionAdvance}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  styles.confirmBtnDanger,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={[styles.confirmBtnText, { color: "#FFFFFF" }]}>
+                  Delete
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete a SINGLE payment from a date's breakdown — siblings on
+          the same date are untouched. */}
+      <Modal
+        visible={!!deleteRowTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteRowTarget(null)}
+      >
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIconWrap}>
+              <Ionicons name="trash-outline" size={22} color="#B91C1C" />
+            </View>
+            <Text style={styles.confirmTitle}>Delete payment?</Text>
+            <Text style={styles.confirmMsg}>
+              {deleteRowTarget
+                ? `Delete this ${deleteRowTarget.paymentMethod || "advance"} payment of ${formatCurrency(deleteRowTarget.amount)}? Other payments on this date are kept.`
+                : ""}
+            </Text>
+            <View style={styles.confirmRow}>
+              <Pressable
+                testID="pay-del-cancel"
+                onPress={() => setDeleteRowTarget(null)}
+                style={({ pressed }) => [
+                  styles.confirmBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Text style={styles.confirmBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="pay-del-confirm"
+                onPress={confirmDeleteRow}
                 style={({ pressed }) => [
                   styles.confirmBtn,
                   styles.confirmBtnDanger,
@@ -1392,6 +1535,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
     borderWidth: 1,
     borderColor: colors.brandPrimary,
+  },
+  // Payment-wise breakdown inside a date card (multi-payment days)
+  payBreakWrap: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginBottom: spacing.sm,
+    paddingTop: 6,
+    gap: 6,
+  },
+  payBreakRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  payBreakLabel: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+  },
+  payBreakAmt: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
   actionBtnText: {
     color: "#FFFFFF",

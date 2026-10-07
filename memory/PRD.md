@@ -3397,3 +3397,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Heading: "Invoices in this Period" (title case, compact 13px).
 - Order: newest first (INV-020 → INV-019) — already guaranteed by date-desc/number-desc sort.
 - Card design/colors/spacing/font otherwise untouched. Verified: INV-020/INV-019 full + ordered, full dates, no truncation. Lint clean.
+
+## 2026-10-07 — Advance ledger: date-strict linkage + multi-payment breakdown
+1. DATE-STRICT LINKAGE (client P0): advance sections now link trips/expenses ONLY when the dates match exactly (`sectionsArr.find(s => s.date === d.date)`); removed FIFO carry-over + fallback. Plus ROOT timezone fix: new `dayKeyOf()` in store.ts converts ISO timestamps to the LOCAL calendar day (2026-10-05T18:30Z = 06-10 IST) — raw `.slice(0,10)` was using UTC days, which is why DC 21 (06-10) appeared under the 08-10 advance. Applied in getDriverBalance + getSupervisorLedgerSnapshot row dates and today-tiles.
+2. MULTIPLE PAYMENTS SAME DATE (Option A, approved via skip): date card shows a payment-wise breakdown when 2+ payments exist — "Advance Amount ₹45,000.00 (2 payments)" + per-payment rows (method icon + label + amount + ✏️ edit + 🗑 delete). Per-payment delete uses its own in-app confirm modal (pay-del-cancel/pay-del-confirm); per-payment edit reuses the existing edit sheet (openEdit). Single-payment days keep the old clean look. Settle/Edit/Delete date-level buttons untouched.
+- Verified live (Ranj — user added real multi-payment data 07-10: Cash ₹25,000 + PhonePe ₹20,000): breakdown renders, modal shows "Delete this Cash payment of ₹25,000.00? Other payments on this date are kept.", Cancel preserves data. Lint clean.
