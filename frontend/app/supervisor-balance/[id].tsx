@@ -768,24 +768,47 @@ export default function SupervisorBalanceDetailScreen() {
           </View>
         </View>
 
-        {/* Primary quick-action — the ONE missing input flow before
-            today: diesel/fuel paid out of the advance wallet. Taps open
-            a dedicated amount+note sheet; the saved entry rolls into
-            the Diesel/Fuel summary tile above and shows up as a usage
-            row on the matching advance date card below. */}
-        <View style={styles.quickActions}>
-          <Pressable
-            testID="ledger-add-fuel"
-            onPress={openAddFuel}
-            style={({ pressed }) => [
-              styles.fuelBtn,
-              pressed && { opacity: 0.9 },
-            ]}
-          >
-            <Ionicons name="car-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.fuelBtnText}>Add Diesel / Fuel</Text>
-          </Pressable>
-        </View>
+        {/* Primary quick-action — diesel/fuel paid out of the advance
+            wallet. CONDITION (client rule, Oct 2026): active & clickable
+            ONLY while the wallet actually holds advance money (Total
+            Advance > 0 AND Remaining > 0). With no advance — or after
+            everything is settled/deleted — it stays visible but greyed
+            and non-clickable, and re-enables automatically the moment
+            a fresh advance lands. */}
+        {(() => {
+          const canAddFuel =
+            !!snapshot &&
+            (snapshot.totalAdvance || 0) > 0 &&
+            (snapshot.remaining || 0) > 0;
+          return (
+            <View style={styles.quickActions}>
+              <Pressable
+                testID="ledger-add-fuel"
+                onPress={canAddFuel ? openAddFuel : undefined}
+                disabled={!canAddFuel}
+                style={({ pressed }) => [
+                  styles.fuelBtn,
+                  !canAddFuel && styles.fuelBtnDisabled,
+                  pressed && canAddFuel && { opacity: 0.9 },
+                ]}
+              >
+                <Ionicons
+                  name="car-outline"
+                  size={18}
+                  color={canAddFuel ? "#FFFFFF" : colors.muted}
+                />
+                <Text
+                  style={[
+                    styles.fuelBtnText,
+                    !canAddFuel && { color: colors.muted },
+                  ]}
+                >
+                  Add Diesel / Fuel
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })()}
 
         <View style={{ height: spacing.sm }} />
 
@@ -840,89 +863,84 @@ export default function SupervisorBalanceDetailScreen() {
                   </Text>
                 </View>
                 <View style={styles.advSecDivider} />
-                {/* Payment-wise breakdown — only when the day received
-                    MULTIPLE payments (Cash + PhonePe + GPay…). Single-
-                    payment days keep the clean look. Neutral icon chip,
-                    "Given by" + time subtitle, muted edit/delete tucked
-                    under the title; amount stays in a strict right
-                    column so the numbers scan like a bank statement. */}
-                {sec.payments.length > 1
-                  ? sec.payments.map((p, pi) => (
-                      <View
-                        key={p.id}
-                        style={[
-                          styles.advSecRow,
-                          pi > 0 && styles.advSecRowBorder,
-                        ]}
+                {/* Payment rows — ALWAYS shown (client rule, Oct 2026):
+                    every advance must display where the money came
+                    from (method + "Given by" + time) and carry its own
+                    edit/delete icons, even on single-payment days.
+                    Amount stays in a strict right column so the numbers
+                    scan like a bank statement. */}
+                {sec.payments.map((p, pi) => (
+                  <View
+                    key={p.id}
+                    style={[styles.advSecRow, pi > 0 && styles.advSecRowBorder]}
+                  >
+                    <View style={styles.advSecIconBox}>
+                      <Ionicons
+                        name={methodIcon(p.paymentMethod) as any}
+                        size={16}
+                        color={colors.onSurfaceSecondary}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={styles.advSecRowTitle}
+                        maxFontSizeMultiplier={1.1}
                       >
-                        <View style={styles.advSecIconBox}>
-                          <Ionicons
-                            name={methodIcon(p.paymentMethod) as any}
-                            size={16}
-                            color={colors.onSurfaceSecondary}
-                          />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={styles.advSecRowTitle}
-                            maxFontSizeMultiplier={1.1}
-                          >
-                            {p.paymentMethod || "Payment"}
-                          </Text>
-                          <Text
-                            style={styles.advSecRowSub}
-                            maxFontSizeMultiplier={1.1}
-                          >
-                            {[
-                              formatTimeHM(p.createdAt),
-                              p.givenBy ? `Given by ${p.givenBy}` : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </Text>
-                        </View>
-                        <Text
-                          style={styles.advSecPayAmt}
-                          maxFontSizeMultiplier={1.1}
-                        >
-                          {formatCurrency(p.amount)}
-                        </Text>
-                        {/* Compact ghost actions pinned to the right of
-                            the amount — keeps the title column clean
-                            and stops the icons from dominating the row. */}
-                        <View style={styles.advSecRowActions}>
-                          <Pressable
-                            testID={`pay-edit-${p.id}`}
-                            onPress={() => openEdit(p)}
-                            hitSlop={10}
-                            style={({ pressed }) =>
-                              pressed && { opacity: 0.6 }
-                            }
-                          >
-                            <Ionicons
-                              name="create-outline"
-                              size={13}
-                              color={colors.muted}
-                            />
-                          </Pressable>
-                          <Pressable
-                            testID={`pay-del-${p.id}`}
-                            onPress={() => setDeleteRowTarget(p)}
-                            hitSlop={10}
-                            style={({ pressed }) =>
-                              pressed && { opacity: 0.6 }
-                            }
-                          >
-                            <Ionicons
-                              name="trash-outline"
-                              size={13}
-                              color={colors.muted}
-                            />
-                          </Pressable>
-                        </View>
-                      </View>
-                    ))
-                  : null}
+                        {p.paymentMethod || "Payment"}
+                      </Text>
+                      <Text
+                        style={styles.advSecRowSub}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {[
+                          formatTimeHM(p.createdAt),
+                          p.givenBy ? `Given by ${p.givenBy}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Text>
+                    </View>
+                    <Text
+                      style={styles.advSecPayAmt}
+                      maxFontSizeMultiplier={1.1}
+                    >
+                      {formatCurrency(p.amount)}
+                    </Text>
+                    {/* Compact ghost actions pinned to the right of
+                        the amount — keeps the title column clean
+                        and stops the icons from dominating the row. */}
+                    <View style={styles.advSecRowActions}>
+                      <Pressable
+                        testID={`pay-edit-${p.id}`}
+                        onPress={() => openEdit(p)}
+                        hitSlop={10}
+                        style={({ pressed }) =>
+                          pressed && { opacity: 0.6 }
+                        }
+                      >
+                        <Ionicons
+                          name="create-outline"
+                          size={13}
+                          color={colors.muted}
+                        />
+                      </Pressable>
+                      <Pressable
+                        testID={`pay-del-${p.id}`}
+                        onPress={() => setDeleteRowTarget(p)}
+                        hitSlop={10}
+                        style={({ pressed }) =>
+                          pressed && { opacity: 0.6 }
+                        }
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={13}
+                          color={colors.muted}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
                 {/* Deductions & settlements — running balance tucked
                     directly under each amount so the right edge reads
                     as ONE financial column. */}
@@ -936,8 +954,9 @@ export default function SupervisorBalanceDetailScreen() {
                       key={it.id}
                       style={[
                         styles.advSecRow,
-                        (ii > 0 || sec.payments.length > 1) &&
-                          styles.advSecRowBorder,
+                        // Payment rows above always render, so every
+                        // deduction row needs the hairline separator.
+                        styles.advSecRowBorder,
                       ]}
                     >
                       <View style={styles.advSecIconBox}>
@@ -1162,36 +1181,11 @@ export default function SupervisorBalanceDetailScreen() {
           </>
         ) : null}
 
-        {/* The old "Advance Received — Today" card and the
-            "Transaction History — Today" section were both removed per
-            client request (Oct 2026) — the date-wise Advance Payments
-            sections above carry all of it. Full history stays one tap
-            away via "See History" below. */}
-
-        {/* Full history entry point — always visible so the supervisor
-            can access earlier days even when today is empty. */}
-        <Pressable
-          testID="sup-txn-see-history"
-          onPress={() =>
-            router.push(
-              isDriver
-                ? `/driver-advance-history/${supervisorId}`
-                : `/supervisor-transaction-history/${supervisorId}`,
-            )
-          }
-          style={({ pressed }) => [
-            styles.seeHistoryBtn,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Ionicons name="time-outline" size={16} color={colors.brandPrimary} />
-          <Text style={styles.seeHistoryText}>See History</Text>
-          <Ionicons
-            name="chevron-forward"
-            size={16}
-            color={colors.brandPrimary}
-          />
-        </Pressable>
+        {/* The old "Advance Received — Today" card, the
+            "Transaction History — Today" section AND the "See History"
+            entry point were all removed per client request (Oct 2026) —
+            the date-wise Advance Payments cards above carry everything,
+            with per-row edit/delete built into each card. */}
       </ScrollView>
 
       {/* Add Advance modal */}
@@ -1803,6 +1797,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.brandPrimary,
   },
+  // Disabled look for Add Diesel/Fuel when the wallet holds no advance
+  // money — light grey + muted text so it clearly reads untappable.
+  fuelBtnDisabled: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   fuelBtnText: {
     color: "#FFFFFF",
     fontSize: 14,
@@ -1886,24 +1887,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.brandPrimary,
     letterSpacing: 0.2,
-  },
-  seeHistoryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    marginTop: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
-  },
-  seeHistoryText: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    letterSpacing: 0.3,
   },
   emptyBox: {
     padding: spacing.xl,
