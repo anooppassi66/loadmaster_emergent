@@ -282,7 +282,7 @@ function TxRow({
         <View style={styles.txActions}>
           {row.tripId ? (
             <Pressable
-              onPress={() => router.push(`/trip-overview?id=${row.tripId}`)}
+              onPress={() => router.push(`/add-trip?editId=${row.tripId}` as any)}
               style={({ pressed }) => [
                 styles.txLinkBtn,
                 pressed && { opacity: 0.65 },

@@ -3420,3 +3420,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Same modal serves both Supervisor and Driver advance popups.
 - Backend fix (found by testing agent): `SupervisorLedger` model was silently dropping `paymentMethod` + `receivedBy` on sync — added both Optional fields; verified round-trip via /api/supervisor_ledger (create→response→delete).
 - Testing: iteration_52 — backend 8/8 pytest, frontend 10/10 flows (render, dropdowns, Other free-text, validation banner, supervisor ₹100 save w/ givenBy+txnRef persisted, driver ₹50 Cash save, ledger display, UI cleanup). Lint clean. UPI placeholder shortened to "UPI Ref / Txn ID (Optional)" so it never truncates on narrow phones.
+
+## 2026-10-07 — Fix: "View Trip" button on Advance History opened wrong screen
+- User report: "View trip botton error showing" on Advance History (Sathi) → transaction "Used on Trip · DC 19".
+- Root cause: `app/driver-advance-history/[id].tsx` pushed `/trip-overview?id=<tripId>`, but trip-overview is a LIST screen that ignores the id param — the trip never opened (looked like an error, and a loaded trip isn't in its New/Pending/Cancelled tabs at all).
+- Fix: route changed to `/add-trip?editId=<tripId>` — the app-wide convention for opening a single trip (same as Trips tab + Trip Overview list).
+- Verified live: login as Ravi → Sathi Advance History → View Trip → Edit Trip screen opens with DC 19, customer Twins, 04/10/2026, 6MM, qty 23.9 × ₹550 = ₹13,145 (matches the deduction exactly). Lint clean.
