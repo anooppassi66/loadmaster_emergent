@@ -1000,13 +1000,12 @@ export default function SupervisorBalanceDetailScreen() {
                     </View>
                   ))
                 )}
-                {/* Status card (client-final design, Oct 2026) —
-                    lifecycle is exactly two steps: pending → PAY, and
-                    once settled → DELETE. No EDIT anywhere on the card.
-                    Icon circle + title + big amount + one action pill,
-                    matching the client's reference mock.
+                {/* Status strip (client-final COMPACT design, Oct 2026)
+                    — slim single-row strip: small icon, one-line title,
+                    small amount, one compact action pill. Lifecycle:
+                    pending → PAY, settled → DELETE. No EDIT anywhere.
                     > 0 → amber "Pending · Driver to pay Owner" + PAY
-                    = 0 → green "Settled" + DELETE (confirmation popup)
+                    = 0 → green "Settled · Advance fully adjusted" + DEL
                     < 0 → blue "Overpaid · Owner to pay Driver" + PAY */}
                 {sec.remaining === 0 ? (
                   <View
@@ -1022,23 +1021,15 @@ export default function SupervisorBalanceDetailScreen() {
                         { backgroundColor: "#059669" },
                       ]}
                     >
-                      <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                      <Ionicons name="checkmark" size={14} color="#FFFFFF" />
                     </View>
-                    <View style={styles.advSecStatusDivider} />
                     <View style={{ flex: 1 }}>
                       <Text
                         style={styles.advSecStatusTitle}
-                        numberOfLines={2}
-                        maxFontSizeMultiplier={1.1}
-                      >
-                        Settled
-                      </Text>
-                      <Text
-                        style={[styles.advSecStatusAmt, { color: "#047857" }]}
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
-                        Advance fully adjusted
+                        Settled · Advance fully adjusted
                       </Text>
                     </View>
                     <Pressable
@@ -1051,7 +1042,7 @@ export default function SupervisorBalanceDetailScreen() {
                     >
                       <Ionicons
                         name="trash-outline"
-                        size={14}
+                        size={12}
                         color={colors.danger}
                       />
                       <Text style={styles.advSecDeletePillTxt}>DELETE</Text>
@@ -1071,13 +1062,12 @@ export default function SupervisorBalanceDetailScreen() {
                         { backgroundColor: "#D97706" },
                       ]}
                     >
-                      <Ionicons name="arrow-down" size={18} color="#FFFFFF" />
+                      <Ionicons name="arrow-down" size={14} color="#FFFFFF" />
                     </View>
-                    <View style={styles.advSecStatusDivider} />
                     <View style={{ flex: 1 }}>
                       <Text
                         style={styles.advSecStatusTitle}
-                        numberOfLines={2}
+                        numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
                         Pending · {isDriver ? "Driver" : "Supervisor"} to pay
@@ -1102,7 +1092,7 @@ export default function SupervisorBalanceDetailScreen() {
                       <View style={styles.advSecPayPillIcon}>
                         <Ionicons
                           name="arrow-up"
-                          size={12}
+                          size={10}
                           color={colors.brandPrimary}
                         />
                       </View>
@@ -1123,13 +1113,12 @@ export default function SupervisorBalanceDetailScreen() {
                         { backgroundColor: "#2563EB" },
                       ]}
                     >
-                      <Ionicons name="person" size={18} color="#FFFFFF" />
+                      <Ionicons name="person" size={14} color="#FFFFFF" />
                     </View>
-                    <View style={styles.advSecStatusDivider} />
                     <View style={{ flex: 1 }}>
                       <Text
                         style={styles.advSecStatusTitle}
-                        numberOfLines={2}
+                        numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
                         Overpaid · Owner to pay{" "}
@@ -1154,7 +1143,7 @@ export default function SupervisorBalanceDetailScreen() {
                       <View style={styles.advSecPayPillIcon}>
                         <Ionicons
                           name="arrow-up"
-                          size={12}
+                          size={10}
                           color={colors.brandPrimary}
                         />
                       </View>
@@ -2152,80 +2141,75 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontVariant: ["tabular-nums"],
   },
-  // Status card at the bottom of each advance section (client-final
-  // design, Oct 2026): icon circle + vertical hairline + title + big
-  // amount + ONE action pill. PAY for pending/overpaid, DELETE once
+  // Compact status strip at the bottom of each advance section
+  // (client-final, Oct 2026): small icon + one-line title + small
+  // amount + one compact pill. Sized to match the rest of the app's
+  // density — never a big card. PAY for pending/overpaid, DELETE once
   // settled. No EDIT anywhere on the card.
   advSecStatusCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    borderRadius: 18,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    marginTop: spacing.md,
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginTop: spacing.sm,
   },
   advSecStatusIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  advSecStatusDivider: {
-    width: 1,
-    alignSelf: "stretch",
-    backgroundColor: colors.border,
-    marginVertical: 2,
-  },
   advSecStatusTitle: {
-    fontSize: 13,
+    fontSize: 11.5,
     fontWeight: "800",
     color: colors.onSurface,
   },
   advSecStatusAmt: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: "900",
-    marginTop: 2,
+    marginTop: 1,
     fontVariant: ["tabular-nums"],
   },
   advSecPayPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: colors.brandPrimary,
     borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   advSecPayPillIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   advSecPayPillTxt: {
     color: colors.onBrand,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
   advSecDeletePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     backgroundColor: colors.surface,
     borderWidth: 1.5,
     borderColor: colors.danger,
     borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   advSecDeletePillTxt: {
     color: colors.danger,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
   },

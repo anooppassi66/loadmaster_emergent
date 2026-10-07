@@ -3475,3 +3475,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Delete still gated to Remaining = ₹0 and still shows the mandatory confirmation popup with counts before cascade-deleting.
 - Title wraps to max 2 lines (numberOfLines={2}) — no truncation of "Supervisor to pay Owner" (client's no-cut rule).
 - Verified live on Giri's ledger (pending ₹50,000 card): PAY pill renders, EDIT absent, DELETE absent while pending. Lint clean.
+
+## 2026-10-07 — Status card compacted (client: "చాలా పెద్దగా కనిపిస్తోంది")
+- Advance card bottom status strip made compact: padding 12→8/10, radius 18→12, icon circle 40→28 (icon 18→14), title 13→11.5 single-line, amount 18→14, PAY pill padding 18/12→12/7 (text 13→11, inner icon circle 20→16), DELETE pill same compaction, vertical divider removed, marginTop md→sm.
+- Titles shortened/single-line with numberOfLines={1}: "Pending · Driver/Supervisor to pay Owner", "Overpaid · Owner to pay Driver/Supervisor", "Settled · Advance fully adjusted" — NO truncation on 390px (client's phone has display zoom; verified full text + full ₹ amount render).
+- Verified live: Giri pending card compact, no EDIT, no DELETE, PAY pill compact. Lint clean.
