@@ -558,6 +558,11 @@ class Expense(BaseModel):
     # this settlement belongs to. Lets the settlement stay inside that
     # advance card even when the settlement's own date differs.
     advanceDate: Optional[str] = None
+    # Who physically handed over the advance (admin / supervisor / other
+    # free-text name) and the UPI/bank transaction reference — captured
+    # by the redesigned Give Advance popup (Oct 2026).
+    givenBy: Optional[str] = None
+    txnRef: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -579,6 +584,16 @@ class SupervisorLedger(BaseModel):
     # section: the advance section's date this settlement belongs to,
     # so it stays inside that card even when its own date differs.
     advanceDate: Optional[str] = None
+    # Who physically handed over the advance (admin / supervisor / other
+    # free-text name) and the UPI/bank transaction reference — captured
+    # by the redesigned Give Advance popup (Oct 2026).
+    givenBy: Optional[str] = None
+    txnRef: Optional[str] = None
+    # How the money moved (Cash / PhonePe / ...) and who received a
+    # settlement — written by the frontend Give Advance / Settle Paid
+    # popups; without these the values were silently dropped on sync.
+    paymentMethod: Optional[str] = None
+    receivedBy: Optional[str] = None
     createdByUserId: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)

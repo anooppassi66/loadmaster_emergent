@@ -504,6 +504,11 @@ export type Expense = {
   // this settlement was made against, so it stays inside that advance
   // card even when the settlement's own date is different.
   advanceDate?: string | null;
+  /** Who physically handed over the advance — "Myself (Admin)", a
+   *  supervisor name, or free text when Other. (Give Advance popup.) */
+  givenBy?: string | null;
+  /** UPI / bank transaction reference for the advance payment. */
+  txnRef?: string | null;
 };
 
 /**
@@ -531,6 +536,10 @@ export type SupervisorLedgerEntry = {
    *  settlement belongs to, so it stays in that card when its own
    *  settlement date differs. */
   advanceDate?: string | null;
+  /** Who physically handed over the advance (Give Advance popup). */
+  givenBy?: string | null;
+  /** UPI / bank transaction reference for the advance payment. */
+  txnRef?: string | null;
   createdByUserId?: string | null;
   createdAt: string;
   updatedAt?: string;

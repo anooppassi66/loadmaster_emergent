@@ -2572,6 +2572,8 @@ async function addSupervisorLedgerEntry(input: {
   receivedBy?: string;
   paymentMethod?: string;
   advanceDate?: string;
+  givenBy?: string;
+  txnRef?: string;
 }): Promise<SupervisorLedgerEntry> {
   const list = await listAllSupervisorLedgerRaw();
   const scope = await getMyAdminScope();
@@ -2587,6 +2589,8 @@ async function addSupervisorLedgerEntry(input: {
     receivedBy: input.receivedBy || null,
     paymentMethod: input.paymentMethod || null,
     advanceDate: input.advanceDate || null,
+    givenBy: input.givenBy || null,
+    txnRef: input.txnRef || null,
     createdByUserId: me?.id || null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -2606,6 +2610,8 @@ export async function addSupervisorAdvance(
         note?: string;
         date?: string;
         paymentMethod?: string;
+        givenBy?: string;
+        txnRef?: string;
       },
   date?: string,
 ): Promise<SupervisorLedgerEntry> {
@@ -2623,6 +2629,8 @@ export async function addSupervisorAdvance(
     date: opts.date || date || new Date().toISOString().slice(0, 10),
     note: opts.note,
     paymentMethod: opts.paymentMethod,
+    givenBy: opts.givenBy,
+    txnRef: opts.txnRef,
   });
 }
 
@@ -3262,6 +3270,10 @@ export async function addDriverAdvance(
      *  driver and will track reimbursement outside the wallet). Mirrors
      *  the supervisor paymentSource contract. */
     paymentSource?: "advance" | "admin_paid";
+    /** Who physically handed over the advance + UPI/bank reference
+     *  (redesigned Give Advance popup, Oct 2026). */
+    givenBy?: string;
+    txnRef?: string;
   } = {},
 ) {
   const date = opts.date || new Date().toISOString().slice(0, 10);
@@ -3275,6 +3287,8 @@ export async function addDriverAdvance(
     driverId,
     paymentMethod: opts.paymentMethod,
     paymentSource: opts.paymentSource || "advance",
+    givenBy: opts.givenBy,
+    txnRef: opts.txnRef,
   } as any);
 }
 

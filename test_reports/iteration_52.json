@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 52 — Redesigned 'Give Advance' popup modal (supervisor-advances.tsx) tested end-to-end as admin Ravindar (9666505054/9666) on the public URL at 390x844. BACKEND: 8/8 pytest passed — Expense and SupervisorLedger models accept + persist givenBy/txnRef via POST /api/supervisor_ledger and POST /api/expenses (create→GET verified, 422 on missing required field, DELETE cleanup verified). FRONTEND: ALL 10 SPEC FLOWS PASSED: (1) /supervisor-advances loads with supervisor (Giri) + driver (Ranj, Sathi) cards, each with tappable Give Advance. (2) Modal opens with every new field: ₹ amount (give-advance-amount), date (give-advance-date, DD/MM/YYYY display), note (give-advance-note), Given By dropdown (give-advance-givenby), Payment Method dropdown (give-advance-method, default Cash), UPI ref (give-advance-upi-ref), Cancel + Give Advance (give-advance-ok) — screenshot-verified against mockup. (3) Given By inline options = 'Ravindar (You)', 'Giri', 'Other'; selecting Other reveals give-advance-giver-other free-text (placeholder 'Enter name (if Other)'). (4) Payment Method shows all 7 options (advance-method-Cash/PhonePe/Google Pay/Paytm/UPI Scan/Bank Transfer/Other) each with leading icon; selecting PhonePe updates the button to PhonePe. (5) Empty amount → in-modal red error banner 'Please enter an advance amount' (screenshot), modal stays open, no crash, no global toast. (6) SUPERVISOR save: ₹100 + note 'Test purpose' + Other/'Test Giver' + PhonePe + 'TESTUPI123' → success toast, modal closed, Giri balance ₹50,000 → ₹50,100 (+100 exactly). (7) DRIVER save: ₹50 Cash for Ranj → toast, balance ₹44,490 → ₹44,540 (+50 exactly). (8) Ledger (View Details): Giri ledger shows new 07-10-2026 date section 'Advance Amount ₹100.00'; Ranj ledger shows the ₹50 Cash row in the 3-payment breakdown (note text is not rendered on collapsed date cards / breakdown rows show method+amount only — per spec this is OK). (9) Backend persistence verified: supervisor_ledger row has givenBy='Test Giver', txnRef='TESTUPI123'; driver expense row (category 'Driver Advance') has paymentMethod='Cash'. (10) CLEANUP COMPLETE: both entries deleted via UI (section delete advsec-delete-2026-10-07 + advsec-del-confirm for Giri; per-payment pay-del-E:<id> + pay-del-confirm for Ranj); backend confirms both rows gone and balances restored. ONE BACKEND GAP FOUND: SupervisorLedger model drops paymentMethod/receivedBy (not in model) — details in backend_issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/supervisor_ledger", "issue": "SupervisorLedger model (server.py:570-594) has givenBy/txnRef but is MISSING paymentMethod and receivedBy fields. The frontend store writes both on every ledger row (store.ts:2589-2590 paymentMethod/receivedBy), but Pydantic silently drops them: the synced backend row for our PhonePe advance has NO paymentMethod, so a second device (or full resync) loses the payment method (and settlement receivedBy) for supervisor ledger entries. Expense model correctly keeps paymentMethod (driver advances unaffected). Fix: add paymentMethod: Optional[str] = None and receivedBy: Optional[str] = None to SupervisorLedger.", "priority": "MEDIUM"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "package.json", "issue": "No deprecated Expo packages present (expo-av / expo-barcode-scanner / expo-background-fetch / expo-speech all absent). No error-level console logs during the full flow. Reference: /app/frontend/package.json"}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_52.json",
+    "/app/test_reports/pytest/iteration_52.xml",
+    "/app/backend/tests/test_iteration_52_give_advance.py",
+    "/tmp/it52_modal_full.png",
+    "/tmp/it52_validation.png",
+    "/tmp/it52_filled.png",
+    "/tmp/it52_after_sup_save.png",
+    "/tmp/it52_ledger_sup.png",
+    "/tmp/it52_ledger_drv.png"
+  ],
+  "action_items": [
+    "MEDIUM (backend): Add `paymentMethod: Optional[str] = None` and `receivedBy: Optional[str] = None` to the SupervisorLedger model in server.py (~line 590, next to givenBy/txnRef) so supervisor advance/settlement payment methods and settlement receivers survive multi-device sync. Currently the frontend sends them and they are silently dropped.",
+    "No frontend fixes required — the redesigned Give Advance modal matches the mockup, all dropdowns/validation/save flows work, and balances update exactly."
+  ],
+  "critical_code_review_comments": [
+    "supervisor-advances.tsx:761-804 submit() — correct: in-modal error banner only (no global toast behind Android modal), giver resolved from __other->giverOther.trim(), note defaults to '{method} advance', both addSupervisorAdvance/addDriverAdvance receive {note,date,paymentMethod,givenBy,txnRef}.",
+    "supervisor-advances.tsx:83-103 giverOptions — built from session user (admin first with '(You)'), then each supervisor (deduped vs admin name), then __other; matches spec.",
+    "store.ts:2566-2602 addSupervisorLedgerEntry writes givenBy/txnRef and pushEntity('supervisor_ledger') syncs; store.ts:3261-3293 addDriverAdvance wraps addExpense (category 'Driver Advance') with givenBy/txnRef — both paths verified live against the backend.",
+    "server.py make_crud create is idempotent by client id and strips Mongo _id; 422 (not 500) on Pydantic validation errors — verified.",
+    "DateInput web branch uses an invisible native <input type=date> overlay — default value today renders DD/MM/YYYY; works in Playwright and matches mockup."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_52_give_advance.py",
+    "/app/test_reports/iteration_52.json"
+  ],
+  "success_rate": {"backend": "100% (8/8 pytest passed)", "frontend": "100% — all 10 spec flows passed (modal render, dropdowns, Other free-text, validation banner, supervisor + driver save with exact balance deltas, ledger visibility, backend sync of givenBy/txnRef, UI cleanup)"},
+  "seed_data_creation": "Created and FULLY CLEANED UP via UI delete (synced soft-delete to backend, verified gone): supervisor_ledger muxg0a6t-def05qz (Giri, ₹100, note 'Test purpose', PhonePe, givenBy 'Test Giver', txnRef 'TESTUPI123') and expense muxg0cs0-u8dk4qp (Ranj, ₹50, 'Driver Advance', Cash, note 'TEST driver purpose'). No test data remains; Giri/Ranj balances restored (Giri ₹50,000, Ranj Total Advance ₹66,000).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "IDs: admin Ravindar 3ae13683-0cc5-44f7-bd6e-45fb36e642ac; supervisor Giri 2a679569-e645-498c-99bb-006c49428782; drivers Ranj muuvrg4x-b7jlmfg / Sathi mupw47wf-ojv5v9y. Harness lessons: (1) urllib from the Playwright runner gets 403 on /api GETs without a User-Agent header — set 'Mozilla/5.0' (curl works fine). (2) Card 'Advance Balance' labels render UPPERCASE via textTransform — parse inner_text case-insensitively. (3) Dropdown option inner_texts include leading icon glyph chars (private-use unicode) — use substring 'in' checks, not equality. (4) Login is fully local — wait ~10s after login screen for mount-time fullResync before submitting; AppLock numpad (applock-key-<digit>) may appear after login and after every page.goto, enter 9666. (5) Ledger per-payment delete (pay-del-L:/E:<rawId>) only renders for multi-payment dates; single-payment dates use advsec-delete-<date> + advsec-del-confirm. (6) Collapsed ledger date cards and payment breakdown rows do NOT render the note text — verify entries by date-section amount or method+amount, not by note.",
+  "rca_of_issue": "paymentMethod loss on supervisor_ledger sync: store.ts:2590 sets paymentMethod on the row and pushEntity POSTs it, but SupervisorLedger (server.py:570-594) lacks the field so Pydantic drops it at ModelCls(**body); the response and all future /api/sync pulls omit it. Confirmed live: UI advance saved with PhonePe → backend row has givenBy/txnRef but no paymentMethod key. Repro: POST /api/supervisor_ledger with paymentMethod='PhonePe' → response/GET lacks paymentMethod. Mitigation: add the two Optional fields to the model (no other change needed — make_crud passes the model dump through)."
+}

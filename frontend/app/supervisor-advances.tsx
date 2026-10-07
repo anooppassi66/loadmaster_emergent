@@ -23,6 +23,8 @@ import {
   addSupervisorAdvance,
   addSupervisorSettlement,
   formatCurrency,
+  getSessionUserId,
+  getUserById,
   listDriverAdvanceCards,
   listSupervisorBalanceCards,
 } from "../src/store";
@@ -75,6 +77,10 @@ export default function SupervisorAdvancesScreen() {
     name: string;
     currentBalance: number;
   } | null>(null);
+  // "Given By / Paid By" options for the redesigned Give Advance popup:
+  // the signed-in admin first, then every supervisor, then a free-text
+  // Other option.
+  const [giverOptions, setGiverOptions] = useState<PickerOption[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +91,16 @@ export default function SupervisorAdvancesScreen() {
       ]);
       setRows(sup);
       setDriverRows(drv);
+      const uid = await getSessionUserId();
+      const me = uid ? await getUserById(uid) : undefined;
+      const opts: PickerOption[] = [];
+      if (me?.name) opts.push({ value: me.name, label: `${me.name} (You)` });
+      for (const r of sup) {
+        const n = r.supervisor?.name;
+        if (n && n !== me?.name) opts.push({ value: n, label: n });
+      }
+      opts.push({ value: "__other", label: "Other" });
+      setGiverOptions(opts);
     } catch (e: any) {
       const msg = e?.message || "Could not load advances";
       console.warn("[Advances] load failed:", msg, e);
@@ -521,6 +537,7 @@ export default function SupervisorAdvancesScreen() {
       </ScrollView>
       <AdvanceModal
         state={advanceModal}
+        giverOptions={giverOptions}
         onClose={() => setAdvanceModal(null)}
         onSaved={() => {
           setAdvanceModal(null);
@@ -695,10 +712,14 @@ function DateInput({
   );
 }
 
+/** One row in the Give Advance popup dropdowns (Given By / Payment Method). */
+type PickerOption = { value: string; label: string };
+
 function AdvanceModal({
   state,
   onClose,
   onSaved,
+  giverOptions,
 }: {
   state: {
     kind: "supervisor" | "driver";
@@ -707,20 +728,34 @@ function AdvanceModal({
   } | null;
   onClose: () => void;
   onSaved: () => void;
+  /** "Given By / Paid By" dropdown options (admin + supervisors + Other) */
+  giverOptions: PickerOption[];
 }) {
   const toast = useToast();
   const [amount, setAmount] = useState("");
   const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
-  const [method, setMethod] = useState("Cash");
+  const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>("Cash");
   const [saving, setSaving] = useState(false);
+  // Redesigned Give Advance popup fields (Oct 2026): purpose note, who
+  // physically gave the money, UPI/bank transaction reference.
+  const [note, setNote] = useState("");
+  const [givenBy, setGivenBy] = useState("");
+  const [giverOther, setGiverOther] = useState("");
+  const [txnRef, setTxnRef] = useState("");
+  const [picker, setPicker] = useState<"givenBy" | "method" | null>(null);
   useEffect(() => {
     if (state) {
       setAmount("");
       setAmountErr(undefined);
       setDate(new Date().toISOString().slice(0, 10));
       setMethod("Cash");
+      setNote("");
+      setGivenBy("");
+      setGiverOther("");
+      setTxnRef("");
+      setPicker(null);
     }
   }, [state]);
   const submit = async () => {
@@ -737,19 +772,25 @@ function AdvanceModal({
       setAmountErr(msg);
       return;
     }
+    const giver = givenBy === "__other" ? giverOther.trim() : givenBy;
+    const finalNote = note.trim() || `${method} advance`;
     setSaving(true);
     try {
       if (state!.kind === "driver") {
         await addDriverAdvance(state!.targetId, a, {
-          note: `${method} advance`,
+          note: finalNote,
           date,
           paymentMethod: method,
+          givenBy: giver || undefined,
+          txnRef: txnRef.trim() || undefined,
         });
       } else {
         await addSupervisorAdvance(state!.targetId, a, {
-          note: `${method} advance`,
+          note: finalNote,
           date,
           paymentMethod: method,
+          givenBy: giver || undefined,
+          txnRef: txnRef.trim() || undefined,
         });
       }
       toast.show(
@@ -788,21 +829,28 @@ function AdvanceModal({
               </View>
             ) : null}
             <Text style={modalStyles.lbl}>Advance Payment Amount</Text>
-            <TextInput
-              testID="give-advance-amount"
-              placeholder="Enter Amount"
-              placeholderTextColor={colors.muted}
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={(t) => {
-                setAmount(t);
-                if (amountErr) setAmountErr(undefined);
-              }}
+            <View
               style={[
-                modalStyles.input,
-                amountErr ? { borderColor: colors.error, borderWidth: 1.5 } : null,
+                modalStyles.inputWrap,
+                amountErr
+                  ? { borderColor: colors.error, borderWidth: 1.5 }
+                  : null,
               ]}
-            />
+            >
+              <Text style={modalStyles.currencyIcon}>₹</Text>
+              <TextInput
+                testID="give-advance-amount"
+                placeholder="Enter Amount"
+                placeholderTextColor={colors.muted}
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={(t) => {
+                  setAmount(t);
+                  if (amountErr) setAmountErr(undefined);
+                }}
+                style={modalStyles.inputFlex}
+              />
+            </View>
             {/* Inline text under the input intentionally removed — the
                 red banner at the top of the popup + the red border on
                 the input are enough. Repeating the same message a third
@@ -813,28 +861,193 @@ function AdvanceModal({
               value={date}
               onChange={setDate}
             />
-            <Text style={modalStyles.lbl}>Payment Type</Text>
-            <View style={modalStyles.methodRow}>
-              {PAYMENT_METHODS.map((m) => (
-                <Pressable
-                  key={m}
-                  testID={`advance-method-${m}`}
-                  onPress={() => setMethod(m)}
-                  style={[
-                    modalStyles.methodBtn,
-                    method === m && modalStyles.methodBtnActive,
-                  ]}
-                >
-                  <Text
+            <Text style={modalStyles.lbl}>Note / Purpose</Text>
+            <View style={modalStyles.inputWrap}>
+              <Ionicons
+                name="document-text-outline"
+                size={18}
+                color={colors.muted}
+                style={modalStyles.inputIcon}
+              />
+              <TextInput
+                testID="give-advance-note"
+                placeholder="Enter note / purpose"
+                placeholderTextColor={colors.muted}
+                value={note}
+                onChangeText={setNote}
+                style={modalStyles.inputFlex}
+              />
+            </View>
+            <Text style={modalStyles.lbl}>Given By / Paid By</Text>
+            <Pressable
+              testID="give-advance-givenby"
+              onPress={() =>
+                setPicker(picker === "givenBy" ? null : "givenBy")
+              }
+              style={modalStyles.inputWrap}
+            >
+              <Ionicons
+                name="person-outline"
+                size={18}
+                color={colors.muted}
+                style={modalStyles.inputIcon}
+              />
+              <Text
+                numberOfLines={1}
+                style={[
+                  modalStyles.inputFlex,
+                  !givenBy && { color: colors.muted, fontWeight: "600" },
+                ]}
+              >
+                {givenBy === "__other"
+                  ? "Other"
+                  : giverOptions.find((o) => o.value === givenBy)?.label ||
+                    "Select who gave the advance"}
+              </Text>
+              <Ionicons
+                name={picker === "givenBy" ? "chevron-up" : "chevron-down"}
+                size={18}
+                color={colors.muted}
+              />
+            </Pressable>
+            {picker === "givenBy" ? (
+              <View style={modalStyles.optionList}>
+                {giverOptions.map((o, i) => (
+                  <Pressable
+                    key={`${o.value}-${i}`}
+                    testID={`givenby-opt-${i}`}
+                    onPress={() => {
+                      setGivenBy(o.value);
+                      setPicker(null);
+                    }}
                     style={[
-                      modalStyles.methodText,
-                      method === m && modalStyles.methodTextActive,
+                      modalStyles.optionRow,
+                      givenBy === o.value && modalStyles.optionRowActive,
                     ]}
                   >
-                    {m}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Ionicons
+                      name={
+                        o.value === "__other"
+                          ? "create-outline"
+                          : "person-outline"
+                      }
+                      size={16}
+                      color={
+                        givenBy === o.value
+                          ? colors.brandPrimary
+                          : colors.muted
+                      }
+                    />
+                    <Text
+                      style={[
+                        modalStyles.optionText,
+                        givenBy === o.value && modalStyles.optionTextActive,
+                      ]}
+                    >
+                      {o.label}
+                    </Text>
+                    {givenBy === o.value ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.brandPrimary}
+                      />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {givenBy === "__other" ? (
+              <View style={[modalStyles.inputWrap, { marginTop: 8 }]}>
+                <Ionicons
+                  name="person-outline"
+                  size={18}
+                  color={colors.muted}
+                  style={modalStyles.inputIcon}
+                />
+                <TextInput
+                  testID="give-advance-giver-other"
+                  placeholder="Enter name (if Other)"
+                  placeholderTextColor={colors.muted}
+                  value={giverOther}
+                  onChangeText={setGiverOther}
+                  style={modalStyles.inputFlex}
+                />
+              </View>
+            ) : null}
+            <Text style={modalStyles.lbl}>Payment Method</Text>
+            <Pressable
+              testID="give-advance-method"
+              onPress={() => setPicker(picker === "method" ? null : "method")}
+              style={modalStyles.inputWrap}
+            >
+              <Ionicons
+                name={METHOD_ICONS[method] || "card-outline"}
+                size={18}
+                color={colors.muted}
+                style={modalStyles.inputIcon}
+              />
+              <Text style={modalStyles.inputFlex} numberOfLines={1}>
+                {method || "Select payment method"}
+              </Text>
+              <Ionicons
+                name={picker === "method" ? "chevron-up" : "chevron-down"}
+                size={18}
+                color={colors.muted}
+              />
+            </Pressable>
+            {picker === "method" ? (
+              <View style={modalStyles.optionList}>
+                {PAYMENT_METHODS.map((m) => (
+                  <Pressable
+                    key={m}
+                    testID={`advance-method-${m}`}
+                    onPress={() => {
+                      setMethod(m);
+                      setPicker(null);
+                    }}
+                    style={[
+                      modalStyles.optionRow,
+                      method === m && modalStyles.optionRowActive,
+                    ]}
+                  >
+                    <Ionicons
+                      name={METHOD_ICONS[m]}
+                      size={16}
+                      color={
+                        method === m ? colors.brandPrimary : colors.muted
+                      }
+                    />
+                    <Text
+                      style={[
+                        modalStyles.optionText,
+                        method === m && modalStyles.optionTextActive,
+                      ]}
+                    >
+                      {m}
+                    </Text>
+                    {method === m ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={16}
+                        color={colors.brandPrimary}
+                      />
+                    ) : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            <View style={[modalStyles.inputWrap, { marginTop: 10 }]}>
+              <Text style={modalStyles.hashIcon}>#</Text>
+              <TextInput
+                testID="give-advance-upi-ref"
+                placeholder="UPI Ref / Txn ID (Optional)"
+                placeholderTextColor={colors.muted}
+                value={txnRef}
+                onChangeText={setTxnRef}
+                autoCapitalize="characters"
+                style={modalStyles.inputFlex}
+              />
             </View>
             <View style={modalStyles.actions}>
               <Pressable
@@ -854,7 +1067,7 @@ function AdvanceModal({
                 ]}
               >
                 <Text style={modalStyles.btnText}>
-                  {saving ? "Saving…" : "OK"}
+                  {saving ? "Saving…" : "Give Advance"}
                 </Text>
               </Pressable>
             </View>
@@ -874,6 +1087,17 @@ const PAYMENT_METHODS = [
   "Bank Transfer",
   "Other",
 ] as const;
+
+/** Leading icon per payment method in the Give Advance dropdown. */
+const METHOD_ICONS = {
+  Cash: "cash-outline",
+  PhonePe: "phone-portrait-outline",
+  "Google Pay": "logo-google",
+  Paytm: "wallet-outline",
+  "UPI Scan": "qr-code-outline",
+  "Bank Transfer": "business-outline",
+  Other: "ellipsis-horizontal-outline",
+} as const;
 
 function SettleModal({
   state,
@@ -1519,6 +1743,67 @@ const modalStyles = StyleSheet.create({
     color: colors.muted,
   },
   methodTextActive: {
+    color: colors.brandPrimary,
+    fontWeight: "900",
+  },
+  // Give Advance popup (Oct 2026 mockup): bordered row that holds a
+  // leading icon + the actual TextInput / selected value.
+  inputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  currencyIcon: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.muted,
+    marginRight: 10,
+  },
+  hashIcon: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: colors.muted,
+    marginRight: 10,
+  },
+  inputFlex: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  optionList: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+  },
+  optionRowActive: {
+    backgroundColor: colors.brandTertiary,
+  },
+  optionText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  optionTextActive: {
     color: colors.brandPrimary,
     fontWeight: "900",
   },
