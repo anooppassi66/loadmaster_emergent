@@ -54,8 +54,6 @@ import {
   addBhatta,
   addLoadingPoint,
   formatCurrency,
-  getCurrentUser,
-  getSupervisorBalance,
   listDriverAdvanceCards,
   listDrivers,
   listLoadingPoints,
@@ -63,7 +61,7 @@ import {
   updateTrip,
 } from "./store";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "./geo";
-import type { Driver, LoadingPoint, Trip, User, Vehicle } from "./types";
+import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
 /* ------------------------------ Sheet chrome ---------------------------- */
@@ -216,16 +214,14 @@ export function StartTripSheet({
   // GPS capture in progress for the "Use current location" action.
   const [capturingGps, setCapturingGps] = useState(false);
 
-  // ── Payment Type — the SAME input supervisors/drivers get on the
-  // Add Trip page (Advance Payment vs Company Payment + balance pill).
-  const [me, setMe] = useState<User | null>(null);
+  // ── Payment Type — the Advance Payment vs Company Payment picker
+  // follows the SELECTED driver's advance wallet (all roles, Oct 2026).
   const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
     "advance",
   );
-  const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
-  const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
-  const isSupervisorRole = me?.role === "supervisor";
-  const isDriverRole = me?.role === "driver";
+  const [driverAdvanceBalance, setDriverAdvanceBalance] = useState<
+    number | null
+  >(null);
 
   // (Re)load option lists + prefill every time the sheet opens.
   useEffect(() => {
@@ -256,17 +252,11 @@ export function StartTripSheet({
     setErrors({});
     setBusy(false);
     setCapturingGps(false);
-    Promise.all([
-      listVehicles(),
-      listDrivers(),
-      listLoadingPoints(),
-      getCurrentUser(),
-    ])
-      .then(([v, d, lp, u]) => {
+    Promise.all([listVehicles(), listDrivers(), listLoadingPoints()])
+      .then(([v, d, lp]) => {
         setVehicles(v);
         setDrivers(d);
         setLoadingPoints(lp);
-        setMe(u);
       })
       .catch(() => {});
     // Deps: lockDriver?.id (NOT the object) — the driver dashboard
@@ -276,49 +266,33 @@ export function StartTripSheet({
     // "Use current location" saved it).
   }, [visible, trip, lockDriver?.id, lockDriver?.name]);
 
-  // Supervisor advance wallet — same fetch + empty-wallet lock as the
-  // Add Trip page (getSupervisorBalance drives the Advances screen too).
-  useEffect(() => {
-    if (!visible || !isSupervisorRole || !me?.id) return;
-    (async () => {
-      try {
-        const snap = await getSupervisorBalance(me.id);
-        setAdvanceBalance(snap.remaining);
-        // Empty wallet → lock to Company Payment so a stale "advance"
-        // default can't ping an empty ledger (same rule as Add Trip).
-        if ((snap.remaining || 0) <= 0) setPaymentSource("admin_paid");
-      } catch {
-        /* offline — picker stays hidden */
-      }
-    })();
-  }, [visible, isSupervisorRole, me?.id]);
-
-  // Driver advance wallet — follows the locked/selected driver, same
-  // listDriverAdvanceCards aggregator the Add Trip page uses.
+  // Advance wallet — follows the SELECTED driver for EVERY role
+  // (client rule, Oct 2026): as soon as a driver name is picked, the
+  // driver's advance balance loads and — if it holds money — the
+  // Payment Type input auto-shows for admin, supervisor and driver
+  // alike. The purchase always draws from the wallet of the driver
+  // who hauls the load, never the loader's own wallet.
   const effectiveDriverId = lockDriver?.id ?? driverId;
   useEffect(() => {
-    if (!visible || !isDriverRole || !effectiveDriverId) return;
+    if (!visible || !effectiveDriverId) return;
     (async () => {
       try {
         const cards = await listDriverAdvanceCards();
         const mine = cards.find((c) => c.driverId === effectiveDriverId);
-        setDriverAdvanceBalance(mine?.remaining || 0);
+        setDriverAdvanceBalance(mine?.remaining ?? null);
+        // Empty wallet → lock to Company Payment so a stale "advance"
+        // default can't ping an empty ledger (same rule as Add Trip).
         if ((mine?.remaining || 0) <= 0) setPaymentSource("admin_paid");
       } catch {
         /* offline — picker stays hidden */
       }
     })();
-  }, [visible, isDriverRole, effectiveDriverId]);
+  }, [visible, effectiveDriverId]);
 
-  // Identical show-rule to the Add Trip page: supervisors & drivers
-  // only, and only while their advance wallet holds money.
-  const paymentTypeBalance = isSupervisorRole
-    ? advanceBalance
-    : isDriverRole
-      ? driverAdvanceBalance
-      : null;
+  // Shown only once a driver is selected AND their wallet holds money.
+  const paymentTypeBalance = effectiveDriverId ? driverAdvanceBalance : null;
   const showPaymentType =
-    (isSupervisorRole || isDriverRole) &&
+    !!effectiveDriverId &&
     paymentTypeBalance !== null &&
     paymentTypeBalance > 0;
   const purchaseAmount = useMemo(() => {
@@ -583,11 +557,13 @@ export function StartTripSheet({
         purchaseRate: purchaseTonsRate ? Number(purchaseTonsRate) : undefined,
         billPhoto,
         royaltyPhoto,
-        // Payment Type — supervisors & drivers save whose cash paid
-        // the seller. Admins never write it from this sheet, so a
-        // worker's "advance" choice survives any later admin edit
-        // (same preserve rule as the Add Trip page).
-        ...(isSupervisorRole || isDriverRole ? { paymentSource } : {}),
+        // Payment Type — EVERY role saves whose cash paid the seller
+        // (client rule, Oct 2026): the picker follows the SELECTED
+        // driver's advance wallet, and advanceWalletDriverId pins the
+        // deduction to that driver's wallet so the loader's or
+        // supervisor's own wallet never double-counts the purchase.
+        paymentSource,
+        advanceWalletDriverId: paymentSource === "advance" ? drvId : null,
         status: "loading",
         ...(startedBy
           ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
@@ -635,8 +611,6 @@ export function StartTripSheet({
     billPhoto,
     royaltyPhoto,
     paymentSource,
-    isSupervisorRole,
-    isDriverRole,
     startedBy,
     bhattaAmt,
     clearDraft,
@@ -791,8 +765,8 @@ export function StartTripSheet({
       >
         {/* Payment Type — rendered INSIDE the purchase card exactly
             like the Add Trip page (children slot under the Total Cost
-            pill). Same labels, same balance pill, same warn/hint copy.
-            Admins never see it: they have no advance wallet. */}
+            pill). Follows the SELECTED driver's advance wallet and
+            shows for every role — admin, supervisor and driver. */}
         {showPaymentType ? (
           <View style={styles.paymentSourceWrap} testID="payment-source">
             <View style={styles.paymentHeaderRow}>
@@ -846,17 +820,17 @@ export function StartTripSheet({
             purchaseAmount > paymentTypeBalance ? (
               <Text style={styles.paymentSourceWarn}>
                 ⚠️ Insufficient Advance Balance{"\n"}
-                You only have {formatCurrency(paymentTypeBalance)}{" "}
-                available.{"\n"}
-                Ask your admin for a fresh advance of{" "}
+                {driverName || "The selected driver"} has only{" "}
+                {formatCurrency(paymentTypeBalance)} available.{"\n"}
+                Add a fresh advance of{" "}
                 {formatCurrency(purchaseAmount - paymentTypeBalance)} or
                 switch to Company Payment.
               </Text>
             ) : (
               <Text style={styles.paymentSourceHint}>
                 {paymentSource === "advance"
-                  ? `${formatCurrency(purchaseAmount)} will be deducted from your advance balance.`
-                  : "This trip won't touch your advance balance — company paid the seller directly."}
+                  ? `${formatCurrency(purchaseAmount)} will be deducted from ${driverName || "the selected driver"}'s advance balance.`
+                  : "This trip won't touch the driver's advance balance — company paid the seller directly."}
               </Text>
             )}
           </View>

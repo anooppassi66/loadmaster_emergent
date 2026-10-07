@@ -226,13 +226,18 @@ export default function SupervisorBalanceDetailScreen() {
         return (
           t.driverId === supervisorId &&
           t.paymentSource === "advance" &&
-          driverUserId != null &&
-          t.loadingByUserId === driverUserId
+          // Self-loaded by the driver OR pinned to this driver's wallet
+          // by an admin/supervisor on the Loading sheet (Oct 2026).
+          ((driverUserId != null && t.loadingByUserId === driverUserId) ||
+            t.advanceWalletDriverId === supervisorId)
         );
       }
       return (
         t.createdByUserId === supervisorId &&
-        t.paymentSource !== "admin_paid"
+        t.paymentSource !== "admin_paid" &&
+        // Driver-wallet trips deduct from the driver's advance, never
+        // from the supervisor's — no double count.
+        !t.advanceWalletDriverId
       );
     });
     // One section per advance date, oldest first for FIFO allocation.
@@ -1302,13 +1307,14 @@ export default function SupervisorBalanceDetailScreen() {
               style={styles.input}
               autoFocus
             />
-            <TextInput
+            {/* Date picker — the shared DateField (tap to open the
+                calendar; always displays date-month-year, e.g.
+                07/10/2026, never a raw typed ISO string). */}
+            <DateField
+              label="Date"
               testID="fuel-date"
-              placeholder="Date (YYYY-MM-DD)"
-              placeholderTextColor={colors.muted}
-              value={fuelDate}
-              onChangeText={setFuelDate}
-              style={styles.input}
+              value={isoToDmy(fuelDate)}
+              onChange={(v) => setFuelDate(dmyToIso(v))}
             />
             <TextInput
               testID="fuel-note"
@@ -1735,8 +1741,8 @@ function formatTimeHM(iso?: string | null): string {
   return `${h}:${m} ${ap}`;
 }
 
-// ISO (backend) ↔ DD-MM-YYYY (DateField calendar popup) converters for
-// the Settle modal's date picker.
+// ISO (backend) ↔ DD-MM-YYYY (DateField calendar popup) converters,
+// shared by the Settle modal and the Diesel/Fuel sheet date pickers.
 function isoToDmy(iso: string | null): string {
   const m = (iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : "";

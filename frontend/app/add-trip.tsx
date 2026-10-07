@@ -203,6 +203,12 @@ export default function AddTripScreen() {
   const [originalPaymentSource, setOriginalPaymentSource] = useState<
     "advance" | "admin_paid" | undefined
   >(undefined);
+  // The driver whose advance wallet the purchase was charged to (set by
+  // the Loading sheet for every role, Oct 2026). Admins don't see the
+  // picker, so on edit/approve this is written back verbatim — exactly
+  // like originalPaymentSource above.
+  const [originalAdvanceWalletDriverId, setOriginalAdvanceWalletDriverId] =
+    useState<string | null | undefined>(undefined);
   // Supervisor's current cash-advance balance — read once on mount so we
   // can display a "Insufficient balance" warning when they pick Advance
   // Payment for a purchase larger than what they hold.
@@ -364,6 +370,7 @@ export default function AddTripScreen() {
         t.paymentSource === "admin_paid" ? "admin_paid" : "advance",
       );
       setOriginalPaymentSource(t.paymentSource);
+      setOriginalAdvanceWalletDriverId(t.advanceWalletDriverId ?? null);
       if (approvingNow) {
         // Draft trips are saved with sale qty/rate = 0 by the supervisor.
         // Pre-fill sale QTY from purchase QTY so admin only enters the RATE.
@@ -883,6 +890,17 @@ export default function AddTripScreen() {
           : editing
             ? originalPaymentSource
             : "admin_paid",
+      // Whose advance wallet the purchase draws from — pinned to the
+      // selected driver when a worker pays via Advance Payment;
+      // preserved verbatim on admin edits exactly like paymentSource.
+      advanceWalletDriverId:
+        isSupervisor || isDriver
+          ? paymentSource === "advance"
+            ? driverId
+            : null
+          : editing
+            ? originalAdvanceWalletDriverId
+            : null,
       // Bill Type — inherited from the selected customer's Customer Type.
       // Only written when the Sale section is on screen (admin
       // saving/publishing sale details). Supervisor/driver Loading-step

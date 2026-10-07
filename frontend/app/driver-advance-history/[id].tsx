@@ -15,6 +15,7 @@ import {
   formatCurrency,
   formatDate,
   getDriver,
+  getDriverBalance,
   listExpenses,
   listTripsForDriver,
 } from "../../src/store";
@@ -51,14 +52,30 @@ export default function DriverAdvanceHistoryScreen() {
   const [driver, setDriver] = useState<Driver | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  // Wallet snapshot — the summary card reuses the SAME advance-linked
+  // math as the ledger hero / Advances page (client rule, Oct 2026),
+  // so this screen can never disagree with them.
+  const [wallet, setWallet] = useState<{
+    totalAdvance: number;
+    totalExpenses: number;
+    totalSettled: number;
+    remaining: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [d, allExp, driverTrips] = await Promise.all([
+    const [d, allExp, driverTrips, bal] = await Promise.all([
       getDriver(id),
       listExpenses(),
       listTripsForDriver(id),
+      getDriverBalance(id),
     ]);
+    setWallet({
+      totalAdvance: bal.totalAdvance,
+      totalExpenses: bal.totalExpenses,
+      totalSettled: bal.totalSettled,
+      remaining: bal.remaining,
+    });
     setDriver(d);
     // Trips the driver paid for with "Advance Payment" on the Loading
     // page deduct from this wallet too — the same rule as the
@@ -72,8 +89,10 @@ export default function DriverAdvanceHistoryScreen() {
           (t.purchaseQuantity || 0) > 0 &&
           (t.purchaseRate || 0) > 0 &&
           t.paymentSource === "advance" &&
-          d?.userId != null &&
-          t.loadingByUserId === d.userId,
+          // Self-loaded by the driver OR pinned to this driver's wallet
+          // by an admin/supervisor on the Loading sheet (Oct 2026).
+          ((d?.userId != null && t.loadingByUserId === d.userId) ||
+            t.advanceWalletDriverId === id),
       )
       .map(
         (t) =>
@@ -127,23 +146,20 @@ export default function DriverAdvanceHistoryScreen() {
       });
   }, [expenses]);
 
-  // Totals powering the summary card at the top of the screen.
-  const totals = useMemo(() => {
-    let advance = 0;
-    let settled = 0;
-    let used = 0;
-    for (const r of advanceRows) {
-      const cat = (r.category || "").toLowerCase();
-      const amt = Number(r.amount) || 0;
-      if (cat === "driver advance") advance += amt;
-      else if (cat === "driver salary") settled += amt;
-      else if (cat === "driver advance used") used += amt;
-    }
-    // No clamping — matches the ledger page and dashboard My Wallet
-    // card exactly, including negative balances.
-    const remaining = advance - settled - used;
-    return { advance, settled, used, remaining };
-  }, [advanceRows]);
+  // Totals powering the summary card at the top of the screen —
+  // sourced from getDriverBalance (advance-linked wallet rule), so a
+  // deleted advance instantly drops every figure to ₹0.00 exactly like
+  // the ledger hero. Deleted rows never count: they are hard-removed
+  // from the local cache and tombstoned to the backend.
+  const totals = useMemo(
+    () => ({
+      advance: wallet?.totalAdvance ?? 0,
+      settled: wallet?.totalSettled ?? 0,
+      used: wallet?.totalExpenses ?? 0,
+      remaining: wallet?.remaining ?? 0,
+    }),
+    [wallet],
+  );
 
   const onDelete = useCallback(
     (row: Expense) => {

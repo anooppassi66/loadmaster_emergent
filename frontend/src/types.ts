@@ -197,6 +197,13 @@ export type Trip = {
    * Defaults to "advance" for backward-compatibility.
    */
   paymentSource?: "advance" | "admin_paid";
+  /** Set when an admin/supervisor paid the purchase from the SELECTED
+   *  driver's advance wallet on the Loading sheet (client rule, Oct
+   *  2026 — the Payment Type picker follows the selected driver for
+   *  every role). Tells the wallet math exactly whose advance to
+   *  deduct, so the loader's/supervisor's own wallet never
+   *  double-counts the same purchase. Legacy trips simply omit it. */
+  advanceWalletDriverId?: string | null;
   /** Outgoing supplier payment recorded via Pay Now (UPI QR scan).
    *  Set together when the payment succeeds; all absent when unpaid. */
   purchasePaidVia?: "upi";

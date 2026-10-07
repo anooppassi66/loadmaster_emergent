@@ -504,6 +504,11 @@ class Trip(BaseModel):
     # - "advance" (default): deducts from the supervisor's cash advance.
     # - "admin_paid":  admin paid the purchase directly; no ledger deduction.
     paymentSource: Optional[str] = "advance"
+    # Set when the purchase was paid from a specific DRIVER's advance
+    # wallet (picked on the Loading sheet by any role). Pins the
+    # deduction to that driver's wallet so the supervisor's own wallet
+    # never double-counts it.
+    advanceWalletDriverId: Optional[str] = None
     # Outgoing supplier payment recorded via Pay Now (UPI QR scan).
     purchasePaidVia: Optional[str] = None
     purchasePaidAt: Optional[str] = None

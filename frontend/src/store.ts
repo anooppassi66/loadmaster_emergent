@@ -2827,8 +2827,11 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       (t.purchaseQuantity || 0) > 0 &&
       (t.purchaseRate || 0) > 0 &&
       // "admin_paid" trips are paid by the admin directly, so they do
-      // NOT count against the supervisor's advance balance.
-      t.paymentSource !== "admin_paid",
+      // NOT count against the supervisor's advance balance. Trips
+      // pinned to a DRIVER's wallet (advanceWalletDriverId) deduct
+      // there instead — never double-counted here.
+      t.paymentSource !== "admin_paid" &&
+      !t.advanceWalletDriverId,
   );
   const expenses = (await readList<Expense>(K.expenses)).filter(
     (e) =>
@@ -2836,6 +2839,28 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       // Symmetry with trips — expenses paid directly by the admin do
       // NOT count against the supervisor's advance balance.
       e.paymentSource !== "admin_paid",
+  );
+
+  // ── Advance-linked wallet rule (client rule, Oct 2026) ───────────
+  // A wallet only exists while it has advance rows. Expenses, trip
+  // purchases and settlements count ONLY when their date carries a
+  // live advance — the exact date-strict linking the date-wise advance
+  // cards already use. Deleting an advance therefore makes the ledger
+  // fresh: every hero cell reads ₹0.00 and records from a cleared
+  // advance never drag the balance negative.
+  const advanceDates = new Set(
+    ledger
+      .filter((l) => l.type === "advance")
+      .map((l) => dayKeyOf(l.date || l.createdAt)),
+  );
+  const isLinked = (d?: string | null) =>
+    !!d && advanceDates.has(dayKeyOf(d));
+  const linkedTrips = trips.filter((t) => isLinked(t.date));
+  const linkedExpenses = expenses.filter((e) => isLinked(e.date));
+  const linkedSettlements = ledger.filter(
+    (l) =>
+      l.type === "settlement" &&
+      isLinked(l.advanceDate || l.date || l.createdAt),
   );
 
   const totalAdvance = ledger
@@ -2848,23 +2873,21 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
   //   anything else           → Driver/Supervisor RETURNED money to
   //     the Owner. Positive settlement, remaining moves DOWN.
   // The ledger row itself always stores a positive magnitude.
-  const totalSettled = ledger
-    .filter((l) => l.type === "settlement")
-    .reduce(
-      (s, l) =>
-        s +
-        ((l.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
-          (l.amount || 0),
-      0,
-    );
-  const totalTrips = trips.reduce(
+  const totalSettled = linkedSettlements.reduce(
+    (s, l) =>
+      s +
+      ((l.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
+        (l.amount || 0),
+    0,
+  );
+  const totalTrips = linkedTrips.reduce(
     (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
     0,
   );
-  const totalDiesel = expenses
+  const totalDiesel = linkedExpenses
     .filter((e) => /diesel|fuel/i.test(e.category || ""))
     .reduce((s, e) => s + (e.amount || 0), 0);
-  const totalOtherExpenses = expenses
+  const totalOtherExpenses = linkedExpenses
     .filter((e) => !/diesel|fuel/i.test(e.category || ""))
     .reduce((s, e) => s + (e.amount || 0), 0);
   const totalExpenses = totalTrips + totalDiesel + totalOtherExpenses;
@@ -2874,13 +2897,15 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
   const today = dayKeyOf(new Date().toISOString());
   const isToday = (d: string) => dayKeyOf(d) === today;
   const todayExpenses =
-    trips
+    linkedTrips
       .filter((t) => isToday(t.date))
       .reduce(
         (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
         0,
       ) +
-    expenses.filter((e) => isToday(e.date)).reduce((s, e) => s + (e.amount || 0), 0);
+    linkedExpenses
+      .filter((e) => isToday(e.date))
+      .reduce((s, e) => s + (e.amount || 0), 0);
 
   // Build a unified transaction feed.
   const rows: SupervisorLedgerRow[] = [];
@@ -2983,6 +3008,16 @@ export async function getDriverBalance(driverId: string): Promise<{
     (e) => (e.category || "").toLowerCase() === "driver advance",
   );
   const walletAdvances = advances.filter(walletOnly);
+  // ── Advance-linked wallet rule (client rule, Oct 2026) ───────────
+  // A wallet only exists while it has advance rows. Expenses, trip
+  // purchases, diesel and settlements count ONLY when their date
+  // carries a live advance — the exact date-strict linking the
+  // date-wise advance cards already use. Deleting an advance makes
+  // the ledger fresh: every hero cell reads ₹0.00 and records from a
+  // cleared advance never drag the balance negative.
+  const advanceDates = new Set(walletAdvances.map((e) => dayKeyOf(e.date)));
+  const isLinked = (d?: string | null) =>
+    !!d && advanceDates.has(dayKeyOf(d));
   const usages = expenses.filter(
     (e) =>
       (e.category || "").toLowerCase() === "driver advance used" ||
@@ -3010,9 +3045,15 @@ export async function getDriverBalance(driverId: string): Promise<{
       t.driverId === driverId &&
       (t.purchaseQuantity || 0) > 0 &&
       (t.purchaseRate || 0) > 0 &&
+      // Advance-linked wallet rule: the purchase counts only when the
+      // trip's date carries a live advance (see advanceDates above).
+      isLinked(t.date) &&
       t.paymentSource === "advance" &&
-      driverUserId != null &&
-      t.loadingByUserId === driverUserId,
+      // Either the driver loaded it themselves, or an admin/supervisor
+      // explicitly charged it to THIS driver's wallet on the Loading
+      // sheet (advanceWalletDriverId — client rule Oct 2026).
+      ((driverUserId != null && t.loadingByUserId === driverUserId) ||
+        t.advanceWalletDriverId === driverId),
   );
   const totalAdvanceTripPurchases = advancePaidTrips.reduce(
     (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
@@ -3023,10 +3064,16 @@ export async function getDriverBalance(driverId: string): Promise<{
     (s, e) => s + (e.amount || 0),
     0,
   );
+  // Only records whose date carries a live advance count toward the
+  // wallet (advance-linked rule — see advanceDates above).
+  const linkedUsages = usages.filter((e) => isLinked(e.date));
+  const linkedSettlements = settlements.filter((e) =>
+    isLinked(e.advanceDate || e.date),
+  );
   const totalExpenses =
-    usages.reduce((s, e) => s + (e.amount || 0), 0) +
+    linkedUsages.reduce((s, e) => s + (e.amount || 0), 0) +
     totalAdvanceTripPurchases;
-  const totalSettled = settlements.reduce(
+  const totalSettled = linkedSettlements.reduce(
     (s, e) =>
       s +
       ((e.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
@@ -3038,10 +3085,10 @@ export async function getDriverBalance(driverId: string): Promise<{
   // paid for with Advance Payment on the Loading page. This parallels
   // supervisor "trip purchases" so the hero card stays symmetrical.
   const totalTrips =
-    usages
+    linkedUsages
       .filter((e) => !!e.tripId)
       .reduce((s, e) => s + (e.amount || 0), 0) + totalAdvanceTripPurchases;
-  const totalDiesel = usages
+  const totalDiesel = linkedUsages
     .filter((e) => /diesel|fuel/i.test(e.category || e.note || ""))
     .reduce((s, e) => s + (e.amount || 0), 0);
   const totalOtherExpenses = Math.max(
@@ -3053,7 +3100,7 @@ export async function getDriverBalance(driverId: string): Promise<{
   const today = dayKeyOf(new Date().toISOString());
   const isToday = (d: string) => dayKeyOf(d) === today;
   const todayExpenses =
-    usages
+    linkedUsages
       .filter((e) => isToday(e.date))
       .reduce((s, e) => s + (e.amount || 0), 0) +
     advancePaidTrips
@@ -3204,20 +3251,25 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
   const walletOnly = (e: Expense) => (e.paymentSource || "advance") !== "admin_paid";
   const out: DriverAdvanceCard[] = drivers.map((d) => {
     const mine = expenses.filter((e) => (e.driverId || "") === d.id);
-    const totalAdvance = mine
-      .filter(
-        (e) =>
-          (e.category || "").toLowerCase() === "driver advance" &&
-          walletOnly(e),
-      )
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const todayAdvance = mine
-      .filter(
-        (e) =>
-          (e.category || "").toLowerCase() === "driver advance" &&
-          walletOnly(e) &&
-          (e.date || "").startsWith(today),
-      )
+    const walletAdvRows = mine.filter(
+      (e) =>
+        (e.category || "").toLowerCase() === "driver advance" &&
+        walletOnly(e),
+    );
+    // Advance-linked wallet rule (client rule, Oct 2026): usages, trip
+    // purchases and settlements count only when their date carries a
+    // live advance — identical to getDriverBalance, so every surface
+    // (this card, the ledger hero, My Wallet) agrees and a deleted
+    // advance leaves a fresh ₹0.00 wallet.
+    const advanceDates = new Set(walletAdvRows.map((e) => dayKeyOf(e.date)));
+    const isLinked = (x?: string | null) =>
+      !!x && advanceDates.has(dayKeyOf(x));
+    const totalAdvance = walletAdvRows.reduce(
+      (s, e) => s + (Number(e.amount) || 0),
+      0,
+    );
+    const todayAdvance = walletAdvRows
+      .filter((e) => (e.date || "").startsWith(today))
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
     // "Driver Advance Used" is money consumed from the wallet during a
     // trip (fuel/bhatta/etc. deducted at trip time). It reduces the
@@ -3226,33 +3278,48 @@ export async function listDriverAdvanceCards(): Promise<DriverAdvanceCard[]> {
     const totalUsedRaw = mine
       .filter(
         (e) =>
-          (e.category || "").toLowerCase() === "driver advance used",
+          (e.category || "").toLowerCase() === "driver advance used" &&
+          isLinked(e.date),
       )
       .reduce((s, e) => s + (Number(e.amount) || 0), 0);
     // Trip purchases the driver paid from their advance wallet
     // (Payment Type = "Advance Payment" on the Loading page). Same
     // deduction rule as getDriverBalance and the supervisor wallet —
-    // derived from the trip's paymentSource, restricted to trips the
-    // driver loaded themselves so supervisor-authored advance trips
-    // never double-deduct.
+    // derived from the trip's paymentSource — counted when the driver
+    // loaded it themselves OR an admin/supervisor pinned the purchase
+    // to this driver's wallet (advanceWalletDriverId, Oct 2026), and
+    // only when the trip's date carries a live advance.
     const tripAdvanceUsed = trips
       .filter(
         (t) =>
           t.driverId === d.id &&
           (t.purchaseQuantity || 0) > 0 &&
           (t.purchaseRate || 0) > 0 &&
+          isLinked(t.date) &&
           t.paymentSource === "advance" &&
-          d.userId != null &&
-          t.loadingByUserId === d.userId,
+          ((d.userId != null && t.loadingByUserId === d.userId) ||
+            t.advanceWalletDriverId === d.id),
       )
       .reduce(
         (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
         0,
       );
     const totalUsed = totalUsedRaw + tripAdvanceUsed;
+    // REIM-signed like getDriverBalance so the cards never disagree
+    // with the ledger hero when an Owner→Driver reimbursement exists.
     const totalSettled = mine
-      .filter((e) => (e.category || "").toLowerCase() === "driver salary")
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      .filter(
+        (e) =>
+          (e.category || "").toLowerCase() === "driver salary" &&
+          isLinked(e.advanceDate || e.date),
+      )
+      .reduce(
+        (s, e) =>
+          s +
+          ((e.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
+            (Number(e.amount) || 0),
+        0,
+      );
     // No clamping — a negative remaining means the driver spent more
     // advance than they were given, and every screen (dashboard My
     // Wallet, ledger, this card) must show that same figure.
