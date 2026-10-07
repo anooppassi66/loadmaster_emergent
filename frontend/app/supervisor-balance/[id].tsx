@@ -21,6 +21,7 @@ import {
   addSupervisorSettlement,
   deleteExpense,
   deleteSupervisorLedgerEntry,
+  deleteTrip,
   formatCurrency,
   dayKeyOf,
   getDriver,
@@ -414,45 +415,66 @@ export default function SupervisorBalanceDetailScreen() {
     }
     openEdit(row);
   };
-  // DELETE scoped to a single advance date — only the advance rows
-  // for that date are removed. Loads, usage expenses, and settlements
-  // are left untouched. Uses an in-app confirmation modal instead of
-  // Alert.alert: Alert is a complete no-op on web and unreliable when
-  // modals are involved on Android — the button looked broken/errored
-  // to the client (Oct 2026).
+  // DELETE scoped to a single advance date — allowed ONLY once the
+  // section is fully settled (Remaining = ₹0.00, client rule Oct
+  // 2026). The confirmation modal is mandatory; on confirm we
+  // permanently remove EVERYTHING linked to that advance: the advance
+  // payment rows, same-date usage/diesel expenses, settlements AND
+  // the linked trips (soft-delete tombstones, so they vanish from
+  // History / Ledger / Reports / Dashboard on every synced device).
   const [deleteSectionTarget, setDeleteSectionTarget] = useState<{
     date: string;
   } | null>(null);
-  const deleteSectionAdvance = (sec: { date: string }) => {
-    setDeleteSectionTarget(sec);
+  const deleteSectionAdvance = (sec: { date: string; remaining: number }) => {
+    // Hard guard — the button is hidden unless Remaining is exactly
+    // ₹0, but never trust UI state alone for a destructive action.
+    if (sec.remaining !== 0) return;
+    setDeleteSectionTarget({ date: sec.date });
   };
   const confirmDeleteSectionAdvance = async () => {
-    const sec = deleteSectionTarget;
+    const target = deleteSectionTarget;
     setDeleteSectionTarget(null);
-    if (!sec || !snapshot) return;
-    const targets = snapshot.rows.filter(
-      (r) =>
-        r.kind === "advance" &&
-        (r.date || "").slice(0, 10) === sec.date &&
-        r.amount > 0,
-    );
+    if (!target || !snapshot) return;
+    const sec = advanceSections.find((s) => s.date === target.date);
+    if (!sec || sec.remaining !== 0) return;
     let removed = 0;
-    for (const r of targets) {
-      const raw = r.id.replace(/^[LE]:/, "");
+    const dropRow = async (prefixedId: string) => {
+      const raw = prefixedId.replace(/^[LE]:/, "");
+      if (prefixedId.startsWith("L:")) {
+        await deleteSupervisorLedgerEntry(raw);
+      } else {
+        await deleteExpense(raw);
+      }
+      removed++;
+    };
+    // 1) The advance payment rows themselves.
+    for (const r of sec.payments) {
       try {
-        if (r.id.startsWith("L:")) {
-          await deleteSupervisorLedgerEntry(raw);
-        } else {
-          await deleteExpense(raw);
+        await dropRow(r.id);
+      } catch {
+        /* best-effort — continue */
+      }
+    }
+    // 2) Everything the advance paid for + its settlements.
+    for (const it of sec.items) {
+      try {
+        if (it.kind === "load") {
+          await deleteTrip(it.id.replace(/^load-/, ""));
+          removed++;
+        } else if (it.kind === "usage") {
+          await dropRow(it.id.replace(/^usage-/, ""));
+        } else if (it.kind === "settlement") {
+          await dropRow(it.id.replace(/^settle-/, ""));
         }
-        removed++;
       } catch {
         /* best-effort — continue */
       }
     }
     toast.show(
       removed
-        ? `Deleted ${removed} advance ${removed === 1 ? "entry" : "entries"}`
+        ? `Advance deleted permanently · ${removed} linked ${
+            removed === 1 ? "record" : "records"
+          } removed`
         : "Nothing to delete",
       removed ? "success" : "info",
     );
@@ -858,6 +880,12 @@ export default function SupervisorBalanceDetailScreen() {
                         EDIT
                       </Text>
                     </Pressable>
+                    {/* DELETE is available ONLY after the section is
+                        fully settled (Remaining = ₹0.00) — client rule
+                        (Oct 2026). While any balance is pending (or
+                        extra is owed to the driver) the button stays
+                        hidden. */}
+                    {sec.remaining === 0 ? (
                     <Pressable
                       onPress={() => deleteSectionAdvance(sec)}
                       style={({ pressed }) => [
@@ -877,29 +905,45 @@ export default function SupervisorBalanceDetailScreen() {
                         DELETE
                       </Text>
                     </Pressable>
+                    ) : null}
                   </View>
+                  {/* Automatic settlement status message (client rule,
+                      Oct 2026) — computed purely from Remaining:
+                      > 0  → money must go back to the Owner
+                      = 0  → advance fully adjusted, nothing pending
+                      < 0  → extra spent; Owner must pay the Driver/
+                      Supervisor the difference. No manual typing. */}
                   {sec.remaining === 0 ? (
                     <View
                       style={styles.advSecSettledBadge}
                       testID={`advsec-settled-${sec.date}`}
                     >
-                      <Text style={styles.advSecSettledTxt}>SETTLED</Text>
+                      <Text style={styles.advSecSettledTxt}>
+                        🟢 Advance Fully Settled
+                      </Text>
+                    </View>
+                  ) : sec.remaining > 0 ? (
+                    <View
+                      style={styles.advSecRemainBadge}
+                      testID={`advsec-remaining-${sec.date}`}
+                    >
+                      <Text style={styles.advSecRemainTxt}>
+                        🟡 {formatCurrency(sec.remaining)} to be given to Owner
+                      </Text>
                     </View>
                   ) : (
                     <View
                       style={[
                         styles.advSecRemainBadge,
-                        sec.remaining < 0 && { backgroundColor: "#FEE2E2" },
+                        { backgroundColor: "#DBEAFE" },
                       ]}
-                      testID={`advsec-remaining-${sec.date}`}
+                      testID={`advsec-extra-${sec.date}`}
                     >
                       <Text
-                        style={[
-                          styles.advSecRemainTxt,
-                          sec.remaining < 0 && { color: colors.danger },
-                        ]}
+                        style={[styles.advSecRemainTxt, { color: "#1D4ED8" }]}
                       >
-                        REMAINING {formatCurrency(sec.remaining)}
+                        🔵 {formatCurrency(Math.abs(sec.remaining))} to be
+                        given to {isDriver ? "Driver" : "Supervisor"} by Owner
                       </Text>
                     </View>
                   )}
@@ -1330,10 +1374,45 @@ export default function SupervisorBalanceDetailScreen() {
             <View style={styles.confirmIconWrap}>
               <Ionicons name="trash-outline" size={22} color="#B91C1C" />
             </View>
-            <Text style={styles.confirmTitle}>Delete Advance?</Text>
+            <Text style={styles.confirmTitle}>Delete Advance Permanently?</Text>
             <Text style={styles.confirmMsg}>
               {deleteSectionTarget
-                ? `Remove all advance entries recorded on ${formatSecDate(deleteSectionTarget.date)}? Loads and settlements on this date are kept.`
+                ? (() => {
+                    const sec = advanceSections.find(
+                      (s) => s.date === deleteSectionTarget.date,
+                    );
+                    if (!sec) return "";
+                    const trips = sec.items.filter(
+                      (i) => i.kind === "load",
+                    ).length;
+                    const usages = sec.items.filter(
+                      (i) => i.kind === "usage",
+                    ).length;
+                    const settles = sec.items.filter(
+                      (i) => i.kind === "settlement",
+                    ).length;
+                    const parts = [
+                      `${sec.payments.length} advance payment${
+                        sec.payments.length === 1 ? "" : "s"
+                      }`,
+                      trips
+                        ? `${trips} linked trip${trips === 1 ? "" : "s"}`
+                        : null,
+                      usages
+                        ? `${usages} expense / diesel entr${
+                            usages === 1 ? "y" : "ies"
+                          }`
+                        : null,
+                      settles
+                        ? `${settles} settlement${settles === 1 ? "" : "s"}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ");
+                    return `Delete the fully-settled advance of ${formatCurrency(
+                      sec.advanceTotal,
+                    )} from ${formatSecDate(sec.date)}? ${parts} will be permanently deleted and will disappear from History, Ledger, Reports and Dashboard. This cannot be undone.`;
+                  })()
                 : ""}
             </Text>
             <View style={styles.confirmRow}>

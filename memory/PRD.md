@@ -3432,3 +3432,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Root cause (`app/(tabs)/trips.tsx`): rowBottomLine was flexWrap:"nowrap" + MiniChip had flexShrink:1 + Text numberOfLines=1 ellipsizeMode="tail".
 - Fix: row wraps (flexWrap:"wrap"), chip flexShrink removed (chips size to full label, overflow moves whole chip to next line), ellipsize removed, maxFontSizeMultiplier={1.1} added so enlarged system fonts can't break the card (same rule as GST cards).
 - Verified live: GST tab — "M.Sand", "Qty 23.65", "₹800", "40MM", "Qty 23.9", "₹600" all render FULL. Lint clean.
+
+## 2026-10-07 — Advance card: gated DELETE + automatic 3-state settlement messages + cascade delete
+- Client rules (Telugu spec, Oct 2026) implemented in `app/supervisor-balance/[id].tsx` (serves both supervisors & drivers):
+  1. AUTOMATIC STATUS MESSAGE per advance date card (no manual typing): Remaining > 0 → 🟡 "₹X to be given to Owner" (yellow, advsec-remaining-<date>); = ₹0.00 → 🟢 "Advance Fully Settled" (green, advsec-settled-<date>); < 0 → 🔵 "₹X to be given to Driver/Supervisor by Owner" (blue, advsec-extra-<date>, role-aware label).
+  2. GATED DELETE: DELETE button renders ONLY when Remaining === ₹0.00 (hidden otherwise + hard guard in deleteSectionAdvance — never trusts UI state alone).
+  3. CASCADE PERMANENT DELETE on confirm: advance payment rows + linked trips (load-*) + usage/diesel expense rows (usage-*) + settlements (settle-*) all deleted; trips via deleteTrip soft-tombstone so they vanish from History / Ledger / Reports / Dashboard on every synced device. Confirmation modal (mandatory) lists exact counts ("1 advance payment, 1 linked trip, 2 expense / diesel entries… will be permanently deleted… cannot be undone").
+- Testing: iteration_53 ALL PASSED — yellow/blue/green states verified live, gate verified (no delete button in DOM when remaining≠0), full flow ₹1,000 advance → ₹400 diesel → settle ₹600 → 🟢 → DELETE → cancel-then-confirm → section + all rows gone (API + See History verified), trip cascade verified (test trip tombstoned, gone from Trips tab), supervisor regression OK ("Supervisor" label), zero test residue.
+- Also cleaned 3 orphaned test ledger rows ("test-adv 1/2/3", Sept) from Giri's ledger via API soft-delete (propagates to devices via sync).
