@@ -441,20 +441,6 @@ export default function SupervisorBalanceDetailScreen() {
   // Opens the Edit modal pre-pointed at the day's advance row. If the
   // day had multiple advances we edit the first — subsequent edits
   // can be done row-by-row from the full "See History" page.
-  const openSectionEdit = (sec: { date: string }) => {
-    if (!snapshot) return;
-    const row = snapshot.rows.find(
-      (r) =>
-        r.kind === "advance" &&
-        (r.date || "").slice(0, 10) === sec.date &&
-        r.amount > 0,
-    );
-    if (!row) {
-      toast.show("No advance row found for this date");
-      return;
-    }
-    openEdit(row);
-  };
   // DELETE scoped to a single advance date — allowed ONLY once the
   // section is fully settled (Remaining = ₹0.00, client rule Oct
   // 2026). The confirmation modal is mandatory; on confirm we
@@ -1014,99 +1000,53 @@ export default function SupervisorBalanceDetailScreen() {
                     </View>
                   ))
                 )}
-                {/* Status strip + actions row (client-approved
-                    redesign, Oct 2026): the automatic settlement
-                    status lives on a slim tinted strip; the actions
-                    sit on a separate right-aligned row below it, so
-                    the amount is stated exactly ONCE and the buttons
-                    never squeeze the message.
-                    > 0 → amber "Pending · ₹X to Owner" + COLLECT pill
-                    = 0 → green "Advance Fully Settled" + EDIT/DELETE
-                    < 0 → gray "Overpaid · Owner to pay …" + PAY pill */}
+                {/* Status card (client-final design, Oct 2026) —
+                    lifecycle is exactly two steps: pending → PAY, and
+                    once settled → DELETE. No EDIT anywhere on the card.
+                    Icon circle + title + big amount + one action pill,
+                    matching the client's reference mock.
+                    > 0 → amber "Pending · Driver to pay Owner" + PAY
+                    = 0 → green "Settled" + DELETE (confirmation popup)
+                    < 0 → blue "Overpaid · Owner to pay Driver" + PAY */}
                 {sec.remaining === 0 ? (
                   <View
                     style={[
-                      styles.advSecStatusStrip,
+                      styles.advSecStatusCard,
                       { backgroundColor: "#ECFDF5" },
                     ]}
                     testID={`advsec-settled-${sec.date}`}
                   >
-                    <Text
-                      style={[styles.advSecStatusTxt, { color: "#047857" }]}
-                      maxFontSizeMultiplier={1.1}
-                    >
-                      🟢 Advance Fully Settled
-                    </Text>
-                  </View>
-                ) : sec.remaining > 0 ? (
-                  <View
-                    style={[
-                      styles.advSecStatusStrip,
-                      { backgroundColor: "#FFFBEB" },
-                    ]}
-                    testID={`advsec-remaining-${sec.date}`}
-                  >
-                    <Text
-                      style={[styles.advSecStatusTxt, { color: "#B45309" }]}
-                      maxFontSizeMultiplier={1.1}
-                    >
-                      🟡 Pending · {formatCurrency(sec.remaining)} to Owner
-                    </Text>
-                  </View>
-                ) : (
-                  <View
-                    style={[
-                      styles.advSecStatusStrip,
-                      { backgroundColor: colors.surfaceSecondary },
-                    ]}
-                    testID={`advsec-extra-${sec.date}`}
-                  >
-                    <Text
+                    <View
                       style={[
-                        styles.advSecStatusTxt,
-                        { color: colors.onSurfaceSecondary },
+                        styles.advSecStatusIcon,
+                        { backgroundColor: "#059669" },
                       ]}
-                      maxFontSizeMultiplier={1.1}
                     >
-                      🔵 Overpaid · Owner to pay{" "}
-                      {isDriver ? "Driver" : "Supervisor"}{" "}
-                      {formatCurrency(Math.abs(sec.remaining))}
-                    </Text>
-                  </View>
-                )}
-                {/* Actions row — right-aligned with breathing room
-                    above. DELETE exists ONLY once fully settled (client
-                    rule); COLLECT / PAY are compact pills that don't
-                    repeat the amount (already on the status strip). */}
-                <View style={styles.advSecActionsRow}>
-                  <Pressable
-                    onPress={() => openSectionEdit(sec)}
-                    hitSlop={6}
-                    testID={`advsec-edit-${sec.date}`}
-                    style={({ pressed }) => [
-                      styles.advSecGhostBtn,
-                      pressed && { opacity: 0.6 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="create-outline"
-                      size={14}
-                      color={colors.muted}
-                    />
-                    <Text
-                      style={[styles.advSecGhostTxt, { color: colors.muted }]}
-                    >
-                      EDIT
-                    </Text>
-                  </Pressable>
-                  {sec.remaining === 0 ? (
+                      <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.advSecStatusDivider} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={styles.advSecStatusTitle}
+                        numberOfLines={2}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        Settled
+                      </Text>
+                      <Text
+                        style={[styles.advSecStatusAmt, { color: "#047857" }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        Advance fully adjusted
+                      </Text>
+                    </View>
                     <Pressable
                       onPress={() => deleteSectionAdvance(sec)}
-                      hitSlop={6}
                       testID={`advsec-delete-${sec.date}`}
                       style={({ pressed }) => [
-                        styles.advSecGhostBtn,
-                        pressed && { opacity: 0.6 },
+                        styles.advSecDeletePill,
+                        pressed && { opacity: 0.8 },
                       ]}
                     >
                       <Ionicons
@@ -1114,49 +1054,114 @@ export default function SupervisorBalanceDetailScreen() {
                         size={14}
                         color={colors.danger}
                       />
-                      <Text
-                        style={[
-                          styles.advSecGhostTxt,
-                          { color: colors.danger },
-                        ]}
-                      >
-                        DELETE
-                      </Text>
+                      <Text style={styles.advSecDeletePillTxt}>DELETE</Text>
                     </Pressable>
-                  ) : sec.remaining > 0 ? (
+                  </View>
+                ) : sec.remaining > 0 ? (
+                  <View
+                    style={[
+                      styles.advSecStatusCard,
+                      { backgroundColor: "#FFFBEB" },
+                    ]}
+                    testID={`advsec-remaining-${sec.date}`}
+                  >
+                    <View
+                      style={[
+                        styles.advSecStatusIcon,
+                        { backgroundColor: "#D97706" },
+                      ]}
+                    >
+                      <Ionicons name="arrow-down" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.advSecStatusDivider} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={styles.advSecStatusTitle}
+                        numberOfLines={2}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        Pending · {isDriver ? "Driver" : "Supervisor"} to pay
+                        Owner
+                      </Text>
+                      <Text
+                        style={[styles.advSecStatusAmt, { color: "#B45309" }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {formatCurrency(sec.remaining)}
+                      </Text>
+                    </View>
                     <Pressable
                       onPress={() => openSectionSettle(sec)}
                       testID={`advsec-settle-${sec.date}`}
                       style={({ pressed }) => [
-                        styles.advSecSettleBtn,
+                        styles.advSecPayPill,
                         pressed && { opacity: 0.85 },
                       ]}
                     >
-                      <Ionicons
-                        name="arrow-down-circle"
-                        size={13}
-                        color={colors.onBrand}
-                      />
-                      <Text style={styles.advSecSettleBtnTxt}>COLLECT</Text>
+                      <View style={styles.advSecPayPillIcon}>
+                        <Ionicons
+                          name="arrow-up"
+                          size={12}
+                          color={colors.brandPrimary}
+                        />
+                      </View>
+                      <Text style={styles.advSecPayPillTxt}>PAY</Text>
                     </Pressable>
-                  ) : (
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.advSecStatusCard,
+                      { backgroundColor: "#EFF6FF" },
+                    ]}
+                    testID={`advsec-extra-${sec.date}`}
+                  >
+                    <View
+                      style={[
+                        styles.advSecStatusIcon,
+                        { backgroundColor: "#2563EB" },
+                      ]}
+                    >
+                      <Ionicons name="person" size={18} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.advSecStatusDivider} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={styles.advSecStatusTitle}
+                        numberOfLines={2}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        Overpaid · Owner to pay{" "}
+                        {isDriver ? "Driver" : "Supervisor"}
+                      </Text>
+                      <Text
+                        style={[styles.advSecStatusAmt, { color: "#2563EB" }]}
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {formatCurrency(Math.abs(sec.remaining))}
+                      </Text>
+                    </View>
                     <Pressable
                       onPress={() => openSectionPay(sec)}
                       testID={`advsec-pay-${sec.date}`}
                       style={({ pressed }) => [
-                        styles.advSecSettleBtn,
+                        styles.advSecPayPill,
                         pressed && { opacity: 0.85 },
                       ]}
                     >
-                      <Ionicons
-                        name="arrow-up-circle"
-                        size={13}
-                        color={colors.onBrand}
-                      />
-                      <Text style={styles.advSecSettleBtnTxt}>PAY</Text>
+                      <View style={styles.advSecPayPillIcon}>
+                        <Ionicons
+                          name="arrow-up"
+                          size={12}
+                          color={colors.brandPrimary}
+                        />
+                      </View>
+                      <Text style={styles.advSecPayPillTxt}>PAY</Text>
                     </Pressable>
-                  )}
-                </View>
+                  </View>
+                )}
               </View>
             ))}
             <View style={{ height: spacing.sm }} />
@@ -2147,51 +2152,80 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontVariant: ["tabular-nums"],
   },
-  // Slim ONE-LINE status strip (Pending / Settled / Overpaid). The
-  // action buttons were moved OUT of the strip onto their own row
-  // below so the message never wraps three lines on small phones.
-  advSecStatusStrip: {
-    borderRadius: radius.md,
+  // Status card at the bottom of each advance section (client-final
+  // design, Oct 2026): icon circle + vertical hairline + title + big
+  // amount + ONE action pill. PAY for pending/overpaid, DELETE once
+  // settled. No EDIT anywhere on the card.
+  advSecStatusCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 18,
     paddingHorizontal: spacing.md,
-    paddingVertical: 9,
+    paddingVertical: 12,
     marginTop: spacing.md,
   },
-  advSecStatusTxt: {
-    fontSize: 12,
+  advSecStatusIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  advSecStatusDivider: {
+    width: 1,
+    alignSelf: "stretch",
+    backgroundColor: colors.border,
+    marginVertical: 2,
+  },
+  advSecStatusTitle: {
+    fontSize: 13,
     fontWeight: "800",
+    color: colors.onSurface,
+  },
+  advSecStatusAmt: {
+    fontSize: 18,
+    fontWeight: "900",
+    marginTop: 2,
     fontVariant: ["tabular-nums"],
   },
-  advSecActionsRow: {
+  advSecPayPill: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 14,
-    marginTop: 10,
+    gap: 6,
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
-  advSecGhostBtn: {
-    flexDirection: "row",
+  advSecPayPillIcon: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    justifyContent: "center",
   },
-  advSecGhostTxt: {
-    fontSize: 11,
+  advSecPayPillTxt: {
+    color: colors.onBrand,
+    fontSize: 13,
     fontWeight: "900",
     letterSpacing: 0.4,
   },
-  advSecSettleBtn: {
+  advSecDeletePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.brandPrimary,
-    borderRadius: radius.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.danger,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
   },
-  advSecSettleBtnTxt: {
-    color: colors.onBrand,
-    fontSize: 11,
+  advSecDeletePillTxt: {
+    color: colors.danger,
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0.4,
   },

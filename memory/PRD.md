@@ -3465,3 +3465,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Updated stale _layout.tsx comment accordingly.
 - Verified live: Giri's card shows new strip + compact COLLECT pill + EDIT; lint clean; expo restarted.
 - NOTE: driver-role login couldn't be E2E-tested (Sathi's PIN 5555 is stale — "Phone number and PIN do not match"). Ask user for a current driver PIN to verify on a driver session.
+
+## 2026-10-07 — Advance card status: final lifecycle (PAY → DELETE), EDIT removed
+- Client-final design (reference mock): bottom of each advance date card is now a single rounded STATUS CARD:
+  - 🟡 Pending (remaining > 0): amber card, down-arrow icon circle, "Pending · Driver/Supervisor to pay Owner" + big ₹X + blue PAY pill (arrow-in-circle icon)
+  - 🔵 Overpaid (remaining < 0): blue card (#EFF6FF), person icon circle, "Overpaid · Owner to pay Driver/Supervisor" + ₹X + PAY pill
+  - 🟢 Settled (remaining = 0): green card, check circle, "Settled / Advance fully adjusted" + red-outline DELETE pill
+- EDIT button REMOVED entirely from the card (openSectionEdit deleted). Per-payment pencil icons on multi-payment rows unchanged (different feature). After payment completes, only DELETE remains — matches client rule.
+- Delete still gated to Remaining = ₹0 and still shows the mandatory confirmation popup with counts before cascade-deleting.
+- Title wraps to max 2 lines (numberOfLines={2}) — no truncation of "Supervisor to pay Owner" (client's no-cut rule).
+- Verified live on Giri's ledger (pending ₹50,000 card): PAY pill renders, EDIT absent, DELETE absent while pending. Lint clean.
