@@ -1153,6 +1153,133 @@ export default function CustomerLedgerScreen() {
 
         {/* Table */}
         <View style={styles.tableWrap}>
+          {/* GST customers: compact full-width ledger rows — no
+              horizontal scroll, invoice numbers never truncate, signed
+              amount + status pill always visible. Non-GST customers keep
+              the classic wide table below. */}
+          {isGstCust ? (
+            rows.length === 0 && !totals.opening && !totals.advance ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.emptyText}>
+                  No transactions yet. Add a trip or payment to begin.
+                </Text>
+              </View>
+            ) : (
+              <>
+                {totals.opening !== 0 ? (
+                  <View style={styles.gRow} testID="ledger-opening-row">
+                    <View style={styles.gRowLeft}>
+                      <Text style={styles.gRowTitle}>Opening</Text>
+                      <Text style={styles.gRowMeta}>Opening Balance</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.gRowAmt,
+                        { color: totals.opening > 0 ? colors.error : colors.success },
+                      ]}
+                    >
+                      {totals.opening > 0 ? "−" : "+"}
+                      {formatCurrency(Math.abs(totals.opening))}
+                    </Text>
+                  </View>
+                ) : null}
+                {totals.advance !== 0 ? (
+                  <View
+                    style={[styles.gRow, { backgroundColor: "#F0FDF4" }]}
+                    testID="ledger-advance-row"
+                  >
+                    <View style={styles.gRowLeft}>
+                      <Text style={[styles.gRowTitle, { color: colors.success }]}>
+                        Advance
+                      </Text>
+                      <Text style={styles.gRowMeta}>Advance Payment</Text>
+                    </View>
+                    <Text style={[styles.gRowAmt, { color: colors.success }]}>
+                      +{formatCurrency(totals.advance)}
+                    </Text>
+                  </View>
+                ) : null}
+                {rows.map((row, idx) => {
+                  const isInv = row.kind === "invoice";
+                  let title = "";
+                  let meta = "";
+                  let amount = "";
+                  let amtColor: string = colors.error;
+                  let pill: { label: string; bg: string; border: string; color: string } | null = null;
+                  if (row.kind === "invoice") {
+                    title = formatInvNo(row.number);
+                    const paidAmt = alloc?.invoicePaid[row.id] || 0;
+                    const total = Number(row.total) || 0;
+                    const due = total - paidAmt;
+                    meta = `${formatDate(row.date)} · Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
+                    if (paidAmt > 0.005 && due > 0.005)
+                      meta += ` · due ${formatCurrency(due)}`;
+                    amount = `−${formatCurrency(total)}`;
+                    const fullyPaid = paidAmt + 0.005 >= total;
+                    const state = fullyPaid
+                      ? "paid"
+                      : row.status === "draft"
+                        ? "draft"
+                        : "sent";
+                    pill = {
+                      paid: { label: "Paid", bg: colors.successBg, border: colors.success, color: colors.success },
+                      sent: { label: "Sent", bg: "#FEF3C7", border: "#F59E0B", color: "#92400E" },
+                      draft: { label: "Draft", bg: colors.surfaceTertiary, border: colors.border, color: colors.onSurfaceSecondary },
+                    }[state];
+                  } else if (row.kind === "payment") {
+                    title = row.receiptNo || paySerials.get(row.id) || "Payment";
+                    meta = `${formatDate(row.date)} · ${row.method || row.note || "Payment received"}`;
+                    amount = `+${formatCurrency(row.amount)}`;
+                    amtColor = colors.success;
+                  } else {
+                    title = `DC ${row.dcNo || "—"}`;
+                    meta = `${formatDate(row.date)} · ${materialName(row.materialId, row.materialName)}`;
+                    amount = `−${formatCurrency(row.amount)}`;
+                  }
+                  return (
+                    <Pressable
+                      key={`${row.kind}-${row.id}`}
+                      testID={`ledger-row-${row.id}`}
+                      onPress={() => setRowSheet({ open: true, row })}
+                      style={({ pressed }) => [
+                        styles.gRow,
+                        row.kind === "payment" && { backgroundColor: colors.successBg },
+                        idx === rows.length - 1 && { borderBottomWidth: 0 },
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <View style={styles.gRowLeft}>
+                        <Text
+                          style={[styles.gRowTitle, isInv && { color: colors.info }]}
+                          numberOfLines={1}
+                        >
+                          {title}
+                        </Text>
+                        <Text style={styles.gRowMeta} numberOfLines={1}>
+                          {meta}
+                        </Text>
+                      </View>
+                      <View style={styles.gRowRight}>
+                        <Text style={[styles.gRowAmt, { color: amtColor }]}>
+                          {amount}
+                        </Text>
+                        {pill ? (
+                          <View
+                            testID={`ledger-inv-status-${row.id}`}
+                            style={[styles.gStatusPill, { backgroundColor: pill.bg, borderColor: pill.border }]}
+                          >
+                            <Text style={[styles.gStatusPillText, { color: pill.color }]}>
+                              {pill.label}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </>
+            )
+          ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator>
             <View>
               <View style={styles.tHeader}>
@@ -1472,9 +1599,12 @@ export default function CustomerLedgerScreen() {
               )}
             </View>
           </ScrollView>
+          )}
           {rows.length > 0 ? (
             <Text style={styles.tapHint}>
-              Tap a row to edit · tap the invoice no or Bill to view it
+              {isGstCust
+                ? "Tap a row for options"
+                : "Tap a row to edit · tap the invoice no or Bill to view it"}
             </Text>
           ) : null}
         </View>
@@ -1830,6 +1960,22 @@ export default function CustomerLedgerScreen() {
         }
         subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
         actions={[
+          ...(rowSheet.row && rowSheet.row.kind === "trip" && rowSheet.row.billPhoto
+            ? [
+                {
+                  key: "viewBill",
+                  label: "View Bill Photo",
+                  icon: "🧾",
+                  tone: "brand" as const,
+                  testID: "row-view-bill-photo",
+                  onPress: () => {
+                    const r = rowSheet.row;
+                    if (r && r.kind === "trip" && r.billPhoto)
+                      setBillPreview(r.billPhoto);
+                  },
+                },
+              ]
+            : []),
           ...(rowSheet.row?.kind === "invoice"
             ? [
                 {
@@ -2851,6 +2997,46 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   dashCell: { color: colors.muted, fontSize: 13, fontWeight: "600" },
+  // Compact GST ledger rows (Option A) — full-width, no horizontal scroll.
+  gRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderBottomColor: colors.divider,
+    borderBottomWidth: 1,
+  },
+  gRowLeft: { flex: 1, minWidth: 0 },
+  gRowTitle: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  gRowMeta: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  gRowRight: { alignItems: "flex-end" },
+  gRowAmt: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  gStatusPill: {
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  gStatusPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
   emptyBox: {
     padding: spacing.xl,
     minWidth: 300,

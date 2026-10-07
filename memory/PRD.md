@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — GST customer ledger: compact rows replace wide table)
+- **Customer Ledger for GST customers** (`/app/frontend/app/customer/[id].tsx`): the 7-column horizontally-scrolling table is replaced with **compact full-width rows** (Option A, client-approved). Each row: full invoice/receipt/DC number (never truncated) + `date · description` meta line, signed amount on the right (−₹ red for invoices/trips, +₹ green for payments), and a Paid/Sent/Draft status pill on invoices. Opening/Advance balances render as compact rows too. **Non-GST customers keep the classic table** unchanged.
+- Row tap opens the same action sheet; added **"View Bill Photo"** action for trip rows with a weigh-slip photo (previously a table cell button).
+- Verified live: INV-TEST-001 fully visible, −₹5,250.00 + Sent pill, sheet actions intact, hint updated to "Tap a row for options".
+
+
 ## Latest changes (Oct 2026 — Create Invoice (GST) page revamp + editable INV number)
 - **Invoice/Quote number field** (`/app/frontend/app/quote.tsx`): shown at the top of the form, **pre-filled** with the next number (new read-only `GET /api/business-settings/peek-counters` endpoint + `apiPeekDocNumbers` — the counter is NOT burned on view, it still increments atomically at save). Fully **editable** — typing a custom number (e.g. INV-TEST-001) uses it verbatim and leaves the server counter untouched. Number format shortened to **3 digits**: `INV-022` / `QT-007` (was 6-digit padded).
 - **Duplicate fields removed**: "Bill To Name" text field gone (picker is the single source); "Item Name" field only appears when the new **"✏️ Custom Item"** picker option is chosen.
