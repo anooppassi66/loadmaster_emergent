@@ -100,7 +100,6 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
         style={[
           s.fieldInputWrap,
           inputWrapStyle,
-          locked ? s.fieldInputWrapLocked : null,
           error
             ? { borderColor: colors.error, backgroundColor: colors.errorBg }
             : null,
@@ -147,7 +146,6 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
         onPress={locked ? undefined : onPress}
         style={({ pressed }) => [
           s.fieldInputWrap,
-          locked ? s.fieldInputWrapLocked : null,
           {
             opacity: pressed && !locked ? 0.85 : 1,
           },
@@ -164,9 +162,14 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
         >
           {value || placeholder || "Select"}
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>
-          {locked ? "🔒" : "›"}
-        </Text>
+        {/* Locked rows show NO trailing icon at all — just the plain
+            non-editable value (client rule, Oct 2026: no lock icon, no
+            green background). */}
+        {!locked ? (
+          <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>
+            ›
+          </Text>
+        ) : null}
       </Pressable>
       {error ? (
         <Text style={s.errorText} testID={testID ? `${testID}-error` : undefined}>
@@ -299,10 +302,6 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     minHeight: 52,
-  },
-  fieldInputWrapLocked: {
-    backgroundColor: colors.successBg,
-    borderColor: "#A7F3D0",
   },
   fieldInput: {
     flex: 1,

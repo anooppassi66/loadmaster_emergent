@@ -654,25 +654,33 @@ export function StartTripSheet({
         error={errors.vehicle}
       />
       <View style={{ height: spacing.sm }} />
-      <SelectRow
-        testID="start-trip-driver"
-        label="Select Driver *"
-        value={driverName}
-        placeholder="Select Driver"
-        locked={!!lockDriver}
-        onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
-        error={errors.driver}
-      />
-      <View style={{ height: spacing.sm }} />
-      <Field
-        testID="start-trip-bhatta"
-        label="Trip Bhatta"
-        placeholder="Enter Amount"
-        value={bhattaAmt}
-        onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
-        keyboardType="decimal-pad"
-        mono
-      />
+      {/* Driver + Bhatta sit side-by-side (2 columns, 50% width each)
+          — client request, Oct 2026. Both keep their existing border,
+          height, font and spacing; only the wrapping row changed. */}
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <SelectRow
+            testID="start-trip-driver"
+            label="Select Driver *"
+            value={driverName}
+            placeholder="Select Driver"
+            locked={!!lockDriver}
+            onPress={() => (lockDriver ? null : setShowDriverPicker(true))}
+            error={errors.driver}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field
+            testID="start-trip-bhatta"
+            label="Trip Bhatta"
+            placeholder="Enter Amount"
+            value={bhattaAmt}
+            onChangeText={(v) => setBhattaAmt(v.replace(/[^\d.]/g, ""))}
+            keyboardType="decimal-pad"
+            mono
+          />
+        </View>
+      </View>
       <View style={{ height: spacing.sm }} />
       {/* Loading Point — same map-picker design as the Add Trip page
           (bordered card, bold label, map icon + mono text box). */}

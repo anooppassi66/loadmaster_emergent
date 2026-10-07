@@ -3493,3 +3493,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 3. "See History" button REMOVED from the ledger page (styles seeHistoryBtn/seeHistoryText deleted). The history pages (driver-advance-history / supervisor-transaction-history) still exist but are no longer linked from the ledger.
 - Verified live: Giri card shows payment row + icons + enabled diesel button; Ranj's live card (user testing!) shows "Google Pay · 9:27 AM · Given by Sandeep" — the simplified Give Advance free-text flow works on their phone; Ranj fresh-state earlier confirmed all ₹0.00.
 - NOTE: diesel-button disabled visual verified by code path only (user gave Ranj a live advance mid-testing, so no empty-wallet page remained to screenshot).
+
+## 2026-10-07 — Loading sheet 2-col driver/bhatta + locked-field visuals cleaned
+1. LOADING SHEET (src/TripFlowSheets.tsx): "Select Driver *" + "Trip Bhatta" now sit side-by-side in a 2-column row (flexDirection row + gap, each flex:1). Same borders/height/font/spacing — only the wrapping row changed.
+2. LOCKED FIELDS GLOBAL CLEANUP (src/ui.tsx — shared Field & SelectRow): locked fields no longer show the 🔒 icon or the light-green background (fieldInputWrapLocked style deleted). They render as plain non-editable values (still non-tappable/non-editable). Applies everywhere: add-trip Loading page (Customer/DC/No/Material), locked driver rows in sheets, etc.
+- Verified live: sheet shows Select Driver | Trip Bhatta 50/50; add-trip Loading page shows Twins/DC 907/6MM as clean plain fields, no lock, no green. Lint clean, bundle 200.
