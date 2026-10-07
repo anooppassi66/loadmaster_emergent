@@ -1,0 +1,56 @@
+{
+  "summary": "Iteration 54 — Redesigned Advance Payment date card (multi-payment rows + givenBy piping + integrated status banner) on /supervisor-balance/[id].tsx. Frontend-only, live at 390x844 as admin Ravindar (9666505054/9666). ALL SPEC FLOWS PASSED. (1) MULTI-PAYMENT + GIVEN BY: created two advances on Giri via the Give Advance popup on future date 2026-10-15 — ₹111 Cash Given By Other→'Test One' and ₹222 PhonePe Given By Other→'Test Two' (date picker = transparent native input type=date, Given By dropdown + Other free-text field all work). New card advsec-2026-10-15 rendered exactly per blueprint: bold date 15-10-2026 with muted 'Advance Amount · 2 payments' sub, ₹333.00 bold right; hairline divider; two payment rows with gray icon boxes, 'Given by Test One · 6:14 AM' / 'Given by Test Two · 6:14 AM' subtitles, muted edit (pay-edit-L:*) + delete (pay-del-L:*) icons under titles, amounts ₹111.00/₹222.00 right-aligned dark bold. Amber banner advsec-remaining-2026-10-15 '🟡 ₹333.00 to be given to Owner' + icon-only edit ghost + SETTLE; advsec-delete absent (count=0). (2) PER-PAYMENT ACTIONS: pay-edit on Cash row → edit modal prefilled (amount=111, edit-date=2026-10-15) → 111→112 saved → header ₹334.00, row ₹112.00, banner 🟡 ₹334.00. pay-del on PhonePe row → in-app modal 'Delete this PhonePe payment of ₹222.00? Other payments on this date are kept.' (pay-del-cancel/pay-del-confirm) → confirm → row gone; card correctly collapsed to single-payment layout (NO payment rows, 'Advance Amount' without '· 2 payments'), header ₹112.00, banner 🟡 ₹112.00. (3) BANNER STATES: advsec-settle-2026-10-15 → settle-amount prefilled '112' → Mark Settled → green advsec-settled '🟢 Advance Fully Settled' + settlement row (arrow-undo icon, 6:18 AM time, −₹112.00 green, 'Rem: ₹0.00' muted) + EDIT ghost + DELETE ghost, SETTLE hidden. DELETE → modal exact counts '1 advance payment, 1 settlement will be permanently deleted … cannot be undone.' → advsec-del-confirm → section fully removed. (4) NEGATIVE banner on Ranj live page (driver mode): section 2026-10-07 shows advsec-extra '🔵 ₹2,860.00 to be given to Driver by Owner' (user added a live ₹360 row since it53, -2,500 → -2,860 — live data, not a bug) with edit ghost only; advsec-settle count=0, advsec-delete count=0. (5) REGRESSION: Ranj page loads clean, 3 deduction rows show time subtitles + 'Rem: ₹' lines, detail line 'Hp 25L' present; Giri page clean; See History → /driver-advance-history/muuvrg4x-b7jlmfg with full transaction list. (6) CLEANUP: Giri totals back to ₹50,000.00/₹50,000.00; API GET /api/supervisor_ledger confirms 0 active rows on 2026-10-15, 0 TEST/'Test One'/'Test Two' residue, Giri has only his original ₹50,000 advance. Zero console errors across all 5 scripts.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "supervisor-balance/[id]", "issues": [
+        "MINOR deviation from blueprint: SETTLE button renders BLUE (#2563EB = app theme colors.brandPrimary in src/theme.ts:12) instead of the requested 'dark' button (design_guidelines.json brandPrimary #18181B). advSecSettleBtn ([id].tsx:2063) uses colors.brandPrimary. If dark is wanted on this card without recoloring the whole app, hardcode #18181B there.",
+        "MINOR: banner text wraps to 2 lines at 390px ('₹X to be given to / Owner') — not truncated, readable, but slightly less clean than a single line.",
+        "OBSERVATION (per-spec, flag for awareness): deduction-row icon regex tests only the title (/diesel|fuel/i), so Ranj's live diesel rows titled 'Advance used' (detail 'Hp 25L') get receipt-outline instead of car-outline ([id].tsx:872-874)."
+      ]}
+    ],
+    "react_native_issues": [
+      {"component": "supervisor-balance/[id].tsx + supervisor-advances.tsx", "issue": "No RN Alert.alert used (only a comment at [id].tsx:1472); all confirmations are in-app Modals (pay-del-*, advsec-del-*). No deprecated packages (expo-av / expo-barcode-scanner / expo-background-fetch) in package.json. Zero console errors captured during 5 test scripts."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_54.json",
+    "/tmp/it54_01_advances_created.png",
+    "/tmp/it54_02_giri_card.png",
+    "/tmp/it54_03_giri_banner.png",
+    "/tmp/it54_04_paydel_modal.png",
+    "/tmp/it54_05_after_edit_delete.png",
+    "/tmp/it54_06_settled.png",
+    "/tmp/it54_07_del_modal.png",
+    "/tmp/it54_08_after_delete.png",
+    "/tmp/it54_09_ranj_negative.png",
+    "/tmp/it54_10_ranj_banner.png",
+    "/tmp/it54_11_history.png"
+  ],
+  "action_items": [
+    "No functional fixes required — multi-payment rows, givenBy piping (store.ts SupervisorLedgerRow.givenBy for L: ledger rows), per-payment edit/delete from the new muted icons, single-payment collapse, 3-state banner with integrated actions, gated DELETE + cascade, and date-strict linkage all verified live exactly as specified.",
+    "LOW (design decision for user/E1): SETTLE button is blue #2563EB (theme brandPrimary), not the blueprint's dark #18181B — decide whether to hardcode dark on advSecSettleBtn or accept the app brand color.",
+    "LOW: consider testing the /diesel|fuel/i icon regex against row detail lines too, so diesel usage rows titled 'Advance used' get the car-outline icon."
+  ],
+  "critical_code_review_comments": [
+    "[id].tsx:783-847 payment rows render only when sec.payments.length > 1 — verified live: after deleting 1 of 2 payments the row block disappeared entirely (single-payment clean look preserved).",
+    "[id].tsx:803-810 subtitle composes 'Given by <givenBy> · <h:MM AM/PM>' with null-filtering — givenBy piped correctly from store (L: rows, store.ts:2887 givenBy: l.givenBy || null); verified 'Given by Test One'/'Given by Test Two' end-to-end from the Give Advance popup's Other free-text (give-advance-giver-other → addSupervisorAdvance givenBy, store.ts:2632).",
+    "Delete gating unchanged and intact: advsec-delete-* exists only in the remaining===0 branch ([id].tsx:957-979); count=0 in DOM for both amber (₹333/₹112) and negative (Ranj -2,860) states.",
+    "Per-payment delete modal ([id].tsx:1555-1601) wording verified exact: 'Delete this PhonePe payment of ₹222.00? Other payments on this date are kept.' — sibling payment untouched (header went 334 → 112, Cash row intact).",
+    "HARNESS NOTE (same as it53): AppLock numpad (applock-key-<digit>) appears after EVERY page.goto — always goto base URL, login, THEN goto the target page, calling an unlock helper after each navigation. Given By 'Other' option must be clicked via text locator ([data-testid^=givenby-opt-] has_text='Other') — its index varies with supervisor count and a 400ms DOM-eval raced the render."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_54.json"
+  ],
+  "success_rate": {"backend": "N/A (frontend-only; API GET used solely for cleanup verification — 200, zero residue)", "frontend": "100% — every requested flow passed: visual redesign at 390px, 2-payment creation with Given By Other free-text, payment rows + header total/sub, per-payment edit (111→112) and per-payment delete with new muted icons, single-payment collapse, amber→green banner transition via prefilled SETTLE, gated DELETE with exact cascade counts, section removal, negative banner on Ranj (edit ghost only, no settle/delete), deduction rows time+Rem:, See History nav, zero console errors, zero test residue (UI + API verified)"},
+  "seed_data_creation": "Created and FULLY CLEANED UP via the UI flows under test: Giri section 2026-10-15 — advance L:muxpq89y-4l1fgvc ₹111 Cash (Given by Test One, edited to ₹112) + advance L:muxpqcda-pr22f1g ₹222 PhonePe (Given by Test Two, per-payment deleted) + settlement ₹112 (cascade-deleted with the section). API-verified: 0 active rows on 2026-10-15, Giri back to original ₹50,000 (2026-10-01) only; Ranj live data untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Giri supervisor 2a679569-e645-498c-99bb-006c49428782 now has ONLY the original ₹50,000 (2026-10-01) advance. Ranj driver muuvrg4x-b7jlmfg live section 2026-10-07 now remaining -2,860 (user added ₹360 usage at 6:12 AM) — still the negative-banner demo section; never add same-date rows. New testIDs: pay-edit-<rowId>/pay-del-<rowId> (rowId like 'L:muxpq89y-4l1fgvc'), pay-del-cancel/pay-del-confirm modal. Give Advance popup: Given By dropdown give-advance-givenby → options givenby-opt-<i> ('Other' is LAST, index varies — select by text), free-text give-advance-giver-other; method dropdown give-advance-method → advance-method-{Cash|PhonePe|Google Pay|...}; date give-advance-date is a transparent native input type=date — fill YYYY-MM-DD directly. Theme note: colors.brandPrimary = #2563EB (blue) app-wide, despite design_guidelines.json saying #18181B.",
+  "rca_of_issue": "No bugs found this iteration. Test-harness note: first attempt to select the Given By 'Other' option via DOM evaluate + trim()==='Other' returned null because the evaluate raced the option-list render; fixed by waiting for '[data-testid^=givenby-opt-]' then clicking the option located by has_text='Other'. No app defect — selector timing only."
+}

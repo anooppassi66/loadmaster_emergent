@@ -88,6 +88,16 @@ export default function SupervisorBalanceDetailScreen() {
   );
   const [fuelSaving, setFuelSaving] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
+  // Direction of the settlement sheet. "collect" = Driver returns
+  // money to Owner (reduces positive remaining); "pay" = Owner
+  // reimburses the Driver (closes a negative remaining toward ₹0,
+  // written as a settlement row tagged "[REIM]" so the math stays
+  // simple). The two directions share the SAME sheet UI, only the
+  // header + prefill differ.
+  const [settleMode, setSettleMode] = useState<"collect" | "pay">("collect");
+  // Cap enforced on the amount input so a settlement can never flip
+  // the sign of the section (accounting-safety rule, Oct 2026).
+  const [settleCap, setSettleCap] = useState<number>(0);
   // Date the settlement posts to. Editable in the modal (YYYY-MM-DD).
   // Section SETTLE prefills the section's own date so that section
   // flips to SETTLED; the generic Settle button defaults to today.
@@ -295,7 +305,9 @@ export default function SupervisorBalanceDetailScreen() {
     }
     // Settlements land inside the card they belong to (advanceDate
     // link), applied chronologically, each showing its own selected
-    // settlement date.
+    // settlement date. Notes starting with "[REIM]" are the reverse
+    // direction — Owner paid the Driver/Supervisor; those ADD to
+    // remaining (push it toward ₹0 from the red side).
     for (const [date, rows] of settleByDate) {
       const sec = sectionsArr.find((s) => s.date === date);
       if (!sec) continue;
@@ -303,23 +315,35 @@ export default function SupervisorBalanceDetailScreen() {
         (a.createdAt || "").localeCompare(b.createdAt || ""),
       );
       for (const r of chrono) {
-        sec.remaining -= Math.abs(r.amount);
+        const isReim = (r.note || "").trim().startsWith("[REIM]");
+        if (isReim) {
+          sec.remaining += Math.abs(r.amount);
+        } else {
+          sec.remaining -= Math.abs(r.amount);
+        }
+        const cleanNote = (r.note || "")
+          .replace(/^\s*\[REIM\]\s*/, "")
+          .trim();
         const dateLine = `Settlement for ${formatSecDate(r.date)}`;
         sec.items.push({
           id: `settle-${r.id}`,
           kind: "settlement",
           sortKey: r.createdAt || "",
-          title: "Settlement Amount",
-          // Always surface the SELECTED settlement date — never the
-          // advance date or today — so an entry reads
-          // "Settlement for 01-10-2026" even inside a 29-09 card.
+          title: isReim
+            ? "Paid to Driver by Owner"
+            : "Collected from Driver",
           lines: [
             dateLine,
-            ...(r.note && r.note !== dateLine && r.note !== "Balance settled"
-              ? [r.note]
+            ...(cleanNote &&
+            cleanNote !== dateLine &&
+            cleanNote !== "Balance settled"
+              ? [cleanNote]
               : []),
           ],
           amount: Math.abs(r.amount),
+          // Deductions display shows amount with a leading "−". For
+          // REIM rows we want it to read as a credit; the deduction
+          // row component flips sign based on the `kind` label.
           remainingAfter: sec.remaining,
         });
       }
@@ -392,7 +416,23 @@ export default function SupervisorBalanceDetailScreen() {
     date: string;
     remaining: number;
   }) => {
+    setSettleMode("collect");
+    setSettleCap(Math.max(0, sec.remaining));
     setAmount(sec.remaining > 0 ? String(Math.round(sec.remaining)) : "");
+    setNote("");
+    setSettleDate(sec.date);
+    setSettleAdvanceDate(sec.date);
+    setSettleOpen(true);
+  };
+  // Mirror of openSectionSettle for the OPPOSITE direction: Owner is
+  // paying the Driver/Supervisor the extra amount owed. Writes a
+  // "[REIM]"-tagged settlement so the balance math treats it as a
+  // negative settlement and the section climbs back toward ₹0.
+  const openSectionPay = (sec: { date: string; remaining: number }) => {
+    const owed = Math.max(0, -sec.remaining);
+    setSettleMode("pay");
+    setSettleCap(owed);
+    setAmount(owed > 0 ? String(Math.round(owed)) : "");
     setNote("");
     setSettleDate(sec.date);
     setSettleAdvanceDate(sec.date);
@@ -545,6 +585,11 @@ export default function SupervisorBalanceDetailScreen() {
       toast.show("Enter a valid amount");
       return;
     }
+    // Accounting-safety: never let a settlement flip the sign of the
+    // section. If the user tries to over-settle (collect more than
+    // owed, or over-pay more than extra), cap silently at the exact
+    // remaining — mirrors how a bank won't let you overpay a loan.
+    const capped = settleCap > 0 ? Math.min(a, settleCap) : a;
     setSaving(true);
     try {
       // Validate the editable date (YYYY-MM-DD). Section-initiated
@@ -560,23 +605,42 @@ export default function SupervisorBalanceDetailScreen() {
       // initiated from (never moves to another date's card); `date` is
       // the user-selected settlement date shown on the entry.
       const advanceDate = settleAdvanceDate || undefined;
+      // Note tag — [REIM] means "Owner paid the Driver" so the
+      // balance math treats this as a credit toward ₹0 instead of a
+      // debit (see getSupervisorBalance / getDriverBalance + the
+      // advanceSections memo).
+      const userNote = note.trim();
+      const defaultLabel =
+        settleMode === "pay"
+          ? "Paid to Driver by Owner"
+          : "Collected from Driver";
+      const finalNote =
+        settleMode === "pay"
+          ? `[REIM] ${userNote || defaultLabel}`
+          : userNote || defaultLabel;
       if (isDriver) {
-        await addDriverSettlement(supervisorId, a, {
-          note: note.trim() || "Balance settled",
+        await addDriverSettlement(supervisorId, capped, {
+          note: finalNote,
           date: date || undefined,
           advanceDate,
         });
       } else {
-        await addSupervisorSettlement(supervisorId, a, {
-          note: note.trim() || "Balance settled",
+        await addSupervisorSettlement(supervisorId, capped, {
+          note: finalNote,
           date: date || undefined,
           advanceDate,
         });
       }
-      toast.show(`Settled ${formatCurrency(a)}`);
+      toast.show(
+        settleMode === "pay"
+          ? `Paid ${formatCurrency(capped)} to Driver`
+          : `Collected ${formatCurrency(capped)} from Driver`,
+      );
       setSettleOpen(false);
       setSettleDate(null);
       setSettleAdvanceDate(null);
+      setSettleMode("collect");
+      setSettleCap(0);
       await load();
     } finally {
       setSaving(false);
@@ -755,71 +819,137 @@ export default function SupervisorBalanceDetailScreen() {
                 style={styles.advSecCard}
                 testID={`advsec-${sec.date}`}
               >
-                <Text style={styles.advSecHead}>
-                  {formatSecDate(sec.date)} · Advance Amount{" "}
-                  {formatCurrency(sec.advanceTotal)}
-                  {sec.payments.length > 1
-                    ? ` (${sec.payments.length} payments)`
-                    : ""}
-                </Text>
+                {/* Header — date + payment count on the left, the day's
+                    total advance on the right. One calm row, no noise. */}
+                <View style={styles.advSecHeadRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.advSecDate}>
+                      {formatSecDate(sec.date)}
+                    </Text>
+                    <Text style={styles.advSecDateSub}>
+                      Advance Amount
+                      {sec.payments.length > 1
+                        ? ` · ${sec.payments.length} payments`
+                        : ""}
+                    </Text>
+                  </View>
+                  <Text style={styles.advSecTotal}>
+                    {formatCurrency(sec.advanceTotal)}
+                  </Text>
+                </View>
+                <View style={styles.advSecDivider} />
                 {/* Payment-wise breakdown — only when the day received
                     MULTIPLE payments (Cash + PhonePe + GPay…). Single-
-                    payment days keep the clean look. Each payment can
-                    be edited / deleted individually. */}
-                {sec.payments.length > 1 ? (
-                  <View style={styles.payBreakWrap}>
-                    {sec.payments.map((p) => (
-                      <View key={p.id} style={styles.payBreakRow}>
-                        <Ionicons
-                          name={methodIcon(p.paymentMethod) as any}
-                          size={13}
-                          color={colors.onSurfaceSecondary}
-                        />
-                        <Text style={styles.payBreakLabel} numberOfLines={1}>
-                          {p.paymentMethod || "Payment"}
-                        </Text>
-                        <Text style={styles.payBreakAmt}>
+                    payment days keep the clean look. Neutral icon chip,
+                    "Given by" + time subtitle, muted edit/delete tucked
+                    under the title; amount stays in a strict right
+                    column so the numbers scan like a bank statement. */}
+                {sec.payments.length > 1
+                  ? sec.payments.map((p, pi) => (
+                      <View
+                        key={p.id}
+                        style={[
+                          styles.advSecRow,
+                          pi > 0 && styles.advSecRowBorder,
+                        ]}
+                      >
+                        <View style={styles.advSecIconBox}>
+                          <Ionicons
+                            name={methodIcon(p.paymentMethod) as any}
+                            size={16}
+                            color={colors.onSurfaceSecondary}
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.advSecRowTitle}>
+                            {p.paymentMethod || "Payment"}
+                          </Text>
+                          <Text style={styles.advSecRowSub}>
+                            {[
+                              p.givenBy ? `Given by ${p.givenBy}` : null,
+                              formatTimeHM(p.createdAt),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Text>
+                          <View style={styles.advSecRowActions}>
+                            <Pressable
+                              testID={`pay-edit-${p.id}`}
+                              onPress={() => openEdit(p)}
+                              hitSlop={8}
+                              style={({ pressed }) =>
+                                pressed && { opacity: 0.6 }
+                              }
+                            >
+                              <Ionicons
+                                name="create-outline"
+                                size={15}
+                                color={colors.muted}
+                              />
+                            </Pressable>
+                            <Pressable
+                              testID={`pay-del-${p.id}`}
+                              onPress={() => setDeleteRowTarget(p)}
+                              hitSlop={8}
+                              style={({ pressed }) =>
+                                pressed && { opacity: 0.6 }
+                              }
+                            >
+                              <Ionicons
+                                name="trash-outline"
+                                size={15}
+                                color={colors.muted}
+                              />
+                            </Pressable>
+                          </View>
+                        </View>
+                        <Text style={styles.advSecPayAmt}>
                           {formatCurrency(p.amount)}
                         </Text>
-                        <Pressable
-                          testID={`pay-edit-${p.id}`}
-                          onPress={() => openEdit(p)}
-                          hitSlop={8}
-                          style={({ pressed }) => pressed && { opacity: 0.6 }}
-                        >
-                          <Ionicons
-                            name="create-outline"
-                            size={15}
-                            color={colors.brandPrimary}
-                          />
-                        </Pressable>
-                        <Pressable
-                          testID={`pay-del-${p.id}`}
-                          onPress={() => setDeleteRowTarget(p)}
-                          hitSlop={8}
-                          style={({ pressed }) => pressed && { opacity: 0.6 }}
-                        >
-                          <Ionicons
-                            name="trash-outline"
-                            size={15}
-                            color={colors.danger}
-                          />
-                        </Pressable>
                       </View>
-                    ))}
-                  </View>
-                ) : null}
+                    ))
+                  : null}
+                {/* Deductions & settlements — running balance tucked
+                    directly under each amount so the right edge reads
+                    as ONE financial column. */}
                 {sec.items.length === 0 ? (
                   <Text style={styles.advSecEmpty}>
                     No loads or settlements on this date.
                   </Text>
                 ) : (
-                  sec.items.map((it) => (
-                    <View key={it.id} style={styles.advSecItem}>
+                  sec.items.map((it, ii) => (
+                    <View
+                      key={it.id}
+                      style={[
+                        styles.advSecRow,
+                        (ii > 0 || sec.payments.length > 1) &&
+                          styles.advSecRowBorder,
+                      ]}
+                    >
+                      <View style={styles.advSecIconBox}>
+                        <Ionicons
+                          name={
+                            it.kind === "load"
+                              ? "cube-outline"
+                              : it.kind === "settlement"
+                                ? "arrow-undo-outline"
+                                : /diesel|fuel/i.test(it.title)
+                                  ? "car-outline"
+                                  : "receipt-outline"
+                          }
+                          size={16}
+                          color={colors.onSurfaceSecondary}
+                        />
+                      </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.advSecItemTitle}>{it.title}</Text>
+                        <Text style={styles.advSecRowTitle}>{it.title}</Text>
+                        {formatTimeHM(it.sortKey) ? (
+                          <Text style={styles.advSecRowSub}>
+                            {formatTimeHM(it.sortKey)}
+                          </Text>
+                        ) : null}
                         {it.lines.map((l, i) => (
-                          <Text key={i} style={styles.advSecItemLine}>
+                          <Text key={i} style={styles.advSecRowSub}>
                             {l}
                           </Text>
                         ))}
@@ -827,127 +957,192 @@ export default function SupervisorBalanceDetailScreen() {
                       <View style={{ alignItems: "flex-end" }}>
                         <Text
                           style={[
-                            styles.advSecItemAmt,
-                            it.kind === "settlement" && {
-                              color: colors.brandPrimary,
-                            },
+                            styles.advSecDedAmt,
+                            it.kind === "settlement" &&
+                              styles.advSecSettleAmt,
                           ]}
                         >
-                          −{formatCurrency(it.amount)}
+                          {it.kind === "settlement" &&
+                          it.title === "Paid to Driver by Owner"
+                            ? "+"
+                            : "−"}
+                          {formatCurrency(it.amount)}
                         </Text>
-                        <Text style={styles.advSecItemRem}>
-                          Remaining {formatCurrency(it.remainingAfter)}
+                        <Text style={styles.advSecRem}>
+                          Rem: {formatCurrency(it.remainingAfter)}
                         </Text>
                       </View>
                     </View>
                   ))
                 )}
-                <View style={styles.advSecFooter}>
-                  <View style={styles.advSecActions}>
-                    {/* SETTLE only makes sense while money is pending —
-                        once the card is fully settled (₹0 remaining) it
-                        is hidden and the green SETTLED badge takes over. */}
-                    {sec.remaining > 0 ? (
-                      <Pressable
-                        onPress={() => openSectionSettle(sec)}
-                        style={({ pressed }) => [
-                          styles.advSecActionBtn,
-                          styles.advSecActionSettle,
-                          pressed && { opacity: 0.75 },
-                        ]}
-                        testID={`advsec-settle-${sec.date}`}
-                      >
-                        <Ionicons name="checkmark-circle" size={13} color={colors.onBrand} />
-                        <Text style={styles.advSecActionTxt}>SETTLE</Text>
-                      </Pressable>
-                    ) : null}
+                {/* Status banner — the automatic message AND its
+                    action live in one inset panel so the card ends
+                    with a single clear statement instead of competing
+                    buttons (client rules, Oct 2026):
+                    Remaining > 0 → amber "to be given to Owner" +
+                                     dark SETTLE inside.
+                    Remaining = 0 → green "Advance Fully Settled" +
+                                     DELETE ghost inside (delete is
+                                     ONLY allowed once fully settled).
+                    Remaining < 0 → neutral gray, extra owed to the
+                                     driver/supervisor by the Owner. */}
+                {sec.remaining === 0 ? (
+                  <View
+                    style={[
+                      styles.advSecBanner,
+                      { backgroundColor: "#ECFDF5" },
+                    ]}
+                    testID={`advsec-settled-${sec.date}`}
+                  >
+                    <Text
+                      style={[styles.advSecBannerTxt, { color: "#047857" }]}
+                    >
+                      🟢 Advance Fully Settled
+                    </Text>
                     <Pressable
                       onPress={() => openSectionEdit(sec)}
-                      style={({ pressed }) => [
-                        styles.advSecActionBtn,
-                        styles.advSecActionEdit,
-                        pressed && { opacity: 0.75 },
-                      ]}
+                      hitSlop={6}
                       testID={`advsec-edit-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecGhostBtn,
+                        pressed && { opacity: 0.6 },
+                      ]}
                     >
-                      <Ionicons name="create" size={13} color={colors.brandPrimary} />
+                      <Ionicons
+                        name="create-outline"
+                        size={14}
+                        color={colors.muted}
+                      />
                       <Text
                         style={[
-                          styles.advSecActionTxt,
-                          { color: colors.brandPrimary },
+                          styles.advSecGhostTxt,
+                          { color: colors.muted },
                         ]}
                       >
                         EDIT
                       </Text>
                     </Pressable>
-                    {/* DELETE is available ONLY after the section is
-                        fully settled (Remaining = ₹0.00) — client rule
-                        (Oct 2026). While any balance is pending (or
-                        extra is owed to the driver) the button stays
-                        hidden. */}
-                    {sec.remaining === 0 ? (
                     <Pressable
                       onPress={() => deleteSectionAdvance(sec)}
-                      style={({ pressed }) => [
-                        styles.advSecActionBtn,
-                        styles.advSecActionDelete,
-                        pressed && { opacity: 0.75 },
-                      ]}
+                      hitSlop={6}
                       testID={`advsec-delete-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecGhostBtn,
+                        pressed && { opacity: 0.6 },
+                      ]}
                     >
-                      <Ionicons name="trash" size={13} color={colors.danger} />
+                      <Ionicons
+                        name="trash-outline"
+                        size={14}
+                        color={colors.danger}
+                      />
                       <Text
                         style={[
-                          styles.advSecActionTxt,
+                          styles.advSecGhostTxt,
                           { color: colors.danger },
                         ]}
                       >
                         DELETE
                       </Text>
                     </Pressable>
-                    ) : null}
                   </View>
-                  {/* Automatic settlement status message (client rule,
-                      Oct 2026) — computed purely from Remaining:
-                      > 0  → money must go back to the Owner
-                      = 0  → advance fully adjusted, nothing pending
-                      < 0  → extra spent; Owner must pay the Driver/
-                      Supervisor the difference. No manual typing. */}
-                  {sec.remaining === 0 ? (
-                    <View
-                      style={styles.advSecSettledBadge}
-                      testID={`advsec-settled-${sec.date}`}
+                ) : sec.remaining > 0 ? (
+                  <View
+                    style={[
+                      styles.advSecBanner,
+                      { backgroundColor: "#FFFBEB" },
+                    ]}
+                    testID={`advsec-remaining-${sec.date}`}
+                  >
+                    <Text
+                      style={[styles.advSecBannerTxt, { color: "#B45309" }]}
                     >
-                      <Text style={styles.advSecSettledTxt}>
-                        🟢 Advance Fully Settled
-                      </Text>
-                    </View>
-                  ) : sec.remaining > 0 ? (
-                    <View
-                      style={styles.advSecRemainBadge}
-                      testID={`advsec-remaining-${sec.date}`}
-                    >
-                      <Text style={styles.advSecRemainTxt}>
-                        🟡 {formatCurrency(sec.remaining)} to be given to Owner
-                      </Text>
-                    </View>
-                  ) : (
-                    <View
-                      style={[
-                        styles.advSecRemainBadge,
-                        { backgroundColor: "#DBEAFE" },
+                      🟡 {formatCurrency(sec.remaining)} to be given to Owner
+                    </Text>
+                    <Pressable
+                      onPress={() => openSectionEdit(sec)}
+                      hitSlop={6}
+                      testID={`advsec-edit-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecGhostBtn,
+                        pressed && { opacity: 0.6 },
                       ]}
-                      testID={`advsec-extra-${sec.date}`}
                     >
-                      <Text
-                        style={[styles.advSecRemainTxt, { color: "#1D4ED8" }]}
-                      >
-                        🔵 {formatCurrency(Math.abs(sec.remaining))} to be
-                        given to {isDriver ? "Driver" : "Supervisor"} by Owner
+                      <Ionicons
+                        name="create-outline"
+                        size={14}
+                        color={colors.muted}
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => openSectionSettle(sec)}
+                      testID={`advsec-settle-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecSettleBtn,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="arrow-down-circle"
+                        size={13}
+                        color={colors.onBrand}
+                      />
+                      <Text style={styles.advSecSettleBtnTxt}>
+                        COLLECT {formatCurrency(sec.remaining)}
                       </Text>
-                    </View>
-                  )}
-                </View>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.advSecBanner,
+                      { backgroundColor: colors.surfaceSecondary },
+                    ]}
+                    testID={`advsec-extra-${sec.date}`}
+                  >
+                    <Text
+                      style={[
+                        styles.advSecBannerTxt,
+                        { color: colors.onSurfaceSecondary },
+                      ]}
+                    >
+                      🔵 {formatCurrency(Math.abs(sec.remaining))} to be given
+                      to {isDriver ? "Driver" : "Supervisor"} by Owner
+                    </Text>
+                    <Pressable
+                      onPress={() => openSectionEdit(sec)}
+                      hitSlop={6}
+                      testID={`advsec-edit-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecGhostBtn,
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={14}
+                        color={colors.muted}
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => openSectionPay(sec)}
+                      testID={`advsec-pay-${sec.date}`}
+                      style={({ pressed }) => [
+                        styles.advSecSettleBtn,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="arrow-up-circle"
+                        size={13}
+                        color={colors.onBrand}
+                      />
+                      <Text style={styles.advSecSettleBtnTxt}>
+                        PAY {formatCurrency(Math.abs(sec.remaining))}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
               </View>
             ))}
             <View style={{ height: spacing.sm }} />
@@ -1158,10 +1353,15 @@ export default function SupervisorBalanceDetailScreen() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Balance Paid / Settled</Text>
+            <Text style={styles.modalTitle}>
+              {settleMode === "pay"
+                ? `Pay to ${isDriver ? "Driver" : "Supervisor"}`
+                : `Collect from ${isDriver ? "Driver" : "Supervisor"}`}
+            </Text>
             <Text style={styles.modalHint}>
-              Enter how much {isDriver ? driverName : supervisor?.name || "they"} returned. The amount and date
-              are added to the history without touching earlier records.
+              {settleMode === "pay"
+                ? `Record cash given to ${isDriver ? driverName : supervisor?.name || "them"} to cover extra spending on this advance. Max ${formatCurrency(settleCap)}.`
+                : `Record cash returned by ${isDriver ? driverName : supervisor?.name || "them"} to the Owner. Max ${formatCurrency(settleCap)}.`}
             </Text>
             <TextInput
               testID="settle-amount"
@@ -1211,7 +1411,11 @@ export default function SupervisorBalanceDetailScreen() {
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {saving ? "Saving…" : "Mark Settled"}
+                  {saving
+                    ? "Saving…"
+                    : settleMode === "pay"
+                      ? "Record Payment"
+                      : "Record Collection"}
                 </Text>
               </Pressable>
             </View>
@@ -1511,6 +1715,18 @@ function formatSecDate(dayKey: string): string {
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
+// ISO timestamp → "10:25 AM" (local) for payment / deduction subtitles.
+function formatTimeHM(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  let h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, "0");
+  const ap = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${m} ${ap}`;
+}
+
 // ISO (backend) ↔ DD-MM-YYYY (DateField calendar popup) converters for
 // the Settle modal's date picker.
 function isoToDmy(iso: string | null): string {
@@ -1614,30 +1830,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
     borderWidth: 1,
     borderColor: colors.brandPrimary,
-  },
-  // Payment-wise breakdown inside a date card (multi-payment days)
-  payBreakWrap: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    marginBottom: spacing.sm,
-    paddingTop: 6,
-    gap: 6,
-  },
-  payBreakRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  payBreakLabel: {
-    flex: 1,
-    fontSize: 12.5,
-    fontWeight: "700",
-    color: colors.onSurfaceSecondary,
-  },
-  payBreakAmt: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.onSurface,
   },
   actionBtnText: {
     color: "#FFFFFF",
@@ -1833,22 +2025,46 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   // ── Date-wise Advance Payment sections ─────────────────────────
+  // ── Advance date card (clean redesign, Oct 2026) ─────────────────
+  // White card, 1px hairline border, generous padding, lg gap between
+  // stacked cards. Color is semantic only: red = deduction, green =
+  // money returned, amber/green/gray = the status banner tint.
   advSecCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
   },
-  advSecHead: {
-    fontSize: 14,
+  advSecHeadRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  advSecDate: {
+    fontSize: 15,
     fontWeight: "900",
     color: colors.onSurface,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     fontVariant: ["tabular-nums"],
+  },
+  advSecDateSub: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 2,
+  },
+  advSecTotal: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginTop: spacing.md,
   },
   advSecEmpty: {
     color: colors.muted,
@@ -1856,102 +2072,104 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     paddingVertical: spacing.sm,
   },
-  advSecItem: {
+  advSecRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  advSecItemTitle: {
+  advSecRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  advSecIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  advSecRowTitle: {
     fontSize: 14,
     fontWeight: "800",
     color: colors.onSurface,
   },
-  advSecItemLine: {
+  advSecRowSub: {
     fontSize: 12,
     fontWeight: "600",
     color: colors.muted,
     marginTop: 2,
     fontVariant: ["tabular-nums"],
   },
-  advSecItemAmt: {
+  advSecRowActions: {
+    flexDirection: "row",
+    gap: 14,
+    marginTop: 6,
+  },
+  advSecPayAmt: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: colors.onSurface,
+    fontVariant: ["tabular-nums"],
+  },
+  advSecDedAmt: {
     fontSize: 15,
     fontWeight: "900",
     color: colors.danger,
     fontVariant: ["tabular-nums"],
   },
-  advSecItemRem: {
+  advSecSettleAmt: {
+    color: "#059669",
+  },
+  advSecRem: {
     fontSize: 11,
     fontWeight: "700",
-    color: colors.brandPrimary,
+    color: colors.muted,
     marginTop: 3,
     fontVariant: ["tabular-nums"],
   },
-  advSecFooter: {
+  advSecBanner: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    paddingTop: spacing.sm,
-    flexWrap: "wrap",
+    gap: 10,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    marginTop: spacing.md,
   },
-  advSecActions: {
-    flexDirection: "row",
-    gap: 6,
+  advSecBannerTxt: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
   },
-  advSecActionBtn: {
+  advSecGhostBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
-    borderRadius: radius.sm,
-    borderWidth: 1,
   },
-  advSecActionSettle: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
-  },
-  advSecActionEdit: {
-    backgroundColor: colors.surface,
-    borderColor: colors.brandPrimary,
-  },
-  advSecActionDelete: {
-    backgroundColor: colors.surface,
-    borderColor: colors.danger,
-  },
-  advSecActionTxt: {
+  advSecGhostTxt: {
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.4,
+  },
+  advSecSettleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandPrimary,
+    borderRadius: radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  advSecSettleBtnTxt: {
     color: colors.onBrand,
-  },
-  advSecSettledBadge: {
-    backgroundColor: "#DCFCE7",
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-  },
-  advSecSettledTxt: {
-    color: "#166534",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "900",
-    letterSpacing: 0.8,
-  },
-  advSecRemainBadge: {
-    backgroundColor: "#FEF3C7",
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-  },
-  advSecRemainTxt: {
-    color: "#B45309",
-    fontSize: 12,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-    fontVariant: ["tabular-nums"],
+    letterSpacing: 0.4,
   },
   // ── Edit modal controls ─────────────────────────────────────────
   editCard: {

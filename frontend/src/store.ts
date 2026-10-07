@@ -2671,6 +2671,9 @@ export type SupervisorLedgerRow = {
   note?: string;
   createdAt: string;
   paymentMethod?: string | null;
+  // Who physically handed over the money (admin / supervisor / free
+  // text) — captured by the Give Advance popup, shown on payment rows.
+  givenBy?: string | null;
   // For settlement rows: the date-wise advance section this settlement
   // belongs to (set when settled from a section SETTLE button), so the
   // card keeps it even when the settlement's own date differs.
@@ -2838,9 +2841,22 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
   const totalAdvance = ledger
     .filter((l) => l.type === "advance")
     .reduce((s, l) => s + (l.amount || 0), 0);
+  // Settlements are signed by note tag:
+  //   note starts with "[REIM]" → Owner PAID money to the Driver/
+  //     Supervisor (section was in the red). Counts as a NEGATIVE
+  //     settlement so remaining moves UP toward ₹0.
+  //   anything else           → Driver/Supervisor RETURNED money to
+  //     the Owner. Positive settlement, remaining moves DOWN.
+  // The ledger row itself always stores a positive magnitude.
   const totalSettled = ledger
     .filter((l) => l.type === "settlement")
-    .reduce((s, l) => s + (l.amount || 0), 0);
+    .reduce(
+      (s, l) =>
+        s +
+        ((l.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
+          (l.amount || 0),
+      0,
+    );
   const totalTrips = trips.reduce(
     (s, t) => s + (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
     0,
@@ -2881,6 +2897,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       note: l.note,
       createdAt: l.createdAt,
       paymentMethod: l.paymentMethod || null,
+      givenBy: l.givenBy || null,
       advanceDate: l.advanceDate || null,
     });
   }
@@ -3009,7 +3026,13 @@ export async function getDriverBalance(driverId: string): Promise<{
   const totalExpenses =
     usages.reduce((s, e) => s + (e.amount || 0), 0) +
     totalAdvanceTripPurchases;
-  const totalSettled = settlements.reduce((s, e) => s + (e.amount || 0), 0);
+  const totalSettled = settlements.reduce(
+    (s, e) =>
+      s +
+      ((e.note || "").trim().startsWith("[REIM]") ? -1 : 1) *
+        (e.amount || 0),
+    0,
+  );
   // "Trip Purchases" cell = advance consumed inside a trip workflow —
   // "Driver Advance Used" rows carrying a tripId PLUS trips the driver
   // paid for with Advance Payment on the Loading page. This parallels
@@ -3057,6 +3080,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       note: e.note || undefined,
       createdAt: e.createdAt,
       paymentMethod: e.paymentMethod || null,
+      givenBy: e.givenBy || null,
     });
   }
   for (const e of usages) {

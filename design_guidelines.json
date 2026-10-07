@@ -1,40 +1,40 @@
 {
-  "app_name": "GSM Suppliers",
-  "personality": "1 iOS-Native Clean (Tuned for Data Utility)",
-  "personality_one_liner": "A highly readable, utility-driven ledger providing instant clarity and trust for construction material suppliers on the go.",
+  "app_name": "LedgerPro",
+  "personality": "1 iOS-Native Clean",
+  "personality_one_liner": "A highly readable, spacious, and neutral utility interface where data takes precedence over decoration.",
   "color": {
     "surface": "#FFFFFF",
-    "onSurface": "#0F172A",
-    "surfaceSecondary": "#F8FAFC",
-    "onSurfaceSecondary": "#334155",
-    "surfaceTertiary": "#F1F5F9",
-    "onSurfaceTertiary": "#475569",
-    "surfaceInverse": "#0F172A",
+    "onSurface": "#18181B",
+    "surfaceSecondary": "#F4F4F5",
+    "onSurfaceSecondary": "#18181B",
+    "surfaceTertiary": "#E4E4E7",
+    "onSurfaceTertiary": "#18181B",
+    "surfaceInverse": "#18181B",
     "onSurfaceInverse": "#FFFFFF",
-    "brand": "#1A365D",
+    "brand": "#18181B",
     "onBrand": "#FFFFFF",
-    "brandPrimary": "#2563EB",
+    "brandPrimary": "#18181B",
     "onBrandPrimary": "#FFFFFF",
-    "brandSecondary": "#DBEAFE",
-    "onBrandSecondary": "#1E3A8A",
-    "brandTertiary": "#EFF6FF",
-    "onBrandTertiary": "#1D4ED8",
-    "success": "#16A34A",
+    "brandSecondary": "#52525B",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#F4F4F5",
+    "onBrandTertiary": "#18181B",
+    "success": "#059669",
     "onSuccess": "#FFFFFF",
-    "warning": "#EAB308",
+    "warning": "#D97706",
     "onWarning": "#FFFFFF",
     "error": "#DC2626",
     "onError": "#FFFFFF",
-    "info": "#0EA5E9",
+    "info": "#4B5563",
     "onInfo": "#FFFFFF",
-    "border": "#E2E8F0",
-    "borderStrong": "#94A3B8",
-    "divider": "#F1F5F9",
-    "muted": "#64748B"
+    "border": "#E4E4E7",
+    "borderStrong": "#A1A1AA",
+    "divider": "#F4F4F5",
+    "muted": "#71717A"
   },
   "typography": {
-    "displayFontFamily": "Plus Jakarta Sans",
-    "textFontFamily": "Plus Jakarta Sans",
+    "displayFontFamily": "Existing App Font",
+    "textFontFamily": "Existing App Font",
     "scale": {
       "sm": 12,
       "base": 14,
@@ -44,7 +44,7 @@
     }
   },
   "spacing": {
-    "rule": "Generous touch targets (min 44pt), tight table paddings for data density. Use md/lg for container padding, and sm/xs for internal tabular spacing.",
+    "rule": "Generous vertical breathing room. Use md (12px) between list rows and lg (16px) for card padding to prevent cramped content.",
     "xs": 4,
     "sm": 8,
     "md": 12,
@@ -60,15 +60,13 @@
     "pill": 999
   },
   "shadow_tier": "1",
-  "navigation": "bottom_tabs",
+  "navigation": "stack_only",
   "icon_set": "Feather",
   "glassmorphism": {
     "enabled": "false",
-    "do's": [
-      "Use solid surface colors for maximum contrast outdoors."
-    ],
+    "do's": [],
     "dont's": [
-      "No blur or glass on data tables or forms to maintain readability."
+      "No blur on utility ledger screens; clarity and performance are paramount."
     ]
   },
   "platform_libraries": {
@@ -85,63 +83,24 @@
   },
   "screens": [
     {
-      "name": "Home Dashboard",
-      "purpose": "A high-level glance at the entire business standing across all customers.",
+      "name": "AdvanceDateCard",
+      "purpose": "A single ledger card showing all advances and deductions for a specific date with a clear running balance and settlement actions.",
       "states": {
-        "loading": "Skeleton loaders for metric cards.",
-        "empty": "No trips/payments recorded yet. Show 'Add First Trip' CTA.",
-        "error": "Failed to load dashboard data. Tap to retry."
+        "loading": "Centered spinner over skeleton rows.",
+        "empty": "Not applicable; card only renders if data exists.",
+        "error": "Not applicable."
       },
-      "layout": "Top section: A prominent navy blue hero card (brand) summarizing Net Balance, Total Debit, Total Credit, and Total Trips. Middle section: Large Quick Action tiles for 'Add Trip' and 'Add Payment'. Bottom section: Recent Customers list showing their running balances."
-    },
-    {
-      "name": "Customer Ledger Detail",
-      "purpose": "A precise, tabular statement of a single customer's transactions.",
-      "states": {
-        "loading": "Spinner centered in table view.",
-        "empty": "Empty warehouse image with 'No transactions found for this customer'.",
-        "error": "Failed to load ledger."
-      },
-      "layout": "Header: Customer name & 'Will Give/Get' summary. Body: Dense, FlatList-driven table. Columns: Date, Particulars (Material/Vehicle), Debit (Red), Credit (Green). Bottom: Sticky footer displaying Total Net and a primary CTA 'Share PDF'."
-    },
-    {
-      "name": "Add Trip Form",
-      "purpose": "Frictionless data entry for logging a material delivery.",
-      "states": {
-        "loading": "Saving trip...",
-        "empty": "N/A",
-        "error": "Failed to save trip. Check fields."
-      },
-      "layout": "Single-column scrolling form. Inputs: Customer Picker, Date, DC/No, Material, Quantity, Rate, Vehicle Picker. The 'Amount' field auto-calculates. Sticky primary CTA 'Save Trip' at bottom."
-    },
-    {
-      "name": "Add Payment Form",
-      "purpose": "Frictionless data entry for logging received money.",
-      "states": {
-        "loading": "Saving payment...",
-        "empty": "N/A",
-        "error": "Failed to save payment."
-      },
-      "layout": "Single-column scrolling form. Inputs: Customer Picker, Date, Amount (large numeric keypad preferred style), Notes. Sticky primary CTA 'Save Payment' at bottom."
+      "layout": "Card Container: White background, 1px border (#E4E4E7) instead of heavy shadows, margin-bottom: lg. \n1. Header Row: Date (muted, base size) left-aligned, Total Advance (brandPrimary, bold, lg size) right-aligned. \n2. Divider: 1px hairline. \n3. Payments/Deductions List: Each row has a left icon in a soft gray square (surfaceSecondary). Middle block contains Title and Subtitle (muted). Right block contains Amount (Black for positive, Error Red for negative) and directly underneath it, the 'Rem: ₹X' running balance (muted, sm size). \n4. Inline Actions: Instead of cluttering the row, place small edit/delete icon buttons (muted) below the title in the middle block, or right-aligned below the balance. \n5. Status Footer: A full-width inset panel at the bottom of the card (radius: md). If >0: soft amber background, '₹X to be given' text, with a dark SETTLE button inside it. If ==0: soft green background, 'Settled' text, with a subtle DELETE ghost button inside. If <0: soft gray background. This removes the need for separate massive blue/red action buttons and integrates the action directly with its context."
     }
   ],
-  "images": {
-    "hero_background": {
-      "url": "https://images.unsplash.com/photo-1622645636770-11fbf0611463?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1OTV8MHwxfHNlYXJjaHwxfHxjb25zdHJ1Y3Rpb24lMjBtYXRlcmlhbHMlMjBkdW1wJTIwdHJ1Y2t8ZW58MHx8fHwxNzg4NDkxMzUxfDA&ixlib=rb-4.1.0&q=85",
-      "alt": "Heavy construction dump truck operating in quarry"
-    },
-    "empty_warehouse": {
-      "url": "https://images.unsplash.com/photo-1694885169342-909981fb408a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMHdhcmVob3VzZSUyMGNvbmNyZXRlJTIwY2xlYW58ZW58MHx8fHwxNzg4NDkxMzUxfDA&ixlib=rb-4.1.0&q=85",
-      "alt": "Clean empty warehouse space"
-    }
-  },
+  "images": {},
   "instructions_to_main_agent": [
-    "CRITICAL: Use a monospace font (like Space Grotesk, JetBrains Mono, or Geist Mono) for all currency amounts, quantities, and numeric balances across the app to ensure tabular alignment.",
-    "For the Ledger Table: ensure horizontal scrolling is enabled if columns get too crowded on small screens. Implement fixed headers for the table.",
-    "Use strictly defined signal colors for financial flows: Debit/Trips are 'error' (#DC2626) and Credit/Payments are 'success' (#16A34A). Represent these with small tinted chips in the ledger table.",
-    "In the 'Add Trip' form, automatically calculate the 'Amount' field when 'Quantity' and 'Rate' are entered.",
-    "For the 'hero_background' image on the dashboard, apply a heavy Navy gradient scrim overlay (from brand to surfaceInverse) so that white text remains highly legible (WCAG AAA).",
-    "Keep forms to a single screen with bottom-sticky submission buttons. Do not use multi-step wizards.",
-    "Apply solid, 1pt borders (`border`) around the ledger table and form inputs. Avoid floating shadows, as this is a high-utility accounting tool, not a lifestyle app."
+    "DO NOT copy the reference image exactly; it is only for data structure context.",
+    "Remove all unnecessary colors. The blue 'Remaining' text, the purple PhonePe icon, the green Cash icon, and the massive blue/red action buttons must be neutralized.",
+    "Use color semantically: Error Red for deduction amounts, Muted Gray for running balance ('Remaining'), and soft tinted backgrounds for the status footer.",
+    "To solve the 'cramped' issue, increase line height, use a minimum padding of 16px inside the card, and group the running balance directly under the deduction amount so it reads as a single financial column.",
+    "Integrate the SETTLE and DELETE buttons directly into the bottom status banner. For example, if the banner says '₹7,292.50 to be given to Owner' (Amber background), place a compact dark SETTLE button on the right edge of that same banner.",
+    "Use the existing app font. Ensure financial digits are rendered cleanly (use tabular nums if supported by the font, otherwise right-align amounts strictly).",
+    "All icons should be neutral (Feather icons in a soft gray surfaceSecondary box) to maintain the clean, professional ledger look."
   ]
 }

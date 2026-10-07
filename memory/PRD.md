@@ -3440,3 +3440,16 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   3. CASCADE PERMANENT DELETE on confirm: advance payment rows + linked trips (load-*) + usage/diesel expense rows (usage-*) + settlements (settle-*) all deleted; trips via deleteTrip soft-tombstone so they vanish from History / Ledger / Reports / Dashboard on every synced device. Confirmation modal (mandatory) lists exact counts ("1 advance payment, 1 linked trip, 2 expense / diesel entries… will be permanently deleted… cannot be undone").
 - Testing: iteration_53 ALL PASSED — yellow/blue/green states verified live, gate verified (no delete button in DOM when remaining≠0), full flow ₹1,000 advance → ₹400 diesel → settle ₹600 → 🟢 → DELETE → cancel-then-confirm → section + all rows gone (API + See History verified), trip cascade verified (test trip tombstoned, gone from Trips tab), supervisor regression OK ("Supervisor" label), zero test residue.
 - Also cleaned 3 orphaned test ledger rows ("test-adv 1/2/3", Sept) from Giri's ledger via API soft-delete (propagates to devices via sync).
+
+## 2026-10-07 — Direction-aware Settlement: COLLECT + PAY on advance cards
+- Client gave open-ended UX design brief for Settlement + Delete workflow. Shipped the following:
+  **1. Single Cash-Envelope mental model**: every advance date card tracks ONE envelope that must close at ₹0.
+  **2. Direction-aware action buttons** on the status banner (same settle modal, mode-switched):
+     - 🟡 remaining > 0 → "COLLECT ₹X" (Driver returns to Owner) — existing flow, renamed
+     - 🔵 remaining < 0 → "PAY ₹X" (Owner reimburses Driver) — NEW
+     - 🟢 remaining = 0 → "Advance Fully Settled" + EDIT + DELETE ghost icons
+  **3. Partial settlement allowed**, hard-capped at |remaining| (over-input silently clamped on submit so a settlement can never flip the section's sign — accounting-safety rule).
+  **4. Clean action labels** ("Collect from Driver" / "Pay to Driver" / "Record Payment"); no formal "Owner Receivable / Driver Payable" jargon.
+  **5. Storage model (no schema change)**: PAY writes the SAME supervisor_ledger / driver settlement row with an internal `[REIM] ` note prefix. Balance math (`getSupervisorBalance` + `getDriverBalance`) and the sections memo subtract REIM rows from totalSettled (making remaining climb toward ₹0 from the red side); the UI strips the tag for display, titles the row "Paid to Driver by Owner", shows `+₹X` in green, and keeps the running "Rem:" column consistent.
+  **6. Delete cascade** continues as before (available only at Remaining = ₹0; confirmation modal lists counts of advance payments / trips / expenses / settlements; permanent deletion propagates everywhere via sync tombstones).
+- Testing: iteration_55 — PAY E2E + partial PAY + accounting cap (clamp) + delete cascade + COLLECT regression + top-summary math all PASS live on Giri's future-date test section; zero test residue post-cleanup; no console errors.
