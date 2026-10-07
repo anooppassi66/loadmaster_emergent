@@ -411,11 +411,13 @@ export function emptyBill1(): Bill1Data {
 }
 
 /**
- * Renders Bill 1 exactly like the reference photo:
- * centered INVOICE, top-right vehicle number, RST/DC/Address on the left,
- * Party name/Material on the right, dashed rules between sections, then
- * Gross/Tare/Net with kg + Date/Time, closing dashed rule + Charges.
- * Same Space Mono + dot-matrix font stack as Bill 2 (same visual style).
+ * Renders Bill 1 exactly like the reference photo of a dot-matrix
+ * tractor-feed slip: perforation holes on both paper edges, centered
+ * letter-spaced INVOICE, large RST NO / VEHICLE NO values, medium
+ * CUSTOMER / MATERIAL values, dashed rules, big right-aligned
+ * GROSS/TARE/NET weights with Date/Time on the first two rows and the
+ * spelled-out net weight + "kg" on the NET row, then OPERATOR'S
+ * SIGNATURE with signing space and a closing dashed rule.
  */
 // Digit-to-word map for the "TWO ZERO NINE FOUR ZERO kg" net-weight
 // spell-out on Bill 1 — matches the reference dot-matrix slip.
@@ -423,67 +425,61 @@ const _DIGIT_WORDS = [
   "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE",
   "SIX", "SEVEN", "EIGHT", "NINE",
 ];
-// Digit-to-word helper is retained for potential future use on other
-// bill templates; Bill 1 no longer prints the spelled-out NET on the
-// paper receipt (the reference layout omits it).
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function digitsToWords(n: string): string {
   const raw = (n || "").toString().replace(/[^0-9]/g, "");
   if (!raw) return "";
-  return raw.split("").map((d) => _DIGIT_WORDS[Number(d)] || "").join("  ");
+  return raw.split("").map((d) => _DIGIT_WORDS[Number(d)] || "").join(" ");
 }
 
 export function buildBill1HTML(d: Bill1Data): string {
-  // Fixed-width column helper. Retained for other bill templates
-  // that still emit monospace text via <pre>.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const col = (v: string, w: number) => {
-    const s = (v || "").toString();
-    return s.length >= w ? s.slice(0, w) : s + " ".repeat(w - s.length);
-  };
+  // Reference layout (dot-matrix tractor-feed paper slip):
+  //   - Perforation hole strips down both paper edges
+  //   - Centered, letter-spaced INVOICE header
+  //   - Info rows: RST NO / CUSTOMER on the left, VEHICLE NO / MATERIAL
+  //     on the right. RST + VEHICLE values print LARGE; CUSTOMER +
+  //     MATERIAL values print at medium size.
+  //   - Dashed rule, then GROSS / TARE / NET rows: small label, LARGE
+  //     right-aligned weight value, then "Date:… Time:…" (GROSS + TARE)
+  //     or the spelled-out net weight + "kg" (NET row).
+  //   - Dashed rule, OPERATOR'S SIGNATURE, blank signing space, and a
+  //     closing dashed rule.
+  const netWords = digitsToWords(d.netWeight);
 
-  // Reference layout: labels stay at the base font-size while the
-  // dynamic *values* (RST No, Vehicle No, Gross/Tare/Net weights)
-  // print at roughly 1.8× so they dominate the slip exactly like the
-  // paper receipt.  Everything is grid-based rather than a monospace
-  // <pre> so we can mix two font sizes on the same line without
-  // breaking column alignment.
-  const infoBlock = `
-<div class="grid info">
-  <div class="cell">
-    <span class="lbl">RST NO&nbsp;&nbsp;&nbsp;:</span>
-    <span class="big">&nbsp;&nbsp;${esc(d.rstNo)}</span>
-  </div>
-  <div class="cell">
-    <span class="lbl">VEHICLE NO:</span>
-    <span class="big">&nbsp;${esc(d.vehicleNo)}</span>
-  </div>
-  <div class="cell">
-    <span class="lbl">CUSTOMER :</span>
-    <span class="val">&nbsp;${esc(d.partyName || "")}</span>
-  </div>
-  <div class="cell">
-    <span class="lbl">MATERIAL&nbsp;&nbsp;:</span>
-    <span class="val">&nbsp;${esc(d.material)}</span>
-  </div>
+  const infoRow = (
+    lLabel: string,
+    lValue: string,
+    lBig: boolean,
+    rLabel: string,
+    rValue: string,
+    rBig: boolean,
+  ) => `
+<div class="irow">
+  <div class="icell"><span class="lbl il1">${lLabel}</span><span class="lbl">:</span><span class="${lBig ? "big" : "val"} iv">${esc(lValue)}</span></div>
+  <div class="icell"><span class="lbl il2">${rLabel}</span><span class="lbl">:</span><span class="${rBig ? "big" : "val"} iv">${esc(rValue)}</span></div>
 </div>`;
 
-  const weighRow = (label: string, value: string, date?: string, time?: string) => `
+  const infoBlock = `
+<div class="info">
+  ${infoRow("RST NO", d.rstNo, true, "VEHICLE NO", d.vehicleNo, true)}
+  ${infoRow("CUSTOMER", d.partyName || "", false, "MATERIAL", d.material, false)}
+</div>`;
+
+  const weighRow = (label: string, value: string, right?: string) => `
 <div class="wrow">
   <span class="lbl wlbl">${label}</span>
-  <span class="big wval">${esc(value)}</span>
-  <span class="lbl wkg">&nbsp;KG</span>
-  ${date ? `<span class="lbl wdate">DATE:${esc(date)}</span>` : `<span class="wdate"></span>`}
-  ${time ? `<span class="lbl wtime">TIME:${esc(time)}</span>` : `<span class="wtime"></span>`}
+  <span class="wval">${esc(value)}</span>
+  <span class="lbl wright">${right || ""}</span>
 </div>`;
+
+  const dt = (date: string, time: string) =>
+    `Date:${esc(date)}&nbsp;&nbsp;Time:${esc(time)}`;
 
   const weighBlock = `
 <div class="weigh">
-  ${weighRow("GROSS WT:", d.grossWeight, d.grossDate, d.grossTime)}
-  ${weighRow("TARE&nbsp;&nbsp;WT:", d.tareWeight, d.tareDate, d.tareTime)}
-  ${weighRow("NET&nbsp;&nbsp;&nbsp;WT:", d.netWeight)}
+  ${weighRow("GROSS Wt", d.grossWeight, dt(d.grossDate, d.grossTime))}
+  ${weighRow("TARE Wt", d.tareWeight, dt(d.tareDate, d.tareTime))}
+  ${weighRow("NET Wt", d.netWeight, netWords ? `${netWords}&nbsp;&nbsp;kg` : "")}
 </div>`;
-
 
   const footer1 = (d.footerLine1 || "").trim();
   const footer2 = (d.footerLine2 || "").trim();
@@ -492,11 +488,8 @@ export function buildBill1HTML(d: Bill1Data): string {
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=820, initial-scale=1" />
+<meta name="viewport" content="width=1000, initial-scale=1" />
 <title>Invoice · ${esc(d.rstNo) || "—"}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
 <style>
   ${EMBEDDED_DOT_MATRIX_QUAD_FACE}
   ${EMBEDDED_VT323_FACE}
@@ -516,101 +509,127 @@ export function buildBill1HTML(d: Bill1Data): string {
        so the receipt reads like a genuine impact-printer slip. VT323,
        Space Mono and Courier stay as safety fallbacks in case the
        embedded face fails to register on a very old PDF renderer.
-       Base size is 12px: Quad runs ~1.85× wider than VT323, so the
-       whole slip is rescaled to keep every column on one line. */
+       NOTE: Quad's advance width is ~1.18em — every column below is
+       sized in ch units so labels/values can never overlap. */
     font-family: 'DotMatrix Quad', 'VT323', 'Space Mono', 'Courier New', 'Courier', 'Lucida Console', 'Menlo', monospace;
     font-weight: 400;
-    font-size: 12px;
-    line-height: 1.15;
-    padding: 16px 24px;
-    min-width: 820px;
-    font-feature-settings: "zero" on, "ss01" on;
+    font-size: 13px;
+    line-height: 1.25;
+    min-width: 1000px;
   }
-  .slip { max-width: 820px; margin: 0 auto; }
+  /* Tractor-feed perforation holes down both paper edges. position:fixed
+     so the strips run the full height of every printed/PDF page. */
+  .holes {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: 38px;
+    background-image: radial-gradient(circle, #3d3d3d 7px, rgba(0,0,0,0) 7.6px);
+    background-size: 38px 46px;
+    background-position: center 7px;
+    background-repeat: repeat-y;
+  }
+  .holes.left { left: 3px; }
+  .holes.right { right: 3px; }
+  .slip { max-width: 1000px; margin: 0 auto; padding: 22px 56px 26px; }
   .brand {
     text-align: center;
-    font-size: 20px;
-    letter-spacing: 6px;
-    margin: 4px 0 8px;
+    font-size: 22px;
+    letter-spacing: 10px;
+    /* optically re-center against the trailing letter-spacing */
+    padding-left: 10px;
+    margin: 0 0 20px;
   }
+  .lbl { font-size: 13px; font-weight: 400; }
+  /* Impact-printed big values — Quad has no bold cut, so a thin side
+     shadow fakes the heavier ribbon strike of the reference slip. */
+  .big {
+    font-size: 26px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-shadow: 0.5px 0 #111;
+  }
+  .val { font-size: 15px; letter-spacing: 1px; }
+  .info { margin: 0 0 6px; }
+  .irow {
+    display: grid;
+    /* Right half is wider — vehicle numbers are the longest values. */
+    grid-template-columns: 42% 58%;
+    column-gap: 24px;
+  }
+  .icell { display: flex; align-items: baseline; min-height: 40px; }
+  /* Fixed ch widths keep the ":" columns aligned across rows. */
+  .il1 { width: 9ch; white-space: nowrap; }
+  .il2 { width: 11ch; white-space: nowrap; }
+  /* Big values sit centered in the rest of their half (like "127" and
+     "TG08T 7413" on the reference); medium values hug the colon. */
+  .iv.big { flex: 1; text-align: center; white-space: nowrap; }
+  .iv.val { margin-left: 14px; white-space: nowrap; }
   hr.rule {
     border: none;
-    /* Thin dashed rule — matches the light impact-printer separator on
-       the reference slip. */
-    border-top: 1.5px dashed #111;
-    margin: 6px 0;
+    border-top: 1.6px dashed #333;
+    margin: 8px 0;
   }
-  /* Base label styling — matches the small labels in the reference
-     (RST NO, VEHICLE NO, GROSS WT, KG, DATE:, TIME:, CUSTOMER, etc). */
-  .lbl { font-size: 12px; font-weight: 400; }
-  /* Big-value styling — RST value, VEHICLE value, and the three
-     weight numbers. Roughly 1.75× the label size so it visually
-     dominates the slip, matching the reference receipt. */
-  .big { font-size: 21px; font-weight: 400; letter-spacing: 1px; }
-  .val { font-size: 12px; font-weight: 400; }
-  /* Two-column info grid — left cell = RST/CUSTOMER, right cell =
-     VEHICLE/MATERIAL. Fixed 50/50 split so labels stack under each
-     other whatever the value width. */
-  .grid.info {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-row-gap: 4px;
-    grid-column-gap: 16px;
-    margin: 6px 0;
-    align-items: center;
-  }
-  .grid.info .cell {
-    display: flex;
-    align-items: baseline;
-    line-height: 1.05;
-    min-height: 36px;
-  }
-  /* Labels never break mid-word ("VEHICLE NO:" stays on one line). */
-  .grid.info .lbl { white-space: nowrap; }
   .weigh { margin: 6px 0; }
   .wrow {
-    /* Columns sized for DotMatrix Quad's wider glyphs — labels, big
-       weight values, KG, DATE:DD/MM/YYYY and TIME:HH:MM all sit on a
-       single line without overlap. Row height matches the airy spacing
-       of the reference impact-printed slip. */
     display: grid;
-    grid-template-columns: 135px 165px 45px 220px 145px;
-    align-items: center;
-    column-gap: 6px;
-    line-height: 1.05;
-    min-height: 38px;
+    grid-template-columns: 9ch 210px 1fr;
+    align-items: baseline;
+    column-gap: 10px;
+    min-height: 42px;
   }
-  .wrow .wlbl { white-space: nowrap; }
-  .wrow .wval { text-align: left; white-space: nowrap; }
+  .wlbl { white-space: nowrap; }
+  .wval {
+    font-size: 28px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-shadow: 0.5px 0 #111;
+    /* Right-aligned so 26690 / 6900 / 19790 line up on the units
+       digit exactly like the paper slip. */
+    text-align: right;
+    white-space: nowrap;
+  }
+  .wright { padding-left: 24px; white-space: nowrap; }
   .signrow {
-    /* No underline — the reference shows a bare "OPERATOR'S SIGNATURE:"
-       with the actual sign-line filled in by hand on the paper copy. */
-    margin: 18px 0 4px;
-    font-size: 12px;
+    /* Blank space under the label = room for a pen signature, then the
+       closing dashed rule prints below it (matches the reference). */
+    margin: 10px 0 58px;
+    font-size: 13px;
   }
-  .signrow .lbl { white-space: nowrap; }
   .footer {
     text-align: center;
     margin-top: 10px;
     letter-spacing: 2px;
   }
-  .footer .l1 { font-size: 11px; font-weight: 700; }
-  .footer .l2 { font-size: 10px; font-weight: 700; margin-top: 2px; letter-spacing: 3px; }
+  .footer .l1 { font-size: 13px; }
+  .footer .l2 { font-size: 12px; margin-top: 2px; letter-spacing: 3px; }
   @media print {
-    body { padding: 6mm 8mm; min-width: 0; font-size: 12px; }
-    .slip { max-width: none; }
+    /* A4 portrait ≈ 794 CSS px — scale everything down so the exact
+       same layout fits the PDF page without wrapping. */
+    body { min-width: 0; font-size: 11px; }
+    .slip { max-width: none; padding: 10mm 10mm 8mm; }
+    .brand { font-size: 18px; }
+    .big { font-size: 19px; letter-spacing: 1px; }
+    .wval { font-size: 22px; }
+    .wrow { grid-template-columns: 9ch 160px 1fr; }
+    .val { font-size: 13px; }
+    .lbl { font-size: 11px; }
   }
 </style>
 </head>
 <body>
+  <div class="holes left"></div>
+  <div class="holes right"></div>
   <div class="slip">
     <div class="brand">INVOICE</div>
-    <hr class="rule" />
     ${infoBlock}
     <hr class="rule" />
     ${weighBlock}
     <hr class="rule" />
-    <div class="signrow"><span class="lbl">OPERATOR'S SIGNATURE:</span></div>
+    <div class="signrow">OPERATOR'S SIGNATURE</div>
+    <hr class="rule" />
     ${(footer1 || footer2)
       ? `<div class="footer">${footer1 ? `<div class="l1">${esc(footer1)}</div>` : ""}${footer2 ? `<div class="l2">${esc(footer2)}</div>` : ""}</div>`
       : ""}

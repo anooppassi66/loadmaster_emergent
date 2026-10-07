@@ -480,6 +480,7 @@ export default function CreateBillScreen() {
       <PreviewModal
         visible={previewOpen}
         html={previewHtml}
+        contentWidth={template === "bill1" ? 1000 : 720}
         onClose={() => setPreviewOpen(false)}
         onPrint={onPrint}
       />
@@ -1217,11 +1218,13 @@ function Bill3Form({
 function PreviewModal({
   visible,
   html,
+  contentWidth,
   onClose,
   onPrint,
 }: {
   visible: boolean;
   html: string;
+  contentWidth?: number;
   onClose: () => void;
   onPrint: () => void;
 }) {
@@ -1259,7 +1262,7 @@ function PreviewModal({
           </Pressable>
         </View>
         {Platform.OS === "web" ? (
-          (<PreviewWebFrame html={html} />) as any
+          (<PreviewWebFrame html={html} contentWidth={contentWidth || 720} />) as any
         ) : (
           <WebView
             originWhitelist={["*"]}
@@ -1274,13 +1277,19 @@ function PreviewModal({
 
 // ---------------- Reusable form pieces ----------------
 
-function PreviewWebFrame({ html }: { html: string }) {
+function PreviewWebFrame({
+  html,
+  contentWidth = 720,
+}: {
+  html: string;
+  contentWidth?: number;
+}) {
   const [scale, setScale] = useState(1);
   const containerRef = (node: any) => {
     if (!node) return;
     const applyScale = () => {
       const w = node.clientWidth || 390;
-      setScale(Math.min(1, w / 720));
+      setScale(Math.min(1, w / contentWidth));
     };
     applyScale();
     const RO: any = (globalThis as any).ResizeObserver;
@@ -1307,7 +1316,7 @@ function PreviewWebFrame({ html }: { html: string }) {
         title="Bill Preview"
         style={{
           border: "none",
-          width: 720,
+          width: contentWidth,
           height: 900,
           background: "#ffffff",
           transform: `scale(${scale})`,

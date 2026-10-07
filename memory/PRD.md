@@ -1,5 +1,12 @@
 # GSM Suppliers — Product Requirements
 
+
+## Latest changes (Oct 2026 — Bill 1 = exact Dot-Matrix tractor-feed reference design)
+- **`buildBill1HTML` rewritten** (`/app/frontend/src/bills.ts`) to match the client's reference photo of a real dot-matrix printout: tractor-feed **perforation holes** down both paper edges (fixed-position CSS radial-gradient strips, repeat on every PDF page), centered letter-spaced `INVOICE`, info rows with **LARGE RST NO / VEHICLE NO values** (centered in their half) and medium CUSTOMER / MATERIAL values, dashed rules, **big right-aligned GROSS/TARE/NET weights** (units digit aligned), `Date:… Time:…` on the GROSS/TARE rows, and the **spelled-out NET weight** (`ONE NINE SEVEN NINE ZERO kg`, `digitsToWords` re-enabled) on the NET row, then `OPERATOR'S SIGNATURE` + blank signing space + closing dashed rule.
+- DotMatrix Quad is a very wide face (~1.18em advance): all columns sized in **ch units** (9ch/11ch labels, fixed value columns) so labels and big values can never overlap; print media query scales everything down to fit A4 portrait (~794px) without wrapping.
+- **In-app web preview fix** (`/app/frontend/app/create-bill.tsx`): `PreviewModal`/`PreviewWebFrame` accept a `contentWidth` prop — Bill 1 previews at 1000px wide (auto-scaled to the phone), so the preview never scrolls horizontally. Bill 2/3 keep 720px.
+- Verified by compiling the real `bills.ts` via tsc and screenshotting the generated HTML in both screen and print media — output matches the reference photo 1:1.
+
 ## Latest changes (Oct 2026 — Supplier Pay Flow fixes: no blank screens + Copy UPI ID option)
 - **Fixed white screen on browser payment launch**: replaced direct `window.location.href = upiUrl` (which unloaded the React DOM into a blank browser page) with a safe background link click (`a.click()`). The app stays alive and visible throughout payment.
 - **Added "Copy UPI ID" chip & Direct App buttons** (`/app/frontend/src/SupplierPayFlow.tsx`):
