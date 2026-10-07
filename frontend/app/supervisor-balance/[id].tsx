@@ -22,6 +22,7 @@ import {
   deleteExpense,
   deleteSupervisorLedgerEntry,
   formatCurrency,
+  dayKeyOf,
   getDriver,
   getDriverBalance,
   getSupervisorBalance,
@@ -174,7 +175,7 @@ export default function SupervisorBalanceDetailScreen() {
     const usageByDate = new Map<string, SupervisorLedgerRow[]>();
     const settleByDate = new Map<string, SupervisorLedgerRow[]>();
     for (const r of snapshot.rows) {
-      const d = (r.date || "").slice(0, 10);
+      const d = dayKeyOf(r.date);
       if (!d) continue;
       if (r.kind === "advance" && r.amount > 0) {
         advByDate.set(d, (advByDate.get(d) || 0) + r.amount);
@@ -187,7 +188,7 @@ export default function SupervisorBalanceDetailScreen() {
         // they stay inside THAT advance card even when the settlement
         // date itself is different. Legacy rows (no advanceDate) fall
         // back to same-date attachment.
-        const key = (r.advanceDate || "").slice(0, 10) || d;
+        const key = dayKeyOf(r.advanceDate) || d;
         const list = settleByDate.get(key) || [];
         list.push(r);
         settleByDate.set(key, list);
@@ -196,6 +197,8 @@ export default function SupervisorBalanceDetailScreen() {
     if (advByDate.size === 0) return [];
     // Loads that deducted from the advance wallet — the exact same
     // filters the balance math uses, so the sections always tie out.
+    // Trip dates are converted to the LOCAL calendar day (an ISO
+    // timestamp like 2026-10-05T18:30Z IS 06-10 in IST).
     const loadTrips = allTrips.filter((t) => {
       const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
       if (amt <= 0) return false;
@@ -227,12 +230,10 @@ export default function SupervisorBalanceDetailScreen() {
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
     // Every load / usage that drew from the advance wallet, in
-    // chronological order. Each deduction is allocated FIFO to the
-    // earliest advance section (on/before its date) that still has
-    // balance — i.e. "the advance that paid for it". If no section
-    // qualifies (advance exhausted or the load predates any advance),
-    // the latest eligible section absorbs the overrun so the running
-    // numbers still tie out with the wallet.
+    // chronological order. STRICT DATE LINKAGE (client request, Oct
+    // 2026): a deduction belongs ONLY to the advance recorded on its
+    // OWN date — other dates' advances never absorb it, and a day
+    // with no advance shows nothing here.
     type Deduction = Item & { date: string };
     const allDeductions: Deduction[] = [];
     for (const t of loadTrips) {
@@ -240,7 +241,7 @@ export default function SupervisorBalanceDetailScreen() {
       allDeductions.push({
         id: `load-${t.id}`,
         kind: "load",
-        date: (t.date || "").slice(0, 10),
+        date: dayKeyOf(t.date),
         sortKey: t.createdAt || "",
         title: `Customer: ${t.customerName || "-"}`,
         lines: [
@@ -270,15 +271,9 @@ export default function SupervisorBalanceDetailScreen() {
         a.date.localeCompare(b.date) || a.sortKey.localeCompare(b.sortKey),
     );
     for (const d of allDeductions) {
-      let sec = sectionsArr.find(
-        (s) => s.date <= d.date && s.remaining > 0,
-      );
-      if (!sec) {
-        const eligible = sectionsArr.filter((s) => s.date <= d.date);
-        sec =
-          eligible[eligible.length - 1] ||
-          sectionsArr[sectionsArr.length - 1];
-      }
+      // Same-date ONLY: the advance date itself decides what sits under
+      // it. No FIFO carry-over, no fallback section.
+      const sec = sectionsArr.find((s) => s.date === d.date);
       if (!sec) continue;
       sec.remaining -= d.amount;
       d.remainingAfter = sec.remaining;

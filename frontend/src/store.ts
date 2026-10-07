@@ -2003,6 +2003,19 @@ export function formatInvNo(n: string): string {
   return `INV-${String(parseInt(m[1], 10)).padStart(3, "0")}`;
 }
 
+/** Local-calendar day key ("YYYY-MM-DD") for any stored date value.
+ *  Trips/expenses store ISO timestamps (UTC); plain string-slicing would
+ *  use the UTC date, but every screen in the app thinks in LOCAL days
+ *  (e.g. 2026-10-05T18:30:00Z IS 06-10-2026 in IST). Always group by
+ *  this key, never by a raw slice. (Oct 2026 advance-date fix.) */
+export function dayKeyOf(v?: string | null): string {
+  if (!v) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function formatDate(iso: string): string {
   const raw = (iso || "").trim();
   if (!raw) return "—";
@@ -2833,9 +2846,9 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
   const totalExpenses = totalTrips + totalDiesel + totalOtherExpenses;
   const remaining = totalAdvance - totalExpenses - totalSettled;
 
-  // "Today" is the local YYYY-MM-DD.
-  const today = new Date().toISOString().slice(0, 10);
-  const isToday = (d: string) => (d || "").slice(0, 10) === today;
+  // "Today" is the LOCAL calendar day (never the UTC date).
+  const today = dayKeyOf(new Date().toISOString());
+  const isToday = (d: string) => dayKeyOf(d) === today;
   const todayExpenses =
     trips
       .filter((t) => isToday(t.date))
@@ -2851,7 +2864,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
     rows.push({
       id: `L:${l.id}`,
       kind: l.type,
-      date: (l.date || l.createdAt || "").slice(0, 10),
+      date: dayKeyOf(l.date || l.createdAt),
       amount: l.type === "advance" ? l.amount : -l.amount,
       label:
         l.type === "advance"
@@ -2868,7 +2881,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
     rows.push({
       id: `T:${t.id}`,
       kind: "trip",
-      date: (t.date || "").slice(0, 10),
+      date: dayKeyOf(t.date),
       amount: -amt,
       label: `Trip purchase · DC ${t.dcNo || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
@@ -2879,7 +2892,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
     rows.push({
       id: `E:${e.id}`,
       kind: "expense",
-      date: (e.date || "").slice(0, 10),
+      date: dayKeyOf(e.date),
       amount: -(e.amount || 0),
       label: `${e.category || "Expense"}`,
       note: e.note,
@@ -3006,8 +3019,8 @@ export async function getDriverBalance(driverId: string): Promise<{
   );
   const remaining = totalAdvance - totalExpenses - totalSettled;
 
-  const today = new Date().toISOString().slice(0, 10);
-  const isToday = (d: string) => (d || "").slice(0, 10) === today;
+  const today = dayKeyOf(new Date().toISOString());
+  const isToday = (d: string) => dayKeyOf(d) === today;
   const todayExpenses =
     usages
       .filter((e) => isToday(e.date))
@@ -3028,7 +3041,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       // mistakes an advance expense for a supervisor_ledger row.
       id: `E:${e.id}`,
       kind: "advance",
-      date: (e.date || "").slice(0, 10),
+      date: dayKeyOf(e.date),
       // Admin-paid rows show up in history with 0 amount so they
       // don't inflate the day's totals in the group header.
       amount: isAdminPaid ? 0 : e.amount || 0,
@@ -3042,7 +3055,7 @@ export async function getDriverBalance(driverId: string): Promise<{
     rows.push({
       id: `E:${e.id}`,
       kind: "expense",
-      date: (e.date || "").slice(0, 10),
+      date: dayKeyOf(e.date),
       amount: -(e.amount || 0),
       label: e.tripId ? "Used on trip" : "Advance used",
       note: e.note || undefined,
@@ -3054,7 +3067,7 @@ export async function getDriverBalance(driverId: string): Promise<{
     rows.push({
       id: `E:${e.id}`,
       kind: "settlement",
-      date: (e.date || "").slice(0, 10),
+      date: dayKeyOf(e.date),
       amount: -(e.amount || 0),
       label: "Balance returned / settled",
       note: e.note || undefined,
@@ -3070,7 +3083,7 @@ export async function getDriverBalance(driverId: string): Promise<{
     rows.push({
       id: `T:${t.id}`,
       kind: "trip",
-      date: (t.date || "").slice(0, 10),
+      date: dayKeyOf(t.date),
       amount: -amt,
       label: `Trip purchase · DC ${t.dcNo || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
