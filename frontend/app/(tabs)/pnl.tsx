@@ -45,7 +45,29 @@ import { ListSkeleton } from "../../src/ListSkeleton";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
 
-type Range = "7d" | "30d" | "all";
+type Range = "today" | "yesterday" | "mtd" | "prevMonth" | "all";
+
+/** Inclusive [start, end) local-time window for a range chip. */
+function rangeWindow(
+  r: Range,
+  now = new Date(),
+): { start: Date | null; end: Date | null } {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  switch (r) {
+    case "today":
+      return { start: new Date(y, m, d), end: new Date(y, m, d + 1) };
+    case "yesterday":
+      return { start: new Date(y, m, d - 1), end: new Date(y, m, d) };
+    case "mtd":
+      return { start: new Date(y, m, 1), end: new Date(y, m, d + 1) };
+    case "prevMonth":
+      return { start: new Date(y, m - 1, 1), end: new Date(y, m, 1) };
+    case "all":
+      return { start: null, end: null };
+  }
+}
 
 function formatDayLabel(key: string): string {
   const [y, m, d] = key.split("-");
@@ -57,7 +79,7 @@ export default function PnLScreen() {
   const router = useRouter();
   const toast = useToast();
   const [days, setDays] = useState<DayPnL[]>([]);
-  const [range, setRange] = useState<Range>("30d");
+  const [range, setRange] = useState<Range>("mtd");
   const [busyReport, setBusyReport] = useState(false);
   // Raw source data for on-the-fly Filter By re-aggregation.
   const [rawTrips, setRawTrips] = useState<Trip[]>([]);
@@ -185,7 +207,8 @@ export default function PnLScreen() {
   /**
    * Build a PDF that mirrors the on-screen P&L filters — same trip
    * scope + same date range. Trips that pass the current filter (and
-   * fall inside the selected 7d / 30d / All time window) are listed
+   * fall inside the selected Today / Yesterday / MTD / Previous month /
+   * All window) are listed
    * with per-trip revenue, cost and profit. Called from the "PDF"
    * button that appears in the applied-filters row.
    */
@@ -194,23 +217,15 @@ export default function PnLScreen() {
     try {
       // Reuse the same date-window logic used for on-screen filtered
       // days so the PDF matches exactly what the user is looking at.
-      const now = new Date();
-      const cutoff =
-        range === "all"
-          ? null
-          : new Date(
-              now.getFullYear(),
-              now.getMonth(),
-              now.getDate() - (range === "7d" ? 6 : 29),
-            );
+      const { start, end } = rangeWindow(range);
       const scoped = rawTrips.filter((t) => {
         if (filterCustomerId && t.customerId !== filterCustomerId) return false;
         if (filterMaterialId && t.materialId !== filterMaterialId) return false;
         if (filterVehicleId && t.vehicleId !== filterVehicleId) return false;
         if (filterDriverId && t.driverId !== filterDriverId) return false;
-        if (cutoff) {
+        if (start && end) {
           const td = new Date(t.date);
-          if (isNaN(td.getTime()) || td < cutoff) return false;
+          if (isNaN(td.getTime()) || td < start || td >= end) return false;
         }
         return true;
       });
@@ -352,16 +367,12 @@ export default function PnLScreen() {
   ]);
 
   const filtered = useMemo(() => {
-    if (range === "all") return daysScoped;
-    const now = new Date();
-    const cutoff = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - (range === "7d" ? 6 : 29),
-    );
-    return daysScoped.filter(
-      (d) => new Date(d.date + "T00:00:00") >= cutoff,
-    );
+    const { start, end } = rangeWindow(range);
+    if (!start || !end) return daysScoped;
+    return daysScoped.filter((d) => {
+      const t = new Date(d.date + "T00:00:00");
+      return t >= start && t < end;
+    });
   }, [daysScoped, range]);
 
   const rangeTotals = useMemo(() => {
@@ -502,7 +513,7 @@ export default function PnLScreen() {
             style={styles.chipsRow}
             contentContainerStyle={styles.chipsContent}
           >
-            {(["7d", "30d", "all"] as Range[]).map((r) => (
+            {(["today", "yesterday", "mtd", "prevMonth", "all"] as Range[]).map((r) => (
               <Pressable
                 key={r}
                 testID={`pnl-range-${r}`}
@@ -890,9 +901,11 @@ function BarRow({
 }
 
 function rangeLabel(r: Range): string {
-  if (r === "7d") return "Last 7 days";
-  if (r === "30d") return "Last 30 days";
-  return "All time";
+  if (r === "today") return "Today";
+  if (r === "yesterday") return "Yesterday";
+  if (r === "mtd") return "Month till date";
+  if (r === "prevMonth") return "Previous month";
+  return "All";
 }
 
 const styles = StyleSheet.create({

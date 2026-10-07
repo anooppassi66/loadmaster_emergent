@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — P&L range chips: Today / Yesterday / MTD / Previous month / All)
+- **P&L screen** (`/app/frontend/app/(tabs)/pnl.tsx`): removed "Last 7 days" and "Last 30 days" chips. New chips: **Today, Yesterday, Month till date, Previous month, All** (default: Month till date).
+- New `rangeWindow()` helper computes an inclusive [start, end) local-time window per chip; used by both the on-screen Daily Breakdown filter and the filtered-PDF export so they always match.
+- Hero card label follows the chip (e.g. "NET LOSS · PREVIOUS MONTH").
+- Verified live (admin login): all 5 chips filter correctly — Previous month shows September days, MTD shows October, hero label + totals update.
+
+
 ## Latest changes (Oct 2026 — Bill 1 = exact Dot-Matrix tractor-feed reference design)
 - **`buildBill1HTML` rewritten** (`/app/frontend/src/bills.ts`) to match the client's reference photo of a real dot-matrix printout: tractor-feed **perforation holes** down both paper edges (fixed-position CSS radial-gradient strips, repeat on every PDF page), centered letter-spaced `INVOICE`, info rows with **LARGE RST NO / VEHICLE NO values** (centered in their half) and medium CUSTOMER / MATERIAL values, dashed rules, **big right-aligned GROSS/TARE/NET weights** (units digit aligned), `Date:… Time:…` on the GROSS/TARE rows, and the **spelled-out NET weight** (`ONE NINE SEVEN NINE ZERO kg`, `digitsToWords` re-enabled) on the NET row, then `OPERATOR'S SIGNATURE` + blank signing space + closing dashed rule.
 - DotMatrix Quad is a very wide face (~1.18em advance): all columns sized in **ch units** (9ch/11ch labels, fixed value columns) so labels and big values can never overlap; print media query scales everything down to fit A4 portrait (~794px) without wrapping.

@@ -1160,7 +1160,7 @@ export function buildBusinessReportSummary(input: BusinessReportInput): string {
 // can hand over an itemised statement.
 
 export type FilteredPnLInput = {
-  rangeLabel: string; // "Last 7 days" / "Last 30 days" / "All time" / custom
+  rangeLabel: string; // "Today" / "Yesterday" / "Month till date" / "Previous month" / "All" / custom
   filters: {
     customer?: string;
     material?: string;
