@@ -3407,3 +3407,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - User reported "edit and delete button showing error" on the multi-payment breakdown. Root cause of what they saw: during the feature rollout there was a brief broken-bundle window (misplaced styles → parse error → blank page); their phone had that/stale bundle.
 - Fixed the misplaced payBreak styles (they were nested inside actionBtnSecondary, rendering breakdown rows vertically) and re-verified E2E on web with a throwaway ₹111 "Other" payment on Ranj (created via Give Advance UI): edit modal opened, amount 111→222 saved (no error), per-payment delete removed just that row, user's real payments intact; test rows cleaned up.
 - If the phone still shows an error: pull-to-refresh / reopen the app to get the latest bundle.
+
+## 2026-10-07 — Supervisor Advances cards match Driver cards exactly
+- User: supervisor cards must have the same design/spacing/layout/buttons as driver cards; only supervisor-specific data differs.
+- `app/supervisor-advances.tsx` (supervisor section): card body Pressable → plain View (non-clickable), chevron removed, "Settle Paid" button removed and replaced with "View Details" (eye-outline, actionBtnSecondary, testID btn-view-supervisor-<id>) → navigates to /supervisor-balance/<id>. Give Advance button + grid (Total Advance/Today/Total Used/Settled) + danger/muted card states untouched. The SettleModal component remains (unused from cards now; settle lives on the balance page).
+- Verified live: Giri supervisor card identical to driver cards; card-body tap does not navigate; View Details opens Giri's Advance & expense ledger. Lint clean.

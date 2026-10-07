@@ -273,12 +273,10 @@ export default function SupervisorAdvancesScreen() {
                     : styles.cardHealthy,
               ]}
             >
-              <Pressable
-                onPress={() =>
-                  router.push(`/supervisor-balance/${b.supervisorId}`)
-                }
-                style={({ pressed }) => [pressed && { opacity: 0.85 }]}
-              >
+              {/* Same card rules as the Driver cards (Oct 2026 client
+                  request): NOT clickable, no chevron — the ONLY way in
+                  is the "View Details" button below. */}
+              <View>
                 <View style={styles.cardHeader}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>
@@ -291,11 +289,6 @@ export default function SupervisorAdvancesScreen() {
                     </Text>
                     <Text style={styles.role}>Supervisor</Text>
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={colors.muted}
-                  />
                 </View>
                 <View style={styles.cardBigRow}>
                   <View style={{ flex: 1 }}>
@@ -325,7 +318,7 @@ export default function SupervisorAdvancesScreen() {
                     value={formatCurrency(b.totalSettled)}
                   />
                 </View>
-              </Pressable>
+              </View>
               <View style={styles.actionsRow}>
                 <Pressable
                   testID={`btn-give-advance-${b.supervisorId}`}
@@ -345,25 +338,22 @@ export default function SupervisorAdvancesScreen() {
                   <Ionicons name="add-circle" size={14} color="#FFFFFF" />
                   <Text style={styles.actionBtnText}>Give Advance</Text>
                 </Pressable>
+                {/* "Settle Paid" removed — replaced by "View Details"
+                    (same slot, same secondary style), identical to the
+                    driver cards. */}
                 <Pressable
-                  testID={`btn-settle-${b.supervisorId}`}
+                  testID={`btn-view-supervisor-${b.supervisorId}`}
                   onPress={() =>
-                    setSettleModal({
-                      kind: "supervisor",
-                      targetId: b.supervisorId,
-                      name: b.supervisor.name,
-                      currentBalance: b.remaining,
-                    })
+                    router.push(`/supervisor-balance/${b.supervisorId}`)
                   }
-                  disabled={b.remaining <= 0}
                   style={({ pressed }) => [
                     styles.actionBtn,
                     styles.actionBtnSecondary,
-                    (pressed || b.remaining <= 0) && { opacity: 0.55 },
+                    pressed && { opacity: 0.85 },
                   ]}
                 >
                   <Ionicons
-                    name="checkmark-done"
+                    name="eye-outline"
                     size={14}
                     color={colors.brandPrimary}
                   />
@@ -373,7 +363,7 @@ export default function SupervisorAdvancesScreen() {
                       { color: colors.brandPrimary },
                     ]}
                   >
-                    Settle Paid
+                    View Details
                   </Text>
                 </Pressable>
               </View>
