@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { addMaterial, deleteMaterial, listMaterials } from "../src/store";
+import { addMaterial, deleteMaterial, listMaterials, updateMaterial } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
@@ -26,6 +26,8 @@ export default function AddMaterialScreen() {
   const params = useLocalSearchParams<{ pickerReturn?: string }>();
   const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
+  const [hsn, setHsn] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
   // True only after the FIRST data fetch completes — keeps skeletons
@@ -55,7 +57,18 @@ export default function AddMaterialScreen() {
       return;
     }
     setError(null);
-    const created = await addMaterial(name);
+    if (editingId) {
+      // Edit mode — update name + HSN in place so existing trip links
+      // (which reference the material id) stay intact.
+      await updateMaterial(editingId, { name, hsn });
+      toast.success("Material updated");
+      setEditingId(null);
+      setName("");
+      setHsn("");
+      load();
+      return;
+    }
+    const created = await addMaterial(name, hsn);
     toast.success("Material added successfully");
     if (pickerReturn) {
       // Called from a picker (e.g., Add Trip → "+ Add New"). Return the fresh
@@ -65,7 +78,22 @@ export default function AddMaterialScreen() {
       return;
     }
     setName("");
+    setHsn("");
     load();
+  };
+
+  const onEdit = (m: Material) => {
+    setEditingId(m.id);
+    setName(m.name);
+    setHsn(m.hsn || "");
+    setError(null);
+  };
+
+  const onCancelEdit = () => {
+    setEditingId(null);
+    setName("");
+    setHsn("");
+    setError(null);
   };
 
   const onDelete = async (id: string) => {
@@ -96,13 +124,31 @@ export default function AddMaterialScreen() {
             autoFocus
             error={error}
           />
+          <Field
+            testID="add-material-hsn"
+            label="HSN Code (optional — auto-fills GST invoices)"
+            placeholder="e.g. 25051011 for sand, 25171020 for aggregates"
+            value={hsn}
+            onChangeText={setHsn}
+            keyboardType="numeric"
+          />
           <Button
             testID="add-material-save"
-            label="+ Add Material"
+            label={editingId ? "Update Material" : "+ Add Material"}
             onPress={onSave}
             variant="secondary"
             fullWidth
           />
+          {editingId ? (
+            <Pressable
+              testID="add-material-cancel-edit"
+              onPress={onCancelEdit}
+              style={styles.cancelEdit}
+              hitSlop={6}
+            >
+              <Text style={styles.cancelEditText}>Cancel edit</Text>
+            </Pressable>
+          ) : null}
           {null}
 
           <Text style={styles.section}>SAVED MATERIALS ({items.length})</Text>
@@ -114,7 +160,19 @@ export default function AddMaterialScreen() {
             items.map((m) => (
               <View key={m.id} style={styles.row} testID={`material-row-${m.id}`}>
                 <View style={styles.dot} />
-                <Text style={styles.rowText}>{m.name}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowText}>{m.name}</Text>
+                  {m.hsn ? (
+                    <Text style={styles.rowHsn}>HSN {m.hsn}</Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  testID={`material-edit-${m.id}`}
+                  onPress={() => onEdit(m)}
+                  style={styles.editBtn}
+                >
+                  <Text style={styles.editBtnText}>Edit</Text>
+                </Pressable>
                 <Pressable
                   testID={`material-delete-${m.id}`}
                   onPress={() => onDelete(m.id)}
@@ -177,7 +235,22 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.brandPrimary,
   },
-  rowText: { flex: 1, color: colors.onSurface, fontSize: 15, fontWeight: "600" },
+  rowText: { color: colors.onSurface, fontSize: 15, fontWeight: "600" },
+  rowHsn: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  editBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandTertiary,
+  },
+  editBtnText: { color: colors.brand, fontWeight: "700", fontSize: 12 },
+  cancelEdit: { alignSelf: "center", marginTop: spacing.sm },
+  cancelEditText: { color: colors.muted, fontWeight: "700", fontSize: 12 },
   delBtn: {
     paddingVertical: 6,
     paddingHorizontal: 10,

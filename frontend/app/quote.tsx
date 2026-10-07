@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -22,18 +22,21 @@ import {
   apiGetBusinessSettings,
   apiNextInvoiceNumber,
   apiNextQuoteNumber,
+  apiPeekDocNumbers,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, sharePdf, shareToWhatsApp } from "../src/pdf";
 
 type LineDraft = {
   name: string;
-  description: string;
+  /** true when the user picked "Custom Item" and types a free-text name */
+  custom?: boolean;
   hsn: string;
   qty: string;
   rate: string;
-  cgstPct: string;
-  sgstPct: string;
+  /** Total GST % for the line (default 5) — auto-split into
+   *  CGST/SGST halves on the PDF (e.g. 5 → 2.5 + 2.5). */
+  gstPct: string;
 };
 
 const DEFAULT_HSN = "25051011"; // Sand HSN — matches the reference
@@ -41,12 +44,11 @@ const DEFAULT_HSN = "25051011"; // Sand HSN — matches the reference
 function newLine(): LineDraft {
   return {
     name: "",
-    description: "",
+    custom: false,
     hsn: DEFAULT_HSN,
     qty: "1",
     rate: "",
-    cgstPct: "2.5",
-    sgstPct: "2.5",
+    gstPct: "5",
   };
 }
 
@@ -64,6 +66,12 @@ export default function QuoteScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // Document number — pre-filled with the NEXT number (peeked from the
+  // server without incrementing; the counter only moves at save time).
+  // The user can tap and type a custom number — numberTouchedRef marks
+  // that manual override so the prefill / auto logic never overwrites it.
+  const [docNumber, setDocNumber] = useState("");
+  const numberTouchedRef = useRef(false);
   const [billToName, setBillToName] = useState("");
   const [billToGstin, setBillToGstin] = useState("");
   const [placeOfSupply, setPlaceOfSupply] = useState("Telangana (36)");
@@ -123,6 +131,27 @@ export default function QuoteScreen() {
     load();
   }, [load]);
 
+  // Pre-fill the document number with the NEXT number for a brand-new
+  // doc (peeked — never increments the counter; the authoritative
+  // number is still assigned atomically at save time).
+  useEffect(() => {
+    if (params.editId || params.copyId) return;
+    (async () => {
+      try {
+        const scope = await getMyAdminScope();
+        const r = await apiPeekDocNumbers(scope);
+        const isInv = params.type === "invoice";
+        const next = (isInv ? r.invoiceCounter : r.quoteCounter) + 1;
+        const label = `${isInv ? "INV" : "QT"}-${String(next).padStart(3, "0")}`;
+        setDocNumber((prev) =>
+          numberTouchedRef.current || prev ? prev : label,
+        );
+      } catch {
+        /* offline — leave blank, auto-generated on save */
+      }
+    })();
+  }, [params.editId, params.copyId, params.type]);
+
   // Load an existing quote for edit or copy
   useEffect(() => {
     const id = params.editId || params.copyId;
@@ -138,6 +167,7 @@ export default function QuoteScreen() {
         setExistingDate(q.date);
       }
       setCustomerId(q.customerId || null);
+      setDocNumber(q.number || "");
       setBillToName(q.billToName || "");
       setBillToGstin(q.billToGstin || "");
       setPlaceOfSupply(q.placeOfSupply || "Telangana (36)");
@@ -145,12 +175,11 @@ export default function QuoteScreen() {
       setLines(
         (q.items || []).map((it) => ({
           name: it.name || "",
-          description: it.description || "",
+          custom: false,
           hsn: it.hsn || DEFAULT_HSN,
           qty: String(it.qty ?? ""),
           rate: String(it.rate ?? ""),
-          cgstPct: String(it.cgstPct ?? "2.5"),
-          sgstPct: String(it.sgstPct ?? "2.5"),
+          gstPct: String((it.cgstPct ?? 2.5) + (it.sgstPct ?? 2.5)),
         })),
       );
     })();
@@ -162,9 +191,10 @@ export default function QuoteScreen() {
     let sgst = 0;
     for (const l of lines) {
       const amt = (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
+      const half = (parseFloat(l.gstPct) || 0) / 2;
       sub += amt;
-      cgst += (amt * (parseFloat(l.cgstPct) || 0)) / 100;
-      sgst += (amt * (parseFloat(l.sgstPct) || 0)) / 100;
+      cgst += (amt * half) / 100;
+      sgst += (amt * half) / 100;
     }
     return { sub, cgst, sgst, total: sub + cgst + sgst };
   }, [lines]);
@@ -204,34 +234,42 @@ export default function QuoteScreen() {
       toast.show(err, "error");
       return null;
     }
-    const items: QuoteItem[] = lines.map((l) => ({
-      name: l.name.trim(),
-      description: l.description.trim() || undefined,
-      hsn: l.hsn.trim() || DEFAULT_HSN,
-      qty: parseFloat(l.qty),
-      rate: parseFloat(l.rate),
-      cgstPct: parseFloat(l.cgstPct) || 0,
-      sgstPct: parseFloat(l.sgstPct) || 0,
-    }));
+    const items: QuoteItem[] = lines.map((l) => {
+      const gst = parseFloat(l.gstPct) || 0;
+      return {
+        name: l.name.trim(),
+        hsn: l.hsn.trim() || DEFAULT_HSN,
+        qty: parseFloat(l.qty),
+        rate: parseFloat(l.rate),
+        cgstPct: gst / 2,
+        sgstPct: gst / 2,
+      };
+    });
 
+    const typedNumber = docNumber.trim();
     let number: string;
     let date: string;
     const isReissuingSameDoc =
       editingId && existingDocType === docType && existingNumber;
     if (isReissuingSameDoc) {
       // Keep same number when re-saving an existing quote/invoice as the same doc type
-      number = existingNumber!;
+      number = typedNumber || existingNumber!;
       date = existingDate || todayIso();
+    } else if (numberTouchedRef.current && typedNumber) {
+      // Manual override — the user typed their own document number.
+      // Used verbatim; the server counter is left untouched.
+      number = typedNumber;
+      date = todayIso();
     } else {
       // New number required (fresh doc OR converting quote → invoice)
       try {
         const scope = await getMyAdminScope();
         if (docType === "invoice") {
           const r = await apiNextInvoiceNumber(scope);
-          number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
+          number = `INV-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
         } else {
           const r = await apiNextQuoteNumber(scope);
-          number = `QT-${String(r.quoteCounter || 1).padStart(6, "0")}`;
+          number = `QT-${String(r.quoteCounter || 1).padStart(3, "0")}`;
         }
       } catch {
         const prefix = docType === "invoice" ? "INV" : "QT";
@@ -262,7 +300,9 @@ export default function QuoteScreen() {
       customerId,
       billToName: billToName.trim(),
       billToGstin: billToGstin.trim() || "",
-      billToAddress: "",
+      billToAddress: (
+        customers.find((c) => c.id === customerId)?.address || ""
+      ).trim(),
       placeOfSupply,
       items: items.map((it) => ({
         name: it.name,
@@ -293,7 +333,13 @@ export default function QuoteScreen() {
       quoteNumber: number,
       quoteDate: date,
       business: biz,
-      billTo: { name: billToName.trim(), gstin: billToGstin.trim() || undefined },
+      billTo: {
+        name: billToName.trim(),
+        gstin: billToGstin.trim() || undefined,
+        address:
+          (customers.find((c) => c.id === customerId)?.address || "").trim() ||
+          undefined,
+      },
       placeOfSupply,
       items,
       notes: notes.trim() || undefined,
@@ -406,30 +452,38 @@ export default function QuoteScreen() {
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Document number — pre-filled with the next number, editable.
+              Left untouched → the server assigns it atomically on save. */}
+          <Field
+            testID="quote-doc-number"
+            label={
+              startAsInvoice || existingDocType === "invoice"
+                ? "Invoice No"
+                : "Quote No"
+            }
+            placeholder="Auto-generated on save"
+            value={docNumber}
+            onChangeText={(t) => {
+              numberTouchedRef.current = true;
+              setDocNumber(t);
+            }}
+            autoCapitalize="characters"
+            mono
+          />
           {/* Bill To */}
           <SelectRow
             testID="quote-cust-picker"
-            label="Bill To (Customer)"
+            label="Bill To (Customer) *"
             value={billToName || undefined}
-            placeholder="Select or type customer"
+            placeholder="Select customer"
             onPress={() => setShowCust(true)}
           />
-          <Field
-            testID="quote-billto-name"
-            label="Bill To Name"
-            placeholder="Customer / Company name"
-            value={billToName}
-            onChangeText={setBillToName}
-          />
-          <Field
-            testID="quote-billto-gstin"
-            label="Customer GSTIN"
-            placeholder="Auto-filled from the selected customer"
-            value={billToGstin}
-            onChangeText={setBillToGstin}
-            autoCapitalize="characters"
-            locked
-          />
+          {billToGstin ? (
+            <View style={styles.gstinRow}>
+              <Text style={styles.gstinRowLabel}>CUSTOMER GSTIN</Text>
+              <Text style={styles.gstinRowValue}>{billToGstin}</Text>
+            </View>
+          ) : null}
           <Field
             testID="quote-place"
             label="Place of Supply"
@@ -460,23 +514,18 @@ export default function QuoteScreen() {
                   testID={`quote-line-${idx}-mat`}
                   label="Item / Material"
                   value={l.name || undefined}
-                  placeholder="Pick material or type name below"
+                  placeholder="Select material"
                   onPress={() => setPickerLineIdx(idx)}
                 />
-                <Field
-                  testID={`quote-line-${idx}-name`}
-                  label="Item Name"
-                  placeholder="Enter Item Name"
-                  value={l.name}
-                  onChangeText={(t) => updateLine(idx, { name: t })}
-                />
-                <Field
-                  testID={`quote-line-${idx}-desc`}
-                  label="Description (optional)"
-                  placeholder="Enter Description"
-                  value={l.description}
-                  onChangeText={(t) => updateLine(idx, { description: t })}
-                />
+                {l.custom ? (
+                  <Field
+                    testID={`quote-line-${idx}-name`}
+                    label="Item Name *"
+                    placeholder="Enter Item Name"
+                    value={l.name}
+                    onChangeText={(t) => updateLine(idx, { name: t })}
+                  />
+                ) : null}
                 <View style={styles.row2}>
                   <View style={{ flex: 1 }}>
                     <Field
@@ -517,23 +566,11 @@ export default function QuoteScreen() {
                   <View style={{ width: spacing.md }} />
                   <View style={{ flex: 1 }}>
                     <Field
-                      testID={`quote-line-${idx}-cgst`}
-                      label="CGST %"
-                      placeholder="2.5"
-                      value={l.cgstPct}
-                      onChangeText={(t) => updateLine(idx, { cgstPct: t })}
-                      keyboardType="decimal-pad"
-                      mono
-                    />
-                  </View>
-                  <View style={{ width: spacing.md }} />
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      testID={`quote-line-${idx}-sgst`}
-                      label="SGST %"
-                      placeholder="2.5"
-                      value={l.sgstPct}
-                      onChangeText={(t) => updateLine(idx, { sgstPct: t })}
+                      testID={`quote-line-${idx}-gst`}
+                      label="GST %"
+                      placeholder="5"
+                      value={l.gstPct}
+                      onChangeText={(t) => updateLine(idx, { gstPct: t })}
                       keyboardType="decimal-pad"
                       mono
                     />
@@ -561,8 +598,14 @@ export default function QuoteScreen() {
           {/* Totals preview */}
           <View style={styles.totalsCard}>
             <Row label="Sub Total" value={totals.sub} />
-            <Row label={`CGST (${lines[0]?.cgstPct || "0"}%)`} value={totals.cgst} />
-            <Row label={`SGST (${lines[0]?.sgstPct || "0"}%)`} value={totals.sgst} />
+            <Row
+              label={`CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+              value={totals.cgst}
+            />
+            <Row
+              label={`SGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+              value={totals.sgst}
+            />
             <View style={styles.grandRow}>
               <Text style={styles.grandLabel}>Total</Text>
               <Text style={styles.grandVal} testID="quote-total">
@@ -719,11 +762,30 @@ export default function QuoteScreen() {
         visible={pickerLineIdx !== null}
         onClose={() => setPickerLineIdx(null)}
         title="Select Material"
-        options={materials.map((m) => ({ id: m.id, label: m.name }))}
+        options={[
+          { id: "__custom", label: "✏️ Custom Item (type name)" },
+          ...materials.map((m) => ({
+            id: m.id,
+            label: m.name,
+            ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
+          })),
+        ]}
         onSelect={(id) => {
-          const m = materials.find((mx) => mx.id === id);
-          if (m && pickerLineIdx !== null) {
-            updateLine(pickerLineIdx, { name: m.name });
+          if (pickerLineIdx !== null) {
+            if (id === "__custom") {
+              updateLine(pickerLineIdx, { custom: true, name: "" });
+            } else {
+              const m = materials.find((mx) => mx.id === id);
+              if (m) {
+                updateLine(pickerLineIdx, {
+                  name: m.name,
+                  custom: false,
+                  // Per-material HSN auto-fills the line; falls back to
+                  // the sand default when the material has no HSN saved.
+                  hsn: (m.hsn || "").trim() || DEFAULT_HSN,
+                });
+              }
+            }
           }
           setPickerLineIdx(null);
         }}
@@ -771,6 +833,30 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.brandPrimary,
     letterSpacing: 0.4,
+  },
+  gstinRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    marginBottom: spacing.md,
+  },
+  gstinRowLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.muted,
+    letterSpacing: 0.6,
+  },
+  gstinRowValue: {
+    fontFamily: monoFont,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
   },
   row2: { flexDirection: "row" },
   lineAmount: {

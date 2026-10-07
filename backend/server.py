@@ -396,6 +396,7 @@ class Material(BaseModel):
     id: str = Field(default_factory=new_id)
     adminId: Optional[str] = None
     name: str
+    hsn: Optional[str] = None  # GST HSN/SAC code — auto-fills invoice line items
     unit: Optional[str] = "unit"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
@@ -1017,6 +1018,19 @@ async def next_invoice_number(adminId: Optional[str] = None):
     if not doc:
         doc = await db.business_settings.find_one({"_id": key})
     return {"invoiceCounter": int(doc.get("invoiceCounter") or 1)}
+
+
+@api.get("/business-settings/peek-counters")
+async def peek_doc_counters(adminId: Optional[str] = None):
+    """Read-only view of the current quote/invoice counters — lets the
+    Create Invoice page PRE-FILL the next document number without
+    incrementing it (the real increment happens atomically at save)."""
+    key = adminId or "singleton"
+    doc = await db.business_settings.find_one({"_id": key}) or {}
+    return {
+        "quoteCounter": int(doc.get("quoteCounter") or 0),
+        "invoiceCounter": int(doc.get("invoiceCounter") or 0),
+    }
 
 
 @api.post("/trips/backfill-denorm")

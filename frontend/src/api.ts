@@ -191,6 +191,12 @@ export const apiNextInvoiceNumber = (adminId?: string | null) =>
     `/business-settings/next-invoice${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
     {},
   );
+// Read-only peek at the counters (no increment) — used to pre-fill the
+// next Invoice/Quote number on the form before save.
+export const apiPeekDocNumbers = (adminId?: string | null) =>
+  api.get<{ quoteCounter: number; invoiceCounter: number }>(
+    `/business-settings/peek-counters${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+  );
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");

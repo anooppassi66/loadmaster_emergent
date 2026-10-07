@@ -1,6 +1,15 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Create Invoice (GST) page revamp + editable INV number)
+- **Invoice/Quote number field** (`/app/frontend/app/quote.tsx`): shown at the top of the form, **pre-filled** with the next number (new read-only `GET /api/business-settings/peek-counters` endpoint + `apiPeekDocNumbers` — the counter is NOT burned on view, it still increments atomically at save). Fully **editable** — typing a custom number (e.g. INV-TEST-001) uses it verbatim and leaves the server counter untouched. Number format shortened to **3 digits**: `INV-022` / `QT-007` (was 6-digit padded).
+- **Duplicate fields removed**: "Bill To Name" text field gone (picker is the single source); "Item Name" field only appears when the new **"✏️ Custom Item"** picker option is chosen.
+- **Customer GSTIN** is now a clean read-only row (no input box), auto-filled from the selected customer. Customer **address auto-included** on the PDF (`billToAddress` + `billTo.address`).
+- **Per-material HSN**: `Material.hsn` added (frontend type + backend model + sync). Add Material page has an optional HSN field + **Edit** button per material (updates in place, trip links intact). Picking a material on the invoice auto-fills its HSN (fallback: sand default 25051011); picker rows show an "HSN …" hint.
+- **Single "GST %" field** (default 5) replaces separate CGST%/SGST% inputs — auto-split into CGST 2.5% + SGST 2.5% on totals and PDF. **Description field removed** from line items.
+- Verified live (admin Ravi): HSN edit on 10MM → 25171020 auto-fills invoice line; totals ₹5,000 + CGST 125 + SGST 125 = ₹5,250; custom number INV-TEST-001 saved; prefill shows INV-022.
+
+
 ## Latest changes (Oct 2026 — Add/Edit Trip: Recent routes section removed)
 - **Removed the "Recent routes for {driver}" chip row** from the shared Add/Edit Trip form (`/app/frontend/app/add-trip.tsx`) per client request. The Route & distance card (Loading Point / Site Location / Distance) now sits directly under Material.
 - Deleted the now-unused `driverRouteHistory` memo, `applyRouteFromHistory` callback, `routeHistory*`/`routeChip*` styles, and the `allTrips` state (form no longer fetches the trip list on load).

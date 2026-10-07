@@ -248,14 +248,37 @@ export async function listMaterials(): Promise<Material[]> {
 async function listAllMaterialsRaw(): Promise<Material[]> {
   return readList<Material>(K.materials);
 }
-export async function addMaterial(name: string): Promise<Material> {
+export async function addMaterial(name: string, hsn?: string): Promise<Material> {
   const list = await listAllMaterialsRaw();
   const scope = await getMyAdminScope();
-  const m: Material = { id: uid(), adminId: scope, name: name.trim() };
+  const m: Material = {
+    id: uid(),
+    adminId: scope,
+    name: name.trim(),
+    hsn: (hsn || "").trim() || undefined,
+  };
   list.push(m);
   await writeList(K.materials, list);
   pushEntity("materials", m);
   return m;
+}
+export async function updateMaterial(
+  id: string,
+  patch: { name?: string; hsn?: string },
+): Promise<void> {
+  const list = await listAllMaterialsRaw();
+  const next = list.map((m) =>
+    m.id === id
+      ? {
+          ...m,
+          ...(patch.name != null ? { name: patch.name.trim() } : {}),
+          ...(patch.hsn != null ? { hsn: patch.hsn.trim() || undefined } : {}),
+        }
+      : m,
+  );
+  await writeList(K.materials, next);
+  const updated = next.find((m) => m.id === id);
+  if (updated) pushUpdate("materials", id, { name: updated.name, hsn: updated.hsn ?? null });
 }
 export async function deleteMaterial(id: string): Promise<void> {
   const list = await listAllMaterialsRaw();
