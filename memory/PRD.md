@@ -3426,3 +3426,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Root cause: `app/driver-advance-history/[id].tsx` pushed `/trip-overview?id=<tripId>`, but trip-overview is a LIST screen that ignores the id param — the trip never opened (looked like an error, and a loaded trip isn't in its New/Pending/Cancelled tabs at all).
 - Fix: route changed to `/add-trip?editId=<tripId>` — the app-wide convention for opening a single trip (same as Trips tab + Trip Overview list).
 - Verified live: login as Ravi → Sathi Advance History → View Trip → Edit Trip screen opens with DC 19, customer Twins, 04/10/2026, 6MM, qty 23.9 × ₹550 = ₹13,145 (matches the deduction exactly). Lint clean.
+
+## 2026-10-07 — Fix: Trips card chips no longer cut text (material / Qty / rate)
+- User: "Don't cut text m.s... QTY and rate. Full showing" — chips showed "M.Sa…", "Qty 23.…", "₹8…".
+- Root cause (`app/(tabs)/trips.tsx`): rowBottomLine was flexWrap:"nowrap" + MiniChip had flexShrink:1 + Text numberOfLines=1 ellipsizeMode="tail".
+- Fix: row wraps (flexWrap:"wrap"), chip flexShrink removed (chips size to full label, overflow moves whole chip to next line), ellipsize removed, maxFontSizeMultiplier={1.1} added so enlarged system fonts can't break the card (same rule as GST cards).
+- Verified live: GST tab — "M.Sand", "Qty 23.65", "₹800", "40MM", "Qty 23.9", "₹600" all render FULL. Lint clean.

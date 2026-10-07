@@ -1628,8 +1628,10 @@ function MiniChip({
           compact && miniChipStyles.chipTextCompact,
           { color: p.fg },
         ]}
-        numberOfLines={1}
-        ellipsizeMode="tail"
+        // Full text always — no numberOfLines/ellipsize cutting.
+        // Cap system font scaling so enlarged phone font settings
+        // can't blow up the card layout (same rule as GST cards).
+        maxFontSizeMultiplier={1.1}
       >
         {label}
       </Text>
@@ -1676,7 +1678,9 @@ const miniChipStyles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.sm,
     borderWidth: 1,
-    flexShrink: 1,
+    // No flexShrink here — a chip must always size to its full label.
+    // The parent row wraps, so overflow moves whole chips to the next
+    // line instead of truncating "M.Sand" → "M.Sa…".
   },
   chipText: {
     fontFamily: monoFont,
@@ -2223,7 +2227,10 @@ const styles = StyleSheet.create({
   },
   rowBottomLine: {
     flexDirection: "row",
-    flexWrap: "nowrap",
+    // Wrap so detail chips (material / qty / rate / km) move to the
+    // next line instead of shrinking and cutting their text off —
+    // client requirement: always show the FULL text.
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 6,
     marginTop: 6,
