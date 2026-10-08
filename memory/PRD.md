@@ -1,6 +1,10 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — My Profile: "Recent sign-in activity" section removed)
+- Removed the sign-in activity card from `/app/frontend/app/profile.tsx` per client request, along with its fetch logic (`apiSignInEvents`), state, and unused styles. The backend `sign-in-events` endpoint still exists (used by login lockout logic), only the UI card is gone.
+
+
 ## Latest changes (Oct 2026 — My Profile: PIN & Recovery sections cleaned up)
 - **Login PIN** and **Recovery Question** cards: descriptive paragraphs removed from the page. A small **ⓘ icon** sits next to each section title; tapping it opens a small popup with the help text (OK to close / tap outside).
 - Verified live: both cards render clean; both ⓘ popups show the correct help text.

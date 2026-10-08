@@ -21,10 +21,9 @@ import {
   apiListTrustedDevices,
   apiPatchBusinessSettings,
   apiRevokeTrustedDevice,
-  apiSignInEvents,
   apiTouchTrustedDevice,
 } from "../src/api";
-import type { SignInEvent, TrustedDeviceInfo } from "../src/api";
+import type { TrustedDeviceInfo } from "../src/api";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
 import { useAuth } from "../src/auth";
@@ -79,7 +78,6 @@ export default function ProfileScreen() {
   const [secA, setSecA] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [events, setEvents] = useState<SignInEvent[]>([]);
   const [showNewPin, setShowNewPin] = useState(false);
   // Super-Admin only — the list of trusted devices for the "Trusted
   // Devices" section. `currentDeviceId` lets the UI badge the current
@@ -114,11 +112,6 @@ export default function ProfileScreen() {
     setGmail(me.gmail || "");
     setBusinessName(me.businessName || "");
     if (me.securityQuestion) setSecQ(me.securityQuestion);
-    // Best-effort fetch of the last 10 sign-in events. Silent on
-    // failure (offline) — the history card just stays empty.
-    apiSignInEvents(me.id)
-      .then((r) => setEvents(r.events || []))
-      .catch(() => setEvents([]));
   }, [me]);
 
   const originalName = me?.name || "";
@@ -881,38 +874,6 @@ export default function ProfileScreen() {
             />
           </View>
 
-          <View style={styles.historyCard}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Ionicons name="time-outline" size={16} color={colors.brandPrimary} />
-              <Text style={styles.historyTitle}>Recent sign-in activity</Text>
-            </View>
-            <Text style={styles.historyHint}>
-              Last 10 attempts on this account. Spot suspicious tries at a glance.
-            </Text>
-            {events.length === 0 ? (
-              <Text style={styles.historyEmpty}>No activity yet.</Text>
-            ) : (
-              events.map((e) => (
-                <View key={e.id} style={styles.historyRow}>
-                  <View
-                    style={[
-                      styles.historyDot,
-                      { backgroundColor: e.success ? colors.success : colors.error },
-                    ]}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.historyLine}>
-                      {e.success ? "Successful sign-in" : `Failed  ${e.reason}`}
-                    </Text>
-                    <Text style={styles.historySub}>
-                      {new Date(e.createdAt).toLocaleString()}
-                    </Text>
-                  </View>
-                </View>
-              ))
-            )}
-          </View>
-
           <Button
             testID="profile-save"
             label={busy ? "Saving…" : "Save Changes"}
@@ -1435,58 +1396,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 12,
     fontWeight: "700",
-  },
-  historyCard: {
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  historyTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: 0.2,
-  },
-  historyHint: {
-    marginTop: 4,
-    marginBottom: spacing.sm,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
-  },
-  historyEmpty: {
-    fontSize: 12,
-    color: colors.muted,
-    fontWeight: "700",
-    paddingVertical: spacing.sm,
-  },
-  historyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight || colors.border,
-  },
-  historyDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  historyLine: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  historySub: {
-    marginTop: 1,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
   },
   purgeCard: {
     marginTop: spacing.xl,
