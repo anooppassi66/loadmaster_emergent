@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Login status-bar white background fix)
+- **Login screen** (`/app/frontend/app/login.tsx`): added `<StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />` — the status bar strip on Android is now opaque clean white with dark icons (was: translucent system gray scrim / hero showing through). The white hero container already paints the area, so iOS gets dark icons over white too.
+- **Global default** (`/app/frontend/app/_layout.tsx`): `<StatusBar style="light" backgroundColor="transparent" translucent />` made explicit so all dark-header screens keep their existing look; expo-status-bar's stack automatically restores it when leaving the login screen.
+- NOTE: needs a native reload/restart of the app to see on-device (status bar props don't hot-reload reliably in Expo Go).
+
+
 ## Latest changes (Oct 2026 — Login page hero spacing fix)
 - **LoadMaster logo no longer sticks to the status bar** (`/app/frontend/app/login.tsx`): the hero artwork (logo + truck, one image) now renders inside a white container with `paddingTop = status-bar inset + 18×scale` breathing gap, and uses `resizeMode="contain"` so the full logo + truck show without top-edge cropping. Welcome card top padding bumped (~1.35×) for clean spacing under the banner. Card curl-overlap retained; the whole page still fits one screen without scrolling on all phone sizes.
 

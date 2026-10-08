@@ -288,7 +288,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider>
           <AuthProvider>
-            <StatusBar style="light" />
+            <StatusBar style="light" backgroundColor="transparent" translucent />
             <AuthGate>
               <AppLockGate>
               <RecoveryGate>

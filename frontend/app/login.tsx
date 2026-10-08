@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
@@ -329,6 +330,11 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+      {/* This screen's top area is pure white — dark status-bar icons over
+          an opaque white bar (the global app default is light-over-navy
+          headers). backgroundColor applies on Android when not edge-to-
+          edge; on iOS the white container below already covers the bar. */}
+      <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
