@@ -56,6 +56,9 @@ export default function ProfileScreen() {
 
   // Editable fields, seeded from the current user on load.
   const [name, setName] = useState("");
+  // Which section-info popup is open (PIN / Recovery) — shown only when
+  // the user taps the ⓘ icon next to a card title.
+  const [infoSheet, setInfoSheet] = useState<"pin" | "recovery" | null>(null);
   const [phone, setPhone] = useState("");
   const [gmail, setGmail] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -735,7 +738,20 @@ export default function ProfileScreen() {
           {/* PIN section */}
           <View style={styles.card}>
             <View style={styles.pinHeaderRow}>
-              <Text style={styles.cardTitle}>Login PIN</Text>
+              <View style={styles.titleWithInfo}>
+                <Text style={styles.cardTitle}>Login PIN</Text>
+                <Pressable
+                  testID="profile-pin-info"
+                  onPress={() => setInfoSheet("pin")}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color={colors.muted}
+                  />
+                </Pressable>
+              </View>
               <Pressable
                 testID="profile-regenerate-pin"
                 onPress={regeneratePin}
@@ -749,10 +765,6 @@ export default function ProfileScreen() {
                 <Text style={styles.regenBtnText}>Regenerate</Text>
               </Pressable>
             </View>
-            <Text style={styles.cardHint}>
-              Change your 4-digit login PIN, or tap Regenerate to get a fresh
-              random code. Leave blank to keep your current PIN.
-            </Text>
             <Field
               testID="profile-new-pin"
               label="New 4-digit PIN"
@@ -830,11 +842,20 @@ export default function ProfileScreen() {
 
           {/* Recovery Q/A */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Recovery Question</Text>
-            <Text style={styles.cardHint}>
-              Used if you forget your PIN. Change the question or update the
-              answer — the answer is hashed before storage.
-            </Text>
+            <View style={styles.titleWithInfo}>
+              <Text style={styles.cardTitle}>Recovery Question</Text>
+              <Pressable
+                testID="profile-recovery-info"
+                onPress={() => setInfoSheet("recovery")}
+                hitSlop={8}
+              >
+                <Ionicons
+                  name="information-circle-outline"
+                  size={16}
+                  color={colors.muted}
+                />
+              </Pressable>
+            </View>
             <Text style={styles.qLabel}>Question</Text>
             <Pressable
               testID="profile-secq"
@@ -1152,6 +1173,49 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      {/* Section-info popup — the descriptive help text for the PIN /
+          Recovery cards lives here now, shown only on demand via the ⓘ
+          icon so the page stays clean. */}
+      <Modal
+        transparent
+        visible={infoSheet !== null}
+        animationType="fade"
+        onRequestClose={() => setInfoSheet(null)}
+      >
+        <Pressable
+          style={styles.otpBackdrop}
+          onPress={() => setInfoSheet(null)}
+        >
+          <Pressable style={styles.otpCard} onPress={() => {}}>
+            <View style={styles.gateHeaderRow}>
+              <Ionicons
+                name="information-circle"
+                size={16}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.gateTitle}>
+                {infoSheet === "pin" ? "Login PIN" : "Recovery Question"}
+              </Text>
+            </View>
+            <Text style={styles.cardHint}>
+              {infoSheet === "pin"
+                ? "Change your 4-digit login PIN, or tap Regenerate to get a fresh random code. Leave blank to keep your current PIN."
+                : "Used if you forget your PIN. Change the question or update the answer — the answer is hashed before storage."}
+            </Text>
+            <Pressable
+              testID="profile-info-ok"
+              onPress={() => setInfoSheet(null)}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { marginTop: spacing.sm },
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>OK</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1295,6 +1359,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 4,
+  },
+  titleWithInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   regenBtn: {
     flexDirection: "row",

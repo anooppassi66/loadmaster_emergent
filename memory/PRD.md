@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — My Profile: PIN & Recovery sections cleaned up)
+- **Login PIN** and **Recovery Question** cards: descriptive paragraphs removed from the page. A small **ⓘ icon** sits next to each section title; tapping it opens a small popup with the help text (OK to close / tap outside).
+- Verified live: both cards render clean; both ⓘ popups show the correct help text.
+
+
 ## Latest changes (Oct 2026 — App-wide Inter font system + compact type scale)
 - **Single font family**: Inter (Regular/Medium/SemiBold/Bold TTFs bundled in `assets/fonts`, loaded via expo-font in `_layout.tsx`). New **`src/AppText.tsx`** gate — all 71 app/src screens codemodded so every `Text`/`TextInput` renders through it; fontWeight auto-maps to the matching Inter cut (400→Regular, 500→Medium, 600→SemiBold, 700+→Bold). Icon fonts (Ionicons) preserved. `monoFont`/`digitalFont` in theme.ts are now aliases of Inter (numbers stay tabular — Inter's default figures are tabular). Printed dot-matrix bill PDFs keep their embedded fonts (documents, not UI).
 - **Fixed type scale** in `theme.ts` (`type.*`): appName 17/600, pageTitle 18/700, sectionHead 11/700, cardTitle 15/600, heroAmount 26/700, statAmount 16/700, body 13/400, meta 11/400, button 14/600, input 14/400, tabLabel 11/500, fieldLabel 11/600.
