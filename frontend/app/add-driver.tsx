@@ -35,6 +35,7 @@ import {
   pickPhoneContact,
 } from "../src/pickPhoneContact";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import * as Clipboard from "expo-clipboard";
 
 type DType = "salaried" | "rent";
 type DutyType = "24h" | "day" | "night";
@@ -69,6 +70,21 @@ export default function AddDriverScreen() {
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [loginPin, setLoginPin] = useState("");
   const [linkedUserId, setLinkedUserId] = useState<string | null>(null);
+  // "Enable Login" quick sheet — turns an EXISTING normal driver into a
+  // login-enabled one straight from the Saved Drivers list (no full edit
+  // form, no re-adding the driver).
+  const [enableLoginFor, setEnableLoginFor] = useState<Driver | null>(null);
+  const [elPin, setElPin] = useState("");
+  const [elPhone, setElPhone] = useState("");
+  const [elError, setElError] = useState<string | null>(null);
+  const [elBusy, setElBusy] = useState(false);
+  // PIN reveal popup — shown ONCE after enabling so the admin can note
+  // or copy the PIN and share it with the driver.
+  const [pinReveal, setPinReveal] = useState<{
+    name: string;
+    phone: string;
+    pin: string;
+  } | null>(null);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
@@ -329,6 +345,55 @@ export default function AddDriverScreen() {
   const onDelete = async (id: string) => {
     await deleteDriver(id);
     load();
+  };
+
+  // --- Enable Login quick sheet -------------------------------------
+  const openEnableLogin = (d: Driver) => {
+    setEnableLoginFor(d);
+    setElPhone(d.phone || "");
+    setElPin("");
+    setElError(null);
+  };
+
+  const onEnableLoginConfirm = async () => {
+    const d = enableLoginFor;
+    if (!d || elBusy) return;
+    const ph = elPhone.trim();
+    if (!/^\d{10}$/.test(ph)) {
+      setElError("Enter a 10-digit phone — the driver signs in with it");
+      return;
+    }
+    if (!/^\d{4}$/.test(elPin)) {
+      setElError("Set a 4-digit PIN");
+      return;
+    }
+    setElBusy(true);
+    setElError(null);
+    try {
+      const me = await getCurrentUser();
+      const adminScopeId = me?.role === "supervisor" ? me?.createdBy : me?.id;
+      const createdUser = await addUser({
+        name: d.name.trim(),
+        phone: ph,
+        pin: elPin,
+        role: "driver",
+        createdBy: adminScopeId || null,
+        driverId: d.id,
+      });
+      await updateDriver(d.id, {
+        userId: createdUser.id,
+        loginEnabled: true,
+        // Persist the phone onto the driver row too if it was empty.
+        ...(d.phone ? {} : { phone: ph }),
+      });
+      setPinReveal({ name: d.name, phone: ph, pin: elPin });
+      setEnableLoginFor(null);
+      load();
+    } catch (err: any) {
+      setElError(String(err?.message || "Could not enable login"));
+    } finally {
+      setElBusy(false);
+    }
   };
 
   return (
@@ -707,6 +772,26 @@ export default function AddDriverScreen() {
                               ₹{d.dailyRent.toLocaleString("en-IN")}/day
                             </Text>
                           ) : null}
+                          {!(d.loginEnabled && d.userId) ? (
+                            <Pressable
+                              testID={`driver-enable-login-${d.id}`}
+                              onPress={() => openEnableLogin(d)}
+                              hitSlop={6}
+                              style={({ pressed }) => [
+                                styles.enableLoginBtn,
+                                pressed && { opacity: 0.8 },
+                              ]}
+                            >
+                              <Ionicons
+                                name="key-outline"
+                                size={11}
+                                color={colors.brandPrimary}
+                              />
+                              <Text style={styles.enableLoginText}>
+                                Enable Login
+                              </Text>
+                            </Pressable>
+                          ) : null}
                         </View>
                       </View>
                       <Pressable
@@ -800,6 +885,163 @@ export default function AddDriverScreen() {
             >
               <Text style={styles.infoCloseText}>Got it</Text>
             </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Enable Login sheet — convert an existing normal driver into a
+          login-enabled one without re-adding them. Phone comes from the
+          driver row (editable when missing); PIN can be generated. */}
+      <Modal
+        visible={enableLoginFor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEnableLoginFor(null)}
+      >
+        <Pressable
+          style={styles.infoBackdrop}
+          onPress={() => setEnableLoginFor(null)}
+        >
+          <Pressable style={styles.infoCard} onPress={() => {}}>
+            <View style={styles.elHeader}>
+              <Ionicons
+                name="key"
+                size={16}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.elTitle}>
+                Enable Login{enableLoginFor ? ` — ${enableLoginFor.name}` : ""}
+              </Text>
+            </View>
+            <Text style={styles.infoText}>
+              The driver signs in with this phone + PIN and sees their
+              assigned trips.
+            </Text>
+            <Field
+              testID="enable-login-phone"
+              label="Sign-in Phone"
+              placeholder="10-digit mobile number"
+              value={elPhone}
+              onChangeText={(t) => {
+                setElPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setElError(null);
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              mono
+              locked={!!enableLoginFor?.phone}
+              error={undefined}
+            />
+            <Field
+              testID="enable-login-pin"
+              label="4-Digit PIN"
+              placeholder="e.g. 4521"
+              value={elPin}
+              onChangeText={(t) => {
+                setElPin(t.replace(/[^\d]/g, "").slice(0, 4));
+                setElError(null);
+              }}
+              keyboardType="number-pad"
+              maxLength={4}
+              mono
+              right={
+                <Pressable
+                  testID="enable-login-generate"
+                  onPress={() => {
+                    setElPin(String(Math.floor(1000 + Math.random() * 9000)));
+                    setElError(null);
+                  }}
+                  hitSlop={8}
+                  style={({ pressed }) => [
+                    styles.elGenBtn,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <Ionicons
+                    name="refresh"
+                    size={13}
+                    color={colors.brandPrimary}
+                  />
+                  <Text style={styles.elGenText}>Generate</Text>
+                </Pressable>
+              }
+            />
+            {elError ? (
+              <Text style={styles.elError}>{elError}</Text>
+            ) : null}
+            <Pressable
+              testID="enable-login-confirm"
+              onPress={onEnableLoginConfirm}
+              disabled={elBusy}
+              style={({ pressed }) => [
+                styles.infoCloseBtn,
+                (pressed || elBusy) && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.infoCloseText}>
+                {elBusy ? "Enabling…" : "Enable Login"}
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* PIN reveal — shown ONCE after enabling so the admin can copy the
+          PIN and share it with the driver (same pattern as My Profile →
+          Regenerate). */}
+      <Modal
+        transparent
+        visible={pinReveal !== null}
+        animationType="fade"
+        onRequestClose={() => setPinReveal(null)}
+      >
+        <Pressable
+          style={styles.infoBackdrop}
+          onPress={() => setPinReveal(null)}
+        >
+          <Pressable style={styles.infoCard} onPress={() => {}}>
+            <View style={styles.elHeader}>
+              <Ionicons name="key" size={16} color={colors.brandPrimary} />
+              <Text style={styles.elTitle}>Login enabled</Text>
+            </View>
+            <Text style={styles.infoText}>
+              {pinReveal?.name} can now sign in with phone{" "}
+              {pinReveal?.phone} and this PIN:
+            </Text>
+            <Text style={styles.elPinBig}>{pinReveal?.pin || ""}</Text>
+            <View style={styles.elBtnRow}>
+              <Pressable
+                testID="enable-login-copy-pin"
+                onPress={async () => {
+                  if (pinReveal) {
+                    await Clipboard.setStringAsync(pinReveal.pin);
+                    toast.success("PIN copied");
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.elGhostBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons
+                  name="copy-outline"
+                  size={14}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.elGhostText}>Copy</Text>
+              </Pressable>
+              <Pressable
+                testID="enable-login-done"
+                onPress={() => setPinReveal(null)}
+                style={({ pressed }) => [
+                  styles.infoCloseBtn,
+                  { flex: 1, marginTop: 0 },
+                  pressed && { opacity: 0.9 },
+                ]}
+              >
+                <Text style={styles.infoCloseText}>Done</Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -967,6 +1209,85 @@ const styles = StyleSheet.create({
   },
   infoCloseText: {
     color: colors.onBrand,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  // "Enable Login" quick pill on driver rows + its sheet styles.
+  enableLoginBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  enableLoginText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  elHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  elTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  elError: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: "700",
+    marginTop: -spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  elGenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    backgroundColor: colors.brandTertiary,
+  },
+  elGenText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  elPinBig: {
+    fontFamily: monoFont,
+    fontSize: 32,
+    fontWeight: "700",
+    letterSpacing: 8,
+    textAlign: "center",
+    color: colors.onSurface,
+    marginVertical: spacing.md,
+  },
+  elBtnRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  elGhostBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  elGhostText: {
+    color: colors.brandPrimary,
     fontSize: 14,
     fontWeight: "800",
   },

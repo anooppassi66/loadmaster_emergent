@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — "Enable Login" quick action on driver rows)
+- **New flow** (`/app/frontend/app/add-driver.tsx`): normal drivers (no login) now show a **"🔑 Enable Login" pill** on their Saved Drivers row. Tap → small sheet ("Enable Login — {name}") with sign-in phone (pre-filled from the driver, locked; editable when missing), 4-digit PIN field with a **Generate** button (random PIN), and Enable Login button. Success → **PIN reveal popup** (big PIN + Copy) so the admin can share phone+PIN with the driver. No full edit form, no re-adding the driver — the existing driver row is linked to the new login user.
+- Reuses `addUser` + `updateDriver` (same logic as the add-form toggle); phone/PIN clash errors surface inside the sheet.
+- Verified live on the real Srinivas (9700000097) driver: sheet → generate PIN 8049 → enable → reveal popup → LOGIN badge appears, pill disappears, single row only.
+- NOTE: testing enabled login on the user's actual Srinivas driver with PIN **8049** — changeable anytime via Driver page → Change Login PIN.
+
+
 ## Latest changes (Oct 2026 — Driver Management: duplicate driver fix)
 - **Root cause** (`/app/frontend/app/add-driver.tsx`): when "Enable Driver Login" failed mid-save (e.g. phone/PIN already used by another user), the driver row was already written — and every retry created ANOTHER driver record. Fixed with `createdDriverIdRef`: a retry now **updates the same row** instead of duplicating.
 - **Phone dedupe**: adding a driver whose phone already exists on another driver now shows "A driver with this phone number already exists" before saving.
