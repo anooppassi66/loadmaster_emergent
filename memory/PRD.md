@@ -1,6 +1,10 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Login page hero spacing fix)
+- **LoadMaster logo no longer sticks to the status bar** (`/app/frontend/app/login.tsx`): the hero artwork (logo + truck, one image) now renders inside a white container with `paddingTop = status-bar inset + 18×scale` breathing gap, and uses `resizeMode="contain"` so the full logo + truck show without top-edge cropping. Welcome card top padding bumped (~1.35×) for clean spacing under the banner. Card curl-overlap retained; the whole page still fits one screen without scrolling on all phone sizes.
+
+
 ## Latest changes (Oct 2026 — "Enable Login" quick action on driver rows)
 - **New flow** (`/app/frontend/app/add-driver.tsx`): normal drivers (no login) now show a **"🔑 Enable Login" pill** on their Saved Drivers row. Tap → small sheet ("Enable Login — {name}") with sign-in phone (pre-filled from the driver, locked; editable when missing), 4-digit PIN field with a **Generate** button (random PIN), and Enable Login button. Success → **PIN reveal popup** (big PIN + Copy) so the admin can share phone+PIN with the driver. No full edit form, no re-adding the driver — the existing driver row is linked to the new login user.
 - Reuses `addUser` + `updateDriver` (same logic as the add-form toggle); phone/PIN clash errors surface inside the sheet.

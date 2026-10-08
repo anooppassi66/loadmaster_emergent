@@ -58,12 +58,17 @@ export default function LoginScreen() {
     // and never overflows the horizontal width. Keeps the truck fully
     // visible even on very tall foldables.
     const heroH = Math.min(usableH * 0.42, winW / 1.547);
+    // Breathing room ABOVE the hero (below the status bar) — the
+    // LoadMaster logo sits at the top edge of the artwork, so without
+    // this gap the logo visually sticks to the phone's status bar.
+    const heroTopGap = Math.round(18 * s);
     // The card's negative overlap onto the hero image — matches the
     // curl-under look in the reference.
     const cardOverlap = Math.round(28 * s);
     return {
       s,
       heroH,
+      heroTopGap,
       cardOverlap,
       cardPad: Math.round(20 * s),
       inputH: Math.round(52 * s),
@@ -330,17 +335,29 @@ export default function LoginScreen() {
       >
         {/* Hero image — occupies a bounded slice of the viewport so the
             card underneath always fits on one screen. Absolutely no
-            scrolling: the whole page is a flex column. */}
-        <Image
-          source={require("../assets/images/loadmaster-hero.jpg")}
-          resizeMode="cover"
+            scrolling: the whole page is a flex column. Rendered inside
+            a white padded container (status-bar inset + breathing gap)
+            so the LoadMaster logo at the top of the artwork never
+            sticks to the phone's status bar. `contain` keeps the whole
+            truck + logo visible without edge cropping. */}
+        <View
           style={{
             width: winW,
-            height: layout.heroH + insets.top,
-            paddingTop: insets.top,
+            height: layout.heroH + insets.top + layout.heroTopGap,
+            paddingTop: insets.top + layout.heroTopGap,
             backgroundColor: "#FFFFFF",
           }}
-        />
+        >
+          <Image
+            source={require("../assets/images/loadmaster-hero.jpg")}
+            resizeMode="contain"
+            style={{
+              width: winW,
+              height: layout.heroH,
+              backgroundColor: "#FFFFFF",
+            }}
+          />
+        </View>
 
         {/* Welcome card — flex:1 so it consumes every remaining pixel
             of the viewport (minus safe-area bottom). Pulled up by
@@ -355,7 +372,9 @@ export default function LoginScreen() {
             {
               marginTop: -layout.cardOverlap,
               paddingHorizontal: layout.cardPad,
-              paddingTop: layout.cardPad,
+              // A little extra headroom so the Welcome block doesn't
+              // crowd the truck banner above it.
+              paddingTop: Math.round(layout.cardPad * 1.35),
               paddingBottom: Math.max(insets.bottom + 8, layout.cardPad),
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
