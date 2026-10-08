@@ -62,16 +62,49 @@ export const fontSize = {
   "3xl": 30,
 } as const;
 
-// Monospace stack for tabular numerics
-export const monoFont =
-  "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
+/**
+ * Single app-wide font family — Inter. Four weights are bundled via
+ * expo-font and applied automatically by src/AppText.tsx based on each
+ * style's fontWeight (400/500/600/700+). Never set fontFamily directly.
+ */
+export const font = {
+  regular: "Inter-Regular",
+  medium: "Inter-Medium",
+  semibold: "Inter-SemiBold",
+  bold: "Inter-Bold",
+} as const;
 
-// Digital / dot-matrix style stack used on the Bill 1 and Bill 2 number
-// and date fields. SpaceMono is loaded via `expo-font` in _layout.tsx
-// with the family name "SpaceMono"; the rest are fallbacks in case the
-// font hasn't loaded yet on the very first paint.
-export const digitalFont =
-  "SpaceMono, ui-monospace, 'Courier New', monospace";
+/**
+ * The fixed type scale — the only sizes to use anywhere in the app.
+ * (Accounting-app compact scale: page title 18, hero amount 26,
+ * body 13, meta 11.)
+ */
+export const type = {
+  appName: { fontSize: 17, fontWeight: "600" as const },
+  pageTitle: { fontSize: 18, fontWeight: "700" as const },
+  sectionHead: { fontSize: 11, fontWeight: "700" as const, letterSpacing: 0.6 },
+  cardTitle: { fontSize: 15, fontWeight: "600" as const },
+  heroAmount: { fontSize: 26, fontWeight: "700" as const },
+  statAmount: { fontSize: 16, fontWeight: "700" as const },
+  body: { fontSize: 13, fontWeight: "400" as const },
+  meta: { fontSize: 11, fontWeight: "400" as const },
+  button: { fontSize: 14, fontWeight: "600" as const },
+  input: { fontSize: 14, fontWeight: "400" as const },
+  tabLabel: { fontSize: 11, fontWeight: "500" as const },
+  fieldLabel: { fontSize: 11, fontWeight: "600" as const },
+} as const;
+
+// Monospace stack for tabular numerics — DEPRECATED: kept as an alias of
+// the app font so legacy `fontFamily: monoFont` styles resolve to Inter
+// (AppText re-maps the actual weight). Inter's figures are tabular by
+// default, so amounts still align column-perfect without a second family.
+export const monoFont = "Inter";
+
+// Digital / dot-matrix style stack — DEPRECATED for the same reason:
+// Bill form fields now use Inter like the rest of the app. The printed
+// PDF bills still embed their own dot-matrix fonts (offline base64), so
+// the paper output is unaffected.
+export const digitalFont = "Inter";
 
 export function useTheme() {
   return { colors, spacing, radius, fontSize };

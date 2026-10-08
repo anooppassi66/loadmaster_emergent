@@ -5,7 +5,11 @@
  * unpaid trips. Shows the payee (name, else UPI ID) and the paid date.
  */
 
-import { StyleSheet, Text, View } from "react-native";
+import {
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import type { Trip } from "./types";

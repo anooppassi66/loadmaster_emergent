@@ -5,10 +5,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import { useAuth } from "./auth";

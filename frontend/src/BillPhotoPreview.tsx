@@ -1,5 +1,12 @@
 import React from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import { spacing } from "./theme";
 
 export function BillPhotoPreview({

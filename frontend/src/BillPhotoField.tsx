@@ -8,9 +8,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 import { withNativePickerSuspension } from "./AppLock";
 import { ActionSheet } from "./ActionSheet";

@@ -1,6 +1,13 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { clearAllBillPhotos, getStorageUsage, signOut } from "../src/store";
 import { hasAccess, useAuth } from "../src/auth";

@@ -1,5 +1,11 @@
 import React from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { colors, monoFont, radius, spacing } from "./theme";

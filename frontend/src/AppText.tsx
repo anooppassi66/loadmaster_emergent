@@ -1,0 +1,58 @@
+import React from "react";
+import {
+  StyleSheet,
+  Text as RNText,
+  TextInput as RNTextInput,
+  type TextInputProps,
+  type TextProps,
+  type TextStyle,
+} from "react-native";
+
+/**
+ * App-wide typography gate — every Text / TextInput in the product
+ * renders through these wrappers so the WHOLE app uses a single font
+ * family (Inter). The existing `fontWeight` styles are mapped to the
+ * matching bundled Inter cut (400 → Regular, 500 → Medium,
+ * 600 → SemiBold, 700+/bold → Bold), so call sites needed zero changes.
+ *
+ * Non-Inter families (icon glyph fonts, etc.) are preserved untouched.
+ */
+function resolveFamily(style: TextProps["style"]): string {
+  const flat = (StyleSheet.flatten(style) || {}) as TextStyle;
+  const fam = flat.fontFamily || "";
+  if (fam && !fam.startsWith("Inter") && fam !== "System") return fam;
+  switch (String(flat.fontWeight || "400")) {
+    case "500":
+      return "Inter-Medium";
+    case "600":
+      return "Inter-SemiBold";
+    case "700":
+    case "800":
+    case "900":
+    case "bold":
+      return "Inter-Bold";
+    default:
+      return "Inter-Regular";
+  }
+}
+
+function withFamily(style: TextProps["style"]) {
+  // Sandwich: incoming style wins for every property EXCEPT fontFamily,
+  // which is always the resolved Inter cut (or a preserved icon font).
+  const family = resolveFamily(style);
+  return [{ fontFamily: family }, style, { fontFamily: family }];
+}
+
+export const AppText = React.forwardRef<RNText, TextProps>(
+  function AppText(props, ref) {
+    return <RNText ref={ref} {...props} style={withFamily(props.style)} />;
+  },
+);
+
+export const AppTextInput = React.forwardRef<RNTextInput, TextInputProps>(
+  function AppTextInput(props, ref) {
+    return (
+      <RNTextInput ref={ref} {...props} style={withFamily(props.style)} />
+    );
+  },
+);

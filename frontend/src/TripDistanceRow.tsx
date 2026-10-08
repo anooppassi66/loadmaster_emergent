@@ -7,7 +7,11 @@
  * so cards without pins stay as-is.
  */
 
-import { StyleSheet, Text, View } from "react-native";
+import {
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { haversineKm } from "./geo";
 import { colors, spacing } from "./theme";

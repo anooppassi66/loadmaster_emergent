@@ -3,7 +3,12 @@ import MaterialCommunityIcons from "@react-native-vector-icons/material-design-i
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
@@ -358,9 +363,9 @@ const styles = StyleSheet.create({
   },
   tabBadgeText: {
     color: "#FFFFFF",
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: "800",
-    lineHeight: 11,
+    lineHeight: 12,
   },
   label: {
     fontSize: 11,
@@ -402,7 +407,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   centerLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "800",
     color: colors.onSurface,
     marginTop: 2,

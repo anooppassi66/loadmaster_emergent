@@ -5,10 +5,9 @@ import {
   Pressable,
   SectionList,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiList } from "../../src/api";
 import {

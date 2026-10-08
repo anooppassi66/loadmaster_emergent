@@ -10,9 +10,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -1281,8 +1281,8 @@ const styles = StyleSheet.create({
   },
   heroBrand: {
     color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 17,
+    fontWeight: "600",
     letterSpacing: 0.3,
   },
   heroBrandPlaceholder: {
@@ -1292,7 +1292,7 @@ const styles = StyleSheet.create({
   },
   heroSub: {
     color: "#CBD5E1",
-    fontSize: 13,
+    fontSize: 12,
     marginTop: 2,
   },
   bellBtn: {
@@ -1375,8 +1375,8 @@ const styles = StyleSheet.create({
   },
   netAmount: {
     fontFamily: monoFont,
-    fontSize: 32,
-    fontWeight: "800",
+    fontSize: 26,
+    fontWeight: "700",
     marginTop: spacing.xs,
   },
   netHint: {
@@ -1520,8 +1520,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   supBalBigAmt: {
-    fontSize: 24,
-    fontWeight: "900",
+    fontSize: 20,
+    fontWeight: "700",
     color: colors.brandPrimary,
     fontVariant: ["tabular-nums"],
   },
@@ -1650,8 +1650,8 @@ const styles = StyleSheet.create({
   },
   walletValue: {
     color: "#1D4ED8",
-    fontSize: 24,
-    fontWeight: "900",
+    fontSize: 20,
+    fontWeight: "700",
     marginTop: 2,
     fontVariant: ["tabular-nums"],
   },
@@ -1690,8 +1690,8 @@ const styles = StyleSheet.create({
   },
   supAdvanceValue: {
     color: colors.onSurface,
-    fontSize: 22,
-    fontWeight: "900",
+    fontSize: 20,
+    fontWeight: "700",
     marginTop: 2,
   },
   actionLabel: {

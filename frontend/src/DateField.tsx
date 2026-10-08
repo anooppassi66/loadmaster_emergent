@@ -6,9 +6,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { AppText as Text } from "./AppText";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 function pad(n: number) {

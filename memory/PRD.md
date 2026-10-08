@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — App-wide Inter font system + compact type scale)
+- **Single font family**: Inter (Regular/Medium/SemiBold/Bold TTFs bundled in `assets/fonts`, loaded via expo-font in `_layout.tsx`). New **`src/AppText.tsx`** gate — all 71 app/src screens codemodded so every `Text`/`TextInput` renders through it; fontWeight auto-maps to the matching Inter cut (400→Regular, 500→Medium, 600→SemiBold, 700+→Bold). Icon fonts (Ionicons) preserved. `monoFont`/`digitalFont` in theme.ts are now aliases of Inter (numbers stay tabular — Inter's default figures are tabular). Printed dot-matrix bill PDFs keep their embedded fonts (documents, not UI).
+- **Fixed type scale** in `theme.ts` (`type.*`): appName 17/600, pageTitle 18/700, sectionHead 11/700, cardTitle 15/600, heroAmount 26/700, statAmount 16/700, body 13/400, meta 11/400, button 14/600, input 14/400, tabLabel 11/500, fieldLabel 11/600.
+- **Compact fixes applied**: Home business name 22→17 (no more truncation), hero NET BALANCE 32→26, supervisor/wallet amounts 24→20, P&L hero 32→26, customer ledger hero 22→26, trips count 24→16, shared Button 15→14, Field input 16→14, field labels 12→11, chips 13→11, tab badge 9.5→10, center tab label 10→11.
+- Verified live: computed styles show Inter-Regular/Inter-Bold on text, Ionicons intact; Home + ledger + forms render compact and consistent.
+
+
 ## Latest changes (Oct 2026 — App-wide "·" dot separators removed + PhonePe dedupe)
 - **Removed every "·" (middle dot) separator across the whole app** (39 files — screens, PDFs, WhatsApp summaries) — replaced with clean spacing. Verified 0 dots on Home / Ledger / Trips screens.
 - **Payment meta duplication fixed** (Home → Recent Payments): "08/10/2026 · Phone Pe · Phone Pe" now renders as `08/10/2026  PhonePe` — the note is skipped when it duplicates the payment method (case-insensitive).

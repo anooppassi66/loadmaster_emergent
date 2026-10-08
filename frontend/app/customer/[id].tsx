@@ -8,10 +8,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -2836,8 +2835,8 @@ const styles = StyleSheet.create({
   },
   netValue: {
     fontFamily: monoFont,
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 26,
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 4,
   },
@@ -2849,8 +2848,8 @@ const styles = StyleSheet.create({
   },
   tripCount: {
     fontFamily: monoFont,
-    fontSize: 24,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
     color: colors.onSurface,
     textAlign: "center",
     marginTop: 4,

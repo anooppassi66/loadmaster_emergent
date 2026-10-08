@@ -4,9 +4,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
+import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -935,8 +935,8 @@ const styles = StyleSheet.create({
   heroValue: {
     fontFamily: monoFont,
     color: "#fff",
-    fontSize: 32,
-    fontWeight: "800",
+    fontSize: 26,
+    fontWeight: "700",
     marginTop: spacing.xs,
   },
   heroRow: {

@@ -259,6 +259,11 @@ export default function RootLayout() {
   const [_fontsLoaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
     VT323: require("../assets/fonts/VT323-Regular.ttf"),
+    // Inter — the single app-wide UI font family (all four weights).
+    "Inter-Regular": require("../assets/fonts/Inter-Regular.ttf"),
+    "Inter-Medium": require("../assets/fonts/Inter-Medium.ttf"),
+    "Inter-SemiBold": require("../assets/fonts/Inter-SemiBold.ttf"),
+    "Inter-Bold": require("../assets/fonts/Inter-Bold.ttf"),
   });
   void _fontsLoaded;
 

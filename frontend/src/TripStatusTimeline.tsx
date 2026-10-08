@@ -14,7 +14,11 @@
  */
 
 import { Fragment } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  StyleSheet,
+  View,
+} from "react-native";
+import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, spacing } from "./theme";
 import type { Trip } from "./types";

@@ -30,10 +30,9 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as IntentLauncher from "expo-intent-launcher";

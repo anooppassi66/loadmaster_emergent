@@ -3,12 +3,11 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   TextInputProps,
   View,
   ViewProps,
 } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 type ButtonProps = {
@@ -262,7 +261,7 @@ const emptyStyles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: { fontSize: 15, fontWeight: "800", color: colors.onSurface, textAlign: "center" },
-  subtitle: { fontSize: 12.5, color: colors.muted, textAlign: "center", marginTop: 4, lineHeight: 18 },
+  subtitle: { fontSize: 12, color: colors.muted, textAlign: "center", marginTop: 4, lineHeight: 18 },
 });
 
 const s = StyleSheet.create({
@@ -278,7 +277,7 @@ const s = StyleSheet.create({
     minHeight: 48,
   },
   btnLabel: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "600",
     letterSpacing: 0.2,
   },
@@ -286,7 +285,7 @@ const s = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "600",
     color: colors.onSurfaceSecondary,
     marginBottom: spacing.xs + 2,
@@ -305,7 +304,7 @@ const s = StyleSheet.create({
   },
   fieldInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 14,
     // On RN Web (Emergent preview) TextInput renders as an <input>
     // which shows the browser's default black focus outline. Set
     // outlineWidth to 0 so the field's own rounded border is the
@@ -339,7 +338,7 @@ const s = StyleSheet.create({
   },
   chipText: {
     fontFamily: monoFont,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
   },
 });
