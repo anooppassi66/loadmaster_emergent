@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -45,6 +45,14 @@ export default function AddDriverScreen() {
   const toast = useToast();
   const params = useLocalSearchParams<{ editId?: string; pickerReturn?: string }>();
   const editing = !!params.editId;
+  // Tracks the driver row created by THIS form session. If the save
+  // fails AFTER the driver was written (e.g. the login phone clashed
+  // with an existing user), a retry must UPDATE that same row —
+  // otherwise every retry adds a duplicate "normal" driver.
+  const createdDriverIdRef = useRef<string | null>(null);
+  // Double-tap guard — the + Add Driver button can be tapped twice
+  // before the first save finishes writing.
+  const savingRef = useRef(false);
   const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -145,6 +153,7 @@ export default function AddDriverScreen() {
   };
 
   const onSave = async () => {
+    if (savingRef.current) return;
     const e: {
       name?: string;
       phone?: string;
@@ -156,6 +165,15 @@ export default function AddDriverScreen() {
     if (!name.trim()) e.name = "Driver name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
+    // No duplicate drivers by phone — one person = one driver row.
+    if (!e.phone && phone) {
+      const selfId = params.editId || createdDriverIdRef.current;
+      const digits = (v: string) => v.replace(/\D/g, "");
+      const dup = items.find(
+        (d) => d.id !== selfId && d.phone && digits(d.phone) === digits(phone),
+      );
+      if (dup) e.phone = "A driver with this phone number already exists";
+    }
     if (driverType === "salaried") {
       // Monthly salary is REQUIRED for salaried drivers (used for day-wise
       // earnings; cannot leave empty).
@@ -183,6 +201,7 @@ export default function AddDriverScreen() {
     }
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    savingRef.current = true;
     const salaryNum =
       driverType === "salaried" && salary ? Number(salary) : undefined;
     const rentNum = driverType === "rent" && rent ? Number(rent) : undefined;
@@ -209,6 +228,18 @@ export default function AddDriverScreen() {
         // on the user-side operation succeeding below.
       });
       savedDriverId = params.editId;
+    } else if (createdDriverIdRef.current) {
+      // Retry after a half-failed save — update the SAME driver row
+      // instead of creating a duplicate.
+      await updateDriver(createdDriverIdRef.current, {
+        name,
+        phone,
+        driverType,
+        dutyType,
+        monthlySalary: salaryNum,
+        dailyRent: rentNum,
+      });
+      savedDriverId = createdDriverIdRef.current;
     } else {
       const created = await addDriver({
         name,
@@ -218,6 +249,7 @@ export default function AddDriverScreen() {
         monthlySalary: salaryNum,
         dailyRent: rentNum,
       });
+      createdDriverIdRef.current = created.id;
       savedDriverId = created.id;
     }
 
@@ -256,6 +288,7 @@ export default function AddDriverScreen() {
       else setErrors((p) => ({ ...p, pin: msg }));
       // The driver row is already saved above — surface the error but
       // stay on the form so the admin can adjust the PIN and retry.
+      savingRef.current = false;
       return;
     }
 
@@ -288,6 +321,8 @@ export default function AddDriverScreen() {
     setLoginEnabled(false);
     setLoginPin("");
     setLinkedUserId(null);
+    createdDriverIdRef.current = null;
+    savingRef.current = false;
     load();
   };
 

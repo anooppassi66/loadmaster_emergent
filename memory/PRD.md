@@ -1,6 +1,14 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Driver Management: duplicate driver fix)
+- **Root cause** (`/app/frontend/app/add-driver.tsx`): when "Enable Driver Login" failed mid-save (e.g. phone/PIN already used by another user), the driver row was already written — and every retry created ANOTHER driver record. Fixed with `createdDriverIdRef`: a retry now **updates the same row** instead of duplicating.
+- **Phone dedupe**: adding a driver whose phone already exists on another driver now shows "A driver with this phone number already exists" before saving.
+- **Double-tap guard**: rapid taps on "+ Add Driver" can't fire parallel saves anymore.
+- Verified live: phone-clash → error with no row; retry with new phone/PIN → same row updated, exactly 1 driver with LOGIN badge; duplicate phone blocked.
+- NOTE for user: the existing "Srinivas 9600000096" (no LOGIN badge) row is a leftover from this bug — it has 0 trips linked, safe to remove from the Drivers page if unwanted. (Left for the user to decide; not auto-deleted.)
+
+
 ## Latest changes (Oct 2026 — My Profile: "Recent sign-in activity" section removed)
 - Removed the sign-in activity card from `/app/frontend/app/profile.tsx` per client request, along with its fetch logic (`apiSignInEvents`), state, and unused styles. The backend `sign-in-events` endpoint still exists (used by login lockout logic), only the UI card is gone.
 
