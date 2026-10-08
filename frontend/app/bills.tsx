@@ -30,7 +30,7 @@ import { useSyncedLoader } from "../src/sync";
 /**
  * My Bills — history of every saved bill. Each row shows the ticket,
  * customer, vehicle, net weight, template badge and time. Tapping a row
- * opens a compact action sheet with Reopen · Print · WhatsApp · Delete
+ * opens a compact action sheet with Reopen  Print  WhatsApp  Delete
  * (the design keeps the list itself glanceable while still exposing every
  * secondary action one tap away).
  */
@@ -385,7 +385,7 @@ function BillRow({
       <View style={styles.rowFootRow}>
         <Text style={styles.rowNet}>{netLbl}</Text>
         <Text style={styles.rowWhen}>
-          {dateLbl} · {timeLbl}
+          {dateLbl}  {timeLbl}
         </Text>
       </View>
     </Pressable>
@@ -440,10 +440,10 @@ function ActionSheet({
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle} numberOfLines={1}>
             {bill.template === "bill3"
-              ? `DC ${bill.bill3?.dcNo || "—"} · ${bill.bill3?.client || "—"}`
+              ? `DC ${bill.bill3?.dcNo || "—"}  ${bill.bill3?.client || "—"}`
               : bill.template === "bill1"
-                ? `RST No. ${bill.bill1?.rstNo || "—"} · ${bill.bill1?.partyName || "—"}`
-                : `RST No. ${bill.bill2?.ticketNo || "—"} · ${bill.bill2?.customer || "—"}`}
+                ? `RST No. ${bill.bill1?.rstNo || "—"}  ${bill.bill1?.partyName || "—"}`
+                : `RST No. ${bill.bill2?.ticketNo || "—"}  ${bill.bill2?.customer || "—"}`}
           </Text>
           <SheetAction
             icon="create-outline"

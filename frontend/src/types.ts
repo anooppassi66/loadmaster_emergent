@@ -464,7 +464,7 @@ export const SECURITY_QUESTIONS = [
 
 export const PAYMENT_METHODS = [
   "Cash",
-  "Phone Pe",
+  "PhonePe",
   "Google Pay",
   "Cheque",
   "Account Transfer",
@@ -615,7 +615,7 @@ export type DriverBhatta = {
   status: BhattaStatus;
   /** Linked trip/load id when auto-created from Add Trip. */
   tripId?: string | null;
-  /** Human-readable load label (DC no · customer) for history. */
+  /** Human-readable load label (DC no  customer) for history. */
   tripLabel?: string;
   /** Optional note entered on the manual bhatta form. */
   note?: string;

@@ -275,7 +275,7 @@ export default function SupervisorBalanceDetailScreen() {
         title: `Customer: ${t.customerName || "-"}`,
         lines: [
           `DC ${t.dcNo || "-"}`,
-          `Quantity: ${t.purchaseQuantity} Ton · Rate: ${formatCurrency(t.purchaseRate || 0)}`,
+          `Quantity: ${t.purchaseQuantity} Ton  Rate: ${formatCurrency(t.purchaseRate || 0)}`,
         ],
         amount: amt,
         remainingAfter: 0,
@@ -503,7 +503,7 @@ export default function SupervisorBalanceDetailScreen() {
     }
     toast.show(
       removed
-        ? `Advance deleted permanently · ${removed} linked ${
+        ? `Advance deleted permanently  ${removed} linked ${
             removed === 1 ? "record" : "records"
           } removed`
         : "Nothing to delete",
@@ -562,7 +562,7 @@ export default function SupervisorBalanceDetailScreen() {
         });
       }
       toast.show(
-        `Advance of ${formatCurrency(a)} · ${advanceMethod} recorded`,
+        `Advance of ${formatCurrency(a)}  ${advanceMethod} recorded`,
       );
       setAddAdvanceOpen(false);
       await load();
@@ -850,7 +850,7 @@ export default function SupervisorBalanceDetailScreen() {
                     >
                       Advance Amount
                       {sec.payments.length > 1
-                        ? ` · ${sec.payments.length} payments`
+                        ? `  ${sec.payments.length} payments`
                         : ""}
                     </Text>
                   </View>
@@ -897,7 +897,7 @@ export default function SupervisorBalanceDetailScreen() {
                           p.givenBy ? `Given by ${p.givenBy}` : null,
                         ]
                           .filter(Boolean)
-                          .join(" · ")}
+                          .join("  ")}
                       </Text>
                     </View>
                     <Text
@@ -1028,9 +1028,9 @@ export default function SupervisorBalanceDetailScreen() {
                     — slim single-row strip: small icon, one-line title,
                     small amount, one compact action pill. Lifecycle:
                     pending → PAY, settled → DELETE. No EDIT anywhere.
-                    > 0 → amber "Pending · Driver to pay Owner" + PAY
-                    = 0 → green "Settled · Advance fully adjusted" + DEL
-                    < 0 → blue "Overpaid · Owner to pay Driver" + PAY */}
+                    > 0 → amber "Pending  Driver to pay Owner" + PAY
+                    = 0 → green "Settled  Advance fully adjusted" + DEL
+                    < 0 → blue "Overpaid  Owner to pay Driver" + PAY */}
                 {sec.remaining === 0 ? (
                   <View
                     style={[
@@ -1053,7 +1053,7 @@ export default function SupervisorBalanceDetailScreen() {
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
-                        Settled · Advance fully adjusted
+                        Settled  Advance fully adjusted
                       </Text>
                     </View>
                     <Pressable
@@ -1094,7 +1094,7 @@ export default function SupervisorBalanceDetailScreen() {
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
-                        Pending · {isDriver ? "Driver" : "Supervisor"} to pay
+                        Pending  {isDriver ? "Driver" : "Supervisor"} to pay
                         Owner
                       </Text>
                       <Text
@@ -1145,7 +1145,7 @@ export default function SupervisorBalanceDetailScreen() {
                         numberOfLines={1}
                         maxFontSizeMultiplier={1.1}
                       >
-                        Overpaid · Owner to pay{" "}
+                        Overpaid  Owner to pay{" "}
                         {isDriver ? "Driver" : "Supervisor"}
                       </Text>
                       <Text

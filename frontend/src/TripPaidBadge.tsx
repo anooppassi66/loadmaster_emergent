@@ -35,8 +35,8 @@ export function TripPaidBadge({
     <View style={styles.badge} testID={testID}>
       <Ionicons name="checkmark-circle" size={12} color={colors.success} />
       <Text style={styles.text} numberOfLines={1}>
-        Supplier Paid{who ? ` · ${who}` : ""}
-        {when ? ` · ${when}` : ""}
+        Supplier Paid{who ? `  ${who}` : ""}
+        {when ? `  ${when}` : ""}
       </Text>
     </View>
   );

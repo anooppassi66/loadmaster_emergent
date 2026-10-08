@@ -291,7 +291,7 @@ export function buildBill2HTML(d: Bill2Data): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=760, initial-scale=1" />
-<title>Invoice · ${esc(d.ticketNo) || "—"}</title>
+<title>Invoice  ${esc(d.ticketNo) || "—"}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
@@ -489,7 +489,7 @@ export function buildBill1HTML(d: Bill1Data): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=1000, initial-scale=1" />
-<title>Invoice · ${esc(d.rstNo) || "—"}</title>
+<title>Invoice  ${esc(d.rstNo) || "—"}</title>
 <style>
   ${EMBEDDED_DOT_MATRIX_QUAD_FACE}
   ${EMBEDDED_VT323_FACE}
@@ -714,7 +714,7 @@ export function buildBill3HTML(d: Bill3Data): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=760, initial-scale=1" />
-<title>Invoice · ${esc(d.dcNo) || "—"}</title>
+<title>Invoice  ${esc(d.dcNo) || "—"}</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -854,14 +854,14 @@ export function buildBillSummary(bill: Bill): string {
     return [
       `*INVOICE*`,
       "",
-      `RST No.: ${d.rstNo || "-"}  ${d.vehicleNo ? "· " + d.vehicleNo : ""}`,
+      `RST No.: ${d.rstNo || "-"}  ${d.vehicleNo ? " " + d.vehicleNo : ""}`,
       d.dcNo ? `DC No.: ${d.dcNo}` : "",
       d.partyName ? `Party: ${d.partyName}` : "",
       `Material: ${d.material || "-"}`,
       d.address ? `Address: ${d.address}` : "",
       "",
-      `Gross: ${d.grossWeight || "0"} kg  ·  ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} kg  ·  ${d.tareDate} ${d.tareTime}`,
+      `Gross: ${d.grossWeight || "0"} kg    ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} kg    ${d.tareDate} ${d.tareTime}`,
       `Net:   ${d.netWeight || "0"} kg`,
       `Charges: Rs ${d.charges || "0"}`,
     ]
@@ -880,8 +880,8 @@ export function buildBillSummary(bill: Bill): string {
       d.dcNo ? `DC No.: ${d.dcNo}` : "",
       d.source ? `Source: ${d.source}` : "",
       "",
-      `Gross: ${d.grossWeight || "0"} Kg  ·  ${d.grossDate} ${d.grossTime}`,
-      `Tare:  ${d.tareWeight || "0"} Kg  ·  ${d.tareDate} ${d.tareTime}`,
+      `Gross: ${d.grossWeight || "0"} Kg    ${d.grossDate} ${d.grossTime}`,
+      `Tare:  ${d.tareWeight || "0"} Kg    ${d.tareDate} ${d.tareTime}`,
       `Net:   ${d.netWeight || "0"} Kg`,
     ].filter(Boolean);
     return lines.join("\n");

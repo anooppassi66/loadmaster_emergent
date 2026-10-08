@@ -173,7 +173,7 @@ export default function PnLScreen() {
         date: b.date,
         category: "Driver Bhatta",
         amount: Number(b.amount) || 0,
-        note: bits.join(" · "),
+        note: bits.join("  "),
         driverId: b.driverId,
         paymentSource: "admin_paid",
         createdAt: b.createdAt || new Date().toISOString(),
@@ -441,7 +441,7 @@ export default function PnLScreen() {
         >
           <Text style={styles.heroLabel}>
             Net {isPositive ? "Profit" : "Loss"}{" "}
-            <Text style={styles.heroRange}>· {rangeLabel(range)}</Text>
+            <Text style={styles.heroRange}> {rangeLabel(range)}</Text>
           </Text>
           <Text testID="pnl-net-profit" style={styles.heroValue}>
             {formatCurrency(Math.abs(rangeTotals.netProfit))}
@@ -473,7 +473,7 @@ export default function PnLScreen() {
             <Text style={styles.reportTitle}>Monthly Report</Text>
             <Text style={styles.reportSubtitle}>{currentMonthLabel}</Text>
             <Text style={styles.reportHint}>
-              Trips · Payments · Profit — one-tap PDF
+              Trips  Payments  Profit — one-tap PDF
             </Text>
           </View>
           <View style={styles.reportBtnCol}>

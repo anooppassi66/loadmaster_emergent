@@ -104,7 +104,7 @@ export default function ManageScreen() {
               <Text style={styles.storageSub}>
                 {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)} used
                 {storage.top && storage.top.bytes > 0
-                  ? ` · Largest: ${prettyKey(storage.top.key)}`
+                  ? `  Largest: ${prettyKey(storage.top.key)}`
                   : ""}
               </Text>
             </View>
@@ -208,7 +208,7 @@ export default function ManageScreen() {
           <Row
             icon="🪙"
             label="Driver Daily Bhatta"
-            hint="Driver-wise daily bhatta · pending & paid"
+            hint="Driver-wise daily bhatta  pending & paid"
             testID="manage-driver-allowances"
             onPress={() => router.push("/driver-allowances")}
           />
@@ -226,7 +226,7 @@ export default function ManageScreen() {
           <Row
             icon="📄"
             label="Quotes & Invoices"
-            hint="History · Re-open · Edit · Delete"
+            hint="History  Re-open  Edit  Delete"
             testID="manage-quotes"
             onPress={() => router.push("/quotes-history")}
           />
@@ -265,7 +265,7 @@ export default function ManageScreen() {
           <Row
             icon="💰"
             label="Supervisor Advances"
-            hint="Give cash advances · track daily expenses"
+            hint="Give cash advances  track daily expenses"
             testID="manage-advances"
             onPress={() => router.push("/supervisor-advances")}
           />
@@ -274,7 +274,7 @@ export default function ManageScreen() {
           <Row
             icon="🏢"
             label="Business Settings"
-            hint="Name · Logo · GST · Bank details"
+            hint="Name  Logo  GST  Bank details"
             testID="manage-business"
             onPress={() => router.push("/business-settings")}
           />

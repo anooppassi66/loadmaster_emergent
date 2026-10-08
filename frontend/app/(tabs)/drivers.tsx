@@ -240,16 +240,16 @@ export default function DriversScreen() {
                     <Text style={styles.meta} numberOfLines={1}>
                       {driver.phone || "No phone"}
                       {driver.driverType === "rent"
-                        ? ` · ₹${driver.dailyRent || 0}/day`
+                        ? `  ₹${driver.dailyRent || 0}/day`
                         : driver.monthlySalary
-                          ? ` · ${formatCurrency(driver.monthlySalary)}/mo`
+                          ? `  ${formatCurrency(driver.monthlySalary)}/mo`
                           : ""}
                       {driver.dutyType === "24h"
-                        ? " · 🕛 24h"
+                        ? "  🕛 24h"
                         : driver.dutyType === "night"
-                          ? " · 🌙 Night"
+                          ? "  🌙 Night"
                           : driver.dutyType === "day"
-                            ? " · ☀️ Day"
+                            ? "  ☀️ Day"
                             : ""}
                     </Text>
                     <View style={styles.pillsRow}>
@@ -265,7 +265,7 @@ export default function DriversScreen() {
                       </View>
                       {!isSupervisor ? (
                         <Text style={styles.tripCount}>
-                          {dcCount} trip{dcCount === 1 ? "" : "s"} ·{" "}
+                          {dcCount} trip{dcCount === 1 ? "" : "s"} {" "}
                           {formatCurrency(revenue)}
                         </Text>
                       ) : null}

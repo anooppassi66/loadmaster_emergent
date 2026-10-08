@@ -409,9 +409,9 @@ export default function AddExpenseScreen() {
                       <Text style={styles.rowNote}>
                         {isoToDateText(e.date)}
                         {e.driverId
-                          ? ` · 👤 ${drivers.find((d) => d.id === e.driverId)?.name || "Driver"}`
+                          ? `  👤 ${drivers.find((d) => d.id === e.driverId)?.name || "Driver"}`
                           : ""}
-                        {e.note ? ` · ${e.note}` : ""}
+                        {e.note ? `  ${e.note}` : ""}
                       </Text>
                     </View>
                     <Text style={styles.rowAmt}>{formatCurrency(e.amount)}</Text>
@@ -440,7 +440,7 @@ export default function AddExpenseScreen() {
         title={rowSheet.item ? formatCurrency(rowSheet.item.amount) : "Expense"}
         subtitle={
           rowSheet.item
-            ? `${rowSheet.item.category} · ${isoToDateText(rowSheet.item.date)}`
+            ? `${rowSheet.item.category}  ${isoToDateText(rowSheet.item.date)}`
             : undefined
         }
         actions={[

@@ -349,7 +349,7 @@ export default function CustomerLedgerScreen() {
   const rows: Row[] = useMemo(() => {
     const combined: Row[] = [
       // Trips already billed on a GST invoice are hidden — the invoice row
-      // supersedes them (shown as "Tax Invoice · N items").
+      // supersedes them (shown as "Tax Invoice  N items").
       ...filteredTrips
         .filter((t) => !t.invoicedInInvoiceId)
         .map((t) => ({ kind: "trip" as const, ...t })),
@@ -725,7 +725,7 @@ export default function CustomerLedgerScreen() {
       }
       setConvertOpen(false);
       await load();
-      toast.success(`${number} · ${picked.length} trip${picked.length === 1 ? "" : "s"} billed`);
+      toast.success(`${number}  ${picked.length} trip${picked.length === 1 ? "" : "s"} billed`);
     } catch (e: any) {
       toast.error(e?.message || "Failed to convert trips");
     } finally {
@@ -953,7 +953,7 @@ export default function CustomerLedgerScreen() {
                 Follow-up on{customer.followUpAt
                   ? ` ${formatDate(customer.followUpAt.slice(0, 10))}`
                   : ""}
-                {customer.followUpNote ? ` · ${customer.followUpNote}` : ""}
+                {customer.followUpNote ? `  ${customer.followUpNote}` : ""}
               </Text>
               <Text style={styles.followUpClear}>Clear</Text>
             </Pressable>
@@ -1211,9 +1211,9 @@ export default function CustomerLedgerScreen() {
                     const paidAmt = alloc?.invoicePaid[row.id] || 0;
                     const total = Number(row.total) || 0;
                     const due = total - paidAmt;
-                    meta = `${formatDate(row.date)} · Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
+                    meta = `${formatDate(row.date)}  Tax Invoice  ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
                     if (paidAmt > 0.005 && due > 0.005)
-                      meta += ` · due ${formatCurrency(due)}`;
+                      meta += `  due ${formatCurrency(due)}`;
                     amount = `−${formatCurrency(total)}`;
                     const fullyPaid = paidAmt + 0.005 >= total;
                     const state = fullyPaid
@@ -1228,12 +1228,12 @@ export default function CustomerLedgerScreen() {
                     }[state];
                   } else if (row.kind === "payment") {
                     title = row.receiptNo || paySerials.get(row.id) || "Payment";
-                    meta = `${formatDate(row.date)} · ${row.method || row.note || "Payment received"}`;
+                    meta = `${formatDate(row.date)}  ${row.method || row.note || "Payment received"}`;
                     amount = `+${formatCurrency(row.amount)}`;
                     amtColor = colors.success;
                   } else {
                     title = `DC ${row.dcNo || "—"}`;
-                    meta = `${formatDate(row.date)} · ${materialName(row.materialId, row.materialName)}`;
+                    meta = `${formatDate(row.date)}  ${materialName(row.materialId, row.materialName)}`;
                     amount = `−${formatCurrency(row.amount)}`;
                   }
                   return (
@@ -1484,13 +1484,13 @@ export default function CustomerLedgerScreen() {
                         <TD
                           w={isGstCust ? 200 : 150}
                           text={(() => {
-                            const base = `Tax Invoice · ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
+                            const base = `Tax Invoice  ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
                             const paidAmt = alloc?.invoicePaid[row.id] || 0;
                             const due = (Number(row.total) || 0) - paidAmt;
                             // "due" only for partially-paid invoices — with no
                             // payment at all the debit column already says it.
                             return paidAmt > 0.005 && due > 0.005
-                              ? `${base} · due ${formatCurrency(due)}`
+                              ? `${base}  due ${formatCurrency(due)}`
                               : base;
                           })()}
                           color={colors.info}
@@ -1604,7 +1604,7 @@ export default function CustomerLedgerScreen() {
             <Text style={styles.tapHint}>
               {isGstCust
                 ? "Tap a row for options"
-                : "Tap a row to edit · tap the invoice no or Bill to view it"}
+                : "Tap a row to edit  tap the invoice no or Bill to view it"}
             </Text>
           ) : null}
         </View>
@@ -1664,7 +1664,7 @@ export default function CustomerLedgerScreen() {
           >
             <View style={styles.invListHeader}>
               <Text style={styles.modalTitle}>
-                Invoices{customer ? ` · ${customer.name}` : ""}
+                Invoices{customer ? `  ${customer.name}` : ""}
               </Text>
               <Pressable
                 testID="invlist-close"
@@ -1704,16 +1704,16 @@ export default function CustomerLedgerScreen() {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.invListNo}>{formatInvNo(inv.number)}</Text>
                         <Text style={styles.invListMeta}>
-                          {formatDate(inv.date)} · {inv.items.length} item
+                          {formatDate(inv.date)}  {inv.items.length} item
                           {inv.items.length === 1 ? "" : "s"}
                         </Text>
                         <Text style={styles.invListMeta}>
                           Total {formatCurrency(total)}
                           {fullyPaid
-                            ? " · fully paid"
+                            ? "  fully paid"
                             : paidAmt > 0.005
-                              ? ` · paid ${formatCurrency(paidAmt)} · due ${formatCurrency(due)}`
-                              : " · unpaid"}
+                              ? `  paid ${formatCurrency(paidAmt)}  due ${formatCurrency(due)}`
+                              : "  unpaid"}
                         </Text>
                       </View>
                       <View
@@ -1770,7 +1770,7 @@ export default function CustomerLedgerScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Set Follow-up</Text>
                 <Text style={styles.modalSub}>
-                  {customer?.name || "Customer"} · pick a reminder date
+                  {customer?.name || "Customer"}  pick a reminder date
                 </Text>
               </View>
             </View>
@@ -1951,11 +1951,11 @@ export default function CustomerLedgerScreen() {
         onClose={() => setRowSheet({ open: false })}
         title={
           rowSheet.row?.kind === "trip"
-            ? `Trip · ${formatCurrency(rowSheet.row.amount)}`
+            ? `Trip  ${formatCurrency(rowSheet.row.amount)}`
             : rowSheet.row?.kind === "invoice"
-              ? `Invoice ${formatInvNo(rowSheet.row.number)} · ${formatCurrency(rowSheet.row.total)}`
+              ? `Invoice ${formatInvNo(rowSheet.row.number)}  ${formatCurrency(rowSheet.row.total)}`
               : rowSheet.row
-                ? `Payment · ${formatCurrency(rowSheet.row.amount)}`
+                ? `Payment  ${formatCurrency(rowSheet.row.amount)}`
                 : "Row"
         }
         subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
@@ -2090,7 +2090,7 @@ export default function CustomerLedgerScreen() {
       <PdfPreviewModal
         visible={pdfPreview.open}
         html={pdfPreview.html}
-        title={`${customer?.name || "Customer"} · Statement`}
+        title={`${customer?.name || "Customer"}  Statement`}
         onClose={() => setPdfPreview({ open: false, html: "" })}
         onShare={onShareFromPreview}
       />
@@ -2141,7 +2141,7 @@ export default function CustomerLedgerScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>Convert to GST Invoice</Text>
                 <Text style={styles.modalSub}>
-                  Pick trips to bill as one invoice · {convertGstHalf}% CGST +{" "}
+                  Pick trips to bill as one invoice  {convertGstHalf}% CGST +{" "}
                   {convertGstHalf}% SGST
                 </Text>
               </View>
@@ -2202,11 +2202,11 @@ export default function CustomerLedgerScreen() {
                           }}
                           numberOfLines={1}
                         >
-                          DC {t.dcNo || "—"} ·{" "}
+                          DC {t.dcNo || "—"} {" "}
                           {materialName(t.materialId, t.materialName)}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>
-                          {formatDate(t.date)} · Qty {t.quantity} × {formatCurrency(t.rate)}
+                          {formatDate(t.date)}  Qty {t.quantity} × {formatCurrency(t.rate)}
                         </Text>
                       </View>
                       <Text

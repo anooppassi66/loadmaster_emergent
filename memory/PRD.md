@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — App-wide "·" dot separators removed + PhonePe dedupe)
+- **Removed every "·" (middle dot) separator across the whole app** (39 files — screens, PDFs, WhatsApp summaries) — replaced with clean spacing. Verified 0 dots on Home / Ledger / Trips screens.
+- **Payment meta duplication fixed** (Home → Recent Payments): "08/10/2026 · Phone Pe · Phone Pe" now renders as `08/10/2026  PhonePe` — the note is skipped when it duplicates the payment method (case-insensitive).
+- Payment method label renamed **"Phone Pe" → "PhonePe"** (brand spelling) for new payments (`PAYMENT_METHODS` + icon map).
+- GST compact ledger meta lines now read e.g. `07/10/2026  Tax Invoice  2 items` / `…  due ₹16,824.00`.
+
+
 ## Latest changes (Oct 2026 — GST customer ledger: compact rows replace wide table)
 - **Customer Ledger for GST customers** (`/app/frontend/app/customer/[id].tsx`): the 7-column horizontally-scrolling table is replaced with **compact full-width rows** (Option A, client-approved). Each row: full invoice/receipt/DC number (never truncated) + `date · description` meta line, signed amount on the right (−₹ red for invoices/trips, +₹ green for payments), and a Paid/Sent/Draft status pill on invoices. Opening/Advance balances render as compact rows too. **Non-GST customers keep the classic table** unchanged.
 - Row tap opens the same action sheet; added **"View Bill Photo"** action for trip rows with a weigh-slip photo (previously a table cell button).

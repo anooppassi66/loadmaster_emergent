@@ -348,7 +348,7 @@ export default function DriverDetailsScreen() {
           toast.error(e?.message || "Could not delete.");
         }
       };
-      const msg = `${formatDate(b.date + "T00:00:00")} · ${formatCurrency(b.amount)} will be removed.`;
+      const msg = `${formatDate(b.date + "T00:00:00")}  ${formatCurrency(b.amount)} will be removed.`;
       if (typeof (globalThis as any).confirm === "function") {
         if ((globalThis as any).confirm(`Delete bhatta entry?\n${msg}`)) {
           void doIt();
@@ -699,7 +699,7 @@ export default function DriverDetailsScreen() {
                 label: "Salary Details",
                 sub:
                   dailyRate > 0
-                    ? `Earned ${formatCurrency(earnedThisMonth)} · Balance ${formatCurrency(monthBalance)}`
+                    ? `Earned ${formatCurrency(earnedThisMonth)}  Balance ${formatCurrency(monthBalance)}`
                     : "No salary / rent set",
               },
               {
@@ -716,21 +716,21 @@ export default function DriverDetailsScreen() {
                       icon: "fast-food-outline",
                       tint: "#B45309",
                       label: "Allowances / Bhatta Details",
-                      sub: `Pending ${formatCurrency(bhattaTotals.pending)} · This month ${formatCurrency(bhattaTotals.total)}`,
+                      sub: `Pending ${formatCurrency(bhattaTotals.pending)}  This month ${formatCurrency(bhattaTotals.total)}`,
                     },
                     {
                       key: "trips" as const,
                       icon: "cube-outline",
                       tint: colors.success,
                       label: "Trip Details",
-                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"} · ${formatCurrency(stats.revenue)}`,
+                      sub: `${trips.length} trip${trips.length === 1 ? "" : "s"}  ${formatCurrency(stats.revenue)}`,
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
                       tint: colors.error,
                       label: "Expenses Details",
-                      sub: `Purchases ${formatCurrency(stats.tripPurchases)} + ${expenses.length} entr${expenses.length === 1 ? "y" : "ies"} · ${formatCurrency(stats.expenses)}`,
+                      sub: `Purchases ${formatCurrency(stats.tripPurchases)} + ${expenses.length} entr${expenses.length === 1 ? "y" : "ies"}  ${formatCurrency(stats.expenses)}`,
                     },
                   ]
                 : []),
@@ -771,17 +771,17 @@ export default function DriverDetailsScreen() {
               <Text style={styles.salaryTitle}>
                 {driverType === "rent" ? "Rent Earnings" : "Monthly Salary"}
                 {driver?.dutyType === "24h"
-                  ? "  ·  🕛 24h"
+                  ? "    🕛 24h"
                   : driver?.dutyType === "night"
-                    ? "  ·  🌙 Night"
+                    ? "    🌙 Night"
                     : driver?.dutyType === "day"
-                      ? "  ·  ☀️ Day"
+                      ? "    ☀️ Day"
                       : ""}
               </Text>
               <Text style={styles.salarySubtitle}>
                 {driverType === "salaried"
                   ? salaryMonthly > 0
-                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo · ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: ÷ 15)" : ` (÷ ${daysInMonth})`}`
+                    ? `₹${salaryMonthly.toLocaleString("en-IN")}/mo  ₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day${driver?.dutyType === "24h" ? " (24h: ÷ 15)" : ` (÷ ${daysInMonth})`}`
                     : "No monthly salary set"
                   : dailyRent > 0
                     ? `₹${Math.round(dailyRate).toLocaleString("en-IN")} per Present day`
@@ -1127,7 +1127,7 @@ export default function DriverDetailsScreen() {
                         {Number.isInteger(h.presentDays)
                           ? h.presentDays
                           : h.presentDays.toFixed(1)}
-                        d payable · earned {formatCurrency(h.earned)}
+                        d payable  earned {formatCurrency(h.earned)}
                       </Text>
                     ) : null}
                   </View>
@@ -1218,10 +1218,10 @@ export default function DriverDetailsScreen() {
           </View>
           <Text style={styles.sectionSub}>
             Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
-            {formatCurrency(bhattaDayStats.total)} · Pending{" "}
-            {formatCurrency(bhattaDayStats.pending)} · Paid{" "}
+            {formatCurrency(bhattaDayStats.total)}  Pending{" "}
+            {formatCurrency(bhattaDayStats.pending)}  Paid{" "}
             {formatCurrency(bhattaDayStats.paid)}
-            {bhattaDayStats.count > 0 ? ` · Loads ${bhattaDayStats.count}` : ""}
+            {bhattaDayStats.count > 0 ? `  Loads ${bhattaDayStats.count}` : ""}
           </Text>
 
           {/* Entry row — amount + date + save. Amount is prefilled from
@@ -1294,7 +1294,7 @@ export default function DriverDetailsScreen() {
                   <Text style={styles.bhattaDayTitle} numberOfLines={1}>
                     {formatDate(day.date + "T00:00:00")}
                     {day.tripLoads > 0
-                      ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                      ? `  ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
@@ -1377,7 +1377,7 @@ export default function DriverDetailsScreen() {
                   <Text style={styles.bhattaDayTitle} numberOfLines={1}>
                     {formatDate(day.date + "T00:00:00")}
                     {day.tripLoads > 0
-                      ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                      ? `  ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
                       : ""}
                   </Text>
                   <Text style={styles.bhattaDayTotal}>
@@ -1473,8 +1473,8 @@ export default function DriverDetailsScreen() {
                     <Text style={styles.tripAmt}>{formatCurrency(t.amount)}</Text>
                   </View>
                   <Text style={styles.tripMeta}>
-                    {formatDate(t.date)} · {matName(t.materialId)}
-                    {vehNum(t.vehicleId) ? ` · ${vehNum(t.vehicleId)}` : ""}
+                    {formatDate(t.date)}  {matName(t.materialId)}
+                    {vehNum(t.vehicleId) ? `  ${vehNum(t.vehicleId)}` : ""}
                   </Text>
                 </Pressable>
               ))
@@ -1497,8 +1497,8 @@ export default function DriverDetailsScreen() {
                 style={[styles.secSub, { marginBottom: spacing.sm }]}
                 testID="driver-expenses-breakdown"
               >
-                Trip purchases {formatCurrency(stats.tripPurchases)} · Other
-                expenses {formatCurrency(stats.directExpenses)} · Total{" "}
+                Trip purchases {formatCurrency(stats.tripPurchases)}  Other
+                expenses {formatCurrency(stats.directExpenses)}  Total{" "}
                 {formatCurrency(stats.expenses)}
               </Text>
             ) : null}
@@ -1519,7 +1519,7 @@ export default function DriverDetailsScreen() {
                   </View>
                   <Text style={styles.tripMeta}>
                     {formatDate(e.date)}
-                    {e.note ? ` · ${e.note}` : ""}
+                    {e.note ? `  ${e.note}` : ""}
                   </Text>
                 </View>
               ))

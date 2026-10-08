@@ -290,7 +290,7 @@ export default function CreateBillScreen() {
     <View style={styles.root}>
       <ScreenHeader
         title={existingId ? "Edit Bill" : "Create Bill"}
-        subtitle="Manual entry · Preview · Print"
+        subtitle="Manual entry  Preview  Print"
         right={
           <Pressable
             testID="cb-open-bills"
@@ -596,7 +596,7 @@ function Bill2Form({
         />
       </GroupCard>
 
-      <GroupCard title="TICKET · VEHICLE" tone={colors.brandPrimary}>
+      <GroupCard title="TICKET  VEHICLE" tone={colors.brandPrimary}>
         <Row>
           <Col>
             <Field
@@ -772,10 +772,10 @@ function Bill2Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="NET · CHARGES" tone={colors.success}>
+      <GroupCard title="NET  CHARGES" tone={colors.success}>
         {/* Net Weight is auto-computed and read-only — shown as a locked
             row so users see the value but can't type over it. */}
-        <Text style={styles.readOnlyLbl}>Net Weight (Kgs) · Auto</Text>
+        <Text style={styles.readOnlyLbl}>Net Weight (Kgs)  Auto</Text>
         <View style={styles.readOnlyRow} testID="bill2-net-w-readonly">
           <Text style={styles.readOnlyVal}>{autoNet || "0"}</Text>
           <Ionicons name="lock-closed" size={14} color={colors.muted} />
@@ -837,7 +837,7 @@ function Bill1Form({
 }) {
   return (
     <>
-      <GroupCard title="RST · VEHICLE" tone={colors.brandPrimary}>
+      <GroupCard title="RST  VEHICLE" tone={colors.brandPrimary}>
         <Row>
           <Col>
             <Field
@@ -882,7 +882,7 @@ function Bill1Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="CUSTOMER · MATERIAL" tone={colors.info}>
+      <GroupCard title="CUSTOMER  MATERIAL" tone={colors.info}>
         <Field
           testID="bill1-party"
           label="Customer"
@@ -986,8 +986,8 @@ function Bill1Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="NET · CHARGES" tone={colors.success}>
-        <Text style={styles.readOnlyLbl}>Net Weight (kg) · Auto</Text>
+      <GroupCard title="NET  CHARGES" tone={colors.success}>
+        <Text style={styles.readOnlyLbl}>Net Weight (kg)  Auto</Text>
         <View style={styles.readOnlyRow} testID="bill1-net-readonly">
           <Text style={styles.readOnlyVal}>{data.netWeight || "0"}</Text>
           <Ionicons name="lock-closed" size={14} color={colors.muted} />
@@ -1037,7 +1037,7 @@ function Bill3Form({
 }) {
   return (
     <>
-      <GroupCard title="DC · DATE" tone={colors.info}>
+      <GroupCard title="DC  DATE" tone={colors.info}>
         <Row>
           <Col>
             <Field
@@ -1063,7 +1063,7 @@ function Bill3Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="VEHICLE · TIMES" tone={colors.brandPrimary}>
+      <GroupCard title="VEHICLE  TIMES" tone={colors.brandPrimary}>
         <Field
           testID="bill3-vehicle"
           label="Vehicle No."
@@ -1131,7 +1131,7 @@ function Bill3Form({
         </Row>
       </GroupCard>
 
-      <GroupCard title="CLIENT · MATERIAL" tone={colors.warning}>
+      <GroupCard title="CLIENT  MATERIAL" tone={colors.warning}>
         <Row>
           <Col>
             <Field
@@ -1200,7 +1200,7 @@ function Bill3Form({
             />
           </Col>
         </Row>
-        <Text style={styles.readOnlyLbl}>N.W (MT) · Auto</Text>
+        <Text style={styles.readOnlyLbl}>N.W (MT)  Auto</Text>
         <View style={styles.readOnlyRow} testID="bill3-nw-readonly">
           <Text style={styles.readOnlyVal}>{data.nwMT || "0.000"}</Text>
           <Ionicons name="lock-closed" size={14} color={colors.muted} />

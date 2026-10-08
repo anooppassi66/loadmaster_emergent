@@ -201,14 +201,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       const ok =
         typeof window !== "undefined" &&
         window.confirm(
-          `Delete ${rec.number} · ${rec.billToName}?\n\nThis cannot be undone.`,
+          `Delete ${rec.number}  ${rec.billToName}?\n\nThis cannot be undone.`,
         );
       if (ok) doAction();
       return;
     }
     Alert.alert(
       "Delete this record?",
-      `${rec.number} · ${rec.billToName}\nThis cannot be undone.`,
+      `${rec.number}  ${rec.billToName}\nThis cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: doAction },
@@ -461,7 +461,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     </Text>
                     <Text style={styles.rowMeta}>
                       {formatDate(rec.date + "T00:00:00")}
-                      {rec.billToGstin ? ` · ${rec.billToGstin}` : ""}
+                      {rec.billToGstin ? `  ${rec.billToGstin}` : ""}
                     </Text>
                   </View>
                   <View style={{ alignItems: "flex-end" }}>

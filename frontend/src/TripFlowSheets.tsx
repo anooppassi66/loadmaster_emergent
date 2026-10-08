@@ -574,7 +574,7 @@ export function StartTripSheet({
       const amt = Number(bhattaAmt) || 0;
       if (amt > 0) {
         const loadLabel = `${trip.dcNo ? `DC ${trip.dcNo}` : "Load"}${
-          trip.customerName ? ` · ${trip.customerName}` : ""
+          trip.customerName ? `  ${trip.customerName}` : ""
         }`;
         await addBhatta({
           driverId: drvId,

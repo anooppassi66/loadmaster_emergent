@@ -536,7 +536,7 @@ export default function AddTripScreen() {
     });
     setLoadingPoints((prev) => [...prev, created]);
     setLoadingPointId(created.id);
-    toast.success(`Loading point saved${autoName ? ` · ${autoName}` : ""}`);
+    toast.success(`Loading point saved${autoName ? `  ${autoName}` : ""}`);
   };
 
   // Header action inside the Loading Point picker: capture the driver's
@@ -825,7 +825,7 @@ export default function AddTripScreen() {
         const dayKey = m
           ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
           : iso.slice(0, 10);
-        const loadLabel = `${dcToSave ? `DC ${dcToSave}` : "Load"}${custName ? ` · ${custName}` : ""}`;
+        const loadLabel = `${dcToSave ? `DC ${dcToSave}` : "Load"}${custName ? `  ${custName}` : ""}`;
         await addBhatta({
           driverId,
           date: dayKey,
@@ -840,7 +840,7 @@ export default function AddTripScreen() {
       }
     };
     const bhattaToast = (saved: { amount: number; name: string } | null) =>
-      saved ? ` · Bhatta ${formatCurrency(saved.amount)} added for ${saved.name}` : "";
+      saved ? `  Bhatta ${formatCurrency(saved.amount)} added for ${saved.name}` : "";
     const doSave = async () => {
       if (editing && params.editId) {
         await updateTrip(params.editId, payload);
@@ -1317,7 +1317,7 @@ export default function AddTripScreen() {
                     <Text style={styles.infoCurrentText}>
                       This trip:{" "}
                       {derivedBillType === "gst" ? "GST Bill" : "Non-GST Bill"}
-                      {custName ? ` · ${custName}` : ""}
+                      {custName ? `  ${custName}` : ""}
                     </Text>
                   </View>
                   <Button

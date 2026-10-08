@@ -29,7 +29,7 @@ import {
 /**
  * M.Ton quantity auto-decimal — lorries are weighed in two-digit
  * tonnage, so the decimal point lands after the first two digits as
- * the user types: 23900 → 23.900 · 12500 → 12.500 · 2350 → 23.50.
+ * the user types: 23900 → 23.900  12500 → 12.500  2350 → 23.50.
  * Extra digits keep flowing after the decimal point. Applies ONLY to
  * the M.Ton Quantity input — KG mode and the Rate field stay plain
  * numeric entry.

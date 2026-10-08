@@ -912,7 +912,7 @@ export default function UsersScreen() {
                       ) : null}
                       <Text style={styles.rowPhone} numberOfLines={1}>
                         {u.phone}
-                        {u.gmail ? ` · ${u.gmail}` : ""}
+                        {u.gmail ? `  ${u.gmail}` : ""}
                       </Text>
                     </View>
                     <View style={styles.pendingActions}>
@@ -1023,7 +1023,7 @@ export default function UsersScreen() {
                   ) : null}
                   <Text style={styles.rowPhone}>
                     {u.phone}
-                    {isSuperAdmin && creator ? ` · added by ${creator.name}` : ""}
+                    {isSuperAdmin && creator ? `  added by ${creator.name}` : ""}
                   </Text>
                   {isRejected && (u as any).rejectionReason ? (
                     <Text style={styles.rejectReasonLine} numberOfLines={2}>

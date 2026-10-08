@@ -45,7 +45,7 @@ export async function getDeviceId(): Promise<string> {
  * both when a Super Admin verifies 2FA on a new device and when the
  * Profile screen back-fills labels for legacy trusted entries.
  *
- *   Web:    "Windows · Chrome" / "Mac · Safari" / "Android · Chrome" …
+ *   Web:    "Windows  Chrome" / "Mac  Safari" / "Android  Chrome" …
  *   Native: "iOS 17.2" / "Android 34" …
  *
  * Returns "Unknown device" as a safe fallback so the label field is
@@ -68,7 +68,7 @@ export function getDeviceLabel(): string {
         : /Safari\//i.test(ua) ? "Safari"
         : /Firefox\//i.test(ua) ? "Firefox"
         : "Browser";
-      return `${os} · ${browser}`;
+      return `${os}  ${browser}`;
     }
     const platformName =
       Platform.OS === "ios" ? "iOS"

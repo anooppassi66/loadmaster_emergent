@@ -37,7 +37,7 @@ import {
  * quote/invoice creation workflow is untouched.
  *
  *   Period picker (month / last-3-months / FY) + search →
- *   green summary card (Taxable · CGST · SGST · IGST · Grand Total) →
+ *   green summary card (Taxable  CGST  SGST  IGST  Grand Total) →
  *   invoice list → tap for the full GST breakdown → PDF / Share / Excel.
  */
 
@@ -223,14 +223,14 @@ export default function GstStatementScreen() {
       tfoot td{font-weight:800;border-top:2px solid #0F172A;border-bottom:none}
     </style></head><body>
       <h1>${biz.name} — GST Statement</h1>
-      <div class="sub">Period: ${range.label} · GSTIN: ${biz.gstin} · Generated ${formatDate(new Date().toISOString())}</div>
+      <div class="sub">Period: ${range.label}  GSTIN: ${biz.gstin}  Generated ${formatDate(new Date().toISOString())}</div>
       <div class="summary">
         <div class="cell"><div class="lbl">Taxable Amount</div><div class="val">${formatCurrency(summary.taxable)}</div></div>
         <div class="cell"><div class="lbl">CGST ${fmtPct(effCgstPct)}%</div><div class="val">${formatCurrency(summary.cgst)}</div></div>
         <div class="cell"><div class="lbl">SGST ${fmtPct(effSgstPct)}%</div><div class="val">${formatCurrency(summary.sgst)}</div></div>
         <div class="cell"><div class="lbl">IGST 0%</div><div class="val">${formatCurrency(0)}</div></div>
         <div class="cell grand"><div class="lbl">Grand Total</div><div class="val">${formatCurrency(summary.grand)}</div></div>
-        <div class="cell"><div class="lbl">Invoices</div><div class="val">${summary.count} · ${summary.customers} customers</div></div>
+        <div class="cell"><div class="lbl">Invoices</div><div class="val">${summary.count}  ${summary.customers} customers</div></div>
       </div>
       <table>
         <thead><tr><th>#</th><th>Invoice No</th><th>Date</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead>
@@ -258,8 +258,8 @@ export default function GstStatementScreen() {
     setExporting(true);
     try {
       const text =
-        `GST Statement · ${biz.name} · ${range.label}\n` +
-        `Taxable ${formatCurrency(summary.taxable)} · CGST ${formatCurrency(summary.cgst)} · SGST ${formatCurrency(summary.sgst)}\n` +
+        `GST Statement  ${biz.name}  ${range.label}\n` +
+        `Taxable ${formatCurrency(summary.taxable)}  CGST ${formatCurrency(summary.cgst)}  SGST ${formatCurrency(summary.sgst)}\n` +
         `Grand Total ${formatCurrency(summary.grand)} (${summary.count} invoices)`;
       await shareToWhatsApp({
         html: buildStatementHTML(),
@@ -472,7 +472,7 @@ export default function GstStatementScreen() {
       >
         {/* Summary card — Zoho-style green block */}
         <View style={styles.summaryCard} testID="gst-summary">
-          <Text style={styles.summaryTitle}>SUMMARY · {range.label.toUpperCase()}</Text>
+          <Text style={styles.summaryTitle}>SUMMARY  {range.label.toUpperCase()}</Text>
           <View style={styles.summaryGrid}>
             <View style={styles.summaryCell}>
               <Text style={styles.summaryLbl}>TAXABLE AMOUNT</Text>
@@ -504,7 +504,7 @@ export default function GstStatementScreen() {
             <View>
               <Text style={styles.grandLbl}>GRAND TOTAL</Text>
               <Text style={styles.grandSub}>
-                {summary.count} invoice{summary.count === 1 ? "" : "s"} · {summary.customers} customer{summary.customers === 1 ? "" : "s"}
+                {summary.count} invoice{summary.count === 1 ? "" : "s"}  {summary.customers} customer{summary.customers === 1 ? "" : "s"}
               </Text>
             </View>
             <Text style={styles.grandVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
@@ -634,7 +634,7 @@ export default function GstStatementScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.detailNo}>{selected.number}</Text>
                     <Text style={styles.detailMeta}>
-                      {formatDate(selected.date)} · {selected.billToName}
+                      {formatDate(selected.date)}  {selected.billToName}
                     </Text>
                     {selected.billToGstin ? (
                       <Text style={styles.detailGstin}>GSTIN {selected.billToGstin}</Text>
@@ -658,13 +658,13 @@ export default function GstStatementScreen() {
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={styles.itemName} numberOfLines={2}>
                             {it.name}
-                            {it.hsn ? ` · HSN ${it.hsn}` : ""}
+                            {it.hsn ? `  HSN ${it.hsn}` : ""}
                           </Text>
                           <Text style={styles.itemMeta}>
                             {it.qty} × {formatCurrency(it.rate)} = {formatCurrency(taxable)}
                           </Text>
                           <Text style={styles.itemTax}>
-                            CGST {it.cgstPct}% {formatCurrency(cg)} · SGST {it.sgstPct}% {formatCurrency(sg)}
+                            CGST {it.cgstPct}% {formatCurrency(cg)}  SGST {it.sgstPct}% {formatCurrency(sg)}
                           </Text>
                         </View>
                         <Text style={styles.itemTotal}>

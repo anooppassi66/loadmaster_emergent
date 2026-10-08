@@ -33,7 +33,7 @@ const METHOD_META: Record<
   { icon: string; tint: string }
 > = {
   "Cash": { icon: "💵", tint: "#16A34A" },
-  "Phone Pe": { icon: "📱", tint: "#5F259F" },
+  "PhonePe": { icon: "📱", tint: "#5F259F" },
   "Google Pay": { icon: "G", tint: "#4285F4" },
   "Cheque": { icon: "🧾", tint: "#0891B2" },
   "Account Transfer": { icon: "🏦", tint: "#1A365D" },

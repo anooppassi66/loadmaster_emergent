@@ -722,14 +722,14 @@ export default function AddDriverScreen() {
               <Text style={styles.salaryPreviewTitle}>
                 Monthly Salary
                 {dutyType === "24h"
-                  ? "  ·  🕛 24h"
+                  ? "    🕛 24h"
                   : dutyType === "night"
-                    ? "  ·  🌙 Night"
-                    : "  ·  ☀️ Day"}
+                    ? "    🌙 Night"
+                    : "    ☀️ Day"}
               </Text>
               <Text style={styles.salaryPreviewSub}>
                 {Number(salary) > 0
-                  ? `₹${Number(salary).toLocaleString("en-IN")}/mo · ₹${(() => {
+                  ? `₹${Number(salary).toLocaleString("en-IN")}/mo  ₹${(() => {
                       const now = new Date();
                       const dim = new Date(
                         now.getFullYear(),
@@ -891,8 +891,8 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     gap: spacing.sm,
   },
-  // Monthly Salary preview card — mirrors the "Monthly Salary · 🌙 Night /
-  // ₹23,000/mo · ₹742 per Present day (÷ 31)" card on the driver page
+  // Monthly Salary preview card — mirrors the "Monthly Salary  🌙 Night /
+  // ₹23,000/mo  ₹742 per Present day (÷ 31)" card on the driver page
   // Salary Details sheet (Oct 2026 client request).
   salaryPreviewCard: {
     backgroundColor: colors.surface,

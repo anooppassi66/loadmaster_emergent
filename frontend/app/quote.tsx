@@ -737,7 +737,7 @@ export default function QuoteScreen() {
           .map((c) => ({
             id: c.id,
             label: c.name,
-            hint: c.gstin ? `${c.phone} · ${c.gstin}` : c.phone,
+            hint: c.gstin ? `${c.phone}  ${c.gstin}` : c.phone,
           }))}
         emptyText="No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
         onSelect={(id) => {

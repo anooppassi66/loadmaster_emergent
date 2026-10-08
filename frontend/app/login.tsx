@@ -280,7 +280,7 @@ export default function LoginScreen() {
       const deviceId = await getDeviceId();
       // Human-readable device label (see `getDeviceLabel` for the OS +
       // browser derivation). Passed to /2fa/verify so the Super Admin's
-      // Trusted Devices list can render "Windows · Chrome" instead of a
+      // Trusted Devices list can render "Windows  Chrome" instead of a
       // raw UUID.
       const deviceLabel = getDeviceLabel();
       // apiVerify2fa returns the updated user (with the new deviceId

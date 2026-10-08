@@ -108,7 +108,7 @@ export default function SettingsScreen() {
           {topKey && topKey.bytes > 0 ? (
             <Text style={styles.storageHint} numberOfLines={1}>
               Largest: <Text style={styles.storageHintStrong}>{prettyKey(topKey.key)}</Text>{" "}
-              · {formatBytes(topKey.bytes)}
+               {formatBytes(topKey.bytes)}
             </Text>
           ) : null}
           {pct >= 60 ? (

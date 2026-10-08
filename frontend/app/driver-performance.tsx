@@ -140,9 +140,9 @@ export default function DriverPerformanceScreen() {
             {formatCurrency(Math.abs(totalProfit))}
           </Text>
           <Text style={styles.summaryHint}>
-            {rows.length} {rows.length === 1 ? "driver" : "drivers"} · {totalTrips} trips
+            {rows.length} {rows.length === 1 ? "driver" : "drivers"}  {totalTrips} trips
             {range !== "all"
-              ? ` · ${
+              ? `  ${
                   range === "custom"
                     ? `${customFrom || "…"} → ${customTo || "…"}`
                     : (

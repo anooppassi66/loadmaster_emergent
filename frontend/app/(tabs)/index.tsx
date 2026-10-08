@@ -797,8 +797,12 @@ export default function HomeScreen() {
                     </View>
                     <Text style={styles.tripMeta} numberOfLines={1}>
                       {formatDate(p.date)}
-                      {p.method ? ` · ${p.method}` : ""}
-                      {p.note ? ` · ${p.note}` : ""}
+                      {p.method ? `  ${p.method}` : ""}
+                      {p.note &&
+                      p.note.trim().toLowerCase() !==
+                        (p.method || "").trim().toLowerCase()
+                        ? `  ${p.note}`
+                        : ""}
                     </Text>
                   </View>
                   <Ionicons

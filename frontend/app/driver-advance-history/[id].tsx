@@ -102,7 +102,7 @@ export default function DriverAdvanceHistoryScreen() {
             category: "Driver Advance Used",
             amount: (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
             date: (t.date || "").slice(0, 10),
-            note: `Advance Payment · DC ${t.dcNo || "-"}`,
+            note: `Advance Payment  DC ${t.dcNo || "-"}`,
             tripId: t.id,
             createdAt: t.createdAt,
           }) as Expense,
@@ -287,8 +287,8 @@ function TxRow({
         </View>
         <Text style={styles.txMeta} numberOfLines={1}>
           {formatDate(row.date + "T00:00:00")}
-          {row.paymentMethod ? ` · ${row.paymentMethod}` : ""}
-          {row.note ? ` · ${row.note}` : ""}
+          {row.paymentMethod ? `  ${row.paymentMethod}` : ""}
+          {row.note ? `  ${row.note}` : ""}
         </Text>
         <View style={styles.txActions}>
           {row.tripId ? (

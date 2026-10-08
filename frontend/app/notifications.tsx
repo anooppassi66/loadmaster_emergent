@@ -304,7 +304,7 @@ export default function NotificationsScreen() {
             <View style={[styles.legendDot, styles.legendDotAmber]} />
             <Text style={styles.legendText}>Follow-ups</Text>
             <View style={[styles.legendDot, styles.legendDotRed]} />
-            <Text style={styles.legendText}>GST · Bills · Approvals</Text>
+            <Text style={styles.legendText}>GST  Bills  Approvals</Text>
           </View>
         ) : null}
 
@@ -428,7 +428,7 @@ export default function NotificationsScreen() {
                 You have purchase bills pending for return verification.
               </Text>
               <Text style={styles.pbMeta}>
-                {pendingPurchaseCount} pending · Tap to open →
+                {pendingPurchaseCount} pending  Tap to open →
               </Text>
             </View>
           </Pressable>
@@ -453,7 +453,7 @@ export default function NotificationsScreen() {
                 GST credit.
               </Text>
               <Text style={styles.gstMeta}>
-                For {currentGstMonth()} · Tap to open
+                For {currentGstMonth()}  Tap to open
               </Text>
             </View>
             <Pressable
@@ -666,7 +666,7 @@ export default function NotificationsScreen() {
                     </Text>
                     {cb.customer.followUpNote ? (
                       <Text style={styles.noteText} numberOfLines={1}>
-                        · {cb.customer.followUpNote}
+                         {cb.customer.followUpNote}
                       </Text>
                     ) : null}
                   </View>

@@ -870,7 +870,7 @@ export default function TripsScreen() {
                     ? tripTab === "draft"
                       ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
                       : `${published} approved ${published === 1 ? "trip" : "trips"}`
-                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
+                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? `  ${drafts} pending` : ""}`}
                 </Text>
               </View>
               {!isSupervisor || supApproved ? (
@@ -1144,7 +1144,7 @@ export default function TripsScreen() {
         }
         subtitle={
           rowSheet.trip
-            ? `${customers.find((c) => c.id === rowSheet.trip!.customerId)?.name || "Customer"} · ${formatDate(rowSheet.trip.date)}`
+            ? `${customers.find((c) => c.id === rowSheet.trip!.customerId)?.name || "Customer"}  ${formatDate(rowSheet.trip.date)}`
             : undefined
         }
         actions={buildRowActions()}

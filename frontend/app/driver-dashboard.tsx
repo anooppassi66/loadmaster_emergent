@@ -960,10 +960,10 @@ export default function DriverDashboardScreen() {
               </View>
               <Text style={styles.sectionSub}>
                 Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
-                {formatCurrency(bhattaDayStats.total)} · Pending{" "}
-                {formatCurrency(bhattaDayStats.pending)} · Paid{" "}
+                {formatCurrency(bhattaDayStats.total)}  Pending{" "}
+                {formatCurrency(bhattaDayStats.pending)}  Paid{" "}
                 {formatCurrency(bhattaDayStats.paid)}
-                {bhattaDayStats.count > 0 ? ` · Loads ${bhattaDayStats.count}` : ""}
+                {bhattaDayStats.count > 0 ? `  Loads ${bhattaDayStats.count}` : ""}
               </Text>
 
               {/* Entry row — amount + date + save. Same inputs as the
@@ -1040,7 +1040,7 @@ export default function DriverDashboardScreen() {
                       <Text style={styles.bhattaDayTitle} numberOfLines={1}>
                         {formatDate(day.date + "T00:00:00")}
                         {day.tripLoads > 0
-                          ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                          ? `  ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
                           : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
@@ -1114,7 +1114,7 @@ export default function DriverDashboardScreen() {
                       <Text style={styles.bhattaDayTitle} numberOfLines={1}>
                         {formatDate(day.date + "T00:00:00")}
                         {day.tripLoads > 0
-                          ? ` · ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
+                          ? `  ${day.tripLoads} ${day.tripLoads === 1 ? "load" : "loads"}`
                           : ""}
                       </Text>
                       <Text style={styles.bhattaDayTotal}>
@@ -1469,7 +1469,7 @@ export default function DriverDashboardScreen() {
                   testID={`driver-trip-timeline-${t.id}`}
                   variant="driver"
                 />
-                {/* "Supplier Paid ✓ · payee · date" — only for trips
+                {/* "Supplier Paid ✓  payee  date" — only for trips
                     whose purchase was paid via the Pay Now QR flow. */}
                 <TripPaidBadge trip={t} testID={`driver-trip-paid-badge-${t.id}`} />
                 {/* Loading → End distance (great-circle), appears only

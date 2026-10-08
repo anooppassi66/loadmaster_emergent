@@ -116,14 +116,14 @@ function dateGroupLabel(diff: number): string {
   return `${-diff} DAYS AGO`;
 }
 
-/** Material-wise load count line for a date group, e.g. "M.Sand × 2 · 6MM × 1". */
+/** Material-wise load count line for a date group, e.g. "M.Sand × 2  6MM × 1". */
 function materialCounts(list: Trip[]): string {
   const m = new Map<string, number>();
   for (const t of list) {
     const k = (t.materialName || "—").trim() || "—";
     m.set(k, (m.get(k) || 0) + 1);
   }
-  return [...m.entries()].map(([k, n]) => `${k} × ${n}`).join("  ·  ");
+  return [...m.entries()].map(([k, n]) => `${k} × ${n}`).join("    ");
 }
 
 export default function TripOverviewScreen() {
@@ -361,7 +361,7 @@ export default function TripOverviewScreen() {
             await pushSystemNotification({
               kind: "trip_assigned",
               title: "New trip assigned",
-              body: `${trip.customerName || "Customer"} · ${trip.materialName || "Material"} · ${tripDateISO(trip)}`,
+              body: `${trip.customerName || "Customer"}  ${trip.materialName || "Material"}  ${tripDateISO(trip)}`,
               href: "/driver-dashboard",
               targetRole: "driver",
               targetUserId: driver.userId,
@@ -412,7 +412,7 @@ export default function TripOverviewScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <ScreenHeader
         title="Trip Overview"
-        subtitle="New · Pending · Cancelled"
+        subtitle="New  Pending  Cancelled"
         onBack={() => router.back()}
       />
       <View style={styles.tabsRow}>
@@ -655,7 +655,7 @@ function TripCard({
         status={trip.status}
         testID={`trip-timeline-${trip.id}`}
       />
-      {/* "Supplier Paid ✓ · payee · date" — appears only once the
+      {/* "Supplier Paid ✓  payee  date" — appears only once the
           Pay Now QR flow has marked this trip's purchase paid. */}
       <TripPaidBadge trip={trip} testID={`trip-paid-badge-${trip.id}`} />
       {/* Loading-pin → End-pin great-circle distance, hidden until
@@ -704,7 +704,7 @@ function TripCard({
         <Text style={styles.rowText}>
           Trip Date: {formatDate(tripDateISO(trip))}
           {trip.cancelledAt
-            ? `  ·  Cancelled: ${formatDate(trip.cancelledAt)}`
+            ? `    Cancelled: ${formatDate(trip.cancelledAt)}`
             : ""}
         </Text>
       </View>

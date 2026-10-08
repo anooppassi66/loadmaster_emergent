@@ -27,8 +27,8 @@ import { useSyncedLoader } from "../src/sync";
 
 /**
  * Driver Allowance Grid — a load-wise ledger of every driver's bhatta
- * records. Columns: Date · Driver · Trip/Load · Amount · Status ·
- * Clear/Paid · Delete. Multiple loads on the same date stay as separate
+ * records. Columns: Date  Driver  Trip/Load  Amount  Status 
+ * Clear/Paid  Delete. Multiple loads on the same date stay as separate
  * rows. Pending and Paid are summarised at the top; rows sort newest-first.
  * All records live in driver_bhattas and sync across devices.
  */
@@ -112,7 +112,7 @@ export default function DriverAllowancesScreen() {
           toast.error(e?.message || "Could not delete.");
         }
       };
-      const msg = `${formatDate(r.date + "T00:00:00")} · ${driverName(r.driverId)} · ${formatCurrency(
+      const msg = `${formatDate(r.date + "T00:00:00")}  ${driverName(r.driverId)}  ${formatCurrency(
         r.amount,
       )} will be permanently removed. The driver and trip are not affected.`;
       if (typeof (globalThis as any).confirm === "function") {

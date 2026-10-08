@@ -124,7 +124,7 @@ export default function VehicleRoiScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Vehicle ROI"
-        subtitle="Profit per truck · idle days"
+        subtitle="Profit per truck  idle days"
         onBack={() => router.back()}
         right={
           <Pressable
@@ -158,10 +158,10 @@ export default function VehicleRoiScreen() {
             {formatCurrency(Math.abs(totals.profit))}
           </Text>
           <Text style={styles.summaryHint}>
-            {sorted.length} {sorted.length === 1 ? "vehicle" : "vehicles"} ·{" "}
-            {totals.trips} trip{totals.trips === 1 ? "" : "s"} · Revenue{" "}
+            {sorted.length} {sorted.length === 1 ? "vehicle" : "vehicles"} {" "}
+            {totals.trips} trip{totals.trips === 1 ? "" : "s"}  Revenue{" "}
             {formatCurrency(totals.revenue)}
-            {range !== "all" ? ` · ${rangeLabel[range]}` : ""}
+            {range !== "all" ? `  ${rangeLabel[range]}` : ""}
           </Text>
         </View>
 
@@ -408,7 +408,7 @@ function VehicleCard({
             {summary.vehicle.number}
           </Text>
           <Text style={styles.cardSub}>
-            {summary.tripCount} trip{summary.tripCount === 1 ? "" : "s"} ·{" "}
+            {summary.tripCount} trip{summary.tripCount === 1 ? "" : "s"} {" "}
             {summary.lastTripDate
               ? `Last ${formatDate(summary.lastTripDate)}`
               : "No trips"}

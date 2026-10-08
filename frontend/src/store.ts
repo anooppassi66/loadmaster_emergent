@@ -1248,7 +1248,7 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
         await pushSystemNotification({
           kind: "new_trip_created",
           title: "New Trip",
-          body: `${t.customerName || "Customer"} · ${t.materialName || "Material"} · ${(t.siteLocation || t.deliveryAddress || "-") as string}`,
+          body: `${t.customerName || "Customer"}  ${t.materialName || "Material"}  ${(t.siteLocation || t.deliveryAddress || "-") as string}`,
           href: `/add-trip?editId=${t.id}`,
           targetRole: role,
           excludeUserIds: me?.id ? [me.id] : undefined,
@@ -2956,7 +2956,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       kind: "trip",
       date: dayKeyOf(t.date),
       amount: -amt,
-      label: `Trip purchase · DC ${t.dcNo || "-"}`,
+      label: `Trip purchase  DC ${t.dcNo || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
       createdAt: t.createdAt,
     });
@@ -3178,7 +3178,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       advanceDate: e.advanceDate || null,
     });
   }
-  // Advance-paid trip purchases show as "Trip purchase · DC x" rows —
+  // Advance-paid trip purchases show as "Trip purchase  DC x" rows —
   // identical shape to the supervisor wallet feed.
   for (const t of advancePaidTrips) {
     const amt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
@@ -3187,7 +3187,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       kind: "trip",
       date: dayKeyOf(t.date),
       amount: -amt,
-      label: `Trip purchase · DC ${t.dcNo || "-"}`,
+      label: `Trip purchase  DC ${t.dcNo || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
       createdAt: t.createdAt,
     });
@@ -3699,7 +3699,7 @@ export async function addOrder(input: {
       await pushSystemNotification({
         kind: "new_order_created",
         title: "New Order",
-        body: `${cust?.name || "Customer"} · ${mat?.name || "Material"} · ${order.siteLocation || "-"}`,
+        body: `${cust?.name || "Customer"}  ${mat?.name || "Material"}  ${order.siteLocation || "-"}`,
         href: `/order-detail/${order.id}`,
         targetRole: role,
         excludeUserIds: me?.id ? [me.id] : undefined,

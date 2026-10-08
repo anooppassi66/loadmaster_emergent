@@ -881,7 +881,7 @@ export default function ProfileScreen() {
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.historyLine}>
-                      {e.success ? "Successful sign-in" : `Failed · ${e.reason}`}
+                      {e.success ? "Successful sign-in" : `Failed  ${e.reason}`}
                     </Text>
                     <Text style={styles.historySub}>
                       {new Date(e.createdAt).toLocaleString()}

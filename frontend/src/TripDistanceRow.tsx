@@ -1,5 +1,5 @@
 /**
- * TripDistanceRow — compact "🛣️ Route · 24 km" row for trip cards.
+ * TripDistanceRow — compact "🛣️ Route  24 km" row for trip cards.
  * Uses the great-circle distance between the saved Loading pin and
  * the End-Trip pin (falls back to the site pin if the trip was
  * created on the older Add Trip flow where only `siteLat/Lng` was

@@ -184,7 +184,7 @@ export function RouteMapModal({
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>Route Direction</Text>
             <Text style={styles.headerSub}>
-              Driving route · distance & travel time
+              Driving route  distance & travel time
             </Text>
           </View>
           <Ionicons name="navigate" size={20} color={colors.brand} />

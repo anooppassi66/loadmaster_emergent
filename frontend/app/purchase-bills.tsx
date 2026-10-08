@@ -100,7 +100,7 @@ export default function PurchaseBillsScreen() {
     if (typeof (globalThis as any).confirm === "function") {
       if (
         (globalThis as any).confirm(
-          `Delete purchase bill?\n${b.sellerName} · ${b.invoiceNo}. This cannot be undone.`,
+          `Delete purchase bill?\n${b.sellerName}  ${b.invoiceNo}. This cannot be undone.`,
         )
       ) {
         void doDelete();
@@ -109,7 +109,7 @@ export default function PurchaseBillsScreen() {
     }
     Alert.alert(
       "Delete purchase bill?",
-      `${b.sellerName} · ${b.invoiceNo}. This cannot be undone.`,
+      `${b.sellerName}  ${b.invoiceNo}. This cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -127,7 +127,7 @@ export default function PurchaseBillsScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Purchase Bills"
-        subtitle={`${pending.length} pending · ${filed.length} filed`}
+        subtitle={`${pending.length} pending  ${filed.length} filed`}
       />
       <View style={styles.tabsWrap}>
         <TabBtn
@@ -253,7 +253,7 @@ function BillCard({
             {bill.sellerName}
           </Text>
           <Text style={styles.cardMeta}>
-            {bill.invoiceNo} · {formatDate(bill.invoiceDate)}
+            {bill.invoiceNo}  {formatDate(bill.invoiceDate)}
           </Text>
           {bill.sellerGstin ? (
             <Text style={styles.cardGstin}>GSTIN: {bill.sellerGstin}</Text>
