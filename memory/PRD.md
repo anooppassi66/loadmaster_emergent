@@ -1,6 +1,14 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Trip Overview: stage-wise Loading/End-Trip workflow)
+- **Change Driver now shows only on NEW trips** (`/app/frontend/app/trip-overview.tsx`) — after loading starts it hides, so mid-trip driver swaps can't silently split bhatta/advance records.
+- **LOADING stage**: [Edit Loading] (outline) + [End Trip] (primary). Edit Loading reopens the Start sheet pre-filled (`mode="edit"` on `StartTripSheet`, `/app/frontend/src/TripFlowSheets.tsx`): title "Edit Loading", "Save Changes" button, status untouched, **trip-linked bhatta prefilled and idempotently updated** (never duplicates; clearing the amount deletes the record). Changing the driver inside Edit Loading shows a warning that bhatta/advance move to the new driver.
+- **End Trip sheet gains "Unloading Date"** (default trip day) → saved as `trip.unloadingDate` + `completedAt` timestamp (new fields on frontend type + backend Trip model). Trip is COMPLETED only when the site pin is saved (unchanged guard).
+- **COMPLETED stage**: [Edit Delivery] (outline) + [Save & Move to Draft] (green). Edit Delivery (`mode="edit"` on `EndTripSheet`) fixes site/date/POD without touching status; completedAt preserved.
+- Verified live end-to-end (test trip): new → loading (GPS + qty/rate + bhatta 500) → Edit Loading (bhatta 500→700, single record) → End Trip (site GPS + unloading date + 7.8km route) → completed → Edit Delivery. Test data cleaned up afterwards.
+
+
 ## Latest changes (Oct 2026 — All-pages regression sweep + P&L chips fit fix)
 - **Full all-pages test (iteration_56)**: 12/12 checks passed, 0 console errors — Inter font gate (0 direct RN Text imports; all text computes to Inter), zero "·" dots on all 10 screens, login hero spacing, Home navy header edge-to-edge, Trips/Customers/P&L, Add Trip (no Recent routes), Create Invoice (INV-023 prefill, editable, custom INV-099 saved), Create Bill dot-matrix preview, Drivers (LOGIN badges), Profile (ⓘ popups, no sign-in section).
 - **P&L chips overflow fix**: 5 range chips now fit one phone-width row — shorter chip labels ("This Month"/"Last Month"; hero keeps full "Month till date"/"Previous month"), chip padding 16→10 + font 12→11, and the Filter button moved into the "Daily Breakdown" section header.

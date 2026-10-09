@@ -185,6 +185,12 @@ export type Trip = {
   invoicedAt?: string | null;
   approvedByUserId?: string | null;
   approvedAt?: string | null;
+  /** "YYYY-MM-DD" — delivery/unloading date picked on the End Trip
+   *  sheet (defaults to the end day; editable via Edit Delivery). */
+  unloadingDate?: string | null;
+  /** ISO timestamp — when Trip End was pressed. Set once; Edit
+   *  Delivery keeps the original. */
+  completedAt?: string | null;
   /** Free-form site label captured on the quick Create-New-Trip
    *  form. Used to pre-fill the Delivery Location and shown on the
    *  in-app notification card. */

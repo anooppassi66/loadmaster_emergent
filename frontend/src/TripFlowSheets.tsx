@@ -53,7 +53,9 @@ import {
 import {
   addBhatta,
   addLoadingPoint,
+  deleteBhatta,
   formatCurrency,
+  listBhattas,
   listDriverAdvanceCards,
   listDrivers,
   listLoadingPoints,
@@ -163,6 +165,7 @@ export function StartTripSheet({
   onDone,
   lockDriver,
   startedBy,
+  mode = "start",
 }: {
   visible: boolean;
   trip: Trip | null;
@@ -172,6 +175,11 @@ export function StartTripSheet({
   lockDriver?: { id: string; name: string } | null;
   /** Stamped on the trip when a driver starts their own load. */
   startedBy?: { userId: string; name: string } | null;
+  /** "start" (default) flips a new trip into loading; "edit" reopens the
+   *  same sheet for a trip that is ALREADY loading — fixes entry mistakes
+   *  (date/vehicle/driver/bhatta/loading point/purchase details) without
+   *  changing status. Trip-linked bhatta stays idempotent either way. */
+  mode?: "start" | "edit";
 }) {
   const toast = useToast();
   const [dateKey, setDateKey] = useState("");
@@ -230,7 +238,6 @@ export function StartTripSheet({
     setVehicleId(trip.vehicleId ?? null);
     setDriverId(lockDriver?.id ?? trip.driverId ?? null);
     setDriverName(lockDriver?.name ?? trip.driverName ?? "");
-    setBhattaAmt("");
     setLpId(trip.loadingPointId ?? null);
     setLpName(trip.loadingPointName || "");
     setLpLat(trip.loadingLat ?? null);
@@ -247,6 +254,18 @@ export function StartTripSheet({
     setPaymentSource(
       trip.paymentSource === "admin_paid" ? "admin_paid" : "advance",
     );
+    // Edit Loading: prefill the trip-linked bhatta so the amount can be
+    // corrected (addBhatta updates that same record — never duplicates).
+    if (mode === "edit") {
+      listBhattas()
+        .then((bs) => {
+          const b = bs.find((x) => x.tripId === trip.id);
+          setBhattaAmt(b ? String(b.amount) : "");
+        })
+        .catch(() => {});
+    } else {
+      setBhattaAmt("");
+    }
     // Trips are stored in tons, so the sheet always opens on M.Ton.
     setWeightUnit("ton");
     setErrors({});
@@ -264,7 +283,7 @@ export function StartTripSheet({
     // and a prefill re-run here would WIPE the fields the user just
     // entered (this exact race erased the loading point right after
     // "Use current location" saved it).
-  }, [visible, trip, lockDriver?.id, lockDriver?.name]);
+  }, [visible, trip, lockDriver?.id, lockDriver?.name, mode]);
 
   // Advance wallet — follows the SELECTED driver for EVERY role
   // (client rule, Oct 2026): as soon as a driver name is picked, the
@@ -564,13 +583,17 @@ export function StartTripSheet({
         // supervisor's own wallet never double-counts the purchase.
         paymentSource,
         advanceWalletDriverId: paymentSource === "advance" ? drvId : null,
+        // Both modes land on "loading" — Edit Loading only exists for
+        // trips that are already loading, so the status never regresses.
         status: "loading",
-        ...(startedBy
+        ...(startedBy && mode === "start"
           ? { loadingByUserId: startedBy.userId, loadingByName: startedBy.name }
           : {}),
       });
       // Optional driver bhatta — same auto-entry convention as Add Trip
       // (trip-linked, so it counts as a load on the bhatta ledger).
+      // addBhatta is idempotent for trip-linked rows: Edit Loading
+      // updates the same record (and moves it to a corrected driver).
       const amt = Number(bhattaAmt) || 0;
       if (amt > 0) {
         const loadLabel = `${trip.dcNo ? `DC ${trip.dcNo}` : "Load"}${
@@ -583,8 +606,14 @@ export function StartTripSheet({
           tripId: trip.id,
           tripLabel: loadLabel,
         });
+      } else if (mode === "edit") {
+        // Bhatta cleared during Edit Loading — remove the trip-linked
+        // record entirely so the driver's ledger doesn't keep a stale load.
+        const bs = await listBhattas();
+        const b = bs.find((x) => x.tripId === trip.id);
+        if (b) await deleteBhatta(b.id);
       }
-      toast.success("Trip started");
+      toast.success(mode === "edit" ? "Loading details updated" : "Trip started");
       await onDone();
       // Saved — the camera-survival draft is no longer needed.
       clearDraft();
@@ -613,6 +642,7 @@ export function StartTripSheet({
     paymentSource,
     startedBy,
     bhattaAmt,
+    mode,
     clearDraft,
     toast,
     onDone,
@@ -622,7 +652,7 @@ export function StartTripSheet({
   return (
     <SheetShell
       visible={visible}
-      title="Loading"
+      title={mode === "edit" ? "Edit Loading" : "Loading"}
       onClose={() => {
         // User-initiated close = discard the camera-survival draft.
         clearDraft();
@@ -681,9 +711,20 @@ export function StartTripSheet({
           />
         </View>
       </View>
+      {/* Edit Loading — changing the driver mid-trip moves the
+          trip-linked bhatta & advance to the new driver. Warn so it
+          never happens by accident. */}
+      {mode === "edit" &&
+      !lockDriver &&
+      driverId &&
+      trip?.driverId &&
+      driverId !== trip.driverId ? (
+        <Text style={styles.paymentSourceWarn}>
+          ⚠️ Driver change — this trip&apos;s bhatta &amp; advance records
+          will move to the newly selected driver.
+        </Text>
+      ) : null}
       <View style={{ height: spacing.sm }} />
-      {/* Loading Point — same map-picker design as the Add Trip page
-          (bordered card, bold label, map icon + mono text box). */}
       <View style={styles.groupCard}>
         <Text style={styles.gpsLabel}>Loading Point *</Text>
         <Pressable
@@ -858,8 +899,14 @@ export function StartTripSheet({
           <ActivityIndicator color="#FFFFFF" />
         ) : (
           <>
-            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-            <Text style={styles.primaryBtnText}>Start Trip</Text>
+            <Ionicons
+              name={mode === "edit" ? "checkmark" : "arrow-forward"}
+              size={16}
+              color="#FFFFFF"
+            />
+            <Text style={styles.primaryBtnText}>
+              {mode === "edit" ? "Save Changes" : "Start Trip"}
+            </Text>
           </>
         )}
       </Pressable>
@@ -915,11 +962,16 @@ export function EndTripSheet({
   trip,
   onClose,
   onDone,
+  mode = "end",
 }: {
   visible: boolean;
   trip: Trip | null;
   onClose: () => void;
   onDone: () => void | Promise<void>;
+  /** "end" (default) completes a loading trip; "edit" reopens the sheet
+   *  for an ALREADY completed trip so site/date/photo mistakes can be
+   *  fixed without touching the status. */
+  mode?: "end" | "edit";
 }) {
   const toast = useToast();
   const [lat, setLat] = useState<number | null>(null);
@@ -933,6 +985,10 @@ export function EndTripSheet({
   const [podPhoto, setPodPhoto] = useState<string | undefined>(undefined);
   // GPS capture in progress for the "Use current location" action.
   const [capturingGps, setCapturingGps] = useState(false);
+  // Unloading date — defaults to the trip day (end mode) or the saved
+  // value (edit mode), so the ledger lands the delivery on the day the
+  // material actually reached the site.
+  const [unloadKey, setUnloadKey] = useState("");
 
   useEffect(() => {
     if (!visible || !trip) return;
@@ -940,6 +996,7 @@ export function EndTripSheet({
     setLng(trip.deliveryLng ?? null);
     setAddress(trip.deliveryAddress || "");
     setPodPhoto(trip.podPhoto);
+    setUnloadKey(trip.unloadingDate || toKey(trip.date));
     setLocError(null);
     setBusy(false);
   }, [visible, trip]);
@@ -1017,9 +1074,20 @@ export function EndTripSheet({
               ),
             }
           : {}),
+        // Unloading date — ledger day for the delivery. completedAt is
+        // stamped once at Trip End and preserved by Edit Delivery.
+        unloadingDate: unloadKey || toKey(trip.date),
+        completedAt:
+          mode === "edit" && trip.completedAt
+            ? trip.completedAt
+            : new Date().toISOString(),
         status: "completed",
       });
-      toast.success("Trip ended — marked Completed");
+      toast.success(
+        mode === "edit"
+          ? "Delivery details updated"
+          : "Trip ended — marked Completed",
+      );
       await onDone();
       onClose();
     } catch (e: any) {
@@ -1027,12 +1095,12 @@ export function EndTripSheet({
     } finally {
       setBusy(false);
     }
-  }, [trip, busy, lat, lng, address, podPhoto, toast, onDone, onClose]);
+  }, [trip, busy, lat, lng, address, podPhoto, unloadKey, mode, toast, onDone, onClose]);
 
   return (
     <SheetShell
       visible={visible}
-      title="End Trip"
+      title={mode === "edit" ? "Edit Delivery" : "End Trip"}
       onClose={onClose}
       testID="end-trip-sheet"
     >
@@ -1119,6 +1187,16 @@ export function EndTripSheet({
         })()}
       </View>
 
+      {/* Unloading Date — the ledger day for this delivery. Defaults to
+          the trip day; the driver/admin can backdate when unloading
+          actually happened on a different day. */}
+      <DateField
+        testID="end-trip-unloading-date"
+        label="Unloading Date *"
+        value={keyToDmy(unloadKey)}
+        onChange={(dmy) => setUnloadKey(toKey(dmy))}
+      />
+
       {/* POD — Proof of Delivery photo (optional). Same Choose Photo
           popup (Camera / Gallery) as the Weigh Slip on the Loading
           sheet, with AppLock suspension built in. */}
@@ -1145,7 +1223,9 @@ export function EndTripSheet({
         ) : (
           <>
             <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-            <Text style={styles.primaryBtnText}>Trip End</Text>
+            <Text style={styles.primaryBtnText}>
+              {mode === "edit" ? "Save Changes" : "Trip End"}
+            </Text>
           </>
         )}
       </Pressable>

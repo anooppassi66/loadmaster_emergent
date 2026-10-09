@@ -142,6 +142,11 @@ export default function TripOverviewScreen() {
   // Loading → End Trip bottom-sheet flow: which trip is in which sheet.
   const [startTripTarget, setStartTripTarget] = useState<Trip | null>(null);
   const [endTripTarget, setEndTripTarget] = useState<Trip | null>(null);
+  // Sheet modes — "edit" reopens the same sheets for an in-flight
+  // (Edit Loading) or completed (Edit Delivery) trip WITHOUT flipping
+  // its status, so entry mistakes can be fixed in place.
+  const [startSheetMode, setStartSheetMode] = useState<"start" | "edit">("start");
+  const [endSheetMode, setEndSheetMode] = useState<"end" | "edit">("end");
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -514,8 +519,22 @@ export default function TripOverviewScreen() {
                       ? undefined
                       : () => setAssignTarget(t)
                   }
-                  onStartTrip={() => setStartTripTarget(t)}
-                  onEndTrip={() => setEndTripTarget(t)}
+                  onStartTrip={() => {
+                    setStartSheetMode("start");
+                    setStartTripTarget(t);
+                  }}
+                  onEndTrip={() => {
+                    setEndSheetMode("end");
+                    setEndTripTarget(t);
+                  }}
+                  onEditLoading={() => {
+                    setStartSheetMode("edit");
+                    setStartTripTarget(t);
+                  }}
+                  onEditDelivery={() => {
+                    setEndSheetMode("edit");
+                    setEndTripTarget(t);
+                  }}
                   onMoveDraft={() => onMoveDraft(t)}
                 />
               ))}
@@ -563,12 +582,14 @@ export default function TripOverviewScreen() {
       <StartTripSheet
         visible={!!startTripTarget}
         trip={startTripTarget}
+        mode={startSheetMode}
         onClose={() => setStartTripTarget(null)}
         onDone={load}
       />
       <EndTripSheet
         visible={!!endTripTarget}
         trip={endTripTarget}
+        mode={endSheetMode}
         onClose={() => setEndTripTarget(null)}
         onDone={load}
       />
@@ -588,6 +609,8 @@ function TripCard({
   onAssign,
   onStartTrip,
   onEndTrip,
+  onEditLoading,
+  onEditDelivery,
   onMoveDraft,
 }: {
   trip: Trip;
@@ -601,6 +624,8 @@ function TripCard({
   onAssign?: () => void;
   onStartTrip?: () => void;
   onEndTrip?: () => void;
+  onEditLoading?: () => void;
+  onEditDelivery?: () => void;
   onMoveDraft?: () => void;
 }) {
   return (
@@ -722,9 +747,21 @@ function TripCard({
           Flow: "new" → Loading opens the Start Trip sheet; "loading" →
           End Trip opens the End Trip sheet; "completed" → only the
           Save & Move to Draft button shows. */}
+      {/* Action row — stage-wise (Oct 2026 workflow):
+          - NEW       → Assign/Change Driver + Loading. The driver can
+                        still be swapped freely here — nothing (bhatta,
+                        advance) is recorded against them yet.
+          - LOADING   → Edit Loading (fix entry mistakes, incl. a warned
+                        driver swap inside the sheet) + End Trip. The
+                        standalone Change Driver button hides from here
+                        on so mid-trip swaps never split records.
+          - COMPLETED → Edit Delivery (site / unloading date / POD) +
+                        Save & Move to Draft.
+          `onCancel` still gates the row — only non-cancelled tabs
+          render it. */}
       {onCancel ? (
         <View style={styles.actionRow}>
-          {onAssign ? (
+          {onAssign && trip.status === "new" ? (
             <Pressable
               testID={`trip-assign-${trip.id}`}
               onPress={(e) => {
@@ -752,45 +789,93 @@ function TripCard({
               </Text>
             </Pressable>
           ) : null}
-          {trip.status === "completed" ? (
-            <Pressable
-              testID={`trip-move-draft-${trip.id}`}
-              onPress={(e) => {
-                e.stopPropagation();
-                onMoveDraft?.();
-              }}
-              style={({ pressed }) => [
-                styles.smallPrimary,
-                { backgroundColor: "#16A34A" },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
-              <Text style={styles.smallPrimaryText}>Save & Move to Draft</Text>
-            </Pressable>
-          ) : (
+          {trip.status === "new" ? (
             <Pressable
               testID={`trip-loading-${trip.id}`}
               onPress={(e) => {
                 e.stopPropagation();
-                if (trip.status === "loading") onEndTrip?.();
-                else onStartTrip?.();
+                onStartTrip?.();
               }}
               style={({ pressed }) => [
                 styles.smallPrimary,
+                { flex: 1 },
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons
-                name={trip.status === "loading" ? "stop-circle-outline" : "arrow-forward"}
-                size={14}
-                color="#FFFFFF"
-              />
-              <Text style={styles.smallPrimaryText}>
-                {trip.status === "loading" ? "End Trip" : "Loading"}
-              </Text>
+              <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+              <Text style={styles.smallPrimaryText}>Loading</Text>
             </Pressable>
-          )}
+          ) : null}
+          {trip.status === "loading" ? (
+            <>
+              {onEditLoading ? (
+                <Pressable
+                  testID={`trip-edit-loading-${trip.id}`}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onEditLoading();
+                  }}
+                  style={({ pressed }) => [
+                    styles.smallOutline,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons name="create-outline" size={13} color={colors.brand} />
+                  <Text style={styles.smallOutlineText}>Edit Loading</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                testID={`trip-end-${trip.id}`}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onEndTrip?.();
+                }}
+                style={({ pressed }) => [
+                  styles.smallPrimary,
+                  { flex: 1 },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="stop-circle-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.smallPrimaryText}>End Trip</Text>
+              </Pressable>
+            </>
+          ) : null}
+          {trip.status === "completed" ? (
+            <>
+              {onEditDelivery ? (
+                <Pressable
+                  testID={`trip-edit-delivery-${trip.id}`}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onEditDelivery();
+                  }}
+                  style={({ pressed }) => [
+                    styles.smallOutline,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons name="create-outline" size={13} color={colors.brand} />
+                  <Text style={styles.smallOutlineText}>Edit Delivery</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                testID={`trip-move-draft-${trip.id}`}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onMoveDraft?.();
+                }}
+                style={({ pressed }) => [
+                  styles.smallPrimary,
+                  { flex: 1, backgroundColor: "#16A34A" },
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="checkmark-done" size={14} color="#FFFFFF" />
+                <Text style={styles.smallPrimaryText}>Save & Move to Draft</Text>
+              </Pressable>
+            </>
+          ) : null}
         </View>
       ) : (
         /* Cancelled cards — Reload reopens the trip back at the Loading
@@ -984,6 +1069,24 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 14,
     borderRadius: 8,
+  },
+  smallOutline: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brand,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  smallOutlineText: {
+    color: colors.brand,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
   smallPrimaryText: {
     color: "#FFFFFF",

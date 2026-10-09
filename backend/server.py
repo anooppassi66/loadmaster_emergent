@@ -471,6 +471,12 @@ class Trip(BaseModel):
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
     podPhoto: Optional[str] = None  # proof-of-delivery photo from the End Trip sheet
+    # "YYYY-MM-DD" — delivery/unloading date picked on the End Trip sheet
+    # (defaults to the end day; editable so ledgers show the real day).
+    unloadingDate: Optional[str] = None
+    # ISO timestamp — when the trip was ended (Trip End pressed). Set once;
+    # Edit Delivery keeps the original.
+    completedAt: Optional[str] = None
     siteLandmark: Optional[str] = ""
     distanceKm: Optional[float] = None
     materialId: str
