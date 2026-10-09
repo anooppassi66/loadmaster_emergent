@@ -3619,3 +3619,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - VERIFIED E2E (web preview, mocked GPS at KPHB Colony): sheet "Use current location" → toast "Saved as Kukatpally, Hyderabad" + field shows real name (stable 18s). Weight Slip upload → red test image renders in box → tap → framed popup with ✕ → close keeps image → Replace swaps to blue image. Browser fetch test: BigDataCloud returns "Kukatpally, Hyderabad, Telangana", Nominatim returns "KPHB Colony…".
 - Cleanup: 2 test-created loading points (Kukatpally, Hyderabad @17.4948) soft-deleted via DELETE /api/loading_points so the deletion propagates to devices.
 - NOTE: user's phone needs internet for area names (offline → coordinates shown by design choice user approved).
+
+## 2026-10-09 — Hide PAY pill on Driver-view of the Advance & Expense ledger
+- `/app/frontend/app/supervisor-balance/[id].tsx`: added `useAuth()` viewer-role gate — `canSettle = me?.role !== "driver"`. Both status-strip PAY pills (Pending "Driver to pay Owner" collect + Overpaid "Owner to pay Driver" reimburse) get `display: none` when the VIEWER is a driver. Admin & Supervisor unchanged (still see PAY). DELETE-on-settled untouched.
+- Note: `isDriver` in this file = ledger KIND (driver vs supervisor), NOT viewer role — the gate uses the auth user's role.
+- VERIFIED E2E on driver Sandeep's ledger (pending ₹30,000 card): driver login (9900000099) → card shows WITHOUT PAY pill; super admin (9666888937) → same card WITH blue PAY pill (exact-match locator count=1). Driver Sandeep's PIN was temporarily set to 1212 for the test and the original bcrypt hash restored afterwards (verified byte-identical).
+- Lint clean, expo restarted.

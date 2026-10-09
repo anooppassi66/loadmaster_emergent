@@ -40,6 +40,7 @@ import { DateField } from "../../src/DateField";
 import { colors, radius, spacing } from "../../src/theme";
 import { useToast } from "../../src/Toast";
 import { useSyncedLoader } from "../../src/sync";
+import { useAuth } from "../../src/auth";
 
 /**
  * Detail page for a single supervisor's advance & expense ledger.
@@ -61,6 +62,12 @@ export default function SupervisorBalanceDetailScreen() {
   const kind: "supervisor" | "driver" =
     params.type === "driver" ? "driver" : "supervisor";
   const isDriver = kind === "driver";
+
+  // VIEWER's role — settlements are an owner-side action, so the PAY
+  // pill is hidden when a DRIVER is viewing the ledger (client rule,
+  // Oct 2026). Admin and Supervisor keep seeing it exactly as before.
+  const { user: me } = useAuth();
+  const canSettle = me?.role !== "driver";
 
   const [supervisor, setSupervisor] = useState<User | null>(null);
   // Only set when kind=driver. Carries the display name + optional
@@ -1110,6 +1117,7 @@ export default function SupervisorBalanceDetailScreen() {
                       style={({ pressed }) => [
                         styles.advSecPayPill,
                         pressed && { opacity: 0.85 },
+                        !canSettle && { display: "none" },
                       ]}
                     >
                       <View style={styles.advSecPayPillIcon}>
@@ -1161,6 +1169,7 @@ export default function SupervisorBalanceDetailScreen() {
                       style={({ pressed }) => [
                         styles.advSecPayPill,
                         pressed && { opacity: 0.85 },
+                        !canSettle && { display: "none" },
                       ]}
                     >
                       <View style={styles.advSecPayPillIcon}>
