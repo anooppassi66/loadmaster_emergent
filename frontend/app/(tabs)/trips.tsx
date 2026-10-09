@@ -24,6 +24,7 @@ import {
   listUsers,
   listVehicles,
   signOut,
+  updateTrip,
 } from "../../src/store";
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
@@ -546,7 +547,36 @@ export default function TripsScreen() {
         icon: "✓",
         tone: "brand",
         testID: "trip-approve",
-        onPress: () => router.push(`/add-trip?editId=${trip.id}`),
+        onPress: async () => {
+          // One-tap publish only when the draft already carries Sale
+          // Qty + Rate. Supervisor drafts are saved with sale side = 0,
+          // so those route to the Approve form where the admin enters
+          // the rate — publishing them directly would write a ₹0 trip
+          // into the customer ledger.
+          const saleQty = Number(trip.quantity || 0);
+          const saleRate = Number(trip.rate || 0);
+          if (!(saleQty > 0 && saleRate > 0)) {
+            toast.show("Enter Sale Qty & Rate to approve this draft");
+            router.push(`/add-trip?editId=${trip.id}`);
+            return;
+          }
+          try {
+            const cust = customers.find((c) => c.id === trip.customerId);
+            await updateTrip(trip.id, {
+              status: "published",
+              amount: saleQty * saleRate,
+              billType:
+                trip.billType ||
+                (cust?.customerType === "gst" ? "gst" : "non_gst"),
+              approvedByUserId: me?.id || null,
+              approvedAt: new Date().toISOString(),
+            });
+            toast.success("Trip approved & published ✅");
+            load();
+          } catch (err: any) {
+            toast.error(err?.message || "Could not publish the draft");
+          }
+        },
       });
     }
 
