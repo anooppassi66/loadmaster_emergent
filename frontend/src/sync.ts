@@ -210,7 +210,10 @@ export async function flushOutbox(): Promise<{ sent: number; failed: number }> {
       const isPermanent =
         /not found/i.test(msg) ||
         /already exists/i.test(msg) ||
-        /uses this password/i.test(msg);
+        /uses this password/i.test(msg) ||
+        // One-active-trip-per-driver rule: retrying can never help once
+        // another load is active, so drop instead of looping forever.
+        /active trip/i.test(msg);
       if (isPermanent) {
         // Drop permanently-failed ops — nothing we can do.
         continue;
@@ -596,6 +599,7 @@ export async function pushUpdate(entity: string, id: string, patch: any) {
       /uses this password/i.test(msg) ||
       /is required/i.test(msg) ||
       /awaiting.*approval/i.test(msg) ||
+      /active trip/i.test(msg) ||
       /not approved/i.test(msg);
     if (isSemantic) {
       throw e;

@@ -310,6 +310,17 @@ export default function DriverDashboardScreen() {
     return g;
   }, [trips]);
 
+  // ONE ACTIVE LOAD PER DRIVER (client rule, Oct 2026): while any trip
+  // sits in "loading", every other assigned load's Start Loading button
+  // is locked. End Trip / Submit for Review stay enabled — those CLOSE
+  // the active trip, which is exactly what unlocks the next load. The
+  // backend enforces the same rule for driver actors (see server.py
+  // _enforce_single_active_trip), so it holds across devices/refreshes.
+  const activeLoadingTripId = useMemo(() => {
+    const t = trips.find((x) => (x.status || "new") === "loading");
+    return t?.id ?? null;
+  }, [trips]);
+
   const activeLoadsTab: "new" | "loading" | "review" =
     loadsTab ??
     (loadsGroups.new.length
@@ -1543,29 +1554,52 @@ export default function DriverDashboardScreen() {
                         </Text>
                       </Pressable>
                     ) : (
-                      <Pressable
-                        testID={`driver-trip-loading-${t.id}`}
-                        onPress={() =>
-                          st === "loading"
-                            ? setEndTripTarget(t)
-                            : setStartTripTarget(t)
-                        }
-                        style={({ pressed }) => [
-                          styles.tripLoadingBtn,
-                          pressed && { opacity: 0.9 },
-                        ]}
-                      >
-                        <Ionicons
-                          name={
-                            st === "loading" ? "stop-circle-outline" : "arrow-forward"
-                          }
-                          size={15}
-                          color="#FFFFFF"
-                        />
-                        <Text style={styles.tripLoadingBtnText}>
-                          {st === "loading" ? "End Trip" : "Start Loading"}
-                        </Text>
-                      </Pressable>
+                      (() => {
+                        // Start Loading locks while another load is in
+                        // "loading". The button STAYS tappable so the
+                        // driver gets the explaining toast instead of a
+                        // dead control.
+                        const startLocked =
+                          st === "new" && activeLoadingTripId !== null;
+                        return (
+                          <Pressable
+                            testID={`driver-trip-loading-${t.id}`}
+                            onPress={() => {
+                              if (st === "loading") {
+                                setEndTripTarget(t);
+                                return;
+                              }
+                              if (startLocked) {
+                                toast.error(
+                                  "Please complete your current trip before starting the next load.",
+                                );
+                                return;
+                              }
+                              setStartTripTarget(t);
+                            }}
+                            style={({ pressed }) => [
+                              styles.tripLoadingBtn,
+                              startLocked && styles.tripLoadingBtnLocked,
+                              pressed && { opacity: 0.9 },
+                            ]}
+                          >
+                            <Ionicons
+                              name={
+                                st === "loading"
+                                  ? "stop-circle-outline"
+                                  : startLocked
+                                    ? "lock-closed-outline"
+                                    : "arrow-forward"
+                              }
+                              size={15}
+                              color="#FFFFFF"
+                            />
+                            <Text style={styles.tripLoadingBtnText}>
+                              {st === "loading" ? "End Trip" : "Start Loading"}
+                            </Text>
+                          </Pressable>
+                        );
+                      })()
                     )}
                   </View>
                 ) : st === "draft" ? (
@@ -2651,6 +2685,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: radius.md,
     backgroundColor: "#2563EB",
+  },
+  // Locked Start Loading — same size/shape, just greyed with a lock
+  // icon while another load is active (one-active-load rule).
+  tripLoadingBtnLocked: {
+    backgroundColor: colors.muted,
   },
   tripLoadingBtnText: {
     color: "#FFFFFF",

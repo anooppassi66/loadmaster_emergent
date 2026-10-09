@@ -1632,6 +1632,45 @@ async def delete_user(uid: str):
 
 # ---------- Generic CRUD helper ----------
 
+
+async def _enforce_single_active_trip(
+    oid: Optional[str],
+    body: Dict[str, Any],
+    actor: Optional[Dict[str, Any]],
+    target: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Client rule (Oct 2026): a DRIVER may have only ONE trip in
+    "loading" at a time. Enforced server-side so the rule holds across
+    devices and page refreshes, not just in the UI.
+
+    Only DRIVER actors are gated — admin/supervisor devices (and
+    legacy clients that send no X-User-Id) are exempt by design: the
+    office may deliberately start a second load for a driver."""
+    if body.get("status") != "loading":
+        return
+    if not actor or actor.get("role") != "driver":
+        return
+    driver_id = body.get("driverId") or (target or {}).get("driverId")
+    if not driver_id:
+        return
+    q: Dict[str, Any] = {
+        "driverId": driver_id,
+        "status": "loading",
+        "deleted": {"$ne": True},
+    }
+    if oid:
+        q["id"] = {"$ne": oid}
+    clash = await db.trips.find_one(q)
+    if clash:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Driver already has an active trip (DC {clash.get('dcNo') or '—'}). "
+                "Please complete your current trip before starting the next load."
+            ),
+        )
+
+
 def make_crud(name: str, collection: str, ModelCls):
     """Register list/create/update/delete for a collection."""
 
@@ -1733,6 +1772,8 @@ def make_crud(name: str, collection: str, ModelCls):
                         if digits:
                             nums.append(int(digits))
                     payload["dcNo"] = str((max(nums) if nums else 0) + 1)
+        if collection == "trips":
+            await _enforce_single_active_trip(None, payload, actor)
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so
         # strip it before returning (FastAPI can't serialize ObjectId).
@@ -1750,6 +1791,8 @@ def make_crud(name: str, collection: str, ModelCls):
         body.pop("id", None)
         body.pop("createdAt", None)
         body["updatedAt"] = now_iso()
+        if collection == "trips":
+            await _enforce_single_active_trip(oid, body, actor, target)
         await db[collection].update_one({"id": oid}, {"$set": body})
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
