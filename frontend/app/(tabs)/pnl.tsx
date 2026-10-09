@@ -532,36 +532,11 @@ export default function PnLScreen() {
                     range === r && { color: colors.onBrand },
                   ]}
                 >
-                  {rangeLabel(r)}
+                  {rangeChipLabel(r)}
                 </Text>
               </Pressable>
             ))}
           </ScrollView>
-          <Pressable
-            testID="pnl-filter-btn"
-            onPress={() => setFilterOpen(true)}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.filterBtn,
-              activeFilterCount > 0 && styles.filterBtnActive,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons
-              name="options-outline"
-              size={18}
-              color={
-                activeFilterCount > 0
-                  ? colors.brand
-                  : colors.onSurfaceSecondary
-              }
-            />
-            {activeFilterCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-              </View>
-            ) : null}
-          </Pressable>
         </View>
 
         {activeFilterCount > 0 ? (
@@ -626,7 +601,36 @@ export default function PnLScreen() {
 
         {/* Breakdown card */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Daily Breakdown</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Daily Breakdown</Text>
+            {/* Filter button lives here (not next to the range chips) so
+                all five range chips fit on one phone-width row. */}
+            <Pressable
+              testID="pnl-filter-btn"
+              onPress={() => setFilterOpen(true)}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.filterBtn,
+                activeFilterCount > 0 && styles.filterBtnActive,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name="options-outline"
+                size={18}
+                color={
+                  activeFilterCount > 0
+                    ? colors.brand
+                    : colors.onSurfaceSecondary
+                }
+              />
+              {activeFilterCount > 0 ? (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          </View>
           {!firstLoadDone && filtered.length === 0 ? (
             <ListSkeleton rows={3} />
           ) : filtered.length === 0 ? (
@@ -908,6 +912,14 @@ function rangeLabel(r: Range): string {
   return "All";
 }
 
+/** Shorter chip labels so all five ranges fit a phone-width row
+ *  (hero card still uses the full `rangeLabel`). */
+function rangeChipLabel(r: Range): string {
+  if (r === "mtd") return "This Month";
+  if (r === "prevMonth") return "Last Month";
+  return rangeLabel(r);
+}
+
 const styles = StyleSheet.create({
   headerCta: {
     paddingHorizontal: spacing.md,
@@ -986,7 +998,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: spacing.md - 4,
   },
   filterBtnActive: {
     borderColor: colors.brand,
@@ -1100,7 +1111,7 @@ const styles = StyleSheet.create({
   chip: {
     flexShrink: 0,
     height: 36,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1108,7 +1119,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  chipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 12 },
+  chipText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 11 },
   section: { paddingHorizontal: spacing.lg, marginTop: spacing.md },
   sectionHeaderRow: {
     flexDirection: "row",

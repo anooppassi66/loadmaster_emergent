@@ -241,15 +241,18 @@ export default function HomeScreen() {
   );
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <View style={styles.root}>
       {/* Fixed header — brand row stays pinned while the page scrolls.
-          For supervisors the sub-line shows their own name instead of
-          the generic "Business Ledger". */}
+          The navy gradient paints edge-to-edge behind the status bar
+          (inset padding lives INSIDE the header, not on the root) so no
+          white strip shows at the top of the phone. For supervisors the
+          sub-line shows their own name instead of the generic
+          "Business Ledger". */}
       <LinearGradient
         colors={[colors.brand, colors.surfaceInverse]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.fixedHeader}
+        style={[styles.fixedHeader, { paddingTop: insets.top + spacing.lg }]}
       >
         <View style={styles.heroBrandRow}>
           <Pressable

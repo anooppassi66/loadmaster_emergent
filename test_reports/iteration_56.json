@@ -1,0 +1,62 @@
+{
+  "summary": "Iteration 56 — ALL-PAGES regression sweep (frontend-only, live at 390x844, admin Ravi 9666505054/9666, app-lock 9666 handled after every navigation). (1) INTER FONT: src/AppText.tsx gate verified — zero direct `Text` imports from react-native (34 files alias AppText as Text); live DOM computed-style audit on Login + Home: every text-bearing leaf element uses Inter-Regular/Medium/SemiBold/Bold or icon fonts (Times New Roman/Arial only appear on non-text containers as browser defaults). (2) MIDDLE DOTS: grep of app/ + src/ = ZERO '·' in source; live DOM scan on all 10 visited screens = 0 occurrences everywhere. (3) LOGIN: LoadMaster logo + truck hero with top breathing room (heroTopGap code login.tsx:62-65, StatusBar dark/white :337), Welcome card, no scroll, no console errors. (4) HOME: navy header edge-to-edge from y=0 with logo + 'Prasara Aggregates' + Business Ledger (inset moved inside header — index.tsx:255 paddingTop: insets.top + spacing.lg ✓), NET BALANCE card, 3 stat cards, Quick Actions grid (12 items), Recent Payments, Customers preview — no truncation, no overlap, no dots. (5) TRIPS: chips are Draft/Non-GST/GST (matches code design trips.tsx:130-131 — request doc listed stale 'All/Active/DC/Approvals'), empty state renders. (6) CUSTOMERS: list + search bar render. (7) P&L: all 5 range chips (pnl-range-today/yesterday/mtd/prevMonth/all) tapped — hero label + amounts update correctly each time (NET PROFIT TODAY / YESTERDAY / MONTH TILL DATE / NET LOSS PREVIOUS MONTH ₹2,300 / ALL), no crash. (8) ADD TRIP: Customer picker, DC Date + DC/NO, Material, Route & distance card directly under Material, NO 'Recent routes' section, Purchase Quantity card, no lock icons/locked fields. (9) CREATE INVOICE: Invoice No visible, pre-filled INV-023 (3-digit INV-xxx ✓), editable (typed INV-099 ✓); Bill To picker present; NO 'Bill To Name' field; single 'GST %' field (CGST/SGST only as computed total labels); HSN/SAC pre-filled 25051011; 'Custom Item' option + per-material HSN auto-fill verified in code (quote.tsx:765-788). (10) CREATE BILL: Bill 1 template picked, RST/vehicle/weights filled, Preview opens dot-matrix iframe with perforation holes both edges, big INVOICE header, dashed rules, values render correctly (1436 / TS0BUJ7417 / 43530 / 11290 / NET 32240 'THREE TWO TWO FOUR ZERO kg') — no label/value overlap. (11) DRIVERS: Saved Drivers (2) both show LOGIN badge + Remove (both login-enabled, so Enable Login pill correctly hidden — conditional at add-driver.tsx:791; duplicate-phone prevention at :184-191 verified in code); nothing tapped/saved. (12) PROFILE: profile-pin-info and profile-recovery-info ⓘ popups both open with correct help text and OK closes them; NO 'Recent sign-in activity' section; Save Changes + App Lock card present; nothing saved. ZERO console errors and ZERO pageerrors across all 8 scripts; no red screens. BLOCKED BY DATA DRIFT: customer 'Rahul' (muyishq6-li15qgu) no longer exists in live data — Ravi's tenant now has only 'Raki' (non-GST, gstin:''). GST compact ledger rows, GSTIN read-only row after customer pick, and invoice-row action sheet could NOT be exercised live; instead verified in code: compact gRow layout with signed amounts + Sent/Paid/Draft pills + 'Tap a row for options' hint (customer/[id].tsx:1155-1280, 1605) and action sheet View Invoice Bill / Record Payment / Edit / Delete (:1948-2033). Read-only rule respected — no records created/edited/deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "(tabs)/pnl", "issues": [
+        "OBSERVATION (minor): range-chip row overflows the 390px viewport — 'Previous month' chip is half-clipped (renders as 'Pre', right edge x=411) and 'All' chip starts at x=419 (fully off-screen) until the user horizontally scrolls. Row is an intentional horizontal ScrollView (pnl.tsx:510-515) with showsHorizontalScrollIndicator=false, so there is no visual cue that more chips exist. Consider a fade/scroll hint or tighter chip padding."
+      ]},
+      {"screen": "(tabs)/trips", "issues": [
+        "OBSERVATION (doc drift, not a bug): review_request expected chips 'All/Active/DC/Approvals' but the app intentionally uses Draft/Non-GST/GST mutually-exclusive tabs (trips.tsx:130-131). Flagging only so E1 knows the request text is stale."
+      ]}
+    ],
+    "react_native_issues": [
+      {"component": "app-wide", "issue": "No deprecated packages (no expo-av / expo-barcode-scanner / expo-background-fetch), no RN red screens, no Alert.alert usage observed — all confirmations are in-app modals. Only pre-existing console warnings: shadow* deprecated, pointerEvents deprecated, Animated useNativeDriver fallback (web), and '[Layout children]: No route named \"wallet\" exists in nested children' — the wallet-route warning persists from earlier iterations and is the only one that looks like an actual stale-route bug (reference: app/(tabs)/_layout.tsx nested children list lacks 'wallet')."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_56.json",
+    "/tmp/it56_01_login.png",
+    "/tmp/it56_02_home.png",
+    "/tmp/it56_03_home_scrolled.png",
+    "/tmp/it56_04_trips.png",
+    "/tmp/it56_05_customers.png",
+    "/tmp/it56_06_pnl.png",
+    "/tmp/it56_07_pnl_after_chips.png",
+    "/tmp/it56_08_ledger.png",
+    "/tmp/it56_10_addtrip.png",
+    "/tmp/it56_11_addtrip_scrolled.png",
+    "/tmp/it56_12_quote.png",
+    "/tmp/it56_13_custpicker.png",
+    "/tmp/it56_17_bill1_selected.png",
+    "/tmp/it56_18_bill_preview.png",
+    "/tmp/it56_20_drivers.png",
+    "/tmp/it56_22_profile.png",
+    "/tmp/it56_23_pin_info.png",
+    "/tmp/it56_24_recovery_info.png",
+    "/tmp/it56_25_profile_bottom.png"
+  ],
+  "action_items": [
+    "NO functional fixes required — all testable flows pass.",
+    "DATA DRIFT BLOCKER for E1: GST customer 'Rahul' (muyishq6-li15qgu) no longer exists (only 'Raki', non-GST, remains in Ravi's tenant). GST compact ledger view / GSTIN row / invoice action sheet were verified by code review only. If a live visual is wanted, E1 must re-create a GST customer with invoices (e.g. INV-TEST-001) or point the test at a tenant that has one.",
+    "LOW: P&L chip row — add a scroll affordance (fade edge or indicator) since 'All' is invisible at 390px without scrolling.",
+    "LOW (pre-existing): stale 'wallet' route warning — '[Layout children]: No route named \"wallet\" exists in nested children' fires on every app boot; remove the stale wallet reference from the tabs layout."
+  ],
+  "critical_code_review_comments": [
+    "src/AppText.tsx — clean gate: resolveFamily maps fontWeight 500/600/700+ to Inter cuts, preserves non-Inter icon fonts, and the style sandwich [{fontFamily}, style, {fontFamily}] guarantees Inter wins. Zero direct react-native Text imports remain (grep-verified).",
+    "customer/[id].tsx:594-597 — isGstCust falls back to gstin presence; GST branch (1159-1280) renders compact full-width gRow Pressables (ledger-row-<id>) with signed amounts (red − invoice / green + payment), Sent/Paid/Draft pill (ledger-inv-status-<id>), hint text 'Tap a row for options' (:1605), and ActionSheet (ledger-row-sheet :1948) with View Invoice Bill / Record Payment / Edit / Delete for invoice rows. Matches spec exactly — only live data is missing.",
+    "quote.tsx — Invoice No: editable, pre-filled 3-digit INV-023 (live-verified edit to INV-099); no 'Bill To Name' input; single GST % per line with CGST/SGST rendered only as computed totals; material picker includes { id: '__custom', label: 'Custom Item' } (:765) and per-material HSN auto-fill with DEFAULT_HSN fallback (:785); GSTIN read-only row gated on customer pick (not live-testable — no GST customers).",
+    "create-bill.tsx:228-235 + src/bills.ts:434-470 — preview HTML builds from live form state per template; PreviewModal renders it in an iframe (PreviewWebFrame) which is why parent-document innerText checks miss the values (test-harness note: read page.frames[1], not document.body, when asserting preview content). Bill 1 dot-matrix layout (perforation strips, INVOICE header, dashed rules, spelled-out net weight) rendered without overlap.",
+    "add-driver.tsx:184-191 duplicate-phone guard + :791 Enable Login pill conditional (hidden for login-enabled drivers, which is why both saved drivers showed LOGIN badges only). add-driver.tsx:892+ Enable Login quick sheet present. All correct per spec.",
+    "app/(tabs)/index.tsx:255 — header paints edge-to-edge with paddingTop: insets.top + spacing.lg inside fixedHeader ✓. login.tsx:337 StatusBar style='dark' on white + heroTopGap (:62-65) ✓. Native status-bar painting itself is not verifiable on web preview (per agent-to-agent note)."
+  ],
+  "updated_files": ["/app/test_reports/iteration_56.json"],
+  "success_rate": {"backend": "N/A (frontend-only; GET /api/customers used once for data-drift RCA — 200 OK)", "frontend": "100% of testable flows passed (12/12 page checks, 0 console errors, 0 pageerrors, 0 red screens, 0 middle dots). 1 flow (GST customer ledger compact view) blocked by data drift — verified via code review instead."},
+  "seed_data_creation": "NONE — read-only regression per request. Only form fields were filled without saving (Invoice No edit test, Bill 1 RST/vehicle/weights for preview, both transient).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi's tenant currently has ONE customer: 'Raki' (muzn9ltf-f08sc0x, non-GST, gstin:''). Any GST-customer-dependent UI (compact ledger rows, GSTIN row on Create Invoice, GST customer picker showing options) is NOT live-testable until a GST customer exists — Create Invoice picker literally shows 'No GST customers yet. Add a GSTIN to the customer first'. Harness notes: (1) app lock appears after EVERY page.goto — always land on base URL, login, then goto target and call unlock helper tapping applock-key-9/6/6/6; (2) Bill preview renders inside an iframe — assert against page.frames[1].evaluate, not document.body; (3) P&L chips have testIDs pnl-range-today/yesterday/mtd/prevMonth/all and 'All' is off-screen at 390px (click by text locator still works); (4) Playwright locator() has no exact kwarg — use page.get_by_text(x, exact=True); (5) profile info popups: profile-pin-info / profile-recovery-info, closed via text=OK.",
+  "rca_of_issue": "One blocked step, root-caused: the request's GST-ledger steps reference customer 'Rahul' id muyishq6-li15qgu, but GET /api/customers (11 records across all tenants) contains neither that id nor any 'Rahul'; Ravi's tenant retains only 'Raki' (non-GST). /customer/muyishq6-li15qgu therefore renders the generic empty statement fallback (name '—', 0 trips, non-GST table). This is live-data drift since the request was authored, not a code defect — the compact GST view code (customer/[id].tsx:1155-1280) and invoice action sheet (:1948-2033) match the spec exactly on review. No other issues found."
+}

@@ -1,6 +1,18 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — All-pages regression sweep + P&L chips fit fix)
+- **Full all-pages test (iteration_56)**: 12/12 checks passed, 0 console errors — Inter font gate (0 direct RN Text imports; all text computes to Inter), zero "·" dots on all 10 screens, login hero spacing, Home navy header edge-to-edge, Trips/Customers/P&L, Add Trip (no Recent routes), Create Invoice (INV-023 prefill, editable, custom INV-099 saved), Create Bill dot-matrix preview, Drivers (LOGIN badges), Profile (ⓘ popups, no sign-in section).
+- **P&L chips overflow fix**: 5 range chips now fit one phone-width row — shorter chip labels ("This Month"/"Last Month"; hero keeps full "Month till date"/"Previous month"), chip padding 16→10 + font 12→11, and the Filter button moved into the "Daily Breakdown" section header.
+- NOTE: GST customer "Rahul" was deleted from the tenant by the user (now "Raki", non-GST) — GST compact ledger verified earlier live + by code review.
+
+
+## Latest changes (Oct 2026 — Home header: white strip above navy removed)
+- **Root cause** (`/app/frontend/app/(tabs)/index.tsx`): the screen ROOT had `paddingTop: insets.top`, so the status-bar strip showed the light root background and the navy header started below it (white gap). Fixed per safe-area rules: the navy gradient header now paints **edge-to-edge behind the status bar** and the inset padding lives inside the header (`paddingTop: insets.top + spacing.lg`). Status bar stays translucent with light icons — matches navy.
+- Other tab screens (Trips/Customers/Settings/P&L) use light headers with light roots — no gap there, unchanged.
+- Visible only on real devices (web has no status bar) — advise full app close + reopen.
+
+
 ## Latest changes (Oct 2026 — Login status-bar white background fix)
 - **Login screen** (`/app/frontend/app/login.tsx`): added `<StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />` — the status bar strip on Android is now opaque clean white with dark icons (was: translucent system gray scrim / hero showing through). The white hero container already paints the area, so iOS gets dark icons over white too.
 - **Global default** (`/app/frontend/app/_layout.tsx`): `<StatusBar style="light" backgroundColor="transparent" translucent />` made explicit so all dark-header screens keep their existing look; expo-status-bar's stack automatically restores it when leaving the login screen.
