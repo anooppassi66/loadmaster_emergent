@@ -62,7 +62,7 @@ import {
   listVehicles,
   updateTrip,
 } from "./store";
-import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "./geo";
+import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "./geo";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
@@ -215,7 +215,9 @@ export function StartTripSheet({
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
+  // Setter-only: the sheet keeps newly created pins in the local list so
+  // a reopen shows them instantly, but never renders the list itself.
+  const [, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [showVeh, setShowVeh] = useState(false);
   const [showDriverPicker, setShowDriverPicker] = useState(false);
   const [showMap, setShowMap] = useState(false);
@@ -416,12 +418,13 @@ export function StartTripSheet({
   const onLoadingMapSave = useCallback(
     async (r: LocationPickerResult) => {
       // Same behavior as Add Trip: the picked pin is persisted as a
-      // saved Loading Point (auto-named from the address).
-      const nextIdx = loadingPoints.length + 1;
-      const autoName =
-        r.address && r.address.trim().length > 0
-          ? r.address.split(",")[0].trim().slice(0, 60)
-          : `Loading Point ${nextIdx}`;
+      // saved Loading Point. Named from the resolved address; when no
+      // address could be resolved (offline) the pin is named by its
+      // coordinates — never a fake "Loading Point N".
+      const hasAddr = !!(r.address && r.address.trim().length > 0);
+      const autoName = hasAddr
+        ? r.address.split(",")[0].trim().slice(0, 60)
+        : coordsLabel(r.lat, r.lng);
       try {
         const created = await addLoadingPoint({
           name: autoName,
@@ -440,8 +443,11 @@ export function StartTripSheet({
       setLpLng(r.lng);
       setErrors((e) => ({ ...e, loadingPoint: undefined }));
       setShowMap(false);
+      if (!hasAddr) {
+        toast.show("Pin saved — area name unavailable. Check internet.");
+      }
     },
-    [loadingPoints.length],
+    [toast],
   );
 
   // "Use current location" — same convention as the Add Trip page:
@@ -473,12 +479,13 @@ export function StartTripSheet({
       }
       const c = res.coords;
       // Reverse-geocode so the input shows the PLACE NAME (e.g.
-      // "Kukatpally, Hyderabad") — not a generic "Loading Point N".
+      // "Kukatpally, Hyderabad"). When the name can't be resolved
+      // (offline / provider down) the pin is saved under its raw
+      // coordinates — never a fake "Loading Point N".
       const addr = await reverseGeocodeCoords(c.lat, c.lng);
-      const nextIdx = loadingPoints.length + 1;
       const autoName = addr
         ? addr.split(",").slice(0, 2).join(",").trim().slice(0, 60)
-        : `Loading Point ${nextIdx}`;
+        : coordsLabel(c.lat, c.lng);
       try {
         const created = await addLoadingPoint({
           name: autoName,
@@ -496,11 +503,15 @@ export function StartTripSheet({
       setLpLat(c.lat);
       setLpLng(c.lng);
       setErrors((e) => ({ ...e, loadingPoint: undefined }));
-      toast.success(`Saved as ${autoName}`);
+      if (addr) {
+        toast.success(`Saved as ${autoName}`);
+      } else {
+        toast.show("Pin saved — area name unavailable. Check internet.");
+      }
     } finally {
       setCapturingGps(false);
     }
-  }, [capturingGps, loadingPoints.length, toast]);
+  }, [capturingGps, toast]);
 
   // Same unit-switch math as the Add Trip page (qty ×1000 / ÷1000, rate
   // scaled inversely so the total stays unchanged) — here it converts
@@ -1037,8 +1048,14 @@ export function EndTripSheet({
       const addr = await reverseGeocodeCoords(c.lat, c.lng);
       setLat(c.lat);
       setLng(c.lng);
-      setAddress(addr || "");
-      toast.success("Current location captured");
+      // Fall back to the raw coordinates when the area name can't be
+      // resolved (offline) — the field never stays silently empty.
+      setAddress(addr || coordsLabel(c.lat, c.lng));
+      if (addr) {
+        toast.success("Current location captured");
+      } else {
+        toast.show("Location captured — area name unavailable. Check internet.");
+      }
     } finally {
       setCapturingGps(false);
     }

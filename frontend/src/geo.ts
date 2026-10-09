@@ -140,10 +140,40 @@ export async function getCurrentCoords(): Promise<Coords | null> {
   return r.coords;
 }
 
+/** Display label for a raw GPS pin — used when the area name can't be
+ *  resolved (offline / provider down) so the field never shows a fake
+ *  "Loading Point N" name. */
+export function coordsLabel(lat: number, lng: number): string {
+  return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+}
+
+/** Race a fetch against a timeout — geocoding must fail fast when the
+ *  device is offline so the caller can fall back to coordinates. */
+async function fetchWithTimeout(
+  url: string,
+  ms = 8000,
+  headers?: Record<string, string>,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { signal: ctrl.signal, headers });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
 /**
- * Pin → friendly place name via Google Geocoding API (browser key).
- * Returns null when the key is missing / offline / no result — callers
- * fall back to a generic "Loading Point N" name.
+ * Pin → friendly place name. Provider chain (first success wins):
+ *   1. Google Geocoding — only when the project key has billing on
+ *      (currently REQUEST_DENIED, so it silently falls through).
+ *   2. BigDataCloud reverse-geocode-client — key-free, CORS-open and,
+ *      unlike Nominatim, tolerant of the bare User-Agent that React
+ *      Native's fetch sends from the installed app. This is what makes
+ *      area names work on the driver's phone.
+ *   3. OpenStreetMap Nominatim — browser-friendly last resort.
+ * Returns null when offline / every provider failed — callers then
+ * show the raw coordinates via `coordsLabel` instead of a fake name.
  */
 export async function reverseGeocodeCoords(
   lat: number,
@@ -152,24 +182,36 @@ export async function reverseGeocodeCoords(
   const key = process.env.EXPO_PUBLIC_GOOGLE_MAPS_BROWSER_KEY || "";
   if (key) {
     try {
-      const res = await fetch(
+      const res = await fetchWithTimeout(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${key}`,
       );
       const j = await res.json();
       const addr = j?.results?.[0]?.formatted_address;
       if (typeof addr === "string" && addr.length > 0) return addr;
-      // REQUEST_DENIED (billing off) etc. — fall through to Nominatim.
+      // REQUEST_DENIED (billing off) etc. — fall through.
     } catch {
-      /* fall through to the free fallback */
+      /* fall through */
     }
   }
-  // Free fallback — the Google key on this project has billing disabled,
-  // so Geocoding API is REQUEST_DENIED. OpenStreetMap Nominatim needs
-  // no key and allows browser CORS calls at this volume.
   try {
-    const res = await fetch(
+    const res = await fetchWithTimeout(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
+    );
+    const j = await res.json();
+    const parts: string[] = [j?.locality, j?.city, j?.principalSubdivision]
+      .filter((p: unknown): p is string => typeof p === "string" && p.trim().length > 0)
+      .map((p: string) => p.trim());
+    // Locality often equals City (e.g. "Hyderabad, Hyderabad") — de-dupe.
+    const unique = parts.filter((p, i) => i === 0 || p !== parts[i - 1]);
+    if (unique.length > 0) return unique.join(", ");
+  } catch {
+    /* fall through */
+  }
+  try {
+    const res = await fetchWithTimeout(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=16`,
-      { headers: { Accept: "application/json" } },
+      8000,
+      { Accept: "application/json" },
     );
     const j = await res.json();
     const addr = j?.display_name;

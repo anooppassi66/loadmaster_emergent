@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
@@ -100,6 +101,7 @@ export function BillPhotoField({
   const [permBlocked, setPermBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const win = useWindowDimensions();
   // Camera / Gallery chooser — every entry point (empty-state tap on
   // web, Replace on all platforms) offers BOTH so a photo input is
   // never gallery-only.
@@ -251,16 +253,20 @@ export function BillPhotoField({
             onPress={() => (shouldShowFallback ? null : setPreview(true))}
             style={compact ? s.thumbWrapCompact : s.thumbWrap}
           >
-            {/* Always render the fallback icon underneath so users on
-                Android APKs never see an empty 72×72 hole even while the
-                image is still decoding. */}
+            {/* Fallback icon sits absolutely UNDER the image so users on
+                Android APKs never see an empty hole while the image is
+                still decoding. The image itself uses plain 100% sizing —
+                an absolute-fill Image inside an aspectRatio-only parent
+                collapses on some Android builds (the "empty thumbnail
+                box" bug), so it must not be positioned. */}
             <View style={s.thumbFallback}>
               <Text style={s.thumbFallbackIcon}>🧾</Text>
             </View>
             {!shouldShowFallback ? (
               <Image
                 source={{ uri: value }}
-                style={s.thumbAbsolute}
+                style={s.thumbFill}
+                resizeMode="cover"
                 onError={() => setImgFailed(true)}
               />
             ) : null}
@@ -391,16 +397,44 @@ export function BillPhotoField({
         animationType="fade"
         onRequestClose={() => setPreview(false)}
       >
-        <Pressable style={s.modalBg} onPress={() => setPreview(false)}>
-          {value && !shouldShowFallback ? (
-            <Image
-              source={{ uri: value }}
-              style={s.modalImg}
-              resizeMode="contain"
-            />
-          ) : null}
-          <Text style={s.tapClose}>Tap anywhere to close</Text>
-        </Pressable>
+        <View style={s.modalBg}>
+          {/* Backdrop tap closes the preview — it never removes the
+              uploaded photo (that's the separate Remove button). */}
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPreview(false)}
+            testID={`${testID}-preview-backdrop`}
+          />
+          <View style={s.previewModalCard}>
+            <View style={s.previewHeader}>
+              <Text style={s.previewTitle} numberOfLines={1}>
+                {label}
+              </Text>
+              {/* ✕ close — sits in the header row ABOVE the image's
+                  top-right corner, never overlapping the photo. */}
+              <Pressable
+                testID={`${testID}-preview-close`}
+                onPress={() => setPreview(false)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  s.previewCloseBtn,
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Text style={s.previewCloseText}>✕</Text>
+              </Pressable>
+            </View>
+            <View style={s.previewFrame}>
+              {value && !shouldShowFallback ? (
+                <Image
+                  source={{ uri: value }}
+                  style={{ width: "100%", height: Math.round(win.height * 0.6) }}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -479,7 +513,9 @@ const s = StyleSheet.create({
   },
   thumbWrapCompact: {
     width: "100%",
-    aspectRatio: 1.4,
+    // Explicit height — an aspectRatio-only box can't reliably size an
+    // absolutely-positioned child Image on Android (empty thumbnail bug).
+    height: 120,
     borderRadius: 10,
     overflow: "hidden",
     backgroundColor: colors.surfaceTertiary,
@@ -504,20 +540,17 @@ const s = StyleSheet.create({
     backgroundColor: colors.surfaceTertiary,
     position: "relative",
   },
-  thumb: { width: "100%", height: "100%" },
-  thumbAbsolute: {
+  // The thumbnail image — plain 100% sizing (NEVER absolute fill; see
+  // the comment at the Pressable above).
+  thumbFill: { width: "100%", height: "100%" },
+  thumbFallback: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  thumbFallback: {
-    width: "100%",
-    height: "100%",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceTertiary,
   },
   thumbFallbackIcon: { fontSize: 26 },
   attachedText: { fontWeight: "800", color: colors.onSurface, fontSize: 14 },
@@ -551,6 +584,48 @@ const s = StyleSheet.create({
     justifyContent: "center",
     padding: spacing.lg,
   },
-  modalImg: { width: "100%", height: "85%" },
-  tapClose: { color: "#fff", marginTop: spacing.md, fontSize: 12 },
+  // Framed preview card — a neat professional border around the photo,
+  // with the ✕ close button in the header row (never ON the image).
+  previewModalCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  previewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  previewTitle: {
+    flex: 1,
+    marginRight: spacing.md,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.onSurfaceSecondary,
+  },
+  previewCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  previewCloseText: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  previewFrame: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceTertiary,
+  },
 });

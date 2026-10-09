@@ -46,7 +46,7 @@ import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
 import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
-import { getCurrentCoordsDetailed, reverseGeocodeCoords, haversineKm } from "../src/geo";
+import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "../src/geo";
 import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 
@@ -524,11 +524,13 @@ export default function AddTripScreen() {
     lat: number;
     lng: number;
   }) => {
-    const nextIdx = loadingPoints.length + 1;
-    const autoName =
-      r.address && r.address.trim().length > 0
-        ? r.address.split(",")[0].trim().slice(0, 60)
-        : `Loading Point ${nextIdx}`;
+    // Named from the resolved address; when no address could be
+    // resolved (offline) the pin is named by its coordinates — never
+    // a fake "Loading Point N".
+    const hasAddr = !!(r.address && r.address.trim().length > 0);
+    const autoName = hasAddr
+      ? r.address.split(",")[0].trim().slice(0, 60)
+      : coordsLabel(r.lat, r.lng);
     const created = await addLoadingPoint({
       name: autoName,
       lat: r.lat,
@@ -536,13 +538,18 @@ export default function AddTripScreen() {
     });
     setLoadingPoints((prev) => [...prev, created]);
     setLoadingPointId(created.id);
-    toast.success(`Loading point saved${autoName ? `  ${autoName}` : ""}`);
+    if (hasAddr) {
+      toast.success(`Loading point saved  ${autoName}`);
+    } else {
+      toast.show("Pin saved — area name unavailable. Check internet.");
+    }
   };
 
   // Header action inside the Loading Point picker: capture the driver's
-  // current GPS and instantly save it as a fresh Loading Point. The
-  // auto-name uses a rolling "Loading Point N" counter so the record is
-  // discoverable in the manager screen; users can rename it later.
+  // current GPS and instantly save it as a fresh Loading Point, named
+  // after the real area (reverse-geocoded). When the name can't be
+  // resolved the pin is saved under its coordinates — never a fake
+  // "Loading Point N".
   const onUseCurrentLocationForLoadingPoint = async () => {
     setCapturingLoading(true);
     try {
@@ -562,10 +569,9 @@ export default function AddTripScreen() {
       // Reverse-geocode so the input shows the PLACE NAME (e.g.
       // "Kukatpally, Hyderabad") — not a generic "Loading Point N".
       const addr = await reverseGeocodeCoords(c.lat, c.lng);
-      const nextIdx = loadingPoints.length + 1;
       const autoName = addr
         ? addr.split(",").slice(0, 2).join(",").trim().slice(0, 60)
-        : `Loading Point ${nextIdx}`;
+        : coordsLabel(c.lat, c.lng);
       const created = await addLoadingPoint({
         name: autoName,
         lat: c.lat,
@@ -575,7 +581,11 @@ export default function AddTripScreen() {
       setLoadingPoints((prev) => [...prev, created]);
       setLoadingPointId(created.id);
       setShowLoadingPointPicker(false);
-      toast.success(`Saved as ${autoName}`);
+      if (addr) {
+        toast.success(`Saved as ${autoName}`);
+      } else {
+        toast.show("Pin saved — area name unavailable. Check internet.");
+      }
     } finally {
       setCapturingLoading(false);
     }
