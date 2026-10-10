@@ -2323,6 +2323,13 @@ function PdfPreviewModal({
           <WebView
             originWhitelist={["*"]}
             source={{ html }}
+            // Full-page fit view (client request, Oct 2026): the document
+            // HTML declares a fixed layout width via its viewport meta, and
+            // scalesPageToFit makes Android shrink the whole page to the
+            // screen width — no cut edges, vertical scroll only. iOS
+            // WKWebView does the same via the viewport width natively.
+            scalesPageToFit
+            showsHorizontalScrollIndicator={false}
             style={{ flex: 1, backgroundColor: "#FFFFFF" }}
           />
         )}

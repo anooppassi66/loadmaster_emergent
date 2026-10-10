@@ -375,7 +375,7 @@ export function buildGstStatementHTML(input: {
 <html>
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=760, initial-scale=1"/>
 <title>Statement of Accounts — ${esc(customer.name)}</title>
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
@@ -1442,7 +1442,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <html>
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=820, initial-scale=1"/>
 <title>${esc(docTitle)} ${esc(quoteNumber)}</title>
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }

@@ -632,6 +632,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             <WebView
               originWhitelist={["*"]}
               source={{ html: preview.html }}
+              // Full-page fit view (client request, Oct 2026) — see
+              // PdfPreviewModal in customer/[id].tsx for details.
+              scalesPageToFit
+              showsHorizontalScrollIndicator={false}
               style={{ flex: 1, backgroundColor: "#FFFFFF" }}
             />
           )}

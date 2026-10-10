@@ -3829,3 +3829,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Full-screen modals (RouteMapModal, LocationPickerModal) verified safe — both already pad `insets.top`.
 - Web preview unaffected (Android-only props); ActionSheet + Statement sheet smoke-tested OK. tsc error count unchanged (117 pre-existing before and after).
 - NOTE: native-only change — needs redeploy/new build to appear on the user's phone.
+
+## Document Full-Page Fit View (Oct 2026)
+- Client request (Zoho-style reference): PDFs/bills/invoices/uploaded docs must open full-page-fit — whole page width visible, auto-scaled, no cut edges, no excessive default zoom, vertical scroll preserving aspect ratio.
+- Root cause: document HTMLs used `viewport width=device-width`, so wide fixed-layout documents (GST Statement ~640px, Invoice/Quote ~820px) overflowed phone WebViews → cut edges / horizontal pan.
+- Fix:
+  - `src/pdf.ts`: buildGstStatementHTML viewport → `width=760`; buildQuoteHTML viewport → `width=820` (bill HTMLs in bills.ts already used fixed widths 760/1000). Fluid documents (ledger, salary slip, business report, P&L) keep device-width.
+  - Native WebViews (PdfPreviewModal in customer/[id].tsx, QuotesList preview, create-bill preview): added `scalesPageToFit` (Android shrinks the fixed-width page to screen width) + `showsHorizontalScrollIndicator={false}`. iOS WKWebView fits via the viewport width natively. Map WebView (LocationPickerModal) untouched.
+  - Uploaded bill photos already full-fit (BillPhotoPreview uses resizeMode="contain").
+- Verified in preview: Sandeep GST Statement of Accounts renders full-width, all columns visible, no cut. Native WebView behavior needs redeploy to verify on phone.
