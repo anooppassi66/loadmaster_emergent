@@ -710,6 +710,7 @@ function AdvanceModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const [amount, setAmount] = useState("");
   const [amountErr, setAmountErr] = useState<string | undefined>(undefined);
   const today = new Date().toISOString().slice(0, 10);
@@ -771,18 +772,36 @@ function AdvanceModal({
     }
   };
   return (
+    // Bottom-sheet modal (Oct 2026 client request): slides up from the
+    // bottom edge, rounded TOP corners, clean white card, grabber
+    // handle, dimmed backdrop tap-to-dismiss. Content is unchanged —
+    // the same 4 inputs (Amount / Date / Given By / Payment Method).
     <Modal
       transparent
-      animationType="fade"
+      animationType="slide"
       visible={!!state}
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        style={modalStyles.wrap}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView keyboardShouldPersistTaps="handled">
-          <View style={modalStyles.card}>
+      <View style={modalStyles.wrapSheet}>
+        <Pressable
+          testID="give-advance-backdrop"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0 }}
+          >
+            <View
+              style={[
+                modalStyles.cardSheet,
+                { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
+              ]}
+            >
+              <View style={modalStyles.grabber} />
             <Text style={modalStyles.title}>Give Advance</Text>
             {state ? (
               <Text style={modalStyles.hint}>
@@ -934,8 +953,9 @@ function AdvanceModal({
               </Pressable>
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -1453,6 +1473,28 @@ const modalStyles = StyleSheet.create({
     backgroundColor: "rgba(15,23,42,0.55)",
     justifyContent: "center",
     padding: spacing.lg,
+  },
+  // Bottom-sheet host (Give Advance): sheet pinned to the bottom edge,
+  // backdrop dims the page behind it.
+  wrapSheet: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.55)",
+    justifyContent: "flex-end",
+  },
+  cardSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: spacing.lg,
+    gap: 8,
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: spacing.sm,
   },
   card: {
     backgroundColor: colors.surface,

@@ -3644,3 +3644,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `/app/frontend/app/(tabs)/index.tsx` DriverSheet: third option "Driver Advance" (🚚, testID driver-sheet-advance) → routes to `/supervisor-advances?mode=driver` (the same target the Advance Give chooser's Driver Advance uses — driver advance cards with Give Advance / View Details).
 - Sheet now: New Driver / Driver Performance / Driver Advance. No design change — reuses dsheetOption styles.
 - VERIFIED E2E (admin login): sheet shows all 3 options; tap Driver Advance → "Driver Advances" page (Total Outstanding ₹35,000, driver cards). Lint clean, expo restarted.
+
+## 2026-10-10 — Give Advance popup → bottom slide-up sheet
+- `/app/frontend/app/supervisor-advances.tsx` AdvanceModal: center Modal → bottom sheet. Modal animationType slide, host wrapSheet (justifyContent flex-end, dimmed backdrop with absolute-fill Pressable tap-to-dismiss, testID give-advance-backdrop), cardSheet (white, borderTopLeft/RightRadius 24, grabber handle, paddingBottom = safe-area inset). Content unchanged (Amount/Date/Given By/Payment Method). KeyboardAvoidingView + ScrollView(flexGrow:0) kept for keyboard safety.
+- VERIFIED E2E: sheet slides up with grabber + rounded top corners + backdrop; ₹100 test advance saved fine (Sandeep ₹30,000→₹30,100), then deleted via admin ledger (confirm modal) — balance restored ₹30,000.
+- Lint clean, expo restarted.
