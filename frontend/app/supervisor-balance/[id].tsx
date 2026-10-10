@@ -914,37 +914,41 @@ export default function SupervisorBalanceDetailScreen() {
                     </Text>
                     {/* Compact ghost actions pinned to the right of
                         the amount — keeps the title column clean
-                        and stops the icons from dominating the row. */}
-                    <View style={styles.advSecRowActions}>
-                      <Pressable
-                        testID={`pay-edit-${p.id}`}
-                        onPress={() => openEdit(p)}
-                        hitSlop={10}
-                        style={({ pressed }) =>
-                          pressed && { opacity: 0.6 }
-                        }
-                      >
-                        <Ionicons
-                          name="create-outline"
-                          size={13}
-                          color={colors.muted}
-                        />
-                      </Pressable>
-                      <Pressable
-                        testID={`pay-del-${p.id}`}
-                        onPress={() => setDeleteRowTarget(p)}
-                        hitSlop={10}
-                        style={({ pressed }) =>
-                          pressed && { opacity: 0.6 }
-                        }
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={13}
-                          color={colors.muted}
-                        />
-                      </Pressable>
-                    </View>
+                        and stops the icons from dominating the row.
+                        Hidden for DRIVER viewers (client rule, Oct
+                        2026) — edit/delete stay admin/supervisor-only. */}
+                    {canSettle ? (
+                      <View style={styles.advSecRowActions}>
+                        <Pressable
+                          testID={`pay-edit-${p.id}`}
+                          onPress={() => openEdit(p)}
+                          hitSlop={10}
+                          style={({ pressed }) =>
+                            pressed && { opacity: 0.6 }
+                          }
+                        >
+                          <Ionicons
+                            name="create-outline"
+                            size={13}
+                            color={colors.muted}
+                          />
+                        </Pressable>
+                        <Pressable
+                          testID={`pay-del-${p.id}`}
+                          onPress={() => setDeleteRowTarget(p)}
+                          hitSlop={10}
+                          style={({ pressed }) =>
+                            pressed && { opacity: 0.6 }
+                          }
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={13}
+                            color={colors.muted}
+                          />
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
                 ))}
                 {/* Deductions & settlements — running balance tucked
@@ -1068,6 +1072,9 @@ export default function SupervisorBalanceDetailScreen() {
                       style={({ pressed }) => [
                         styles.advSecDeletePill,
                         pressed && { opacity: 0.8 },
+                        // Hidden for DRIVER viewers — delete stays an
+                        // admin/supervisor action.
+                        !canSettle && { display: "none" },
                       ]}
                     >
                       <Ionicons

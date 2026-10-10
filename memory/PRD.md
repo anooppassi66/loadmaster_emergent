@@ -3634,3 +3634,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - VERIFIED E2E: backend — driver PATCH 2nd load → 409 with message; admin PATCH → 200 (exemption); driver PATCH → completed allowed. UI — driver Sandeep login: New tab Start Loading grey+lock, tap → exact toast, sheet does NOT open; Loading tab keeps 2 enabled End Trip buttons; after both active trips completed → Start Loading turns blue and the Loading sheet opens (auto-enable via sync poll).
 - TEST HYGIENE: temp trip e2e-single-active-1 soft-deleted; DC12/DC13 restored to "loading" (verified in Mongo); driver Sandeep's PIN temporarily set to 1212 for login and the original bcrypt hash restored byte-identical afterwards.
 - Lint clean (2 pre-existing unused-var warnings in driver-dashboard unrelated). Backend + expo restarted.
+
+## 2026-10-10 — Advance ledger: hide Edit/Delete icons for DRIVER viewers
+- `/app/frontend/app/supervisor-balance/[id].tsx`: the per-payment ghost actions (pay-edit-✎ / pay-del-🗑) now render only when `canSettle` (viewer role ≠ driver). The settled-section DELETE pill is also hidden for drivers. Admin & Supervisor unchanged.
+- VERIFIED E2E on Sandeep's ledger: driver login → 0 edit / 0 delete icons; admin login → 1 edit + 1 delete + PAY pill intact. Driver Sandeep PIN temporarily set to 1212, original bcrypt hash restored byte-identical.
+- Lint clean, expo restarted.
