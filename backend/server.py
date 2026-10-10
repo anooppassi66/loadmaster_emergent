@@ -578,6 +578,9 @@ class Expense(BaseModel):
     # by the redesigned Give Advance popup (Oct 2026).
     givenBy: Optional[str] = None
     txnRef: Optional[str] = None
+    # Diesel/Fuel bill photo (data URL) — required for Diesel/Fuel
+    # wallet expenses from the Advance & Expense ledger (Oct 2026).
+    billPhoto: Optional[str] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

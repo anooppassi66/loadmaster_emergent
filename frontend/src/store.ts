@@ -2708,6 +2708,9 @@ export type SupervisorLedgerRow = {
   // belongs to (set when settled from a section SETTLE button), so the
   // card keeps it even when the settlement's own date differs.
   advanceDate?: string | null;
+  // Diesel/Fuel bill photo carried through from the expense row so the
+  // ledger can show a tappable thumbnail (Oct 2026).
+  billPhoto?: string | null;
 };
 
 /**
@@ -2977,6 +2980,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       label: `${e.category || "Expense"}`,
       note: e.note,
       createdAt: e.createdAt,
+      billPhoto: e.billPhoto || null,
     });
   }
   rows.sort((a, b) => {
@@ -3170,6 +3174,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       note: e.note || undefined,
       createdAt: e.createdAt,
       paymentMethod: e.paymentMethod || null,
+      billPhoto: e.billPhoto || null,
     });
   }
   for (const e of settlements) {

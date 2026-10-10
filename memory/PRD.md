@@ -3692,3 +3692,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - add-driver.tsx: drafts name / phone / upiId / driverType / dutyType / salary / rent / loginEnabled — PIN is NEVER drafted (security).
 - add-purchase-bill.tsx: drafts seller / gstin / invoice no+date / taxable / total / gstr2b / note — billPhoto excluded.
 - All clear() paths wired on successful save; AsyncStorage keys namespaced under `gsm:formDraft:*`.
+
+## 2026-10-10 — Add Diesel/Fuel popup: required bill photo + regular input font
+- `/app/frontend/app/supervisor-balance/[id].tsx` FuelModal: added REQUIRED "Diesel Bill Photo" via shared BillPhotoField (camera/gallery w/ permission flow, thumbnail, Replace/Remove). saveFuel blocks with inline error + toast when no photo; photo stored on the expense as `billPhoto` (data URL — same convention as trip weigh slips). Modal card now scrolls (maxHeight 85%) so the taller sheet fits small phones.
+- Font: Amount + Pump/Litres inputs forced `fontWeight: 400` (AppTextInput maps to Inter-Regular) — matches the Date field; size/color/spacing untouched. Verified computed font-weight = 400.
+- Ledger: usage rows with a photo get a 44×44 tappable thumbnail (testID usage-photo-<id>) under the amount; tap → framed preview modal (header label + ✕ close that never deletes; backdrop also closes).
+- Plumbing: types.ts Expense.billPhoto, server.py Expense.billPhoto, store.ts SupervisorLedgerRow.billPhoto populated in BOTH snapshot builders (supervisor + driver), page Item.photo mapping.
+- VERIFIED E2E (driver Sandeep ledger): required validation → photo attach → ₹10 saved (hero Diesel/Fuel ₹10, section "Advance used −₹10 Rem ₹1,990") → thumbnail renders → preview modal opens/closes. Test expense soft-deleted via API after.
+- Lint clean; backend + expo restarted.

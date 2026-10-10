@@ -529,6 +529,9 @@ export type Expense = {
   givenBy?: string | null;
   /** UPI / bank transaction reference for the advance payment. */
   txnRef?: string | null;
+  /** Diesel/Fuel bill photo (data URL) — required for wallet-funded
+   *  Diesel/Fuel entries from the Advance & Expense ledger (Oct 2026). */
+  billPhoto?: string | null;
 };
 
 /**

@@ -1,15 +1,18 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
+import { BillPhotoField } from "../../src/BillPhotoField";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -93,6 +96,12 @@ export default function SupervisorBalanceDetailScreen() {
     new Date().toISOString().slice(0, 10),
   );
   const [fuelSaving, setFuelSaving] = useState(false);
+  // Diesel bill photo (REQUIRED per client, Oct 2026) + the ledger's
+  // tappable-thumbnail preview state.
+  const [fuelPhoto, setFuelPhoto] = useState("");
+  const [fuelPhotoErr, setFuelPhotoErr] = useState<string | undefined>();
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const win = useWindowDimensions();
   const [settleOpen, setSettleOpen] = useState(false);
   // Direction of the settlement sheet. "collect" = Driver returns
   // money to Owner (reduces positive remaining); "pay" = Owner
@@ -185,6 +194,8 @@ export default function SupervisorBalanceDetailScreen() {
       lines: string[];
       amount: number;
       remainingAfter: number;
+      // Diesel/Fuel bill photo (usage rows only) — tappable thumbnail.
+      photo?: string | null;
     };
     // Per-date wallet advances — keep the individual payment rows too,
     // so a date with MULTIPLE payments (Cash + PhonePe + GPay…) can
@@ -298,6 +309,7 @@ export default function SupervisorBalanceDetailScreen() {
           lines: r.note ? [r.note] : [],
           amount: Math.abs(r.amount),
           remainingAfter: 0,
+          photo: r.billPhoto || null,
         });
       }
     }
@@ -384,12 +396,21 @@ export default function SupervisorBalanceDetailScreen() {
     setFuelAmount("");
     setFuelNote("");
     setFuelDate(new Date().toISOString().slice(0, 10));
+    setFuelPhoto("");
+    setFuelPhotoErr(undefined);
     setAddFuelOpen(true);
   };
   const saveFuel = async () => {
     const amt = Number((fuelAmount || "").replace(/,/g, ""));
     if (!amt || amt <= 0) {
       toast.show("Enter a valid fuel amount", "error");
+      return;
+    }
+    // Bill photo is REQUIRED (client rule, Oct 2026) — the diesel bill
+    // is the proof for this wallet deduction.
+    if (!fuelPhoto) {
+      setFuelPhotoErr("Diesel bill photo is required");
+      toast.show("Please upload the diesel bill photo", "error");
       return;
     }
     setFuelSaving(true);
@@ -406,8 +427,11 @@ export default function SupervisorBalanceDetailScreen() {
         driverId: isDriver ? supervisorId : null,
         createdByUserId: isDriver ? null : supervisorId,
         paymentSource: "advance",
+        billPhoto: fuelPhoto,
       });
       toast.show("Diesel / Fuel entry saved", "success");
+      setFuelPhoto("");
+      setFuelPhotoErr(undefined);
       setAddFuelOpen(false);
       await load();
     } catch (e: any) {
@@ -1030,6 +1054,25 @@ export default function SupervisorBalanceDetailScreen() {
                         >
                           Rem: {formatCurrency(it.remainingAfter)}
                         </Text>
+                        {/* Diesel/Fuel bill photo — tappable thumbnail
+                            opens the framed preview (Oct 2026). */}
+                        {it.photo ? (
+                          <Pressable
+                            testID={`usage-photo-${it.id}`}
+                            onPress={() => setPhotoPreview(it.photo || null)}
+                            hitSlop={6}
+                            style={({ pressed }) => [
+                              styles.usageThumb,
+                              pressed && { opacity: 0.8 },
+                            ]}
+                          >
+                            <Image
+                              source={{ uri: it.photo }}
+                              style={styles.usageThumbImg}
+                              resizeMode="cover"
+                            />
+                          </Pressable>
+                        ) : null}
                       </View>
                     </View>
                   ))
@@ -1299,6 +1342,12 @@ export default function SupervisorBalanceDetailScreen() {
           style={styles.modalWrap}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
+          {/* Scrollable card — the photo field makes the sheet taller
+              than small phones can fit (Oct 2026). */}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, maxHeight: win.height * 0.85 }}
+          >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Add Diesel / Fuel</Text>
             <Text style={styles.modalHint}>
@@ -1313,7 +1362,9 @@ export default function SupervisorBalanceDetailScreen() {
               keyboardType="decimal-pad"
               value={fuelAmount}
               onChangeText={setFuelAmount}
-              style={styles.input}
+              // Regular weight — matches the Date field (client request,
+              // Oct 2026). Size/color/spacing unchanged.
+              style={[styles.input, { fontWeight: "400" }]}
               autoFocus
             />
             {/* Date picker — the shared DateField (tap to open the
@@ -1331,7 +1382,24 @@ export default function SupervisorBalanceDetailScreen() {
               placeholderTextColor={colors.muted}
               value={fuelNote}
               onChangeText={setFuelNote}
-              style={styles.input}
+              // Regular weight — matches the Date field (client request,
+              // Oct 2026). Size/color/spacing unchanged.
+              style={[styles.input, { fontWeight: "400" }]}
+            />
+            {/* Diesel bill photo — REQUIRED (client request, Oct 2026).
+                Uses the shared BillPhotoField: camera/gallery with the
+                standard permission flow, thumbnail preview, Replace and
+                Remove. Saved on the expense as billPhoto and shown as a
+                tappable thumbnail on the ledger row. */}
+            <BillPhotoField
+              label="Diesel Bill Photo"
+              value={fuelPhoto}
+              onChange={(v) => {
+                setFuelPhoto(v);
+                if (v) setFuelPhotoErr(undefined);
+              }}
+              error={fuelPhotoErr}
+              testID="fuel-bill-photo"
             />
             <View style={styles.modalActions}>
               <Pressable
@@ -1356,7 +1424,53 @@ export default function SupervisorBalanceDetailScreen() {
               </Pressable>
             </View>
           </View>
+          </ScrollView>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Ledger photo preview — framed card, ✕ close in the header
+          (never deletes the photo; mirrors the shared BillPhotoField
+          preview design). */}
+      <Modal
+        transparent
+        animationType="fade"
+        visible={!!photoPreview}
+        onRequestClose={() => setPhotoPreview(null)}
+      >
+        <View style={styles.photoPrevBg}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setPhotoPreview(null)}
+            testID="ledger-photo-backdrop"
+          />
+          <View style={styles.photoPrevCard}>
+            <View style={styles.photoPrevHeader}>
+              <Text style={styles.photoPrevTitle} numberOfLines={1}>
+                Diesel Bill Photo
+              </Text>
+              <Pressable
+                testID="ledger-photo-close"
+                onPress={() => setPhotoPreview(null)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  styles.photoPrevClose,
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Text style={styles.photoPrevCloseText}>✕</Text>
+              </Pressable>
+            </View>
+            <View style={styles.photoPrevFrame}>
+              {photoPreview ? (
+                <Image
+                  source={{ uri: photoPreview }}
+                  style={{ width: "100%", height: Math.round(win.height * 0.6) }}
+                  resizeMode="contain"
+                />
+              ) : null}
+            </View>
+          </View>
+        </View>
       </Modal>
 
 
@@ -1946,6 +2060,67 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurface,
     backgroundColor: colors.background,
+  },
+  // Ledger-row diesel bill thumbnail + its framed preview modal.
+  usageThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceTertiary,
+    marginTop: 4,
+  },
+  usageThumbImg: { width: "100%", height: "100%" },
+  photoPrevBg: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  photoPrevCard: {
+    width: "100%",
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  photoPrevHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  photoPrevTitle: {
+    flex: 1,
+    marginRight: spacing.md,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: colors.onSurfaceSecondary,
+  },
+  photoPrevClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  photoPrevCloseText: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  photoPrevFrame: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: colors.surfaceTertiary,
   },
   modalActions: {
     flexDirection: "row",
