@@ -3811,3 +3811,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Payment card dedupe: method "PhonePe" + auto-note "PhonePe" printed twice; now shows once (also handles containment, e.g. note containing method).
 - GST invoice card title: stored number "INV-000023" now renders short "INV 023" (leading zeros trimmed, min 3 digits). Fixes the earlier fallback "Tax Invoice" (QuoteRecord field is `number`, not `invoiceNo`).
 - Verified on Raki ledger: divider "09 OCT 26" == card dates "09/10/2026" (UTC container; IST phone shows 10/10 for both — always consistent), trip cards show Ton × Rate, payment card single "PhonePe". Lint: only pre-existing error.
+
+## GST Payment Card — Short Invoice Ref (Oct 2026)
+- Client: payment card note "Cheque  Invoice INV-000023" → wanted "Cheque  INV-023".
+- `app/customer/[id].tsx`: new `shortInvoiceRef` helper (regex `(?:invoice\s*)?INV[-\s]?0*(\d+)` → `INV-` + 3-digit padded) applied to the payment card's method/note line after the dedupe logic. Invoice card title stays "INV 023" (space format, per earlier request).
+- Verified on real data (Sandeep GST customer): payment card shows "Cheque  INV-023", invoice card shows "INV 023 / 1 item Paid". Regex unit-checked against PhonePe/INV variants.

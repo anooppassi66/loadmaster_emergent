@@ -446,6 +446,17 @@ export default function CustomerLedgerScreen() {
   };
 
   /**
+   * Shorten invoice references inside payment notes (client request,
+   * Oct 2026): "Invoice INV-000023" → "INV-023". Applied to the
+   * payment card's method/note line only.
+   */
+  const shortInvoiceRef = (line: string): string =>
+    line.replace(
+      /(?:invoice\s*)?INV[-\s]?0*(\d+)/gi,
+      (_m, d) => `INV-${String(parseInt(d, 10)).padStart(3, "0")}`,
+    );
+
+  /**
    * Builds the ledger HTML that both the preview and the WhatsApp share
    * path use. Kept in one place so the customer sees the exact same
    * document you just previewed on screen.
@@ -1281,6 +1292,8 @@ export default function CustomerLedgerScreen() {
                                       ? method
                                       : `${method}  ${note}`;
                                 }
+                                // "Invoice INV-000023" → "INV-023"
+                                line = shortInvoiceRef(line);
                                 return line ? (
                                   <Text style={styles.cardSub} numberOfLines={2}>
                                     {line}
