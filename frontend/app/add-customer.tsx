@@ -23,6 +23,7 @@ import { colors, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 import { useAuth } from "../src/auth";
 import type { User } from "../src/types";
 import {
@@ -53,6 +54,23 @@ export default function AddCustomerScreen() {
   );
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // Preserve the in-progress customer across App Lock / process death
+  // (client request, Oct 2026). Create mode only.
+  const customerDraft = useFormDraft(
+    "add-customer",
+    { name, phone, address, gstin, opening, advance, customerType },
+    (d) => {
+      if (d.name !== undefined) setName(String(d.name));
+      if (d.phone !== undefined) setPhone(String(d.phone));
+      if (d.address !== undefined) setAddress(String(d.address));
+      if (d.gstin !== undefined) setGstin(String(d.gstin));
+      if (d.opening !== undefined) setOpening(String(d.opening));
+      if (d.advance !== undefined) setAdvance(String(d.advance));
+      if (d.customerType !== undefined)
+        setCustomerType(d.customerType as "gst" | "non_gst");
+    },
+    { enabled: !editing },
+  );
   const { user: me } = useAuth();
   const isSuperAdmin = me?.role === "super_admin";
   const [admins, setAdmins] = useState<User[]>([]);
@@ -152,6 +170,7 @@ export default function AddCustomerScreen() {
         setLastAdded("customer", created.id);
         toast.success("Customer added successfully");
       }
+      customerDraft.clear();
       router.back();
     } finally {
       setSaving(false);

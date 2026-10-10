@@ -27,6 +27,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 
 const METHOD_META: Record<
   PaymentMethod,
@@ -62,6 +63,24 @@ export default function AddPaymentScreen() {
   const [showCust, setShowCust] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+
+  // Preserve the in-progress payment across App Lock / process death
+  // (client request, Oct 2026). Create mode only — editing reloads from
+  // the saved payment. Photos n/a; receipt serial included.
+  const paymentDraft = useFormDraft(
+    `add-payment:${params.customerId || "new"}`,
+    { customerId, amount, method, dateText, receiptNo, receiptNoEdited },
+    (d) => {
+      if (d.customerId !== undefined) setCustomerId(d.customerId as any);
+      if (d.amount !== undefined) setAmount(String(d.amount));
+      if (d.method !== undefined) setMethod(d.method as PaymentMethod);
+      if (d.dateText !== undefined) setDateText(String(d.dateText));
+      if (d.receiptNo !== undefined) setReceiptNo(String(d.receiptNo));
+      if (d.receiptNoEdited !== undefined)
+        setReceiptNoEdited(!!d.receiptNoEdited);
+    },
+    { enabled: !editing },
+  );
 
   const load = useCallback(async () => {
     const cs = await listCustomers();
@@ -181,6 +200,7 @@ export default function AddPaymentScreen() {
           params.invoiceId ? "Invoice payment recorded" : "Payment added successfully",
         );
       }
+      paymentDraft.clear();
       router.back();
     } finally {
       setSaving(false);

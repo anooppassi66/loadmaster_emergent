@@ -30,6 +30,7 @@ import { DateField } from "../src/DateField";
 import { ActionSheet } from "../src/ActionSheet";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 
 const CATEGORIES = [
   "Fuel",
@@ -101,6 +102,22 @@ export default function AddExpenseScreen() {
   // "admin_paid" and never touch a supervisor ledger.
   const [paymentSource, setPaymentSource] = useState<"advance" | "admin_paid">(
     "advance",
+  );
+  // Preserve the in-progress expense across App Lock / process death
+  // (client request, Oct 2026). Create mode only.
+  const expenseDraft = useFormDraft(
+    "add-expense",
+    { category, amount, note, dateText, driverId, paymentSource },
+    (d) => {
+      if (d.category !== undefined) setCategory(String(d.category));
+      if (d.amount !== undefined) setAmount(String(d.amount));
+      if (d.note !== undefined) setNote(String(d.note));
+      if (d.dateText !== undefined) setDateText(String(d.dateText));
+      if (d.driverId !== undefined) setDriverId(d.driverId as any);
+      if (d.paymentSource !== undefined)
+        setPaymentSource(d.paymentSource as "advance" | "admin_paid");
+    },
+    { enabled: !editing },
   );
   const [advanceBalance, setAdvanceBalance] = useState<number | null>(null);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; item?: Expense }>({ open: false });
@@ -217,6 +234,7 @@ export default function AddExpenseScreen() {
         });
         toast.success("Expense added successfully");
       }
+      expenseDraft.clear();
       // Reset form or exit
       if (editing) {
         router.back();

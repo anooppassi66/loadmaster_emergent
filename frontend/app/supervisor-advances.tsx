@@ -34,6 +34,7 @@ import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { openUpiPayment, buildUpiUrl } from "../src/upi";
 import { withAppLockSuppressed } from "../src/AppLock";
+import { useFormDraft } from "../src/useFormDraft";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 
@@ -805,6 +806,21 @@ function AdvanceModal({
       }
     }
   }, [state]);
+  // Preserve the in-progress advance across App Lock / process death
+  // (client request, Oct 2026). Keyed per payee so a draft for one
+  // driver never leaks into another's sheet.
+  const advanceDraft = useFormDraft(
+    `give-advance:${state?.kind || "none"}:${state?.targetId || "none"}`,
+    { amount, date, method, givenBy },
+    (d) => {
+      if (d.amount !== undefined) setAmount(String(d.amount));
+      if (d.date !== undefined) setDate(String(d.date));
+      if (d.method !== undefined)
+        setMethod(d.method as (typeof PAYMENT_METHODS)[number]);
+      if (d.givenBy !== undefined) setGivenBy(String(d.givenBy));
+    },
+    { enabled: !!state },
+  );
   const amtNum = parseFloat(amount) || 0;
   // Unique reference in the transaction note so the payment can be
   // matched against the UPI/bank statement and duplicates spotted:
@@ -881,6 +897,7 @@ function AdvanceModal({
         `Advance added successfully  ${formatCurrency(a)} ${method}`,
         "success",
       );
+      advanceDraft.clear();
       onSaved();
     } catch (err) {
       // Real failure — release the guard so the user can retry.

@@ -44,6 +44,7 @@ import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 import { hasAccess, useAuth } from "../src/auth";
 import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "../src/geo";
@@ -223,6 +224,58 @@ export default function AddTripScreen() {
 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // Preserve the in-progress trip across App Lock / process death
+  // (client request, Oct 2026). Create mode only — editing reloads the
+  // saved trip. Photos are NOT drafted (data URIs would be too heavy).
+  const tripDraft = useFormDraft(
+    "add-trip-new",
+    {
+      customerId,
+      materialId,
+      vehicleId,
+      driverId,
+      driverAllowance,
+      dcNo,
+      siteLandmark,
+      loadingPointId,
+      deliveryLat,
+      deliveryLng,
+      deliveryAddress,
+      qty,
+      rate,
+      purchaseQty,
+      purchaseRate,
+      weightUnit,
+      dateText,
+      saleQtyManual,
+    },
+    (d) => {
+      if (d.customerId !== undefined) setCustomerId(d.customerId as any);
+      if (d.materialId !== undefined) setMaterialId(d.materialId as any);
+      if (d.vehicleId !== undefined) setVehicleId(d.vehicleId as any);
+      if (d.driverId !== undefined) setDriverId(d.driverId as any);
+      if (d.driverAllowance !== undefined)
+        setDriverAllowance(String(d.driverAllowance));
+      if (d.dcNo !== undefined) setDcNo(String(d.dcNo));
+      if (d.siteLandmark !== undefined) setSiteLandmark(String(d.siteLandmark));
+      if (d.loadingPointId !== undefined)
+        setLoadingPointId(d.loadingPointId as any);
+      if (d.deliveryLat !== undefined) setDeliveryLat(d.deliveryLat as any);
+      if (d.deliveryLng !== undefined) setDeliveryLng(d.deliveryLng as any);
+      if (d.deliveryAddress !== undefined)
+        setDeliveryAddress(String(d.deliveryAddress));
+      if (d.qty !== undefined) setQty(String(d.qty));
+      if (d.rate !== undefined) setRate(String(d.rate));
+      if (d.purchaseQty !== undefined) setPurchaseQty(String(d.purchaseQty));
+      if (d.purchaseRate !== undefined)
+        setPurchaseRate(String(d.purchaseRate));
+      if (d.weightUnit !== undefined)
+        setWeightUnit(d.weightUnit as "ton" | "kg");
+      if (d.dateText !== undefined) setDateText(String(d.dateText));
+      if (d.saleQtyManual !== undefined) setSaleQtyManual(!!d.saleQtyManual);
+    },
+    { enabled: !editing },
+  );
   // The trip's original creator when editing — preserved on save so the
   // "Created by" line never disappears (null when the trip never had one,
   // e.g. quick-created via Create New Trip before attribution existed).
@@ -871,6 +924,7 @@ export default function AddTripScreen() {
         else router.replace("/(tabs)/trips");
       } else {
         const created = await addTrip(payload);
+        tripDraft.clear();
         const bhatta = await saveAllowance(created.id);
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.

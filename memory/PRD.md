@@ -3672,3 +3672,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - UPI intent launch wrapped in withAppLockSuppressed (60s trusted transition) so returning from PhonePe/GPay doesn't slam the App Lock PIN over the confirm banner.
 - VERIFIED E2E (web, test VPA on duplicate driver mtv4nruc, cleared after): QR shows → 30s → Pending banner + QR visible → I've Paid — Save → ₹20 record (Google Pay) saved ONCE (Mongo count=1), sheet closed, card balance updated. Test advance soft-deleted after.
 - NOTE: the AppState confirm-prompt path is flaky to simulate on web (AppLock blur/focus noise) — it activates on real devices; the 30s pending path is the guaranteed fallback. Real-device check recommended.
+
+## 2026-10-10 — Form-draft persistence across App Lock / process death (client request)
+- PROBLEM: backgrounding the app to copy text → App Lock → if OS/browser kills the page, all in-progress form input was lost (in-memory React state).
+- NEW `/app/frontend/src/useFormDraft.ts`: generic hook. Restores a fresh (<24h) draft from AsyncStorage on mount; persists every change (400ms debounce) AND immediately on backgrounding (AppState background/inactive + web visibilitychange hidden — the exact App-Lock moment). Writes are gated until the restore read finishes so initial empty state never clobbers the stored draft. `clear()` after successful save.
+- WIRED (create mode only — editing reloads the saved record; photos/data-URIs deliberately excluded):
+  1. add-trip.tsx (key "add-trip-new"): customer/material/vehicle/driver ids, allowance, dcNo, site, loadingPointId, delivery pin+address, qty/rate, purchaseQty/Rate, weightUnit, dateText, saleQtyManual
+  2. add-payment.tsx (key per customerId): customerId/amount/method/dateText/receiptNo
+  3. add-expense.tsx: category/amount/note/dateText/driverId/paymentSource
+  4. add-customer.tsx: name/phone/address/gstin/opening/advance/customerType
+  5. supervisor-advances.tsx Give Advance sheet (key per kind+targetId): amount/date/method/givenBy
+- VERIFIED E2E (web, full reload = process death + AppLock PIN + reopen): Add Trip Qty 12.5 + Rate 560 restored (Total ₹7,000 shown); Give Advance amount 777 + givenBy "Draft Test" restored. clear() runs on save so drafts don't resurrect.
+- NOTE: StartTripSheet/EndTripSheet already had their own AppState drafts (unchanged). Editing existing records intentionally not drafted.
