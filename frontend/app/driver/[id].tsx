@@ -1623,6 +1623,8 @@ export default function DriverDetailsScreen() {
       />
       {/* Change Login PIN — quick reset without opening Edit Driver. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={pinModalOpen}
         transparent
         animationType="fade"
@@ -1687,6 +1689,8 @@ function SectionSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       transparent

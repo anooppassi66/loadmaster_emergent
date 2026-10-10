@@ -452,6 +452,8 @@ export function SupplierPayFlow({
 
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       onRequestClose={onClose}

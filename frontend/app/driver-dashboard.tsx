@@ -1643,6 +1643,8 @@ export default function DriverDashboardScreen() {
           on Android it appears BEHIND an open Modal so the driver saw
           nothing when tapping delete; on web it's a no-op. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={!!expenseDeleteTarget}
         transparent
         animationType="fade"
@@ -1709,6 +1711,8 @@ function DashSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       transparent

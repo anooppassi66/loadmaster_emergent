@@ -876,6 +876,8 @@ export default function CustomerReportScreen() {
 
       {/* Columns visibility modal */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={showColsModal}
         transparent
         animationType="fade"
@@ -922,6 +924,8 @@ export default function CustomerReportScreen() {
           labels/names printed under the signature lines at the
           bottom of the PDF (e.g. "Driver / John", "Accountant / MS"). */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={showSigModal}
         transparent
         animationType="fade"

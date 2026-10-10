@@ -522,6 +522,8 @@ export default function SupervisorTransactionHistoryScreen() {
 
       {/* Edit-row modal */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={!!editRow}
@@ -680,6 +682,8 @@ export default function SupervisorTransactionHistoryScreen() {
 
       {/* Clear-day confirmation */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={!!clearDay}
@@ -749,7 +753,9 @@ function DatePickerSheet({
     );
   }
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={onDismiss}>
+    <Modal
+        statusBarTranslucent
+        navigationBarTranslucent transparent animationType="fade" visible onRequestClose={onDismiss}>
       <Pressable style={styles.modalBg} onPress={onDismiss}>
         <Pressable style={styles.modalCard} onPress={() => {}}>
           <DateTimePicker

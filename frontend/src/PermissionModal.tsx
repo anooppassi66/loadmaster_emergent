@@ -120,6 +120,8 @@ export function PermissionModal({
 
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       transparent
       animationType="slide"

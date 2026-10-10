@@ -596,6 +596,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           Native uses a WebView; web uses a scaled iframe (same pattern as
           the customer ledger preview). */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="slide"
         visible={preview.open}
         onRequestClose={() => setPreview({ open: false, html: "" })}

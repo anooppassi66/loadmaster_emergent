@@ -1076,6 +1076,8 @@ export default function ProfileScreen() {
       {/* Suggested-PIN dialog — shows the regenerated code once so the user
           can copy it. Auto-fills both PIN fields in the background. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={suggestedPinDialog !== null}
         animationType="fade"
@@ -1138,6 +1140,8 @@ export default function ProfileScreen() {
           Recovery cards lives here now, shown only on demand via the ⓘ
           icon so the page stays clean. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={infoSheet !== null}
         animationType="fade"

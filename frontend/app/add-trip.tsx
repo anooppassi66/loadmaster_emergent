@@ -1461,6 +1461,8 @@ export default function AddTripScreen() {
             </View>
             {/* Bill Type details popup — opened from the ⓘ icon above. */}
             <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
               visible={showBillTypeInfo}
               transparent
               animationType="fade"

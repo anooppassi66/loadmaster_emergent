@@ -560,6 +560,8 @@ export function LocationPickerModal({
 
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       transparent={false}

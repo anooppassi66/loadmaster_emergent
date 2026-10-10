@@ -84,6 +84,8 @@ function SheetShell({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       transparent

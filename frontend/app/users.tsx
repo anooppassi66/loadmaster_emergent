@@ -538,6 +538,8 @@ export default function UsersScreen() {
 
 
           <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
             visible={formOpen}
             transparent
             animationType="slide"
@@ -1283,6 +1285,8 @@ export default function UsersScreen() {
           back to the admin on their next sign-in so they know what
           to fix. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={rejectModal.open}
         transparent
         animationType="fade"

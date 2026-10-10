@@ -870,6 +870,8 @@ export default function AddDriverScreen() {
 
       {/* Monthly Salary info popup — opened from the ⓘ icon. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={salaryInfoOpen}
         transparent
         animationType="fade"
@@ -940,6 +942,8 @@ export default function AddDriverScreen() {
           login-enabled one without re-adding them. Phone comes from the
           driver row (editable when missing); PIN can be generated. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={enableLoginFor !== null}
         transparent
         animationType="fade"
@@ -1037,6 +1041,8 @@ export default function AddDriverScreen() {
           PIN and share it with the driver (same pattern as My Profile →
           Regenerate). */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={pinReveal !== null}
         animationType="fade"

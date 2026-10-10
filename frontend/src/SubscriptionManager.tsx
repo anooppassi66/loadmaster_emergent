@@ -215,6 +215,8 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
 
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       transparent
       visible={visible}
       animationType="fade"

@@ -1225,6 +1225,8 @@ export default function TripsScreen() {
       {/* Trip Route details — read-only popup opened from the 📏 km
           chip. Shows the Loading Point and Site Location details. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={!!routeInfo}
         transparent
         animationType="fade"
@@ -1498,6 +1500,8 @@ export default function TripsScreen() {
       {/* Custom date range — two DateFields + Apply. Setting a range
           clears the Month filter so the two windows never overlap. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={dateRangeOpen}
         transparent
         animationType="fade"

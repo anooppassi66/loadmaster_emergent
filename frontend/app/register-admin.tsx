@@ -451,6 +451,8 @@ export default function RegisterAdminScreen() {
 
       {/* OTP verification modal — appears after tapping Send OTP. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={otpOpen}
         animationType="fade"
@@ -527,6 +529,8 @@ export default function RegisterAdminScreen() {
 
       {/* Post-registration confirmation — pending Super Admin activation. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         visible={pendingOpen}
         animationType="fade"

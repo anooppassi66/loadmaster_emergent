@@ -1248,6 +1248,8 @@ export default function SupervisorBalanceDetailScreen() {
 
       {/* Add Advance modal */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={addAdvanceOpen}
@@ -1333,6 +1335,8 @@ export default function SupervisorBalanceDetailScreen() {
           has to leave the ledger page. Saves as an expense with
           category "Diesel/Fuel"; the summary + usage rows pick it up. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={addFuelOpen}
@@ -1432,6 +1436,8 @@ export default function SupervisorBalanceDetailScreen() {
           (never deletes the photo; mirrors the shared BillPhotoField
           preview design). */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={!!photoPreview}
@@ -1476,6 +1482,8 @@ export default function SupervisorBalanceDetailScreen() {
 
       {/* Settle modal */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={settleOpen}
@@ -1562,6 +1570,8 @@ export default function SupervisorBalanceDetailScreen() {
 
       {/* Edit-row modal */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         transparent
         animationType="fade"
         visible={!!editRow}
@@ -1705,6 +1715,8 @@ export default function SupervisorBalanceDetailScreen() {
           (Alert.alert is a no-op on web and unreliable over modals on
           Android). */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={!!deleteSectionTarget}
         transparent
         animationType="fade"
@@ -1788,6 +1800,8 @@ export default function SupervisorBalanceDetailScreen() {
       {/* Delete a SINGLE payment from a date's breakdown — siblings on
           the same date are untouched. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={!!deleteRowTarget}
         transparent
         animationType="fade"

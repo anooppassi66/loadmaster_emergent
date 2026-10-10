@@ -423,6 +423,8 @@ function ActionSheet({
   if (!bill) return null;
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       transparent
       visible={!!bill}
       animationType="fade"

@@ -1386,6 +1386,8 @@ export default function CustomerLedgerScreen() {
       {/* Invoice details list — all invoices for this customer with per-invoice
           paid/due + status, and a View action that opens the invoice preview. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={invListOpen}
         transparent
         animationType="fade"
@@ -1483,6 +1485,8 @@ export default function CustomerLedgerScreen() {
 
       {/* Follow-up modal (custom date + optional note) */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={followUpModal.open}
         transparent
         animationType="fade"
@@ -1565,6 +1569,8 @@ export default function CustomerLedgerScreen() {
           and the statement preview opens for exactly that window;
           the last-picked option shows a selection indicator. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={stmtSheetOpen}
         transparent
         animationType="slide"
@@ -1906,6 +1912,8 @@ export default function CustomerLedgerScreen() {
 
       {/* Convert Trips → GST Invoice modal (checkbox list of uninvoiced trips) */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={convertOpen}
         transparent
         animationType="fade"
@@ -2281,6 +2289,8 @@ function PdfPreviewModal({
   };
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       animationType="slide"
       visible={visible}
       onRequestClose={onClose}

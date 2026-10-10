@@ -1231,6 +1231,8 @@ function PreviewModal({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       animationType="slide"
       visible={visible}
       onRequestClose={onClose}

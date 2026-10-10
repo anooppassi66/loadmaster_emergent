@@ -36,6 +36,8 @@ export function ActionSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="fade"
       transparent

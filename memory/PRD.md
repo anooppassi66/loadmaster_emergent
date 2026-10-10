@@ -3822,3 +3822,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix in `src/BottomTabBar.tsx`: the bar is now a white card; the insets.bottom padding moved to an outer wrapper that is painted `colors.surfaceSecondary` (page gray) ON ANDROID ONLY — the strip now reads as system/edge area, exactly like other apps. iOS keeps white-under-home-indicator. Geometry unchanged (padding = insets.bottom, labels/FAB positions identical, zero overlap/touch risk). FAB wrap now absolute within the outer wrapper (same visual position).
 - Also added the missing `Platform` import.
 - NOTE: user runs the deployed build — this change needs redeploy/new build to reach their phone.
+
+## Bottom Popups — Double Inset Space Fix (Oct 2026)
+- Client report: ALL bottom popups show a huge empty white area below the content before the system nav buttons. Root cause: on the user's Android build, RN Modal windows sit ABOVE the system nav bar (non-translucent window) while every sheet also pads `insets.bottom` internally → the nav height is reserved TWICE.
+- Fix (deterministic, both build modes): added `statusBarTranslucent` + `navigationBarTranslucent` to every `<Modal>` in the app (53 tags across 31 files, scripted). Modal windows now render edge-to-edge like the main app window, so the sheet reaches the true screen bottom and the single `insets.bottom` padding lifts content exactly once above the nav bar. Standard Material edge-to-edge sheet look.
+- Full-screen modals (RouteMapModal, LocationPickerModal) verified safe — both already pad `insets.top`.
+- Web preview unaffected (Android-only props); ActionSheet + Statement sheet smoke-tested OK. tsc error count unchanged (117 pre-existing before and after).
+- NOTE: native-only change — needs redeploy/new build to appear on the user's phone.

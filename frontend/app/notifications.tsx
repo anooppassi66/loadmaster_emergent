@@ -823,6 +823,8 @@ export default function NotificationsScreen() {
 
       {/* Edit follow-up modal (for supervisor use) */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={editModal.open}
         transparent
         animationType="fade"

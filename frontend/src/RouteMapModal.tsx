@@ -166,6 +166,8 @@ export function RouteMapModal({
 
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"

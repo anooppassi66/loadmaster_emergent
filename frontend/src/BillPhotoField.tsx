@@ -392,6 +392,8 @@ export function BillPhotoField({
       />
 
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={preview}
         transparent
         animationType="fade"

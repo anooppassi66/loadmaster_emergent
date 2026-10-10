@@ -922,6 +922,8 @@ function AdvanceModal({
     // handle, dimmed backdrop tap-to-dismiss. Content is unchanged —
     // the same 4 inputs (Amount / Date / Given By / Payment Method).
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       transparent
       animationType="slide"
       visible={!!state}
@@ -1437,6 +1439,8 @@ function SettleModal({
   };
   return (
     <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
       transparent
       animationType="fade"
       visible={!!state}

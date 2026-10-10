@@ -327,6 +327,8 @@ export default function DriverPerformanceScreen() {
 
       {/* Custom range modal — mirrors the Trips page date-range modal. */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={customOpen}
         transparent
         animationType="fade"

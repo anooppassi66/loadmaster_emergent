@@ -620,6 +620,8 @@ export default function GstStatementScreen() {
 
       {/* Invoice GST detail sheet */}
       <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={!!selected}
         transparent
         animationType="slide"
