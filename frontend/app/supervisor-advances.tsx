@@ -31,7 +31,9 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
-import { openUpiPayment } from "../src/upi";
+import { openUpiPayment, buildUpiUrl } from "../src/upi";
+import * as Clipboard from "expo-clipboard";
+import QRCode from "react-native-qrcode-svg";
 
 /**
  * "Manage → Advances" screen. Lists every supervisor under the current
@@ -732,6 +734,7 @@ function AdvanceModal({
   const [driverUpiId, setDriverUpiId] = useState<string | null>(null);
   const [upiSent, setUpiSent] = useState(false);
   const [upiBusy, setUpiBusy] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   useEffect(() => {
     if (state) {
       setAmount("");
@@ -742,6 +745,7 @@ function AdvanceModal({
       setPicker(null);
       setUpiSent(false);
       setUpiBusy(false);
+      setShowQr(false);
       setDriverUpiId(null);
       if (state.kind === "driver") {
         let alive = true;
@@ -758,18 +762,18 @@ function AdvanceModal({
       }
     }
   }, [state]);
+  const amtNum = parseFloat(amount) || 0;
+  // Unique reference in the transaction note so the payment can be
+  // matched against the UPI/bank statement and duplicates spotted:
+  // ADV-<driver>-<date>-<amount>. Shared by the intent AND the QR.
+  const upiNote = `ADV-${state?.name || ""}-${date}-${amtNum.toFixed(2)}`.slice(0, 80);
   const upiLaunch = async () => {
-    const a = parseFloat(amount);
-    if (!driverUpiId || !a || a <= 0 || upiBusy) return;
+    if (!driverUpiId || !(amtNum > 0) || upiBusy) return;
     setUpiBusy(true);
     try {
-      // Unique reference in the transaction note so the payment can be
-      // matched against the UPI/bank statement and duplicates spotted:
-      // ADV-<driver>-<date>-<amount>.
-      const note = `ADV-${state!.name}-${date}-${a.toFixed(2)}`.slice(0, 80);
       const ok = await openUpiPayment(
         method === "PhonePe" ? "phonepe" : "gpay",
-        { vpa: driverUpiId, name: state!.name, amount: a, note },
+        { vpa: driverUpiId, name: state!.name, amount: amtNum, note: upiNote },
       );
       if (ok) {
         setUpiSent(true);
@@ -782,6 +786,11 @@ function AdvanceModal({
     } finally {
       setUpiBusy(false);
     }
+  };
+  const copyVpa = async () => {
+    if (!driverUpiId) return;
+    await Clipboard.setStringAsync(driverUpiId);
+    toast.show(`Copied UPI ID: ${driverUpiId}`, "success");
   };
   const submit = async () => {
     const a = parseFloat(amount);
@@ -1004,15 +1013,34 @@ function AdvanceModal({
                       </Text>
                       <Text style={modalStyles.upiVpa}>{driverUpiId}</Text>
                     </View>
+                    {/* Copy the VPA — pasting the UPI ID inside GPay /
+                        PhonePe always works even when the direct
+                        deep-link payment is declined for security. */}
+                    <Pressable
+                      testID="give-advance-upi-copy"
+                      onPress={copyVpa}
+                      hitSlop={10}
+                      style={({ pressed }) => [
+                        modalStyles.upiCopyBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="copy-outline"
+                        size={14}
+                        color={colors.brandPrimary}
+                      />
+                      <Text style={modalStyles.upiCopyText}>Copy</Text>
+                    </Pressable>
                   </View>
                   <Pressable
                     testID="give-advance-upi-pay"
                     onPress={upiLaunch}
-                    disabled={upiBusy || !parseFloat(amount)}
+                    disabled={upiBusy || !(amtNum > 0)}
                     style={({ pressed }) => [
                       modalStyles.upiPayBtn,
                       (pressed || upiBusy) && { opacity: 0.85 },
-                      !parseFloat(amount) && { opacity: 0.45 },
+                      !(amtNum > 0) && { opacity: 0.45 },
                     ]}
                   >
                     <Ionicons name="arrow-up-circle" size={16} color="#FFFFFF" />
@@ -1027,8 +1055,55 @@ function AdvanceModal({
                   {upiSent ? (
                     <Text style={modalStyles.upiHint}>
                       Complete the payment in the UPI app, then come back
-                      and tap Give Advance below to record it.
+                      and tap Give Advance below to record it.{"\n"}If the
+                      app declines the payment for security reasons
+                      (a GPay/PhonePe anti-fraud rule for deep-link
+                      payments — not an app bug), scan the QR or paste
+                      the copied UPI ID inside the app instead.
                     </Text>
+                  ) : null}
+                  {/* QR alternative — scanning bypasses the payment
+                      app's deep-link security block entirely. */}
+                  <Pressable
+                    testID="give-advance-upi-qr-toggle"
+                    onPress={() => setShowQr((v) => !v)}
+                    style={({ pressed }) => [
+                      modalStyles.upiQrToggle,
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="qr-code-outline"
+                      size={15}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={modalStyles.upiQrToggleText}>
+                      {showQr ? "Hide UPI QR" : "Show UPI QR"}
+                    </Text>
+                  </Pressable>
+                  {showQr ? (
+                    amtNum > 0 ? (
+                      <View style={modalStyles.upiQrWrap}>
+                        <QRCode
+                          value={buildUpiUrl({
+                            vpa: driverUpiId,
+                            name: state.name,
+                            amount: amtNum,
+                            note: upiNote,
+                          })}
+                          size={180}
+                          backgroundColor="#FFFFFF"
+                          color={colors.onSurface}
+                        />
+                        <Text style={modalStyles.upiQrHint}>
+                          Scan with any UPI app — {formatCurrency(amtNum)}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={modalStyles.upiHint}>
+                        Enter the amount first to generate the QR.
+                      </Text>
+                    )
                   ) : null}
                 </View>
               ) : (
@@ -1628,6 +1703,36 @@ const modalStyles = StyleSheet.create({
   upiPayText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
   upiHint: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
   upiMissing: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
+  upiCopyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  upiCopyText: { fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
+  upiQrToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+  },
+  upiQrToggleText: { fontSize: 13, fontWeight: "700", color: colors.brandPrimary },
+  upiQrWrap: {
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  upiQrHint: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
