@@ -57,6 +57,9 @@ export default function AddDriverScreen() {
   const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Driver's UPI ID (VPA) — the Give Advance sheet fires a pre-filled
+  // PhonePe / GPay intent with it (client feature, Oct 2026).
+  const [upiId, setUpiId] = useState("");
   const [driverType, setDriverType] = useState<DType>("salaried");
   const [dutyType, setDutyType] = useState<DutyType>("day");
   // Monthly Salary info popup — opened from the ⓘ icon beside the label.
@@ -88,6 +91,7 @@ export default function AddDriverScreen() {
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
+    upiId?: string;
     salary?: string;
     rent?: string;
     pin?: string;
@@ -117,6 +121,7 @@ export default function AddDriverScreen() {
       if (d) {
         setName(d.name || "");
         setPhone(d.phone || "");
+        setUpiId(d.upiId || "");
         const dt = (d.driverType as DType) || "salaried";
         setDriverType(dt);
         setDutyType((d.dutyType as DutyType) || "day");
@@ -173,6 +178,7 @@ export default function AddDriverScreen() {
     const e: {
       name?: string;
       phone?: string;
+      upiId?: string;
       salary?: string;
       rent?: string;
       pin?: string;
@@ -181,6 +187,10 @@ export default function AddDriverScreen() {
     if (!name.trim()) e.name = "Driver name is required";
     if (phone && !/^\d{10}$/.test(phone))
       e.phone = "Phone must be exactly 10 digits";
+    // UPI ID (optional) — standard VPA format, e.g. name@okhdfc. Used by
+    // the Give Advance sheet to pay the driver directly via UPI.
+    if (upiId.trim() && !/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]*$/.test(upiId.trim()))
+      e.upiId = "Enter a valid UPI ID (e.g. name@okhdfc)";
     // No duplicate drivers by phone — one person = one driver row.
     if (!e.phone && phone) {
       const selfId = params.editId || createdDriverIdRef.current;
@@ -236,6 +246,7 @@ export default function AddDriverScreen() {
       await updateDriver(params.editId, {
         name,
         phone,
+        upiId: upiId.trim(),
         driverType,
         dutyType,
         monthlySalary: salaryNum,
@@ -250,6 +261,7 @@ export default function AddDriverScreen() {
       await updateDriver(createdDriverIdRef.current, {
         name,
         phone,
+        upiId: upiId.trim(),
         driverType,
         dutyType,
         monthlySalary: salaryNum,
@@ -260,6 +272,7 @@ export default function AddDriverScreen() {
       const created = await addDriver({
         name,
         phone,
+        upiId: upiId.trim(),
         driverType,
         dutyType,
         monthlySalary: salaryNum,
@@ -450,6 +463,21 @@ export default function AddDriverScreen() {
                 <Ionicons name="person-circle" size={22} color="#FFFFFF" />
               </Pressable>
             }
+          />
+          <Field
+            testID="add-driver-upi"
+            label="UPI ID (optional)"
+            placeholder="e.g. name@okhdfc — used for advance payments"
+            value={upiId}
+            onChangeText={(t) => {
+              setUpiId(t.trimStart());
+              if (errors.upiId) setErrors((p) => ({ ...p, upiId: undefined }));
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            mono
+            error={errors.upiId}
           />
 
           {/* Driver Type toggle */}

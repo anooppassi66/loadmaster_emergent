@@ -91,6 +91,11 @@ export type Driver = {
    *  (trips, attendance, expenses) and their login (if any) is blocked.
    *  Historical records still show their name. */
   disabled?: boolean;
+  /** Driver's UPI ID / VPA (e.g. name@okhdfc). Set from Add/Edit Driver;
+   *  the Give Advance sheet uses it to fire a pre-filled PhonePe /
+   *  Google Pay intent. Optional — advances can still be recorded
+   *  manually without it. */
+  upiId?: string;
 };
 
 export type Trip = {

@@ -23,6 +23,7 @@ import {
   addSupervisorSettlement,
   formatCurrency,
   listDriverAdvanceCards,
+  listDrivers,
   listSupervisorBalanceCards,
 } from "../src/store";
 import type { DriverAdvanceCard } from "../src/store";
@@ -30,6 +31,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
+import { openUpiPayment } from "../src/upi";
 
 /**
  * "Manage → Advances" screen. Lists every supervisor under the current
@@ -722,6 +724,14 @@ function AdvanceModal({
   // Payment Method. No note / UPI-reference fields.
   const [givenBy, setGivenBy] = useState("");
   const [picker, setPicker] = useState<"method" | null>(null);
+  // UPI direct-pay (client feature, Oct 2026): when the method is
+  // PhonePe / Google Pay and the driver has a UPI ID on their profile,
+  // the sheet shows a "Pay via <app>" button that fires a pre-filled
+  // UPI intent. The record is still saved manually below — UPI apps
+  // don't return a success result to us.
+  const [driverUpiId, setDriverUpiId] = useState<string | null>(null);
+  const [upiSent, setUpiSent] = useState(false);
+  const [upiBusy, setUpiBusy] = useState(false);
   useEffect(() => {
     if (state) {
       setAmount("");
@@ -730,8 +740,49 @@ function AdvanceModal({
       setMethod("Cash");
       setGivenBy("");
       setPicker(null);
+      setUpiSent(false);
+      setUpiBusy(false);
+      setDriverUpiId(null);
+      if (state.kind === "driver") {
+        let alive = true;
+        listDrivers()
+          .then((list) => {
+            if (!alive) return;
+            const d = list.find((x) => x.id === state.targetId);
+            setDriverUpiId(d?.upiId || null);
+          })
+          .catch(() => {});
+        return () => {
+          alive = false;
+        };
+      }
     }
   }, [state]);
+  const upiLaunch = async () => {
+    const a = parseFloat(amount);
+    if (!driverUpiId || !a || a <= 0 || upiBusy) return;
+    setUpiBusy(true);
+    try {
+      // Unique reference in the transaction note so the payment can be
+      // matched against the UPI/bank statement and duplicates spotted:
+      // ADV-<driver>-<date>-<amount>.
+      const note = `ADV-${state!.name}-${date}-${a.toFixed(2)}`.slice(0, 80);
+      const ok = await openUpiPayment(
+        method === "PhonePe" ? "phonepe" : "gpay",
+        { vpa: driverUpiId, name: state!.name, amount: a, note },
+      );
+      if (ok) {
+        setUpiSent(true);
+      } else {
+        toast.show(
+          "No UPI app found — install PhonePe / Google Pay or pay manually.",
+          "error",
+        );
+      }
+    } finally {
+      setUpiBusy(false);
+    }
+  };
   const submit = async () => {
     const a = parseFloat(amount);
     if (!a || a <= 0) {
@@ -929,6 +980,63 @@ function AdvanceModal({
                   </Pressable>
                 ))}
               </View>
+            ) : null}
+
+            {/* UPI direct-pay strip — shown only when the method is
+                PhonePe / Google Pay. Fires a pre-filled UPI intent to
+                the driver's saved UPI ID; the record itself is still
+                saved with the Give Advance button below (UPI apps do
+                not return a success result to us). */}
+            {state &&
+            state.kind === "driver" &&
+            (method === "PhonePe" || method === "Google Pay") ? (
+              driverUpiId ? (
+                <View style={modalStyles.upiCard}>
+                  <View style={modalStyles.upiRow}>
+                    <Ionicons
+                      name="phone-portrait-outline"
+                      size={16}
+                      color={colors.brandPrimary}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={modalStyles.upiTitle}>
+                        Pay {state.name} directly
+                      </Text>
+                      <Text style={modalStyles.upiVpa}>{driverUpiId}</Text>
+                    </View>
+                  </View>
+                  <Pressable
+                    testID="give-advance-upi-pay"
+                    onPress={upiLaunch}
+                    disabled={upiBusy || !parseFloat(amount)}
+                    style={({ pressed }) => [
+                      modalStyles.upiPayBtn,
+                      (pressed || upiBusy) && { opacity: 0.85 },
+                      !parseFloat(amount) && { opacity: 0.45 },
+                    ]}
+                  >
+                    <Ionicons name="arrow-up-circle" size={16} color="#FFFFFF" />
+                    <Text style={modalStyles.upiPayText}>
+                      {upiBusy
+                        ? "Opening…"
+                        : upiSent
+                          ? "Re-open UPI app"
+                          : `Pay via ${method}`}
+                    </Text>
+                  </Pressable>
+                  {upiSent ? (
+                    <Text style={modalStyles.upiHint}>
+                      Complete the payment in the UPI app, then come back
+                      and tap Give Advance below to record it.
+                    </Text>
+                  ) : null}
+                </View>
+              ) : (
+                <Text style={modalStyles.upiMissing}>
+                  No UPI ID saved for this driver — add it from Edit
+                  Driver to pay directly from here.
+                </Text>
+              )
             ) : null}
             <View style={modalStyles.actions}>
               <Pressable
@@ -1496,6 +1604,30 @@ const modalStyles = StyleSheet.create({
     backgroundColor: colors.border,
     marginBottom: spacing.sm,
   },
+  // UPI direct-pay strip inside the Give Advance sheet.
+  upiCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    padding: spacing.md,
+    gap: 10,
+  },
+  upiRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  upiTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
+  upiVpa: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  upiPayBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.brandPrimary,
+    borderRadius: radius.md,
+    paddingVertical: 11,
+  },
+  upiPayText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
+  upiHint: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
+  upiMissing: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

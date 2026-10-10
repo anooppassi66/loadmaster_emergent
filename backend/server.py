@@ -434,6 +434,9 @@ class Driver(BaseModel):
     adminId: Optional[str] = None
     name: str
     phone: Optional[str] = ""
+    # Driver's UPI ID (VPA, e.g. name@okhdfc) — the Give Advance sheet
+    # fires a pre-filled PhonePe / GPay intent with it. Optional.
+    upiId: Optional[str] = ""
     driverType: Optional[str] = "salaried"  # "salaried" | "rent"
     monthlySalary: Optional[float] = 0
     dailyRent: Optional[float] = 0

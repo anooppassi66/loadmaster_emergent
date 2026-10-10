@@ -393,6 +393,7 @@ export async function getDriver(id: string): Promise<Driver | null> {
 export async function addDriver(input: {
   name: string;
   phone?: string;
+  upiId?: string;
   driverType?: "salaried" | "rent";
   dutyType?: "24h" | "day" | "night";
   monthlySalary?: number;
@@ -408,6 +409,7 @@ export async function addDriver(input: {
     adminId: scope,
     name: input.name.trim(),
     phone: input.phone?.trim() || undefined,
+    upiId: input.upiId?.trim() || undefined,
     driverType: type,
     dutyType: input.dutyType || "day",
     monthlySalary:
@@ -435,6 +437,7 @@ export async function updateDriver(
   patch: {
     name?: string;
     phone?: string;
+    upiId?: string | null;
     driverType?: "salaried" | "rent";
     dutyType?: "24h" | "day" | "night";
     monthlySalary?: number;
@@ -459,6 +462,10 @@ export async function updateDriver(
       patch.phone !== undefined
         ? patch.phone.trim() || undefined
         : cur.phone,
+    upiId:
+      patch.upiId !== undefined
+        ? (patch.upiId || "").trim() || undefined
+        : cur.upiId,
     driverType: nextType,
     dutyType:
       patch.dutyType !== undefined ? patch.dutyType : cur.dutyType,
