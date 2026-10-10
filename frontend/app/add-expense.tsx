@@ -31,6 +31,7 @@ import { ActionSheet } from "../src/ActionSheet";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
+import { BillPhotoField } from "../src/BillPhotoField";
 
 const CATEGORIES = [
   "Fuel",
@@ -86,6 +87,10 @@ export default function AddExpenseScreen() {
   const [category, setCategory] = useState("Fuel");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  // Optional bill/receipt photo for the expense (client request, Oct
+  // 2026) — stored as billPhoto on the expense (data URL, same
+  // convention as trip weigh slips).
+  const [billPhoto, setBillPhoto] = useState("");
   const [dateText, setDateText] = useState(defaultDate());
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
@@ -176,6 +181,7 @@ export default function AddExpenseScreen() {
       setNote(e.note || "");
       setDateText(isoToDateText(e.date));
       setDriverId(e.driverId ?? null);
+      setBillPhoto(e.billPhoto || "");
       // Preserve the original payment source on edit; default to
       // "advance" for pre-feature entries.
       setPaymentSource(
@@ -217,6 +223,7 @@ export default function AddExpenseScreen() {
           date: iso!,
           driverId: driverId || null,
           paymentSource: isSupervisor ? paymentSource : "admin_paid",
+          billPhoto: billPhoto || null,
         });
         toast.success("Expense updated successfully");
       } else {
@@ -231,6 +238,7 @@ export default function AddExpenseScreen() {
           // supervisor advance ledger, so we default them to
           // "admin_paid" implicitly.
           paymentSource: isSupervisor ? paymentSource : "admin_paid",
+          billPhoto: billPhoto || undefined,
         });
         toast.success("Expense added successfully");
       }
@@ -241,6 +249,7 @@ export default function AddExpenseScreen() {
       } else {
         setAmount("");
         setNote("");
+        setBillPhoto("");
         setDriverId(null);
         setDateText(defaultDate());
         await load();
@@ -396,6 +405,14 @@ export default function AddExpenseScreen() {
             label="Note (optional)"
             value={note}
             onChangeText={setNote}
+          />
+          {/* Bill / receipt photo — optional (client request, Oct 2026).
+              Saved on the expense as billPhoto; editable on Edit. */}
+          <BillPhotoField
+            label="Bill Photo (optional)"
+            value={billPhoto}
+            onChange={setBillPhoto}
+            testID="add-expense-bill-photo"
           />
           <SelectRow
             testID="add-expense-driver"

@@ -3700,3 +3700,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Plumbing: types.ts Expense.billPhoto, server.py Expense.billPhoto, store.ts SupervisorLedgerRow.billPhoto populated in BOTH snapshot builders (supervisor + driver), page Item.photo mapping.
 - VERIFIED E2E (driver Sandeep ledger): required validation → photo attach → ₹10 saved (hero Diesel/Fuel ₹10, section "Advance used −₹10 Rem ₹1,990") → thumbnail renders → preview modal opens/closes. Test expense soft-deleted via API after.
 - Lint clean; backend + expo restarted.
+
+## 2026-10-10 — Add Expense page: optional Bill Photo input
+- add-expense.tsx: "Bill Photo (optional)" BillPhotoField after Note (camera/gallery, thumbnail, Replace/Remove, preview). Saved as expense.billPhoto (data URL — same convention). Edit mode prefills the existing photo; clearing it on edit removes it. Not drafted (photos excluded from form drafts by design).
+- VERIFIED E2E: upload → thumbnail → ₹25 Fuel expense saved (form reset + row in RECENT EXPENSES) → Mongo row has billPhoto (data URI) → test expense soft-deleted after.
+- Lint clean, expo restarted.
