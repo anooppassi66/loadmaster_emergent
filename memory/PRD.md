@@ -3751,3 +3751,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Removed from the ledger page: filter chips row, active-filter bar, custom date-range modal, helpers (openCustomFilter/applyCustomFilter/clearFilter/filterChipLabel/isoToDdmmyyyy), "last_year" mode, all filter* styles. Added stmtSheet*/stmtOption*/stmtRadio styles.
 - The chosen range drives BOTH the on-screen ledger rows and the statement PDF (single source of truth, same as the old chips). Preview still has Save as PDF + Share to Customer (WhatsApp).
 - Verified E2E (Raki): sheet opens w/ "All" preselected ✓ → Previous Month → preview empty (trips are Oct) → Today → preview lists both 10/10/2026 trips, range "10/10/2026 → 10/10/2026" → reopen sheet shows "Today" ✓.
+
+## Bottom Nav Swap + Active Card Radius (Oct 2026)
+- Tab order swap in `app/(tabs)/_layout.tsx`: Customers now sits in the old Trips slot (position 2), Trips in the old Customers slot (position 4). Home / Create Bill / P&L untouched. Icons, routes, permissions, draft badge all unchanged — verified both tabs navigate correctly as admin (Home, Customers | Create Bill | Trips, P&L).
+- Customers page "ACTIVE" count chip: borderRadius radius.md → radius.lg (smoother rounder corners). Only the ACTIVE chip changed; TOTAL and FOLLOW-UP chips unchanged.

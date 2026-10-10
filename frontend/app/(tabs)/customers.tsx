@@ -760,6 +760,9 @@ const styles = StyleSheet.create({
   countChipActive: {
     backgroundColor: "#ECFDF5",
     borderColor: "#A7F3D0",
+    // Client request (Oct 2026): smoother, rounder corners on the
+    // ACTIVE card only — the other two count chips keep radius.md.
+    borderRadius: radius.lg,
   },
   countChipFollow: {
     backgroundColor: "#FFF7ED",
