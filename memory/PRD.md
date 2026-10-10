@@ -3755,3 +3755,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Bottom Nav Swap + Active Card Radius (Oct 2026)
 - Tab order swap in `app/(tabs)/_layout.tsx`: Customers now sits in the old Trips slot (position 2), Trips in the old Customers slot (position 4). Home / Create Bill / P&L untouched. Icons, routes, permissions, draft badge all unchanged — verified both tabs navigate correctly as admin (Home, Customers | Create Bill | Trips, P&L).
 - Customers page "ACTIVE" count chip: borderRadius radius.md → radius.lg (smoother rounder corners). Only the ACTIVE chip changed; TOTAL and FOLLOW-UP chips unchanged.
+
+## Fix — "No route named wallet" Router Error (Oct 2026)
+- User-reported error after the tab-swap change. Root cause: `app/(tabs)/_layout.tsx` had a dead `<Tabs.Screen name="wallet" href:null />` entry but no wallet.tsx exists in (tabs)/ — expo-router logged "[Layout children]: No route named wallet" (Web WARN; surfaces as a LogBox error overlay on the phone). Pre-existing entry, made visible on reload.
+- Fix: removed the dead wallet Tabs.Screen entry. Verified 0 occurrences in expo logs after restart + fresh page load. ACTIVE chip radius (radius.lg = 20px) itself renders correctly (computed style verified).

@@ -21,7 +21,6 @@ export default function TabsLayout() {
           positions are unchanged; icons and routes untouched. */}
       <Tabs.Screen name="customers" options={{ title: "Customers" }} />
       <Tabs.Screen name="trips" options={{ title: "Trips" }} />
-      <Tabs.Screen name="wallet" options={{ href: null }} />
       <Tabs.Screen name="drivers" options={{ title: "Drivers" }} />
       <Tabs.Screen name="pnl" options={{ title: "P&L" }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
