@@ -3705,3 +3705,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - add-expense.tsx: "Bill Photo (optional)" BillPhotoField after Note (camera/gallery, thumbnail, Replace/Remove, preview). Saved as expense.billPhoto (data URL — same convention). Edit mode prefills the existing photo; clearing it on edit removes it. Not drafted (photos excluded from form drafts by design).
 - VERIFIED E2E: upload → thumbnail → ₹25 Fuel expense saved (form reset + row in RECENT EXPENSES) → Mongo row has billPhoto (data URI) → test expense soft-deleted after.
 - Lint clean, expo restarted.
+
+## 2026-10-10 — Reports tile moved: Quick Actions → Manage list
+- Removed the "Reports" ActionTile from Home Quick Actions (`app/(tabs)/index.tsx`, was testID home-action-reports).
+- Added "📊 Reports — Customer statement & report" row (testID manage-reports) to `app/manage.tsx` after Purchase Bills; same target /customer-report, same unconditional visibility as the removed tile.
+- VERIFIED E2E: QA grid no longer lists Reports; Manage row navigates to Customer Report page (Monthly/Weekly/Custom renders). Lint clean, expo restarted.

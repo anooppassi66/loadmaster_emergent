@@ -247,6 +247,16 @@ export default function ManageScreen() {
             onPress={() => router.push("/purchase-bills")}
           />
         ) : null}
+        {/* Customer Reports — moved here from the Home quick-actions
+            grid (client request, Oct 2026). Same /customer-report
+            target, same visibility (no gate, exactly as before). */}
+        <Row
+          icon="📊"
+          label="Reports"
+          hint="Customer statement & report"
+          testID="manage-reports"
+          onPress={() => router.push("/customer-report")}
+        />
         <Row
           icon="☁︎"
           label="Data Backup"
