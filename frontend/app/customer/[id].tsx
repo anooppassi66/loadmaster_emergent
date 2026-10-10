@@ -396,6 +396,51 @@ export default function CustomerLedgerScreen() {
       : denorm || "";
 
   /**
+   * Running balance after each row, computed in CHRONOLOGICAL order
+   * (oldest → newest) so each entry reflects the ledger state right
+   * after it. The card timeline renders rows newest-first, so each
+   * card picks its balance from this map by (kind, id).
+   *
+   * Semantics: positive = customer owes (debit); negative = credit on
+   * the customer's account. Opening balance seeds the trail; advance
+   * payment credits it; filtered views start from 0 because `totals`
+   * also excludes opening/advance in that case.
+   */
+  const balanceByRow = useMemo(() => {
+    const chrono = [...rows].sort((a, b) => {
+      if (a.date !== b.date) return a.date > b.date ? 1 : -1;
+      return (a.createdAt || "") > (b.createdAt || "") ? 1 : -1;
+    });
+    let bal = (totals.opening || 0) - (totals.advance || 0);
+    const map = new Map<string, number>();
+    for (const r of chrono) {
+      if (r.kind === "trip") bal += Number(r.amount) || 0;
+      else if (r.kind === "payment") bal -= Number(r.amount) || 0;
+      else if (r.kind === "invoice") bal += Number(r.total) || 0;
+      map.set(`${r.kind}:${r.id}`, bal);
+    }
+    return map;
+  }, [rows, totals.opening, totals.advance]);
+
+  /** Human-friendly "02 Oct 26" day label used for date dividers. */
+  const dayLabel = (iso: string): string => {
+    const [y, m, d] = iso.slice(0, 10).split("-");
+    if (!y || !m || !d) return iso;
+    const months = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    const mo = months[Math.max(0, Math.min(11, Number(m) - 1))];
+    return `${d} ${mo} ${y.slice(-2)}`;
+  };
+
+  /** Compact INR formatter for the balance pill under each card. */
+  const fmtBalPill = (n: number): string => {
+    const sign = n > 0 ? "" : n < 0 ? "" : "";
+    return `${sign}${formatCurrency(Math.abs(n))}`;
+  };
+
+  /**
    * Builds the ledger HTML that both the preview and the WhatsApp share
    * path use. Kept in one place so the customer sees the exact same
    * document you just previewed on screen.
@@ -1064,461 +1109,191 @@ export default function CustomerLedgerScreen() {
           ) : null}
         </View>
 
-        {/* Table */}
-        <View style={styles.tableWrap}>
-          {/* GST customers: compact full-width ledger rows — no
-              horizontal scroll, invoice numbers never truncate, signed
-              amount + status pill always visible. Non-GST customers keep
-              the classic wide table below. */}
-          {isGstCust ? (
-            rows.length === 0 && !totals.opening && !totals.advance ? (
-              <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>
-                  No transactions yet. Add a trip or payment to begin.
-                </Text>
-              </View>
-            ) : (
-              <>
-                {totals.opening !== 0 ? (
-                  <View style={styles.gRow} testID="ledger-opening-row">
-                    <View style={styles.gRowLeft}>
-                      <Text style={styles.gRowTitle}>Opening</Text>
-                      <Text style={styles.gRowMeta}>Opening Balance</Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.gRowAmt,
-                        { color: totals.opening > 0 ? colors.error : colors.success },
-                      ]}
-                    >
-                      {totals.opening > 0 ? "−" : "+"}
-                      {formatCurrency(Math.abs(totals.opening))}
-                    </Text>
-                  </View>
-                ) : null}
-                {totals.advance !== 0 ? (
-                  <View
-                    style={[styles.gRow, { backgroundColor: "#F0FDF4" }]}
-                    testID="ledger-advance-row"
+        {/* Card timeline — client redesign (Oct 2026): the old wide table
+            is replaced with a mobile-first list where every entry is its
+            own card. Trips, Payments and (for GST customers) Invoices
+            are visually distinct — never mixed into a single card.
+            Running balance under each amount; day dividers between
+            different dates; opening + advance stay as top summary pills. */}
+        <View style={styles.timelineWrap}>
+          {rows.length === 0 && !totals.opening && !totals.advance ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>
+                No transactions yet. Add a trip or payment to begin.
+              </Text>
+            </View>
+          ) : (
+            <>
+              {totals.opening !== 0 ? (
+                <View style={styles.ledgerBanner} testID="ledger-opening-row">
+                  <View style={styles.ledgerBannerDot} />
+                  <Text style={styles.ledgerBannerLabel}>Opening Balance</Text>
+                  <Text
+                    style={[
+                      styles.ledgerBannerAmt,
+                      { color: totals.opening > 0 ? colors.error : colors.success },
+                    ]}
                   >
-                    <View style={styles.gRowLeft}>
-                      <Text style={[styles.gRowTitle, { color: colors.success }]}>
-                        Advance
-                      </Text>
-                      <Text style={styles.gRowMeta}>Advance Payment</Text>
-                    </View>
-                    <Text style={[styles.gRowAmt, { color: colors.success }]}>
-                      +{formatCurrency(totals.advance)}
-                    </Text>
-                  </View>
-                ) : null}
-                {rows.map((row, idx) => {
-                  const isInv = row.kind === "invoice";
-                  let title = "";
-                  let meta = "";
-                  let amount = "";
-                  let amtColor: string = colors.error;
-                  let pill: { label: string; bg: string; border: string; color: string } | null = null;
-                  if (row.kind === "invoice") {
-                    title = formatInvNo(row.number);
-                    const paidAmt = alloc?.invoicePaid[row.id] || 0;
-                    const total = Number(row.total) || 0;
-                    const due = total - paidAmt;
-                    meta = `${formatDate(row.date)}  Tax Invoice  ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
-                    if (paidAmt > 0.005 && due > 0.005)
-                      meta += `  due ${formatCurrency(due)}`;
-                    amount = `−${formatCurrency(total)}`;
-                    const fullyPaid = paidAmt + 0.005 >= total;
-                    const state = fullyPaid
-                      ? "paid"
-                      : row.status === "draft"
-                        ? "draft"
-                        : "sent";
-                    pill = {
-                      paid: { label: "Paid", bg: colors.successBg, border: colors.success, color: colors.success },
-                      sent: { label: "Sent", bg: "#FEF3C7", border: "#F59E0B", color: "#92400E" },
-                      draft: { label: "Draft", bg: colors.surfaceTertiary, border: colors.border, color: colors.onSurfaceSecondary },
-                    }[state];
-                  } else if (row.kind === "payment") {
-                    title = row.receiptNo || paySerials.get(row.id) || "Payment";
-                    meta = `${formatDate(row.date)}  ${row.method || row.note || "Payment received"}`;
-                    amount = `+${formatCurrency(row.amount)}`;
-                    amtColor = colors.success;
-                  } else {
-                    title = `DC ${row.dcNo || "—"}`;
-                    meta = `${formatDate(row.date)}  ${materialName(row.materialId, row.materialName)}`;
-                    amount = `−${formatCurrency(row.amount)}`;
-                  }
-                  return (
+                    {totals.opening > 0 ? "−" : "+"}
+                    {formatCurrency(Math.abs(totals.opening))}
+                  </Text>
+                </View>
+              ) : null}
+              {totals.advance !== 0 ? (
+                <View
+                  style={[styles.ledgerBanner, { backgroundColor: colors.successBg }]}
+                  testID="ledger-advance-row"
+                >
+                  <View style={[styles.ledgerBannerDot, { backgroundColor: colors.success }]} />
+                  <Text style={styles.ledgerBannerLabel}>Advance Payment</Text>
+                  <Text style={[styles.ledgerBannerAmt, { color: colors.success }]}>
+                    +{formatCurrency(totals.advance)}
+                  </Text>
+                </View>
+              ) : null}
+              {rows.map((row, idx) => {
+                const prev = rows[idx - 1];
+                const showDayHdr = !prev || prev.date !== row.date;
+                const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
+                const createdAt = (row as { createdAt?: string }).createdAt || "";
+                const time = createdAt
+                  ? new Date(createdAt).toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })
+                  : "";
+
+                let cardStyle = styles.cardTrip;
+                let typeTone: string = colors.error;
+                let typeLabel = "Trip";
+                let typeIcon: keyof typeof Ionicons.glyphMap = "cube-outline";
+                let amount = `−${formatCurrency(row.kind === "trip" ? row.amount : row.kind === "invoice" ? row.total : 0)}`;
+                let amtColor: string = colors.error;
+
+                if (row.kind === "payment") {
+                  cardStyle = styles.cardPayment;
+                  typeTone = colors.success;
+                  typeLabel = "Payment";
+                  typeIcon = "arrow-down-circle";
+                  amount = `+${formatCurrency(row.amount)}`;
+                  amtColor = colors.success;
+                } else if (row.kind === "invoice") {
+                  cardStyle = styles.cardInvoice;
+                  typeTone = colors.info;
+                  typeLabel = "GST Invoice";
+                  typeIcon = "receipt-outline";
+                }
+
+                return (
+                  <View key={`${row.kind}-${row.id}`}>
+                    {showDayHdr ? (
+                      <View style={styles.dayDivider}>
+                        <View style={styles.dayDividerLine} />
+                        <Text style={styles.dayDividerLabel}>
+                          {dayLabel(row.date)}
+                        </Text>
+                        <View style={styles.dayDividerLine} />
+                      </View>
+                    ) : null}
                     <Pressable
-                      key={`${row.kind}-${row.id}`}
                       testID={`ledger-row-${row.id}`}
                       onPress={() => setRowSheet({ open: true, row })}
                       style={({ pressed }) => [
-                        styles.gRow,
-                        row.kind === "payment" && { backgroundColor: colors.successBg },
-                        idx === rows.length - 1 && { borderBottomWidth: 0 },
-                        pressed && { opacity: 0.85 },
+                        styles.timelineCard,
+                        cardStyle,
+                        pressed && { opacity: 0.9 },
                       ]}
                     >
-                      <View style={styles.gRowLeft}>
-                        <Text
-                          style={[styles.gRowTitle, isInv && { color: colors.info }]}
-                          numberOfLines={1}
-                        >
-                          {title}
-                        </Text>
-                        <Text style={styles.gRowMeta} numberOfLines={1}>
-                          {meta}
+                      {/* Header strip — type pill + date/time */}
+                      <View style={styles.cardHeader}>
+                        <View style={[styles.typePill, { backgroundColor: typeTone + "15" }]}>
+                          <Ionicons name={typeIcon} size={12} color={typeTone} />
+                          <Text style={[styles.typePillText, { color: typeTone }]}>
+                            {typeLabel}
+                          </Text>
+                        </View>
+                        <Text style={styles.cardMetaRight}>
+                          {formatDate(row.date)}
+                          {time ? `  ${time}` : ""}
                         </Text>
                       </View>
-                      <View style={styles.gRowRight}>
-                        <Text style={[styles.gRowAmt, { color: amtColor }]}>
-                          {amount}
-                        </Text>
-                        {pill ? (
-                          <View
-                            testID={`ledger-inv-status-${row.id}`}
-                            style={[styles.gStatusPill, { backgroundColor: pill.bg, borderColor: pill.border }]}
-                          >
-                            <Text style={[styles.gStatusPillText, { color: pill.color }]}>
-                              {pill.label}
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </>
-            )
-          ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <View>
-              <View style={styles.tHeader}>
-                <TH label="Date" w={96} />
-                <TH label={isGstCust ? "DC / Inv No" : "DC No"} w={108} />
-                <TH label={isGstCust ? "Item" : "Item Name"} w={isGstCust ? 200 : 150} />
-                {!isGstCust ? (
-                  <>
-                    <TH label="Site Location" w={140} />
-                    <TH label="QTY" w={60} />
-                    <TH label="Rate" w={90} />
-                  </>
-                ) : null}
-                <TH label="Debit(-)" w={104} />
-                <TH label="Credit(+)" w={104} />
-                {isGstCust ? <TH label="Status" w={84} /> : null}
-                <TH label="Bill" w={64} />
-              </View>
 
-              {rows.length === 0 && !totals.opening && !totals.advance ? (
-                <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>
-                    No transactions yet. Add a trip or payment to begin.
-                  </Text>
-                </View>
-              ) : (
-                <>
-                  {totals.opening !== 0 ? (
-                    <View style={styles.openingRow} testID="ledger-opening-row">
-                      <TD w={96} text="Opening" weight="700" />
-                      <TD w={108} text="—" />
-                      <TD
-                        w={isGstCust ? 200 : 150}
-                        text="Opening Balance"
-                        color={colors.brand}
-                        weight="700"
-                      />
-                      {!isGstCust ? (
-                        <>
-                          <TD w={140} text="—" />
-                          <TD w={60} text="—" />
-                          <TD w={90} text="—" />
-                        </>
-                      ) : null}
-                      <TD
-                        w={104}
-                        mono
-                        color={totals.opening > 0 ? colors.error : colors.success}
-                        weight="800"
-                        text={
-                          totals.opening > 0
-                            ? formatCurrency(totals.opening)
-                            : ""
-                        }
-                      />
-                      <TD
-                        w={104}
-                        mono
-                        color={colors.success}
-                        weight="800"
-                        text={
-                          totals.opening < 0
-                            ? formatCurrency(Math.abs(totals.opening))
-                            : ""
-                        }
-                      />
-                      {isGstCust ? <TD w={84} text="—" /> : null}
-                      <TD w={64} text="" />
-                    </View>
-                  ) : null}
-                  {totals.advance !== 0 ? (
-                    <View
-                      style={[styles.openingRow, { backgroundColor: "#F0FDF4" }]}
-                      testID="ledger-advance-row"
-                    >
-                      <TD w={96} text="Advance" weight="700" />
-                      <TD w={108} text="—" />
-                      <TD
-                        w={isGstCust ? 200 : 150}
-                        text="Advance Payment"
-                        color={colors.success}
-                        weight="700"
-                      />
-                      {!isGstCust ? (
-                        <>
-                          <TD w={140} text="—" />
-                          <TD w={60} text="—" />
-                          <TD w={90} text="—" />
-                        </>
-                      ) : null}
-                      <TD w={104} text="" />
-                      <TD
-                        w={104}
-                        mono
-                        color={colors.success}
-                        weight="800"
-                        text={formatCurrency(totals.advance)}
-                      />
-                      {isGstCust ? <TD w={84} text="—" /> : null}
-                      <TD w={64} text="" />
-                    </View>
-                  ) : null}
-                  {rows.map((row, idx) => (
-                  <Pressable
-                    key={`${row.kind}-${row.id}`}
-                    testID={`ledger-row-${row.id}`}
-                    onPress={() => setRowSheet({ open: true, row })}
-                    style={({ pressed }) => [
-                      styles.tRow,
-                      row.kind === "payment" && { backgroundColor: colors.successBg },
-                      idx === rows.length - 1 && { borderBottomWidth: 0 },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <TD w={96} text={formatDate(row.date)} mono />
-                    {row.kind === "trip" ? (
-                      <>
-                        <TD w={108} text={row.dcNo || "—"} mono />
-                        <TD
-                          w={isGstCust ? 200 : 150}
-                          text={materialName(row.materialId, row.materialName)}
-                        />
-                        {!isGstCust ? (
-                          <>
-                            <TD
-                              w={140}
-                              text={
-                                row.siteLandmark ||
-                                row.siteLocation ||
-                                row.deliveryAddress ||
-                                "—"
-                              }
-                            />
-                            <TD
-                              w={60}
-                              mono
-                              text={
-                                row.quantity != null ? String(row.quantity) : "—"
-                              }
-                            />
-                            <TD
-                              w={90}
-                              mono
-                              text={
-                                row.rate != null ? formatCurrency(row.rate) : "—"
-                              }
-                            />
-                          </>
-                        ) : null}
-                        <TD
-                          w={104}
-                          mono
-                          color={colors.error}
-                          text={formatCurrency(row.amount)}
-                        />
-                        <TD w={104} text="" />
-                        {isGstCust ? <TD w={84} text="—" /> : null}
-                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
-                          {row.billPhoto ? (
-                            <Pressable
-                              testID={`ledger-view-bill-${row.id}`}
-                              onPress={() => setBillPreview(row.billPhoto)}
-                              hitSlop={6}
-                              style={({ pressed }) => [
-                                styles.viewBillPill,
-                                pressed && { opacity: 0.85 },
-                              ]}
-                            >
-                              <Text style={styles.viewBillPillText}>View</Text>
-                            </Pressable>
+                      {/* Body — row-specific details on the left,
+                          amount + running balance on the right */}
+                      <View style={styles.cardBody}>
+                        <View style={styles.cardBodyLeft}>
+                          {row.kind === "trip" ? (
+                            <>
+                              <Text style={styles.cardTitle} numberOfLines={1}>
+                                {materialName(row.materialId, row.materialName)}
+                              </Text>
+                              <Text style={styles.cardSub} numberOfLines={1}>
+                                DC {row.dcNo || "—"}
+                                {row.qty ? `  ${row.qty} × ${formatCurrency(row.rate)}` : ""}
+                              </Text>
+                              {(() => {
+                                const vnum = vehicleNum(row.vehicleId, row.vehicleNumber);
+                                const site =
+                                  row.siteLandmark ||
+                                  row.siteLocation ||
+                                  row.deliveryAddress ||
+                                  "";
+                                const bits: string[] = [];
+                                if (vnum) bits.push(vnum);
+                                if (site) bits.push(site);
+                                return bits.length ? (
+                                  <Text style={styles.cardMeta} numberOfLines={2}>
+                                    {bits.join("    ")}
+                                  </Text>
+                                ) : null;
+                              })()}
+                            </>
+                          ) : row.kind === "payment" ? (
+                            <>
+                              <Text style={styles.cardTitle} numberOfLines={1}>
+                                {row.receiptNo || paySerials.get(row.id) || "Payment Received"}
+                              </Text>
+                              {row.method || row.note ? (
+                                <Text style={styles.cardSub} numberOfLines={2}>
+                                  {[row.method, row.note].filter(Boolean).join("  ")}
+                                </Text>
+                              ) : null}
+                            </>
                           ) : (
-                            <Text style={styles.dashCell}>—</Text>
+                            <>
+                              <Text style={styles.cardTitle} numberOfLines={1}>
+                                {row.invoiceNo
+                                  ? `INV ${row.invoiceNo}`
+                                  : "Tax Invoice"}
+                              </Text>
+                              <Text style={styles.cardSub} numberOfLines={1}>
+                                {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
+                                {row.status
+                                  ? `  ${row.status === "paid" ? "Paid" : row.status === "partial" ? "Partial" : row.status === "sent" ? "Sent" : "Draft"}`
+                                  : ""}
+                              </Text>
+                            </>
                           )}
                         </View>
-                      </>
-                    ) : row.kind === "invoice" ? (
-                      <>
-                        {/* Only the invoice number cell opens the bill PDF —
-                            the rest of the row opens the action sheet. */}
-                        <Pressable
-                          testID={`ledger-invno-${row.id}`}
-                          onPress={() => onViewInvoice(row)}
-                          hitSlop={6}
-                          style={[styles.td, { width: 108 }]}
-                        >
-                          <Text
-                            numberOfLines={1}
-                            style={[
-                              styles.tdText,
-                              {
-                                textAlign: "center",
-                                fontFamily: monoFont,
-                                color: colors.info,
-                                fontWeight: "700",
-                                textDecorationLine: "underline",
-                              },
-                            ]}
-                          >
-                            {formatInvNo(row.number)}
+                        <View style={styles.cardBodyRight}>
+                          <Text style={[styles.cardAmount, { color: amtColor }]}>
+                            {amount}
                           </Text>
-                        </Pressable>
-                        <TD
-                          w={isGstCust ? 200 : 150}
-                          text={(() => {
-                            const base = `Tax Invoice  ${row.items.length} item${row.items.length === 1 ? "" : "s"}`;
-                            const paidAmt = alloc?.invoicePaid[row.id] || 0;
-                            const due = (Number(row.total) || 0) - paidAmt;
-                            // "due" only for partially-paid invoices — with no
-                            // payment at all the debit column already says it.
-                            return paidAmt > 0.005 && due > 0.005
-                              ? `${base}  due ${formatCurrency(due)}`
-                              : base;
-                          })()}
-                          color={colors.info}
-                          weight="700"
-                        />
-                        {!isGstCust ? (
-                          <>
-                            <TD w={140} text="—" />
-                            <TD w={60} text="—" />
-                            <TD w={90} text="—" />
-                          </>
-                        ) : null}
-                        <TD
-                          w={104}
-                          mono
-                          color={colors.error}
-                          text={formatCurrency(row.total)}
-                        />
-                        <TD w={104} text="" />
-                        {/* Status column — 3 states driven by the invoice's
-                            own status field: Draft (created, not sent yet),
-                            Sent (dispatched, awaiting/partially paid),
-                            Paid (allocations fully cover the total).
-                            Status flips to "paid" automatically inside
-                            refreshCustomerBalances when the FIFO allocation
-                            covers the invoice total. GST layout only. */}
-                        {isGstCust ? (
-                        <View style={[styles.td, { width: 84, alignItems: "center", justifyContent: "center" }]}>
-                          {(() => {
-                            const paidAmt = alloc?.invoicePaid[row.id] || 0;
-                            const total = Number(row.total) || 0;
-                            const fullyPaid = paidAmt + 0.005 >= total;
-                            const state = fullyPaid
-                              ? "paid"
-                              : (row.status === "draft" ? "draft" : "sent");
-                            const conf = {
-                              paid: { bg: colors.successBg, border: colors.success, color: colors.success, label: "Paid" },
-                              sent: { bg: "#FEF3C7", border: "#F59E0B", color: "#92400E", label: "Sent" },
-                              draft: { bg: colors.surfaceTertiary, border: colors.border, color: colors.onSurfaceSecondary, label: "Draft" },
-                            }[state];
-                            return (
-                              <View
-                                testID={`ledger-inv-status-${row.id}`}
-                                style={[styles.viewBillPill, { backgroundColor: conf.bg, borderColor: conf.border }]}
-                              >
-                                <Text style={[styles.viewBillPillText, { color: conf.color }]}>
-                                  {conf.label}
-                                </Text>
-                              </View>
-                            );
-                          })()}
+                          <View style={styles.balPill}>
+                            <Text style={styles.balPillText}>
+                              Bal {fmtBalPill(bal)}
+                            </Text>
+                          </View>
                         </View>
-                        ) : null}
-                        <View style={[styles.td, { width: 64, alignItems: "center", justifyContent: "center" }]}>
-                          <Pressable
-                            testID={`ledger-view-invoice-${row.id}`}
-                            onPress={() => onViewInvoice(row)}
-                            hitSlop={6}
-                            style={({ pressed }) => [
-                              styles.viewBillPill,
-                              pressed && { opacity: 0.85 },
-                            ]}
-                          >
-                            <Text style={styles.viewBillPillText}>View</Text>
-                          </Pressable>
-                        </View>
-                      </>
-                    ) : (
-                      <>
-                        {/* Payment rows carry their own receipt serial
-                            (#001, #002…) instead of repeating the allocated
-                            invoice number. */}
-                        <TD
-                          w={108}
-                          text={row.receiptNo || paySerials.get(row.id) || "—"}
-                          mono
-                          weight="700"
-                        />
-                        <TD
-                          w={isGstCust ? 200 : 150}
-                          text={row.method || row.note || "Payment received"}
-                          color={colors.success}
-                          weight="700"
-                        />
-                        {!isGstCust ? (
-                          <>
-                            <TD w={140} text="—" />
-                            <TD w={60} text="—" />
-                            <TD w={90} text="—" />
-                          </>
-                        ) : null}
-                        <TD w={104} text="" />
-                        <TD
-                          w={104}
-                          mono
-                          color={colors.success}
-                          text={formatCurrency(row.amount)}
-                        />
-                        {isGstCust ? <TD w={84} text="—" /> : null}
-                        <TD w={64} text="" />
-                      </>
-                    )}
-                  </Pressable>
-                ))}
-                </>
-              )}
-            </View>
-          </ScrollView>
+                      </View>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </>
           )}
           {rows.length > 0 ? (
-            <Text style={styles.tapHint}>
-              {isGstCust
-                ? "Tap a row for options"
-                : "Tap a row to edit  tap the invoice no or Bill to view it"}
-            </Text>
+            <Text style={styles.tapHint}>Tap a card to edit or view details</Text>
           ) : null}
         </View>
       </ScrollView>
@@ -2621,57 +2396,6 @@ function Metric({
   );
 }
 
-function TH({
-  label,
-  w,
-  align = "center",
-}: {
-  label: string;
-  w: number;
-  align?: "left" | "right" | "center";
-}) {
-  return (
-    <View style={[styles.th, { width: w }]}>
-      <Text style={[styles.thText, { textAlign: align }]}>{label}</Text>
-    </View>
-  );
-}
-
-function TD({
-  text,
-  w,
-  align = "center",
-  mono,
-  color,
-  weight,
-}: {
-  text: string;
-  w: number;
-  align?: "left" | "right" | "center";
-  mono?: boolean;
-  color?: string;
-  weight?: "400" | "500" | "600" | "700" | "800";
-}) {
-  return (
-    <View style={[styles.td, { width: w }]}>
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.tdText,
-          {
-            textAlign: align,
-            fontFamily: mono ? monoFont : undefined,
-            color: color || colors.onSurface,
-            fontWeight: weight || "500",
-          },
-        ]}
-      >
-        {text}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   summary: {
     backgroundColor: colors.surface,
@@ -2860,118 +2584,156 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.2,
   },
-  tableWrap: {
+  // --- Card timeline (Oct 2026) -------------------------------------------
+  // Replaces the old wide table. Trips/Payments/Invoices each get their
+  // own card with a left accent stripe that reads at a glance.
+  timelineWrap: {
     marginHorizontal: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    overflow: "hidden",
+    gap: spacing.sm,
   },
-  tHeader: {
+  dayDivider: {
     flexDirection: "row",
-    backgroundColor: colors.surfaceTertiary,
-    borderBottomColor: colors.border,
-    borderBottomWidth: 1,
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    marginBottom: 2,
   },
-  th: {
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    borderRightColor: colors.border,
-    borderRightWidth: 1,
+  dayDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.divider,
   },
-  thText: {
+  dayDividerLabel: {
     fontSize: 11,
-    fontWeight: "800",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.4,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    color: colors.muted,
     textTransform: "uppercase",
   },
-  tRow: {
-    flexDirection: "row",
-    borderBottomColor: colors.divider,
-    borderBottomWidth: 1,
-  },
-  openingRow: {
-    flexDirection: "row",
-    borderBottomColor: colors.divider,
-    borderBottomWidth: 1,
-    backgroundColor: colors.brandTertiary,
-  },
-  td: {
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    borderRightColor: colors.divider,
-    borderRightWidth: 1,
-  },
-  tdText: { fontSize: 13 },
-  viewBillPill: {
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  viewBillPillText: {
-    color: colors.brand,
-    fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.4,
-  },
-  dashCell: { color: colors.muted, fontSize: 13, fontWeight: "600" },
-  // Compact GST ledger rows (Option A) — full-width, no horizontal scroll.
-  gRow: {
+  // Opening / Advance pill banner — stays above the timeline cards.
+  ledgerBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    borderBottomColor: colors.divider,
-    borderBottomWidth: 1,
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.md,
   },
-  gRowLeft: { flex: 1, minWidth: 0 },
-  gRowTitle: {
+  ledgerBannerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.error,
+  },
+  ledgerBannerLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  ledgerBannerAmt: {
     fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "800",
+  },
+  timelineCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    borderLeftWidth: 4,
+  },
+  cardTrip: { borderLeftColor: colors.error },
+  cardPayment: {
+    borderLeftColor: colors.success,
+    backgroundColor: colors.successBg,
+  },
+  cardInvoice: { borderLeftColor: colors.info },
+  cardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  typePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  typePillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  cardMetaRight: {
+    fontFamily: monoFont,
+    fontSize: 11,
+    color: colors.muted,
+    fontWeight: "700",
+  },
+  cardBody: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: spacing.md,
+  },
+  cardBodyLeft: { flex: 1, minWidth: 0 },
+  cardBodyRight: { alignItems: "flex-end" },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "800",
     color: colors.onSurface,
   },
-  gRowMeta: {
+  cardSub: {
+    fontSize: 12,
+    color: colors.onSurfaceSecondary,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  cardMeta: {
     fontSize: 11,
     color: colors.muted,
     marginTop: 2,
   },
-  gRowRight: { alignItems: "flex-end" },
-  gRowAmt: {
+  cardAmount: {
     fontFamily: monoFont,
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: "800",
   },
-  gStatusPill: {
+  balPill: {
     marginTop: 4,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    backgroundColor: colors.surfaceTertiary,
   },
-  gStatusPillText: {
+  balPillText: {
+    fontFamily: monoFont,
     fontSize: 10,
     fontWeight: "800",
+    color: colors.onSurfaceSecondary,
     letterSpacing: 0.3,
   },
   emptyBox: {
     padding: spacing.xl,
     minWidth: 300,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   emptyText: { color: colors.muted, textAlign: "center" },
   tapHint: {
-    padding: spacing.sm,
+    paddingTop: spacing.sm,
     textAlign: "center",
     fontSize: 11,
     color: colors.muted,
-    borderTopColor: colors.divider,
-    borderTopWidth: 1,
   },
   footer: {
     position: "absolute",

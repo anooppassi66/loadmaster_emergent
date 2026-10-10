@@ -3777,3 +3777,16 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client report (phone photo, large system fonts): search input + filter button row extended past the parent/card edges; left-right spacing unequal. Web preview measured perfectly aligned (16→374 everywhere) — a NATIVE-only flex issue: `styles.search` had flex:1 but no minWidth:0, so on phones with enlarged system fonts the input refused to shrink below its placeholder's intrinsic width and the row overflowed right.
 - Fix: `minWidth: 0` on search style in BOTH `app/(tabs)/trips.tsx` and `app/(tabs)/customers.tsx` + `maxFontSizeMultiplier={1.2}` on both search TextInputs (same convention as trip chips' 1.1 cap).
 - Verified at 320px viewport: searchRow == card edges exactly (16→304) on both pages. NOTE: user's phone runs LARGE system font scaling — keep font-scale caps in mind for future row layouts.
+
+## Customer Details — Card Timeline Redesign (Oct 2026)
+- Client approved: replace the Date/DC/Item table on the Customer Statement page with a mobile-first card timeline — each trip, payment and GST invoice gets its own dedicated card; never mixed. One shared design serves BOTH non-GST and GST customers.
+- `app/customer/[id].tsx`:
+  - New `balanceByRow` memo computes running balance in chronological order; map keyed by `${kind}:${id}`; honours Opening + Advance (same as `totals.net`).
+  - New `dayLabel` ("09 OCT 26") used for date dividers between different dates.
+  - Removed the entire old table block (both the GST compact rows AND the non-GST wide ScrollView table — net −457 lines) and replaced with a unified `timelineWrap` containing: Opening banner, Advance banner, then per-row cards.
+  - Trip card: red left stripe + "TRIP" pill. Shows Material / DC / Qty×Rate / Vehicle / Site. Amount in red + Bal pill under it.
+  - Payment card: green left stripe + "PAYMENT" pill + green bg. Shows receipt no / method / note. Amount in green.
+  - Invoice card: blue left stripe + "GST INVOICE" pill. Shows INV No / item count / status.
+  - Date & time (createdAt) in a small mono meta on the right of each card header.
+  - Removed orphan helpers (TH, TD, 14 table styles). Added timeline styles.
+- Preview verified at 390px: Raki ledger shows 3 trip cards grouped under "10 OCT 26" / "09 OCT 26" dividers with correct balances (Bal ₹22,593.00). GST empty state still shows the "No transactions yet" box. Lint clean (only pre-existing errors).
