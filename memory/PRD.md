@@ -3744,3 +3744,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Kept: filter chips (All / Last Month / Last Year / Custom), follow-up pill, all summary content — confirmed with user. Removed orphaned styles (summaryHeader, custAvatar, custAvatarText, addressRow, addressLine, summaryTitle, summarySub). `dateRange` variable kept — still used for PDF range labels.
 - Verified visually on Raki's ledger (admin login via trusted test device `e2e-test-device-1` — seeded into super admin trustedDevices for automation; localStorage key `gsm:device_id`).
 - NOTE for future testing: add_init_script does NOT work in the screenshot tool — set localStorage AFTER first load via page.evaluate, then page.reload().
+
+## Customer Ledger — View Statements Bottom Sheet (Oct 2026)
+- Client flow (approved): "View Statements" no longer opens the preview directly — it opens a professional bottom sheet with 5 date presets: Yesterday / Today / Month to Date / Previous Month / All. Each row: icon + label + short subtitle + radio-style selection indicator (filled ✓ on the active preset, state `stmtFilter`).
+- Picking a preset maps onto the existing filterMode/from/to machinery (yesterday/today/mtd → custom window; prev_month → last_month; all → all), then `stmtOpenPending` + effect opens the preview ONLY after filterWindow recomputed rows/totals (setTimeout 0 in effect to satisfy set-state-in-effect lint).
+- Removed from the ledger page: filter chips row, active-filter bar, custom date-range modal, helpers (openCustomFilter/applyCustomFilter/clearFilter/filterChipLabel/isoToDdmmyyyy), "last_year" mode, all filter* styles. Added stmtSheet*/stmtOption*/stmtRadio styles.
+- The chosen range drives BOTH the on-screen ledger rows and the statement PDF (single source of truth, same as the old chips). Preview still has Save as PDF + Share to Customer (WhatsApp).
+- Verified E2E (Raki): sheet opens w/ "All" preselected ✓ → Previous Month → preview empty (trips are Oct) → Today → preview lists both 10/10/2026 trips, range "10/10/2026 → 10/10/2026" → reopen sheet shows "Today" ✓.

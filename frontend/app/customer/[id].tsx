@@ -153,14 +153,22 @@ export default function CustomerLedgerScreen() {
   const [brandName, setBrandName] = useState<string>("GSM Suppliers");
   const [brandLogo, setBrandLogo] = useState<string>("");
 
-  // Date range filter for the ledger (also drives the PDF export)
-  type FilterMode = "all" | "last_month" | "last_year" | "custom";
+  // Date range filter for the ledger (also drives the PDF export).
+  // Set ONLY from the "View Statements" bottom sheet (client request,
+  // Oct 2026) — the on-page filter chips were removed.
+  type FilterMode = "all" | "last_month" | "custom";
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [filterFrom, setFilterFrom] = useState<string>(""); // DD-MM-YYYY
   const [filterTo, setFilterTo] = useState<string>(""); // DD-MM-YYYY
-  const [filterModalOpen, setFilterModalOpen] = useState(false);
-  const [draftFrom, setDraftFrom] = useState<string>("");
-  const [draftTo, setDraftTo] = useState<string>("");
+  // Which preset the user last picked in the View Statements sheet —
+  // drives the selection indicator shown next to that option.
+  type StmtFilter = "all" | "yesterday" | "today" | "mtd" | "prev_month";
+  const [stmtFilter, setStmtFilter] = useState<StmtFilter>("all");
+  const [stmtSheetOpen, setStmtSheetOpen] = useState(false);
+  // Set by applyStmtFilter: the preview opens ONLY after the new
+  // filterWindow has recomputed rows/totals (effect further below) —
+  // opening it in the same tap would bake the stale range into the PDF.
+  const [stmtOpenPending, setStmtOpenPending] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -220,19 +228,13 @@ export default function CustomerLedgerScreen() {
   useSyncedLoader(load);
 
   // --- Date filter helpers ---------------------------------------------------
-  // DD-MM-YYYY <-> YYYY-MM-DD conversion
+  // DD-MM-YYYY -> YYYY-MM-DD conversion
   const ddmmyyyyToIsoDate = (s: string): string | null => {
     const m = (s || "").match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
     if (!m) return null;
     const dd = m[1].padStart(2, "0");
     const mm = m[2].padStart(2, "0");
     return `${m[3]}-${mm}-${dd}`;
-  };
-  const isoToDdmmyyyy = (iso: string): string => {
-    const d = iso.slice(0, 10);
-    const [y, mo, da] = d.split("-");
-    if (!y || !mo || !da) return "";
-    return `${da}-${mo}-${y}`;
   };
 
   // Compute the effective filter window as [fromIso, toIso] inclusive.
@@ -250,10 +252,6 @@ export default function CustomerLedgerScreen() {
         fromIso: `${first.getFullYear()}-${pad(first.getMonth() + 1)}-${pad(first.getDate())}`,
         toIso: `${last.getFullYear()}-${pad(last.getMonth() + 1)}-${pad(last.getDate())}`,
       };
-    }
-    if (filterMode === "last_year") {
-      const y = now.getFullYear() - 1;
-      return { fromIso: `${y}-01-01`, toIso: `${y}-12-31` };
     }
     // custom
     const fromIso = ddmmyyyyToIsoDate(filterFrom);
@@ -284,52 +282,44 @@ export default function CustomerLedgerScreen() {
     [invoices, filterWindow],
   );
 
-  const filterChipLabel = (m: FilterMode): string => {
-    if (m === "all") return "All";
-    if (m === "last_month") return "Last Month";
-    if (m === "last_year") return "Last Year";
-    return "Custom";
-  };
-
   const activeRangeText = useMemo(() => {
     if (!filterWindow) return "All time";
     return `${formatDate(filterWindow.fromIso)} → ${formatDate(filterWindow.toIso)}`;
   }, [filterWindow]);
 
-  const openCustomFilter = () => {
-    // Seed the draft with current custom values (or today for both)
-    const today = new Date();
+  /**
+   * Apply a View Statements preset (client-approved flow, Oct 2026):
+   * maps the preset onto the existing filterMode/from/to machinery,
+   * then flags the preview to open once the new window has flowed
+   * through rows/totals (effect below).
+   */
+  const applyStmtFilter = (key: StmtFilter) => {
+    setStmtFilter(key);
+    setStmtSheetOpen(false);
     const pad = (n: number) => String(n).padStart(2, "0");
-    const todayStr = `${pad(today.getDate())}-${pad(today.getMonth() + 1)}-${today.getFullYear()}`;
-    setDraftFrom(filterFrom || todayStr);
-    setDraftTo(filterTo || todayStr);
-    setFilterModalOpen(true);
-  };
-
-  const applyCustomFilter = () => {
-    // Basic validation — both dates must parse and from <= to
-    const f = ddmmyyyyToIsoDate(draftFrom);
-    const t = ddmmyyyyToIsoDate(draftTo);
-    if (!f || !t) {
-      setFilterModalOpen(false);
-      return;
-    }
-    if (f > t) {
-      // Swap silently to avoid confusing empty results
-      setFilterFrom(isoToDdmmyyyy(t));
-      setFilterTo(isoToDdmmyyyy(f));
+    const toDmy = (d: Date) =>
+      `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    const now = new Date();
+    if (key === "all") {
+      setFilterMode("all");
+      setFilterFrom("");
+      setFilterTo("");
+    } else if (key === "prev_month") {
+      setFilterMode("last_month");
     } else {
-      setFilterFrom(draftFrom);
-      setFilterTo(draftTo);
+      // yesterday / today / mtd → custom window with computed bounds
+      let from = now;
+      if (key === "yesterday") {
+        from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      } else if (key === "mtd") {
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+      const to = key === "yesterday" ? from : now;
+      setFilterMode("custom");
+      setFilterFrom(toDmy(from));
+      setFilterTo(toDmy(to));
     }
-    setFilterMode("custom");
-    setFilterModalOpen(false);
-  };
-
-  const clearFilter = () => {
-    setFilterMode("all");
-    setFilterFrom("");
-    setFilterTo("");
+    setStmtOpenPending(true);
   };
 
   // Stable per-customer payment serials (#001, #002…) — assigned in
@@ -469,6 +459,19 @@ export default function CustomerLedgerScreen() {
     const html = buildCurrentLedgerHtml();
     setPdfPreview({ open: true, html });
   };
+
+  // Open the statement preview AFTER the chosen sheet filter has
+  // recomputed rows/totals — opening it in the same tap would bake the
+  // stale (previous) range into the PDF. See applyStmtFilter.
+  useEffect(() => {
+    if (!stmtOpenPending || !customer) return;
+    const t = setTimeout(() => {
+      setStmtOpenPending(false);
+      onOpenPreview();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stmtOpenPending, filterWindow, customer]);
 
   /** Share the currently-previewed statement to the customer over WhatsApp. */
   const onShareFromPreview = async () => {
@@ -940,79 +943,8 @@ export default function CustomerLedgerScreen() {
             </Pressable>
           ) : null}
 
-          {/* Date range filter chips */}
-          <View style={styles.filterRow}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterChipsRow}
-            >
-              {(["all", "last_month", "last_year", "custom"] as FilterMode[]).map(
-                (m) => {
-                  const active = filterMode === m;
-                  return (
-                    <Pressable
-                      key={m}
-                      testID={`ledger-filter-${m}`}
-                      onPress={() => {
-                        if (m === "custom") {
-                          openCustomFilter();
-                        } else {
-                          setFilterMode(m);
-                          if (m === "all") {
-                            setFilterFrom("");
-                            setFilterTo("");
-                          }
-                        }
-                      }}
-                      style={[
-                        styles.filterChip,
-                        active && styles.filterChipActive,
-                      ]}
-                      hitSlop={4}
-                    >
-                      <Ionicons
-                        name={
-                          m === "all"
-                            ? "infinite"
-                            : m === "last_month"
-                              ? "calendar-outline"
-                              : m === "last_year"
-                                ? "calendar"
-                                : "options-outline"
-                        }
-                        size={13}
-                        color={active ? "#FFFFFF" : colors.brand}
-                      />
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          active && styles.filterChipTextActive,
-                        ]}
-                      >
-                        {filterChipLabel(m)}
-                      </Text>
-                    </Pressable>
-                  );
-                },
-              )}
-            </ScrollView>
-          </View>
-          {filterWindow ? (
-            <View style={styles.filterActiveBar} testID="ledger-filter-active">
-              <Ionicons name="funnel" size={12} color={colors.brand} />
-              <Text style={styles.filterActiveText} numberOfLines={1}>
-                {activeRangeText}
-              </Text>
-              <Pressable
-                onPress={clearFilter}
-                hitSlop={6}
-                testID="ledger-filter-clear"
-              >
-                <Text style={styles.filterActiveClear}>Clear</Text>
-              </Pressable>
-            </View>
-          ) : null}
+          {/* Date filters moved into the "View Statements" bottom sheet
+              (client request, Oct 2026) — no on-page filter UI here. */}
 
           <View style={styles.netHeroCard}>
             <Text style={styles.metricLabel}>Net Balance</Text>
@@ -1101,7 +1033,7 @@ export default function CustomerLedgerScreen() {
 
           <Pressable
             testID="ledger-view-pdf-btn"
-            onPress={onOpenPreview}
+            onPress={() => setStmtSheetOpen(true)}
             style={styles.shareCta}
           >
             <Ionicons name="document-text" size={20} color={colors.brand} />
@@ -1803,72 +1735,120 @@ export default function CustomerLedgerScreen() {
       </Modal>
 
 
-      {/* Custom date range modal */}
+      {/* Statement date-range bottom sheet — opened by "View
+          Statements" (client request, Oct 2026). Pick a preset range
+          and the statement preview opens for exactly that window;
+          the last-picked option shows a selection indicator. */}
       <Modal
-        visible={filterModalOpen}
+        visible={stmtSheetOpen}
         transparent
-        animationType="fade"
-        onRequestClose={() => setFilterModalOpen(false)}
+        animationType="slide"
+        onRequestClose={() => setStmtSheetOpen(false)}
       >
         <Pressable
-          testID="filter-backdrop"
-          onPress={() => setFilterModalOpen(false)}
+          testID="stmt-sheet-backdrop"
+          onPress={() => setStmtSheetOpen(false)}
           style={styles.modalBackdrop}
         >
           <Pressable
             onPress={(e) => e.stopPropagation?.()}
-            style={styles.modalCard}
+            style={[
+              styles.stmtSheet,
+              { paddingBottom: insets.bottom + spacing.md },
+            ]}
           >
-            <View style={styles.modalHeader}>
-              <View
-                style={[
-                  styles.modalIconWrap,
-                  { backgroundColor: colors.brandTertiary },
-                ]}
-              >
-                <Ionicons name="funnel" size={20} color={colors.brand} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Filter by Date Range</Text>
-                <Text style={styles.modalSub}>
-                  Pick a custom From/To to filter the ledger
-                </Text>
-              </View>
-            </View>
-
-            <DateField
-              testID="filter-from"
-              label="From"
-              value={draftFrom}
-              onChange={setDraftFrom}
-            />
-            <View style={{ height: spacing.xs }} />
-            <DateField
-              testID="filter-to"
-              label="To"
-              value={draftTo}
-              onChange={setDraftTo}
-            />
-
-            <View style={[styles.modalActions, { marginTop: spacing.md }]}>
-              <Pressable
-                testID="filter-cancel"
-                onPress={() => setFilterModalOpen(false)}
-                style={[styles.modalBtn, styles.modalBtnGhost]}
-              >
-                <Text style={styles.modalBtnGhostText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="filter-apply"
-                onPress={applyCustomFilter}
-                style={[
-                  styles.modalBtn,
-                  { backgroundColor: colors.brand },
-                ]}
-              >
-                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-                <Text style={styles.modalBtnPrimaryText}>Apply</Text>
-              </Pressable>
+            <View style={styles.stmtSheetGrabber} />
+            <Text style={styles.stmtSheetTitle}>Statement Date Range</Text>
+            <Text style={styles.stmtSheetSub}>
+              Choose which transactions to include
+            </Text>
+            <View style={{ marginTop: spacing.md }}>
+              {(
+                [
+                  {
+                    key: "yesterday",
+                    label: "Yesterday",
+                    sub: "Only yesterday's transactions",
+                    icon: "arrow-undo-circle-outline",
+                  },
+                  {
+                    key: "today",
+                    label: "Today",
+                    sub: "Only today's transactions",
+                    icon: "today-outline",
+                  },
+                  {
+                    key: "mtd",
+                    label: "Month to Date",
+                    sub: "1st of this month to today",
+                    icon: "calendar-outline",
+                  },
+                  {
+                    key: "prev_month",
+                    label: "Previous Month",
+                    sub: "All of last month",
+                    icon: "calendar-number-outline",
+                  },
+                  {
+                    key: "all",
+                    label: "All",
+                    sub: "Every transaction to date",
+                    icon: "infinite-outline",
+                  },
+                ] as {
+                  key: StmtFilter;
+                  label: string;
+                  sub: string;
+                  icon: string;
+                }[]
+              ).map((o) => {
+                const active = stmtFilter === o.key;
+                return (
+                  <Pressable
+                    key={o.key}
+                    testID={`stmt-filter-${o.key}`}
+                    onPress={() => applyStmtFilter(o.key)}
+                    style={({ pressed }) => [
+                      styles.stmtOption,
+                      active && styles.stmtOptionActive,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.stmtOptionIconWrap,
+                        active && styles.stmtOptionIconWrapActive,
+                      ]}
+                    >
+                      <Ionicons
+                        name={o.icon as any}
+                        size={18}
+                        color={active ? colors.brand : colors.muted}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.stmtOptionLabel,
+                          active && { color: colors.brand },
+                        ]}
+                      >
+                        {o.label}
+                      </Text>
+                      <Text style={styles.stmtOptionSub}>{o.sub}</Text>
+                    </View>
+                    {/* Selection indicator — filled check on the
+                        currently active range */}
+                    <View
+                      style={[styles.stmtRadio, active && styles.stmtRadioActive]}
+                    >
+                      {active ? (
+                        <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
           </Pressable>
         </Pressable>
@@ -3062,61 +3042,87 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
     marginLeft: 4,
   },
-  filterRow: {
-    marginBottom: spacing.sm,
+  // Statement date-range bottom sheet (View Statements, Oct 2026)
+  stmtSheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
-  filterChipsRow: {
-    gap: 8,
-    paddingRight: 4,
-  },
-  filterChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-  },
-  filterChipActive: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand,
-  },
-  filterChipText: {
-    color: colors.brand,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 0.2,
-  },
-  filterChipTextActive: {
-    color: "#FFFFFF",
-  },
-  filterActiveBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.brandTertiary,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  stmtSheetGrabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
     marginBottom: spacing.md,
   },
-  filterActiveText: {
-    flex: 1,
-    color: colors.brand,
-    fontSize: 12,
-    fontWeight: "700",
-    fontFamily: monoFont,
+  stmtSheetTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.onSurface,
+    textAlign: "center",
   },
-  filterActiveClear: {
-    color: colors.brand,
+  stmtSheetSub: {
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: "center",
+    marginTop: 2,
+  },
+  stmtOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  stmtOptionActive: {
+    borderColor: colors.brand,
+    backgroundColor: colors.brandTertiary,
+  },
+  stmtOptionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  stmtOptionIconWrapActive: {
+    backgroundColor: colors.brandSecondary,
+  },
+  stmtOptionLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  stmtOptionSub: {
     fontSize: 11,
-    fontWeight: "900",
-    textDecorationLine: "underline",
+    color: colors.muted,
+    marginTop: 1,
+  },
+  stmtRadio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stmtRadioActive: {
+    borderColor: colors.brand,
+    backgroundColor: colors.brand,
   },
   modalBackdrop: {
     flex: 1,
