@@ -917,29 +917,11 @@ export default function CustomerLedgerScreen() {
       />
 
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
-        {/* Summary Card */}
+        {/* Summary Card — identity header (avatar / name / date range /
+            address) removed per client request, Oct 2026: the screen
+            header above already shows the customer name + phone, so the
+            card now starts directly with the follow-up pill / filters. */}
         <View style={styles.summary}>
-          <View style={styles.summaryHeader}>
-            <View style={styles.custAvatar}>
-              <Text style={styles.custAvatarText}>
-                {(customer?.name || "?").charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.summaryTitle}>
-                {customer?.name || "Customer"} Statement
-              </Text>
-              <Text style={styles.summarySub}>{dateRange}</Text>
-            </View>
-          </View>
-
-          {customer?.address ? (
-            <View style={styles.addressRow}>
-              <Ionicons name="location" size={14} color={colors.brand} />
-              <Text style={styles.addressLine}>{customer.address}</Text>
-            </View>
-          ) : null}
-
           {customer?.followUp ? (
             <Pressable
               testID="ledger-followup-pill"
@@ -2719,34 +2701,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.lg,
   },
-  summaryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  custAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.brand,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  custAvatarText: { color: "#fff", fontWeight: "800", fontSize: 18 },
-  addressRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    marginBottom: spacing.md,
-  },
-  addressLine: {
-    color: colors.onSurfaceSecondary,
-    fontSize: 13,
-    fontWeight: "700",
-    textAlign: "center",
-  },
   netHeroCard: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
@@ -2777,16 +2731,6 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "800",
-  },
-  summaryTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.onSurface,
-  },
-  summarySub: {
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: 2,
   },
   metricsRow: {
     flexDirection: "row",

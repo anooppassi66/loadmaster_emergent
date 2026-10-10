@@ -3738,3 +3738,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Root cause: each Inter cut is registered (expo-font) as its OWN @font-face family ("Inter-Bold" etc.) declared at weight normal. `AppText.withFamily` forced fontFamily but LEFT the original fontWeight (600/700/900) in the style — the browser tried to match "Inter-Bold" at weight 900, failed, and fell back to a default non-bold font.
 - Fix: `withFamily` now also forces `fontWeight: "400"` in the trailing override, so the browser matches the declared face exactly. Native is unaffected (weight is encoded in the family name there). No layout/design/font-setting changes beyond this.
 - Verified: Welcome heading & Login button compute to Inter-Bold@400 and render bold; home screen headings/labels/amounts render correct Inter cuts (Semibold lazy-loads on first use).
+
+## Customer Ledger — Identity Header Removed (Oct 2026)
+- Client request: remove the redundant identity block (avatar + "<Name> Statement" + date range + address row) from the customer ledger summary card (`app/customer/[id].tsx`) — the ScreenHeader already shows the customer name + phone.
+- Kept: filter chips (All / Last Month / Last Year / Custom), follow-up pill, all summary content — confirmed with user. Removed orphaned styles (summaryHeader, custAvatar, custAvatarText, addressRow, addressLine, summaryTitle, summarySub). `dateRange` variable kept — still used for PDF range labels.
+- Verified visually on Raki's ledger (admin login via trusted test device `e2e-test-device-1` — seeded into super admin trustedDevices for automation; localStorage key `gsm:device_id`).
+- NOTE for future testing: add_init_script does NOT work in the screenshot tool — set localStorage AFTER first load via page.evaluate, then page.reload().
