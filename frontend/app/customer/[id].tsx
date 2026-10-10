@@ -424,8 +424,13 @@ export default function CustomerLedgerScreen() {
 
   /** Human-friendly "02 Oct 26" day label used for date dividers. */
   const dayLabel = (iso: string): string => {
-    const [y, m, d] = iso.slice(0, 10).split("-");
-    if (!y || !m || !d) return iso;
+    // Route through formatDate so full ISO timestamps (e.g.
+    // 2026-10-09T18:30:00Z = 10 Oct in IST) get the SAME local day as
+    // the date printed inside each card — slicing the raw ISO string
+    // shifted the divider a day back (client report, Oct 2026).
+    const local = formatDate(iso); // "DD/MM/YYYY"
+    const [d, m, y] = local.split("/");
+    if (!d || !m || !y) return local;
     const months = [
       "Jan", "Feb", "Mar", "Apr", "May", "Jun",
       "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -1153,7 +1158,11 @@ export default function CustomerLedgerScreen() {
               ) : null}
               {rows.map((row, idx) => {
                 const prev = rows[idx - 1];
-                const showDayHdr = !prev || prev.date !== row.date;
+                // Group by the LOCAL day (formatDate) — the same value
+                // the card header prints — so the divider and the card
+                // never disagree on the date.
+                const showDayHdr =
+                  !prev || formatDate(prev.date) !== formatDate(row.date);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
                 const time = createdAt
@@ -1229,7 +1238,9 @@ export default function CustomerLedgerScreen() {
                               </Text>
                               <Text style={styles.cardSub} numberOfLines={1}>
                                 DC {row.dcNo || "—"}
-                                {row.qty ? `  ${row.qty} × ${formatCurrency(row.rate)}` : ""}
+                                {row.quantity
+                                  ? `  ${row.quantity} Ton × ${formatCurrency(row.rate)}`
+                                  : ""}
                               </Text>
                               {(() => {
                                 const vnum = vehicleNum(row.vehicleId, row.vehicleNumber);
@@ -1253,18 +1264,44 @@ export default function CustomerLedgerScreen() {
                               <Text style={styles.cardTitle} numberOfLines={1}>
                                 {row.receiptNo || paySerials.get(row.id) || "Payment Received"}
                               </Text>
-                              {row.method || row.note ? (
-                                <Text style={styles.cardSub} numberOfLines={2}>
-                                  {[row.method, row.note].filter(Boolean).join("  ")}
-                                </Text>
-                              ) : null}
+                              {(() => {
+                                // Method + note often carry the SAME text
+                                // (e.g. method "PhonePe" + auto-note
+                                // "PhonePe") — never print it twice
+                                // (client report, Oct 2026).
+                                const method = (row.method || "").trim();
+                                const note = (row.note || "").trim();
+                                const mL = method.toLowerCase();
+                                const nL = note.toLowerCase();
+                                let line = method || note;
+                                if (method && note && mL !== nL) {
+                                  line = nL.includes(mL)
+                                    ? note
+                                    : mL.includes(nL)
+                                      ? method
+                                      : `${method}  ${note}`;
+                                }
+                                return line ? (
+                                  <Text style={styles.cardSub} numberOfLines={2}>
+                                    {line}
+                                  </Text>
+                                ) : null;
+                              })()}
                             </>
                           ) : (
                             <>
                               <Text style={styles.cardTitle} numberOfLines={1}>
-                                {row.invoiceNo
-                                  ? `INV ${row.invoiceNo}`
-                                  : "Tax Invoice"}
+                                {(() => {
+                                  // Invoice number in short "INV 023"
+                                  // form (client request, Oct 2026) —
+                                  // the stored value is "INV-000023".
+                                  const num = row.number || "";
+                                  const digits = num.replace(/[^0-9]/g, "");
+                                  if (digits) {
+                                    return `INV ${String(parseInt(digits, 10)).padStart(3, "0")}`;
+                                  }
+                                  return num || "Tax Invoice";
+                                })()}
                               </Text>
                               <Text style={styles.cardSub} numberOfLines={1}>
                                 {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}

@@ -3804,3 +3804,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client: "Site location not option this is required" — the field must block saving when empty.
 - `app/add-trip.tsx`: added "site" to the Errors union; validate() requires siteLandmark non-empty ("Please select or enter a site location"); error order list includes "site" (before material); both the picker SelectRow and free-text Field show label "Site Location *" + red error; picking from list, typing, or dropping the GPS pin all clear the error (GPS onDeliveryMapSave clears it too).
 - Verified: Save with empty fields → SITE LOCATION * row highlighted red with the error text, toast surfaces first error. Lint: only pre-existing error.
+
+## Customer Statement — Date Mismatch + Card Detail Fixes (Oct 2026)
+- Date mismatch root cause: trips store full ISO timestamps (e.g. 2026-10-09T18:30Z = 10 Oct IST); the card meta used formatDate (local conversion) while my day divider sliced the raw UTC string — divider showed 09 Oct, cards 10/10/2026. Fix: `dayLabel` now routes through formatDate, and day grouping compares formatDate(prev.date) vs formatDate(row.date) — divider, card date and grouping always agree on the LOCAL day.
+- Trip card now shows Quantity + Rate: "DC 919  23.6 Ton × ₹800.00" (field is `quantity`, not `qty` — DB verified).
+- Payment card dedupe: method "PhonePe" + auto-note "PhonePe" printed twice; now shows once (also handles containment, e.g. note containing method).
+- GST invoice card title: stored number "INV-000023" now renders short "INV 023" (leading zeros trimmed, min 3 digits). Fixes the earlier fallback "Tax Invoice" (QuoteRecord field is `number`, not `invoiceNo`).
+- Verified on Raki ledger: divider "09 OCT 26" == card dates "09/10/2026" (UTC container; IST phone shows 10/10 for both — always consistent), trip cards show Ton × Rate, payment card single "PhonePe". Lint: only pre-existing error.
