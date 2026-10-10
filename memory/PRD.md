@@ -3799,3 +3799,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - JSX order: Customer → DC Date/No → route card (Loading Point ↔ Site Location GPS pin, untouched) → NEW "Site Location" text field (SelectRow picker "Tap to pick a recent location" ⇄ free-text Field with "Pick from recent locations" link) → Material → Purchase/Qty… (Material moved from above the route card).
   - PickerModal "Site Location" with "Type new location…" + per-row ✕ remove. Selection writes into siteLandmark (existing state → ledger/PDF unchanged). GPS pin auto-fill behavior untouched.
 - Verified in preview: picker lists recent sites (Kothur, Achampet…), pick fills field, "Type new location…" switches to free text with back link, Material sits below Site Location. Lint: only pre-existing error.
+
+## Add Trip — Site Location Now REQUIRED (Oct 2026)
+- Client: "Site location not option this is required" — the field must block saving when empty.
+- `app/add-trip.tsx`: added "site" to the Errors union; validate() requires siteLandmark non-empty ("Please select or enter a site location"); error order list includes "site" (before material); both the picker SelectRow and free-text Field show label "Site Location *" + red error; picking from list, typing, or dropping the GPS pin all clear the error (GPS onDeliveryMapSave clears it too).
+- Verified: Save with empty fields → SITE LOCATION * row highlighted red with the error text, toast surfaces first error. Lint: only pre-existing error.

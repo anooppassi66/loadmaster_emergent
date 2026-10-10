@@ -55,6 +55,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 
 type Errors = Partial<Record<
   | "customer"
+  | "site"
   | "material"
   | "quantity"
   | "rate"
@@ -719,6 +720,8 @@ export default function AddTripScreen() {
       const fromAddr = (r.address || "").split(",")[0].trim().slice(0, 60);
       return fromAddr || cur;
     });
+    // GPS pin satisfies the required Site Location field too.
+    setErrors((e) => ({ ...e, site: undefined }));
     toast.success("Site location saved");
   };
 
@@ -755,10 +758,15 @@ export default function AddTripScreen() {
   const validate = (): Errors => {
     const e: Errors = {};
     if (!customerId) e.customer = "Please select a customer";
+    // Site Location is REQUIRED (client request, Oct 2026) — either pick
+    // a recent location / type one, or drop the GPS pin (which fills the
+    // same siteLandmark text).
+    if (!siteLandmark.trim())
+      e.site = "Please select or enter a site location";
     if (!materialId) e.material = "Please select a material";
-    // Weigh slip, royalty/e-way bill, loading point and site location are
-    // all OPTIONAL — a missing weigh slip is flagged on the Trip Card
-    // ("Slip Missing") instead of blocking the save.
+    // Weigh slip, royalty/e-way bill and loading point are OPTIONAL — a
+    // missing weigh slip is flagged on the Trip Card ("Slip Missing")
+    // instead of blocking the save.
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
     if (!hideSale) {
       const q = parseFloat(qty);
@@ -794,6 +802,7 @@ export default function AddTripScreen() {
       const order: (keyof Errors)[] = [
         "customer",
         "date",
+        "site",
         "material",
         "vehicle",
         "driver",
@@ -1275,10 +1284,15 @@ export default function AddTripScreen() {
             <View>
               <Field
                 testID="add-trip-site"
-                label="Site Location"
+                label="Site Location *"
                 placeholder="Enter Site Location"
                 value={siteLandmark}
-                onChangeText={setSiteLandmark}
+                onChangeText={(v) => {
+                  setSiteLandmark(v);
+                  if (errors.site)
+                    setErrors((e) => ({ ...e, site: undefined }));
+                }}
+                error={errors.site}
               />
               {pastSites.length > 0 ? (
                 <Pressable
@@ -1300,10 +1314,11 @@ export default function AddTripScreen() {
           ) : (
             <SelectRow
               testID="add-trip-site"
-              label="Site Location"
+              label="Site Location *"
               value={siteLandmark}
               placeholder="Tap to pick a recent location"
               onPress={() => setShowSitePicker(true)}
+              error={errors.site}
               locked={isLoadingStep}
             />
           )}
@@ -1676,6 +1691,7 @@ export default function AddTripScreen() {
           }
           setSiteLandmark(id);
           setSiteTyped(false);
+          setErrors((e) => ({ ...e, site: undefined }));
         }}
         onRemoveOption={hideSite}
         emptyText="No past locations yet — type a new one"
