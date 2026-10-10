@@ -744,6 +744,9 @@ export default function TripsScreen() {
             // to wrap and its clipped second line showed up as faint
             // "…" dots under the search box (client report, Oct 2026).
             numberOfLines={1}
+            // Cap system font scaling so an enlarged phone font can't
+            // stretch the row past its parent (same rule as trip chips).
+            maxFontSizeMultiplier={1.2}
             style={styles.search}
           />
           <Pressable
@@ -1992,6 +1995,11 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
+    // minWidth: 0 — without it the input refuses to shrink below its
+    // placeholder's intrinsic width; on phones with enlarged system
+    // fonts the whole search row then overflows past the card edge
+    // (client report, Oct 2026).
+    minWidth: 0,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,

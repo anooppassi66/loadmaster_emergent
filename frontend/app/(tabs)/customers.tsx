@@ -252,6 +252,9 @@ export default function CustomersScreen() {
             onChangeText={setQuery}
             placeholder="Search customers"
             placeholderTextColor={colors.muted}
+            // Cap system font scaling so an enlarged phone font can't
+            // stretch the row past its parent (same rule as Trips).
+            maxFontSizeMultiplier={1.2}
             style={styles.search}
           />
           <Pressable
@@ -795,6 +798,10 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
+    // minWidth: 0 — lets the input shrink below its placeholder's
+    // intrinsic width so the row never overflows its parent on phones
+    // with enlarged system fonts (client report, Oct 2026).
+    minWidth: 0,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,

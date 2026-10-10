@@ -3772,3 +3772,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Search box "dots" fix: the placeholder ("Search customer / DC / material / vehicle / month") overflowed the narrow input and a clipped ghost second line rendered under the text. Fix in `app/(tabs)/trips.tsx`: `numberOfLines={1}`, fixed `height: 48` (replaces paddingVertical-built height), shorter placeholder "Search customer / DC / vehicle". Verified clean at 360px and 390px widths.
 - Trip card chips: VERIFIED already auto-wrap (rowBottomLine has flexWrap: wrap; MiniChip has no truncation) — they flow into 2-3 rows automatically by width. No change needed.
 - Bottom space: VERIFIED — SectionList paddingBottom is spacing.xl (24), correct for the non-absolute tab bar; content never hides behind the bottom nav. The large blank area with only 1 trip is just natural empty list space, no fix required.
+
+## Search Row Overflow Fix — Trips + Customers (Oct 2026)
+- Client report (phone photo, large system fonts): search input + filter button row extended past the parent/card edges; left-right spacing unequal. Web preview measured perfectly aligned (16→374 everywhere) — a NATIVE-only flex issue: `styles.search` had flex:1 but no minWidth:0, so on phones with enlarged system fonts the input refused to shrink below its placeholder's intrinsic width and the row overflowed right.
+- Fix: `minWidth: 0` on search style in BOTH `app/(tabs)/trips.tsx` and `app/(tabs)/customers.tsx` + `maxFontSizeMultiplier={1.2}` on both search TextInputs (same convention as trip chips' 1.1 cap).
+- Verified at 320px viewport: searchRow == card edges exactly (16→304) on both pages. NOTE: user's phone runs LARGE system font scaling — keep font-scale caps in mind for future row layouts.
