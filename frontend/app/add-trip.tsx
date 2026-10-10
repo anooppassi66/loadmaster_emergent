@@ -1,5 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -125,6 +126,16 @@ export default function AddTripScreen() {
   // Site location text — auto-filled from the GPS Site Location pin's
   // address (first segment) or restored when editing a trip.
   const [siteLandmark, setSiteLandmark] = useState("");
+  // "Tap to pick a recent location" — the same picker the Create New
+  // Trip page uses, brought here per client request (Oct 2026): recent
+  // site texts newest-first, ✕ removes stale ones, "Type new location…"
+  // switches to free text. Writes into siteLandmark so the ledger/PDF
+  // keep working unchanged. Shares the hidden-list storage key with the
+  // Create New Trip page so a removal applies on both forms.
+  const [pastSites, setPastSites] = useState<string[]>([]);
+  const [hiddenSites, setHiddenSites] = useState<Set<string>>(new Set());
+  const [showSitePicker, setShowSitePicker] = useState(false);
+  const [siteTyped, setSiteTyped] = useState(false);
   // Loading Point + delivery coords (offline Haversine distance calc)
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [loadingPointId, setLoadingPointId] = useState<string | null>(null);
@@ -284,19 +295,67 @@ export default function AddTripScreen() {
   );
   const scrollRef = useRef<ScrollView>(null);
 
+  // Remove a stale site from the recent-locations picker (shared with
+  // the Create New Trip page via the "hidden_site_locations" key).
+  const hideSite = useCallback(
+    async (site: string) => {
+      const next = new Set(hiddenSites);
+      next.add(site.toLowerCase());
+      setHiddenSites(next);
+      setPastSites((p) =>
+        p.filter((s) => s.toLowerCase() !== site.toLowerCase()),
+      );
+      try {
+        await AsyncStorage.setItem(
+          "hidden_site_locations",
+          JSON.stringify([...next]),
+        );
+      } catch {
+        /* non-fatal */
+      }
+    },
+    [hiddenSites],
+  );
+
   const load = useCallback(async () => {
-    const [c, m, v, dr, lps] = await Promise.all([
+    const [c, m, v, dr, lps, allTrips] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listDrivers(),
       listLoadingPoints(),
+      listTrips(),
     ]);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
     setLoadingPoints(lps);
+    // Distinct previously-used site locations, most recent first, minus
+    // the ones the user removed via the picker's ✕.
+    const seen = new Set<string>();
+    const sites: string[] = [];
+    const sortedTrips = [...allTrips].sort((a, b) =>
+      (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || ""),
+    );
+    for (const t of sortedTrips) {
+      const s = (t.siteLandmark || t.siteLocation || "").trim();
+      if (!s) continue;
+      const key = s.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sites.push(s);
+      if (sites.length >= 50) break;
+    }
+    let hidden = new Set<string>();
+    try {
+      const raw = await AsyncStorage.getItem("hidden_site_locations");
+      if (raw) hidden = new Set(JSON.parse(raw));
+    } catch {
+      /* ignore corrupt cache */
+    }
+    setHiddenSites(hidden);
+    setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
     // Auto-suggest the next DC number for a brand-new trip. Never overwrite
     // something the user already typed (functional update keeps `cur`).
     if (!params.editId) {
@@ -1067,15 +1126,8 @@ export default function AddTripScreen() {
               />
             </View>
           </View>
-          <SelectRow
-            testID="add-trip-material"
-            label="Material *"
-            value={matName}
-            placeholder="Select material"
-            onPress={() => setShowMat(true)}
-            error={errors.material}
-            locked={isLoadingStep}
-          />
+          {/* Material moved BELOW Site Location (client request,
+              Oct 2026) — see the block after the route card. */}
           {/* --- Route & distance section — Loading Point, Site Location
               and Distance inside one bordered container (like the Purchase
               Quantity card). Delivery coords auto-fill from the customer's
@@ -1213,6 +1265,59 @@ export default function AddTripScreen() {
             )}
             </View>
           </View>
+
+          {/* Site Location text — same "Tap to pick a recent location"
+              picker the Create New Trip page uses, placed right under the
+              GPS route card (client request, Oct 2026). Picking or typing
+              writes into siteLandmark; the GPS pin above still auto-fills
+              it when empty. */}
+          {siteTyped ? (
+            <View>
+              <Field
+                testID="add-trip-site"
+                label="Site Location"
+                placeholder="Enter Site Location"
+                value={siteLandmark}
+                onChangeText={setSiteLandmark}
+              />
+              {pastSites.length > 0 ? (
+                <Pressable
+                  testID="add-trip-site-back-to-list"
+                  onPress={() => setSiteTyped(false)}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.siteBackLink,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Ionicons name="list" size={12} color={colors.brand} />
+                  <Text style={styles.siteBackLinkText}>
+                    Pick from recent locations
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <SelectRow
+              testID="add-trip-site"
+              label="Site Location"
+              value={siteLandmark}
+              placeholder="Tap to pick a recent location"
+              onPress={() => setShowSitePicker(true)}
+              locked={isLoadingStep}
+            />
+          )}
+          {/* Material sits directly under Site Location (client request,
+              Oct 2026). */}
+          <SelectRow
+            testID="add-trip-material"
+            label="Material *"
+            value={matName}
+            placeholder="Select material"
+            onPress={() => setShowMat(true)}
+            error={errors.material}
+            locked={isLoadingStep}
+          />
           {/* Purchase section (entered first) — the exact card lives in
               src/PurchaseQuantityCard.tsx so the Loading bottom sheet
               renders the identical inputs (ⓘ info icon, M.Ton/KG unit
@@ -1551,6 +1656,31 @@ export default function AddTripScreen() {
             : undefined
         }
       />
+      {/* Site Location picker — previously-used locations, newest first.
+          "Type new…" switches the field into free-text mode. The ✕ per
+          row removes stale entries (persisted, shared with Create New
+          Trip). */}
+      <PickerModal
+        visible={showSitePicker}
+        onClose={() => setShowSitePicker(false)}
+        title="Site Location"
+        options={[
+          { id: "__type_new__", label: "Type new location…" },
+          ...pastSites.map((s) => ({ id: s, label: s })),
+        ]}
+        onSelect={(id) => {
+          setShowSitePicker(false);
+          if (id === "__type_new__") {
+            setSiteTyped(true);
+            return;
+          }
+          setSiteLandmark(id);
+          setSiteTyped(false);
+        }}
+        onRemoveOption={hideSite}
+        emptyText="No past locations yet — type a new one"
+        testID="picker-add-trip-site"
+      />
       <PickerModal
         visible={showMat}
         onClose={() => setShowMat(false)}
@@ -1767,6 +1897,20 @@ const styles = StyleSheet.create({
   gpsCol: {
     flex: 1,
     minWidth: 0,
+  },
+  siteBackLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-end",
+    marginTop: 4,
+    marginRight: spacing.sm,
+    paddingVertical: 2,
+  },
+  siteBackLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.brand,
   },
   gpsLabel: {
     fontSize: 12,

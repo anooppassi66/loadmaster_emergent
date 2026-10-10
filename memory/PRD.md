@@ -3790,3 +3790,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Date & time (createdAt) in a small mono meta on the right of each card header.
   - Removed orphan helpers (TH, TD, 14 table styles). Added timeline styles.
 - Preview verified at 390px: Raki ledger shows 3 trip cards grouped under "10 OCT 26" / "09 OCT 26" dividers with correct balances (Bal ₹22,593.00). GST empty state still shows the "No transactions yet" box. Lint clean (only pre-existing errors).
+
+## Add Trip — Site Location Field + Material Reorder (Oct 2026)
+- Client request: reuse the Create New Trip page's "Tap to pick a recent location" pattern inside the Add Trip page (no brand-new input), and place the Material input directly below Site Location.
+- `app/add-trip.tsx`:
+  - New states pastSites / hiddenSites / showSitePicker / siteTyped + hideSite() (shares "hidden_site_locations" AsyncStorage key with create-new-trip so ✕ removals apply on both forms).
+  - load() now also fetches listTrips() and builds the distinct recent-sites list (newest first, cap 50).
+  - JSX order: Customer → DC Date/No → route card (Loading Point ↔ Site Location GPS pin, untouched) → NEW "Site Location" text field (SelectRow picker "Tap to pick a recent location" ⇄ free-text Field with "Pick from recent locations" link) → Material → Purchase/Qty… (Material moved from above the route card).
+  - PickerModal "Site Location" with "Type new location…" + per-row ✕ remove. Selection writes into siteLandmark (existing state → ledger/PDF unchanged). GPS pin auto-fill behavior untouched.
+- Verified in preview: picker lists recent sites (Kothur, Achampet…), pick fills field, "Type new location…" switches to free text with back link, Material sits below Site Location. Lint: only pre-existing error.
