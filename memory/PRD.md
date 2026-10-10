@@ -3816,3 +3816,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client: payment card note "Cheque  Invoice INV-000023" → wanted "Cheque  INV-023".
 - `app/customer/[id].tsx`: new `shortInvoiceRef` helper (regex `(?:invoice\s*)?INV[-\s]?0*(\d+)` → `INV-` + 3-digit padded) applied to the payment card's method/note line after the dedupe logic. Invoice card title stays "INV 023" (space format, per earlier request).
 - Verified on real data (Sandeep GST customer): payment card shows "Cheque  INV-023", invoice card shows "INV 023 / 1 item Paid". Regex unit-checked against PhonePe/INV variants.
+
+## Bottom Tab Bar — Inset Strip Recolor (Oct 2026)
+- Client report: big WHITE empty strip between tab labels and the phone's 3-button system nav; other apps look compact. Root cause: Expo SDK 57 forces edge-to-edge on Android — the system nav bar overlays the app window, and our tab bar painted its insets.bottom padding WHITE (part of the bar), so the whole strip read as app spacing. Other (compat-mode) apps have a visually separate system nav strip.
+- Fix in `src/BottomTabBar.tsx`: the bar is now a white card; the insets.bottom padding moved to an outer wrapper that is painted `colors.surfaceSecondary` (page gray) ON ANDROID ONLY — the strip now reads as system/edge area, exactly like other apps. iOS keeps white-under-home-indicator. Geometry unchanged (padding = insets.bottom, labels/FAB positions identical, zero overlap/touch risk). FAB wrap now absolute within the outer wrapper (same visual position).
+- Also added the missing `Platform` import.
+- NOTE: user runs the deployed build — this change needs redeploy/new build to reach their phone.

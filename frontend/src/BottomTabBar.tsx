@@ -4,6 +4,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -239,24 +240,32 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
 
   return (
     <View
-      style={[
-        styles.bar,
-        {
-          paddingBottom: Math.max(insets.bottom, spacing.sm),
-        },
-      ]}
+      style={{
+        // The bottom inset zone is where the system 3-button nav bar
+        // overlays the app on Android. Painting it WHITE (as part of the
+        // bar) made the bar look like it had a huge empty bottom area
+        // (client report, Oct 2026). Instead the inset zone takes the
+        // page background on Android — the white bar card stays compact
+        // and the strip reads as system area, like other apps. iOS keeps
+        // the classic white-under-home-indicator look.
+        backgroundColor:
+          Platform.OS === "android" ? colors.surfaceSecondary : colors.surface,
+        paddingBottom: Math.max(insets.bottom, spacing.sm),
+      }}
     >
-      <View style={styles.inner}>
-        {showCreateBillSlot ? (
-          <>
-            {leftRoutes.map(renderTab)}
-            {/* Reserved space so the raised button doesn't overlap other tabs */}
-            <View style={styles.centerSlot} pointerEvents="none" />
-            {rightRoutes.map(renderTab)}
-          </>
-        ) : (
-          visibleRoutes.map(renderTab)
-        )}
+      <View style={styles.bar}>
+        <View style={styles.inner}>
+          {showCreateBillSlot ? (
+            <>
+              {leftRoutes.map(renderTab)}
+              {/* Reserved space so the raised button doesn't overlap other tabs */}
+              <View style={styles.centerSlot} pointerEvents="none" />
+              {rightRoutes.map(renderTab)}
+            </>
+          ) : (
+            visibleRoutes.map(renderTab)
+          )}
+        </View>
       </View>
       {showCreateBillSlot ? (
         <View
