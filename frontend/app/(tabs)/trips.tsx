@@ -738,8 +738,12 @@ export default function TripsScreen() {
             testID="trips-search"
             value={query}
             onChangeText={setQuery}
-            placeholder="Search customer / DC / material / vehicle / month"
+            placeholder="Search customer / DC / vehicle"
             placeholderTextColor={colors.muted}
+            // Single line — on narrow phones the long placeholder used
+            // to wrap and its clipped second line showed up as faint
+            // "…" dots under the search box (client report, Oct 2026).
+            numberOfLines={1}
             style={styles.search}
           />
           <Pressable
@@ -1993,7 +1997,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 14,
+    // Fixed height (not paddingVertical) — a tall padding-built input let
+    // the placeholder paint a clipped second "ghost" line under the text
+    // on some renderers (client report: dots under the search box).
+    height: 48,
     // Shared input typography — matches Field/SelectRow/Picker search.
     fontSize: 16,
     color: colors.onSurface,

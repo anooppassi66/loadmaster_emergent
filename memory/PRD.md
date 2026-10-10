@@ -3767,3 +3767,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Incident — Blank Trips Page on Phone (Oct 2026)
 - User photo showed Trips page blank except "Add First Trip" while I was mid-way through sequential edits (their Expo Go hot-reloads every save from this Metro server, so intermediate states pushed to the phone). Current bundle verified consistent — Trips + Customers pages render fully in preview. Remedy: full app close & reopen pulls the stable bundle. NOTE: avoid leaving files in intermediate states; batch sequential same-file edits quickly.
+
+## All Trips — Search Box Dots Fix + Chips/Spacing Audit (Oct 2026)
+- Search box "dots" fix: the placeholder ("Search customer / DC / material / vehicle / month") overflowed the narrow input and a clipped ghost second line rendered under the text. Fix in `app/(tabs)/trips.tsx`: `numberOfLines={1}`, fixed `height: 48` (replaces paddingVertical-built height), shorter placeholder "Search customer / DC / vehicle". Verified clean at 360px and 390px widths.
+- Trip card chips: VERIFIED already auto-wrap (rowBottomLine has flexWrap: wrap; MiniChip has no truncation) — they flow into 2-3 rows automatically by width. No change needed.
+- Bottom space: VERIFIED — SectionList paddingBottom is spacing.xl (24), correct for the non-absolute tab bar; content never hides behind the bottom nav. The large blank area with only 1 trip is just natural empty list space, no fix required.
