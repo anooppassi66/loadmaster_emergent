@@ -3664,3 +3664,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - upiLaunch refactored to share amtNum/upiNote with the QR payload (identical pa/pn/am/tn in intent and QR).
 - VERIFIED E2E (Raki card, test VPA testpay@axl set on duplicate driver mtv4nruc then cleared): card shows Pay-via + Copy + QR toggle; QR svg renders with "Scan with any UPI app — ₹20.00"; copy toast fires; sheet closes without saving.
 - NEW DEPS: react-native-svg, react-native-qrcode-svg (yarn expo install).
+
+## 2026-10-10 — Give Advance: Smart payment-confirm flow (QR auto-hide + pending + duplicate guard)
+- Direct UPI has NO success callback (gateway needed for true auto-detection — client chose ₹0 path), so the sheet now runs a 30s payment window: starts when the QR is shown or the Pay-via intent launches.
+- AppState return during the window (>3s away) → green "Did the payment succeed?" confirm banner [✓ Yes, Paid — Save / Not yet]. 30s silent → amber "⏳ Payment Pending – Check Status" banner [I've Paid — Save / Not Yet] with the QR STILL visible (per spec — never auto-hide on timeout).
+- Confirm (markPaid) → QR hides immediately + record saves EXACTLY once (paySavedRef guard shared with the Give Advance button) + toast + sheet closes → Advance page shows updated balance. "Not yet"/"Not Yet" restarts a fresh 30s window.
+- UPI intent launch wrapped in withAppLockSuppressed (60s trusted transition) so returning from PhonePe/GPay doesn't slam the App Lock PIN over the confirm banner.
+- VERIFIED E2E (web, test VPA on duplicate driver mtv4nruc, cleared after): QR shows → 30s → Pending banner + QR visible → I've Paid — Save → ₹20 record (Google Pay) saved ONCE (Mongo count=1), sheet closed, card balance updated. Test advance soft-deleted after.
+- NOTE: the AppState confirm-prompt path is flaky to simulate on web (AppLock blur/focus noise) — it activates on real devices; the 30s pending path is the guaranteed fallback. Real-device check recommended.

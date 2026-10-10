@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -32,6 +33,7 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import { openUpiPayment, buildUpiUrl } from "../src/upi";
+import { withAppLockSuppressed } from "../src/AppLock";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 
@@ -735,6 +737,44 @@ function AdvanceModal({
   const [upiSent, setUpiSent] = useState(false);
   const [upiBusy, setUpiBusy] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  // ── Smart payment-confirm flow (client request, Oct 2026) ──
+  // Direct UPI gives NO success callback, so true auto-detection is
+  // impossible without a payment gateway. What we CAN detect: the user
+  // leaving for a UPI app and coming back (AppState). On return we ask
+  // for a one-tap confirm; 30s with no signal → "Payment Pending".
+  // The QR hides ONLY on confirm, and the record saves exactly once.
+  type PayPhase = "idle" | "paying" | "confirm" | "pending" | "paid";
+  const [payPhase, setPayPhase] = useState<PayPhase>("idle");
+  const payTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const payAttemptAtRef = useRef(0);
+  const paySavedRef = useRef(false);
+  const startPayWindow = useCallback(() => {
+    payAttemptAtRef.current = Date.now();
+    setPayPhase("paying");
+    if (payTimerRef.current) clearTimeout(payTimerRef.current);
+    payTimerRef.current = setTimeout(() => {
+      setPayPhase((p) => (p === "paying" ? "pending" : p));
+    }, 30000);
+  }, []);
+  // Returning to the app during an active pay window → ask to confirm.
+  // The 3s floor stops instant app-switch flickers from prompting.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st !== "active") return;
+      setPayPhase((p) =>
+        p === "paying" && Date.now() - payAttemptAtRef.current >= 3000
+          ? "confirm"
+          : p,
+      );
+    });
+    return () => sub.remove();
+  }, []);
+  useEffect(
+    () => () => {
+      if (payTimerRef.current) clearTimeout(payTimerRef.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (state) {
       setAmount("");
@@ -746,6 +786,9 @@ function AdvanceModal({
       setUpiSent(false);
       setUpiBusy(false);
       setShowQr(false);
+      setPayPhase("idle");
+      paySavedRef.current = false;
+      if (payTimerRef.current) clearTimeout(payTimerRef.current);
       setDriverUpiId(null);
       if (state.kind === "driver") {
         let alive = true;
@@ -771,12 +814,19 @@ function AdvanceModal({
     if (!driverUpiId || !(amtNum > 0) || upiBusy) return;
     setUpiBusy(true);
     try {
-      const ok = await openUpiPayment(
-        method === "PhonePe" ? "phonepe" : "gpay",
-        { vpa: driverUpiId, name: state!.name, amount: amtNum, note: upiNote },
+      // Suppress App Lock for the hand-off — switching to the UPI app
+      // is a trusted transition (same convention as the camera/map
+      // pickers), so returning within 60s must not slam the PIN
+      // keypad in front of the payment-confirm banner.
+      const ok = await withAppLockSuppressed(() =>
+        openUpiPayment(
+          method === "PhonePe" ? "phonepe" : "gpay",
+          { vpa: driverUpiId, name: state!.name, amount: amtNum, note: upiNote },
+        ),
       );
       if (ok) {
         setUpiSent(true);
+        startPayWindow();
       } else {
         toast.show(
           "No UPI app found — install PhonePe / Google Pay or pay manually.",
@@ -793,6 +843,10 @@ function AdvanceModal({
     toast.show(`Copied UPI ID: ${driverUpiId}`, "success");
   };
   const submit = async () => {
+    // Duplicate-save guard — the UPI confirm path and the Give Advance
+    // button both land here, and a payment must be recorded EXACTLY
+    // once (client rule, Oct 2026).
+    if (paySavedRef.current) return;
     const a = parseFloat(amount);
     if (!a || a <= 0) {
       // In-popup ONLY: show the red banner at the top of the modal +
@@ -807,6 +861,7 @@ function AdvanceModal({
       return;
     }
     const giver = givenBy.trim();
+    paySavedRef.current = true;
     setSaving(true);
     try {
       if (state!.kind === "driver") {
@@ -827,9 +882,22 @@ function AdvanceModal({
         "success",
       );
       onSaved();
+    } catch (err) {
+      // Real failure — release the guard so the user can retry.
+      paySavedRef.current = false;
+      throw err;
     } finally {
       setSaving(false);
     }
+  };
+  // User confirmed the UPI payment succeeded → hide the QR immediately
+  // and save the record exactly once (the guard lives in submit).
+  const markPaid = async () => {
+    if (paySavedRef.current) return;
+    setPayPhase("paid");
+    setShowQr(false);
+    if (payTimerRef.current) clearTimeout(payTimerRef.current);
+    await submit();
   };
   return (
     // Bottom-sheet modal (Oct 2026 client request): slides up from the
@@ -1062,11 +1130,114 @@ function AdvanceModal({
                       the copied UPI ID inside the app instead.
                     </Text>
                   ) : null}
+                  {/* Payment-confirm prompts. Direct UPI has NO success
+                      callback, so after the user returns from the UPI
+                      app we ask once; 30s silent → Pending banner. The
+                      QR stays visible until an explicit "Paid" confirm
+                      (markPaid hides it and saves exactly once). */}
+                  {payPhase === "confirm" ? (
+                    <View
+                      style={[
+                        modalStyles.payBanner,
+                        {
+                          backgroundColor: colors.successBg,
+                          borderColor: colors.success,
+                        },
+                      ]}
+                    >
+                      <Text style={modalStyles.payBannerTitle}>
+                        Did the payment of {formatCurrency(amtNum)} succeed?
+                      </Text>
+                      <Text style={modalStyles.payBannerSub}>
+                        Confirm only if the UPI app showed Success.
+                      </Text>
+                      <View style={modalStyles.payBannerRow}>
+                        <Pressable
+                          testID="give-advance-upi-paid"
+                          onPress={markPaid}
+                          disabled={saving}
+                          style={({ pressed }) => [
+                            modalStyles.payBannerBtn,
+                            { backgroundColor: colors.success },
+                            (pressed || saving) && { opacity: 0.85 },
+                          ]}
+                        >
+                          <Text style={modalStyles.payBannerBtnText}>
+                            ✓ Yes, Paid — Save
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          testID="give-advance-upi-notyet"
+                          onPress={startPayWindow}
+                          style={({ pressed }) => [
+                            modalStyles.payBannerBtn,
+                            modalStyles.payBannerBtnGhost,
+                            pressed && { opacity: 0.8 },
+                          ]}
+                        >
+                          <Text style={modalStyles.payBannerBtnGhostText}>
+                            Not yet
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                  {payPhase === "pending" ? (
+                    <View
+                      style={[
+                        modalStyles.payBanner,
+                        { backgroundColor: "#FEF3C7", borderColor: colors.warning },
+                      ]}
+                    >
+                      <Text style={modalStyles.payBannerTitle}>
+                        ⏳ Payment Pending – Check Status
+                      </Text>
+                      <Text style={modalStyles.payBannerSub}>
+                        Check the UPI app or bank SMS. Tap I&apos;ve Paid
+                        only after you see Success there.
+                      </Text>
+                      <View style={modalStyles.payBannerRow}>
+                        <Pressable
+                          testID="give-advance-upi-paid"
+                          onPress={markPaid}
+                          disabled={saving}
+                          style={({ pressed }) => [
+                            modalStyles.payBannerBtn,
+                            { backgroundColor: colors.success },
+                            (pressed || saving) && { opacity: 0.85 },
+                          ]}
+                        >
+                          <Text style={modalStyles.payBannerBtnText}>
+                            I&apos;ve Paid — Save
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          testID="give-advance-upi-notyet"
+                          onPress={startPayWindow}
+                          style={({ pressed }) => [
+                            modalStyles.payBannerBtn,
+                            modalStyles.payBannerBtnGhost,
+                            pressed && { opacity: 0.8 },
+                          ]}
+                        >
+                          <Text style={modalStyles.payBannerBtnGhostText}>
+                            Not Yet
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
                   {/* QR alternative — scanning bypasses the payment
                       app's deep-link security block entirely. */}
                   <Pressable
                     testID="give-advance-upi-qr-toggle"
-                    onPress={() => setShowQr((v) => !v)}
+                    onPress={() => {
+                      // Showing the QR starts the 30s payment window —
+                      // scanning means leaving for a UPI app, so the
+                      // return is detectable via AppState.
+                      if (!showQr && payPhase === "idle") startPayWindow();
+                      setShowQr(!showQr);
+                    }}
                     style={({ pressed }) => [
                       modalStyles.upiQrToggle,
                       pressed && { opacity: 0.8 },
@@ -1733,6 +1904,34 @@ const modalStyles = StyleSheet.create({
     padding: spacing.md,
   },
   upiQrHint: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
+  // Payment-confirm / pending banners inside the UPI card.
+  payBanner: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: 6,
+  },
+  payBannerTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
+  payBannerSub: { fontSize: 11.5, color: colors.muted, lineHeight: 16 },
+  payBannerRow: { flexDirection: "row", gap: spacing.sm, marginTop: 4 },
+  payBannerBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  payBannerBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
+  payBannerBtnGhost: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  payBannerBtnGhostText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
