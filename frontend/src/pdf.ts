@@ -135,7 +135,7 @@ export function buildLedgerHTML(input: {
 <html>
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=720, initial-scale=1"/>
 <title>${esc(customer.name)} — Statement</title>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }

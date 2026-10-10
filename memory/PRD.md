@@ -3838,3 +3838,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Native WebViews (PdfPreviewModal in customer/[id].tsx, QuotesList preview, create-bill preview): added `scalesPageToFit` (Android shrinks the fixed-width page to screen width) + `showsHorizontalScrollIndicator={false}`. iOS WKWebView fits via the viewport width natively. Map WebView (LocationPickerModal) untouched.
   - Uploaded bill photos already full-fit (BillPhotoPreview uses resizeMode="contain").
 - Verified in preview: Sandeep GST Statement of Accounts renders full-width, all columns visible, no cut. Native WebView behavior needs redeploy to verify on phone.
+
+## Non-GST Statement Full-Page Fit Fix (Oct 2026)
+- Client report (phone photo): Non-GST statement table columns overlapped/cramped ("₹0.00₹0.00", dates overlapping DC NO). The ledger HTML (buildLedgerHTML) was the one remaining document on `width=device-width` — its 9-column table can't fit 390px fluidly.
+- Fix: `src/pdf.ts` buildLedgerHTML viewport → `width=720` (matches the web LedgerWebFrame's 720px scale assumption exactly, and bills.ts' convention). Now scales full-page-fit like the GST statement and invoices.
+- Verified in preview on Ravi's statement: full width, all 9 columns clean, no overlap. Native needs redeploy to verify on phone.
