@@ -3726,3 +3726,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Enforced centrally in `src/AppText.tsx` → `AppTextInput` now appends `{ fontWeight: "400" }` after the incoming style, so `resolveFamily` always picks Inter-Regular for every input app-wide (all inputs route through this wrapper — verified no raw react-native TextInput imports anywhere else).
 - `AppText` (display text) untouched — bold hierarchy (pageTitle 700, heroAmount 700, cardTitle 600, fieldLabel 600, etc.) fully preserved.
 - Verified via computed styles (input → fontWeight 400 / Inter-Regular) and screenshots: New Customer form, Home, Trips, Quick Actions — clean professional hierarchy, inputs regular.
+
+## Form Drafts — Fresh Open = Empty Forms (Oct 2026)
+- Client rule refinement: drafts must survive BACKGROUNDING (App Lock) only. A FRESH app launch (app fully closed & reopened) must open every form EMPTY — no stale draft auto-load.
+- Implementation: `src/useFormDraft.ts` module-scope `bootWipe` promise — evaluates exactly once per JS session. Cold start re-evaluates the module → all `gsm:formDraft:*` keys wiped. Background→foreground never re-evaluates modules → no wipe, App-Lock draft survives. Restore effect awaits `bootWipe` so the first form in a session can never resurrect a stale draft.
+- Verified: (1) filled New Customer form → full reload (cold start) → unlock AppLock → form EMPTY. (2) filled form → simulated background → draft written (`gsm:formDraft:add-customer`), AppLock engaged → foreground → data INTACT.
+- Note: 5 pre-existing eslint react-hooks/refs errors in this file (ref writes during render) — present before this change, left as-is.

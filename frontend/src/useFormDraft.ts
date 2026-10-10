@@ -1,10 +1,14 @@
 /**
- * useFormDraft — preserves in-progress form data across App Lock,
- * OS process death and browser-tab eviction (client request, Oct 2026).
+ * useFormDraft — preserves in-progress form data across App Lock and
+ * browser-tab backgrounding (client request, Oct 2026).
  *
  * Problem: when the user backgrounds the app (e.g. switches to another
- * app to copy text) and App Lock engages, the OS/browser may kill the
- * page — every in-memory input was lost and the form came back empty.
+ * app to copy text) and App Lock engages, the page may lose its
+ * in-memory inputs — the form came back empty.
+ *
+ * Scope rule (client request, Oct 2026): drafts survive BACKGROUNDING
+ * only. A FRESH app launch (app fully closed and reopened) wipes every
+ * draft so all forms open empty — see `bootWipe` below.
  *
  * How it works:
  *  - On mount (or when `key` changes) it reads a previously saved draft
@@ -23,6 +27,28 @@ import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 const PREFIX = "gsm:formDraft:";
+
+/**
+ * Cold-start wipe (client request, Oct 2026): a FRESH app launch must
+ * open every form empty — stale drafts from a previous session must
+ * never auto-load. But backgrounding (App Lock) must keep the draft.
+ *
+ * The discriminator is JS-session lifetime: this module body evaluates
+ * exactly once per app process. A cold start re-evaluates it → the wipe
+ * runs. Background → foreground never re-evaluates modules → no wipe,
+ * so the App-Lock draft survives. Every restore awaits `bootWipe`, so
+ * even the first form to mount in a session can never resurrect a
+ * stale draft.
+ */
+const bootWipe: Promise<void> = (async () => {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const draftKeys = keys.filter((k) => k.startsWith(PREFIX));
+    if (draftKeys.length) await AsyncStorage.multiRemove(draftKeys);
+  } catch {
+    /* storage unavailable — ignore */
+  }
+})();
 
 export function useFormDraft<T extends object>(
   key: string,
@@ -52,6 +78,9 @@ export function useFormDraft<T extends object>(
     let cancelled = false;
     (async () => {
       try {
+        // Wait out the cold-start wipe so a fresh launch can never
+        // restore a draft that is about to be deleted.
+        await bootWipe;
         const raw = await AsyncStorage.getItem(storageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
