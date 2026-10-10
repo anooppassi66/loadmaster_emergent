@@ -3732,3 +3732,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Implementation: `src/useFormDraft.ts` module-scope `bootWipe` promise — evaluates exactly once per JS session. Cold start re-evaluates the module → all `gsm:formDraft:*` keys wiped. Background→foreground never re-evaluates modules → no wipe, App-Lock draft survives. Restore effect awaits `bootWipe` so the first form in a session can never resurrect a stale draft.
 - Verified: (1) filled New Customer form → full reload (cold start) → unlock AppLock → form EMPTY. (2) filled form → simulated background → draft written (`gsm:formDraft:add-customer`), AppLock engaged → foreground → data INTACT.
 - Note: 5 pre-existing eslint react-hooks/refs errors in this file (ref writes during render) — present before this change, left as-is.
+
+## Fix — Bold/Inter Fonts Broken in Web Preview (Oct 2026)
+- Symptom: preview showed headings/amounts in a generic non-bold fallback font; bold "wasn't working" in preview.
+- Root cause: each Inter cut is registered (expo-font) as its OWN @font-face family ("Inter-Bold" etc.) declared at weight normal. `AppText.withFamily` forced fontFamily but LEFT the original fontWeight (600/700/900) in the style — the browser tried to match "Inter-Bold" at weight 900, failed, and fell back to a default non-bold font.
+- Fix: `withFamily` now also forces `fontWeight: "400"` in the trailing override, so the browser matches the declared face exactly. Native is unaffected (weight is encoded in the family name there). No layout/design/font-setting changes beyond this.
+- Verified: Welcome heading & Login button compute to Inter-Bold@400 and render bold; home screen headings/labels/amounts render correct Inter cuts (Semibold lazy-loads on first use).

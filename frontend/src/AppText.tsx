@@ -40,7 +40,19 @@ function withFamily(style: TextProps["style"]) {
   // Sandwich: incoming style wins for every property EXCEPT fontFamily,
   // which is always the resolved Inter cut (or a preserved icon font).
   const family = resolveFamily(style);
-  return [{ fontFamily: family }, style, { fontFamily: family }];
+  // fontWeight is FORCED to 400 alongside the forced family: each Inter
+  // cut (Regular/Medium/SemiBold/Bold) is a separate @font-face family
+  // declared at weight normal. If the original fontWeight (600/700/900…)
+  // were left in place, the browser tries to match e.g. "Inter-Bold" at
+  // weight 900, fails to select the face, and falls back to a generic
+  // non-bold font — bold (and Inter) silently broke in the web preview.
+  // On native the weight cut is already encoded in the family name, so
+  // this changes nothing there.
+  return [
+    { fontFamily: family },
+    style,
+    { fontFamily: family, fontWeight: "400" as const },
+  ];
 }
 
 export const AppText = React.forwardRef<RNText, TextProps>(
