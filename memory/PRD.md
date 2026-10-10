@@ -3684,3 +3684,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   5. supervisor-advances.tsx Give Advance sheet (key per kind+targetId): amount/date/method/givenBy
 - VERIFIED E2E (web, full reload = process death + AppLock PIN + reopen): Add Trip Qty 12.5 + Rate 560 restored (Total ₹7,000 shown); Give Advance amount 777 + givenBy "Draft Test" restored. clear() runs on save so drafts don't resurrect.
 - NOTE: StartTripSheet/EndTripSheet already had their own AppState drafts (unchanged). Editing existing records intentionally not drafted.
+
+## 2026-10-10 — Form-draft coverage extended to all remaining input pages (user: "check All pages")
+- Expo had hit a stale Metro cache + port 3000 race; restart recovered cleanly. All form pages render error-free (verified via automated page sweep).
+- Draft now wired on: add-trip, add-payment, add-expense, add-customer, add-driver, add-purchase-bill, quote (Create Invoice/Quote), and the Give Advance sheet. Quick-add list screens (add-vehicle / add-material / add-loading-point) are single-field forms persisted on save — no draft needed. Edit modes always load from the saved record.
+- quote.tsx: drafts customerId / billToName / billToGstin / placeOfSupply / notes / lines; keyed per `type` so quote and invoice don't collide; disabled when `editId` or `copyId` is set.
+- add-driver.tsx: drafts name / phone / upiId / driverType / dutyType / salary / rent / loginEnabled — PIN is NEVER drafted (security).
+- add-purchase-bill.tsx: drafts seller / gstin / invoice no+date / taxable / total / gstr2b / note — billPhoto excluded.
+- All clear() paths wired on successful save; AsyncStorage keys namespaced under `gsm:formDraft:*`.

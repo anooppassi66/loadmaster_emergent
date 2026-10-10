@@ -23,6 +23,7 @@ import { PickerModal } from "../src/Picker";
 import { ActionSheet } from "../src/ActionSheet";
 import { DateField } from "../src/DateField";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 import {
   addPurchaseBill,
   clearAllBillPhotos,
@@ -99,6 +100,24 @@ export default function AddPurchaseBillScreen() {
   const [showGstrPicker, setShowGstrPicker] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  // Preserve the in-progress bill across App Lock / process death
+  // (client request, Oct 2026). Create mode only; billPhoto NOT drafted.
+  const billDraft = useFormDraft(
+    "add-purchase-bill",
+    { sellerName, gstin, invoiceNo, invoiceDate, taxable, total, gstr2b, note },
+    (d) => {
+      if (d.sellerName !== undefined) setSellerName(String(d.sellerName));
+      if (d.gstin !== undefined) setGstin(String(d.gstin));
+      if (d.invoiceNo !== undefined) setInvoiceNo(String(d.invoiceNo));
+      if (d.invoiceDate !== undefined) setInvoiceDate(String(d.invoiceDate));
+      if (d.taxable !== undefined) setTaxable(String(d.taxable));
+      if (d.total !== undefined) setTotal(String(d.total));
+      if (d.gstr2b !== undefined)
+        setGstr2b(d.gstr2b as "pending" | "verified");
+      if (d.note !== undefined) setNote(String(d.note));
+    },
+    { enabled: !editing },
+  );
 
   useEffect(() => {
     if (!editing) return;
@@ -266,6 +285,7 @@ export default function AddPurchaseBillScreen() {
         await addPurchaseBill(payload);
         toast.success("Purchase bill added");
       }
+      billDraft.clear();
       router.back();
     };
     try {

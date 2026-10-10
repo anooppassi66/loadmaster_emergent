@@ -29,6 +29,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 import {
   openAppSettings,
   PermissionSettingsError,
@@ -72,6 +73,23 @@ export default function AddDriverScreen() {
   // can sign in with phone + PIN and see their own dashboard.
   const [loginEnabled, setLoginEnabled] = useState(false);
   const [loginPin, setLoginPin] = useState("");
+  // Preserve the in-progress driver across App Lock / process death
+  // (client request, Oct 2026). Create mode only; PIN is NEVER drafted.
+  const driverDraft = useFormDraft(
+    "add-driver",
+    { name, phone, upiId, driverType, dutyType, salary, rent, loginEnabled },
+    (d) => {
+      if (d.name !== undefined) setName(String(d.name));
+      if (d.phone !== undefined) setPhone(String(d.phone));
+      if (d.upiId !== undefined) setUpiId(String(d.upiId));
+      if (d.driverType !== undefined) setDriverType(d.driverType as DType);
+      if (d.dutyType !== undefined) setDutyType(d.dutyType as DutyType);
+      if (d.salary !== undefined) setSalary(String(d.salary));
+      if (d.rent !== undefined) setRent(String(d.rent));
+      if (d.loginEnabled !== undefined) setLoginEnabled(!!d.loginEnabled);
+    },
+    { enabled: !editing },
+  );
   const [linkedUserId, setLinkedUserId] = useState<string | null>(null);
   // "Enable Login" quick sheet — turns an EXISTING normal driver into a
   // login-enabled one straight from the Saved Drivers list (no full edit
@@ -337,6 +355,7 @@ export default function AddDriverScreen() {
         ? "Driver added — login enabled"
         : "Driver added successfully",
     );
+    driverDraft.clear();
     if (pickerReturn) {
       setLastAdded("driver", savedDriverId);
       router.back();

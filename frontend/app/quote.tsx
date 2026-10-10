@@ -18,6 +18,7 @@ import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useFormDraft } from "../src/useFormDraft";
 import {
   apiGetBusinessSettings,
   apiNextInvoiceNumber,
@@ -100,6 +101,29 @@ export default function QuoteScreen() {
     bankIfsc: "",
     bankBranch: "",
   });
+  // Preserve the in-progress quote/invoice across App Lock / process
+  // death (client request, Oct 2026). Create mode only — edit/copy paths
+  // reload from the saved document.
+  const quoteDraftEnabled = !params.editId && !params.copyId;
+  const quoteDraft = useFormDraft(
+    `quote:${params.type || "quote"}`,
+    { customerId, billToName, billToGstin, placeOfSupply, notes, lines },
+    (d) => {
+      if (d.customerId !== undefined) setCustomerId(d.customerId as any);
+      if (d.billToName !== undefined) setBillToName(String(d.billToName));
+      if (d.billToGstin !== undefined) setBillToGstin(String(d.billToGstin));
+      if (d.placeOfSupply !== undefined)
+        setPlaceOfSupply(String(d.placeOfSupply));
+      if (d.notes !== undefined) setNotes(String(d.notes));
+      if (
+        d.lines !== undefined &&
+        Array.isArray(d.lines) &&
+        (d.lines as LineDraft[]).length > 0
+      )
+        setLines(d.lines as LineDraft[]);
+    },
+    { enabled: quoteDraftEnabled },
+  );
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -373,6 +397,7 @@ export default function QuoteScreen() {
       const p = await buildPayload(existingDocType || "quote");
       if (!p) return;
       toast.show("Saved", "success");
+      quoteDraft.clear();
       router.back();
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
@@ -407,6 +432,7 @@ export default function QuoteScreen() {
       if (!p) return;
       await sharePdf(p.html, `${p.number}.pdf`);
       toast.success(`Tax Invoice ${p.number} generated`);
+      quoteDraft.clear();
     } catch (e: any) {
       toast.show(e?.message || "Failed to generate invoice", "error");
     } finally {
