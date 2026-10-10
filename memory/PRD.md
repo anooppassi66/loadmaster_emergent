@@ -3759,3 +3759,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Fix — "No route named wallet" Router Error (Oct 2026)
 - User-reported error after the tab-swap change. Root cause: `app/(tabs)/_layout.tsx` had a dead `<Tabs.Screen name="wallet" href:null />` entry but no wallet.tsx exists in (tabs)/ — expo-router logged "[Layout children]: No route named wallet" (Web WARN; surfaces as a LogBox error overlay on the phone). Pre-existing entry, made visible on reload.
 - Fix: removed the dead wallet Tabs.Screen entry. Verified 0 occurrences in expo logs after restart + fresh page load. ACTIVE chip radius (radius.lg = 20px) itself renders correctly (computed style verified).
+
+## Input Font Weights — Per-Field Design (Oct 2026)
+- Client reversed the earlier "all inputs regular" rule: input font weight is now a PER-FIELD design decision. Removed the global fontWeight-400 force from `AppTextInput` (wrapper again maps call-site weight to the Inter cut).
+- Weight assignments: money/quantity entries 600 semibold (supervisor-advances amount + settle amount, supervisor-balance wallet inputs, transaction-history editInput, create-new-trip countInputSmall was 900); free-text names 400 regular (Given By, Who Received — inline overrides since they share styles with amount inputs); search inputs 400 (QuotesList was 600); login phone/PIN 600 (was 700); OTP code entries KEEP 900 (login tfaInput, register-admin otpInput — digit codes read best bold); diesel/fuel popup inputs keep inline 400 (earlier explicit client complaint).
+- All other inputs untouched (default 400). Zero new lint errors (remaining ones pre-existing).
+
+## Incident — Blank Trips Page on Phone (Oct 2026)
+- User photo showed Trips page blank except "Add First Trip" while I was mid-way through sequential edits (their Expo Go hot-reloads every save from this Metro server, so intermediate states pushed to the phone). Current bundle verified consistent — Trips + Customers pages render fully in preview. Remedy: full app close & reopen pulls the stable bundle. NOTE: avoid leaving files in intermediate states; batch sequential same-file edits quickly.

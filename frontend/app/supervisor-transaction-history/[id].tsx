@@ -1083,7 +1083,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 14,
-    fontWeight: "700",
+    // Semibold — inline amount/note editing in the transaction sheet.
+    fontWeight: "600",
     color: colors.onSurface,
     backgroundColor: colors.background,
   },

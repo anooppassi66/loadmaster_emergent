@@ -2057,7 +2057,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 15,
-    fontWeight: "700",
+    // Semibold — money/quantity entry in the wallet sheets.
+    fontWeight: "600",
     color: colors.onSurface,
     backgroundColor: colors.background,
   },

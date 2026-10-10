@@ -1010,7 +1010,8 @@ function AdvanceModal({
                 placeholderTextColor={colors.muted}
                 value={givenBy}
                 onChangeText={setGivenBy}
-                style={modalStyles.inputFlex}
+                // Free-text name — regular weight (amount stays 600).
+                style={[modalStyles.inputFlex, { fontWeight: "400" }]}
               />
             </View>
             <Text style={modalStyles.lbl}>Payment Method</Text>
@@ -1502,7 +1503,8 @@ function SettleModal({
               placeholderTextColor={colors.muted}
               value={receivedBy}
               onChangeText={setReceivedBy}
-              style={modalStyles.input}
+              // Free-text name — regular weight (amount stays 600).
+              style={[modalStyles.input, { fontWeight: "400" }]}
             />
             <Text style={modalStyles.lbl}>Date</Text>
             <DateInput
@@ -1987,7 +1989,9 @@ const modalStyles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
     fontSize: 15,
-    fontWeight: "700",
+    // Semibold — this style serves the settle AMOUNT entry; the
+    // free-text "Who Received" field overrides to 400 inline.
+    fontWeight: "600",
     color: colors.onSurface,
     backgroundColor: colors.surface,
     marginTop: 0,
@@ -2133,7 +2137,10 @@ const modalStyles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     fontSize: 15,
-    fontWeight: "700",
+    // Semibold — this style serves the advance AMOUNT entry (and the
+    // payment-method display text); the free-text "Given By" field
+    // overrides to 400 inline.
+    fontWeight: "600",
     color: colors.onSurface,
   },
   optionList: {

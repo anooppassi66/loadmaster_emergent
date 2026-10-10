@@ -737,7 +737,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     color: colors.onSurface,
-    fontWeight: "600",
+    // Search-as-you-type text reads best at regular weight.
+    fontWeight: "400",
   },
   tabsRow: {
     flexDirection: "row",

@@ -669,7 +669,8 @@ const styles = StyleSheet.create({
     textAlignVertical: "center",
     fontFamily: monoFont,
     fontSize: 16,
-    fontWeight: "900",
+    // Semibold is enough for a small numeric count — 900 looked heavy.
+    fontWeight: "600",
     color: colors.brandPrimary,
     paddingVertical: 0,
   },

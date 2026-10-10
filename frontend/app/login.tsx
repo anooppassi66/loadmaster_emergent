@@ -864,7 +864,8 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: "#0F172A",
-    fontWeight: "700",
+    // Semibold — the login phone/PIN are the app's hero inputs.
+    fontWeight: "600",
     paddingVertical: Platform.OS === "ios" ? 12 : 6,
   },
   eyeBtn: { padding: 6 },
