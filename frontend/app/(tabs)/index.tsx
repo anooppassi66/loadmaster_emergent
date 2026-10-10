@@ -923,32 +923,37 @@ export default function HomeScreen() {
           on the Advances page which shows driver cards with inline
           Give Advance / Settle Paid popups. */}
 
-      {/* Driver quick action — bottom sheet with exactly two options:
-          New Driver and Driver Performance. */}
+      {/* Driver quick action — bottom sheet with three options:
+          New Driver, Driver Performance and Driver Advance. */}
       <DriverSheet
         visible={driverSheetOpen}
         onClose={() => setDriverSheetOpen(false)}
         onNewDriver={() => router.push("/add-driver")}
         onPerformance={() => router.push("/driver-performance")}
+        onAdvance={() => router.push("/supervisor-advances?mode=driver")}
       />
     </View>
   );
 }
 
 /** Driver quick-action bottom sheet — slides up smoothly from the
- *  bottom over the dimmed Home screen with exactly two options:
- *  New Driver and Driver Performance. Dismiss by tapping the backdrop
+ *  bottom over the dimmed Home screen with three options:
+ *  New Driver, Driver Performance and Driver Advance (the Advances
+ *  page filtered to driver cards — same target as the Advance Give
+ *  chooser's "Driver Advance" option). Dismiss by tapping the backdrop
  *  or swiping the sheet down (grabber gesture). */
 function DriverSheet({
   visible,
   onClose,
   onNewDriver,
   onPerformance,
+  onAdvance,
 }: {
   visible: boolean;
   onClose: () => void;
   onNewDriver: () => void;
   onPerformance: () => void;
+  onAdvance: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(0)).current;
@@ -1046,6 +1051,20 @@ function DriverSheet({
             >
               <Text style={styles.dsheetOptionEmoji}>📊</Text>
               <Text style={styles.dsheetOptionLabel}>Driver Performance</Text>
+            </Pressable>
+            <Pressable
+              testID="driver-sheet-advance"
+              onPress={() => {
+                onClose();
+                setTimeout(onAdvance, 60);
+              }}
+              style={({ pressed }) => [
+                styles.dsheetOption,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.dsheetOptionEmoji}>🚚</Text>
+              <Text style={styles.dsheetOptionLabel}>Driver Advance</Text>
             </Pressable>
           </View>
           <Pressable

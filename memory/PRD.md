@@ -3639,3 +3639,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - `/app/frontend/app/supervisor-balance/[id].tsx`: the per-payment ghost actions (pay-edit-✎ / pay-del-🗑) now render only when `canSettle` (viewer role ≠ driver). The settled-section DELETE pill is also hidden for drivers. Admin & Supervisor unchanged.
 - VERIFIED E2E on Sandeep's ledger: driver login → 0 edit / 0 delete icons; admin login → 1 edit + 1 delete + PAY pill intact. Driver Sandeep PIN temporarily set to 1212, original bcrypt hash restored byte-identical.
 - Lint clean, expo restarted.
+
+## 2026-10-10 — Driver quick-action sheet: "Driver Advance" option added
+- `/app/frontend/app/(tabs)/index.tsx` DriverSheet: third option "Driver Advance" (🚚, testID driver-sheet-advance) → routes to `/supervisor-advances?mode=driver` (the same target the Advance Give chooser's Driver Advance uses — driver advance cards with Give Advance / View Details).
+- Sheet now: New Driver / Driver Performance / Driver Advance. No design change — reuses dsheetOption styles.
+- VERIFIED E2E (admin login): sheet shows all 3 options; tap Driver Advance → "Driver Advances" page (Total Outstanding ₹35,000, driver cards). Lint clean, expo restarted.
