@@ -51,8 +51,17 @@ export const AppText = React.forwardRef<RNText, TextProps>(
 
 export const AppTextInput = React.forwardRef<RNTextInput, TextInputProps>(
   function AppTextInput(props, ref) {
+    // Client rule (Oct 2026): text typed into input fields is ALWAYS
+    // regular weight — never bold. Forcing fontWeight 400 here makes
+    // resolveFamily pick Inter-Regular for every input app-wide, even
+    // when a call-site style carries a heavier fontWeight. Bold remains
+    // available everywhere else (headings, amounts, labels) via AppText.
     return (
-      <RNTextInput ref={ref} {...props} style={withFamily(props.style)} />
+      <RNTextInput
+        ref={ref}
+        {...props}
+        style={withFamily([props.style, { fontWeight: "400" }])}
+      />
     );
   },
 );

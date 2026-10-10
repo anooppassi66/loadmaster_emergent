@@ -257,6 +257,16 @@ export default function ManageScreen() {
           testID="manage-reports"
           onPress={() => router.push("/customer-report")}
         />
+        {/* Monthly Expense Report — per-driver bhatta + expense roll-up
+            for a chosen month, shareable as PDF (client request, Oct
+            2026). */}
+        <Row
+          icon="📈"
+          label="Monthly Expense Report"
+          hint="Bhatta + driver expenses, month-wise"
+          testID="manage-monthly-expense"
+          onPress={() => router.push("/monthly-expense-report")}
+        />
         <Row
           icon="☁︎"
           label="Data Backup"

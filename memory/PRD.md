@@ -3710,3 +3710,19 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Removed the "Reports" ActionTile from Home Quick Actions (`app/(tabs)/index.tsx`, was testID home-action-reports).
 - Added "📊 Reports — Customer statement & report" row (testID manage-reports) to `app/manage.tsx` after Purchase Bills; same target /customer-report, same unconditional visibility as the removed tile.
 - VERIFIED E2E: QA grid no longer lists Reports; Manage row navigates to Customer Report page (Monthly/Weekly/Custom renders). Lint clean, expo restarted.
+
+## 2026-10-10 — Customer Ledger Access (already shipped) + Monthly Expense Report (new)
+1. CUSTOMER LEDGER ACCESS — the Share-via-WhatsApp PDF flow has been live on the customer page since the Signature + Statement PDF work: tap PDF icon → preview modal → "Share to <customer>" renders the full ledger statement and hands off to WhatsApp with the pre-filled contact. This covers the backlog item "read-only link or shared PDF" without any new endpoint; the PDF is the read-only artefact.
+2. MONTHLY EXPENSE REPORT — new `/app/frontend/app/monthly-expense-report.tsx`:
+   - Month navigator (prev/next, free offline) + totals strip (Bhatta / Expenses / Total) across all drivers for that month.
+   - Per-driver cards sorted by Total desc; shows bhatta count + expense count for drill-down context. Tap → opens that driver's Advance & Expense ledger (/supervisor-balance/<id>?type=driver).
+   - "Share PDF" renders a plain printable table (driver / bhatta / expenses / total + grand total) via existing sharePdf helper.
+   - Data: listBhattas + listExpenses + listDrivers from the local store — fully offline.
+   - Entry point: Manage list → "📈 Monthly Expense Report" row (testID manage-monthly-expense).
+- VERIFIED E2E: Oct 2026 → Sandeep ₹20,545 (3 expenses) + Total ₹20,545; prev → Sep 2026 ₹5,000. Lint clean, expo restarted.
+
+## Typography — Input Weight Rule (Oct 2026)
+- Client rule: text TYPED into input fields must ALWAYS be regular weight (400) — never bold. Bold stays for headings, amounts, labels, buttons per the theme type scale.
+- Enforced centrally in `src/AppText.tsx` → `AppTextInput` now appends `{ fontWeight: "400" }` after the incoming style, so `resolveFamily` always picks Inter-Regular for every input app-wide (all inputs route through this wrapper — verified no raw react-native TextInput imports anywhere else).
+- `AppText` (display text) untouched — bold hierarchy (pageTitle 700, heroAmount 700, cardTitle 600, fieldLabel 600, etc.) fully preserved.
+- Verified via computed styles (input → fontWeight 400 / Inter-Regular) and screenshots: New Customer form, Home, Trips, Quick Actions — clean professional hierarchy, inputs regular.
