@@ -320,13 +320,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     borderTopWidth: 1,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -2 },
-    elevation: 8,
+    // WhatsApp-style flat bar (permanent fix, Oct 2026): NO rounded top
+    // corners and NO shadow/elevation. The old rounded-card + elevation:8
+    // combo cast a grey halo onto the nav-inset zone and let the page
+    // background peek through the corner curves — exactly the "grey
+    // shadow / extra area below the bar" the client reported. A flat,
+    // hairline-topped bar over the same-white inset zone reads as one
+    // continuous surface on every Android device.
   },
   inner: {
     flexDirection: "row",

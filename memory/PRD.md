@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Bottom bar shadow/rounded-corner root fix)
+- Second half of the bottom-nav fix (client compared against WhatsApp): the tab bar was a **rounded-top card with `elevation: 8` + shadow** — Android drew a grey halo around/below the card and the page grey peeked through the corner curves, reading as "grey shadow / extra background below the bar".
+- `BottomTabBar.tsx` `styles.bar` is now a **flat, shadowless bar**: no rounded corners, no shadow/elevation, just the hairline `borderTop`. Combined with the previous change (white bar background continuing through the nav-inset zone), the result is one continuous white surface from bar top to screen edge — exactly the WhatsApp reference. Verified: bar flat at screen bottom, all 5 tabs + center Create Bill ring intact.
+- Still native-only visible: requires Publish → new APK build on the phone.
+
+
+
 ## Latest changes (Oct 2026 — Permanent bottom-navigation spacing fix)
 - **Root cause** (`/app/frontend/src/BottomTabBar.tsx`): on Android the bottom-inset zone (behind the system 3-button/gesture nav) was painted the page grey (`surfaceSecondary`), so a visible "empty strip" appeared between the white tab bar and the system navigation buttons.
 - **Fix (WhatsApp/Instagram-style)**: the tab bar's own white background now runs continuously to the screen's bottom edge on ALL platforms — the system nav buttons simply overlay the same white surface, so there is no color break / gap on any Android device, screen size, or aspect ratio. Applies to every tab page (Home, Trips, Customers, P&L, Drivers) since they share the one `BottomTabBar`; bottom sheets already used the same continuous pattern.
