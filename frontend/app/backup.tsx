@@ -85,7 +85,7 @@ export default function BackupScreen() {
     try {
       const data = await exportAllData();
       const json = JSON.stringify(data, null, 2);
-      const filename = `GSM-Backup-${nowStamp()}.json`;
+      const filename = `LoadMaster-Backup-${nowStamp()}.json`;
       if (Platform.OS === "web") {
         await downloadOnWeb(filename, json);
         toast.success(`Downloaded ${filename}`);
@@ -99,7 +99,7 @@ export default function BackupScreen() {
         if (canShare) {
           await Sharing.shareAsync(uri, {
             mimeType: "application/json",
-            dialogTitle: "Save GSM Suppliers Backup",
+            dialogTitle: "Save LoadMaster Backup",
             UTI: "public.json",
           });
           toast.success(`Backup created: ${filename}`);

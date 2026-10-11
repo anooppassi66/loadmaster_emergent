@@ -114,7 +114,7 @@ export default function GstStatementScreen() {
   const [selected, setSelected] = useState<QuoteRecord | null>(null);
   const [exporting, setExporting] = useState(false);
   const [biz, setBiz] = useState({
-    name: "GSM Suppliers",
+    name: "LoadMaster",
     address: "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
     gstin: "36CBWPA2030B1Z6",
     phone: "9666888937",

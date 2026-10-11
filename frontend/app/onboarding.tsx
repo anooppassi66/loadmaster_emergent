@@ -84,7 +84,7 @@ export default function OnboardingScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
-        <Text style={styles.eyebrow}>Welcome to GSM Suppliers</Text>
+        <Text style={styles.eyebrow}>Welcome to LoadMaster</Text>
         <Text style={styles.title}>Create Super Admin</Text>
         <Text style={styles.sub}>
           Register your account here. Once done, you can add Admins and

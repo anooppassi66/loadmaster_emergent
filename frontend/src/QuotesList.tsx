@@ -44,7 +44,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [biz, setBiz] = useState({
-    name: "GSM Suppliers",
+    name: "LoadMaster",
     address:
       "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
     gstin: "36CBWPA2030B1Z6",

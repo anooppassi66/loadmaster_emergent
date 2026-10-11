@@ -28,18 +28,16 @@ import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { ActionSheet } from "../src/ActionSheet";
 import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
-import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
 import { pickAndCompressLogo } from "../src/logoPicker";
 import { withNativePickerSuspension } from "../src/AppLock";
 
 /**
  * Self-service profile editor — every signed-in user can update their own
- * name / phone / PIN / recovery question. Sensitive edits (phone or PIN)
+ * name / phone / PIN. Sensitive edits (phone or PIN)
  * require the account's CURRENT PIN so a friend can't grab an unlocked
  * device and lock the owner out. The "Regenerate PIN" affordance is a
  * one-tap way to get a fresh, memorable 4-digit code without having to
@@ -55,9 +53,9 @@ export default function ProfileScreen() {
 
   // Editable fields, seeded from the current user on load.
   const [name, setName] = useState("");
-  // Which section-info popup is open (PIN / Recovery) — shown only when
-  // the user taps the ⓘ icon next to a card title.
-  const [infoSheet, setInfoSheet] = useState<"pin" | "recovery" | null>(null);
+  // Which section-info popup is open — shown only when the user taps
+  // the ⓘ icon next to a card title.
+  const [infoSheet, setInfoSheet] = useState<"pin" | null>(null);
   const [phone, setPhone] = useState("");
   const [gmail, setGmail] = useState("");
   const [businessName, setBusinessName] = useState("");
@@ -74,9 +72,6 @@ export default function ProfileScreen() {
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
-  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
-  const [secA, setSecA] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showNewPin, setShowNewPin] = useState(false);
   // Super-Admin only — the list of trusted devices for the "Trusted
@@ -102,7 +97,6 @@ export default function ProfileScreen() {
     newPin?: string;
     confirmPin?: string;
     currentPin?: string;
-    secA?: string;
   }>({});
 
   useEffect(() => {
@@ -111,7 +105,6 @@ export default function ProfileScreen() {
     setPhone(me.phone || "");
     setGmail(me.gmail || "");
     setBusinessName(me.businessName || "");
-    if (me.securityQuestion) setSecQ(me.securityQuestion);
   }, [me]);
 
   const originalName = me?.name || "";
@@ -129,10 +122,6 @@ export default function ProfileScreen() {
   const taglineChanged = tagline.trim() !== originalTagline.trim();
   const logoChanged = (logo || "") !== originalLogo;
   const pinChanged = newPin.length > 0;
-  const answerChanged = secA.trim().length > 0;
-  const questionChanged = me?.securityQuestion
-    ? secQ !== me.securityQuestion
-    : false;
 
   const requiresCurrentPin = phoneChanged || pinChanged;
 
@@ -144,9 +133,7 @@ export default function ProfileScreen() {
       businessNameChanged ||
       taglineChanged ||
       logoChanged ||
-      pinChanged ||
-      answerChanged ||
-      questionChanged,
+      pinChanged,
     [
       nameChanged,
       phoneChanged,
@@ -155,8 +142,6 @@ export default function ProfileScreen() {
       taglineChanged,
       logoChanged,
       pinChanged,
-      answerChanged,
-      questionChanged,
     ],
   );
 
@@ -278,8 +263,6 @@ export default function ProfileScreen() {
       else if (!verifyPinLocal(currentPin, me))
         errs.currentPin = "Current PIN is incorrect";
     }
-    if (answerChanged && !secA.trim())
-      errs.secA = "Answer can't be empty";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -291,12 +274,6 @@ export default function ProfileScreen() {
       if (gmailChanged) patch.gmail = gmail.trim().toLowerCase() || null;
       if (businessNameChanged) patch.businessName = businessName.trim();
       if (pinChanged) patch.pin = newPin;
-      if (questionChanged) patch.securityQuestion = secQ;
-      if (answerChanged) {
-        // Backend hashes the answer; local store just persists the question.
-        patch.securityQuestion = secQ;
-        patch.securityAnswer = secA.trim();
-      }
       await updateUser(me.id, patch as any);
       // Keep the tenant's business_settings in sync so the badge, Home
       // header, and PDF letterheads all show the same name/tagline/logo.
@@ -331,7 +308,6 @@ export default function ProfileScreen() {
       setCurrentPin("");
       setNewPin("");
       setConfirmPin("");
-      setSecA("");
       // If the phone or PIN changed, sign the user out and bounce to
       // login so they can re-authenticate with the new credentials.
       // Without the explicit signOut() the AuthGate would ping-pong them
@@ -504,7 +480,7 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="My Profile"
-        subtitle="Update your name, phone, PIN & recovery"
+        subtitle="Update your name, phone & PIN"
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -799,9 +775,9 @@ export default function ProfileScreen() {
           </View>
 
           {/* Current PIN gate — only visible when the user is trying to change
-              phone or PIN. Non-sensitive fields (name, recovery Q/A) don't
-              force a re-auth so the screen stays lightweight in the common
-              case. */}
+              phone or PIN. Non-sensitive fields (name, Gmail, business
+              profile) don't force a re-auth so the screen stays lightweight
+              in the common case. */}
           {requiresCurrentPin ? (
             <View style={[styles.card, styles.gateCard]} testID="profile-gate">
               <View style={styles.gateHeaderRow}>
@@ -832,47 +808,6 @@ export default function ProfileScreen() {
               />
             </View>
           ) : null}
-
-          {/* Recovery Q/A */}
-          <View style={styles.card}>
-            <View style={styles.titleWithInfo}>
-              <Text style={styles.cardTitle}>Recovery Question</Text>
-              <Pressable
-                testID="profile-recovery-info"
-                onPress={() => setInfoSheet("recovery")}
-                hitSlop={8}
-              >
-                <Ionicons
-                  name="information-circle-outline"
-                  size={16}
-                  color={colors.muted}
-                />
-              </Pressable>
-            </View>
-            <Text style={styles.qLabel}>Question</Text>
-            <Pressable
-              testID="profile-secq"
-              onPress={() => setPickerOpen(true)}
-              style={styles.qPicker}
-            >
-              <Text style={styles.qPickerText} numberOfLines={2}>
-                {secQ}
-              </Text>
-              <Ionicons name="chevron-down" size={16} color={colors.muted} />
-            </Pressable>
-            <Field
-              testID="profile-seca"
-              label="New answer (leave blank to keep)"
-              placeholder="Something only you would know"
-              value={secA}
-              onChangeText={(t) => {
-                setSecA(t);
-                setErrors((e) => ({ ...e, secA: undefined }));
-              }}
-              error={errors.secA}
-              autoCapitalize="none"
-            />
-          </View>
 
           <Button
             testID="profile-save"
@@ -1058,21 +993,6 @@ export default function ProfileScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <ActionSheet
-        testID="profile-secq-sheet"
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Pick a recovery question"
-        actions={SECURITY_QUESTIONS.map((q) => ({
-          key: q,
-          label: q,
-          onPress: () => {
-            setSecQ(q);
-            setPickerOpen(false);
-          },
-        }))}
-      />
-
       {/* Suggested-PIN dialog — shows the regenerated code once so the user
           can copy it. Auto-fills both PIN fields in the background. */}
       <Modal
@@ -1136,9 +1056,9 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-      {/* Section-info popup — the descriptive help text for the PIN /
-          Recovery cards lives here now, shown only on demand via the ⓘ
-          icon so the page stays clean. */}
+      {/* Section-info popup — the descriptive help text for the Login PIN
+          card lives here, shown only on demand via the ⓘ icon so the page
+          stays clean. */}
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
@@ -1158,14 +1078,11 @@ export default function ProfileScreen() {
                 size={16}
                 color={colors.brandPrimary}
               />
-              <Text style={styles.gateTitle}>
-                {infoSheet === "pin" ? "Login PIN" : "Recovery Question"}
-              </Text>
+              <Text style={styles.gateTitle}>Login PIN</Text>
             </View>
             <Text style={styles.cardHint}>
-              {infoSheet === "pin"
-                ? "Change your 4-digit login PIN, or tap Regenerate to get a fresh random code. Leave blank to keep your current PIN."
-                : "Used if you forget your PIN. Change the question or update the answer — the answer is hashed before storage."}
+              Change your 4-digit login PIN, or tap Regenerate to get a fresh
+              random code. Leave blank to keep your current PIN.
             </Text>
             <Pressable
               testID="profile-info-ok"
@@ -1368,31 +1285,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: 0.2,
-  },
-  qLabel: {
-    marginTop: spacing.sm,
-    marginBottom: 6,
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-  },
-  qPicker: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  qPickerText: {
-    flex: 1,
-    color: colors.onSurface,
-    fontSize: 14,
-    fontWeight: "700",
   },
   noChangeHint: {
     marginTop: spacing.sm,

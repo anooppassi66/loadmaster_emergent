@@ -150,7 +150,7 @@ export default function CustomerLedgerScreen() {
   );
 
   // Business branding (loaded from admin's business_settings)
-  const [brandName, setBrandName] = useState<string>("GSM Suppliers");
+  const [brandName, setBrandName] = useState<string>("LoadMaster");
   const [brandLogo, setBrandLogo] = useState<string>("");
 
   // Date range filter for the ledger (also drives the PDF export).
@@ -202,7 +202,7 @@ export default function CustomerLedgerScreen() {
       if (s?.businessName) setBrandName(s.businessName);
       if (s?.logo) setBrandLogo(s.logo);
       setBiz({
-        name: s.businessName || "GSM Suppliers",
+        name: s.businessName || "LoadMaster",
         address: s.address || "",
         gstin: s.gstin || "",
         phone: s.phone || "",

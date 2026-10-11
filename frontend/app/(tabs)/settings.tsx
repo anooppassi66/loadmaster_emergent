@@ -157,7 +157,7 @@ export default function SettingsScreen() {
 
         <Text style={styles.groupTitle}>ABOUT</Text>
         <View style={styles.aboutCard}>
-          <Text style={styles.aboutTitle}>GSM Suppliers</Text>
+          <Text style={styles.aboutTitle}>LoadMaster</Text>
           <Text style={styles.aboutSub}>
             Simple offline ledger for construction material suppliers. Data is stored on
             this device.

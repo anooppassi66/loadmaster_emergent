@@ -63,7 +63,7 @@ export default function HomeScreen() {
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [businessName, setBusinessName] = useState("GSM Suppliers");
+  const [businessName, setBusinessName] = useState("LoadMaster");
   const [logo, setLogo] = useState<string | undefined>();
   const [logoFailed, setLogoFailed] = useState(false);
   const { user: me } = useAuth();

@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Forgot PIN design-system alignment + Profile recovery question removed)
+- **Forgot PIN page restyled to the app design system** (`/app/frontend/app/forgot-pin.tsx`): every custom text style replaced with the fixed `type` scale from `theme.ts` (cardTitle 15/600, body 13/400, meta 11/400, fieldLabel 11/600 uppercase, input 14/400, pageTitle 18/700, tabLabel 11/500). Card now matches shared `<Card>` (radius.md), phone row matches shared `<Field>` input wrapper (52px min-height, radius.md, 1px border), error text matches shared Field error (12/600), buttons already shared `<Button>`. No new fonts, colors, or styles introduced. Identify → Verify → Reset OTP flow and all testIDs unchanged.
+- **Recovery Question card removed from My Profile** (`/app/frontend/app/profile.tsx`): the Question picker + "New answer" input, its ActionSheet picker, state (`secQ`/`secA`/`pickerOpen`), dirty-check flags, save-patch logic, and unused styles are all gone (Forgot PIN now uses Gmail OTP, so the security question is obsolete). Subtitle updated to "Update your name, phone & PIN". Backend `securityQuestion`/`securityAnswerHash` fields remain for legacy data; `SECURITY_QUESTIONS` still used by `src/RecoveryGate.tsx` (AppLock recovery).
+- Verified live: Forgot PIN Identify + Verify steps render with the standard design; Profile shows no "Recovery Question" (0 occurrences) and Save Changes works as before.
+
+
 ## Latest changes (Oct 2026 — Trip Overview: stage-wise Loading/End-Trip workflow)
 - **Change Driver now shows only on NEW trips** (`/app/frontend/app/trip-overview.tsx`) — after loading starts it hides, so mid-trip driver swaps can't silently split bhatta/advance records.
 - **LOADING stage**: [Edit Loading] (outline) + [End Trip] (primary). Edit Loading reopens the Start sheet pre-filled (`mode="edit"` on `StartTripSheet`, `/app/frontend/src/TripFlowSheets.tsx`): title "Edit Loading", "Save Changes" button, status untouched, **trip-linked bhatta prefilled and idempotently updated** (never duplicates; clearing the amount deletes the record). Changing the driver inside Edit Loading shows a warning that bhatta/advance move to the new driver.

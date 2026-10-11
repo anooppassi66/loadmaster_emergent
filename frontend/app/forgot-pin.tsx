@@ -19,7 +19,7 @@ import {
 } from "../src/api";
 import { updateUser, listUsers } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, monoFont, radius, spacing } from "../src/theme";
+import { colors, radius, spacing, type } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 
@@ -276,7 +276,6 @@ export default function ForgotPinScreen() {
                     }}
                     keyboardType="number-pad"
                     maxLength={6}
-                    mono
                     placeholder="••••••"
                   />
                   <Text style={styles.otpNote}>
@@ -319,7 +318,7 @@ export default function ForgotPinScreen() {
                   setOtp("");
                   setError(undefined);
                 }}
-                style={{ alignSelf: "center", marginTop: 10 }}
+                style={{ alignSelf: "center", marginTop: spacing.md }}
                 hitSlop={8}
               >
                 <Text style={styles.linkText}>Back</Text>
@@ -352,7 +351,6 @@ export default function ForgotPinScreen() {
                 keyboardType="number-pad"
                 secureTextEntry
                 maxLength={4}
-                mono
               />
               <Field
                 testID="forgot-newpin2"
@@ -365,7 +363,6 @@ export default function ForgotPinScreen() {
                 keyboardType="number-pad"
                 secureTextEntry
                 maxLength={4}
-                mono
               />
               {error ? <Text style={styles.errText}>{error}</Text> : null}
               <Button
@@ -433,7 +430,7 @@ function Stepper({ step }: { step: Step }) {
           <Text
             style={[
               styles.stepLabel,
-              i <= idx && { color: colors.onSurface, fontWeight: "800" },
+              i <= idx && { color: colors.onSurface, fontWeight: "700" },
             ]}
           >
             {l}
@@ -453,9 +450,11 @@ function Stepper({ step }: { step: Step }) {
 }
 
 const styles = StyleSheet.create({
+  // Card matches the shared <Card> in src/ui.tsx (radius.md, 1px border,
+  // spacing.lg padding) — the same container every other form page uses.
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
@@ -464,37 +463,28 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
+    gap: spacing.sm,
+    marginBottom: spacing.xs + 2,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "900",
+    ...type.cardTitle,
     color: colors.onSurface,
-    letterSpacing: -0.2,
   },
   cardHint: {
-    fontSize: 12,
+    ...type.body,
     color: colors.muted,
-    fontWeight: "600",
     marginBottom: spacing.md,
   },
-  qLabel: {
-    marginTop: spacing.sm,
-    marginBottom: 6,
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-  },
-  // Email-OTP step (Oct 2026 redesign — replaces security questions)
+  // Label matches the shared <Field> label (src/ui.tsx) exactly.
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: "700",
+    ...type.fieldLabel,
     color: colors.onSurfaceSecondary,
-    marginBottom: 6,
-    letterSpacing: 0.2,
+    marginBottom: spacing.xs + 2,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
   },
+  // Phone row matches the shared <Field> input wrapper (radius.md,
+  // 1px border, 52px min height) — only the +91 prefix box is extra.
   phoneRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -504,19 +494,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginBottom: spacing.sm,
     overflow: "hidden",
+    minHeight: 52,
   },
   phoneRowErr: { borderColor: colors.error },
   ccBox: {
+    alignSelf: "stretch",
+    justifyContent: "center",
     paddingHorizontal: spacing.md,
-    paddingVertical: 14,
     backgroundColor: colors.surfaceTertiary,
     borderRightWidth: 1,
     borderRightColor: colors.border,
   },
   ccText: {
-    fontFamily: monoFont,
-    fontSize: 15,
-    fontWeight: "700",
+    ...type.input,
     color: colors.onSurface,
   },
   phoneInput: {
@@ -524,8 +514,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
-    fontSize: 16,
-    fontWeight: "600",
+    ...type.input,
     color: colors.onSurface,
   },
   gmailBox: {
@@ -537,38 +526,37 @@ const styles = StyleSheet.create({
     borderColor: colors.brandSecondary,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    paddingVertical: spacing.md,
     marginBottom: spacing.md,
   },
   gmailLabel: {
-    fontSize: 11,
-    fontWeight: "700",
+    ...type.fieldLabel,
     color: colors.muted,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   gmailValue: {
-    fontFamily: monoFont,
-    fontSize: 14,
-    fontWeight: "700",
+    ...type.input,
     color: colors.onSurface,
-    marginTop: 1,
+    marginTop: 2,
   },
   otpNote: {
-    fontSize: 11,
+    ...type.meta,
     color: colors.muted,
     marginTop: -4,
     marginBottom: spacing.sm,
   },
+  // Error text matches the shared <Field> error text (src/ui.tsx).
   errText: {
     color: colors.error,
     fontSize: 12,
-    fontWeight: "700",
-    marginBottom: 6,
+    fontWeight: "600",
+    marginTop: 2,
+    marginBottom: spacing.xs + 2,
   },
   helpBox: {
-    marginTop: 8,
-    marginBottom: 12,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
     padding: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -576,23 +564,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
   },
   helpTitle: {
-    fontSize: 13,
-    fontWeight: "900",
+    ...type.body,
+    fontWeight: "700",
     color: colors.brandPrimary,
-    marginBottom: 4,
-    letterSpacing: 0.2,
+    marginBottom: spacing.xs,
   },
   helpBody: {
-    fontSize: 12,
+    ...type.body,
     color: colors.onSurface,
-    fontWeight: "600",
-    lineHeight: 17,
+    lineHeight: 18,
   },
   linkText: {
     color: colors.brandPrimary,
     fontSize: 12,
     fontWeight: "700",
-    textDecorationLine: "underline",
   },
   stepper: {
     flexDirection: "row",
@@ -615,14 +600,13 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   stepDotText: {
-    fontSize: 12,
-    fontWeight: "900",
+    ...type.meta,
+    fontWeight: "700",
     color: colors.muted,
   },
   stepLabel: {
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: "700",
+    marginTop: spacing.xs,
+    ...type.tabLabel,
     color: colors.muted,
   },
   stepLine: {
@@ -647,14 +631,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   doneTitle: {
-    fontSize: 18,
-    fontWeight: "900",
+    ...type.pageTitle,
     color: colors.onSurface,
   },
   doneHint: {
-    fontSize: 13,
+    ...type.body,
     color: colors.muted,
     textAlign: "center",
-    fontWeight: "600",
   },
 });

@@ -156,7 +156,7 @@ export default function CustomerReportScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   // Admin (tenant owner) whose `businessName` becomes the report brand.
-  const [brandName, setBrandName] = useState<string>("GSM Suppliers");
+  const [brandName, setBrandName] = useState<string>("LoadMaster");
   // Company logo (base64 data URI or remote URL) — shown on the PDF
   // above the brand name and also on the on-screen report banner.
   const [brandLogo, setBrandLogo] = useState<string | undefined>(undefined);
@@ -255,7 +255,7 @@ export default function CustomerReportScreen() {
     setTrips(t);
     // Resolve the tenant admin's businessName so the report banner reads
     // "<Business Name> Aggregate Details Received – <Customer>" instead
-    // of a canned "GSM Suppliers" fallback. Super admin viewing without
+    // of a canned "LoadMaster" fallback. Super admin viewing without
     // an active tenant falls back to the app name.
     let admin: User | undefined;
     if (adminId) admin = users.find((u: User) => u.id === adminId);

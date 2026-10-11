@@ -533,7 +533,7 @@ function Keypad({
 }
 
 /**
- * Full-screen white sheet with the GSM Suppliers logo — used both as
+ * Full-screen white sheet with the LoadMaster logo — used both as
  * the recents-preview mask and as the background of the lock screen.
  */
 /**

@@ -23,7 +23,7 @@ mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
-app = FastAPI(title="GSM Suppliers API")
+app = FastAPI(title="LoadMaster API")
 api = APIRouter(prefix="/api")
 
 # ─────────────────────────────────────────────────────────────────────
@@ -708,7 +708,7 @@ class BootstrapIn(BaseModel):
 
 
 class BusinessSettings(BaseModel):
-    businessName: Optional[str] = "GSM Suppliers"
+    businessName: Optional[str] = "LoadMaster"
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
     address: Optional[str] = "KPHB Colony Kukatpally Hyderabad Telangana 500072 India"
@@ -882,7 +882,7 @@ def _clear_fails(key: str) -> None:
 
 @api.get("/")
 async def root():
-    return {"service": "GSM Suppliers API", "time": now_iso()}
+    return {"service": "LoadMaster API", "time": now_iso()}
 
 
 @api.get("/health")
@@ -949,7 +949,7 @@ def _empty_business_settings() -> Dict[str, Any]:
 @api.get("/business-settings")
 async def get_business_settings(adminId: Optional[str] = None):
     """Fetch tenant-scoped settings. `adminId` = null → super admin's global
-    settings (keeps the parent "GSM Suppliers" defaults). Every actual Admin
+    settings (keeps the parent "LoadMaster" defaults). Every actual Admin
     starts with a blank slate they must fill in themselves."""
     key = adminId or "singleton"
     doc = await db.business_settings.find_one({"_id": key})
@@ -1372,7 +1372,7 @@ async def _send_pin_reset_email(to_email: str, code: str, user_name: str) -> Non
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
     subject = f"[{from_name}] PIN reset verification code"
     safe_name = user_name or "there"
     html = (
@@ -2254,7 +2254,7 @@ async def _send_otp_email(to_email: str, code: str) -> None:
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
     subject = f"Your {from_name} verification code"
     # Server-side template only — never uses caller-supplied HTML (G4).
     html = (
@@ -2353,7 +2353,7 @@ async def _notify_super_admin_new_admin(new_admin_doc: Dict[str, Any]) -> None:
             logging.warning("EMERGENT_EMAIL_KEY missing; skipping notif")
             return
         from_name = (
-            os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+            os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
         )
         name = str(new_admin_doc.get("name") or "New Admin")
         phone = str(new_admin_doc.get("phone") or "")
@@ -2495,7 +2495,7 @@ async def _send_2fa_email(to_email: str, code: str, user_name: str) -> None:
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
     subject = f"[{from_name}] Sign-in verification code"
     safe_name = user_name or "there"
     html = (

@@ -906,7 +906,7 @@ export function buildBillSummary(bill: Bill): string {
       `N.W: ${d.nwMT || "0"} MT`,
     ].join("\n");
   }
-  return "Bill from GSM Suppliers";
+  return "Bill from LoadMaster";
 }
 
 /**

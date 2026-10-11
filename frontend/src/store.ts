@@ -2109,7 +2109,7 @@ export async function exportAllData(): Promise<{
     meta: {
       version: 1,
       exportedAt: new Date().toISOString(),
-      app: "GSM Suppliers Ledger",
+      app: "LoadMaster Ledger",
     },
     customers,
     materials,
