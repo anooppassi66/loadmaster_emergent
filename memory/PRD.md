@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Supervisor Advances row removed from Manage)
+- Removed the **Supervisor Advances** row from the Manage page only (`/app/frontend/app/manage.tsx`). Home page untouched — the "Advance Give" quick-action tile and the `/supervisor-advances` route still work exactly as before. Verified: `manage-advances` gone, `home-action-advance-give` still present.
+
+
+
 ## Latest changes (Oct 2026 — Manage: GST Statement row + Quotation/Invoice split)
 - **GST Statement row added** to Manage (`/app/frontend/app/manage.tsx`, `canAccessReports` gated) → `/gst-statement`.
 - **"Quotes & Invoices" merged row split** into two separate rows: **Quotation** → `/quotes` and **Invoice** → `/invoices` (dedicated single-type pages already existed; the combined `/quotes-history` route still works but is no longer linked from Manage).
