@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Expense popup "View Bill" action)
+- **Add Expense → recent-expense popup** (`/app/frontend/app/add-expense.tsx`): added a **"View Bill"** action at the top of the row ActionSheet, shown ONLY when the expense has an attached `billPhoto`. Tapping opens the shared full-screen `BillPhotoPreview` modal (tap anywhere to close). Expense rows also show a 🧾 marker next to the date when a bill photo is attached.
+- Verified live: Fuel ₹360 expense (has bill) → popup shows View Bill → preview opens with the photo; expenses without a bill don't get the action.
+
+
+
 ## Latest changes (Oct 2026 — Supervisor Advances row removed from Manage)
 - Removed the **Supervisor Advances** row from the Manage page only (`/app/frontend/app/manage.tsx`). Home page untouched — the "Advance Give" quick-action tile and the `/supervisor-advances` route still work exactly as before. Verified: `manage-advances` gone, `home-action-advance-give` still present.
 

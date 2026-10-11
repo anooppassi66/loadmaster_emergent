@@ -32,6 +32,7 @@ import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
 import { BillPhotoField } from "../src/BillPhotoField";
+import { BillPhotoPreview } from "../src/BillPhotoPreview";
 
 const CATEGORIES = [
   "Fuel",
@@ -91,6 +92,9 @@ export default function AddExpenseScreen() {
   // 2026) — stored as billPhoto on the expense (data URL, same
   // convention as trip weigh slips).
   const [billPhoto, setBillPhoto] = useState("");
+  // Full-screen bill preview for the "View Bill" row action (client
+  // request, Oct 2026) — opens only when the expense has a billPhoto.
+  const [viewBill, setViewBill] = useState<string | null>(null);
   const [dateText, setDateText] = useState(defaultDate());
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [driverId, setDriverId] = useState<string | null>(null);
@@ -446,6 +450,7 @@ export default function AddExpenseScreen() {
                         {e.driverId
                           ? `  👤 ${drivers.find((d) => d.id === e.driverId)?.name || "Driver"}`
                           : ""}
+                        {e.billPhoto ? "  🧾" : ""}
                         {e.note ? `  ${e.note}` : ""}
                       </Text>
                     </View>
@@ -479,6 +484,22 @@ export default function AddExpenseScreen() {
             : undefined
         }
         actions={[
+          // View Bill — only when the expense has an attached bill photo.
+          // Tapping opens the full-screen preview right from this popup.
+          ...(rowSheet.item?.billPhoto
+            ? [
+                {
+                  key: "view-bill",
+                  label: "View Bill",
+                  icon: "🧾",
+                  tone: "brand" as const,
+                  testID: "expense-view-bill",
+                  onPress: () =>
+                    rowSheet.item?.billPhoto &&
+                    setViewBill(rowSheet.item.billPhoto),
+                },
+              ]
+            : []),
           {
             key: "edit",
             label: "Edit Expense",
@@ -500,6 +521,15 @@ export default function AddExpenseScreen() {
           },
         ]}
       />
+      {/* Full-screen bill photo preview (opened from the row sheet's
+          "View Bill" action). */}
+      <BillPhotoPreview
+        testID="expense-bill-preview"
+        uri={viewBill || undefined}
+        visible={viewBill !== null}
+        onClose={() => setViewBill(null)}
+      />
+
       <ActionSheet
         testID="expense-confirm-delete"
         visible={confirmDel.open}
