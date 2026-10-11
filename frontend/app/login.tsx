@@ -493,7 +493,15 @@ export default function LoginScreen() {
               busy && { opacity: 0.7 },
             ]}
           >
-            <Text style={[styles.loginBtnText, { fontSize: Math.round(17 * layout.s) }]}>
+            <Text
+              numberOfLines={1}
+              // Cap font scaling + no letterSpacing: on phones with
+              // enlarged system fonts the label used to clip its last
+              // glyph ("Logi") — Android measures Inter with
+              // letterSpacing slightly too narrow (client report).
+              maxFontSizeMultiplier={1.2}
+              style={[styles.loginBtnText, { fontSize: Math.round(17 * layout.s) }]}
+            >
               {busy ? "Signing in…" : "Login"}
             </Text>
             {!busy ? (
@@ -560,7 +568,13 @@ export default function LoginScreen() {
                 size={Math.round(18 * layout.s)}
                 color={colors.error}
               />
-              <Text style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}>
+              <Text
+                numberOfLines={1}
+                // Same clip fix as the Login button — without the cap the
+                // label wrapped and "Admin" was cut off (client report).
+                maxFontSizeMultiplier={1.2}
+                style={[styles.registerBtnText, { fontSize: Math.round(15 * layout.s) }]}
+              >
                 Register as Admin
               </Text>
             </Pressable>
@@ -893,7 +907,8 @@ const styles = StyleSheet.create({
   loginBtnText: {
     color: "#FFFFFF",
     fontWeight: "900",
-    letterSpacing: 0.5,
+    // letterSpacing removed (Oct 2026): with the custom Inter font it
+    // made Android clip the label's last glyph on large-font phones.
   },
   // Material grades strip below the wordmark — reference: ROBO SAND |
   // 20MM | 10MM | 40MM | 6MM | GSB/MIX | RIVER SAND
@@ -976,7 +991,7 @@ const styles = StyleSheet.create({
   registerBtnText: {
     color: "#0F172A",
     fontWeight: "800",
-    letterSpacing: 0.3,
+    // letterSpacing removed (Oct 2026) — see loginBtnText.
   },
   registerHint: {
     marginTop: 10,
