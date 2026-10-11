@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Tenant logo audit + GSM logo replaced)
+- Audited every `business_settings` logo in Mongo (rendered all 7 to a contact sheet): only ONE tenant actually had the old GSM Suppliers logo — **Prasara Aggregates (Ravindar, doc `3ae13683-…`)**. The other tenants' logos are custom uploads (QR codes / photos) and were deliberately left untouched.
+- Replaced it with the same 256×256 LoadMaster wordmark JPEG used for the super-admin scope. Verified live: switching to Ravindar's tenant shows the LoadMaster logo + "Prasara Aggregates" in the Home header.
+- Note: `assets/images/logo.png` (old GSM logo) is no longer referenced anywhere in app/src/app.json — dead asset, harmless.
+
+
+
 ## Latest changes (Oct 2026 — "Activate Now" stuck-disabled fix)
 - **Root cause** (`/app/frontend/src/SubscriptionManager.tsx`): the pending-admin activation checklist required `permsReviewed === true`, but that flag was set ONLY inside `savePermissions` — Super Admins who opened the permission editor and closed it without saving (nothing to change — defaults already 13/13 on) could never complete step 2, so **Activate Now stayed greyed out forever**.
 - **Fix**: closing the PermissionModal without saving now also counts as a review (`onCancel` → `setPermsReviewed(true)`) — viewing the granted modules IS the review. The checklist row "Review admin permissions" is now tappable (blue with chevron, opens the editor), and the button label changed from the confusing "Add Permission" to **"Review Permissions"** ("Edit Permissions" after review).
