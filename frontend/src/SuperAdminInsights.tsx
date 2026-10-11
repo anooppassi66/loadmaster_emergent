@@ -498,12 +498,14 @@ const s = StyleSheet.create({
   toggle: {
     flexDirection: "row",
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.pill,
+    // Concrete radii (not radius.pill/999) — extreme radii fall back to
+    // rectangles on Android in Expo Go.
+    borderRadius: 14,
     padding: 2,
     marginBottom: spacing.sm,
   },
   togglePill: {
-    borderRadius: radius.pill,
+    borderRadius: 12,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 1,
   },
@@ -588,7 +590,7 @@ const s = StyleSheet.create({
   },
   monthChip: {
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.pill,
+    borderRadius: 9,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
   },

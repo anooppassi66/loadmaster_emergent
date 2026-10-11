@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, spacing } from "./theme";
+import { colors, spacing } from "./theme";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
 import { useToast } from "./Toast";
 import { listTrips } from "./store";
@@ -364,7 +364,11 @@ const styles = StyleSheet.create({
   pill: {
     minWidth: 64,
     height: 36,
-    borderRadius: radius.pill,
+    // 18 = height/2 — a true pill. Do NOT use radius.pill (999) here:
+    // extreme radii render fine on web but fall back to a rectangle on
+    // Android in Expo Go (client report, Oct 2026 — active-tab rounded
+    // background missing on device, correct in preview).
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,

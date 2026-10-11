@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Active-tab pill radius on Android/Expo Go)
+- The active tab's rounded background used `radius.pill` (999) — fine on web, but Android in Expo Go fails to render extreme radii and falls back to a sharp rectangle. Changed `BottomTabBar` pill to a concrete `borderRadius: 18` (height 36 / 2 — visually identical pill). Same guard applied to the month-toggle pills in `SuperAdminInsights` (concrete 14/12/9). Rule going forward: never use radius.pill (999) on native-rendered elements; use height/2. Expo Go picks this up on JS reload — no rebuild.
+
+
+
 ## Latest changes (Oct 2026 — Expo Go bottom safe-area root fix)
 - **Root cause**: Expo Go's Android shell is NOT edge-to-edge — the app view already ends above the system nav bar, yet `react-native-safe-area-context` still reports the bottom inset inside it. Padding by that inset inside Expo Go DOUBLE-padded the tab bar → the white strip below the bar (client's Expo Go screenshot). Emergent preview (web, inset 0) and standalone builds (true edge-to-edge) were correct, which is why it only showed in Expo Go.
 - **Fix**: `Constants.appOwnership === "expo"` guard in `BottomTabBar.tsx` (tab bar) and `ActionSheet.tsx` (all bottom sheets) — inside Expo Go the bottom inset padding is skipped (small constant instead); everywhere else the real inset is used. No rebuild needed for Expo Go (JS reload picks it up); standalone APK builds were already correct.
