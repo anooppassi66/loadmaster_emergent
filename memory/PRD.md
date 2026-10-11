@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Home header/hero colour seam removed)
+- The fixed header and the hero block both used the same navy gradient but DIAGONALLY (0,0→1,1), so the header's bottom edge never matched the hero's top edge → a visible two-tone seam (client screenshot, Prasara Aggregates dashboard). Fix: header is now solid `colors.brand`, hero gradient is vertical (0,0→0,1) starting at exactly `colors.brand` — one continuous navy surface on every screen size. Verified live: no seam.
+
+
+
 ## Latest changes (Oct 2026 — Active-tab pill radius on Android/Expo Go)
 - The active tab's rounded background used `radius.pill` (999) — fine on web, but Android in Expo Go fails to render extreme radii and falls back to a sharp rectangle. Changed `BottomTabBar` pill to a concrete `borderRadius: 18` (height 36 / 2 — visually identical pill). Same guard applied to the month-toggle pills in `SuperAdminInsights` (concrete 14/12/9). Rule going forward: never use radius.pill (999) on native-rendered elements; use height/2. Expo Go picks this up on JS reload — no rebuild.
 

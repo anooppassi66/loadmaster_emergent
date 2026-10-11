@@ -278,9 +278,12 @@ export default function HomeScreen() {
           sub-line shows their own name instead of the generic
           "Business Ledger". */}
       <LinearGradient
-        colors={[colors.brand, colors.surfaceInverse]}
+        // Solid brand top that flows straight into the hero's vertical
+        // gradient below — one continuous navy surface, no two-tone
+        // seam between header and hero on any screen size.
+        colors={[colors.brand, colors.brand]}
         start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
+        end={{ x: 0, y: 1 }}
         style={[styles.fixedHeader, { paddingTop: insets.top + spacing.lg }]}
       >
         <View style={styles.heroBrandRow}>
@@ -409,7 +412,10 @@ export default function HomeScreen() {
         <LinearGradient
           colors={[colors.brand, colors.surfaceInverse]}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          // Vertical (not diagonal): the hero's top edge must be exactly
+          // `brand` across the full width so it meets the fixed header
+          // with no visible colour seam (client report, Oct 2026).
+          end={{ x: 0, y: 1 }}
           style={styles.hero}
         >
           {isSuperAdmin ? (
