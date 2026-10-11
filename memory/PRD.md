@@ -1,6 +1,19 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Super Admin Insights dashboard)
+- **New `SuperAdminInsights`** (`/app/frontend/src/SuperAdminInsights.tsx`) rendered inside the Command Center (`SuperAdminCenter`, super_admin only) right after the action cards. Mobile adaptation of the user's reference desktop dashboard:
+  - **This Month / Last Month toggle** driving all stats, chart and materials.
+  - **2×2 stat cards** (4-in-row ≥720px): Total Trips + Total Received (with ↑/↓ % vs last month), Total Outstanding (current receivables, "as of now"), Active Users (+N new this month).
+  - **Trips Overview** — per-day bar chart for the selected month (hand-rolled Views, no chart lib).
+  - **Material Wise Trips** — top-5 horizontal bars with counts (chosen over a donut for phone readability).
+  - **Recent Trips** (5, status pills) → View All = Trips tab; **Recent Users** (5, role + Active/Pending/Inactive pills) → View All = /users.
+  - **Quick Sections** — 6 shortcut tiles (Trips, Customers, Users, Reports, Expenses, Manage).
+- Trips/payments follow the active tenant scope; user counts are platform-wide. Home (`index.tsx`) now keeps `saUsers` (listUsers for super_admin) and passes `allPayments` + `totals.net` as outstanding. No backend/role/permission changes; theme tokens + existing tile palette only.
+- Verified live: stats with deltas, Last Month toggle (Sep 2026), day chart, materials bars, recents, quick sections; admin views unchanged.
+
+
+
 ## Latest changes (Oct 2026 — Expense popup "View Bill" action)
 - **Add Expense → recent-expense popup** (`/app/frontend/app/add-expense.tsx`): added a **"View Bill"** action at the top of the row ActionSheet, shown ONLY when the expense has an attached `billPhoto`. Tapping opens the shared full-screen `BillPhotoPreview` modal (tap anywhere to close). Expense rows also show a 🧾 marker next to the date when a bill photo is attached.
 - Verified live: Fuel ₹360 expense (has bill) → popup shows View Bill → preview opens with the photo; expenses without a bill don't get the action.

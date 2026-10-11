@@ -6,12 +6,13 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing, type } from "./theme";
 import { Button, Field } from "./ui";
 import { updateUser } from "./store";
-import type { Trip, User } from "./types";
+import type { Payment, Trip, User } from "./types";
 import { pickAvatarColor } from "./CustomerCard";
 import {
   SubscriptionManager,
   summarizeSubscription,
 } from "./SubscriptionManager";
+import { SuperAdminInsights } from "./SuperAdminInsights";
 import { useToast } from "./Toast";
 
 /**
@@ -37,6 +38,9 @@ export function SuperAdminCenter({
   trips,
   activeTenant,
   supervisorCount,
+  payments,
+  users,
+  outstanding,
   onSwitchTenant,
   onViewAllTenants,
   onChanged,
@@ -46,6 +50,9 @@ export function SuperAdminCenter({
   trips: Trip[];
   activeTenant: string | null;
   supervisorCount: number;
+  payments: Payment[];
+  users: User[];
+  outstanding: number;
   onSwitchTenant: (id: string | null) => void;
   onViewAllTenants: () => void;
   onChanged: () => void;
@@ -333,6 +340,17 @@ export function SuperAdminCenter({
           </View>
         </View>
       )}
+
+      {/* Insights dashboard — stats, charts, recents & quick sections.
+          Sits right after the action items (approvals/expiry) so daily
+          work stays first, analytics second. */}
+      <SuperAdminInsights
+        trips={trips}
+        payments={payments}
+        users={users}
+        activeTenant={activeTenant}
+        outstanding={outstanding}
+      />
 
       {/* 2 ─ Subscriptions expiring / expired */}
       {expiring.length > 0 ? (

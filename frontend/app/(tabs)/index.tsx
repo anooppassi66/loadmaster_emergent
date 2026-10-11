@@ -84,6 +84,9 @@ export default function HomeScreen() {
   const [allTripsList, setAllTripsList] = useState<Trip[]>([]);
   // Supervisor headcount for the Command Center platform-stats row.
   const [supervisorCount, setSupervisorCount] = useState(0);
+  // Full users list for the Command Center insights (Active Users card,
+  // Recent Users). Loaded only for super_admin.
+  const [saUsers, setSaUsers] = useState<User[]>([]);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
   // Driver quick-action bottom sheet (New Driver / Driver Performance).
   const [driverSheetOpen, setDriverSheetOpen] = useState(false);
@@ -175,15 +178,18 @@ export default function HomeScreen() {
       setPendingAdminCount(pendAds.length);
       try {
         const us = await listUsers();
+        setSaUsers(us);
         setSupervisorCount(
           us.filter((u) => u.role === "supervisor").length,
         );
       } catch {
+        setSaUsers([]);
         setSupervisorCount(0);
       }
     } else {
       setPendingAdmins([]);
       setPendingAdminCount(0);
+      setSaUsers([]);
       setSupervisorCount(0);
     }
     // In-app system notifications (draft trip / follow-up cleared etc.)
@@ -485,6 +491,9 @@ export default function HomeScreen() {
             }}
             onViewAllTenants={() => setShowTenantPicker(true)}
             supervisorCount={supervisorCount}
+            payments={allPayments}
+            users={saUsers}
+            outstanding={Math.max(0, totals.net)}
             onChanged={load}
           />
         ) : null}
