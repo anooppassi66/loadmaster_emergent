@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — "Activate Now" stuck-disabled fix)
+- **Root cause** (`/app/frontend/src/SubscriptionManager.tsx`): the pending-admin activation checklist required `permsReviewed === true`, but that flag was set ONLY inside `savePermissions` — Super Admins who opened the permission editor and closed it without saving (nothing to change — defaults already 13/13 on) could never complete step 2, so **Activate Now stayed greyed out forever**.
+- **Fix**: closing the PermissionModal without saving now also counts as a review (`onCancel` → `setPermsReviewed(true)`) — viewing the granted modules IS the review. The checklist row "Review admin permissions" is now tappable (blue with chevron, opens the editor), and the button label changed from the confusing "Add Permission" to **"Review Permissions"** ("Edit Permissions" after review).
+- Verified live: ROY pending admin → tap checklist row → editor opens → Cancel without save → both checklist items tick green → Activate Now enabled (blue). ROY left PENDING for the user to activate.
+
+
+
 ## Latest changes (Oct 2026 — Super Admin plan-expiry reminders)
 - **Expiry reminder banner** in `SuperAdminCenter` (top of the section, above stats): appears when any tenant plan expires within 7 days (amber "Plans expiring soon — Name (Nd left)") or has already expired (red "Plan expired — renewal needed"). Lists every affected tenant inline; tap → Manage → Users to renew. Works alongside the detailed Subscriptions card below it.
 - **Bell badge includes expiring plans**: the Home hero bell's red count now adds the number of expired/expiring-soon (≤7d) tenant plans for super_admin (`/app/frontend/app/(tabs)/index.tsx` via `summarizeSubscription`).

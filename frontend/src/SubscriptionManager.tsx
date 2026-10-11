@@ -463,7 +463,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                     color="#FFFFFF"
                   />
                   <Text style={styles.addPermBtnText}>
-                    {permsReviewed ? "Edit Permissions" : "Add Permission"}
+                    {permsReviewed ? "Edit Permissions" : "Review Permissions"}
                   </Text>
                 </Pressable>
                 {permsReviewed ? (
@@ -505,25 +505,37 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                       : "Assign a subscription plan"}
                   </Text>
                 </View>
-                <View style={styles.checkItem}>
+                <Pressable
+                  testID="activation-review-item"
+                  onPress={() => setPermEditorOpen(true)}
+                  style={styles.checkItem}
+                >
                   <Ionicons
                     name={
                       permsReviewed ? "checkmark-circle" : "ellipse-outline"
                     }
                     size={15}
-                    color={permsReviewed ? colors.success : colors.muted}
+                    color={permsReviewed ? colors.success : colors.brandPrimary}
                   />
                   <Text
                     style={[
                       styles.checkText,
                       permsReviewed && styles.checkTextDone,
+                      !permsReviewed && { color: colors.brandPrimary },
                     ]}
                   >
                     {permsReviewed
                       ? "Permissions reviewed"
                       : "Review admin permissions"}
                   </Text>
-                </View>
+                  {!permsReviewed ? (
+                    <Ionicons
+                      name="chevron-forward"
+                      size={13}
+                      color={colors.brandPrimary}
+                    />
+                  ) : null}
+                </Pressable>
               </View>
               <Pressable
                 testID="activation-activate-now"
@@ -543,12 +555,19 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
             </View>
           ) : null}
 
-          {/* Permission editor for the activation checklist */}
+          {/* Permission editor for the activation checklist. Closing it
+              WITHOUT saving still marks the review done — the Super
+              Admin saw the granted modules, which is all step 2 asks.
+              (Before, only a Save counted, so "Activate Now" stayed
+              greyed out forever = the reported button error.) */}
           <PermissionModal
             visible={permEditorOpen}
             initial={effPerms}
             subject="admin"
-            onCancel={() => setPermEditorOpen(false)}
+            onCancel={() => {
+              setPermEditorOpen(false);
+              setPermsReviewed(true);
+            }}
             onSave={savePermissions}
           />
 
