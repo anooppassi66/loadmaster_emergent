@@ -33,6 +33,7 @@ import {
   listTrips,
   listPendingPurchaseBills,
   listMyUnreadNotifications,
+  listUsers,
   listVehicles,
   setActiveTenantId,
 } from "../../src/store";
@@ -80,6 +81,8 @@ export default function HomeScreen() {
   // counts per admin in the Tenants overview).
   const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
   const [allTripsList, setAllTripsList] = useState<Trip[]>([]);
+  // Supervisor headcount for the Command Center platform-stats row.
+  const [supervisorCount, setSupervisorCount] = useState(0);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
   // Driver quick-action bottom sheet (New Driver / Driver Performance).
   const [driverSheetOpen, setDriverSheetOpen] = useState(false);
@@ -169,9 +172,18 @@ export default function HomeScreen() {
       const pendAds = await listPendingAdmins();
       setPendingAdmins(pendAds);
       setPendingAdminCount(pendAds.length);
+      try {
+        const us = await listUsers();
+        setSupervisorCount(
+          us.filter((u) => u.role === "supervisor").length,
+        );
+      } catch {
+        setSupervisorCount(0);
+      }
     } else {
       setPendingAdmins([]);
       setPendingAdminCount(0);
+      setSupervisorCount(0);
     }
     // In-app system notifications (draft trip / follow-up cleared etc.)
     try {
@@ -460,6 +472,7 @@ export default function HomeScreen() {
               await load();
             }}
             onViewAllTenants={() => setShowTenantPicker(true)}
+            supervisorCount={supervisorCount}
             onChanged={load}
           />
         ) : null}

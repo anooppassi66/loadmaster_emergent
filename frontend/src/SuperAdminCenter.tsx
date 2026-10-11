@@ -36,6 +36,7 @@ export function SuperAdminCenter({
   pendingAdmins,
   trips,
   activeTenant,
+  supervisorCount,
   onSwitchTenant,
   onViewAllTenants,
   onChanged,
@@ -44,6 +45,7 @@ export function SuperAdminCenter({
   pendingAdmins: User[];
   trips: Trip[];
   activeTenant: string | null;
+  supervisorCount: number;
   onSwitchTenant: (id: string | null) => void;
   onViewAllTenants: () => void;
   onChanged: () => void;
@@ -122,18 +124,66 @@ export function SuperAdminCenter({
           color={colors.brandPrimary}
         />
         <Text style={s.headTitle}>SUPER ADMIN</Text>
-        <View style={s.headChip}>
-          <Text style={s.headChipText}>
-            {admins.length} tenant{admins.length === 1 ? "" : "s"}
+      </View>
+
+      {/* Platform stats — glanceable system health at a glance. */}
+      <View style={s.statsRow}>
+        <View style={s.statCard} testID="sa-stat-tenants">
+          <Ionicons
+            name="business-outline"
+            size={16}
+            color={colors.brandPrimary}
+          />
+          <Text style={s.statValue}>{admins.length}</Text>
+          <Text style={s.statLabel}>Tenants</Text>
+        </View>
+        <View style={s.statCard} testID="sa-stat-supervisors">
+          <Ionicons
+            name="people-outline"
+            size={16}
+            color={colors.brandPrimary}
+          />
+          <Text style={s.statValue}>{supervisorCount}</Text>
+          <Text style={s.statLabel}>Supervisors</Text>
+        </View>
+        <View
+          style={[
+            s.statCard,
+            pendingAdmins.length > 0 && s.statCardAlert,
+          ]}
+          testID="sa-stat-pending"
+        >
+          <Ionicons
+            name="hourglass-outline"
+            size={16}
+            color={
+              pendingAdmins.length > 0 ? "#B45309" : colors.brandPrimary
+            }
+          />
+          <Text
+            style={[
+              s.statValue,
+              pendingAdmins.length > 0 && { color: "#B45309" },
+            ]}
+          >
+            {pendingAdmins.length}
           </Text>
+          <Text style={s.statLabel}>Pending</Text>
         </View>
       </View>
 
-      {/* 1 ─ Pending approvals */}
+      {/* 1 ─ Pending approvals (top 2; full queue lives in Users) */}
       {pendingAdmins.length > 0 ? (
         <View style={[s.card, s.cardAmber]} testID="sa-pending-card">
           <View style={s.cardHeadRow}>
-            <Text style={s.cardTitle}>Pending Approvals</Text>
+            <View style={s.cardHeadLeft}>
+              <Ionicons
+                name="person-add-outline"
+                size={15}
+                color="#B45309"
+              />
+              <Text style={s.cardTitle}>Pending Approvals</Text>
+            </View>
             <View style={s.countPill}>
               <Text style={s.countPillText}>{pendingAdmins.length}</Text>
             </View>
@@ -141,60 +191,114 @@ export function SuperAdminCenter({
           <Text style={s.cardHint}>
             New Admins verified their email — activate with a plan or reject.
           </Text>
-          {pendingAdmins.map((u) => {
+          {pendingAdmins.slice(0, 2).map((u) => {
             const av = pickAvatarColor(u.name || u.phone);
             return (
-              <View key={u.id} style={s.row} testID={`sa-pending-${u.id}`}>
-                <View style={[s.avatar, { backgroundColor: av.bg }]}>
-                  <Text style={[s.avatarText, { color: av.fg }]}>
-                    {(u.name || "?").charAt(0).toUpperCase()}
-                  </Text>
+              <View key={u.id} style={s.approvalCard} testID={`sa-pending-${u.id}`}>
+                <View style={s.approvalInfo}>
+                  <View style={[s.avatar, { backgroundColor: av.bg }]}>
+                    <Text style={[s.avatarText, { color: av.fg }]}>
+                      {(u.name || "?").charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.rowTitle} numberOfLines={1}>
+                      {u.name}
+                    </Text>
+                    <Text style={s.rowMeta} numberOfLines={1}>
+                      {[u.businessName, u.phone].filter(Boolean).join("  ")}
+                    </Text>
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.rowTitle} numberOfLines={1}>
-                    {u.name}
-                  </Text>
-                  <Text style={s.rowMeta} numberOfLines={1}>
-                    {[u.businessName, u.phone].filter(Boolean).join("  ")}
-                  </Text>
+                <View style={s.approvalActions}>
+                  <Pressable
+                    testID={`sa-reject-${u.id}`}
+                    onPress={() =>
+                      setReject({
+                        user: u,
+                        reason: (u as any).rejectionReason || "",
+                        busy: false,
+                      })
+                    }
+                    style={({ pressed }) => [
+                      s.actionBtn,
+                      s.actionBtnReject,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="close-circle-outline"
+                      size={16}
+                      color={colors.error}
+                    />
+                    <Text style={s.actionBtnRejectText}>Reject</Text>
+                  </Pressable>
+                  <Pressable
+                    testID={`sa-activate-${u.id}`}
+                    onPress={() => setActivateUser(u)}
+                    style={({ pressed }) => [
+                      s.actionBtn,
+                      s.actionBtnActivate,
+                      pressed && { opacity: 0.9 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={16}
+                      color={colors.onBrand}
+                    />
+                    <Text style={s.actionBtnActivateText}>Activate</Text>
+                  </Pressable>
                 </View>
-                <Pressable
-                  testID={`sa-reject-${u.id}`}
-                  onPress={() =>
-                    setReject({
-                      user: u,
-                      reason: (u as any).rejectionReason || "",
-                      busy: false,
-                    })
-                  }
-                  style={({ pressed }) => [
-                    s.rejectBtn,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={s.rejectBtnText}>Reject</Text>
-                </Pressable>
-                <Pressable
-                  testID={`sa-activate-${u.id}`}
-                  onPress={() => setActivateUser(u)}
-                  style={({ pressed }) => [
-                    s.activateBtn,
-                    pressed && { opacity: 0.9 },
-                  ]}
-                >
-                  <Text style={s.activateBtnText}>Activate</Text>
-                </Pressable>
               </View>
             );
           })}
+          {pendingAdmins.length > 2 ? (
+            <Pressable
+              testID="sa-pending-viewall"
+              onPress={() => router.push("/users")}
+              style={({ pressed }) => [
+                s.viewAllRow,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={s.linkText}>
+                View all {pendingAdmins.length} requests
+              </Text>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color={colors.brandPrimary}
+              />
+            </Pressable>
+          ) : null}
         </View>
-      ) : null}
+      ) : (
+        <View style={[s.card, s.caughtUpCard]} testID="sa-caughtup-card">
+          <Ionicons
+            name="checkmark-circle"
+            size={18}
+            color={colors.success}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={s.caughtUpTitle}>All caught up</Text>
+            <Text style={s.rowMeta}>No pending admin approvals</Text>
+          </View>
+        </View>
+      )}
 
       {/* 2 ─ Subscriptions expiring / expired */}
       {expiring.length > 0 ? (
         <View style={s.card} testID="sa-expiring-card">
           <View style={s.cardHeadRow}>
-            <Text style={s.cardTitle}>Subscriptions</Text>
+            <View style={s.cardHeadLeft}>
+              <Ionicons
+                name="card-outline"
+                size={15}
+                color={colors.brandPrimary}
+              />
+              <Text style={s.cardTitle}>Subscriptions</Text>
+            </View>
             <Pressable
               testID="sa-expiring-viewall"
               onPress={() => router.push("/users")}
@@ -246,16 +350,14 @@ export function SuperAdminCenter({
       {/* 3 ─ Tenants overview */}
       <View style={s.card} testID="sa-tenants-card">
         <View style={s.cardHeadRow}>
-          <Text style={s.cardTitle}>Tenants</Text>
-          {admins.length > 4 ? (
-            <Pressable
-              testID="sa-tenants-viewall"
-              onPress={onViewAllTenants}
-              hitSlop={8}
-            >
-              <Text style={s.linkText}>View all</Text>
-            </Pressable>
-          ) : null}
+          <View style={s.cardHeadLeft}>
+            <Ionicons
+              name="business-outline"
+              size={15}
+              color={colors.brandPrimary}
+            />
+            <Text style={s.cardTitle}>Tenants</Text>
+          </View>
         </View>
         {admins.length === 0 ? (
           <Text style={s.cardHint}>
@@ -293,8 +395,8 @@ export function SuperAdminCenter({
                   </Text>
                 </View>
                 {active ? (
-                  <View style={[s.statusPill, s.pillBrand]}>
-                    <Text style={[s.statusPillText, s.pillBrandText]}>
+                  <View style={[s.statusPill, s.pillSuccess]}>
+                    <Text style={[s.statusPillText, s.pillSuccessText]}>
                       Viewing
                     </Text>
                   </View>
@@ -329,11 +431,23 @@ export function SuperAdminCenter({
             All Tenants (Super Admin view)
           </Text>
           {!activeTenant ? (
-            <View style={[s.statusPill, s.pillBrand]}>
-              <Text style={[s.statusPillText, s.pillBrandText]}>Viewing</Text>
+            <View style={[s.statusPill, s.pillSuccess]}>
+              <Text style={[s.statusPillText, s.pillSuccessText]}>
+                Viewing
+              </Text>
             </View>
           ) : null}
         </Pressable>
+        {/* Full tenant directory (searchable sheet). */}
+        <View style={{ marginTop: spacing.sm }}>
+          <Button
+            testID="sa-tenants-viewall"
+            label="View All Tenants"
+            variant="secondary"
+            fullWidth
+            onPress={onViewAllTenants}
+          />
+        </View>
       </View>
 
       {/* Activate = pick a plan in the shared SubscriptionManager (the
@@ -418,16 +532,37 @@ const s = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     flex: 1,
   },
-  headChip: {
-    backgroundColor: colors.brandTertiary,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+  statsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginBottom: spacing.md,
   },
-  headChipText: {
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    alignItems: "center",
+    gap: 2,
+  },
+  statCardAlert: {
+    borderColor: "#FDE68A",
+    backgroundColor: "#FFFBEB",
+  },
+  statValue: {
+    ...type.statAmount,
+    color: colors.onSurface,
+  },
+  statLabel: {
     ...type.meta,
-    fontWeight: "600",
-    color: colors.onBrandTertiary,
+    color: colors.muted,
+  },
+  cardHeadLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs + 2,
   },
   card: {
     backgroundColor: colors.surface,
@@ -502,28 +637,71 @@ const s = StyleSheet.create({
     color: colors.muted,
     marginTop: 1,
   },
-  rejectBtn: {
+  // Approval sub-card: info on top, 50/50 thumb-friendly action buttons
+  // at the bottom (min 44px tall — blueprint thumb-zone rule).
+  approvalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginTop: spacing.xs,
+  },
+  approvalInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  approvalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  actionBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + 2,
+  },
+  actionBtnReject: {
     borderWidth: 1,
     borderColor: colors.error,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    backgroundColor: colors.surface,
   },
-  rejectBtnText: {
+  actionBtnRejectText: {
     ...type.meta,
     fontWeight: "700",
     color: colors.error,
   },
-  activateBtn: {
+  actionBtnActivate: {
     backgroundColor: colors.brand,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
   },
-  activateBtnText: {
+  actionBtnActivateText: {
     ...type.meta,
     fontWeight: "700",
     color: colors.onBrand,
+  },
+  caughtUpCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderColor: colors.successBg,
+  },
+  caughtUpTitle: {
+    ...type.body,
+    fontWeight: "600",
+    color: colors.success,
+  },
+  viewAllRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
   },
   statusPill: {
     borderRadius: radius.sm,
@@ -538,8 +716,8 @@ const s = StyleSheet.create({
   pillAmberText: { color: "#B45309" },
   pillRed: { backgroundColor: colors.errorBg },
   pillRedText: { color: colors.error },
-  pillBrand: { backgroundColor: colors.brandSecondary },
-  pillBrandText: { color: colors.onBrandSecondary },
+  pillSuccess: { backgroundColor: colors.successBg },
+  pillSuccessText: { color: colors.success },
   linkText: {
     ...type.meta,
     fontWeight: "700",

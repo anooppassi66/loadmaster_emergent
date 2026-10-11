@@ -1,6 +1,16 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Super Admin Command Center v2: design-agent polish)
+- **Design-agent blueprint applied** (`/app/design_guidelines.json`, iOS-Native Clean, strict existing-token match) to `/app/frontend/src/SuperAdminCenter.tsx`:
+  - **Platform stats row** (new): three glanceable stat cards — Tenants, Supervisors (count passed from Home via `listUsers`), Pending (amber alert styling when > 0).
+  - **Pending Approvals redesigned**: each request is now a white sub-card with avatar + name/business/phone on top and a 50/50 thumb-zone action row at the bottom — outline-red **Reject** + solid-navy **Activate**, both 44px tall with icons. Top 2 shown + "View all N requests" → /users. When the queue is empty a slim green **"All caught up"** card shows instead.
+  - **Tenants card**: card header icons on all cards, "Viewing" pill switched to success colors (successBg/success), and a full-width secondary **"View All Tenants"** button at the bottom (opens the existing searchable tenant sheet).
+- Home (`/app/frontend/app/(tabs)/index.tsx`) passes `supervisorCount` (computed in `load()` for super_admin only). Zero new colors/fonts — theme tokens + shared Button/Field only.
+- Verified live: stats row, approval sub-card buttons, Activate plan modal, tenant switch with green Viewing pill (both directions), View All Tenants sheet, admin Home unchanged.
+
+
+
 ## Latest changes (Oct 2026 — Super Admin Command Center on Home)
 - **New `SuperAdminCenter` section** (`/app/frontend/src/SuperAdminCenter.tsx`) rendered at the top of Home **only for super_admin** (`/app/frontend/app/(tabs)/index.tsx`, right under the hero). Admin/Supervisor/Driver views are byte-identical (verified: `super-admin-center` testID count = 0 on admin Home).
 - **Pending Approvals card** (amber): each waiting admin with avatar, name, business, phone + inline **Reject** (reason modal — same soft-reject as Manage → Users) and **Activate** (opens the shared `SubscriptionManager` plan picker; saving a plan flips status to active).
