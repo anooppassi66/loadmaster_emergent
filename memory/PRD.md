@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Activate Now gate simplified)
+- The pending-admin **Activate Now** button no longer requires the permissions-review step: `canActivate = planOk && !busy` in `/app/frontend/src/SubscriptionManager.tsx` (defaults are already 13/13 on, so the mandatory review read as an error and left the button greyed out even after the earlier cancel-marks-reviewed fix). The checklist now shows "Review admin permissions (optional)" and the banner says reviewing is optional. Verified live: ROY → Activate Now enabled immediately with plan assigned.
+
+
+
 ## Latest changes (Oct 2026 — Super Admin Insights dashboard)
 - **New `SuperAdminInsights`** (`/app/frontend/src/SuperAdminInsights.tsx`) rendered inside the Command Center (`SuperAdminCenter`, super_admin only) right after the action cards. Mobile adaptation of the user's reference desktop dashboard:
   - **This Month / Last Month toggle** driving all stats, chart and materials.

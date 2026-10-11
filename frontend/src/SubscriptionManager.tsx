@@ -179,7 +179,12 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
 
   // ---- Activation checklist (pending admins only) ----
   const planOk = summary.status === "active";
-  const canActivate = planOk && permsReviewed && !busy;
+  // Permissions review is RECOMMENDED but no longer blocks activation —
+  // defaults are already all-on (13/13), so requiring an explicit
+  // open-and-close of the editor left "Activate Now" stuck disabled and
+  // read like an error (client report, Oct 2026). Assigning a plan is
+  // the only gate now.
+  const canActivate = planOk && !busy;
 
   const savePermissions = async (next: UserPermissions) => {
     setPermEditorOpen(false);
@@ -253,8 +258,9 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   color={colors.brandPrimary}
                 />
                 <Text style={styles.activationBannerText}>
-                  Pending activation — 1) assign a plan, 2) review
-                  permissions, 3) tap Activate Now at the bottom.
+                  Pending activation — assign a plan above, then tap
+                  Activate Now at the bottom. Reviewing permissions is
+                  optional.
                 </Text>
               </View>
             ) : null}
@@ -526,7 +532,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   >
                     {permsReviewed
                       ? "Permissions reviewed"
-                      : "Review admin permissions"}
+                      : "Review admin permissions (optional)"}
                   </Text>
                   {!permsReviewed ? (
                     <Ionicons
