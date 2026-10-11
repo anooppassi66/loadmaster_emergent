@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Permanent bottom-navigation spacing fix)
+- **Root cause** (`/app/frontend/src/BottomTabBar.tsx`): on Android the bottom-inset zone (behind the system 3-button/gesture nav) was painted the page grey (`surfaceSecondary`), so a visible "empty strip" appeared between the white tab bar and the system navigation buttons.
+- **Fix (WhatsApp/Instagram-style)**: the tab bar's own white background now runs continuously to the screen's bottom edge on ALL platforms — the system nav buttons simply overlay the same white surface, so there is no color break / gap on any Android device, screen size, or aspect ratio. Applies to every tab page (Home, Trips, Customers, P&L, Drivers) since they share the one `BottomTabBar`; bottom sheets already used the same continuous pattern.
+- NOTE FOR TESTING: visible only on a native build — the phone app needs Publish → new APK build. Web preview has no Android nav inset.
+
+
+
 ## Latest changes (Oct 2026 — Activate Now gate simplified)
 - The pending-admin **Activate Now** button no longer requires the permissions-review step: `canActivate = planOk && !busy` in `/app/frontend/src/SubscriptionManager.tsx` (defaults are already 13/13 on, so the mandatory review read as an error and left the button greyed out even after the earlier cancel-marks-reviewed fix). The checklist now shows "Review admin permissions (optional)" and the banner says reviewing is optional. Verified live: ROY → Activate Now enabled immediately with plan assigned.
 

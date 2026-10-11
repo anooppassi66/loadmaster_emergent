@@ -4,7 +4,6 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -241,15 +240,15 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View
       style={{
-        // The bottom inset zone is where the system 3-button nav bar
-        // overlays the app on Android. Painting it WHITE (as part of the
-        // bar) made the bar look like it had a huge empty bottom area
-        // (client report, Oct 2026). Instead the inset zone takes the
-        // page background on Android — the white bar card stays compact
-        // and the strip reads as system area, like other apps. iOS keeps
-        // the classic white-under-home-indicator look.
-        backgroundColor:
-          Platform.OS === "android" ? colors.surfaceSecondary : colors.surface,
+        // WhatsApp/Instagram-style bottom bar (final permanent fix, Oct
+        // 2026): the bar's own white background runs ALL THE WAY DOWN to
+        // the screen's bottom edge, painting the zone behind the Android
+        // 3-button / gesture nav. The system buttons simply overlay the
+        // same white surface, so the eye reads ONE continuous bar with
+        // no empty strip between the tabs and the system nav. (Earlier
+        // attempts painted that zone the page grey on Android, which is
+        // exactly the "empty gap" the client reported.)
+        backgroundColor: colors.surface,
         paddingBottom: Math.max(insets.bottom, spacing.sm),
       }}
     >
