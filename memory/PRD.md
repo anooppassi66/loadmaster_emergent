@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Quick Actions trimmed)
+- Removed **Quotes**, **GST Statement**, and **GST Purchase Bills** tiles from the Home Quick Actions grid (admin/super-admin grid in `/app/frontend/app/(tabs)/index.tsx`) per user request. **Manage**, **Invoice**, Expenses, Advance Give, Users and all trip tiles stay. The underlying pages (/quotes, /gst-statement, /purchase-bills) still exist and remain reachable via Manage → their rows; only the home tiles were removed. Supervisor grid untouched (it never had these tiles).
+- Verified live as Super Admin: removed tiles count = 0, remaining tiles intact.
+
+
+
 ## Latest changes (Oct 2026 — Tenant logo audit + GSM logo replaced)
 - Audited every `business_settings` logo in Mongo (rendered all 7 to a contact sheet): only ONE tenant actually had the old GSM Suppliers logo — **Prasara Aggregates (Ravindar, doc `3ae13683-…`)**. The other tenants' logos are custom uploads (QR codes / photos) and were deliberately left untouched.
 - Replaced it with the same 256×256 LoadMaster wordmark JPEG used for the super-admin scope. Verified live: switching to Ravindar's tenant shows the LoadMaster logo + "Prasara Aggregates" in the Home header.

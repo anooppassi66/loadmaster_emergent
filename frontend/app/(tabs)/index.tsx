@@ -695,16 +695,8 @@ export default function HomeScreen() {
                 iconColor="#EA580C"
               />
             ) : null}
-            {hasAccess(me, "canAccessQuotesInvoices") ? (
-              <ActionTile
-                testID="home-action-quotes"
-                iconSet="mdi"
-                iconName="file-document-edit-outline"
-                label="Quotes"
-                onPress={() => router.push("/quotes")}
-                iconColor="#7C3AED"
-              />
-            ) : null}
+            {/* Quotes tile removed from Quick Actions per user request
+                (Oct 2026) — /quotes is still reachable via Manage. */}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
               <ActionTile
                 testID="home-action-invoices"
@@ -715,26 +707,9 @@ export default function HomeScreen() {
                 iconColor="#16A34A"
               />
             ) : null}
-            {hasAccess(me, "canAccessReports") ? (
-              <ActionTile
-                testID="home-action-gst-statement"
-                iconSet="mdi"
-                iconName="file-chart-outline"
-                label="GST Statement"
-                onPress={() => router.push("/gst-statement")}
-                iconColor="#0D9488"
-              />
-            ) : null}
-            {hasAccess(me, "canAccessReports") ? (
-              <ActionTile
-                testID="home-action-gst-purchase-bills"
-                iconSet="mdi"
-                iconName="file-document-outline"
-                label="GST Purchase Bills"
-                onPress={() => router.push("/purchase-bills")}
-                iconColor="#0891B2"
-              />
-            ) : null}
+            {/* GST Statement + GST Purchase Bills tiles removed from Quick
+                Actions per user request (Oct 2026) — both still reachable
+                via Manage → Reports. Only Manage stays from that group. */}
             {hasAccess(me, "canAccessExpenses") ? (
               <ActionTile
                 testID="home-action-expenses"
