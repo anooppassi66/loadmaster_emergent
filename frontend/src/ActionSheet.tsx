@@ -6,8 +6,15 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
+import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
+
+// Same Expo Go double-inset guard as BottomTabBar (Oct 2026): Expo Go's
+// Android shell already keeps content above the system nav bar, so the
+// reported bottom inset must NOT be padded again or sheets float with a
+// white gap below them.
+const IS_EXPO_GO = Constants.appOwnership === "expo";
 
 export type SheetAction = {
   key: string;
@@ -46,7 +53,13 @@ export function ActionSheet({
       <Pressable style={styles.backdrop} onPress={onClose} testID="sheet-backdrop" />
       <View
         testID={testID}
-        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}
+        style={[
+          styles.sheet,
+          {
+            paddingBottom:
+              (IS_EXPO_GO ? 0 : insets.bottom) + spacing.md,
+          },
+        ]}
       >
         <View style={styles.grabber} />
         {title ? <Text style={styles.title}>{title}</Text> : null}

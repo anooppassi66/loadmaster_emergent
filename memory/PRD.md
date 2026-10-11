@@ -1,6 +1,12 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Expo Go bottom safe-area root fix)
+- **Root cause**: Expo Go's Android shell is NOT edge-to-edge — the app view already ends above the system nav bar, yet `react-native-safe-area-context` still reports the bottom inset inside it. Padding by that inset inside Expo Go DOUBLE-padded the tab bar → the white strip below the bar (client's Expo Go screenshot). Emergent preview (web, inset 0) and standalone builds (true edge-to-edge) were correct, which is why it only showed in Expo Go.
+- **Fix**: `Constants.appOwnership === "expo"` guard in `BottomTabBar.tsx` (tab bar) and `ActionSheet.tsx` (all bottom sheets) — inside Expo Go the bottom inset padding is skipped (small constant instead); everywhere else the real inset is used. No rebuild needed for Expo Go (JS reload picks it up); standalone APK builds were already correct.
+
+
+
 ## Latest changes (Oct 2026 — Bottom bar shadow/rounded-corner root fix)
 - Second half of the bottom-nav fix (client compared against WhatsApp): the tab bar was a **rounded-top card with `elevation: 8` + shadow** — Android drew a grey halo around/below the card and the page grey peeked through the corner curves, reading as "grey shadow / extra background below the bar".
 - `BottomTabBar.tsx` `styles.bar` is now a **flat, shadowless bar**: no rounded corners, no shadow/elevation, just the hairline `borderTop`. Combined with the previous change (white bar background continuing through the nav-inset zone), the result is one continuous white surface from bar top to screen edge — exactly the WhatsApp reference. Verified: bar flat at screen bottom, all 5 tabs + center Create Bill ring intact.

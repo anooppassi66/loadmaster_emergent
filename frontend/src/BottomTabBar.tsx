@@ -1,6 +1,7 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -60,6 +61,15 @@ const TAB_DISABLED_REASON: Record<string, string> = {
 // Yellow used only for the raised center action; stays the same in light and
 // dark themes so the badge always reads as a distinct create-action.
 const CREATE_BILL_YELLOW = "#F5B301";
+
+// Expo Go's Android shell is NOT edge-to-edge: the app view already ends
+// above the system navigation bar, yet react-native-safe-area-context
+// still reports the bottom inset inside it — so adding insets.bottom as
+// padding DOUBLE-pads the bar and shows the white strip the client
+// reported (Expo Go only; the Emergent preview and standalone builds are
+// edge-to-edge and need the real inset). Detect the shell once and skip
+// the inset padding only there.
+const IS_EXPO_GO = Constants.appOwnership === "expo";
 
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -237,6 +247,12 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     router.push("/create-bill");
   };
 
+  // Bottom padding below the tab row: real nav-bar inset on edge-to-edge
+  // builds, a small constant inside Expo Go (shell already handles it).
+  const bottomPad = IS_EXPO_GO
+    ? spacing.sm
+    : Math.max(insets.bottom, spacing.sm);
+
   return (
     <View
       style={{
@@ -245,11 +261,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         // the screen's bottom edge, painting the zone behind the Android
         // 3-button / gesture nav. The system buttons simply overlay the
         // same white surface, so the eye reads ONE continuous bar with
-        // no empty strip between the tabs and the system nav. (Earlier
-        // attempts painted that zone the page grey on Android, which is
-        // exactly the "empty gap" the client reported.)
+        // no empty strip between the tabs and the system nav.
         backgroundColor: colors.surface,
-        paddingBottom: Math.max(insets.bottom, spacing.sm),
+        paddingBottom: bottomPad,
       }}
     >
       <View style={styles.bar}>
@@ -271,7 +285,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
           pointerEvents="box-none"
           style={[
             styles.centerBtnWrap,
-            { bottom: Math.max(insets.bottom, spacing.sm) + 14 },
+            { bottom: bottomPad + 14 },
           ]}
         >
           <Pressable
