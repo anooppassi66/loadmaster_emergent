@@ -1,6 +1,18 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Super Admin Command Center on Home)
+- **New `SuperAdminCenter` section** (`/app/frontend/src/SuperAdminCenter.tsx`) rendered at the top of Home **only for super_admin** (`/app/frontend/app/(tabs)/index.tsx`, right under the hero). Admin/Supervisor/Driver views are byte-identical (verified: `super-admin-center` testID count = 0 on admin Home).
+- **Pending Approvals card** (amber): each waiting admin with avatar, name, business, phone + inline **Reject** (reason modal — same soft-reject as Manage → Users) and **Activate** (opens the shared `SubscriptionManager` plan picker; saving a plan flips status to active).
+- **Subscriptions card**: admins whose plan expired or expires within 7 days, sorted soonest-first, with "Expired"/"Nd left" pills; row tap → Manage → Users. Hidden when nothing is expiring.
+- **Tenants card**: every admin with plan label, days left, and this-month trip count (from `trip.adminId`); row tap switches the active tenant (same as the "Managing" pill, "Viewing" pill marks the active one) and an "All Tenants" row resets to the aggregate view.
+- **Header logo rebranded**: the super admin scope (`business_settings` _id "singleton") still stored the old GSM Suppliers logo — replaced with a 256×256 LoadMaster wordmark logo (cropped from `loadmaster-hero.jpg`, 5.8 KB JPEG data-URL). Other tenants' stored logos untouched (they're per-business).
+- Uses only existing design tokens (theme `type` scale, colors, radius, spacing), shared `Button`/`Field`, `pickAvatarColor`, `summarizeSubscription`, `SubscriptionManager` — no new design language.
+- Verified live as Super Admin: pending ROY row → Activate opens full plan/permissions modal; Reject modal with reason + Cancel; tenant tap switches "Managing: Ravindar" + hero data + Viewing pill; switch back to All Tenants.
+- NOTE: Ravi's login PIN is now **2288** (changed 2026-10-11 via the Forgot PIN OTP flow — not by this work); test_credentials.md updated.
+
+
+
 ## Latest changes (Oct 2026 — Email branding: GSM Suppliers → LoadMaster)
 - **Root cause**: all 4 email templates (PIN-reset OTP, registration OTP, new-admin notification, sign-in 2FA) already render their sender display name, subject line, and body text from one variable — `EMAIL_FROM_NAME` in `/app/backend/.env` — which was still set to `"GSM Suppliers"`. Changed it to `"LoadMaster"`.
 - Now every email arrives as: sender **LoadMaster**, subjects like `[LoadMaster] PIN reset verification code`, `Your LoadMaster verification code`, `[LoadMaster] New Admin registration awaiting approval`, `[LoadMaster] Sign-in verification code`, and all body/sign-off mentions say LoadMaster.

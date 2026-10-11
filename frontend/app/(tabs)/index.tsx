@@ -37,7 +37,7 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Payment, User } from "../../src/types";
+import type { Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings } from "../../src/api";
@@ -49,6 +49,7 @@ import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
+import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -74,6 +75,11 @@ export default function HomeScreen() {
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
+  // Super Admin Command Center data: the pending admins list (not just
+  // the badge count) and every trip across tenants (this-month trip
+  // counts per admin in the Tenants overview).
+  const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
+  const [allTripsList, setAllTripsList] = useState<Trip[]>([]);
   const [inAppNotifCount, setInAppNotifCount] = useState(0);
   // Driver quick-action bottom sheet (New Driver / Driver Performance).
   const [driverSheetOpen, setDriverSheetOpen] = useState(false);
@@ -126,6 +132,7 @@ export default function HomeScreen() {
     // listTrips (all statuses) rather than listPublishedTrips since
     // "new" trips are excluded from the published ledger by design.
     const allTrips = await listTrips();
+    setAllTripsList(allTrips);
     setNewTripCount(
       allTrips.filter(
         (tr) => tr.status === "new" || tr.status === "loading",
@@ -159,8 +166,11 @@ export default function HomeScreen() {
     }
     // Only the Super Admin cares about pending admin registrations.
     if (me?.role === "super_admin") {
-      setPendingAdminCount((await listPendingAdmins()).length);
+      const pendAds = await listPendingAdmins();
+      setPendingAdmins(pendAds);
+      setPendingAdminCount(pendAds.length);
     } else {
+      setPendingAdmins([]);
       setPendingAdminCount(0);
     }
     // In-app system notifications (draft trip / follow-up cleared etc.)
@@ -432,6 +442,26 @@ export default function HomeScreen() {
               />
           </View>
         </LinearGradient>
+        ) : null}
+
+        {/* Super Admin Command Center — platform-level controls (pending
+            approvals, expiring subscriptions, tenants overview) pinned
+            to the top of Home. Rendered only for the super_admin role;
+            admins/supervisors/drivers never see it. */}
+        {isSuperAdmin ? (
+          <SuperAdminCenter
+            admins={admins}
+            pendingAdmins={pendingAdmins}
+            trips={allTripsList}
+            activeTenant={activeTenant}
+            onSwitchTenant={async (id) => {
+              await setActiveTenantId(id);
+              setActiveTenantState(id);
+              await load();
+            }}
+            onViewAllTenants={() => setShowTenantPicker(true)}
+            onChanged={load}
+          />
         ) : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays

@@ -1,0 +1,571 @@
+import { useRouter } from "expo-router";
+import { useMemo, useState } from "react";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { AppText as Text } from "./AppText";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { colors, radius, spacing, type } from "./theme";
+import { Button, Field } from "./ui";
+import { updateUser } from "./store";
+import type { Trip, User } from "./types";
+import { pickAvatarColor } from "./CustomerCard";
+import {
+  SubscriptionManager,
+  summarizeSubscription,
+} from "./SubscriptionManager";
+import { useToast } from "./Toast";
+
+/**
+ * Super Admin Command Center — rendered at the top of Home for the
+ * super_admin role only. Puts the three platform-level jobs in one
+ * place so they stop hiding behind the bell badge / Users page:
+ *
+ *   1. Pending Approvals  — new Admin registrations with inline
+ *      Activate (via the shared SubscriptionManager plan picker) and
+ *      Reject (reason modal, same flow as Manage → Users).
+ *   2. Subscriptions      — admins whose plan is expired or expires
+ *      within 7 days. Row tap opens Manage → Users.
+ *   3. Tenants            — every admin with plan, days left and this
+ *      month's trip count. Row tap switches the active tenant (same
+ *      as the "Managing" pill); footer resets to All Tenants.
+ *
+ * No new design language: shared Card-style containers, theme `type`
+ * scale, shared Button/Field, Ionicons — same as every other page.
+ */
+export function SuperAdminCenter({
+  admins,
+  pendingAdmins,
+  trips,
+  activeTenant,
+  onSwitchTenant,
+  onViewAllTenants,
+  onChanged,
+}: {
+  admins: User[];
+  pendingAdmins: User[];
+  trips: Trip[];
+  activeTenant: string | null;
+  onSwitchTenant: (id: string | null) => void;
+  onViewAllTenants: () => void;
+  onChanged: () => void;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const [activateUser, setActivateUser] = useState<User | null>(null);
+  const [reject, setReject] = useState<{
+    user: User;
+    reason: string;
+    busy: boolean;
+  } | null>(null);
+
+  // Trips per tenant for the current calendar month.
+  const tripsThisMonth = useMemo(() => {
+    const now = new Date();
+    const m = now.getMonth();
+    const y = now.getFullYear();
+    const map: Record<string, number> = {};
+    for (const t of trips) {
+      if (!t.adminId) continue;
+      const d = new Date(t.date);
+      if (!isNaN(d.getTime()) && d.getMonth() === m && d.getFullYear() === y) {
+        map[t.adminId] = (map[t.adminId] || 0) + 1;
+      }
+    }
+    return map;
+  }, [trips]);
+
+  // Expired plans first, then plans expiring within 7 days (soonest first).
+  const expiring = useMemo(
+    () =>
+      admins
+        .map((a) => ({ a, s: summarizeSubscription(a) }))
+        .filter(
+          ({ s }) =>
+            s.status === "expired" ||
+            (s.status === "active" && (s.remainingDays ?? 99) <= 7),
+        )
+        .sort((x, y) => (x.s.remainingDays ?? 0) - (y.s.remainingDays ?? 0)),
+    [admins],
+  );
+
+  const confirmReject = async () => {
+    if (!reject) return;
+    const reason = reject.reason.trim();
+    if (!reason) {
+      toast.show("Please type a short reason", "error");
+      return;
+    }
+    setReject((r) => (r ? { ...r, busy: true } : r));
+    try {
+      // Same soft-reject as Manage → Users: record kept for audit,
+      // sign-in blocked, reason surfaced on their next login attempt.
+      await updateUser(reject.user.id, {
+        status: "rejected",
+        disabled: true,
+        rejectionReason: reason,
+      } as any);
+      toast.show(`${reject.user.name} rejected`);
+      setReject(null);
+      await onChanged();
+    } catch (e: any) {
+      toast.show(e?.message || "Could not reject", "error");
+      setReject((r) => (r ? { ...r, busy: false } : r));
+    }
+  };
+
+  return (
+    <View style={s.wrap} testID="super-admin-center">
+      {/* Section header */}
+      <View style={s.headRow}>
+        <Ionicons
+          name="shield-checkmark"
+          size={16}
+          color={colors.brandPrimary}
+        />
+        <Text style={s.headTitle}>SUPER ADMIN</Text>
+        <View style={s.headChip}>
+          <Text style={s.headChipText}>
+            {admins.length} tenant{admins.length === 1 ? "" : "s"}
+          </Text>
+        </View>
+      </View>
+
+      {/* 1 ─ Pending approvals */}
+      {pendingAdmins.length > 0 ? (
+        <View style={[s.card, s.cardAmber]} testID="sa-pending-card">
+          <View style={s.cardHeadRow}>
+            <Text style={s.cardTitle}>Pending Approvals</Text>
+            <View style={s.countPill}>
+              <Text style={s.countPillText}>{pendingAdmins.length}</Text>
+            </View>
+          </View>
+          <Text style={s.cardHint}>
+            New Admins verified their email — activate with a plan or reject.
+          </Text>
+          {pendingAdmins.map((u) => {
+            const av = pickAvatarColor(u.name || u.phone);
+            return (
+              <View key={u.id} style={s.row} testID={`sa-pending-${u.id}`}>
+                <View style={[s.avatar, { backgroundColor: av.bg }]}>
+                  <Text style={[s.avatarText, { color: av.fg }]}>
+                    {(u.name || "?").charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowTitle} numberOfLines={1}>
+                    {u.name}
+                  </Text>
+                  <Text style={s.rowMeta} numberOfLines={1}>
+                    {[u.businessName, u.phone].filter(Boolean).join("  ")}
+                  </Text>
+                </View>
+                <Pressable
+                  testID={`sa-reject-${u.id}`}
+                  onPress={() =>
+                    setReject({
+                      user: u,
+                      reason: (u as any).rejectionReason || "",
+                      busy: false,
+                    })
+                  }
+                  style={({ pressed }) => [
+                    s.rejectBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={s.rejectBtnText}>Reject</Text>
+                </Pressable>
+                <Pressable
+                  testID={`sa-activate-${u.id}`}
+                  onPress={() => setActivateUser(u)}
+                  style={({ pressed }) => [
+                    s.activateBtn,
+                    pressed && { opacity: 0.9 },
+                  ]}
+                >
+                  <Text style={s.activateBtnText}>Activate</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {/* 2 ─ Subscriptions expiring / expired */}
+      {expiring.length > 0 ? (
+        <View style={s.card} testID="sa-expiring-card">
+          <View style={s.cardHeadRow}>
+            <Text style={s.cardTitle}>Subscriptions</Text>
+            <Pressable
+              testID="sa-expiring-viewall"
+              onPress={() => router.push("/users")}
+              hitSlop={8}
+            >
+              <Text style={s.linkText}>Manage</Text>
+            </Pressable>
+          </View>
+          {expiring.map(({ a, s: sub }) => (
+            <Pressable
+              key={a.id}
+              testID={`sa-expiring-${a.id}`}
+              onPress={() => router.push("/users")}
+              style={({ pressed }) => [s.row, pressed && { opacity: 0.85 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowTitle} numberOfLines={1}>
+                  {a.name}
+                </Text>
+                <Text style={s.rowMeta} numberOfLines={1}>
+                  {sub.planLabel}
+                  {sub.expiresAt ? `  ends ${sub.expiresAt.slice(0, 10)}` : ""}
+                </Text>
+              </View>
+              <View
+                style={[
+                  s.statusPill,
+                  sub.status === "expired" ? s.pillRed : s.pillAmber,
+                ]}
+              >
+                <Text
+                  style={[
+                    s.statusPillText,
+                    sub.status === "expired"
+                      ? s.pillRedText
+                      : s.pillAmberText,
+                  ]}
+                >
+                  {sub.status === "expired"
+                    ? "Expired"
+                    : `${sub.remainingDays}d left`}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {/* 3 ─ Tenants overview */}
+      <View style={s.card} testID="sa-tenants-card">
+        <View style={s.cardHeadRow}>
+          <Text style={s.cardTitle}>Tenants</Text>
+          {admins.length > 4 ? (
+            <Pressable
+              testID="sa-tenants-viewall"
+              onPress={onViewAllTenants}
+              hitSlop={8}
+            >
+              <Text style={s.linkText}>View all</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {admins.length === 0 ? (
+          <Text style={s.cardHint}>
+            No Admin users yet. Create one from Manage → Users.
+          </Text>
+        ) : (
+          admins.slice(0, 4).map((a) => {
+            const sub = summarizeSubscription(a);
+            const active = activeTenant === a.id;
+            const tCount = tripsThisMonth[a.id] || 0;
+            return (
+              <Pressable
+                key={a.id}
+                testID={`sa-tenant-${a.id}`}
+                onPress={() => onSwitchTenant(active ? null : a.id)}
+                style={({ pressed }) => [
+                  s.row,
+                  active && s.rowActive,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.rowTitle} numberOfLines={1}>
+                    {a.name}
+                    {a.businessName ? (
+                      <Text style={s.rowMeta}>{`  ${a.businessName}`}</Text>
+                    ) : null}
+                  </Text>
+                  <Text style={s.rowMeta} numberOfLines={1}>
+                    {sub.planLabel}
+                    {sub.remainingDays !== null
+                      ? `  ${sub.remainingDays}d left`
+                      : ""}
+                    {`  ${tCount} trip${tCount === 1 ? "" : "s"} this month`}
+                  </Text>
+                </View>
+                {active ? (
+                  <View style={[s.statusPill, s.pillBrand]}>
+                    <Text style={[s.statusPillText, s.pillBrandText]}>
+                      Viewing
+                    </Text>
+                  </View>
+                ) : (
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={colors.muted}
+                  />
+                )}
+              </Pressable>
+            );
+          })
+        )}
+        {/* Reset to the aggregate view */}
+        <Pressable
+          testID="sa-tenant-all"
+          onPress={() => onSwitchTenant(null)}
+          style={({ pressed }) => [
+            s.row,
+            !activeTenant && s.rowActive,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Ionicons
+            name="apps-outline"
+            size={16}
+            color={colors.brandPrimary}
+            style={{ marginRight: spacing.sm }}
+          />
+          <Text style={[s.rowTitle, { flex: 1 }]} numberOfLines={1}>
+            All Tenants (Super Admin view)
+          </Text>
+          {!activeTenant ? (
+            <View style={[s.statusPill, s.pillBrand]}>
+              <Text style={[s.statusPillText, s.pillBrandText]}>Viewing</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+
+      {/* Activate = pick a plan in the shared SubscriptionManager (the
+          same modal Manage → Users uses; saving a plan flips the admin
+          to active). */}
+      <SubscriptionManager
+        visible={activateUser !== null}
+        user={activateUser}
+        onClose={() => setActivateUser(null)}
+        onChanged={async () => {
+          setActivateUser(null);
+          await onChanged();
+        }}
+      />
+
+      {/* Reject with reason — mirrors Manage → Users exactly. */}
+      <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
+        transparent
+        visible={reject !== null}
+        animationType="fade"
+        onRequestClose={() => setReject(null)}
+      >
+        <Pressable style={s.backdrop} onPress={() => setReject(null)}>
+          <Pressable style={s.dialog} onPress={() => {}}>
+            <Text style={s.dialogTitle}>Reject {reject?.user.name}?</Text>
+            <Text style={s.cardHint}>
+              They&apos;ll see this reason on their next sign-in attempt.
+            </Text>
+            <Field
+              testID="sa-reject-reason"
+              label="Reason"
+              placeholder="e.g. Duplicate registration"
+              value={reject?.reason || ""}
+              onChangeText={(t) =>
+                setReject((r) => (r ? { ...r, reason: t } : r))
+              }
+              autoCapitalize="sentences"
+            />
+            <View style={s.dialogBtnRow}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="sa-reject-cancel"
+                  label="Cancel"
+                  variant="secondary"
+                  onPress={() => setReject(null)}
+                  fullWidth
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="sa-reject-confirm"
+                  label={reject?.busy ? "Rejecting…" : "Reject"}
+                  variant="danger"
+                  disabled={reject?.busy}
+                  onPress={confirmReject}
+                  fullWidth
+                />
+              </View>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: {
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+  },
+  headRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs + 2,
+    marginBottom: spacing.sm,
+  },
+  headTitle: {
+    ...type.sectionHead,
+    color: colors.onSurfaceSecondary,
+    flex: 1,
+  },
+  headChip: {
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  headChipText: {
+    ...type.meta,
+    fontWeight: "600",
+    color: colors.onBrandTertiary,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  cardAmber: {
+    borderColor: "#FDE68A",
+    backgroundColor: "#FFFBEB",
+  },
+  cardHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+  },
+  cardTitle: {
+    ...type.cardTitle,
+    color: colors.onSurface,
+  },
+  cardHint: {
+    ...type.meta,
+    color: colors.muted,
+    marginBottom: spacing.sm,
+  },
+  countPill: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.error,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 5,
+  },
+  countPillText: {
+    ...type.meta,
+    fontWeight: "700",
+    color: colors.onError,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  rowActive: {
+    backgroundColor: colors.brandTertiary,
+  },
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: {
+    ...type.body,
+    fontWeight: "700",
+  },
+  rowTitle: {
+    ...type.body,
+    fontWeight: "600",
+    color: colors.onSurface,
+  },
+  rowMeta: {
+    ...type.meta,
+    color: colors.muted,
+    marginTop: 1,
+  },
+  rejectBtn: {
+    borderWidth: 1,
+    borderColor: colors.error,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+  },
+  rejectBtnText: {
+    ...type.meta,
+    fontWeight: "700",
+    color: colors.error,
+  },
+  activateBtn: {
+    backgroundColor: colors.brand,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+  },
+  activateBtnText: {
+    ...type.meta,
+    fontWeight: "700",
+    color: colors.onBrand,
+  },
+  statusPill: {
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+  },
+  statusPillText: {
+    ...type.meta,
+    fontWeight: "700",
+  },
+  pillAmber: { backgroundColor: "#FEF3C7" },
+  pillAmberText: { color: "#B45309" },
+  pillRed: { backgroundColor: colors.errorBg },
+  pillRedText: { color: colors.error },
+  pillBrand: { backgroundColor: colors.brandSecondary },
+  pillBrandText: { color: colors.onBrandSecondary },
+  linkText: {
+    ...type.meta,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  dialogTitle: {
+    ...type.cardTitle,
+    color: colors.onSurface,
+    marginBottom: spacing.xs,
+  },
+  dialogBtnRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+});
