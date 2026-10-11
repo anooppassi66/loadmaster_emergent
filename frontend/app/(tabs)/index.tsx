@@ -48,6 +48,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
+import { summarizeSubscription } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
@@ -346,14 +347,25 @@ export default function HomeScreen() {
                 (cb) => cb.customer.followUp,
               ).length;
               // Reminders that aren't follow-ups — GST due, pending
-              // purchase bills, admin approvals, in-app notifications.
+              // purchase bills, admin approvals, tenant plan expiry
+              // (≤7 days, Super Admin only), in-app notifications.
               // New-trip count is NOT shown here (it already lives on
               // the Trip Overview tile — per user feedback the blue
               // bell badge looked noisy).
+              const expiringPlans = isSuperAdmin
+                ? admins.filter((a) => {
+                    const s = summarizeSubscription(a);
+                    return (
+                      s.status === "expired" ||
+                      (s.status === "active" && (s.remainingDays ?? 99) <= 7)
+                    );
+                  }).length
+                : 0;
               const otherCount =
                 (gstReminderActive ? 1 : 0) +
                 (pendingPurchaseCount > 0 ? 1 : 0) +
                 pendingAdminCount +
+                expiringPlans +
                 inAppNotifCount;
               // Split badges: amber = customer follow-ups, red = other
               // reminders. Each number means exactly one thing.

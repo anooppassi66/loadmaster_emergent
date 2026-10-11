@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Super Admin plan-expiry reminders)
+- **Expiry reminder banner** in `SuperAdminCenter` (top of the section, above stats): appears when any tenant plan expires within 7 days (amber "Plans expiring soon — Name (Nd left)") or has already expired (red "Plan expired — renewal needed"). Lists every affected tenant inline; tap → Manage → Users to renew. Works alongside the detailed Subscriptions card below it.
+- **Bell badge includes expiring plans**: the Home hero bell's red count now adds the number of expired/expiring-soon (≤7d) tenant plans for super_admin (`/app/frontend/app/(tabs)/index.tsx` via `summarizeSubscription`).
+- Verified live both states (temporary DB tweaks, restored after): amber "Ravindar (4d left)" + bell count 2; red "Ravindar (expired)". No layout shift when nothing is expiring (banner hides).
+
+
+
 ## Latest changes (Oct 2026 — Super Admin Command Center v2: design-agent polish)
 - **Design-agent blueprint applied** (`/app/design_guidelines.json`, iOS-Native Clean, strict existing-token match) to `/app/frontend/src/SuperAdminCenter.tsx`:
   - **Platform stats row** (new): three glanceable stat cards — Tenants, Supervisors (count passed from Home via `listUsers`), Pending (amber alert styling when > 0).

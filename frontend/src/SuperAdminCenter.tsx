@@ -88,6 +88,7 @@ export function SuperAdminCenter({
         .sort((x, y) => (x.s.remainingDays ?? 0) - (y.s.remainingDays ?? 0)),
     [admins],
   );
+  const hasExpiredPlan = expiring.some((e) => e.s.status === "expired");
 
   const confirmReject = async () => {
     if (!reject) return;
@@ -171,6 +172,52 @@ export function SuperAdminCenter({
           <Text style={s.statLabel}>Pending</Text>
         </View>
       </View>
+
+      {/* Expiry reminder banner — pinned to the top of the Command Center
+          a few days (≤7) before any tenant's plan ends, or when one has
+          already expired. Tap jumps to Manage → Users to renew. */}
+      {expiring.length > 0 ? (
+        <Pressable
+          testID="sa-expiry-reminder"
+          onPress={() => router.push("/users")}
+          style={({ pressed }) => [
+            s.reminder,
+            hasExpiredPlan ? s.reminderRed : s.reminderAmber,
+            pressed && { opacity: 0.9 },
+          ]}
+        >
+          <Ionicons
+            name="alarm"
+            size={18}
+            color={hasExpiredPlan ? colors.error : "#B45309"}
+          />
+          <View style={{ flex: 1 }}>
+            <Text
+              style={[
+                s.reminderTitle,
+                { color: hasExpiredPlan ? colors.error : "#B45309" },
+              ]}
+            >
+              {hasExpiredPlan
+                ? "Plan expired — renewal needed"
+                : "Plans expiring soon"}
+            </Text>
+            <Text style={s.reminderText} numberOfLines={2}>
+              {expiring
+                .map(
+                  ({ a, s: sub }) =>
+                    `${a.name} (${
+                      sub.status === "expired"
+                        ? "expired"
+                        : `${sub.remainingDays}d left`
+                    })`,
+                )
+                .join("   ")}
+            </Text>
+          </View>
+          <Text style={s.reminderAction}>Review</Text>
+        </Pressable>
+      ) : null}
 
       {/* 1 ─ Pending approvals (top 2; full queue lives in Users) */}
       {pendingAdmins.length > 0 ? (
@@ -702,6 +749,38 @@ const s = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.sm,
     marginTop: spacing.xs,
+  },
+  // Plan-expiry reminder banner (amber = expiring soon, red = expired).
+  reminder: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  reminderAmber: {
+    backgroundColor: "#FFFBEB",
+    borderColor: "#FDE68A",
+  },
+  reminderRed: {
+    backgroundColor: colors.errorBg,
+    borderColor: colors.error,
+  },
+  reminderTitle: {
+    ...type.body,
+    fontWeight: "700",
+  },
+  reminderText: {
+    ...type.meta,
+    color: colors.onSurfaceSecondary,
+    marginTop: 1,
+  },
+  reminderAction: {
+    ...type.meta,
+    fontWeight: "700",
+    color: colors.brandPrimary,
   },
   statusPill: {
     borderRadius: radius.sm,
