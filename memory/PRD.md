@@ -3843,3 +3843,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client report (phone photo): Non-GST statement table columns overlapped/cramped ("₹0.00₹0.00", dates overlapping DC NO). The ledger HTML (buildLedgerHTML) was the one remaining document on `width=device-width` — its 9-column table can't fit 390px fluidly.
 - Fix: `src/pdf.ts` buildLedgerHTML viewport → `width=720` (matches the web LedgerWebFrame's 720px scale assumption exactly, and bills.ts' convention). Now scales full-page-fit like the GST statement and invoices.
 - Verified in preview on Ravi's statement: full width, all 9 columns clean, no overlap. Native needs redeploy to verify on phone.
+
+## Registration Success Popup Redesign (Oct 2026)
+- Client request (reference-inspired, not a copy): LoadMaster branding, navy/amber/white, simple pending icon, prominent Back to Login.
+- `app/register-admin.tsx`: redesigned the pending-activation modal — text-rendered "LoadMaster" wordmark (navy #1A365D "Load" + amber #F59E0B "Master", crisp at all densities), simple clock icon (time-outline) in a soft amber disc, navy "Registration Successful!" title, personalized awaiting-approval message, full-width navy Back to Login button with log-in icon. Brand constants LM_NAVY/LM_AMBER at top of file. Removed old hourglass design + pendingIconWrap style.
+- Verified TRUE E2E in preview: filled the real registration form → Send OTP → read the 6-digit code straight from Mongo otp_codes (60s TTL) → Verify & Create → popup rendered exactly as designed. Test admin user + OTP doc deleted afterwards (DB clean).
+- TESTING NOTE: registration OTP codes are readable from Mongo `otp_codes` collection (_id = email); use gsmsuppliers18@gmail.com as the recipient (Resend-verified) and clean up created users after.

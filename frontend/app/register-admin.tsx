@@ -20,6 +20,11 @@ import { ActionSheet } from "../src/ActionSheet";
 import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
 
+// LoadMaster brand colours for the registration-success popup (client
+// request, Oct 2026) — navy/amber brand literals, identical everywhere.
+const LM_NAVY = "#1A365D";
+const LM_AMBER = "#F59E0B";
+
 /**
  * Self-service Admin registration. Anyone opening the app for the first
  * time can create their own Admin account here — the Super Admin can
@@ -527,7 +532,10 @@ export default function RegisterAdminScreen() {
         </Pressable>
       </Modal>
 
-      {/* Post-registration confirmation — pending Super Admin activation. */}
+      {/* Post-registration confirmation — pending Super Admin activation.
+          Redesigned (client request, Oct 2026): LoadMaster wordmark,
+          simple pending clock icon, navy/amber/white brand colours,
+          prominent Back to Login button. */}
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
@@ -537,23 +545,29 @@ export default function RegisterAdminScreen() {
         onRequestClose={() => setPendingOpen(false)}
       >
         <View style={styles.otpBackdrop}>
-          <View style={styles.otpCard}>
-            <View style={styles.pendingIconWrap}>
-              <Ionicons
-                name="hourglass-outline"
-                size={28}
-                color={colors.brandPrimary}
-              />
-            </View>
-            <Text style={styles.otpTitle}>Awaiting approval</Text>
-            <Text style={styles.otpSub}>
-              Thanks{name.trim() ? `, ${name.trim().split(" ")[0]}` : ""}! Your
-              Admin account was created and is now{" "}
-              <Text style={{ fontWeight: "800", color: colors.onSurface }}>
-                pending Super Admin activation
-              </Text>
-              . You&apos;ll be able to sign in as soon as it&apos;s approved.
+          <View style={[styles.otpCard, styles.pendingCard]}>
+            {/* LoadMaster wordmark — text-rendered so it stays crisp at
+                every device density; navy "Load" + amber "Master". */}
+            <Text style={styles.pendingWordmark} maxFontSizeMultiplier={1.2}>
+              <Text style={{ color: LM_NAVY }}>Load</Text>
+              <Text style={{ color: LM_AMBER }}>Master</Text>
             </Text>
+
+            {/* Simple pending indicator — clock in a soft amber disc,
+                tells the user approval is pending at a glance. */}
+            <View style={styles.pendingIconDisc}>
+              <Ionicons name="time-outline" size={36} color={LM_AMBER} />
+            </View>
+
+            <Text style={styles.pendingTitle} maxFontSizeMultiplier={1.3}>
+              Registration Successful!
+            </Text>
+            <Text style={styles.pendingSub}>
+              {name.trim() ? `Thanks, ${name.trim().split(" ")[0]}! ` : ""}
+              Your account is awaiting approval. You&apos;ll be able to log
+              in once approved.
+            </Text>
+
             <Pressable
               testID="ra-pending-go-login"
               onPress={() => {
@@ -561,15 +575,12 @@ export default function RegisterAdminScreen() {
                 router.replace("/login");
               }}
               style={({ pressed }) => [
-                styles.otpPrimaryBtn,
-                // The shared otpPrimaryBtn is built for a two-button row
-                // (flex: 1). Used standalone here, we must reset flex so
-                // the text isn't stretched off-center and remains visible.
-                { flex: 0, alignSelf: "stretch", marginTop: 6 },
+                styles.pendingBtn,
                 pressed && { opacity: 0.9 },
               ]}
             >
-              <Text style={styles.otpPrimaryBtnText}>Back to Login</Text>
+              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.pendingBtnText}>Back to Login</Text>
             </Pressable>
           </View>
         </View>
@@ -887,14 +898,58 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 13,
   },
-  pendingIconWrap: {
-    alignSelf: "center",
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.brandTertiary,
+  // --- Registration success popup (Oct 2026 redesign) ----------------
+  pendingCard: {
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingTop: 26,
+    paddingBottom: 24,
+  },
+  pendingWordmark: {
+    fontSize: 26,
+    fontWeight: "900",
+    letterSpacing: 0.2,
+    marginBottom: spacing.lg,
+  },
+  pendingIconDisc: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "#FFF7E6",
+    borderWidth: 2,
+    borderColor: "#FDE3B3",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 10,
+    marginBottom: spacing.lg,
+  },
+  pendingTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: LM_NAVY,
+    textAlign: "center",
+    marginBottom: spacing.sm,
+  },
+  pendingSub: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.onSurfaceSecondary,
+    textAlign: "center",
+    marginBottom: spacing.lg,
+  },
+  pendingBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    alignSelf: "stretch",
+    backgroundColor: LM_NAVY,
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  pendingBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: 0.2,
   },
 });
