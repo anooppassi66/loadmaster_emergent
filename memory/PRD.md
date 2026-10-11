@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Email branding: GSM Suppliers → LoadMaster)
+- **Root cause**: all 4 email templates (PIN-reset OTP, registration OTP, new-admin notification, sign-in 2FA) already render their sender display name, subject line, and body text from one variable — `EMAIL_FROM_NAME` in `/app/backend/.env` — which was still set to `"GSM Suppliers"`. Changed it to `"LoadMaster"`.
+- Now every email arrives as: sender **LoadMaster**, subjects like `[LoadMaster] PIN reset verification code`, `Your LoadMaster verification code`, `[LoadMaster] New Admin registration awaiting approval`, `[LoadMaster] Sign-in verification code`, and all body/sign-off mentions say LoadMaster.
+- Verified live: `POST /api/forgot-pin/send-otp` for the Super Admin returned `{"ok":true}` — real email delivered with LoadMaster branding. (Note: kept the one-word "LoadMaster" spelling to match the app's official brand everywhere else.)
+
+
+
 ## Latest changes (Oct 2026 — Forgot PIN design-system alignment + Profile recovery question removed)
 - **Forgot PIN page restyled to the app design system** (`/app/frontend/app/forgot-pin.tsx`): every custom text style replaced with the fixed `type` scale from `theme.ts` (cardTitle 15/600, body 13/400, meta 11/400, fieldLabel 11/600 uppercase, input 14/400, pageTitle 18/700, tabLabel 11/500). Card now matches shared `<Card>` (radius.md), phone row matches shared `<Field>` input wrapper (52px min-height, radius.md, 1px border), error text matches shared Field error (12/600), buttons already shared `<Button>`. No new fonts, colors, or styles introduced. Identify → Verify → Reset OTP flow and all testIDs unchanged.
 - **Recovery Question card removed from My Profile** (`/app/frontend/app/profile.tsx`): the Question picker + "New answer" input, its ActionSheet picker, state (`secQ`/`secA`/`pickerOpen`), dirty-check flags, save-patch logic, and unused styles are all gone (Forgot PIN now uses Gmail OTP, so the security question is obsolete). Subtitle updated to "Update your name, phone & PIN". Backend `securityQuestion`/`securityAnswerHash` fields remain for legacy data; `SECURITY_QUESTIONS` still used by `src/RecoveryGate.tsx` (AppLock recovery).
