@@ -1,6 +1,13 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Manage: GST Statement row + Quotation/Invoice split)
+- **GST Statement row added** to Manage (`/app/frontend/app/manage.tsx`, `canAccessReports` gated) → `/gst-statement`.
+- **"Quotes & Invoices" merged row split** into two separate rows: **Quotation** → `/quotes` and **Invoice** → `/invoices` (dedicated single-type pages already existed; the combined `/quotes-history` route still works but is no longer linked from Manage).
+- Verified live (Super Admin): Manage shows all three rows; Quotes page renders (search, Draft/Sent/Accepted filters, Create Quote); Invoices page renders 3 records with Preview/WhatsApp/Edit/Delete + GST toggle; GST Statement renders month picker, period filters, summary card (Taxable/CGST/SGST/IGST/Grand Total) with **PDF, Share, Excel** document actions and per-invoice drill-down.
+
+
+
 ## Latest changes (Oct 2026 — Quick Actions trimmed)
 - Removed **Quotes**, **GST Statement**, and **GST Purchase Bills** tiles from the Home Quick Actions grid (admin/super-admin grid in `/app/frontend/app/(tabs)/index.tsx`) per user request. **Manage**, **Invoice**, Expenses, Advance Give, Users and all trip tiles stay. The underlying pages (/quotes, /gst-statement, /purchase-bills) still exist and remain reachable via Manage → their rows; only the home tiles were removed. Supervisor grid untouched (it never had these tiles).
 - Verified live as Super Admin: removed tiles count = 0, remaining tiles intact.

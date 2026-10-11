@@ -229,13 +229,35 @@ export default function ManageScreen() {
             onPress={() => router.push("/add-expense")}
           />
         ) : null}
+        {/* Quotation and Invoice are two SEPARATE features — never merge
+            them (client request, Oct 2026). Each gets its own Manage row
+            pointing at its own dedicated page. The old combined
+            "Quotes & Invoices" row (/quotes-history) is gone from here. */}
         {hasAccess(me, "canAccessQuotesInvoices") ? (
           <Row
             icon="📄"
-            label="Quotes & Invoices"
-            hint="History  Re-open  Edit  Delete"
+            label="Quotation"
+            hint="Quotes — history, re-open, edit, delete"
             testID="manage-quotes"
-            onPress={() => router.push("/quotes-history")}
+            onPress={() => router.push("/quotes")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessQuotesInvoices") ? (
+          <Row
+            icon="📑"
+            label="Invoice"
+            hint="Invoices — history, re-open, edit, delete"
+            testID="manage-invoices"
+            onPress={() => router.push("/invoices")}
+          />
+        ) : null}
+        {hasAccess(me, "canAccessReports") ? (
+          <Row
+            icon="🧮"
+            label="GST Statement"
+            hint="Monthly GSTR-1 sales statement & PDF"
+            testID="manage-gst-statement"
+            onPress={() => router.push("/gst-statement")}
           />
         ) : null}
         {hasAccess(me, "canAccessReports") ? (
