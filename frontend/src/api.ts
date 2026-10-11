@@ -144,6 +144,26 @@ export const apiForgotVerify = (
 export const apiForgotReset = (resetToken: string, newPin: string) =>
   api.post<{ ok: boolean }>("/forgot-pin/reset", { resetToken, newPin });
 
+// --- Forgot PIN via Email OTP (replaces security questions, Oct 2026) ---
+// OTP goes ONLY to the Gmail already linked to the account (server-side),
+// 5-minute expiry, 60s resend cooldown, 5 wrong-attempt limit.
+export const apiForgotLookup = (phone: string) =>
+  api.post<{ gmailMasked: string; name: string }>("/forgot-pin/lookup", {
+    phone,
+  });
+export const apiForgotSendOtp = (phone: string) =>
+  api.post<{
+    ok: boolean;
+    gmailMasked: string;
+    expiresInSeconds: number;
+    resendAfterSeconds: number;
+  }>("/forgot-pin/send-otp", { phone });
+export const apiForgotVerifyOtp = (phone: string, code: string) =>
+  api.post<{ resetToken: string; expiresInSeconds: number }>(
+    "/forgot-pin/verify-otp",
+    { phone, code },
+  );
+
 export const apiCleanupUsers = () =>
   api.post<{ removed: string[]; kept: number }>(
     "/users/cleanup-duplicates",

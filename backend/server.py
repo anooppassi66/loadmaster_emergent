@@ -1335,6 +1335,220 @@ async def forgot_reset(body: ForgotResetIn):
     return {"ok": True}
 
 
+# ---------- Forgot PIN via Email OTP (client request, Oct 2026) ----------
+# Replaces the security-question recovery with the account's LINKED Gmail
+# + a 5-minute OTP. The OTP can ONLY go to the email already stored on
+# the account — never to a caller-supplied address, otherwise anyone
+# could hijack an account using their own email. Step 3 (reset) reuses
+# the existing /forgot-pin/reset endpoint: it updates ONLY the PIN, so
+# trips/payments/customers/attendance data is never touched.
+
+_FORGOT_OTP_TTL_SEC = 300      # OTP expires in 5 minutes
+_FORGOT_OTP_RESEND_SEC = 60    # one send per 60 seconds per account
+_FORGOT_OTP_MAX_ATTEMPTS = 5   # wrong-code limit before the OTP is voided
+
+
+class ForgotLookupIn(BaseModel):
+    phone: str
+    role: Optional[str] = None  # legacy clients; phone is unique anyway
+
+
+class ForgotOtpSendIn(BaseModel):
+    phone: str
+    role: Optional[str] = None
+
+
+class ForgotOtpVerifyIn(BaseModel):
+    phone: str
+    code: str
+    role: Optional[str] = None
+
+
+async def _send_pin_reset_email(to_email: str, code: str, user_name: str) -> None:
+    """PIN-reset OTP email. Mirrors _send_2fa_email with reset wording and
+    a 5-minute expiry. Server-side fixed template — never caller HTML (G4)."""
+    import httpx
+
+    key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
+    if not key:
+        raise HTTPException(status_code=500, detail="Email service not configured")
+    from_name = os.getenv("EMAIL_FROM_NAME", "GSM Suppliers").strip() or "GSM Suppliers"
+    subject = f"[{from_name}] PIN reset verification code"
+    safe_name = user_name or "there"
+    html = (
+        "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" "
+        "cellspacing=\"0\"><tr><td style=\"padding:24px;font-family:Arial,"
+        "sans-serif;font-size:15px;color:#111\">"
+        f"<p>Hi {safe_name},</p>"
+        f"<p>Someone requested a PIN reset for the <strong>{from_name}</strong> "
+        "account linked to this email. Enter this code to continue:</p>"
+        f"<p style=\"font-size:28px;font-weight:800;letter-spacing:8px;margin:16px 0\">{code}</p>"
+        "<p>This code will expire in 5 minutes.</p>"
+        "<p style=\"font-size:12px;color:#666;margin-top:24px\">"
+        f"If this wasn&apos;t you, ignore this email — your PIN stays unchanged, "
+        f"and {from_name} never asks for passwords or codes by reply."
+        "</p>"
+        f"<p style=\"font-size:12px;color:#888\">— {from_name}</p>"
+        "</td></tr></table>"
+    )
+    try:
+        _assert_safe_email_basic(html)
+    except ValueError as e:
+        logging.error("PIN-reset template guardrail tripped: %s", e)
+        raise HTTPException(status_code=500, detail="Email template blocked by safety gate")
+    payload = {
+        "to": [to_email],
+        "from_name": from_name,
+        "subject": subject,
+        "html": html,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.post(
+            f"{_EMAIL_BASE_URL}/api/v1/email/send",
+            headers={"X-Email-Key": key},
+            json=payload,
+        )
+        if r.status_code >= 400:
+            logging.warning("Resend send failed: %s %s", r.status_code, r.text[:400])
+            raise HTTPException(status_code=502, detail="Could not send OTP email")
+
+
+def _forgot_otp_doc_id(gmail: str) -> str:
+    # Prefixed so a PIN-reset OTP never collides with a registration OTP
+    # for the same address in the shared otp_codes collection.
+    return f"forgot-pin:{gmail}"
+
+
+@api.post("/forgot-pin/lookup")
+async def forgot_lookup(body: ForgotLookupIn):
+    """Step 1 — identify the account by mobile number and reveal a MASKED
+    view of the linked Gmail so the user knows where the OTP will go."""
+    key = _rate_key(body.role or "any", body.phone)
+    locked = _is_locked(key)
+    if locked:
+        raise HTTPException(429, locked)
+    user = await _find_forgot_user(body.role, norm_phone(body.phone))
+    if not user:
+        raise HTTPException(404, "No account found for this mobile number.")
+    gmail = _norm_email(user.get("gmail") or "")
+    if not gmail:
+        role = user.get("role") or body.role
+        if role == "supervisor":
+            who = "Ask your admin to reset your PIN from Manage → Users."
+        elif role == "admin":
+            who = "Ask your Super Admin to reset your PIN from Manage → Users."
+        else:
+            who = "Contact support to reset your PIN."
+        raise HTTPException(404, f"No Gmail ID linked to this account. {who}")
+    return {
+        "gmailMasked": _mask_email(gmail),
+        "name": user.get("name") or "",
+    }
+
+
+@api.post("/forgot-pin/send-otp")
+async def forgot_send_otp(body: ForgotOtpSendIn):
+    """Step 2 — send a 6-digit OTP to the account's LINKED Gmail.
+    Rate-limited to one send per 60 seconds per account."""
+    key = _rate_key(body.role or "any", body.phone)
+    locked = _is_locked(key)
+    if locked:
+        raise HTTPException(429, locked)
+    user = await _find_forgot_user(body.role, norm_phone(body.phone))
+    if not user:
+        raise HTTPException(404, "No account found for this mobile number.")
+    gmail = _norm_email(user.get("gmail") or "")
+    if not gmail:
+        raise HTTPException(404, "No Gmail ID linked to this account.")
+    doc_id = _forgot_otp_doc_id(gmail)
+    existing = await db.otp_codes.find_one({"_id": doc_id})
+    if existing and existing.get("sentAt"):
+        sent_dt = datetime.fromisoformat(str(existing["sentAt"]))
+        if sent_dt.tzinfo is None:
+            sent_dt = sent_dt.replace(tzinfo=timezone.utc)
+        elapsed = (datetime.now(timezone.utc) - sent_dt).total_seconds()
+        wait = int(_FORGOT_OTP_RESEND_SEC - elapsed)
+        if wait > 0:
+            raise HTTPException(429, f"Please wait {wait}s before resending the OTP.")
+    code = _gen_otp()
+    await db.otp_codes.update_one(
+        {"_id": doc_id},
+        {
+            "$set": {
+                "code": code,
+                "expiresAt": (
+                    datetime.now(timezone.utc)
+                    + timedelta(seconds=_FORGOT_OTP_TTL_SEC)
+                ).isoformat(),
+                "sentAt": now_iso(),
+                "attempts": 0,
+            }
+        },
+        upsert=True,
+    )
+    await _send_pin_reset_email(gmail, code, user.get("name") or "")
+    return {
+        "ok": True,
+        "gmailMasked": _mask_email(gmail),
+        "expiresInSeconds": _FORGOT_OTP_TTL_SEC,
+        "resendAfterSeconds": _FORGOT_OTP_RESEND_SEC,
+    }
+
+
+@api.post("/forgot-pin/verify-otp")
+async def forgot_verify_otp(body: ForgotOtpVerifyIn):
+    """Step 2b — backend-verified OTP. On success issues the SAME
+    single-use reset token the existing /forgot-pin/reset endpoint
+    expects, so step 3 stays a PIN-only update. Wrong codes are counted;
+    5 failures void the OTP (a fresh one must be requested, which is
+    itself limited to one per 60s)."""
+    key = _rate_key(body.role or "any", body.phone)
+    locked = _is_locked(key)
+    if locked:
+        raise HTTPException(429, locked)
+    user = await _find_forgot_user(body.role, norm_phone(body.phone))
+    if not user:
+        _record_fail(key)
+        raise HTTPException(404, "No account found for this mobile number.")
+    gmail = _norm_email(user.get("gmail") or "")
+    if not gmail:
+        raise HTTPException(404, "No Gmail ID linked to this account.")
+    doc_id = _forgot_otp_doc_id(gmail)
+    entry = await db.otp_codes.find_one({"_id": doc_id})
+    if not entry:
+        _record_fail(key)
+        raise HTTPException(400, "No OTP requested yet. Tap Send OTP first.")
+    exp = entry.get("expiresAt")
+    if exp:
+        exp_dt = datetime.fromisoformat(str(exp))
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) > exp_dt:
+            await db.otp_codes.delete_one({"_id": doc_id})
+            raise HTTPException(400, "OTP has expired. Please request a new code.")
+    attempts = int(entry.get("attempts") or 0)
+    if attempts >= _FORGOT_OTP_MAX_ATTEMPTS:
+        await db.otp_codes.delete_one({"_id": doc_id})
+        raise HTTPException(429, "Too many incorrect attempts. Please request a new OTP.")
+    if (body.code or "").strip() != str(entry.get("code") or ""):
+        await db.otp_codes.update_one({"_id": doc_id}, {"$inc": {"attempts": 1}})
+        left = _FORGOT_OTP_MAX_ATTEMPTS - attempts - 1
+        raise HTTPException(
+            400,
+            f"Incorrect OTP. {left} attempt{'s' if left != 1 else ''} left.",
+        )
+    # Success — consume the OTP and issue the reset token.
+    await db.otp_codes.delete_one({"_id": doc_id})
+    _clear_fails(key)
+    token = secrets.token_urlsafe(32)
+    _reset_tokens[token] = {
+        "userId": user["id"],
+        "expiresAt": datetime.now(timezone.utc) + RESET_TOKEN_TTL,
+        "used": False,
+    }
+    return {"resetToken": token, "expiresInSeconds": int(RESET_TOKEN_TTL.total_seconds())}
+
+
 # ---------- Users ----------
 
 @api.get("/users")

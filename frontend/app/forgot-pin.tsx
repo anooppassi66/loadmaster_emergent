@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,17 +8,22 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { AppText as Text } from "../src/AppText";
+import { AppText as Text, AppTextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { apiForgotReset, apiForgotStart, apiForgotVerify } from "../src/api";
+import {
+  apiForgotLookup,
+  apiForgotReset,
+  apiForgotSendOtp,
+  apiForgotVerifyOtp,
+} from "../src/api";
 import { updateUser, listUsers } from "../src/store";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { colors, radius, spacing } from "../src/theme";
+import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
 
-type Step = "identify" | "answer" | "reset" | "done";
+type Step = "identify" | "verify" | "reset" | "done";
 
 export default function ForgotPinScreen() {
   const router = useRouter();
@@ -26,18 +31,27 @@ export default function ForgotPinScreen() {
   const toast = useToast();
 
   const [step, setStep] = useState<Step>("identify");
-  // Role is no longer collected from the user — the backend now looks up
-  // the account by phone alone. We keep the variable as `null` so the
-  // existing api signatures stay compatible.
-  const role = null as string | null;
   const [phone, setPhone] = useState("");
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
+  // Email-OTP recovery (client redesign, Oct 2026 — replaces security
+  // questions): OTP goes ONLY to the Gmail already linked to the
+  // account; the UI shows it masked (g***@gmail.com).
+  const [gmailMasked, setGmailMasked] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [resendIn, setResendIn] = useState(0); // 60s resend cooldown
+  const [otpExpiresIn, setOtpExpiresIn] = useState(300); // 5-minute TTL
   const [resetToken, setResetToken] = useState("");
   const [newPin, setNewPin] = useState("");
   const [newPin2, setNewPin2] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+
+  // Resend cooldown ticker — one-shot timeout per tick, lint-clean.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
 
   const onIdentify = async () => {
     setError(undefined);
@@ -47,29 +61,47 @@ export default function ForgotPinScreen() {
     }
     setBusy(true);
     try {
-      const { question } = await apiForgotStart(role, phone);
-      setQuestion(question);
-      setStep("answer");
+      const { gmailMasked } = await apiForgotLookup(phone);
+      setGmailMasked(gmailMasked);
+      setStep("verify");
     } catch (e: any) {
-      setError(e?.message || "Unable to start recovery");
+      setError(e?.message || "Unable to find your account");
     } finally {
       setBusy(false);
     }
   };
 
-  const onVerify = async () => {
+  const onSendOtp = async () => {
     setError(undefined);
-    if (!answer.trim()) {
-      setError("Answer is required");
+    setBusy(true);
+    try {
+      const r = await apiForgotSendOtp(phone);
+      setGmailMasked(r.gmailMasked || gmailMasked);
+      setOtpSent(true);
+      setOtp("");
+      setResendIn(r.resendAfterSeconds || 60);
+      setOtpExpiresIn(r.expiresInSeconds || 300);
+      toast.success(`OTP sent to ${r.gmailMasked || gmailMasked}`);
+    } catch (e: any) {
+      setError(e?.message || "Could not send OTP");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onVerifyOtp = async () => {
+    setError(undefined);
+    if (!/^\d{6}$/.test(otp)) {
+      setError("Enter the 6-digit OTP");
       return;
     }
     setBusy(true);
     try {
-      const { resetToken } = await apiForgotVerify(role, phone, answer.trim());
+      const { resetToken } = await apiForgotVerifyOtp(phone, otp);
       setResetToken(resetToken);
       setStep("reset");
     } catch (e: any) {
-      setError(e?.message || "Incorrect answer");
+      setError(e?.message || "Incorrect OTP");
     } finally {
       setBusy(false);
     }
@@ -131,35 +163,43 @@ export default function ForgotPinScreen() {
                   size={20}
                   color={colors.brandPrimary}
                 />
-                <Text style={styles.cardTitle}>Enter your phone number</Text>
+                <Text style={styles.cardTitle}>Identify your account</Text>
               </View>
               <Text style={styles.cardHint}>
-                Enter the phone number linked to your account.
+                Enter the mobile number registered with your account.
               </Text>
 
-              <Field
-                testID="forgot-phone"
-                label="Phone Number"
-                value={phone}
-                onChangeText={(t) => {
-                  setPhone(t.replace(/\D/g, "").slice(0, 10));
-                  setError(undefined);
-                }}
-                keyboardType="number-pad"
-                maxLength={10}
-                mono
-                placeholder="10-digit mobile"
-              />
+              {/* Country code is fixed — this app is India-only. */}
+              <Text style={styles.fieldLabel}>Registered Mobile Number</Text>
+              <View style={[styles.phoneRow, error ? styles.phoneRowErr : null]}>
+                <View style={styles.ccBox}>
+                  <Text style={styles.ccText}>+91</Text>
+                </View>
+                <AppTextInput
+                  testID="forgot-phone"
+                  value={phone}
+                  onChangeText={(t) => {
+                    setPhone(t.replace(/\D/g, "").slice(0, 10));
+                    setError(undefined);
+                  }}
+                  keyboardType="number-pad"
+                  maxLength={10}
+                  placeholder="10-digit mobile"
+                  placeholderTextColor={colors.muted}
+                  style={styles.phoneInput}
+                />
+              </View>
 
               {error ? <Text style={styles.errText}>{error}</Text> : null}
-              {error && /No recovery question/i.test(error) ? (
+              {error && /No Gmail ID linked/i.test(error) ? (
                 <View style={styles.helpBox}>
                   <Text style={styles.helpTitle}>How to fix this</Text>
                   <Text style={styles.helpBody}>
-                    Ask your admin (or the Super Admin if you are an admin) to
-                    open Manage → Users, edit your account, and set a new
-                    PIN. Sign in with the new PIN, then set a recovery
-                    question from Profile so future resets work on your own.
+                    Your account has no Gmail ID linked, so we can&apos;t email
+                    you a verification code. Ask your admin (or the Super
+                    Admin if you are an admin) to open Manage → Users, edit
+                    your account, and set a new PIN — and add a Gmail ID so
+                    future resets work on your own.
                   </Text>
                 </View>
               ) : null}
@@ -170,7 +210,7 @@ export default function ForgotPinScreen() {
                 disabled={busy}
                 fullWidth
               />
-              {error && /No recovery question/i.test(error) ? (
+              {error && /No Gmail ID linked/i.test(error) ? (
                 <Pressable
                   testID="forgot-back-to-login"
                   onPress={() => router.replace("/login")}
@@ -183,40 +223,102 @@ export default function ForgotPinScreen() {
             </View>
           )}
 
-          {step === "answer" && (
+          {step === "verify" && (
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Ionicons
-                  name="help-circle-outline"
+                  name="mail-outline"
                   size={20}
                   color={colors.brandPrimary}
                 />
-                <Text style={styles.cardTitle}>Recovery question</Text>
+                <Text style={styles.cardTitle}>Verify your email</Text>
               </View>
-              <View style={styles.questionBox}>
-                <Text style={styles.questionText}>{question}</Text>
+              <Text style={styles.cardHint}>
+                For your security, the OTP can only go to the Gmail ID
+                already linked to this account.
+              </Text>
+
+              {/* Masked linked Gmail — never editable here. */}
+              <View style={styles.gmailBox} testID="forgot-gmail-masked">
+                <Ionicons
+                  name="logo-google"
+                  size={18}
+                  color={colors.brandPrimary}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.gmailLabel}>Registered Gmail ID</Text>
+                  <Text style={styles.gmailValue}>{gmailMasked}</Text>
+                </View>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={14}
+                  color={colors.muted}
+                />
               </View>
-              <Field
-                testID="forgot-answer"
-                label="Your Answer"
-                value={answer}
-                onChangeText={(t) => {
-                  setAnswer(t);
+
+              {!otpSent ? (
+                <Button
+                  testID="forgot-send-otp"
+                  label={busy ? "Sending…" : "Send OTP"}
+                  onPress={onSendOtp}
+                  disabled={busy}
+                  fullWidth
+                />
+              ) : (
+                <>
+                  <Field
+                    testID="forgot-otp"
+                    label="Enter 6-Digit OTP"
+                    value={otp}
+                    onChangeText={(t) => {
+                      setOtp(t.replace(/\D/g, "").slice(0, 6));
+                      setError(undefined);
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    mono
+                    placeholder="••••••"
+                  />
+                  <Text style={styles.otpNote}>
+                    Code expires in {Math.round(otpExpiresIn / 60)} minutes.
+                  </Text>
+                  {error ? <Text style={styles.errText}>{error}</Text> : null}
+                  <Button
+                    testID="forgot-verify-otp"
+                    label={busy ? "Verifying…" : "Verify OTP"}
+                    onPress={onVerifyOtp}
+                    disabled={busy}
+                    fullWidth
+                  />
+                  <Pressable
+                    testID="forgot-resend-otp"
+                    onPress={onSendOtp}
+                    disabled={busy || resendIn > 0}
+                    hitSlop={8}
+                    style={({ pressed }) => ({
+                      alignSelf: "center",
+                      marginTop: spacing.md,
+                      opacity: resendIn > 0 ? 0.5 : pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <Text style={styles.linkText}>
+                      {resendIn > 0
+                        ? `Resend OTP in ${resendIn}s`
+                        : "Resend OTP"}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+              {error && !otpSent ? (
+                <Text style={styles.errText}>{error}</Text>
+              ) : null}
+              <Pressable
+                onPress={() => {
+                  setStep("identify");
+                  setOtpSent(false);
+                  setOtp("");
                   setError(undefined);
                 }}
-                placeholder="Type your answer"
-                autoCapitalize="none"
-              />
-              {error ? <Text style={styles.errText}>{error}</Text> : null}
-              <Button
-                testID="forgot-verify"
-                label={busy ? "Verifying…" : "Verify"}
-                onPress={onVerify}
-                disabled={busy}
-                fullWidth
-              />
-              <Pressable
-                onPress={() => setStep("identify")}
                 style={{ alignSelf: "center", marginTop: 10 }}
                 hitSlop={8}
               >
@@ -233,7 +335,7 @@ export default function ForgotPinScreen() {
                   size={20}
                   color={colors.brandPrimary}
                 />
-                <Text style={styles.cardTitle}>Set a new PIN</Text>
+                <Text style={styles.cardTitle}>Reset your PIN</Text>
               </View>
               <Text style={styles.cardHint}>
                 Pick a new 4-digit PIN. You&apos;ll use this to sign in next
@@ -241,7 +343,7 @@ export default function ForgotPinScreen() {
               </Text>
               <Field
                 testID="forgot-newpin"
-                label="New Password"
+                label="Enter New 4-Digit PIN"
                 value={newPin}
                 onChangeText={(t) => {
                   setNewPin(t.replace(/\D/g, "").slice(0, 4));
@@ -254,7 +356,7 @@ export default function ForgotPinScreen() {
               />
               <Field
                 testID="forgot-newpin2"
-                label="Confirm Password"
+                label="Confirm New 4-Digit PIN"
                 value={newPin2}
                 onChangeText={(t) => {
                   setNewPin2(t.replace(/\D/g, "").slice(0, 4));
@@ -286,9 +388,9 @@ export default function ForgotPinScreen() {
                     color={colors.onBrand}
                   />
                 </View>
-                <Text style={styles.doneTitle}>PIN Updated</Text>
+                <Text style={styles.doneTitle}>PIN Reset Successfully</Text>
                 <Text style={styles.doneHint}>
-                  Your PIN has been reset. Sign in with your new PIN.
+                  Your PIN has been reset. Login with your new PIN.
                 </Text>
                 <Button
                   testID="forgot-done"
@@ -306,7 +408,7 @@ export default function ForgotPinScreen() {
 }
 
 function Stepper({ step }: { step: Step }) {
-  const idx = step === "identify" ? 0 : step === "answer" ? 1 : 2;
+  const idx = step === "identify" ? 0 : step === "verify" ? 1 : 2;
   const labels = ["Identify", "Verify", "Reset"];
   return (
     <View style={styles.stepper}>
@@ -385,16 +487,78 @@ const styles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.4,
   },
-  questionBox: {
-    backgroundColor: colors.brandTertiary,
+  // Email-OTP step (Oct 2026 redesign — replaces security questions)
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginBottom: 6,
+    letterSpacing: 0.2,
+  },
+  phoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: radius.md,
-    padding: spacing.md,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.sm,
+    overflow: "hidden",
+  },
+  phoneRowErr: { borderColor: colors.error },
+  ccBox: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    backgroundColor: colors.surfaceTertiary,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  ccText: {
+    fontFamily: monoFont,
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
+  phoneInput: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.onSurface,
+  },
+  gmailBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
     marginBottom: spacing.md,
   },
-  questionText: {
-    color: colors.brandPrimary,
+  gmailLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  gmailValue: {
+    fontFamily: monoFont,
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
+    color: colors.onSurface,
+    marginTop: 1,
+  },
+  otpNote: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: -4,
+    marginBottom: spacing.sm,
   },
   errText: {
     color: colors.error,

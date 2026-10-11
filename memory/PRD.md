@@ -3854,3 +3854,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client report (phone photo): "Login" rendered as "Logi" (last glyph cut) and "Register as Admin" lost "Admin". Root cause: Android measures Inter with letterSpacing slightly too narrow → last glyph clips; with the phone's enlarged system font the register label also wrapped and its 2nd line was cut by the fixed-height button.
 - Fix in `app/login.tsx`: removed letterSpacing from loginBtnText (0.5) and registerBtnText (0.3); added numberOfLines={1} + maxFontSizeMultiplier={1.2} to both labels (same cap convention as trip chips/search inputs).
 - Verified in preview: both labels render fully. NOTE: phone-visible after redeploy/new build. (The grey gear circle in the user's photos is their phone's floating system tool, not app UI.)
+
+## Forgot PIN — Gmail OTP Recovery (replaces Security Questions) (Oct 2026)
+- Client redesign (integration playbook followed; Emergent managed Resend): security-question recovery replaced with 3-step email-OTP flow.
+- Backend (`server.py`, after existing forgot-pin endpoints — old /start /verify kept for legacy builds):
+  - POST /api/forgot-pin/lookup {phone} → {gmailMasked, name} (404 if no account / no linked Gmail with role-aware guidance).
+  - POST /api/forgot-pin/send-otp {phone} → sends 6-digit OTP to the account's LINKED gmail only (never caller-supplied), stores in otp_codes with _id `forgot-pin:<email>`, 5-min expiry, attempts=0; 60s resend cooldown per account (429 with countdown).
+  - POST /api/forgot-pin/verify-otp {phone, code} → attempt limiting (5 wrong → OTP voided), expiry check; success consumes OTP and issues the SAME single-use _reset_tokens token (10-min TTL).
+  - Step 3 reuses existing POST /api/forgot-pin/reset — PIN-only update, no data touched.
+  - New `_send_pin_reset_email` (5-min expiry wording, reset context) mirroring _send_2fa_email.
+- Frontend (`app/forgot-pin.tsx`): step "answer" → "verify". Step 1: +91 fixed country-code box + mobile + Continue. Step 2: masked Gmail card (lock icon, non-editable), Send OTP button → OTP input + "Code expires in 5 minutes" + Verify OTP + Resend OTP with 60s countdown. Step 3 labels: "Enter/Confirm New 4-Digit PIN". Done: "PIN Reset Successfully — Login with your new PIN".
+- Verified FULL E2E in preview with real backend+Resend: masked gmail shown, OTP emailed & read from Mongo, resend cooldown 429, wrong-code attempt counter, token single-use, login with PIN intact (reset to same PIN 1111 — test creds unchanged).
