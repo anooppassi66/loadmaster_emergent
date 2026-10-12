@@ -4037,3 +4037,19 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Entries list split into YOU GAVE / YOU GOT section headers (dot + title + count + subtotal) rendered by renderSection(); per-row "Bal." chips removed in the statement (running balance is meaningless across split sections) — main ledger Bal chips untouched.
   - Unused styles (stmtSheet*/stmtOption*/stmtRadio*/stmtKind*/stmtBal*) deleted; new stmtChip*/stmtSection* styles use radius.md (never pill — Android border-radius bug).
 - Verified in preview (login as Ravi 9666505054/2288 — Super Admin is 2FA-gated): All view shows both sections with correct subtotals; Today chip → 0 entries empty state; Month to Date chip → START 01/10/2026 highlighted active. Lint clean.
+
+## Statement Screen — Reference (OkCredit-style) Redesign (Oct 2026)
+- Client reference screenshot redesign (previous two-section layout replaced):
+  - FIXED header: Net Balance hero + TOTAL/YOU GAVE/YOU GOT strip stay pinned via ScrollView stickyHeaderIndices={[1]} (child 0 = filters scroll away, child 1 = sticky summary, child 2 = rows).
+  - Scrollable filters: START/END date cards (tap → custom From/To DateField modal with Apply / Show All) + Search + ALL dropdown.
+  - ALL dropdown now contains the DATE RANGE presets (Yesterday / Today / Month to Date / Previous Month / All) — NOT entry types. Inline chips removed per client.
+  - Rows: single chronological (newest-first) list, 3-part grid — left details (date, Bal. chip, description), 96px pink YOU GAVE column (continuous errorBg band, red debits only), 96px YOU GOT column (green credits only). Bal. chips restored.
+  - Summary alignment: stmtTotals has NO horizontal padding; stmtTotalsLeft (flex, paddingLeft lg) + two 96px stmtTotalsAmtCell match the row grid exactly, so summary values sit precisely over their amount columns.
+  - stmtFilter state gained "custom" (set by date-card Apply). applyStmtFilter closes both the dropdown sheet and range modal.
+- Verified in preview (Ravi login): sticky summary, columns, dropdown presets, custom range modal, empty state.
+
+## Regular Statement PDF — Khatabook-style Redesign (Oct 2026)
+- Client chose: apply ONLY to buildLedgerHTML (regular customers); buildGstStatementHTML (GST, Zoho-style) untouched.
+- src/pdf.ts buildLedgerHTML rewritten: navy brand bar (business name left, LoadMaster right), title/phone/range, 4 summary cards (Opening Balance w/ "(on date)", Total Debit(-), Total Credit(+) incl. advance, Net Balance red/green), "No. of Entries: N (All)", table Date | Details | Debit(-) | Credit(+) | Balance(Dr/Cr): chronological oldest→newest, running balance, month-group headers ("October 2026" + first-group "(Opening Balance: x)" note), per-month Total rows, Grand Total row, pink debit cells (#FDF2F4) / green credit cells (#F0FDF4), "Report Generated : h:mm AM | DD Mon YY" footer. Save-as-PDF button moved bottom-right (was overlapping brand-bar LoadMaster text).
+- Plain en-IN 2-decimal numbers in table (₹ only in summary cards). Advance = first credit row; opening seeds balance but not debit total. Signature unchanged (single caller in customer/[id].tsx).
+- Verified in preview: Ravi customer statement renders full design; empty-customer (Raki) shows "No transactions yet" gracefully.

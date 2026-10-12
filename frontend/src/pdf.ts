@@ -40,96 +40,189 @@ export function buildLedgerHTML(input: {
   vehicles: Vehicle[];
   drivers?: { id: string; name: string }[];
 }): string {
-  const { customer, payments, materials, vehicles } = input;
-  const drivers = input.drivers || [];
+  const { customer, payments, materials } = input;
   const invoices = input.invoices || [];
   // Trips already billed on a GST invoice are superseded by the invoice row.
   const trips = input.trips.filter((t) => !t.invoicedInInvoiceId);
   const brand = input.brandName || "LoadMaster";
   const logo = input.brandLogo || "";
 
+  // Chronological (oldest → newest) so the running Balance column reads
+  // top-down like the reference Khatabook statement.
   const rows: Row[] = [
     ...trips.map((t) => ({ kind: "trip" as const, ...t })),
     ...payments.map((p) => ({ kind: "payment" as const, ...p })),
     ...invoices.map((q) => ({ kind: "invoice" as const, ...q })),
   ].sort((a, b) => {
-    // Newest first — latest invoice at the top (matches the in-app ledger).
-    if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-    return ((a as any).createdAt || "") > ((b as any).createdAt || "") ? -1 : 1;
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return ((a as any).createdAt || "") < ((b as any).createdAt || "") ? -1 : 1;
   });
 
-  // Per-customer payment serials (#001, #002…) in chronological order —
-  // payment rows show their serial in the DC/INV NO column instead of
-  // repeating the allocated invoice number.
-  const paySerial = new Map<string, string>();
-  [...payments]
-    .sort((a, b) => {
-      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return ((a as any).createdAt || "") < ((b as any).createdAt || "") ? -1 : 1;
-    })
-    .forEach((p, i) => paySerial.set(p.id, `#${String(i + 1).padStart(3, "0")}`));
-
   const invoiceDebit = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
-  const invoiceItemCount = invoices.reduce((s, q) => s + (q.items?.length || 0), 0);
   const totalDebit =
     trips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
   const totalCredit = payments.reduce((s, p) => s + p.amount, 0);
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
-  const net = opening + totalDebit - advance - totalCredit;
-  // Rows run newest-first, so the printed range goes latest → oldest.
-  const from = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
-  const to = rows.length ? formatDate(rows[0].date) : "—";
+  // Credit side includes the advance (matches the app's "YOU GOT").
+  const creditShown = totalCredit + advance;
+  const net = opening + totalDebit - creditShown;
+  const from = rows.length ? formatDate(rows[0].date) : "—";
+  const to = rows.length ? formatDate(rows[rows.length - 1].date) : "—";
 
   const materialName = (mid: string, fallback?: string) =>
     materials.find((m) => m.id === mid)?.name || fallback || "—";
 
-  const tableRows = rows
-    .map((r) => {
-      if (r.kind === "trip") {
-        const site =
-          (r.siteLandmark || r.siteLocation || r.deliveryAddress || "").trim() ||
-          "—";
-        return `<tr>
-          <td>${esc(formatDate(r.date))}</td>
-          <td class="invno">${esc(r.dcNo || "—")}</td>
-          <td>${esc(materialName(r.materialId, r.materialName))}</td>
-          <td>${esc(site)}</td>
-          <td class="num">${esc(String(r.quantity ?? "—"))}</td>
-          <td class="num">${esc(formatCurrency(Number(r.rate) || 0))}</td>
-          <td class="num debit">${esc(formatCurrency(r.amount))}</td>
-          <td class="num"></td>
-          <td class="billcell">${r.billPhoto ? "✓" : "—"}</td>
+  const MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const MONS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const p2 = (n: number) =>
+    n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dayMon = (iso: string) => {
+    const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
+    return `${String(d.getDate()).padStart(2, "0")} ${MONS[d.getMonth()]}`;
+  };
+
+  // One display row per transaction, carrying its running balance.
+  type DRow = {
+    dateLabel: string;
+    details: string;
+    bill: boolean;
+    debit: number;
+    credit: number;
+    balAfter: number;
+  };
+  let bal = opening;
+  const toDRow = (r: Row): DRow => {
+    if (r.kind === "trip") {
+      const site =
+        (r.siteLandmark || r.siteLocation || r.deliveryAddress || "").trim();
+      const qtyRate =
+        r.quantity != null
+          ? ` (${r.quantity}×${Number(r.rate) || 0})`
+          : "";
+      bal += r.amount;
+      return {
+        dateLabel: dayMon(r.date),
+        details: `${materialName(r.materialId, r.materialName)}${qtyRate}${site ? ` ${site}` : ""}`,
+        bill: !!r.billPhoto,
+        debit: r.amount,
+        credit: 0,
+        balAfter: bal,
+      };
+    }
+    if (r.kind === "invoice") {
+      bal += Number(r.total) || 0;
+      return {
+        dateLabel: dayMon(r.date),
+        details: `${formatInvNo(r.number)} (${r.items.length} item${r.items.length === 1 ? "" : "s"})`,
+        bill: false,
+        debit: Number(r.total) || 0,
+        credit: 0,
+        balAfter: bal,
+      };
+    }
+    bal -= r.amount;
+    return {
+      dateLabel: dayMon(r.date),
+      details: ((r as any).note || r.method || "Payment received").trim(),
+      bill: false,
+      debit: 0,
+      credit: r.amount,
+      balAfter: bal,
+    };
+  };
+
+  const balCell = (v: number) =>
+    `<td class="bal ${v >= 0 ? "dr" : "cr"}">${p2(Math.abs(v))} ${v >= 0 ? "Dr" : "Cr"}</td>`;
+
+  // Advance rides as the very first credit row (it has no date of its
+  // own), so the running balance stays honest.
+  const openingRowsHtml =
+    (opening !== 0
+      ? `<tr>
+          <td class="dt">—</td>
+          <td class="det opn">Opening Balance</td>
+          <td class="num d"></td>
+          <td class="num c"></td>
+          ${balCell(opening)}
+        </tr>`
+      : "") +
+    (advance !== 0
+      ? (() => {
+          bal -= advance;
+          return `<tr>
+          <td class="dt">—</td>
+          <td class="det adv">Advance Payment</td>
+          <td class="num d"></td>
+          <td class="num c">${p2(advance)}</td>
+          ${balCell(bal)}
         </tr>`;
-      }
-      if (r.kind === "invoice") {
-        return `<tr>
-          <td>${esc(formatDate(r.date))}</td>
-          <td class="invno" style="color:#2563EB;font-weight:700;">${esc(formatInvNo(r.number))}</td>
-          <td>Tax Invoice<div class="sub">${r.items.length} item${r.items.length === 1 ? "" : "s"}</div></td>
-          <td>—</td>
-          <td class="num">—</td>
-          <td class="num">—</td>
-          <td class="num debit">${esc(formatCurrency(r.total))}</td>
-          <td class="num"></td>
-          <td class="billcell">—</td>
-        </tr>`;
-      }
-      return `<tr class="pay-row">
-        <td>${esc(formatDate(r.date))}</td>
-        <td class="invno">${esc((r as any).receiptNo || paySerial.get(r.id) || "—")}</td>
-        <td class="credit">${esc(r.method || r.note || "Payment received")}</td>
-        <td>—</td>
-        <td class="num">—</td>
-        <td class="num">—</td>
-        <td class="num"></td>
-        <td class="num credit">${esc(formatCurrency(r.amount))}</td>
-        <td class="billcell">—</td>
+        })()
+      : "");
+
+  // Month-wise grouping with per-month totals (reference layout).
+  const groups = new Map<string, DRow[]>();
+  rows.forEach((r) => {
+    const k = (r.date || "").slice(0, 7); // YYYY-MM
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k)!.push(toDRow(r));
+  });
+  const groupKeys = [...groups.keys()].sort();
+
+  let firstGroup = true;
+  const groupsHtml = groupKeys
+    .map((k) => {
+      const list = groups.get(k)!;
+      const d = new Date(`${k}-01T00:00:00`);
+      const mLabel = `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+      const mDebit = list.reduce((s, r) => s + r.debit, 0);
+      const mCredit = list.reduce((s, r) => s + r.credit, 0);
+      const head = `<tr class="mhead">
+        <td class="dt">${esc(list[0].dateLabel)}</td>
+        <td class="det mname">${esc(mLabel)}</td>
+        <td class="num d"></td>
+        <td class="num c"></td>
+        ${
+          firstGroup
+            ? `<td class="bal opnnote">(Opening Balance: ${p2(opening)})</td>`
+            : `<td class="bal"></td>`
+        }
       </tr>`;
+      firstGroup = false;
+      const body = list
+        .map(
+          (r) => `<tr>
+        <td class="dt">${esc(r.dateLabel)}</td>
+        <td class="det">${esc(r.details)}${r.bill ? ' <span class="billicon">✓</span>' : ""}</td>
+        <td class="num d">${r.debit ? p2(r.debit) : ""}</td>
+        <td class="num c">${r.credit ? p2(r.credit) : ""}</td>
+        ${balCell(r.balAfter)}
+      </tr>`,
+        )
+        .join("");
+      const total = `<tr class="mtotal">
+        <td class="dt"></td>
+        <td class="det">${esc(mLabel.split(" ")[0])} Total</td>
+        <td class="num d">${mDebit ? p2(mDebit) : "0.00"}</td>
+        <td class="num c">${mCredit ? p2(mCredit) : "0.00"}</td>
+        <td class="bal"></td>
+      </tr>`;
+      return head + body + total;
     })
     .join("");
 
-  const netLabel = net >= 0 ? `${esc(customer.name)} will give` : `${esc(customer.name)} advance`;
+  const emptyHtml =
+    rows.length === 0
+      ? `<tr><td colspan="5" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>`
+      : "";
+
+  const netLabel = net >= 0 ? `${customer.name} will give` : `${customer.name} advance`;
+  const now = new Date();
+  const genTime = `${((now.getHours() + 11) % 12) + 1}:${String(now.getMinutes()).padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`;
+  const genDate = `${String(now.getDate()).padStart(2, "0")} ${MONS[now.getMonth()]} ${String(now.getFullYear()).slice(2)}`;
 
   return `<!doctype html>
 <html>
@@ -140,126 +233,125 @@ export function buildLedgerHTML(input: {
 <style>
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .brand-bar { background: #1A365D; color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .brand-bar .brand-logo { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; flex-shrink: 0; }
-  .brand-bar .brand-name { font-weight: 800; letter-spacing: 0.5px; font-size: 18px; line-height: 1.1; }
-  .container { padding: 20px 24px; }
-  h1 { text-align: center; font-size: 20px; margin: 0 0 4px; }
+  .brand-bar { background: #1A365D; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .brand-bar .left { display: flex; align-items: center; gap: 12px; }
+  .brand-bar .brand-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; }
+  .brand-bar .brand-name { font-weight: 800; letter-spacing: 0.3px; font-size: 17px; }
+  .brand-bar .app-name { font-weight: 800; font-size: 14px; letter-spacing: 0.3px; opacity: 0.95; }
+  .container { padding: 18px 24px 24px; }
+  h1 { text-align: center; font-size: 19px; margin: 0 0 4px; }
   .phone { text-align: center; color: #475569; font-size: 12px; }
-  .range { text-align: center; color: #64748B; font-size: 12px; margin-bottom: 18px; }
-  .summary { display: table; width: 100%; border: 1px solid #E2E8F0; border-radius: 8px; margin-bottom: 18px; }
-  .summary .cell { display: table-cell; width: 25%; padding: 14px 10px; text-align: center; border-right: 1px solid #F1F5F9; vertical-align: middle; }
+  .range { text-align: center; color: #64748B; font-size: 12px; margin: 4px 0 16px; }
+  .summary { display: table; width: 100%; border: 1px solid #E2E8F0; border-radius: 10px; margin-bottom: 14px; }
+  .summary .cell { display: table-cell; width: 25%; padding: 13px 10px; text-align: center; border-right: 1px solid #F1F5F9; vertical-align: middle; }
   .summary .cell:last-child { border-right: 0; }
-  .summary .label { font-size: 10px; color: #64748B; letter-spacing: 0.6px; text-transform: uppercase; font-weight: 700; }
+  .summary .label { font-size: 10px; color: #64748B; letter-spacing: 0.5px; font-weight: 700; }
   .summary .val { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; font-weight: 800; margin-top: 4px; }
+  .summary .sub2 { font-size: 10px; color: #94A3B8; margin-top: 2px; }
   .val.debit { color: #DC2626; }
   .val.credit { color: #16A34A; }
-  .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 18px; }
-  .net-hint { font-size: 10.5px; color: #64748B; margin-top: 2px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; table-layout: fixed; }
-  th { background: #F1F5F9; color: #334155; text-align: center; padding: 7px 6px; font-size: 9.5px; letter-spacing: 0.4px; text-transform: uppercase; border-bottom: 1px solid #E2E8F0; }
-  td { padding: 7px 6px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; text-align: center; }
-  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: center; }
-  td.invno { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; text-align: center; font-size: 10.5px; word-break: break-all; }
-  td.billcell { text-align: center; color: #16A34A; font-weight: 800; }
+  .val.net { color: ${net >= 0 ? "#DC2626" : "#16A34A"}; font-size: 17px; }
+  .entries-line { font-size: 11px; color: #475569; font-weight: 600; margin: 0 0 6px 2px; }
+  table { width: 100%; border-collapse: collapse; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; font-size: 11px; table-layout: fixed; }
+  th { background: #F1F5F9; color: #334155; text-align: left; padding: 8px 8px; font-size: 9.5px; letter-spacing: 0.4px; font-weight: 800; border-bottom: 1px solid #E2E8F0; }
+  th.numh, td.num { text-align: right; }
+  th.balh, td.bal { text-align: right; }
+  td { padding: 8px; border-bottom: 1px solid #F1F5F9; vertical-align: middle; }
+  tr { page-break-inside: avoid; }
   col.c-date { width: 11%; }
-  col.c-invno { width: 11%; }
-  col.c-item { width: 16%; }
-  col.c-site { width: 15%; }
-  col.c-qty { width: 7%; }
-  col.c-rate { width: 10%; }
-  col.c-amt { width: 12%; }
-  col.c-bill { width: 6%; }
-  td.debit { color: #DC2626; font-weight: 700; }
-  td.credit { color: #16A34A; font-weight: 700; }
-  td .sub { font-size: 10px; color: #64748B; margin-top: 2px; }
-  .pay-row td { background: #F0FDF4; }
-  .footer { margin-top: 24px; text-align: center; color: #64748B; font-size: 11px; line-height: 1.6; border-top: 1px solid #E2E8F0; padding-top: 14px; }
-  .footer .gen-by { font-weight: 700; color: #334155; }
-  .footer .gen-date { color: #94A3B8; margin-top: 2px; }
-  .save-btn { position: fixed; top: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+  col.c-det { width: 43%; }
+  col.c-debit { width: 15%; }
+  col.c-credit { width: 14%; }
+  col.c-bal { width: 17%; }
+  td.dt { color: #334155; white-space: nowrap; }
+  td.det { color: #0F172A; word-break: break-word; }
+  td.num { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  td.d { background: #FDF2F4; color: #0F172A; }
+  td.c { background: #F0FDF4; color: #0F172A; }
+  td.bal { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-weight: 700; white-space: nowrap; }
+  td.bal.dr { color: #DC2626; }
+  td.bal.cr { color: #16A34A; }
+  td.bal.opnnote { color: #94A3B8; font-weight: 500; font-size: 9.5px; }
+  .mhead td { background: #F8FAFC; border-top: 1px solid #E2E8F0; }
+  .mhead .mname { font-weight: 800; color: #334155; }
+  .mtotal td { background: #F8FAFC; font-weight: 700; border-bottom: 1px solid #E2E8F0; }
+  .gtotal td { background: #F1F5F9; font-weight: 800; border-top: 2px solid #CBD5E1; }
+  .opn { color: #1A365D; font-weight: 700; }
+  .adv { color: #16A34A; font-weight: 700; }
+  .billicon { color: #16A34A; font-weight: 800; }
+  .footer { margin-top: 18px; color: #64748B; font-size: 10.5px; }
+  .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   @media print { .save-btn { display: none; } }
 </style>
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   <div class="brand-bar">
-    ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
-    <div class="brand-name">${esc(brand)}</div>
+    <div class="left">
+      ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
+      <div class="brand-name">${esc(brand)}</div>
+    </div>
+    <div class="app-name">LoadMaster</div>
   </div>
   <div class="container">
     <h1>${esc(customer.name)} Statement</h1>
     ${customer.phone ? `<div class="phone">Phone Number : ${esc(customer.phone)}</div>` : ""}
-    ${customer.address ? `<div class="phone">📍 ${esc(customer.address)}</div>` : ""}
-    <div class="range">(${from} → ${to})</div>
+    <div class="range">(${esc(from)} - ${esc(to)})</div>
 
     <div class="summary">
-      <div class="cell"><div class="label">Total Debit(-)</div><div class="val debit">${esc(formatCurrency(totalDebit))}</div></div>
-      <div class="cell"><div class="label">Total Credit(+)</div><div class="val credit">${esc(formatCurrency(totalCredit))}</div></div>
+      <div class="cell">
+        <div class="label">Opening Balance</div>
+        <div class="val">₹${p2(Math.abs(opening))}</div>
+        <div class="sub2">(on ${esc(from)})</div>
+      </div>
+      <div class="cell">
+        <div class="label">Total Debit(-)</div>
+        <div class="val debit">₹${p2(totalDebit)}</div>
+      </div>
+      <div class="cell">
+        <div class="label">Total Credit(+)</div>
+        <div class="val credit">₹${p2(creditShown)}</div>
+      </div>
       <div class="cell">
         <div class="label">Net Balance</div>
-        <div class="val net">${esc(formatCurrency(Math.abs(net)))}</div>
-        <div class="net-hint">(${netLabel})</div>
+        <div class="val net">₹${p2(Math.abs(net))}</div>
+        <div class="sub2">(${esc(netLabel)})</div>
       </div>
-      <div class="cell"><div class="label">No. of trips</div><div class="val">${trips.length + invoiceItemCount}</div></div>
     </div>
 
+    <div class="entries-line">No. of Entries: ${rows.length} (All)</div>
     <table>
       <colgroup>
-        <col class="c-date"/><col class="c-invno"/><col class="c-item"/><col class="c-site"/><col class="c-qty"/><col class="c-rate"/><col class="c-amt"/><col class="c-amt"/><col class="c-bill"/>
+        <col class="c-date"/><col class="c-det"/><col class="c-debit"/><col class="c-credit"/><col class="c-bal"/>
       </colgroup>
       <thead>
         <tr>
           <th>Date</th>
-          <th>DC No</th>
-          <th>Item Name</th>
-          <th>Site Location</th>
-          <th>QTY</th>
-          <th>Rate</th>
-          <th>Debit(-)</th>
-          <th>Credit(+)</th>
-          <th>Bill</th>
+          <th>Details</th>
+          <th class="numh">Debit(-)</th>
+          <th class="numh">Credit(+)</th>
+          <th class="balh">Balance</th>
         </tr>
       </thead>
       <tbody>
+        ${openingRowsHtml}
+        ${groupsHtml}
+        ${emptyHtml}
         ${
-          opening !== 0
-            ? `<tr style="background:#EFF6FF;">
-                <td>Opening</td>
-                <td class="invno">—</td>
-                <td style="color:#1A365D;font-weight:700;">Opening Balance</td>
-                <td>—</td>
-                <td class="num">—</td>
-                <td class="num">—</td>
-                <td class="num debit">${opening > 0 ? esc(formatCurrency(opening)) : ""}</td>
-                <td class="num credit">${opening < 0 ? esc(formatCurrency(Math.abs(opening))) : ""}</td>
-                <td class="billcell">—</td>
+          rows.length > 0
+            ? `<tr class="gtotal">
+                <td class="dt"></td>
+                <td class="det">Grand Total</td>
+                <td class="num d">${p2(totalDebit)}</td>
+                <td class="num c">${p2(creditShown)}</td>
+                ${balCell(net)}
               </tr>`
             : ""
         }
-        ${
-          advance !== 0
-            ? `<tr style="background:#F0FDF4;">
-                <td>Advance</td>
-                <td class="invno">—</td>
-                <td style="color:#16A34A;font-weight:700;">Advance Payment</td>
-                <td>—</td>
-                <td class="num">—</td>
-                <td class="num">—</td>
-                <td class="num"></td>
-                <td class="num credit">${esc(formatCurrency(advance))}</td>
-                <td class="billcell">—</td>
-              </tr>`
-            : ""
-        }
-        ${tableRows || (opening === 0 && advance === 0 ? `<tr><td colspan="9" style="text-align:center; color:#94A3B8; padding:20px;">No transactions yet</td></tr>` : "")}
       </tbody>
     </table>
 
-    <div class="footer">
-      <div class="gen-by">Generated by: ${esc(brand)}</div>
-      <div class="gen-date">Generated Date: ${esc(formatDate(new Date().toISOString()))}</div>
-    </div>
+    <div class="footer">Report Generated : ${esc(genTime)} | ${esc(genDate)}</div>
   </div>
 </body>
 </html>`;
