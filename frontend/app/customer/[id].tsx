@@ -1740,7 +1740,24 @@ export default function CustomerLedgerScreen() {
                         row.quantity ? ` (${row.quantity}×${row.rate ?? "—"})` : ""
                       }`;
                 const line2 = isPay
-                  ? [row.method, (row as { note?: string }).note].filter(Boolean).join(" · ")
+                  ? (() => {
+                      // Method + auto-note often carry the SAME text
+                      // (e.g. method "PhonePe" + note "PhonePe") —
+                      // never print it twice (client report, Oct 2026).
+                      const method = (row.method || "").trim();
+                      const note = ((row as { note?: string }).note || "").trim();
+                      const mL = method.toLowerCase();
+                      const nL = note.toLowerCase();
+                      let line = method || note;
+                      if (method && note && mL !== nL) {
+                        line = nL.includes(mL)
+                          ? note
+                          : mL.includes(nL)
+                            ? method
+                            : `${method} · ${note}`;
+                      }
+                      return line;
+                    })()
                   : isInv
                     ? `${row.items.length} item${row.items.length === 1 ? "" : "s"}`
                     : [

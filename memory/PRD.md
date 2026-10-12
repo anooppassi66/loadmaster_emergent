@@ -4065,3 +4065,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - DC number chip: trip cards now show "DC {dcNo}" in a light-blue pill (brandTertiary bg, brandPrimary text) right next to the TRIP type pill (cardHeaderLeft row, gap sm). Hidden when dcNo is empty; DC text removed from the card description line (no duplicate).
 - Transaction card fonts reduced for a professional look: title 15→14/700, sub 12→11/500, meta 11→10, amount 17→15 (still 800), date/time 11→10, type pill 10→9.5, bal pill 10→9.5/700.
 - Verified in preview on Ravi's ledger: DC 926/DC 925 chips render beside TRIP, taller footer buttons, smaller typography. Lint clean.
+
+## Statement — Duplicate Payment Mode Fix (Oct 2026)
+- Bug: statement list payment rows showed "PhonePe · PhonePe" / "Cash · Cash" because line2 joined method + auto-note blindly (auto-note copies the method).
+- Fix in customer/[id].tsx statement rows: same dedupe as ledger cards — if method == note (case-insensitive) show once; if one contains the other show the more specific; only join with " · " when genuinely different. Applies to all modes (UPI, GPay, Bank Transfer, etc.).
+- Verified in preview: no "X · X" duplicates remain. Lint clean.
