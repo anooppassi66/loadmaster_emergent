@@ -1,6 +1,14 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Statement List redesign + one-tap full share)
+- **Statement List screen redesigned** (reference-inspired, OkCredit-style): the middle screen after picking a range in View Statements now shows — START/END DATE cards (tap re-opens the preset sheet), **Search entries** box + **All/Trips/Payments/Invoices** filter (ActionSheet), a **Net Balance hero**, a 3-column **TOTAL N Entries / YOU GAVE / YOU GOT** strip, and bank-statement-style entry rows (bold date, running-balance chip, description line, right-aligned amount cell tinted red for debit / green for credit). Bottom bar: Download / Share (WhatsApp) / Preview — Preview opens the existing PDF preview.
+- **One-tap full-statement share**: a WhatsApp icon button now sits beside "View Statements" on the customer ledger. It builds the FULL all-time statement (ignores the active range filter — FY range label for GST customers) and shares it immediately; spinner while generating. `buildFullStatementHtml` + `onQuickShareStatement` in `/app/frontend/app/customer/[id].tsx`.
+- Fixed null-crash: the statement modal renders eagerly so `filterWindow` (null for "All") needed optional handling — date cards show "Beginning"/"Today".
+- Verified live (Govind, ₹60,000 payment): ledger row shows View Statements + share icon; list screen renders hero/totals/entry row; Preview opens the LoadMaster-branded PDF; quick share triggers WhatsApp.
+
+
+
 ## Latest changes (Oct 2026 — Ledger footer "Invoices" button removed)
 - Customer ledger (`/app/frontend/app/customer/[id].tsx`) sticky footer now has only **+ Trip** and **+ Payment**. The GST-customer-only "Invoices" button was removed per client request, along with its now-unreachable invoice-list modal, `invListOpen` state, and `invList*` styles (dead code cleanup). Invoice cards in the timeline remain tappable; the full invoice list lives under Manage → Invoice. Verified live on a GST customer (Sandeep): footer shows 2 buttons, `ledger-view-invoices` count = 0.
 

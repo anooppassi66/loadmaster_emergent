@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Linking,
   Modal,
   Platform,
@@ -54,7 +55,7 @@ import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
-import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, shareToWhatsApp } from "../../src/pdf";
+import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, sharePdf, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
@@ -162,10 +163,20 @@ export default function CustomerLedgerScreen() {
   type StmtFilter = "all" | "yesterday" | "today" | "mtd" | "prev_month";
   const [stmtFilter, setStmtFilter] = useState<StmtFilter>("all");
   const [stmtSheetOpen, setStmtSheetOpen] = useState(false);
-  // Set by applyStmtFilter: the preview opens ONLY after the new
-  // filterWindow has recomputed rows/totals (effect further below) —
-  // opening it in the same tap would bake the stale range into the PDF.
-  const [stmtOpenPending, setStmtOpenPending] = useState(false);
+  // Statement List screen (client-requested flow, Oct 2026): picking a
+  // preset in the View Statements sheet opens THIS full-screen list of
+  // the window's transactions — the PDF preview opens only when the
+  // user taps Preview there (was: straight to the PDF preview).
+  const [stmtListOpen, setStmtListOpen] = useState(false);
+  const [stmtActBusy, setStmtActBusy] = useState<"" | "share" | "download">("");
+  // Busy flag for the one-tap "share full statement" icon next to
+  // View Statements (client request, Oct 2026).
+  const [quickShareBusy, setQuickShareBusy] = useState(false);
+  // Statement list screen controls: free-text search + entry-type filter
+  // (reference-design request, Oct 2026).
+  const [stmtSearch, setStmtSearch] = useState("");
+  const [stmtKind, setStmtKind] = useState<"all" | "trip" | "payment" | "invoice">("all");
+  const [stmtKindSheetOpen, setStmtKindSheetOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -316,7 +327,7 @@ export default function CustomerLedgerScreen() {
       setFilterFrom(toDmy(from));
       setFilterTo(toDmy(to));
     }
-    setStmtOpenPending(true);
+    setStmtListOpen(true);
   };
 
   // Stable per-customer payment serials (#001, #002…) — assigned in
@@ -391,6 +402,31 @@ export default function CustomerLedgerScreen() {
     vid
       ? vehicles.find((v) => v.id === vid)?.number || denorm || ""
       : denorm || "";
+
+  /** Statement-list helpers (reference-style screen, Oct 2026). */
+  const ddMmmYy = (iso: string) => {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    return `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+  };
+  /** Lowercased haystack for the statement screen's free-text search. */
+  const rowSearchText = (r: Row): string => {
+    if (r.kind === "payment")
+      return [r.receiptNo || "", r.method || "", (r as { note?: string }).note || "", "payment received"]
+        .join(" ")
+        .toLowerCase();
+    if (r.kind === "invoice")
+      return [formatInvNo(r.number), "invoice"].join(" ").toLowerCase();
+    return [
+      materialName(r.materialId, r.materialName),
+      vehicleNum(r.vehicleId, r.vehicleNumber),
+      (r as { siteLandmark?: string }).siteLandmark || "",
+      "trip",
+    ]
+      .join(" ")
+      .toLowerCase();
+  };
 
   /**
    * Running balance after each row, computed in CHRONOLOGICAL order
@@ -518,19 +554,6 @@ export default function CustomerLedgerScreen() {
     setPdfPreview({ open: true, html });
   };
 
-  // Open the statement preview AFTER the chosen sheet filter has
-  // recomputed rows/totals — opening it in the same tap would bake the
-  // stale (previous) range into the PDF. See applyStmtFilter.
-  useEffect(() => {
-    if (!stmtOpenPending || !customer) return;
-    const t = setTimeout(() => {
-      setStmtOpenPending(false);
-      onOpenPreview();
-    }, 0);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stmtOpenPending, filterWindow, customer]);
-
   /** Share the currently-previewed statement to the customer over WhatsApp. */
   const onShareFromPreview = async () => {
     if (!customer) return;
@@ -601,6 +624,104 @@ export default function CustomerLedgerScreen() {
     }
   };
   void onSharePdf;
+
+  /** FULL all-time statement HTML — ignores the active View Statements
+      filter. Used by the one-tap share icon next to "View Statements"
+      (client request, Oct 2026: the full ledger must go out in a single
+      tap, without picking a range first). */
+  const buildFullStatementHtml = () => {
+    if (!customer) return "";
+    if ((customer.gstin || "").trim()) {
+      const n = new Date();
+      const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1;
+      return buildGstStatementHTML({
+        business: biz || {
+          name: brandName,
+          address: "",
+          gstin: "",
+          phone: "",
+          email: "",
+          logo: brandLogo || undefined,
+        },
+        customer,
+        invoices,
+        payments,
+        allocations: alloc?.paymentAllocations || {},
+        rangeLabel: `01/04/${y} To 31/03/${y + 1}`,
+      });
+    }
+    return buildLedgerHTML({
+      brandName,
+      brandLogo,
+      customer,
+      trips,
+      payments,
+      invoices,
+      materials,
+      vehicles,
+      drivers,
+    });
+  };
+
+  /** One-tap: share the FULL all-time statement to the customer on
+      WhatsApp — no range picker, no list screen. */
+  const onQuickShareStatement = async () => {
+    if (!customer || quickShareBusy) return;
+    setQuickShareBusy(true);
+    try {
+      const html = buildFullStatementHtml();
+      const summary = (customer.gstin || "").trim()
+        ? buildGstStatementSummary({
+            brandName,
+            customer,
+            invoices,
+            payments,
+            rangeLabel: "All time",
+          })
+        : buildStatementSummary({
+            brandName,
+            customer,
+            trips,
+            payments,
+            invoices,
+          });
+      await shareToWhatsApp({
+        html,
+        summary,
+        phone: customer.phone,
+        filename: `${customer.name}-statement.pdf`,
+      });
+    } catch (e) {
+      console.log("Quick share statement error", e);
+    } finally {
+      setQuickShareBusy(false);
+    }
+  };
+
+  /** Statement List screen actions (client flow, Oct 2026):
+      View Statements → pick range → statement list → Preview/Share/Download. */
+  const onStmtShare = async () => {
+    if (!customer || stmtActBusy) return;
+    setStmtActBusy("share");
+    try {
+      await onShareFromPreview();
+    } finally {
+      setStmtActBusy("");
+    }
+  };
+  const onStmtDownload = async () => {
+    if (!customer || stmtActBusy) return;
+    setStmtActBusy("download");
+    try {
+      // Native: generates the PDF and opens the OS share sheet (Save to
+      // Files/Drive). Web: opens the document tab for Save-as-PDF.
+      await sharePdf(buildCurrentLedgerHtml(), `${customer.name}-statement.pdf`);
+    } catch (e) {
+      console.log("Download PDF error", e);
+    } finally {
+      setStmtActBusy("");
+    }
+  };
 
   const onEditRow = (row: Row) => {
     if (row.kind === "trip") {
@@ -1089,14 +1210,34 @@ export default function CustomerLedgerScreen() {
             </View>
           ) : null}
 
-          <Pressable
-            testID="ledger-view-pdf-btn"
-            onPress={() => setStmtSheetOpen(true)}
-            style={styles.shareCta}
-          >
-            <Ionicons name="document-text" size={20} color={colors.brand} />
-            <Text style={styles.shareCtaText}>View Statements</Text>
-          </Pressable>
+          {/* View Statements (opens the range sheet) + one-tap full
+              statement share. Two separate actions, one row. */}
+          <View style={styles.shareCtaRow}>
+            <Pressable
+              testID="ledger-view-pdf-btn"
+              onPress={() => setStmtSheetOpen(true)}
+              style={[styles.shareCta, styles.shareCtaFlex]}
+            >
+              <Ionicons name="document-text" size={20} color={colors.brand} />
+              <Text style={styles.shareCtaText}>View Statements</Text>
+            </Pressable>
+            <Pressable
+              testID="ledger-quick-share"
+              onPress={onQuickShareStatement}
+              disabled={quickShareBusy}
+              style={({ pressed }) => [
+                styles.shareQuickBtn,
+                (pressed || quickShareBusy) && { opacity: 0.8 },
+              ]}
+              accessibilityLabel="Share full statement on WhatsApp"
+            >
+              {quickShareBusy ? (
+                <ActivityIndicator size={18} color="#FFFFFF" />
+              ) : (
+                <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+              )}
+            </Pressable>
+          </View>
 
           {/* Convert Trips → GST Invoice — shown only for GST-typed
               customers with at least one uninvoiced trip. Keeps the
@@ -1570,6 +1711,317 @@ export default function CustomerLedgerScreen() {
             </View>
           </Pressable>
         </Pressable>
+      </Modal>
+
+
+      {/* Statement List screen — the middle step of the client-approved
+          flow (Oct 2026): View Statements → pick range → THIS screen
+          (read-only transactions + window summary) → Preview / Share /
+          Download. The PDF preview opens only from the Preview button. */}
+      <Modal
+        statusBarTranslucent
+        navigationBarTranslucent
+        visible={stmtListOpen}
+        animationType="slide"
+        onRequestClose={() => setStmtListOpen(false)}
+        presentationStyle="fullScreen"
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: colors.surfaceSecondary,
+            paddingTop: insets.top,
+          }}
+        >
+          <View style={styles.pdfPreviewHead}>
+            <Pressable
+              testID="stmt-list-close"
+              onPress={() => setStmtListOpen(false)}
+              hitSlop={8}
+              style={styles.pdfPreviewClose}
+            >
+              <Ionicons name="arrow-back" size={22} color={colors.onSurface} />
+            </Pressable>
+            <Text style={styles.pdfPreviewTitle} numberOfLines={1}>
+              Statement{customer ? `  ${customer.name}` : ""}
+            </Text>
+            <View style={{ width: 36 }} />
+          </View>
+
+          {/* Date range cards — tapping either re-opens the preset sheet */}
+          <View style={styles.stmtDateRow}>
+            <Pressable
+              testID="stmt-date-start"
+              onPress={() => setStmtSheetOpen(true)}
+              style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="calendar-outline" size={16} color={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stmtDateLabel}>START DATE</Text>
+                <Text style={styles.stmtDateValue}>
+                  {filterWindow ? formatDate(filterWindow.fromIso) : "Beginning"}
+                </Text>
+              </View>
+            </Pressable>
+            <Pressable
+              testID="stmt-date-end"
+              onPress={() => setStmtSheetOpen(true)}
+              style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="calendar-outline" size={16} color={colors.brand} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stmtDateLabel}>END DATE</Text>
+                <Text style={styles.stmtDateValue}>
+                  {filterWindow ? formatDate(filterWindow.toIso) : "Today"}
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Search + entry-type filter */}
+          <View style={styles.stmtSearchRow}>
+            <View style={styles.stmtSearchBox}>
+              <Ionicons name="search" size={16} color={colors.muted} />
+              <TextInput
+                testID="stmt-search"
+                placeholder="Search entries"
+                placeholderTextColor={colors.muted}
+                value={stmtSearch}
+                onChangeText={setStmtSearch}
+                style={styles.stmtSearchInput}
+                autoCapitalize="none"
+              />
+            </View>
+            <Pressable
+              testID="stmt-kind"
+              onPress={() => setStmtKindSheetOpen(true)}
+              style={({ pressed }) => [styles.stmtKindChip, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.stmtKindText}>
+                {stmtKind === "all" ? "All" : stmtKind === "trip" ? "Trips" : stmtKind === "payment" ? "Payments" : "Invoices"}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={colors.brand} />
+            </Pressable>
+          </View>
+
+          {/* Net balance hero */}
+          <View style={styles.stmtHero} testID="stmt-summary">
+            <Text style={styles.stmtHeroLabel}>Net Balance</Text>
+            <Text
+              style={[
+                styles.stmtHeroValue,
+                { color: totals.net >= 0 ? colors.error : colors.success },
+              ]}
+            >
+              {formatCurrency(Math.abs(totals.net))}
+            </Text>
+          </View>
+
+          {/* 3-column totals strip */}
+          <View style={styles.stmtTotals}>
+            <View style={styles.stmtTotalsCol}>
+              <Text style={styles.stmtTotalsLabel}>TOTAL</Text>
+              <Text style={styles.stmtTotalsCount}>
+                {(() => {
+                  const q = stmtSearch.trim().toLowerCase();
+                  const n = rows.filter((r) => {
+                    if (stmtKind !== "all" && r.kind !== stmtKind) return false;
+                    if (!q) return true;
+                    return rowSearchText(r).includes(q);
+                  }).length;
+                  return n;
+                })()}{" "}
+                Entries
+              </Text>
+            </View>
+            <View style={styles.stmtTotalsCol}>
+              <Text style={styles.stmtTotalsLabel}>YOU GAVE</Text>
+              <Text style={[styles.stmtTotalsValue, { color: colors.error }]}>
+                {formatCurrency(totals.totalDebit)}
+              </Text>
+            </View>
+            <View style={styles.stmtTotalsCol}>
+              <Text style={styles.stmtTotalsLabel}>YOU GOT</Text>
+              <Text style={[styles.stmtTotalsValue, { color: colors.success }]}>
+                {formatCurrency(totals.totalCredit + totals.advance)}
+              </Text>
+            </View>
+          </View>
+
+        {/* Entries list — bank-statement style rows */}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: spacing.lg }}
+        >
+          {(() => {
+            const q = stmtSearch.trim().toLowerCase();
+            const shown = rows.filter((r) => {
+              if (stmtKind !== "all" && r.kind !== stmtKind) return false;
+              if (!q) return true;
+              return rowSearchText(r).includes(q);
+            });
+            if (shown.length === 0) {
+              return (
+                <Text style={styles.stmtListEmpty}>
+                  {rows.length === 0
+                    ? "No transactions in this period"
+                    : "No entries match your search"}
+                </Text>
+              );
+            }
+            return shown.map((row) => {
+              const isPay = row.kind === "payment";
+              const isInv = row.kind === "invoice";
+              const amt = isPay
+                ? Number(row.amount) || 0
+                : Number(isInv ? row.total : row.amount) || 0;
+              const bal = balanceByRow.get(`${row.kind}:${row.id}`);
+              const line1 = isPay
+                ? row.receiptNo || paySerials.get(row.id) || "Payment Received"
+                : isInv
+                  ? `${formatInvNo(row.number)}`
+                  : `${materialName(row.materialId, row.materialName)}${
+                      row.quantity ? ` (${row.quantity}×${row.rate ?? "—"})` : ""
+                    }`;
+              const line2 = isPay
+                ? [row.method, (row as { note?: string }).note].filter(Boolean).join(" · ")
+                : isInv
+                  ? `${row.items.length} item${row.items.length === 1 ? "" : "s"}`
+                  : [
+                      vehicleNum(row.vehicleId, row.vehicleNumber),
+                      (row as { siteLandmark?: string }).siteLandmark,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+              return (
+                <View
+                  key={`${row.kind}-${row.id}`}
+                  style={styles.stmtEntry}
+                  testID={`stmt-row-${row.kind}-${row.id}`}
+                >
+                  <View style={styles.stmtEntryLeft}>
+                    <Text style={styles.stmtEntryDate}>{ddMmmYy(row.date)}</Text>
+                    {bal !== undefined ? (
+                      <View style={styles.stmtBalChip}>
+                        <Text style={styles.stmtBalText}>
+                          Bal. {formatCurrency(Math.abs(bal))}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.stmtEntryDesc} numberOfLines={2}>
+                      {line1}
+                    </Text>
+                    {line2 ? (
+                      <Text style={styles.stmtEntrySub} numberOfLines={1}>
+                        {line2}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View
+                    style={[
+                      styles.stmtAmtCell,
+                      !isPay && { backgroundColor: colors.errorBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stmtAmtText,
+                        { color: isPay ? colors.success : colors.error },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                    >
+                      {formatCurrency(amt)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            });
+          })()}
+        </ScrollView>
+
+          {/* Actions — Preview opens the PDF preview; Share → WhatsApp;
+              Download → PDF via the OS share sheet (web: Save-as-PDF tab). */}
+          <View
+            style={[
+              styles.stmtActBar,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            ]}
+          >
+            <Pressable
+              testID="stmt-act-download"
+              onPress={onStmtDownload}
+              disabled={stmtActBusy !== ""}
+              style={({ pressed }) => [
+                styles.stmtActBtn,
+                styles.stmtActOutline,
+                (pressed || stmtActBusy !== "") && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons
+                name="download-outline"
+                size={15}
+                color={colors.brand}
+              />
+              <Text style={styles.stmtActOutlineText}>
+                {stmtActBusy === "download" ? "Preparing…" : "Download"}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="stmt-act-share"
+              onPress={onStmtShare}
+              disabled={stmtActBusy !== ""}
+              style={({ pressed }) => [
+                styles.stmtActBtn,
+                styles.stmtActShare,
+                (pressed || stmtActBusy !== "") && { opacity: 0.85 },
+              ]}
+            >
+              <Ionicons name="logo-whatsapp" size={15} color="#FFFFFF" />
+              <Text style={styles.stmtActShareText}>
+                {stmtActBusy === "share" ? "Preparing…" : "Share"}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="stmt-act-preview"
+              onPress={onOpenPreview}
+              style={({ pressed }) => [
+                styles.stmtActBtn,
+                styles.stmtActPrimary,
+                pressed && { opacity: 0.9 },
+              ]}
+            >
+              <Ionicons name="eye-outline" size={15} color="#FFFFFF" />
+              <Text style={styles.stmtActPrimaryText}>Preview</Text>
+            </Pressable>
+          </View>
+
+          {/* Entry-type filter picker (All / Trips / Payments / Invoices) */}
+          <ActionSheet
+            testID="stmt-kind-sheet"
+            visible={stmtKindSheetOpen}
+            onClose={() => setStmtKindSheetOpen(false)}
+            title="Show entries"
+            actions={(
+              [
+                ["all", "All", "📒"],
+                ["trip", "Trips", "🚚"],
+                ["payment", "Payments", "💰"],
+                ["invoice", "Invoices", "🧾"],
+              ] as const
+            ).map(([key, label, icon]) => ({
+              key,
+              label,
+              icon,
+              tone: stmtKind === key ? ("brand" as const) : ("default" as const),
+              testID: `stmt-kind-${key}`,
+              onPress: () => {
+                setStmtKind(key);
+                setStmtKindSheetOpen(false);
+              },
+            }))}
+          />
+        </View>
       </Modal>
 
 
@@ -2468,6 +2920,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.md,
   },
+  shareCtaRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  shareCtaFlex: {
+    flex: 1,
+    marginTop: 0,
+  },
+  shareQuickBtn: {
+    width: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   shareCtaIcon: { color: colors.brand, fontSize: 16, fontWeight: "800" },
   shareCtaText: { color: colors.brand, fontWeight: "800" },
   pdfPreviewHead: {
@@ -2879,8 +3348,229 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
-  modalSub: {
-    fontSize: 12,
+  // Statement List screen (Oct 2026, reference-style redesign):
+  // date cards → search+filter → net-balance hero → 3-col totals →
+  // bank-statement rows → Preview/Share/Download bar.
+  stmtDateRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  stmtDateCard: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+  },
+  stmtDateLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  stmtDateValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.brand,
+    marginTop: 1,
+  },
+  stmtSearchRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  stmtSearchBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs + 2,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+  },
+  stmtSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.onSurface,
+    paddingVertical: 0,
+  },
+  stmtKindChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+  },
+  stmtKindText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.brand,
+  },
+  stmtHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  stmtHeroLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.onSurfaceSecondary,
+  },
+  stmtHeroValue: {
+    fontSize: 26,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  stmtTotals: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  stmtTotalsCol: {
+    flex: 1,
+  },
+  stmtTotalsLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.muted,
+    letterSpacing: 0.4,
+  },
+  stmtTotalsCount: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+    marginTop: 2,
+  },
+  stmtTotalsValue: {
+    fontSize: 14,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  stmtListEmpty: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: "center",
+    paddingVertical: spacing.xl,
+    fontWeight: "600",
+  },
+  stmtEntry: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+  stmtEntryLeft: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.sm,
+  },
+  stmtEntryDate: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  stmtBalChip: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginTop: 4,
+  },
+  stmtBalText: {
+    fontSize: 10,
+    fontWeight: "600",
+    color: colors.muted,
+  },
+  stmtEntryDesc: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.onSurface,
+    marginTop: 6,
+  },
+  stmtEntrySub: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  stmtAmtCell: {
+    minWidth: 108,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.sm,
+  },
+  stmtAmtText: {
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  stmtActBar: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  stmtActBtn: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: radius.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  stmtActPrimary: {
+    backgroundColor: colors.brand,
+  },
+  stmtActPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  stmtActShare: {
+    backgroundColor: colors.success,
+  },
+  stmtActShareText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  stmtActOutline: {
+    borderWidth: 1,
+    borderColor: colors.brand,
+    backgroundColor: colors.surface,
+  },
+  stmtActOutlineText: {
+    color: colors.brand,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  modalSub: {    fontSize: 12,
     color: colors.muted,
     marginTop: 2,
   },
