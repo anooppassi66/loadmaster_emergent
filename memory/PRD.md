@@ -1,6 +1,18 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Active-tab underline removed)
+- Removed the small blue underline bar below the active bottom-nav item (`BottomTabBar.tsx` — both the render and the `underline` style). Active state is now ONLY the rounded pill background, per client request.
+
+
+
+## Latest changes (Oct 2026 — Tab bar icon-text spacing + Android radius root fix)
+- **Active-pill radius root cause** (facebook/react-native#52415): a view whose background toggles TRANSPARENT→colour loses its borderRadius on Android — exactly the active-tab pill. Fix: the pill now always carries a base `backgroundColor: colors.surface` (invisible against the white bar) and swaps to `brandTertiary` when active — opaque→opaque, so corners stay rounded in Expo Go. (Combined with the earlier 999→18 radius change.)
+- **Icon↔label gap**: Android's default font padding inflated the gap vs web. Tab labels + Create Bill label now use `includeFontPadding: false` + `lineHeight: 13`, `marginTop: 1`, item `gap: 1` — identical tight spacing on Android/iOS/web, WhatsApp-clean.
+- Verified on web preview (unchanged, tighter); device fixes apply on Expo Go reload — no rebuild needed.
+
+
+
 ## Latest changes (Oct 2026 — Home header/hero colour seam removed)
 - The fixed header and the hero block both used the same navy gradient but DIAGONALLY (0,0→1,1), so the header's bottom edge never matched the hero's top edge → a visible two-tone seam (client screenshot, Prasara Aggregates dashboard). Fix: header is now solid `colors.brand`, hero gradient is vertical (0,0→0,1) starting at exactly `colors.brand` — one continuous navy surface on every screen size. Verified live: no seam.
 

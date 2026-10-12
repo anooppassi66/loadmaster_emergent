@@ -231,7 +231,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
         <Text style={[styles.label, { color: textColor }]}>
           {label}
         </Text>
-        {focused && !disabled ? <View style={styles.underline} /> : null}
+        {/* Active state = rounded pill background only. The small blue
+            underline below the active item was removed per client
+            request (Oct 2026). */}
       </Pressable>
     );
   };
@@ -354,7 +356,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 4,
-    gap: 2,
+    gap: 1,
   },
   centerSlot: {
     // Reserves horizontal room in the tab row for the raised button so the
@@ -369,6 +371,13 @@ const styles = StyleSheet.create({
     // Android in Expo Go (client report, Oct 2026 — active-tab rounded
     // background missing on device, correct in preview).
     borderRadius: 18,
+    // Android radius-loss bug (facebook/react-native#52415): when a
+    // view's background toggles from TRANSPARENT to a colour, Android
+    // drops the borderRadius. The active-tab pill toggles its bg on
+    // focus, so it always keeps this base colour (same as the bar — looks
+    // identical when inactive) and only swaps to brandTertiary when
+    // active. Opaque→opaque keeps the corners rounded on Android.
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 18,
@@ -397,15 +406,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.2,
-    marginTop: 2,
-  },
-  underline: {
-    marginTop: 2,
-    width: 28,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.brandPrimary,
-  },
+    marginTop: 1,
+    // Android adds default font padding around text, which inflated the
+    // icon→label gap vs the web preview (client report, Oct 2026).
+    // includeFontPadding:false + tight lineHeight make the spacing
+    // identical on Android, iOS and web for every tab.
+    includeFontPadding: false,
+    lineHeight: 13,
+  } as any,
   centerBtnWrap: {
     // Full-width overlay only used for centering — `pointerEvents="box-none"`
     // ensures it doesn't swallow taps meant for the tabs behind it. The child
@@ -436,7 +444,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
     color: colors.onSurface,
-    marginTop: 2,
+    marginTop: 1,
     letterSpacing: 0.2,
-  },
+    includeFontPadding: false,
+    lineHeight: 13,
+  } as any,
 });
