@@ -4059,3 +4059,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bottom action bar: Preview button REMOVED (PDF preview still reachable via header ⋯ menu → "View Statement PDF"; onOpenPreview untouched). Only two equal-width buttons remain: Download (white bg, 1.5px brand-blue border, blue document-text-outline PDF icon + blue text) and Share (solid brand-blue bg, white share-social-outline icon + white text). Button height 46→52, gap sm→md, text 13→14/700. stmtActPrimary* styles deleted.
 - Download/Share handlers (onStmtDownload / onStmtShare) NOT touched — same PDF generation and share logic.
 - Verified in preview on Ravi's statement: smaller professional typography + two-button bar render exactly as specced. Lint clean.
+
+## Customer Ledger — Trip/Payment Button Height + DC Chip + Card Fonts (Oct 2026)
+- +Trip / +Payment sticky footer buttons: paddingVertical 9 → 18, text 12.5 → 15 (client asked twice for more height).
+- DC number chip: trip cards now show "DC {dcNo}" in a light-blue pill (brandTertiary bg, brandPrimary text) right next to the TRIP type pill (cardHeaderLeft row, gap sm). Hidden when dcNo is empty; DC text removed from the card description line (no duplicate).
+- Transaction card fonts reduced for a professional look: title 15→14/700, sub 12→11/500, meta 11→10, amount 17→15 (still 800), date/time 11→10, type pill 10→9.5, bal pill 10→9.5/700.
+- Verified in preview on Ravi's ledger: DC 926/DC 925 chips render beside TRIP, taller footer buttons, smaller typography. Lint clean.

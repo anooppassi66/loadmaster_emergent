@@ -1286,13 +1286,24 @@ export default function CustomerLedgerScreen() {
                         pressed && { opacity: 0.9 },
                       ]}
                     >
-                      {/* Header strip — type pill + date/time */}
+                      {/* Header strip — type pill + DC chip + date/time */}
                       <View style={styles.cardHeader}>
-                        <View style={[styles.typePill, { backgroundColor: typeTone + "15" }]}>
-                          <Ionicons name={typeIcon} size={12} color={typeTone} />
-                          <Text style={[styles.typePillText, { color: typeTone }]}>
-                            {typeLabel}
-                          </Text>
+                        <View style={styles.cardHeaderLeft}>
+                          <View style={[styles.typePill, { backgroundColor: typeTone + "15" }]}>
+                            <Ionicons name={typeIcon} size={12} color={typeTone} />
+                            <Text style={[styles.typePillText, { color: typeTone }]}>
+                              {typeLabel}
+                            </Text>
+                          </View>
+                          {/* DC number chip next to TRIP (client request,
+                              Oct 2026) — only when a DC number exists. */}
+                          {row.kind === "trip" && row.dcNo ? (
+                            <View style={styles.dcChip}>
+                              <Text style={styles.dcChipText}>
+                                DC {row.dcNo}
+                              </Text>
+                            </View>
+                          ) : null}
                         </View>
                         <Text style={styles.cardMetaRight}>
                           {formatDate(row.date)}
@@ -1309,12 +1320,13 @@ export default function CustomerLedgerScreen() {
                               <Text style={styles.cardTitle} numberOfLines={1}>
                                 {materialName(row.materialId, row.materialName)}
                               </Text>
-                              <Text style={styles.cardSub} numberOfLines={1}>
-                                DC {row.dcNo || "—"}
-                                {row.quantity
-                                  ? `  ${row.quantity} Ton × ${formatCurrency(row.rate)}`
-                                  : ""}
-                              </Text>
+                              {/* DC number moved up to the TRIP chip row —
+                                  never repeated here (client request). */}
+                              {row.quantity ? (
+                                <Text style={styles.cardSub} numberOfLines={1}>
+                                  {`${row.quantity} Ton × ${formatCurrency(row.rate)}`}
+                                </Text>
+                              ) : null}
                               {(() => {
                                 const vnum = vehicleNum(row.vehicleId, row.vehicleNumber);
                                 const site =
@@ -2991,6 +3003,26 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 6,
   },
+  cardHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  // DC number chip next to the TRIP pill (client request, Oct 2026) —
+  // light blue background, brand-blue text.
+  dcChip: {
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  dcChipText: {
+    fontSize: 9.5,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    letterSpacing: 0.3,
+  },
   typePill: {
     flexDirection: "row",
     alignItems: "center",
@@ -3000,14 +3032,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   typePillText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: "800",
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   cardMetaRight: {
     fontFamily: monoFont,
-    fontSize: 11,
+    fontSize: 10,
     color: colors.muted,
     fontWeight: "700",
   },
@@ -3019,24 +3051,24 @@ const styles = StyleSheet.create({
   cardBodyLeft: { flex: 1, minWidth: 0 },
   cardBodyRight: { alignItems: "flex-end" },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     color: colors.onSurface,
   },
   cardSub: {
-    fontSize: 12,
+    fontSize: 11,
     color: colors.onSurfaceSecondary,
-    fontWeight: "600",
+    fontWeight: "500",
     marginTop: 2,
   },
   cardMeta: {
-    fontSize: 11,
+    fontSize: 10,
     color: colors.muted,
     marginTop: 2,
   },
   cardAmount: {
     fontFamily: monoFont,
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "800",
   },
   balPill: {
@@ -3048,8 +3080,8 @@ const styles = StyleSheet.create({
   },
   balPillText: {
     fontFamily: monoFont,
-    fontSize: 10,
-    fontWeight: "800",
+    fontSize: 9.5,
+    fontWeight: "700",
     color: colors.onSurfaceSecondary,
     letterSpacing: 0.3,
   },
@@ -3081,14 +3113,14 @@ const styles = StyleSheet.create({
   },
   footerBtn: {
     flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 18,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
-    gap: 4,
+    gap: 6,
   },
-  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
+  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
   menuBtn: {
     width: 40,
     height: 40,
