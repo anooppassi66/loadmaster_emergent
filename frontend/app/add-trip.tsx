@@ -29,7 +29,6 @@ import {
   listMaterials,
   listTrips,
   listVehicles,
-  nextDcNo,
   pushSystemNotification,
   StorageQuotaError,
   updateTrip,
@@ -357,12 +356,8 @@ export default function AddTripScreen() {
     }
     setHiddenSites(hidden);
     setPastSites(sites.filter((s) => !hidden.has(s.toLowerCase())));
-    // Auto-suggest the next DC number for a brand-new trip. Never overwrite
-    // something the user already typed (functional update keeps `cur`).
-    if (!params.editId) {
-      const nextDc = await nextDcNo();
-      setDcNo((cur) => cur || nextDc);
-    }
+    // DC numbers are NOT suggested or assigned here anymore (client
+    // spec, Oct 2026) — the backend generates one only at Trip End.
     // If we just returned from an inline "+ Add New" picker flow, auto-select
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
@@ -390,7 +385,7 @@ export default function AddTripScreen() {
     if (newLp && lps.some((x) => x.id === newLp)) {
       setLoadingPointId(newLp);
     }
-  }, [params.editId]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -450,7 +445,7 @@ export default function AddTripScreen() {
       setMaterialId(t.materialId);
       setVehicleId(t.vehicleId ?? null);
       setDriverId(t.driverId ?? null);
-      setDcNo(t.dcNo || (await nextDcNo()));
+      setDcNo(t.dcNo || "");
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
@@ -842,23 +837,11 @@ export default function AddTripScreen() {
     // speaks tons so downstream ledgers/PDFs stay consistent.
     const saleTons = toTonPair(qty, rate);
     const purchaseTons = toTonPair(purchaseQty, purchaseRate);
-    // DC re-claim at save time: the number shown while the form was open
-    // may have been taken by another trip since (two forms open, or a
-    // sync from another device). Never save a duplicate — bump to the
-    // next free number instead. Existing trips always keep their DC.
-    let dcToSave = dcNo;
-    if (!editing) {
-      const all = await listTrips();
-      const taken = all.some(
-        (t) =>
-          String(t.dcNo || "").replace(/[^\d]/g, "") ===
-          String(dcNo || "").replace(/[^\d]/g, ""),
-      );
-      if (!dcNo.trim() || taken) {
-        dcToSave = await nextDcNo();
-        setDcNo(dcToSave);
-      }
-    }
+    // DC numbers are assigned by the BACKEND only at Trip End (status →
+    // "completed") — never here at save (client spec, Oct 2026). Editing
+    // keeps whatever DC the trip already has; new trips stay DC-less
+    // (the form shows "Auto").
+    const dcToSave = dcNo;
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,

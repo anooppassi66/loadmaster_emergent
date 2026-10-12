@@ -247,6 +247,14 @@ export const apiUpdate = <T>(entity: string, id: string, body: any) =>
 export const apiDelete = (entity: string, id: string) =>
   api.del<any>(`/${entity}/${id}`);
 
+/** Fetch the DC number the backend assigned at Trip End (idempotent).
+ *  Throws 409 when the trip hasn't completed yet — callers treat that
+ *  as "no DC yet" and stay quiet. */
+export async function apiAssignTripDc(tripId: string): Promise<string> {
+  const r = await api.post<{ dcNo?: string }>(`/trips/${tripId}/assign-dc`, {});
+  return (r?.dcNo || "").trim();
+}
+
 // Delta sync — returns everything updated since given ISO timestamp
 export type SyncResponse = {
   serverTime: string;

@@ -4079,3 +4079,17 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix in app/add-trip.tsx (new-trip save branch): if params.customerId is present → router.back() (fallback router.replace(`/customer/${params.customerId}`)); otherwise keep the old dismissAll + replace("/(tabs)/trips"). The customer ledger refetches on focus (useFocusEffect load), so the fresh trip appears at once.
 - Verified FULL E2E in preview: Ravi ledger → + Trip → filled full form (site/material 10MM/purchase 23.9×500/sale ×700/vehicle TS31TA0524/driver Ramesh) → Save → landed back on Ravi ledger with new trip DC 928 (−₹16,730) at top, totals updated. Test trip then deleted via UI (books restored).
 - TESTING NOTE: Add Trip form picker options render as role=button aria-label=<label> (data-testid="picker-option-<id>"); drivers in Ravi's tenant: Sand (9000000017), Ramesh (6464648848); vehicles include TS31TA0524.
+
+## DC Number Generation — Backend-Managed, Only at Trip End (Oct 2026)
+- Client spec: DC is NEVER generated at trip create / loading / draft / publish — only when the trip reaches Trip End (status → "completed"). Admin direct Add Trip (published) and supervisor draft→approve also stay DC-less until Trip End.
+- BACKEND (server.py):
+  - `_next_dc_no(adminId)`: atomic per-tenant counter in `db.counters` (_id "dc:<adminId>"), find_one_and_update $inc; first call seeds via $max from the tenant's highest existing DC (deleted trips included — never recycled).
+  - `_assign_dc_on_completion(doc, prior)`: hooked into generic `_create` AND `_update` (PATCH) — covers online saves AND offline outbox replays (pushEntity/pushUpdate both hit these). Only when status=="completed" and dcNo empty; existing DC always preserved (idempotent, one DC per trip).
+  - `POST /api/trips/{id}/assign-dc`: idempotent immediate fetch for the completing device; 409 before Trip End, 404 unknown trip.
+- FRONTEND:
+  - create-new-trip.tsx: quick create saves dcNo "" (cursor removed); stale copy updated ("DC generated only after Trip End").
+  - add-trip.tsx: removed nextDcNo pre-assign at form open AND the save-time re-claim; new trips save dcNo "" (field shows "Auto"); edit keeps existing DC.
+  - TripFlowSheets.tsx EndTripSheet.onEnd: after updateTrip(status completed) calls apiAssignTripDc() and writes the returned DC locally; offline → throws, sync push assigns server-side, next pull brings it down.
+  - api.ts: apiAssignTripDc helper. store.ts: nextDcNo deleted (bumpDcHighWater + high-water key kept for legacy).
+- VERIFIED: curl — published create → no DC; assign-dc pre-completion → 409; PATCH→completed → DC assigned; 2nd completed → next number; re-patch → preserved; idempotent endpoint → same DC. E2E UI — quick create (no DC pill) → Trip Overview Start Loading (still no DC) → End Trip → DC 935 appeared in Trips list AND customer ledger card. Test trip cleaned up after (server row deleted).
+- NOTE: curl DELETE /trips hard-deleted the test row so no tombstone — any device that pulled it during the test drops it at next full sync.

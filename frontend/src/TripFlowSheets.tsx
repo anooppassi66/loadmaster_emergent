@@ -63,6 +63,7 @@ import {
   updateTrip,
 } from "./store";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "./geo";
+import { apiAssignTripDc } from "./api";
 import type { Driver, LoadingPoint, Trip, Vehicle } from "./types";
 import { useToast } from "./Toast";
 
@@ -1102,6 +1103,16 @@ export function EndTripSheet({
             : new Date().toISOString(),
         status: "completed",
       });
+      // The DC number is born at Trip End (client spec, Oct 2026) — the
+      // backend assigned it atomically inside the update above. Fetch it
+      // straight away so THIS device shows the DC immediately; offline
+      // this call throws and the number arrives with the next sync pull.
+      try {
+        const dc = await apiAssignTripDc(trip.id);
+        if (dc) await updateTrip(trip.id, { dcNo: dc } as any);
+      } catch {
+        /* offline — the backend assigns on the sync push of the update */
+      }
       toast.success(
         mode === "edit"
           ? "Delivery details updated"

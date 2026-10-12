@@ -1994,6 +1994,8 @@ def make_crud(name: str, collection: str, ModelCls):
                     payload["dcNo"] = str((max(nums) if nums else 0) + 1)
         if collection == "trips":
             await _enforce_single_active_trip(None, payload, actor)
+            # DC numbers are born only at Trip End (status "completed").
+            await _assign_dc_on_completion(payload)
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so
         # strip it before returning (FastAPI can't serialize ObjectId).
@@ -2013,6 +2015,13 @@ def make_crud(name: str, collection: str, ModelCls):
         body["updatedAt"] = now_iso()
         if collection == "trips":
             await _enforce_single_active_trip(oid, body, actor, target)
+            # DC numbers are born only at Trip End: when this patch flips
+            # the trip to "completed" and it has no DC yet, assign one
+            # atomically. An existing DC is always preserved.
+            merged = {**target, **body}
+            await _assign_dc_on_completion(merged, target)
+            if (merged.get("dcNo") or "") != (target.get("dcNo") or ""):
+                body["dcNo"] = merged["dcNo"]
         await db[collection].update_one({"id": oid}, {"$set": body})
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
@@ -2103,6 +2112,78 @@ make_crud("loading_points", "loading_points", LoadingPoint)
 make_crud("vehicles", "vehicles", Vehicle)
 make_crud("drivers", "drivers", Driver)
 make_crud("system_notifications", "system_notifications", SystemNotification)
+# ─── DC NUMBER — born ONLY at Trip End (status → "completed") ────────
+# Client spec (Oct 2026): a DC is never generated at trip create,
+# loading, draft, or publish — only when the loading process finishes
+# and Trip End succeeds. Numbers come from an atomic per-tenant counter
+# so two devices completing trips at the same moment (or an offline
+# outbox replay) can never receive duplicates; the counter is seeded
+# from the tenant's highest existing DC (deleted trips included — a
+# used DC is never recycled). Idempotent: a trip keeps its first DC
+# forever, so every device shows the SAME number after sync.
+async def _next_dc_no(adm: str) -> str:
+    key = f"dc:{adm}"
+    counter = await db.counters.find_one({"_id": key})
+    if not counter:
+        nums: List[int] = []
+        async for t in db.trips.find({"adminId": adm}, {"dcNo": 1}):
+            digits = "".join(ch for ch in str(t.get("dcNo") or "") if ch.isdigit())
+            if digits:
+                nums.append(int(digits))
+        await db.counters.update_one(
+            {"_id": key}, {"$max": {"seq": max(nums) if nums else 0}}, upsert=True
+        )
+    doc = await db.counters.find_one_and_update(
+        {"_id": key},
+        {"$inc": {"seq": 1}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    return str(doc["seq"])
+
+
+async def _assign_dc_on_completion(
+    doc: Dict[str, Any], prior: Optional[Dict[str, Any]] = None
+) -> None:
+    """Mutate `doc` in place: when the trip reaches status "completed"
+    and has no DC yet, assign the next atomic number. Any existing DC
+    (on the doc or the stored record) is preserved verbatim."""
+    if (doc.get("status") or "") != "completed":
+        return
+    kept = str((prior or {}).get("dcNo") or "").strip() or str(
+        doc.get("dcNo") or ""
+    ).strip()
+    if kept:
+        doc["dcNo"] = kept
+        return
+    adm = doc.get("adminId") or (prior or {}).get("adminId")
+    if not adm:
+        return
+    doc["dcNo"] = await _next_dc_no(str(adm))
+
+
+@api.post("/trips/{oid}/assign-dc", name="assign_trip_dc")
+async def _assign_trip_dc(
+    oid: str, actor: Optional[Dict[str, Any]] = Depends(require_active_user)
+):
+    """Immediate, idempotent DC fetch right after Trip End so the
+    completing device shows the number without waiting for a sync pull.
+    409 when the trip hasn't reached Trip End yet — DCs are never handed
+    out early."""
+    t = await db.trips.find_one({"id": oid})
+    if not t:
+        raise HTTPException(404, "trip not found")
+    if str(t.get("dcNo") or "").strip():
+        return {"dcNo": t["dcNo"]}
+    if (t.get("status") or "") != "completed":
+        raise HTTPException(409, "DC number is generated only after Trip End")
+    dc = await _next_dc_no(str(t.get("adminId") or ""))
+    await db.trips.update_one(
+        {"id": oid}, {"$set": {"dcNo": dc, "updatedAt": now_iso()}}
+    )
+    return {"dcNo": dc}
+
+
 make_crud("trips", "trips", Trip)
 make_crud("payments", "payments", Payment)
 make_crud("expenses", "expenses", Expense)

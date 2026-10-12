@@ -1369,30 +1369,13 @@ export async function deleteTrip(id: string): Promise<void> {
 }
 
 // ------------------ DC number sequence ------------------
-/** Per-tenant high-water mark for DC numbers. Lives outside the trips
- *  list so DELETING a trip never frees its DC number for reuse. Bumped on
- *  every trip creation; `nextDcNo` returns max(high-water, highest known
- *  trip DC) + 1. Two devices creating trips while BOTH offline can still
- *  pick the same next number — the backend's trip-create endpoint
- *  reassigns those on push and the correction syncs back down. */
+// DC numbers are assigned ONLY by the backend at Trip End (status →
+// "completed") via an atomic per-tenant counter (client spec, Oct 2026)
+// — see _assign_dc_on_completion in server.py. The local high-water
+// mark below survives only so DELETING a trip never frees its DC for
+// reuse by legacy offline flows.
 function dcHighWaterKey(scope: string | null): string {
   return `gsm:dc_highwater:${scope || "all"}`;
-}
-
-export async function nextDcNo(): Promise<string> {
-  const scope = await getMyAdminScope();
-  const list = await listAllTripsRaw();
-  let max = 0;
-  for (const t of list) {
-    if (scope !== null && t.adminId !== scope) continue;
-    const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
-    if (!isNaN(n) && n > max) max = n;
-  }
-  const stored = parseInt(
-    (await AsyncStorage.getItem(dcHighWaterKey(scope))) || "0",
-    10,
-  );
-  return String(Math.max(max, isNaN(stored) ? 0 : stored) + 1);
 }
 
 async function bumpDcHighWater(
