@@ -1810,8 +1810,8 @@ export default function CustomerLedgerScreen() {
               ]}
             >
               <Ionicons
-                name="download-outline"
-                size={15}
+                name="document-text-outline"
+                size={17}
                 color={colors.brand}
               />
               <Text style={styles.stmtActOutlineText}>
@@ -1828,22 +1828,10 @@ export default function CustomerLedgerScreen() {
                 (pressed || stmtActBusy !== "") && { opacity: 0.85 },
               ]}
             >
-              <Ionicons name="logo-whatsapp" size={15} color="#FFFFFF" />
+              <Ionicons name="share-social-outline" size={17} color="#FFFFFF" />
               <Text style={styles.stmtActShareText}>
                 {stmtActBusy === "share" ? "Preparing…" : "Share"}
               </Text>
-            </Pressable>
-            <Pressable
-              testID="stmt-act-preview"
-              onPress={onOpenPreview}
-              style={({ pressed }) => [
-                styles.stmtActBtn,
-                styles.stmtActPrimary,
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <Ionicons name="eye-outline" size={15} color="#FFFFFF" />
-              <Text style={styles.stmtActPrimaryText}>Preview</Text>
             </Pressable>
           </View>
 
@@ -2881,8 +2869,8 @@ const styles = StyleSheet.create({
   pdfPreviewTitle: {
     flex: 1,
     textAlign: "center",
-    fontSize: 15,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
     color: colors.onSurface,
     letterSpacing: 0.2,
     paddingHorizontal: spacing.sm,
@@ -3165,7 +3153,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   stmtGaveAmt: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     color: colors.error,
   },
@@ -3177,7 +3165,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   stmtGotAmt: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     color: colors.success,
   },
@@ -3247,8 +3235,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   stmtDateValue: {
-    fontSize: 14,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.brand,
     marginTop: 1,
   },
@@ -3272,7 +3260,7 @@ const styles = StyleSheet.create({
   },
   stmtSearchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13,
     color: colors.onSurface,
     paddingVertical: 0,
   },
@@ -3289,8 +3277,8 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   stmtKindText: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "600",
     color: colors.brand,
   },
   stmtHero: {
@@ -3302,12 +3290,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   stmtHeroLabel: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "500",
     color: colors.onSurfaceSecondary,
   },
   stmtHeroValue: {
-    fontSize: 26,
+    fontSize: 21,
     fontWeight: "800",
     letterSpacing: -0.5,
   },
@@ -3336,23 +3324,23 @@ const styles = StyleSheet.create({
   },
   stmtTotalsLabel: {
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: "600",
     color: colors.muted,
     letterSpacing: 0.4,
   },
   stmtTotalsCount: {
-    fontSize: 14,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.onSurface,
     marginTop: 2,
   },
   stmtTotalsValue: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "800",
     marginTop: 2,
   },
   stmtListEmpty: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.muted,
     textAlign: "center",
     paddingVertical: spacing.xl,
@@ -3372,8 +3360,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   stmtEntryDate: {
-    fontSize: 14,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.onSurface,
   },
   stmtBalChip: {
@@ -3385,24 +3373,24 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   stmtBalText: {
-    fontSize: 10,
-    fontWeight: "600",
+    fontSize: 9.5,
+    fontWeight: "500",
     color: colors.muted,
   },
   stmtEntryDesc: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "500",
     color: colors.onSurface,
     marginTop: 6,
   },
   stmtEntrySub: {
-    fontSize: 11,
+    fontSize: 10,
     color: colors.muted,
     marginTop: 2,
   },
   stmtActBar: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     backgroundColor: colors.surface,
@@ -3411,38 +3399,32 @@ const styles = StyleSheet.create({
   },
   stmtActBtn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 52,
     borderRadius: radius.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 8,
   },
-  stmtActPrimary: {
-    backgroundColor: colors.brand,
-  },
-  stmtActPrimaryText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "800",
-  },
+  // Share — solid blue, white text/icon (reference design, Oct 2026).
   stmtActShare: {
-    backgroundColor: colors.success,
+    backgroundColor: colors.brand,
   },
   stmtActShareText: {
     color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
   },
+  // Download — white surface, blue border + blue text/icon.
   stmtActOutline: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.brand,
     backgroundColor: colors.surface,
   },
   stmtActOutlineText: {
     color: colors.brand,
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 14,
+    fontWeight: "700",
   },
   modalSub: {    fontSize: 12,
     color: colors.muted,
