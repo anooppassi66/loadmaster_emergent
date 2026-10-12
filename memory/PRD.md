@@ -4073,3 +4073,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Customer Ledger — Footer Button Resize (Oct 2026)
 - Client feedback: after the height increase (18) the +Trip/+Payment buttons looked too big. Settled at paddingVertical 12, text 13.5/700 — professional middle ground between the original 9 and 18.
+
+## + Trip from Customer Page — Return to Customer After Save (Oct 2026)
+- Client request: trips added from a customer page must NOT navigate to the Trips tab; they must land back on the same customer page with the new trip visible immediately.
+- Fix in app/add-trip.tsx (new-trip save branch): if params.customerId is present → router.back() (fallback router.replace(`/customer/${params.customerId}`)); otherwise keep the old dismissAll + replace("/(tabs)/trips"). The customer ledger refetches on focus (useFocusEffect load), so the fresh trip appears at once.
+- Verified FULL E2E in preview: Ravi ledger → + Trip → filled full form (site/material 10MM/purchase 23.9×500/sale ×700/vehicle TS31TA0524/driver Ramesh) → Save → landed back on Ravi ledger with new trip DC 928 (−₹16,730) at top, totals updated. Test trip then deleted via UI (books restored).
+- TESTING NOTE: Add Trip form picker options render as role=button aria-label=<label> (data-testid="picker-option-<id>"); drivers in Ravi's tenant: Sand (9000000017), Ramesh (6464648848); vehicles include TS31TA0524.

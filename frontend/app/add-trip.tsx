@@ -1015,15 +1015,22 @@ export default function AddTripScreen() {
         toast.success(
           `${isSupervisor ? "Trip saved as DRAFT — pending admin approval" : "Trip added successfully"}${bhattaToast(bhatta)}`,
         );
-        // Land on the Trips tab so the user immediately sees the fresh trip
-        // at the top (Trips list is sorted newest-created first). Falling back
-        // to router.back() would return them to Home Quick Actions instead.
-        try {
-          if (router.canDismiss?.()) router.dismissAll();
-        } catch {
-          /* noop */
+        // Land back where the trip was started: trips added from a
+        // customer page ("/customer/[id]" → + Trip) return to THAT
+        // customer so the fresh trip shows in their list immediately —
+        // the ledger refetches on focus (client request, Oct 2026).
+        // Trips started elsewhere keep landing on the Trips tab.
+        if (params.customerId) {
+          if (router.canGoBack()) router.back();
+          else router.replace(`/customer/${params.customerId}`);
+        } else {
+          try {
+            if (router.canDismiss?.()) router.dismissAll();
+          } catch {
+            /* noop */
+          }
+          router.replace("/(tabs)/trips");
         }
-        router.replace("/(tabs)/trips");
       }
     };
     try {
