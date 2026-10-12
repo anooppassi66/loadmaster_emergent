@@ -152,31 +152,27 @@ export default function CustomerLedgerScreen() {
   const [brandLogo, setBrandLogo] = useState<string>("");
 
   // Date range filter for the ledger (also drives the PDF export).
-  // Set ONLY from the "View Statements" bottom sheet (client request,
-  // Oct 2026) — the on-page filter chips were removed.
+  // Set from the inline preset chips on the Statement screen (client
+  // request, Oct 2026 — presets live directly on the page, no popup).
   type FilterMode = "all" | "last_month" | "custom";
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
   const [filterFrom, setFilterFrom] = useState<string>(""); // DD-MM-YYYY
   const [filterTo, setFilterTo] = useState<string>(""); // DD-MM-YYYY
-  // Which preset the user last picked in the View Statements sheet —
-  // drives the selection indicator shown next to that option.
+  // Which preset the user last picked — drives the active chip in the
+  // inline date-range row on the Statement screen.
   type StmtFilter = "all" | "yesterday" | "today" | "mtd" | "prev_month";
   const [stmtFilter, setStmtFilter] = useState<StmtFilter>("all");
-  const [stmtSheetOpen, setStmtSheetOpen] = useState(false);
-  // Statement List screen (client-requested flow, Oct 2026): picking a
-  // preset in the View Statements sheet opens THIS full-screen list of
-  // the window's transactions — the PDF preview opens only when the
-  // user taps Preview there (was: straight to the PDF preview).
+  // Statement List screen (client-requested flow, Oct 2026): "View
+  // Statements" opens THIS full-screen list of the window's transactions
+  // — the PDF preview opens only when the user taps Preview there.
   const [stmtListOpen, setStmtListOpen] = useState(false);
   const [stmtActBusy, setStmtActBusy] = useState<"" | "share" | "download">("");
   // Busy flag for the one-tap "share full statement" icon next to
   // View Statements (client request, Oct 2026).
   const [quickShareBusy, setQuickShareBusy] = useState(false);
-  // Statement list screen controls: free-text search + entry-type filter
-  // (reference-design request, Oct 2026).
+  // Statement list screen control: free-text search across both the
+  // YOU GAVE and YOU GOT sections.
   const [stmtSearch, setStmtSearch] = useState("");
-  const [stmtKind, setStmtKind] = useState<"all" | "trip" | "payment" | "invoice">("all");
-  const [stmtKindSheetOpen, setStmtKindSheetOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -303,7 +299,6 @@ export default function CustomerLedgerScreen() {
    */
   const applyStmtFilter = (key: StmtFilter) => {
     setStmtFilter(key);
-    setStmtSheetOpen(false);
     const pad = (n: number) => String(n).padStart(2, "0");
     const toDmy = (d: Date) =>
       `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
@@ -624,79 +619,6 @@ export default function CustomerLedgerScreen() {
     }
   };
   void onSharePdf;
-
-  /** FULL all-time statement HTML — ignores the active View Statements
-      filter. Used by the one-tap share icon next to "View Statements"
-      (client request, Oct 2026: the full ledger must go out in a single
-      tap, without picking a range first). */
-  const buildFullStatementHtml = () => {
-    if (!customer) return "";
-    if ((customer.gstin || "").trim()) {
-      const n = new Date();
-      const y = n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1;
-      return buildGstStatementHTML({
-        business: biz || {
-          name: brandName,
-          address: "",
-          gstin: "",
-          phone: "",
-          email: "",
-          logo: brandLogo || undefined,
-        },
-        customer,
-        invoices,
-        payments,
-        allocations: alloc?.paymentAllocations || {},
-        rangeLabel: `01/04/${y} To 31/03/${y + 1}`,
-      });
-    }
-    return buildLedgerHTML({
-      brandName,
-      brandLogo,
-      customer,
-      trips,
-      payments,
-      invoices,
-      materials,
-      vehicles,
-      drivers,
-    });
-  };
-
-  /** One-tap: share the FULL all-time statement to the customer on
-      WhatsApp — no range picker, no list screen. */
-  const onQuickShareStatement = async () => {
-    if (!customer || quickShareBusy) return;
-    setQuickShareBusy(true);
-    try {
-      const html = buildFullStatementHtml();
-      const summary = (customer.gstin || "").trim()
-        ? buildGstStatementSummary({
-            brandName,
-            customer,
-            invoices,
-            payments,
-            rangeLabel: "All time",
-          })
-        : buildStatementSummary({
-            brandName,
-            customer,
-            trips,
-            payments,
-            invoices,
-          });
-      await shareToWhatsApp({
-        html,
-        summary,
-        phone: customer.phone,
-        filename: `${customer.name}-statement.pdf`,
-      });
-    } catch (e) {
-      console.log("Quick share statement error", e);
-    } finally {
-      setQuickShareBusy(false);
-    }
-  };
 
   /** Statement List screen actions (client flow, Oct 2026):
       View Statements → pick range → statement list → Preview/Share/Download. */
@@ -1210,34 +1132,17 @@ export default function CustomerLedgerScreen() {
             </View>
           ) : null}
 
-          {/* View Statements (opens the range sheet) + one-tap full
-              statement share. Two separate actions, one row. */}
-          <View style={styles.shareCtaRow}>
-            <Pressable
-              testID="ledger-view-pdf-btn"
-              onPress={() => setStmtSheetOpen(true)}
-              style={[styles.shareCta, styles.shareCtaFlex]}
-            >
-              <Ionicons name="document-text" size={20} color={colors.brand} />
-              <Text style={styles.shareCtaText}>View Statements</Text>
-            </Pressable>
-            <Pressable
-              testID="ledger-quick-share"
-              onPress={onQuickShareStatement}
-              disabled={quickShareBusy}
-              style={({ pressed }) => [
-                styles.shareQuickBtn,
-                (pressed || quickShareBusy) && { opacity: 0.8 },
-              ]}
-              accessibilityLabel="Share full statement on WhatsApp"
-            >
-              {quickShareBusy ? (
-                <ActivityIndicator size={18} color="#FFFFFF" />
-              ) : (
-                <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
-              )}
-            </Pressable>
-          </View>
+          {/* View Statements → opens the full Statement List screen
+              directly. Date-range presets are inline chips on that
+              screen (client request Oct 2026). */}
+          <Pressable
+            testID="ledger-view-pdf-btn"
+            onPress={() => setStmtListOpen(true)}
+            style={styles.shareCta}
+          >
+            <Ionicons name="document-text" size={20} color={colors.brand} />
+            <Text style={styles.shareCtaText}>View Statements</Text>
+          </Pressable>
 
           {/* Convert Trips → GST Invoice — shown only for GST-typed
               customers with at least one uninvoiced trip. Keeps the
@@ -1592,128 +1497,6 @@ export default function CustomerLedgerScreen() {
       </Modal>
 
 
-      {/* Statement date-range bottom sheet — opened by "View
-          Statements" (client request, Oct 2026). Pick a preset range
-          and the statement preview opens for exactly that window;
-          the last-picked option shows a selection indicator. */}
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-        visible={stmtSheetOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setStmtSheetOpen(false)}
-      >
-        <Pressable
-          testID="stmt-sheet-backdrop"
-          onPress={() => setStmtSheetOpen(false)}
-          style={styles.modalBackdrop}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation?.()}
-            style={[
-              styles.stmtSheet,
-              { paddingBottom: insets.bottom + spacing.md },
-            ]}
-          >
-            <View style={styles.stmtSheetGrabber} />
-            <Text style={styles.stmtSheetTitle}>Statement Date Range</Text>
-            <Text style={styles.stmtSheetSub}>
-              Choose which transactions to include
-            </Text>
-            <View style={{ marginTop: spacing.md }}>
-              {(
-                [
-                  {
-                    key: "yesterday",
-                    label: "Yesterday",
-                    sub: "Only yesterday's transactions",
-                    icon: "arrow-undo-circle-outline",
-                  },
-                  {
-                    key: "today",
-                    label: "Today",
-                    sub: "Only today's transactions",
-                    icon: "today-outline",
-                  },
-                  {
-                    key: "mtd",
-                    label: "Month to Date",
-                    sub: "1st of this month to today",
-                    icon: "calendar-outline",
-                  },
-                  {
-                    key: "prev_month",
-                    label: "Previous Month",
-                    sub: "All of last month",
-                    icon: "calendar-number-outline",
-                  },
-                  {
-                    key: "all",
-                    label: "All",
-                    sub: "Every transaction to date",
-                    icon: "infinite-outline",
-                  },
-                ] as {
-                  key: StmtFilter;
-                  label: string;
-                  sub: string;
-                  icon: string;
-                }[]
-              ).map((o) => {
-                const active = stmtFilter === o.key;
-                return (
-                  <Pressable
-                    key={o.key}
-                    testID={`stmt-filter-${o.key}`}
-                    onPress={() => applyStmtFilter(o.key)}
-                    style={({ pressed }) => [
-                      styles.stmtOption,
-                      active && styles.stmtOptionActive,
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.stmtOptionIconWrap,
-                        active && styles.stmtOptionIconWrapActive,
-                      ]}
-                    >
-                      <Ionicons
-                        name={o.icon as any}
-                        size={18}
-                        color={active ? colors.brand : colors.muted}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={[
-                          styles.stmtOptionLabel,
-                          active && { color: colors.brand },
-                        ]}
-                      >
-                        {o.label}
-                      </Text>
-                      <Text style={styles.stmtOptionSub}>{o.sub}</Text>
-                    </View>
-                    {/* Selection indicator — filled check on the
-                        currently active range */}
-                    <View
-                      style={[styles.stmtRadio, active && styles.stmtRadioActive]}
-                    >
-                      {active ? (
-                        <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                      ) : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-
       {/* Statement List screen — the middle step of the client-approved
           flow (Oct 2026): View Statements → pick range → THIS screen
           (read-only transactions + window summary) → Preview / Share /
@@ -1748,13 +1531,52 @@ export default function CustomerLedgerScreen() {
             <View style={{ width: 36 }} />
           </View>
 
-          {/* Date range cards — tapping either re-opens the preset sheet */}
+          {/* Date range presets — inline on the page (client request,
+              Oct 2026): replaces the old bottom-sheet popup entirely. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={styles.stmtChipRow}
+          >
+            {(
+              [
+                { key: "yesterday", label: "Yesterday" },
+                { key: "today", label: "Today" },
+                { key: "mtd", label: "Month to Date" },
+                { key: "prev_month", label: "Previous Month" },
+                { key: "all", label: "All" },
+              ] as { key: StmtFilter; label: string }[]
+            ).map((o) => {
+              const active = stmtFilter === o.key;
+              return (
+                <Pressable
+                  key={o.key}
+                  testID={`stmt-filter-${o.key}`}
+                  onPress={() => applyStmtFilter(o.key)}
+                  style={({ pressed }) => [
+                    styles.stmtChip,
+                    active && styles.stmtChipActive,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.stmtChipText,
+                      active && styles.stmtChipTextActive,
+                    ]}
+                  >
+                    {o.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Date range cards — read-only display of the window the
+              active preset produced. */}
           <View style={styles.stmtDateRow}>
-            <Pressable
-              testID="stmt-date-start"
-              onPress={() => setStmtSheetOpen(true)}
-              style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
-            >
+            <View testID="stmt-date-start" style={styles.stmtDateCard}>
               <Ionicons name="calendar-outline" size={16} color={colors.brand} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.stmtDateLabel}>START DATE</Text>
@@ -1762,12 +1584,8 @@ export default function CustomerLedgerScreen() {
                   {filterWindow ? formatDate(filterWindow.fromIso) : "Beginning"}
                 </Text>
               </View>
-            </Pressable>
-            <Pressable
-              testID="stmt-date-end"
-              onPress={() => setStmtSheetOpen(true)}
-              style={({ pressed }) => [styles.stmtDateCard, pressed && { opacity: 0.85 }]}
-            >
+            </View>
+            <View testID="stmt-date-end" style={styles.stmtDateCard}>
               <Ionicons name="calendar-outline" size={16} color={colors.brand} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.stmtDateLabel}>END DATE</Text>
@@ -1775,10 +1593,11 @@ export default function CustomerLedgerScreen() {
                   {filterWindow ? formatDate(filterWindow.toIso) : "Today"}
                 </Text>
               </View>
-            </Pressable>
+            </View>
           </View>
 
-          {/* Search + entry-type filter */}
+          {/* Search — spans the full row now that the entry-type
+              ("Show entries") popup is removed (client request). */}
           <View style={styles.stmtSearchRow}>
             <View style={styles.stmtSearchBox}>
               <Ionicons name="search" size={16} color={colors.muted} />
@@ -1792,16 +1611,6 @@ export default function CustomerLedgerScreen() {
                 autoCapitalize="none"
               />
             </View>
-            <Pressable
-              testID="stmt-kind"
-              onPress={() => setStmtKindSheetOpen(true)}
-              style={({ pressed }) => [styles.stmtKindChip, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.stmtKindText}>
-                {stmtKind === "all" ? "All" : stmtKind === "trip" ? "Trips" : stmtKind === "payment" ? "Payments" : "Invoices"}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color={colors.brand} />
-            </Pressable>
           </View>
 
           {/* Net balance hero */}
@@ -1825,7 +1634,6 @@ export default function CustomerLedgerScreen() {
                 {(() => {
                   const q = stmtSearch.trim().toLowerCase();
                   const n = rows.filter((r) => {
-                    if (stmtKind !== "all" && r.kind !== stmtKind) return false;
                     if (!q) return true;
                     return rowSearchText(r).includes(q);
                   }).length;
@@ -1848,19 +1656,19 @@ export default function CustomerLedgerScreen() {
             </View>
           </View>
 
-        {/* Entries list — bank-statement style rows */}
+        {/* Entries — split into YOU GAVE (trips + invoices) and YOU GOT
+            (payments) sections so debit and credit details never mix
+            (client request, Oct 2026). Search filters both sections. */}
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: spacing.lg }}
         >
           {(() => {
             const q = stmtSearch.trim().toLowerCase();
-            const shown = rows.filter((r) => {
-              if (stmtKind !== "all" && r.kind !== stmtKind) return false;
-              if (!q) return true;
-              return rowSearchText(r).includes(q);
-            });
-            if (shown.length === 0) {
+            const matches = (r: Row) => !q || rowSearchText(r).includes(q);
+            const gave = rows.filter((r) => r.kind !== "payment" && matches(r));
+            const got = rows.filter((r) => r.kind === "payment" && matches(r));
+            if (gave.length === 0 && got.length === 0) {
               return (
                 <Text style={styles.stmtListEmpty}>
                   {rows.length === 0
@@ -1869,13 +1677,12 @@ export default function CustomerLedgerScreen() {
                 </Text>
               );
             }
-            return shown.map((row) => {
+            const renderRow = (row: Row) => {
               const isPay = row.kind === "payment";
               const isInv = row.kind === "invoice";
               const amt = isPay
                 ? Number(row.amount) || 0
                 : Number(isInv ? row.total : row.amount) || 0;
-              const bal = balanceByRow.get(`${row.kind}:${row.id}`);
               const line1 = isPay
                 ? row.receiptNo || paySerials.get(row.id) || "Payment Received"
                 : isInv
@@ -1901,13 +1708,6 @@ export default function CustomerLedgerScreen() {
                 >
                   <View style={styles.stmtEntryLeft}>
                     <Text style={styles.stmtEntryDate}>{ddMmmYy(row.date)}</Text>
-                    {bal !== undefined ? (
-                      <View style={styles.stmtBalChip}>
-                        <Text style={styles.stmtBalText}>
-                          Bal. {formatCurrency(Math.abs(bal))}
-                        </Text>
-                      </View>
-                    ) : null}
                     <Text style={styles.stmtEntryDesc} numberOfLines={2}>
                       {line1}
                     </Text>
@@ -1936,7 +1736,52 @@ export default function CustomerLedgerScreen() {
                   </View>
                 </View>
               );
-            });
+            };
+            const renderSection = (
+              title: string,
+              list: Row[],
+              tone: string,
+              testID: string,
+            ) => {
+              if (list.length === 0) return null;
+              const subtotal = list.reduce(
+                (s, r) =>
+                  s +
+                  (Number(
+                    r.kind === "payment"
+                      ? r.amount
+                      : r.kind === "invoice"
+                        ? r.total
+                        : r.amount,
+                  ) || 0),
+                0,
+              );
+              return (
+                <View key={title}>
+                  <View style={styles.stmtSectionHead} testID={testID}>
+                    <View
+                      style={[styles.stmtSectionDot, { backgroundColor: tone }]}
+                    />
+                    <Text style={[styles.stmtSectionTitle, { color: tone }]}>
+                      {title}
+                    </Text>
+                    <Text style={styles.stmtSectionCount}>
+                      {list.length} {list.length === 1 ? "entry" : "entries"}
+                    </Text>
+                    <Text style={[styles.stmtSectionAmt, { color: tone }]}>
+                      {formatCurrency(subtotal)}
+                    </Text>
+                  </View>
+                  {list.map(renderRow)}
+                </View>
+              );
+            };
+            return (
+              <>
+                {renderSection("YOU GAVE", gave, colors.error, "stmt-section-gave")}
+                {renderSection("YOU GOT", got, colors.success, "stmt-section-got")}
+              </>
+            );
           })()}
         </ScrollView>
 
@@ -1996,31 +1841,6 @@ export default function CustomerLedgerScreen() {
             </Pressable>
           </View>
 
-          {/* Entry-type filter picker (All / Trips / Payments / Invoices) */}
-          <ActionSheet
-            testID="stmt-kind-sheet"
-            visible={stmtKindSheetOpen}
-            onClose={() => setStmtKindSheetOpen(false)}
-            title="Show entries"
-            actions={(
-              [
-                ["all", "All", "📒"],
-                ["trip", "Trips", "🚚"],
-                ["payment", "Payments", "💰"],
-                ["invoice", "Invoices", "🧾"],
-              ] as const
-            ).map(([key, label, icon]) => ({
-              key,
-              label,
-              icon,
-              tone: stmtKind === key ? ("brand" as const) : ("default" as const),
-              testID: `stmt-kind-${key}`,
-              onPress: () => {
-                setStmtKind(key);
-                setStmtKindSheetOpen(false);
-              },
-            }))}
-          />
         </View>
       </Modal>
 
@@ -3227,87 +3047,68 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
     marginLeft: 4,
   },
-  // Statement date-range bottom sheet (View Statements, Oct 2026)
-  stmtSheet: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-  },
-  stmtSheetGrabber: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  stmtSheetTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: colors.onSurface,
-    textAlign: "center",
-  },
-  stmtSheetSub: {
-    fontSize: 12,
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 2,
-  },
-  stmtOption: {
+  // Inline date-range preset chips on the Statement screen (Oct 2026 —
+  // replaced the old bottom-sheet popup). Note: fixed radius.md, never
+  // pill — Android drops rounded corners on color-toggling elements.
+  stmtChipRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  stmtChip: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    backgroundColor: colors.surfaceSecondary,
-    paddingVertical: 12,
+    backgroundColor: colors.surface,
     paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.sm,
+    minHeight: 38,
+    justifyContent: "center",
   },
-  stmtOptionActive: {
+  stmtChipActive: {
     borderColor: colors.brand,
     backgroundColor: colors.brandTertiary,
   },
-  stmtOptionIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surfaceTertiary,
-  },
-  stmtOptionIconWrapActive: {
-    backgroundColor: colors.brandSecondary,
-  },
-  stmtOptionLabel: {
-    fontSize: 14,
+  stmtChipText: {
+    fontSize: 13,
     fontWeight: "700",
-    color: colors.onSurface,
-  },
-  stmtOptionSub: {
-    fontSize: 11,
     color: colors.muted,
-    marginTop: 1,
   },
-  stmtRadio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
+  stmtChipTextActive: {
+    color: colors.brand,
+  },
+  // YOU GAVE / YOU GOT section headers in the statement list (Oct 2026 —
+  // debit and credit details shown as separate sections).
+  stmtSectionHead: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surfaceTertiary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
-  stmtRadioActive: {
-    borderColor: colors.brand,
-    backgroundColor: colors.brand,
+  stmtSectionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  stmtSectionTitle: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  stmtSectionCount: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+  },
+  stmtSectionAmt: {
+    fontSize: 14,
+    fontWeight: "800",
   },
   modalBackdrop: {
     flex: 1,
@@ -3404,22 +3205,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     paddingVertical: 0,
   },
-  stmtKindChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    minHeight: 46,
-  },
-  stmtKindText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.brand,
-  },
   stmtHero: {
     flexDirection: "row",
     alignItems: "center",
@@ -3491,19 +3276,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "800",
     color: colors.onSurface,
-  },
-  stmtBalChip: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.surfaceTertiary,
-    borderRadius: 5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    marginTop: 4,
-  },
-  stmtBalText: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: colors.muted,
   },
   stmtEntryDesc: {
     fontSize: 13,

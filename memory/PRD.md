@@ -1,6 +1,14 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Ledger statement entry flow simplified)
+- **Quick WhatsApp share button REMOVED** from the customer balance card (client reversed the one-tap-share request) — only the full-width "View Statements" button remains; `onQuickShareStatement`/`buildFullStatementHtml`/`quickShareBusy` and the shareCtaRow/shareQuickBtn styles deleted.
+- **View Statements now opens the Statement List screen DIRECTLY** — the preset popup no longer shows first. The popup is still reachable by tapping the START/END DATE cards inside the statement screen.
+- **Popup options restyled as input boxes**: each preset row (Yesterday/Today/MTD/Previous Month/All) now looks like the app's text inputs — white surface, 1px border, radius.md, 52px min height (was grey filled rows).
+- Verified live: quick share gone; View Statements → list screen directly (no popup); date card → popup with input-style boxes.
+
+
+
 ## Latest changes (Oct 2026 — Statement List redesign + one-tap full share)
 - **Statement List screen redesigned** (reference-inspired, OkCredit-style): the middle screen after picking a range in View Statements now shows — START/END DATE cards (tap re-opens the preset sheet), **Search entries** box + **All/Trips/Payments/Invoices** filter (ActionSheet), a **Net Balance hero**, a 3-column **TOTAL N Entries / YOU GAVE / YOU GOT** strip, and bank-statement-style entry rows (bold date, running-balance chip, description line, right-aligned amount cell tinted red for debit / green for credit). Bottom bar: Download / Share (WhatsApp) / Preview — Preview opens the existing PDF preview.
 - **One-tap full-statement share**: a WhatsApp icon button now sits beside "View Statements" on the customer ledger. It builds the FULL all-time statement (ignores the active range filter — FY range label for GST customers) and shares it immediately; spinner while generating. `buildFullStatementHtml` + `onQuickShareStatement` in `/app/frontend/app/customer/[id].tsx`.
@@ -4018,3 +4026,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - New `_send_pin_reset_email` (5-min expiry wording, reset context) mirroring _send_2fa_email.
 - Frontend (`app/forgot-pin.tsx`): step "answer" → "verify". Step 1: +91 fixed country-code box + mobile + Continue. Step 2: masked Gmail card (lock icon, non-editable), Send OTP button → OTP input + "Code expires in 5 minutes" + Verify OTP + Resend OTP with 60s countdown. Step 3 labels: "Enter/Confirm New 4-Digit PIN". Done: "PIN Reset Successfully — Login with your new PIN".
 - Verified FULL E2E in preview with real backend+Resend: masked gmail shown, OTP emailed & read from Mongo, resend cooldown 429, wrong-code attempt counter, token single-use, login with PIN intact (reset to same PIN 1111 — test creds unchanged).
+
+## Statement Screen — Inline Date Range + YOU GAVE/YOU GOT Sections (Oct 2026)
+- Client request: move the Date Range presets (Yesterday, Today, Month to Date, Previous Month, All) directly onto the Customer Statement page; remove the old "Statement Date Range" bottom sheet popup AND the "Show entries" (All/Trips/Payments/Invoices) ActionSheet popup. Also split statement entries into two clearly separated sections: YOU GAVE (trips + invoices, red) and YOU GOT (payments, green) — never mixed.
+- `app/customer/[id].tsx` changes:
+  - Removed the stmtSheet date-range Modal entirely (and stmtSheetOpen state); "View Statements" already opened the statement screen directly.
+  - Inline horizontal-scroll preset chips (stmt-filter-yesterday/today/mtd/prev_month/all testIDs preserved) at top of the Statement screen; tapping applies the window via applyStmtFilter (which no longer closes a sheet).
+  - START/END date cards are now read-only displays of the active window (no popup on tap).
+  - Removed the "Show entries" kind chip + ActionSheet + stmtKind state; search box spans the full row and filters both sections.
+  - Entries list split into YOU GAVE / YOU GOT section headers (dot + title + count + subtotal) rendered by renderSection(); per-row "Bal." chips removed in the statement (running balance is meaningless across split sections) — main ledger Bal chips untouched.
+  - Unused styles (stmtSheet*/stmtOption*/stmtRadio*/stmtKind*/stmtBal*) deleted; new stmtChip*/stmtSection* styles use radius.md (never pill — Android border-radius bug).
+- Verified in preview (login as Ravi 9666505054/2288 — Super Admin is 2FA-gated): All view shows both sections with correct subtotals; Today chip → 0 entries empty state; Month to Date chip → START 01/10/2026 highlighted active. Lint clean.
