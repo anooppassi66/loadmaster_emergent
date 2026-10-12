@@ -1,6 +1,11 @@
 # GSM Suppliers — Product Requirements
 
 
+## Latest changes (Oct 2026 — Ledger footer "Invoices" button removed)
+- Customer ledger (`/app/frontend/app/customer/[id].tsx`) sticky footer now has only **+ Trip** and **+ Payment**. The GST-customer-only "Invoices" button was removed per client request, along with its now-unreachable invoice-list modal, `invListOpen` state, and `invList*` styles (dead code cleanup). Invoice cards in the timeline remain tappable; the full invoice list lives under Manage → Invoice. Verified live on a GST customer (Sandeep): footer shows 2 buttons, `ledger-view-invoices` count = 0.
+
+
+
 ## Latest changes (Oct 2026 — Active-tab underline removed)
 - Removed the small blue underline bar below the active bottom-nav item (`BottomTabBar.tsx` — both the render and the `underline` style). Active state is now ONLY the rounded pill background, per client request.
 
