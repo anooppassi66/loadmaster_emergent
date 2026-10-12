@@ -41,6 +41,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
+import { BillPhotoField } from "../src/BillPhotoField";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
@@ -120,6 +121,9 @@ export default function AddTripScreen() {
   const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
   const [dcNo, setDcNo] = useState("");
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
+  // Optional proof-of-delivery photo on the SALE card (client request,
+  // Oct 2026) — same podPhoto field the End Trip sheet writes.
+  const [podPhoto, setPodPhoto] = useState<string | undefined>(undefined);
   const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
     undefined,
   );
@@ -448,6 +452,7 @@ export default function AddTripScreen() {
       setDcNo(t.dcNo || "");
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
+      setPodPhoto(t.podPhoto || undefined);
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
       setDeliveryLat(t.deliveryLat ?? null);
@@ -850,6 +855,7 @@ export default function AddTripScreen() {
       dcNo: dcToSave,
       billPhoto,
       royaltyPhoto,
+      podPhoto,
       siteLandmark,
       loadingPointId: loadingPointId || null,
       loadingPointName: selectedLp?.name || undefined,
@@ -1550,6 +1556,16 @@ export default function AddTripScreen() {
                 {formatCurrency(saleAmount)}
               </Text>
             </View>
+            {/* Optional POD (proof-of-delivery) photo on the sale card
+                (client request, Oct 2026) — same podPhoto field the End
+                Trip sheet writes; whichever is set last wins. */}
+            <BillPhotoField
+              testID="add-trip-pod-photo"
+              label="POD Photo (Optional)"
+              value={podPhoto}
+              compact
+              onChange={setPodPhoto}
+            />
           </View>
           )}
 

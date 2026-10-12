@@ -4093,3 +4093,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - api.ts: apiAssignTripDc helper. store.ts: nextDcNo deleted (bumpDcHighWater + high-water key kept for legacy).
 - VERIFIED: curl — published create → no DC; assign-dc pre-completion → 409; PATCH→completed → DC assigned; 2nd completed → next number; re-patch → preserved; idempotent endpoint → same DC. E2E UI — quick create (no DC pill) → Trip Overview Start Loading (still no DC) → End Trip → DC 935 appeared in Trips list AND customer ledger card. Test trip cleaned up after (server row deleted).
 - NOTE: curl DELETE /trips hard-deleted the test row so no tombstone — any device that pulled it during the test drops it at next full sync.
+
+## Add Trip — Optional POD Photo in Sale Quantity Card (Oct 2026)
+- Client request: optional POD (proof-of-delivery) photo upload inside the SALE QUANTITY card of the Add Trip form, below the Total Amount pill.
+- Implementation (add-trip.tsx only — backend Trip model and frontend Trip type already had podPhoto from the End Trip sheet):
+  - New `podPhoto` state + `setPodPhoto(t.podPhoto)` on edit-load + `podPhoto` in the save payload.
+  - Reused the existing `BillPhotoField` component (label "POD Photo (Optional)", compact, testID add-trip-pod-photo) — same camera/gallery picker with permission handling as Weight Slip/Royalty photos.
+  - Same podPhoto field the End Trip sheet writes; whichever is set last wins. Photos are intentionally NOT part of the form draft (existing convention for data-URI heaviness).
+- Verified in preview: POD PHOTO (OPTIONAL) input renders inside the Sale card. Lint clean.
