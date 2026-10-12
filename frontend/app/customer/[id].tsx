@@ -3130,14 +3130,14 @@ const styles = StyleSheet.create({
   },
   footerBtn: {
     flex: 1,
-    paddingVertical: 18,
+    paddingVertical: 12,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 6,
   },
-  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  footerBtnText: { color: "#fff", fontWeight: "700", fontSize: 13.5 },
   menuBtn: {
     width: 40,
     height: 40,

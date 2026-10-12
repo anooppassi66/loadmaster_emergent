@@ -4070,3 +4070,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Bug: statement list payment rows showed "PhonePe · PhonePe" / "Cash · Cash" because line2 joined method + auto-note blindly (auto-note copies the method).
 - Fix in customer/[id].tsx statement rows: same dedupe as ledger cards — if method == note (case-insensitive) show once; if one contains the other show the more specific; only join with " · " when genuinely different. Applies to all modes (UPI, GPay, Bank Transfer, etc.).
 - Verified in preview: no "X · X" duplicates remain. Lint clean.
+
+## Customer Ledger — Footer Button Resize (Oct 2026)
+- Client feedback: after the height increase (18) the +Trip/+Payment buttons looked too big. Settled at paddingVertical 12, text 13.5/700 — professional middle ground between the original 9 and 18.
