@@ -2046,6 +2046,40 @@ export default function CustomerLedgerScreen() {
                 },
               ]
             : []),
+          // Royalty / E-Way Bill + POD photos on trip rows (client
+          // request, Oct 2026) — shown only when the photo exists.
+          ...(rowSheet.row && rowSheet.row.kind === "trip" && (rowSheet.row as Trip).royaltyPhoto
+            ? [
+                {
+                  key: "viewRoyalty",
+                  label: "View Royalty Bill",
+                  icon: "📜",
+                  tone: "brand" as const,
+                  testID: "row-view-royalty-photo",
+                  onPress: () => {
+                    const r = rowSheet.row as Trip | null;
+                    if (r && r.kind === "trip" && r.royaltyPhoto)
+                      setBillPreview(r.royaltyPhoto);
+                  },
+                },
+              ]
+            : []),
+          ...(rowSheet.row && rowSheet.row.kind === "trip" && (rowSheet.row as Trip).podPhoto
+            ? [
+                {
+                  key: "viewPod",
+                  label: "View POD Bill",
+                  icon: "📸",
+                  tone: "brand" as const,
+                  testID: "row-view-pod-photo",
+                  onPress: () => {
+                    const r = rowSheet.row as Trip | null;
+                    if (r && r.kind === "trip" && r.podPhoto)
+                      setBillPreview(r.podPhoto);
+                  },
+                },
+              ]
+            : []),
           ...(rowSheet.row?.kind === "invoice"
             ? [
                 {

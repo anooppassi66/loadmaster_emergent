@@ -42,6 +42,7 @@ import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
 import { BillPhotoField } from "../src/BillPhotoField";
+import { apiAssignTripDc } from "../src/api";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
@@ -982,6 +983,25 @@ export default function AddTripScreen() {
       } else {
         const created = await addTrip(payload);
         tripDraft.clear();
+        // Rule A (client, Oct 2026): a direct full-form save is a
+        // complete trip, so the backend assigned its DC inside the
+        // create. The push is fire-and-forget, so retry briefly until
+        // the number lands, then write it locally for instant display.
+        // Offline → retries fail fast and the DC arrives with the next
+        // sync pull instead.
+        if (!isSupervisor) {
+          for (let i = 0; i < 3; i++) {
+            try {
+              const dc = await apiAssignTripDc(created.id);
+              if (dc) {
+                await updateTrip(created.id, { dcNo: dc } as any);
+                break;
+              }
+            } catch {
+              await new Promise((r) => setTimeout(r, 1000));
+            }
+          }
+        }
         const bhatta = await saveAllowance(created.id);
         // Notify admins in the tenant when a supervisor saves a draft
         // trip so the admin can jump to Trips → Drafts and approve it.

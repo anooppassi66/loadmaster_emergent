@@ -4104,3 +4104,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Add Trip — POD Photo Alignment Fix (Oct 2026)
 - POD label was jammed against the Total Amount pill. Wrapped the BillPhotoField in a View with marginTop: spacing.md. Verified in preview: proper gap between pill → label → Choose Photo button.
+
+## DC Rule A + Trip Popup Photo Viewer + Duplicate Fix (Oct 2026)
+- Client refined the DC rule: a DIRECT full-form Add Trip save (lands "published" = already complete) earns its DC AT CREATE; quick-create (new) / loading / draft / approve-without-Trip-End stay DC-less. Backend: `_create` hook now calls _assign_dc_on_completion with statuses ("completed","published"); `_update` stays completed-only (approval gets no DC). assign-dc endpoint also accepts published.
+- Self-healing counter: _next_dc_no now skips any number already present on a live trip (older builds can still write a local DC at create, bypassing the counter — this caused a live duplicate 937 during the transition; fixed and cleaned).
+- Backfill: the one live published trip without DC (Ravi's 40MM, ₹18,648) got DC 936 via the assign-dc endpoint.
+- add-trip.tsx: after a direct save, retries apiAssignTripDc up to 3× and writes the DC locally so it shows instantly (offline → next sync pull). E2E verified: new trip got DC 937 immediately.
+- Trip popup (customer ledger row sheet): added "View Royalty Bill" and "View POD Bill" actions (shown only when the photo exists), reusing the full-screen billPreview viewer. Verified with a live trip carrying podPhoto.
+- Cleanup note: a curl DELETE (hard delete) can be resurrected by a client's outbox replay — for test cleanup prefer PATCH {deleted:true} (tombstone propagates via sync pull).

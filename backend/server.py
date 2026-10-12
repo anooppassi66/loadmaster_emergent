@@ -1994,8 +1994,10 @@ def make_crud(name: str, collection: str, ModelCls):
                     payload["dcNo"] = str((max(nums) if nums else 0) + 1)
         if collection == "trips":
             await _enforce_single_active_trip(None, payload, actor)
-            # DC numbers are born only at Trip End (status "completed").
-            await _assign_dc_on_completion(payload)
+            # DC at Trip End ("completed") — plus rule A (client, Oct
+            # 2026): a direct full-form Add Trip save lands "published",
+            # i.e. already complete, so it earns its DC at create.
+            await _assign_dc_on_completion(payload, None, ("completed", "published"))
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so
         # strip it before returning (FastAPI can't serialize ObjectId).
@@ -2133,22 +2135,40 @@ async def _next_dc_no(adm: str) -> str:
         await db.counters.update_one(
             {"_id": key}, {"$max": {"seq": max(nums) if nums else 0}}, upsert=True
         )
-    doc = await db.counters.find_one_and_update(
-        {"_id": key},
-        {"$inc": {"seq": 1}},
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
-    )
-    return str(doc["seq"])
+    # Self-healing: devices on an older build can still write a DC
+    # locally at create time, bypassing this counter — so never hand out
+    # a number that is already on a live trip. Keep incrementing past
+    # any collision (the collision also advances the counter, so the
+    # next call starts above it).
+    while True:
+        doc = await db.counters.find_one_and_update(
+            {"_id": key},
+            {"$inc": {"seq": 1}},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+        cand = str(doc["seq"])
+        clash = await db.trips.find_one(
+            {"adminId": adm, "dcNo": cand, "deleted": {"$ne": True}}
+        )
+        if not clash:
+            return cand
 
 
 async def _assign_dc_on_completion(
-    doc: Dict[str, Any], prior: Optional[Dict[str, Any]] = None
+    doc: Dict[str, Any],
+    prior: Optional[Dict[str, Any]] = None,
+    statuses: tuple = ("completed",),
 ) -> None:
-    """Mutate `doc` in place: when the trip reaches status "completed"
+    """Mutate `doc` in place: when the trip reaches a DC-worthy status
     and has no DC yet, assign the next atomic number. Any existing DC
-    (on the doc or the stored record) is preserved verbatim."""
-    if (doc.get("status") or "") != "completed":
+    (on the doc or the stored record) is preserved verbatim.
+
+    Client spec (Oct 2026): DC-worthy = "completed" (Trip End) always;
+    "published" only at CREATE time — a direct full-form Add Trip save
+    lands already complete, so it gets its DC immediately. Approval of a
+    draft (update → published) deliberately stays DC-less until Trip End."""
+    if (doc.get("status") or "") not in statuses:
         return
     kept = str((prior or {}).get("dcNo") or "").strip() or str(
         doc.get("dcNo") or ""
@@ -2175,8 +2195,10 @@ async def _assign_trip_dc(
         raise HTTPException(404, "trip not found")
     if str(t.get("dcNo") or "").strip():
         return {"dcNo": t["dcNo"]}
-    if (t.get("status") or "") != "completed":
-        raise HTTPException(409, "DC number is generated only after Trip End")
+    if (t.get("status") or "") not in ("completed", "published"):
+        raise HTTPException(
+            409, "DC number is generated only after the trip is completed"
+        )
     dc = await _next_dc_no(str(t.get("adminId") or ""))
     await db.trips.update_one(
         {"id": oid}, {"$set": {"dcNo": dc, "updatedAt": now_iso()}}
