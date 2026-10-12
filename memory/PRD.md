@@ -4101,3 +4101,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Reused the existing `BillPhotoField` component (label "POD Photo (Optional)", compact, testID add-trip-pod-photo) — same camera/gallery picker with permission handling as Weight Slip/Royalty photos.
   - Same podPhoto field the End Trip sheet writes; whichever is set last wins. Photos are intentionally NOT part of the form draft (existing convention for data-URI heaviness).
 - Verified in preview: POD PHOTO (OPTIONAL) input renders inside the Sale card. Lint clean.
+
+## Add Trip — POD Photo Alignment Fix (Oct 2026)
+- POD label was jammed against the Total Amount pill. Wrapped the BillPhotoField in a View with marginTop: spacing.md. Verified in preview: proper gap between pill → label → Choose Photo button.

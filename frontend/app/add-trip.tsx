@@ -1559,13 +1559,15 @@ export default function AddTripScreen() {
             {/* Optional POD (proof-of-delivery) photo on the sale card
                 (client request, Oct 2026) — same podPhoto field the End
                 Trip sheet writes; whichever is set last wins. */}
-            <BillPhotoField
-              testID="add-trip-pod-photo"
-              label="POD Photo (Optional)"
-              value={podPhoto}
-              compact
-              onChange={setPodPhoto}
-            />
+            <View style={{ marginTop: spacing.md }}>
+              <BillPhotoField
+                testID="add-trip-pod-photo"
+                label="POD Photo (Optional)"
+                value={podPhoto}
+                compact
+                onChange={setPodPhoto}
+              />
+            </View>
           </View>
           )}
 
