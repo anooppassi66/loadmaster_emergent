@@ -4131,3 +4131,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - balanceByRow untouched (running balances still computed in date+createdAt chronological order) — Bal pills stay accounting-correct.
 - Verified on Sandeep's ledger: DC 939 (8:46am) now on top, then #003, INV 027, INV 026 — exact order the client asked for. Lint clean.
 - Note: createdAt sort means a back-dated entry shows under its OWN date divider wherever it lands in creation order — accepted per client spec.
+
+## Dummy ₹0 Trips Hidden from Customer Ledger (Oct 2026)
+- Client report (photo): customer C40's ledger showed 4 placeholder trip cards (₹0.00, no DC) created by Create New Trip quick-form — those are loading-pipeline placeholders (status "new"/"loading"), not real transactions yet.
+- Root cause: filteredTrips in customer/[id].tsx had no status filter.
+- Fix: filteredTrips now excludes status "new" and "loading" (legacy trips without status default to published and still show). This one memo feeds the ledger cards, totals, statement screen AND the PDF builders — placeholders vanish from all of them; they reappear automatically once Trip End completes them (status "completed") or they are filled+saved (draft/published). Trip Overview / driver dashboard are untouched (placeholders still visible there for the loading flow).
+- The quick-create button already disables + shows "Creating…" while saving (loading indicator requirement already satisfied).
+- Verified: C40 page now shows "No transactions yet" / TOTAL TRIPS 0. Lint clean.
+- NOTE: app has a PIN re-lock (offline sign-in lockout) that can overlay screens in automation — enter PIN 2288 when "Welcome back Ravindar" appears.

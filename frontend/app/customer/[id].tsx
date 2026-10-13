@@ -275,7 +275,17 @@ export default function CustomerLedgerScreen() {
   };
 
   const filteredTrips = useMemo(
-    () => trips.filter((t) => inWindow(t.date)),
+    () =>
+      trips.filter((t) => {
+        // Placeholder trips still in the loading pipeline (quick-create
+        // "new" / mid-"loading") are NOT ledger entries — they appear
+        // here only after the trip is genuinely completed/saved with
+        // its details (client report, Oct 2026: ₹0 dummy cards showing
+        // on the customer page right after Create New Trip).
+        const st = t.status || "published";
+        if (st === "new" || st === "loading") return false;
+        return inWindow(t.date);
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [trips, filterWindow],
   );
