@@ -367,11 +367,18 @@ export default function CustomerLedgerScreen() {
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
-    // Newest first — the latest invoice lands at the top of the ledger
-    // (client preference). Same-date rows fall back to creation time.
+    // Newest CREATED first (client request, Oct 2026): position is
+    // decided by the entry's creation timestamp, never by its date or
+    // invoice number — a trip added at 8:46am sits above invoices
+    // created at 5:40am, and editing an old entry (which only bumps
+    // updatedAt) never reshuffles the list. Applies to GST and non-GST
+    // customers alike; locally added entries land on top instantly
+    // (createdAt is stamped client-side at creation).
     return combined.sort((a, b) => {
-      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
-      return (a.createdAt || "") > (b.createdAt || "") ? -1 : 1;
+      const ac = a.createdAt || a.date || "";
+      const bc = b.createdAt || b.date || "";
+      if (ac !== bc) return ac > bc ? -1 : 1;
+      return (a.date || "") > (b.date || "") ? -1 : 1;
     });
   }, [filteredTrips, filteredPayments, filteredInvoices]);
 

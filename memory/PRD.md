@@ -4124,3 +4124,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Other sheets audited: TripFlowSheets / Picker / PermissionModal / add-trip footer / bills / create-bill already pad insets.bottom correctly.
 - Verified in web preview: tab bar unchanged, ActionSheet Cancel + all buttons visible (incl. the 3 photo actions). 
 - ⚠️ APK/REAL-DEVICE TESTING PENDING — must be done by the user after generating a build via Publish (agent cannot install APKs). The fix uses runtime detection so it adapts per device; user should verify on their phones (gesture + 3-button nav).
+
+## Customer Ledger — Newest-Created-First Ordering (Oct 2026)
+- Client report (photo): a trip created at 8:46am showed BELOW invoices created at 5:40am — the rows memo sorted by date desc first, and mixed date formats (date-only vs full ISO) made that unreliable.
+- Fix (customer/[id].tsx rows memo): display order is now createdAt DESC (fallback: date desc, then date as tiebreak). Works for GST + non-GST; edits never reshuffle (only updatedAt changes); locally added entries land on top instantly (createdAt stamped client-side); backend-fetched data goes through the same memo.
+- balanceByRow untouched (running balances still computed in date+createdAt chronological order) — Bal pills stay accounting-correct.
+- Verified on Sandeep's ledger: DC 939 (8:46am) now on top, then #003, INV 027, INV 026 — exact order the client asked for. Lint clean.
+- Note: createdAt sort means a back-dated entry shows under its OWN date divider wherever it lands in creation order — accepted per client spec.
