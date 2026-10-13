@@ -6,15 +6,16 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";
 
-// Same Expo Go double-inset guard as BottomTabBar (Oct 2026): Expo Go's
-// Android shell already keeps content above the system nav bar, so the
-// reported bottom inset must NOT be padded again or sheets float with a
-// white gap below them.
-const IS_EXPO_GO = Constants.appOwnership === "expo";
+// Permanent fix (Oct 2026): this Modal uses navigationBarTranslucent, so
+// it ALWAYS draws edge-to-edge and the system nav bar can cover the last
+// row (the client's "Cancel button cut off" photo). The real bottom
+// inset must therefore be padded unconditionally — in every shell
+// (Expo Go, dev build, installed APK), gesture-nav or 3-button-nav.
+// Worst case on a letterboxed shell is a slightly taller sheet, never a
+// cut-off button.
 
 export type SheetAction = {
   key: string;
@@ -56,8 +57,7 @@ export function ActionSheet({
         style={[
           styles.sheet,
           {
-            paddingBottom:
-              (IS_EXPO_GO ? 0 : insets.bottom) + spacing.md,
+            paddingBottom: insets.bottom + spacing.md,
           },
         ]}
       >

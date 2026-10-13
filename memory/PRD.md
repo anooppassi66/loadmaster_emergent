@@ -4112,3 +4112,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - add-trip.tsx: after a direct save, retries apiAssignTripDc up to 3× and writes the DC locally so it shows instantly (offline → next sync pull). E2E verified: new trip got DC 937 immediately.
 - Trip popup (customer ledger row sheet): added "View Royalty Bill" and "View POD Bill" actions (shown only when the photo exists), reusing the full-screen billPreview viewer. Verified with a live trip carrying podPhoto.
 - Cleanup note: a curl DELETE (hard delete) can be resurrected by a client's outbox replay — for test cleanup prefer PATCH {deleted:true} (tombstone propagates via sync pull).
+
+## Bottom Nav Bar + Bottom Sheets — Permanent Safe-Area Fix (Oct 2026)
+- Client photos (Samsung 3-button nav): ActionSheet Cancel button hidden behind system nav; GST invoice detail sheet PDF/Share buttons cut; bottom tab bar unreliable across phones.
+- ROOT CAUSE: the old guard guessed the shell via Constants.appOwnership ("Expo Go ⇒ skip inset"). Wrong on Android-15 Expo Go / edge-to-edge shells — translucent Modals (navigationBarTranslucent) always draw under the system nav bar there, so skipping the inset cut the buttons.
+- PERMANENT FIX — runtime detection, no appOwnership guessing, no per-phone hardcoding:
+  - NEW src/useBottomGuard.ts: useIsEdgeToEdge() compares Dimensions "window" vs "screen" (equal ⇒ drawing edge-to-edge right now); useBottomBarPad(min) = real inset when edge-to-edge, else min.
+  - BottomTabBar.tsx: bottomPad = useBottomBarPad(spacing.sm). Covers Expo Go (letterboxed → no double pad) AND APK/dev builds (edge-to-edge → real inset), gesture + 3-button nav, all screen sizes.
+  - ActionSheet.tsx: translucent modal → ALWAYS insets.bottom + spacing.md (worst case letterboxed = slightly taller sheet, never a cut button). Constants import removed.
+  - gst-statement.tsx invoice detail card: added paddingBottom spacing.lg + insets.bottom.
+  - Other sheets audited: TripFlowSheets / Picker / PermissionModal / add-trip footer / bills / create-bill already pad insets.bottom correctly.
+- Verified in web preview: tab bar unchanged, ActionSheet Cancel + all buttons visible (incl. the 3 photo actions). 
+- ⚠️ APK/REAL-DEVICE TESTING PENDING — must be done by the user after generating a build via Publish (agent cannot install APKs). The fix uses runtime detection so it adapts per device; user should verify on their phones (gesture + 3-button nav).

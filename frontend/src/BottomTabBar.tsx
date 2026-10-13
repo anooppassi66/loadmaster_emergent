@@ -1,7 +1,6 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -10,8 +9,8 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing } from "./theme";
+import { useBottomBarPad } from "./useBottomGuard";
 import { canAccessTab, hasAccess, useAuth } from "./auth";
 import { useToast } from "./Toast";
 import { listTrips } from "./store";
@@ -62,17 +61,7 @@ const TAB_DISABLED_REASON: Record<string, string> = {
 // dark themes so the badge always reads as a distinct create-action.
 const CREATE_BILL_YELLOW = "#F5B301";
 
-// Expo Go's Android shell is NOT edge-to-edge: the app view already ends
-// above the system navigation bar, yet react-native-safe-area-context
-// still reports the bottom inset inside it — so adding insets.bottom as
-// padding DOUBLE-pads the bar and shows the white strip the client
-// reported (Expo Go only; the Emergent preview and standalone builds are
-// edge-to-edge and need the real inset). Detect the shell once and skip
-// the inset padding only there.
-const IS_EXPO_GO = Constants.appOwnership === "expo";
-
 export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const router = useRouter();
   const toast = useToast();
@@ -249,11 +238,13 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
     router.push("/create-bill");
   };
 
-  // Bottom padding below the tab row: real nav-bar inset on edge-to-edge
-  // builds, a small constant inside Expo Go (shell already handles it).
-  const bottomPad = IS_EXPO_GO
-    ? spacing.sm
-    : Math.max(insets.bottom, spacing.sm);
+  // Bottom padding below the tab row (permanent fix, Oct 2026):
+  // runtime edge-to-edge detection (see useBottomGuard) — never guessed
+  // from appOwnership. Real nav-bar inset on edge-to-edge builds
+  // (APK / dev build / Android-15 Expo Go), small constant when the
+  // shell letterboxes the app. Same result on gesture-nav and
+  // 3-button-nav phones, every screen size.
+  const bottomPad = useBottomBarPad(spacing.sm);
 
   return (
     <View

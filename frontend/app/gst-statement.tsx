@@ -628,7 +628,15 @@ export default function GstStatementScreen() {
         onRequestClose={() => setSelected(null)}
       >
         <View style={styles.detailBackdrop}>
-          <View style={styles.detailCard}>
+          {/* translucent Modal → always pad the system nav-bar inset so
+              the PDF/Share buttons never hide behind it (client report,
+              Oct 2026). */}
+          <View
+            style={[
+              styles.detailCard,
+              { paddingBottom: spacing.lg + insets.bottom },
+            ]}
+          >
             {selected ? (
               <>
                 <View style={styles.detailHead}>
