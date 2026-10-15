@@ -4139,3 +4139,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - The quick-create button already disables + shows "Creating…" while saving (loading indicator requirement already satisfied).
 - Verified: C40 page now shows "No transactions yet" / TOTAL TRIPS 0. Lint clean.
 - NOTE: app has a PIN re-lock (offline sign-in lockout) that can overlay screens in automation — enter PIN 2288 when "Welcome back Ravindar" appears.
+
+## Registration — Recovery Question Removed (Oct 2026)
+- register-admin.tsx: removed the entire recovery-question block (dropdown + Answer input + picker ActionSheet), secQ/secA/pickerOpen state, secA validation, securityQuestion/securityAnswer from the addUser payload, SECURITY_QUESTIONS + ActionSheet imports, and the now-unused recovery*/qPicker styles.
+- Forgot-PIN already works via Gmail OTP (recovery question was obsolete). Verified: form goes Confirm PIN → Send OTP & Register, no recovery fields anywhere. Lint clean.

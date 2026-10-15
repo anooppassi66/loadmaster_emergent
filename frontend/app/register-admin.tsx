@@ -16,8 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
-import { ActionSheet } from "../src/ActionSheet";
-import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
 
 // LoadMaster brand colours for the registration-success popup (client
@@ -78,9 +76,6 @@ export default function RegisterAdminScreen() {
   const [pin2, setPin2] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [showPin2, setShowPin2] = useState(false);
-  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
-  const [secA, setSecA] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     businessName?: string;
     name?: string;
@@ -88,7 +83,6 @@ export default function RegisterAdminScreen() {
     phone?: string;
     pin?: string;
     pin2?: string;
-    secA?: string;
   }>({});
   const [busy, setBusy] = useState(false);
 
@@ -167,8 +161,6 @@ export default function RegisterAdminScreen() {
         phone: phone.trim(),
         pin: pin.trim(),
         role: "admin",
-        securityQuestion: secQ,
-        securityAnswer: secA.trim(),
         status: "pending",
         gmail: gmail.trim(),
         businessName: businessName.trim(),
@@ -195,8 +187,6 @@ export default function RegisterAdminScreen() {
       errs.phone = "Enter a 10-digit phone number";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
     if (pin !== pin2) errs.pin2 = "PINs do not match";
-    if (!secA.trim())
-      errs.secA = "Answer is required so you can recover your PIN later";
     setErrors(errs);
     if (Object.keys(errs).length) {
       const first =
@@ -205,8 +195,7 @@ export default function RegisterAdminScreen() {
         errs.gmail ||
         errs.phone ||
         errs.pin ||
-        errs.pin2 ||
-        errs.secA;
+        errs.pin2;
       if (first) toast.show(first, "error");
       return;
     }
@@ -361,47 +350,6 @@ export default function RegisterAdminScreen() {
               error={errors.pin2}
             />
 
-            {/* Recovery question — kept below the primary fields so the form
-                matches the reference layout, while still capturing what we
-                need for the forgot-PIN flow. */}
-            <View style={styles.recoveryBox}>
-              <View style={styles.recoveryHeader}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.recoveryTitle}>Recovery question</Text>
-              </View>
-              <Text style={styles.recoveryHint}>
-                You&apos;ll use this to reset your PIN if you forget it.
-              </Text>
-              <Pressable
-                testID="ra-secq"
-                onPress={() => setPickerOpen(true)}
-                style={styles.qPicker}
-              >
-                <Text style={styles.qPickerText} numberOfLines={2}>
-                  {secQ}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={colors.muted} />
-              </Pressable>
-              <IconField
-                testID="ra-seca"
-                label="Answer"
-                icon="key-outline"
-                placeholder="Something only you would know"
-                value={secA}
-                onChangeText={(t) => {
-                  setSecA(t);
-                  setErrors((e) => ({ ...e, secA: undefined }));
-                }}
-                error={errors.secA}
-                autoCapitalize="none"
-                compact
-              />
-            </View>
-
             <Pressable
               testID="ra-submit"
               onPress={onSubmit}
@@ -438,21 +386,6 @@ export default function RegisterAdminScreen() {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-
-      <ActionSheet
-        testID="ra-secq-sheet"
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Pick a recovery question"
-        actions={SECURITY_QUESTIONS.map((q) => ({
-          key: q,
-          label: q,
-          onPress: () => {
-            setSecQ(q);
-            setPickerOpen(false);
-          },
-        }))}
-      />
 
       {/* OTP verification modal — appears after tapping Send OTP. */}
       <Modal
@@ -729,51 +662,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.error,
     fontWeight: "600",
-  },
-  recoveryBox: {
-    marginTop: 4,
-    marginBottom: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-  },
-  recoveryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  recoveryTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    letterSpacing: 0.2,
-  },
-  recoveryHint: {
-    marginTop: 4,
-    marginBottom: spacing.sm,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
-  },
-  qPicker: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-    marginBottom: spacing.sm,
-  },
-  qPickerText: {
-    flex: 1,
-    color: colors.onSurface,
-    fontSize: 14,
-    fontWeight: "700",
   },
   primaryBtn: {
     backgroundColor: "#FDB913",
