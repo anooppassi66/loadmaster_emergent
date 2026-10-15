@@ -1124,7 +1124,15 @@ async function listAllTripsRaw(): Promise<Trip[]> {
   return readList<Trip>(K.trips);
 }
 export function isPublishedTrip(t: Trip): boolean {
-  return t.status !== "draft";
+  // Trip-End rule (client spec, Oct 2026): a trip counts as a real
+  // business record ONLY after it genuinely completes — status
+  // "completed" (Trip End) or "published" (admin's direct full-form
+  // save). Quick-create placeholders ("new"), mid-loading trips,
+  // supervisor drafts and cancelled trips are invisible to ledgers,
+  // customer cards, dashboard totals, P&L and reminder feeds.
+  // Legacy trips without a status count as published.
+  const st = t.status || "published";
+  return st === "published" || st === "completed";
 }
 export async function listPublishedTrips(): Promise<Trip[]> {
   return (await listTrips()).filter(isPublishedTrip);
