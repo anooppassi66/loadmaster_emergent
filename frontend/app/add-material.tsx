@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addMaterial, deleteMaterial, listMaterials, updateMaterial } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
@@ -126,8 +127,8 @@ export default function AddMaterialScreen() {
           />
           <Field
             testID="add-material-hsn"
-            label="HSN Code (optional — auto-fills GST invoices)"
-            placeholder="e.g. 25051011 for sand, 25171020 for aggregates"
+            label="HSN Code (Optional)"
+            placeholder="Enter HSN Code"
             value={hsn}
             onChangeText={setHsn}
             keyboardType="numeric"
@@ -159,7 +160,9 @@ export default function AddMaterialScreen() {
           ) : (
             items.map((m) => (
               <View key={m.id} style={styles.row} testID={`material-row-${m.id}`}>
-                <View style={styles.dot} />
+                <View style={styles.iconWrap}>
+                  <Ionicons name="cube-outline" size={18} color={colors.brandPrimary} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowText}>{m.name}</Text>
                   {m.hsn ? (
@@ -229,11 +232,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     marginBottom: spacing.sm,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.brandPrimary,
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
   },
   rowText: { color: colors.onSurface, fontSize: 15, fontWeight: "600" },
   rowHsn: {

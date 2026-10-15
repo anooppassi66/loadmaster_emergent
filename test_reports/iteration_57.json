@@ -1,0 +1,55 @@
+{
+  "summary": "Iteration 57 — 'Convert Trips to GST Invoice' BOTTOM SHEET + invoice-date + GST rows + DC sorting (both backend & frontend, live at 390x844, admin Ravi 9666505054/2288, app-lock 2288). BACKEND: 8/8 pytest passed (health, ESSEN INFRA GST data pool, peek-counters read-only, next-invoice sequential + 6-thread concurrent no-dupes, custom invoice date persisted separately from createdAt, no duplicate invoice numbers in tenant). FRONTEND — all 9 requested flows verified: (1) Sheet is a true bottom sheet: card rect top=402/bottom=844/full-width=390 at 390x844, 24px rounded top corners, grabber handle, backdrop rgba(15,23,42,0.5) with the statement page visible behind, slides up — NOT a centered modal. (2) INV No is plain read-only text (DIV, not input, no pencil icon); preview INV-000045 and created number matched the preview (atomic server counter); a later run previewed/created INV-000046 — no duplicates. (3) Invoice Date row under INV No defaults to today 15/10/2026 (DD/MM/YYYY); web uses an opacity-0 native input[type=date] overlay; changing to 13/10/2026 updates the pill. (4) GST section: '1 trip selected', Sub Total ₹21,510.00, GST % input default 5, CGST @ 2.5% ₹537.75 and SGST @ 2.5% ₹537.75 as separate rows, Invoice Total ₹22,585.50 — math exact. (5) Cancel + Create Invoice buttons both exactly 48px high on the same row. (6) Created invoice with date changed to 13/10/2026: toast 'INV-000046  1 trip billed', sheet closed, invoice row grouped under '13 Oct 26' heading (chosen date, NOT today); store record date=2026-10-13 while createdAt=2026-10-15T02:31 (kept separate); server quotes list has no duplicate numbers. (7) View Bill PDF (iframe): 'Invoice Date : 13/10/2026', Due Date 13/10/2026, Sub Total 21,510.00 / CGST 537.75 / SGST 537.75 / Total ₹22,585.50. (8) DC sorting verified on customer Raki (ESSEN has only 1 uninvoiced trip): groups 14 Oct → 12 Oct → 11 Oct (newest first); within 14 Oct DC 944 renders above DC 942 (desc); Bal pills computed chronologically oldest-first DC-ascending: 933→₹39,060, 943→₹55,790, 942→₹95,676, 944→₹1,47,676 — all exactly correct. (9) Cancel regression: sheet closes, no invoice, ledger unchanged. CLEANUP DONE: both test invoices (INV-000045, INV-000046) deleted via the UI delete flow (ledger row → row-delete → confirm-delete-row-btn); DC 945 trip restored to uninvoiced (verified in store + ledger); server confirmed only INV-000028 remains for ESSEN. Counter now at ~46 (burned numbers by design).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/trips?customerId=...", "issue": "customerId query param is silently IGNORED — the generic make_crud _list handler (server.py:1901-1909) takes no query params and returns up to 5000 rows across ALL tenants; _list also has no require_active_user dependency, unlike create/update/delete. Same applies to /api/customers and other CRUD list routes. Client-side filtering makes the app work, but the API exposes cross-tenant data to anyone who can reach it. Pre-existing design, flagged for awareness; it also means test_iteration_57's data-pool check was effectively scanning all trips, not just ESSEN's."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice PDF (buildQuoteHTML)", "issues": ["MINOR cosmetic: summary label renders 'CGST2.5 (2.5%)' / 'SGST2.5 (2.5%)' — the rate is duplicated (src/pdf.ts:1686: `CGST${cgstRate} (${cgstRate}%)`). Should read 'CGST @ 2.5%' or 'CGST (2.5%)'."]},
+      {"screen": "customer/[id].tsx convert sheet", "issues": ["OBSERVATION: 'responsive max-height' is implemented only on the inner trip-list ScrollView (maxHeight: max(160, winH*0.3), line 2303); the sheetCard itself has no maxHeight. Fits fine at 844px and 667px-equivalent content sizes tested, but on very short viewports with many trips the summary+buttons section could push close to the top edge."]}
+    ],
+    "react_native_issues": [
+      {"component": "app-wide", "issue": "No deprecated packages found (no expo-av / expo-barcode-scanner / expo-background-fetch in package.json). No red screens, no console errors during any flow. DateTimePicker native path (non-web) reviewed in code only (customer/[id].tsx:2622-2633) — web preview cannot exercise it."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_57.json",
+    "/app/test_reports/pytest/iteration_57.xml",
+    "/app/backend/tests/test_iteration_57_gst_invoice_sheet.py",
+    "/tmp/it57_01_ledger.png",
+    "/tmp/it57_02_sheet.png",
+    "/tmp/it57_03_after_cancel.png",
+    "/tmp/it57_05_scrolled.png",
+    "/tmp/it57_11_date_13oct.png",
+    "/tmp/it57_12_created.png",
+    "/tmp/it57_13_pdf.png",
+    "/tmp/it57_14_restored.png",
+    "/tmp/it57_15_raki_sort.png"
+  ],
+  "action_items": [
+    "LOW (pre-existing, security): add require_active_user (and ideally adminId scoping) to the generic make_crud _list handlers, or document that list endpoints are intentionally public — currently GET /api/trips?customerId=X ignores the filter and returns all tenants' rows.",
+    "LOW cosmetic: fix PDF label 'CGST2.5 (2.5%)' → 'CGST @ 2.5%' (src/pdf.ts:1686, same for SGST).",
+    "LOW: customer/[id].tsx is 3,714 lines — far over the 700-line guideline; consider splitting the convert sheet / PdfPreviewModal / ActionSheet blocks into components (pre-existing, no functional impact).",
+    "LOW: fmtBalPill (customer/[id].tsx:552-555) has dead sign logic (`n > 0 ? '' : n < 0 ? '' : ''` always '') — credit balances render as absolute value with no negative/credit indicator in the Bal pill."
+  ],
+  "critical_code_review_comments": [
+    "openConvertModal (customer/[id].tsx:785-814): PEEKS business-settings.invoiceCounter+1 for the preview and only burns the real number via apiNextInvoiceNumber inside onConvertTripsToInvoice (:828-834) — duplicates impossible by design; offline fallback uses timestamp suffix. Verified live: preview INV-000046 == created INV-000046.",
+    "Invoice date pipeline correct end-to-end: DD-MM-YYYY state → isoFromDdMmYyyy → QuoteRecord.date (:863-868), createdAt set separately (:880); buildInvoiceInput maps rec.date → quoteDate (:905) → PDF 'Invoice Date : 13/10/2026' verified in iframe.",
+    "Ledger sort (rows useMemo :402-413): dayKey local-day grouping, date desc, then dcNum desc (944→942), then createdAt desc — matches spec. balanceByRow (:510-532) sorts chrono date-asc + DC asc and was verified numerically on Raki (39,060 → 55,790 → 95,676 → 1,47,676).",
+    "GST math exact: sub 21,510 × 5% = 1,075.50; halves 537.75 each; total 22,585.50 — UI rows, quote record (cgstAmount/sgstAmount) and PDF all agree.",
+    "HARNESS NOTE for future agents: the web date input is a React-controlled opacity-0 overlay — plain el.value=... + dispatchEvent('change') does NOT trigger onChange (React value tracker). Must use the native setter: Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el, v) then dispatchEvent(new Event('input',{bubbles:true})).",
+    "HARNESS NOTE 2: /api/trips?customerId= filter is ignored server-side — filter trips by customerId client-side in tests. ESSEN INFRA has exactly 1 uninvoiced trip (DC 945); use Raki (muzn9ltf-f08sc0x) for multi-DC same-date sorting checks."
+  ],
+  "updated_files": ["/app/test_reports/iteration_57.json", "/app/test_reports/pytest/iteration_57.xml"],
+  "success_rate": {"backend": "100% (8/8 pytest)", "frontend": "100% (9/9 requested flows verified live, 0 console errors, 0 red screens)"},
+  "seed_data_creation": "NONE left behind — test invoices INV-000045 and INV-000046 were created during testing and both deleted via the UI; DC 945 (trip mv8vbuu6-w61pqxr) verified back to uninvoiced state (store + server). Invoice counter advanced to 46 (burned numbers are by design).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "State restored: ESSEN INFRA (mv65arz8-fs15ca3) has 1 uninvoiced trip DC 945 (₹21,510) + INV-000028 + payment #001. Convert sheet testIDs: ledger-convert-gst-btn, convert-backdrop, convert-trip-<id>, convert-inv-no (Text), convert-inv-date (opacity-0 input[type=date] on web), convert-sub-total, convert-gst-pct, convert-gst-amount, convert-inv-total, convert-cancel, convert-confirm. Delete flow testIDs: tap ledger-row-<id> → row-delete → confirm-delete-row-btn (text=Delete is ambiguous — always use testIDs). App lock after EVERY page.goto: tap applock-key-2/2/8/8. GST % is persisted to AsyncStorage gsm:convert_gst_pct. Invoice counter currently ~46; next preview should show INV-000047.",
+  "rca_of_issue": "One test-harness failure root-caused (not an app bug): setting the web date input via el.value + dispatchEvent('change') silently no-ops because React's internal value tracker already sees the new value; using the native HTMLInputElement value setter before dispatching 'input' fires onChange correctly and the 13/10/2026 date then flowed through to the invoice record, ledger grouping and PDF. No app defects found in any of the 9 requested flows."
+}

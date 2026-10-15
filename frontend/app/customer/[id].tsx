@@ -9,8 +9,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -70,6 +72,7 @@ const GST_RATE_KEY = "gsm:convert_gst_pct";
 
 export default function CustomerLedgerScreen() {
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const router = useRouter();
   const { user: me } = useAuth();
   const toast = useToast();
@@ -123,13 +126,15 @@ export default function CustomerLedgerScreen() {
   }, [convertGstPct]);
   // Half of the total rate goes to CGST, half to SGST (e.g. 5 → 2.5 + 2.5).
   const convertGstHalf = +(convertGstPctNum / 2).toFixed(2);
-  // Editable invoice number — pre-filled with the next auto number; the
-  // admin can overtype it before creating. The auto counter is only
-  // incremented when the preview is used as-is.
+  // Invoice number preview — the next auto number, shown read-only.
+  // The atomic server counter is only incremented when the invoice is
+  // actually created, so previews never burn or duplicate numbers.
   const [convertInvNo, setConvertInvNo] = useState("");
-  const [convertInvNoEdited, setConvertInvNoEdited] = useState(false);
-  // Inline duplicate-number error shown under the INV No field.
-  const [convertInvNoError, setConvertInvNoError] = useState("");
+  // Invoice date (DD-MM-YYYY) — defaults to today; the admin can pick a
+  // different date. Stored on the invoice as `date`, kept separate from
+  // the creation timestamp (`createdAt`).
+  const [convertInvDate, setConvertInvDate] = useState("");
+  const [convertDatePickerOpen, setConvertDatePickerOpen] = useState(false);
 
   const [rowSheet, setRowSheet] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -377,18 +382,34 @@ export default function CustomerLedgerScreen() {
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
-    // Newest CREATED first (client request, Oct 2026): position is
-    // decided by the entry's creation timestamp, never by its date or
-    // invoice number — a trip added at 8:46am sits above invoices
-    // created at 5:40am, and editing an old entry (which only bumps
-    // updatedAt) never reshuffles the list. Applies to GST and non-GST
-    // customers alike; locally added entries land on top instantly
-    // (createdAt is stamped client-side at creation).
+    // Date-wise display (client request, Oct 2026): newest TRANSACTION
+    // DATE first; within the same date, latest creation time first.
+    // Days are compared in LOCAL time — the same conversion the day
+    // headings use — so UTC-midnight-stamped trips (e.g. 18:30Z = next
+    // day 00:00 IST) group under the correct date heading.
+    const dayKey = (iso: string): string => {
+      const d = new Date(
+        iso && iso.length === 10 ? iso + "T00:00:00" : iso || "",
+      );
+      if (isNaN(d.getTime())) return "";
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const dcNum = (r: Row): number => {
+      if (r.kind !== "trip") return -1;
+      const n = parseInt(String(r.dcNo || "").replace(/[^\d]/g, ""), 10);
+      return isNaN(n) ? -1 : n;
+    };
     return combined.sort((a, b) => {
+      const da = dayKey(a.date);
+      const db = dayKey(b.date);
+      if (da !== db) return da > db ? -1 : 1;
+      // Same date: DC serial number, highest first (DC 4 → 3 → 2 → 1).
+      const na = dcNum(a);
+      const nb = dcNum(b);
+      if (na !== nb) return nb - na;
       const ac = a.createdAt || a.date || "";
       const bc = b.createdAt || b.date || "";
-      if (ac !== bc) return ac > bc ? -1 : 1;
-      return (a.date || "") > (b.date || "") ? -1 : 1;
+      return ac > bc ? -1 : ac < bc ? 1 : 0;
     });
   }, [filteredTrips, filteredPayments, filteredInvoices]);
 
@@ -441,6 +462,22 @@ export default function CustomerLedgerScreen() {
     const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     return `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
   };
+  /** DD-MM-YYYY helpers for the convert sheet's invoice-date field. */
+  const ddMmYyyyFromDate = (d: Date): string =>
+    `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+  const dateFromDdMmYyyy = (v: string): Date | null => {
+    const m = v.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (!m) return null;
+    const d = new Date(+m[3], +m[2] - 1, +m[1]);
+    return isNaN(d.getTime()) ? null : d;
+  };
+  const isoFromDdMmYyyy = (v: string): string => {
+    const d = dateFromDdMmYyyy(v);
+    return d
+      ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+      : "";
+  };
+
   /** Lowercased haystack for the statement screen's free-text search. */
   const rowSearchText = (r: Row): string => {
     if (r.kind === "payment")
@@ -471,8 +508,16 @@ export default function CustomerLedgerScreen() {
    * also excludes opening/advance in that case.
    */
   const balanceByRow = useMemo(() => {
+    const dcNum = (r: Row): number => {
+      if (r.kind !== "trip") return -1;
+      const n = parseInt(String(r.dcNo || "").replace(/[^\d]/g, ""), 10);
+      return isNaN(n) ? -1 : n;
+    };
     const chrono = [...rows].sort((a, b) => {
       if (a.date !== b.date) return a.date > b.date ? 1 : -1;
+      const na = dcNum(a);
+      const nb = dcNum(b);
+      if (na !== nb) return na - nb; // DC 1 → 2 → 3 (chronological)
       return (a.createdAt || "") > (b.createdAt || "") ? 1 : -1;
     });
     let bal = (totals.opening || 0) - (totals.advance || 0);
@@ -748,16 +793,20 @@ export default function CustomerLedgerScreen() {
         if (v && !isNaN(parseFloat(v))) setConvertGstPct(v);
       })
       .catch(() => {});
+    // Default the invoice date to today (DD-MM-YYYY).
+    const now = new Date();
+    setConvertInvDate(
+      `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`,
+    );
     // Preview the next invoice number (a PEEK — the counter is only
     // incremented for real when the invoice is actually created).
-    setConvertInvNoEdited(false);
     setConvertInvNo("");
     (async () => {
       try {
         const scope = await getMyAdminScope();
         const s = (await apiGetBusinessSettings(scope)) as any;
         const next = (s?.invoiceCounter || 0) + 1;
-        setConvertInvNo(`INV-${String(next).padStart(6, "0")}`);
+        setConvertInvNo(`INV-${String(next).padStart(3, "0")}`);
       } catch {
         setConvertInvNo(`INV-${String(Date.now()).slice(-6)}`);
       }
@@ -771,42 +820,17 @@ export default function CustomerLedgerScreen() {
     if (picked.length === 0) return;
     setConvertSaving(true);
     try {
-      // Invoice number: if the admin overtyped the preview in the sheet,
-      // use their number verbatim and leave the auto counter untouched.
-      // Otherwise take the next number from the server-side counter (same
-      // source the Create Invoice form uses) — never collides with existing
-      // invoices, even if this device's cache is stale. Falls back to a
-      // timestamp suffix when offline.
+      // Invoice number always comes from the server-side atomic counter
+      // (same source the Create Invoice form uses) — it never collides
+      // with existing invoices, even if this device's cache is stale.
+      // Falls back to a timestamp suffix when offline.
       let number: string;
-      if (convertInvNoEdited && convertInvNo.trim()) {
-        number = convertInvNo.trim();
-        // Duplicate guard: a hand-typed number bypasses the atomic counter,
-        // so we must check it against every existing invoice in this scope
-        // before saving — duplicate invoice numbers are not allowed.
-        const existing = await listQuotes();
-        if (
-          existing.some(
-            (q) => q.documentType === "invoice" && q.number === number,
-          )
-        ) {
-          setConvertInvNoError(
-            `${number} already exists — use the next number instead`,
-          );
-          toast.show(
-            `${number} already exists — use the next number instead`,
-            "error",
-          );
-          setConvertSaving(false);
-          return;
-        }
-      } else {
-        try {
-          const scope = await getMyAdminScope();
-          const r = await apiNextInvoiceNumber(scope);
-          number = `INV-${String(r.invoiceCounter || 1).padStart(6, "0")}`;
-        } catch {
-          number = `INV-${String(Date.now()).slice(-6)}`;
-        }
+      try {
+        const scope = await getMyAdminScope();
+        const r = await apiNextInvoiceNumber(scope);
+        number = `INV-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
+      } catch {
+        number = `INV-${String(Date.now()).slice(-6)}`;
       }
       // Turn each trip into an invoice line item. No DC number in the
       // description (per client), and the standard sand/aggregate HSN.
@@ -833,7 +857,10 @@ export default function CustomerLedgerScreen() {
       );
       const total = +(subTotal + cgst + sgst).toFixed(2);
       const invoiceId = `inv-${Date.now().toString(36)}`;
-      const isoDate = new Date().toISOString().slice(0, 10);
+      // Invoice date picked in the sheet (DD-MM-YYYY → ISO); falls back
+      // to today. Kept separate from `createdAt` (the transaction time),
+      // and it is what prints on the invoice PDF.
+      const isoDate = isoFromDdMmYyyy(convertInvDate) || new Date().toISOString().slice(0, 10);
       const rec: QuoteRecord = {
         id: invoiceId,
         number,
@@ -2239,24 +2266,28 @@ export default function CustomerLedgerScreen() {
         }}
       />
 
-      {/* Convert Trips → GST Invoice modal (checkbox list of uninvoiced trips) */}
+      {/* Convert Trips → GST Invoice bottom sheet (checkbox list of uninvoiced trips) */}
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
         visible={convertOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setConvertOpen(false)}
       >
-        <Pressable
-          testID="convert-backdrop"
-          onPress={() => setConvertOpen(false)}
-          style={styles.modalBackdrop}
-        >
+        <View style={styles.sheetBackdrop}>
           <Pressable
-            onPress={(e) => e.stopPropagation?.()}
-            style={[styles.modalCard, { maxHeight: "80%" }]}
+            testID="convert-backdrop"
+            onPress={() => setConvertOpen(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.sheetCard,
+              { paddingBottom: insets.bottom + spacing.md },
+            ]}
           >
+            <View style={styles.sheetGrabber} />
             <View style={styles.modalHeader}>
               <View style={[styles.modalIconWrap, { backgroundColor: "#DBEAFE" }]}>
                 <Ionicons name="receipt" size={20} color={colors.info} />
@@ -2268,8 +2299,26 @@ export default function CustomerLedgerScreen() {
                   {convertGstHalf}% SGST
                 </Text>
               </View>
+              <Pressable
+                testID="convert-close"
+                onPress={() => setConvertOpen(false)}
+                hitSlop={8}
+                style={({ pressed }) => [
+                  {
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: colors.surfaceSecondary,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name="close" size={20} color={colors.onSurfaceSecondary} />
+              </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 340 }}>
+            <ScrollView style={{ maxHeight: Math.max(160, winH * 0.3) }}>
               {uninvoicedTrips.length === 0 ? (
                 <Text style={{ color: colors.muted, padding: spacing.md }}>
                   No uninvoiced trips.
@@ -2351,6 +2400,7 @@ export default function CustomerLedgerScreen() {
               const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
               const sub = picked.reduce((s, t) => s + t.amount, 0);
               const gst = +((sub * convertGstPctNum) / 100).toFixed(2);
+              const gstHalf = +(gst / 2).toFixed(2);
               const tot = +(sub + gst).toFixed(2);
               return (
                 <View
@@ -2361,8 +2411,9 @@ export default function CustomerLedgerScreen() {
                     backgroundColor: colors.surfaceSecondary,
                   }}
                 >
-                  {/* Editable invoice number — pre-filled with the next
-                      auto number; overtype to use a custom one. */}
+                  {/* Invoice number — read-only preview of the next auto
+                      number; the atomic counter assigns the real one on
+                      creation, so duplicates are impossible. */}
                   <View
                     style={{
                       flexDirection: "row",
@@ -2380,60 +2431,99 @@ export default function CustomerLedgerScreen() {
                     >
                       INV No
                     </Text>
-                    <View
+                    <Text
+                      testID="convert-inv-no"
                       style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 6,
+                        fontSize: 13,
+                        fontWeight: "800",
+                        fontFamily: monoFont,
+                        color: colors.onSurface,
                       }}
                     >
-                      <TextInput
-                        testID="convert-inv-no"
-                        value={convertInvNo}
-                        onChangeText={(v) => {
-                          setConvertInvNo(v);
-                          setConvertInvNoEdited(true);
-                          if (convertInvNoError) setConvertInvNoError("");
-                        }}
-                        autoCapitalize="characters"
-                        placeholder="INV-000001"
-                        placeholderTextColor={colors.muted}
-                        style={{
-                          minWidth: 130,
-                          borderWidth: 1,
-                          borderColor: convertInvNoError
-                            ? colors.error
-                            : colors.borderStrong,
-                          borderRadius: 6,
-                          backgroundColor: colors.surface,
-                          paddingVertical: 3,
-                          paddingHorizontal: 8,
-                          fontSize: 12,
-                          fontWeight: "800",
-                          fontFamily: monoFont,
-                          color: colors.onSurface,
-                          textAlign: "right",
-                        }}
-                      />
-                      <Ionicons
-                        name="pencil"
-                        size={11}
-                        color={colors.muted}
-                      />
-                    </View>
+                      {convertInvNo || "—"}
+                    </Text>
                   </View>
-                  {convertInvNoError ? (
+                  {/* Invoice date — defaults to today; tap to pick another
+                      day. Stored on the invoice separately from the
+                      creation timestamp. */}
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      paddingVertical: 3,
+                    }}
+                  >
                     <Text
                       style={{
-                        fontSize: 11,
-                        color: colors.error,
-                        fontWeight: "700",
-                        paddingVertical: 3,
+                        fontSize: 12,
+                        color: colors.muted,
+                        fontWeight: "600",
                       }}
                     >
-                      {convertInvNoError}
+                      Invoice Date
                     </Text>
-                  ) : null}
+                    {Platform.OS === "web" ? (
+                      <View style={styles.sheetDatePill}>
+                        <Text style={styles.sheetDatePillText}>
+                          {convertInvDate
+                            ? convertInvDate.split("-").join("/")
+                            : "DD/MM/YYYY"}
+                        </Text>
+                        <Ionicons
+                          name="calendar-outline"
+                          size={13}
+                          color={colors.muted}
+                        />
+                        {/* @ts-ignore React Native Web accepts native input */}
+                        <input
+                          data-testid="convert-inv-date"
+                          type="date"
+                          value={isoFromDdMmYyyy(convertInvDate)}
+                          onChange={(e: any) => {
+                            const m = String(e.target.value).match(
+                              /^(\d{4})-(\d{2})-(\d{2})$/,
+                            );
+                            if (m) setConvertInvDate(`${m[3]}-${m[2]}-${m[1]}`);
+                          }}
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            width: "100%",
+                            height: "100%",
+                            opacity: 0,
+                            cursor: "pointer",
+                            border: "none",
+                            padding: 0,
+                            margin: 0,
+                          }}
+                        />
+                      </View>
+                    ) : (
+                      <Pressable
+                        testID="convert-inv-date"
+                        onPress={() => setConvertDatePickerOpen(true)}
+                        style={({ pressed }) => [
+                          styles.sheetDatePill,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                      >
+                        <Text style={styles.sheetDatePillText}>
+                          {convertInvDate
+                            ? convertInvDate.split("-").join("/")
+                            : "DD/MM/YYYY"}
+                        </Text>
+                        <Ionicons
+                          name="calendar-outline"
+                          size={13}
+                          color={colors.muted}
+                        />
+                      </Pressable>
+                    )}
+                  </View>
                   <SumRow label={`${picked.length} trip${picked.length === 1 ? "" : "s"} selected`} value="" />
                   <SumRow label="Sub Total" value={formatCurrency(sub)} testID="convert-sub-total" />
                   {/* Editable GST rate — tap the box and type the total %.
@@ -2498,11 +2588,6 @@ export default function CustomerLedgerScreen() {
                       >
                         %
                       </Text>
-                      <Ionicons
-                        name="pencil"
-                        size={11}
-                        color={colors.muted}
-                      />
                     </View>
                     <Text
                       testID="convert-gst-amount"
@@ -2516,6 +2601,8 @@ export default function CustomerLedgerScreen() {
                       {formatCurrency(gst)}
                     </Text>
                   </View>
+                  <SumRow label={`CGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                  <SumRow label={`SGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
                   <SumRow label="Invoice Total" value={formatCurrency(tot)} bold testID="convert-inv-total" />
                 </View>
               );
@@ -2524,7 +2611,7 @@ export default function CustomerLedgerScreen() {
               <Pressable
                 testID="convert-cancel"
                 onPress={() => setConvertOpen(false)}
-                style={[styles.modalBtn, styles.modalBtnGhost]}
+                style={[styles.modalBtn, styles.modalBtnGhost, { height: 48 }]}
               >
                 <Text style={styles.modalBtnGhostText}>Cancel</Text>
               </Pressable>
@@ -2536,6 +2623,7 @@ export default function CustomerLedgerScreen() {
                   styles.modalBtn,
                   {
                     backgroundColor: colors.info,
+                    height: 48,
                     opacity:
                       convertSaving ||
                       Object.values(convertSelected).every((v) => !v)
@@ -2544,13 +2632,25 @@ export default function CustomerLedgerScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.modalBtnText, { color: "#fff" }]}>
+                <Text style={{ fontSize: 14, fontWeight: "800", color: "#fff" }}>
                   {convertSaving ? "Creating…" : "Create Invoice"}
                 </Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
+            {convertDatePickerOpen && Platform.OS !== "web" ? (
+              <DateTimePicker
+                value={dateFromDdMmYyyy(convertInvDate) || new Date()}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={(e, d) => {
+                  setConvertDatePickerOpen(false);
+                  if (e.type !== "dismissed" && d)
+                    setConvertInvDate(ddMmYyyyFromDate(d));
+                }}
+              />
+            ) : null}
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -3275,6 +3375,53 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: spacing.lg,
+  },
+  // Bottom-sheet variant (Convert to GST Invoice, Oct 2026): slides up
+  // from the bottom, rounded top corners, statement page stays visible
+  // behind the dimmed backdrop. The real bottom inset is padded
+  // unconditionally (navigationBarTranslucent ⇒ always edge-to-edge).
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15,23,42,0.5)",
+    justifyContent: "flex-end",
+  },
+  sheetCard: {
+    width: "100%",
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 12,
+  },
+  sheetGrabber: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: spacing.md,
+  },
+  sheetDatePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: 6,
+    backgroundColor: colors.surface,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+  },
+  sheetDatePillText: {
+    fontSize: 12,
+    fontWeight: "800",
+    fontFamily: monoFont,
+    color: colors.onSurface,
   },
   modalCard: {
     width: "100%",

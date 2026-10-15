@@ -2021,11 +2021,39 @@ def make_crud(name: str, collection: str, ModelCls):
         body["updatedAt"] = now_iso()
         if collection == "trips":
             await _enforce_single_active_trip(oid, body, actor, target)
+            # Manual DC override (client, Oct 2026): the admin can edit the
+            # DC number on the Add Trip form. An explicitly CHANGED DC must
+            # be numeric and unique across the tenant's live trips —
+            # duplicates are rejected with 409 instead of being silently
+            # reassigned. The manual value then wins over the usual
+            # "first DC is kept forever" preservation.
+            manual_dc = "dcNo" in body and str(
+                body.get("dcNo") or ""
+            ).strip() != str(target.get("dcNo") or "").strip()
+            if manual_dc:
+                new_dc = str(body.get("dcNo") or "").strip()
+                if new_dc and not new_dc.isdigit():
+                    raise HTTPException(400, "DC number must be numeric")
+                if new_dc:
+                    clash = await db.trips.find_one(
+                        {
+                            "adminId": target.get("adminId"),
+                            "dcNo": new_dc,
+                            "id": {"$ne": oid},
+                            "deleted": {"$ne": True},
+                        }
+                    )
+                    if clash:
+                        raise HTTPException(
+                            409, f"DC {new_dc} is already used by another trip"
+                        )
             # DC numbers are born only at Trip End: when this patch flips
             # the trip to "completed" and it has no DC yet, assign one
-            # atomically. An existing DC is always preserved.
+            # atomically. An existing DC is always preserved — except a
+            # manual override, which passes prior=None so the typed value
+            # is kept instead of the stored one.
             merged = {**target, **body}
-            await _assign_dc_on_completion(merged, target)
+            await _assign_dc_on_completion(merged, None if manual_dc else target)
             if (merged.get("dcNo") or "") != (target.get("dcNo") or ""):
                 body["dcNo"] = merged["dcNo"]
         await db[collection].update_one({"id": oid}, {"$set": body})

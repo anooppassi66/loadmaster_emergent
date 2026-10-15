@@ -4152,3 +4152,23 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Registration — Business Type Dropdown Alignment/Font Fix (Oct 2026)
 - The Business Type picker text now reuses the exact `styles.input` (same flex/fontSize 15/fontWeight 400/paddingVertical as every TextInput) instead of a separate bold pickerText style — identical height, border, radius, and left/right padding as all other fields, normal (non-bold) font like other inputs. pickerText style deleted.
 - Verified in preview: all fields align in one vertical rhythm; measured heights match (row 53 = input 43 + row padding + borders).
+
+## Customer Ledger — Date Grouping + DC Serial Sort (Oct 2026)
+- Client spec: rows grouped by date (newest date on top); within the same date trips sort by DC serial DESC (DC 104 → 103 → 102); payments/invoices (no DC) fall below trips; createdAt is the final tiebreak.
+- Fix (customer/[id].tsx): rows memo sorts date-desc → dcNo-numeric-desc → createdAt-desc. balanceByRow mirrors it chronologically (date asc → dcNo asc → createdAt asc) so Bal pills stay correct. Testing agent iteration_57: PASS (DC 944 above 942, balances exact).
+
+## Convert to GST Invoice — Bottom Sheet Redesign (Oct 2026)
+- Centered modal → bottom sheet: slide animation, 24px rounded top corners, grabber, dimmed backdrop (statement visible behind), unconditional insets.bottom padding, responsive trip-list maxHeight (30% of window). ✖ close button top-right (testID convert-close).
+- INV No: edit icon + input REMOVED — read-only preview of the next number; creation ALWAYS uses the server atomic counter (apiNextInvoiceNumber) → duplicates impossible. convertInvNoEdited/convertInvNoError state deleted.
+- Invoice Date: new field under INV No, defaults to today (DD/MM/YYYY), native DateTimePicker / web date-input overlay (testID convert-inv-date). Saved as invoice `date`, kept separate from `createdAt`; shows on the invoice PDF.
+- GST rows: Sub Total, editable GST %, CGST @half% + SGST @half% shown separately, Invoice Total = Sub + GST. Cancel/Create buttons equal height (48px).
+- Invoice number format is now INV-029 (padStart 3) in the convert flow, matching quote.tsx.
+- Testing agent iteration_57: ALL 9 flows PASS (backend 8/8 pytest + frontend e2e).
+
+## DC Number — Manually Editable (Oct 2026)
+- add-trip.tsx: DC / No field is now editable (was locked "Auto"). Blank = backend auto-assigns at Trip End (existing logic untouched). Typed value validated in `validate()`: numeric only + unique across the business's trips (allTripsList state, excludes the trip being edited) → inline error "DC n already exists — use another number" + toast; "dcNo" added to Errors type and error-scroll order.
+- Backend (server.py trips PATCH): an explicitly CHANGED dcNo must be numeric (400) and unique per tenant among live trips (409 "DC n is already used by another trip"); the manual value then wins over keep-first-DC preservation (prior=None). Unchanged/no-dcNo patches behave exactly as before. Create-time offline collision safety net (silent reassign) unchanged.
+- Verified via curl: same-DC no-op 200, manual change accepted, tenant-scoped duplicate 409, non-numeric 400, unrelated patch preserves DC. Test data cleaned up.
+
+## Materials Page Tweaks (Oct 2026)
+- add-material.tsx: HSN label → "HSN Code (Optional)", placeholder → "Enter HSN Code"; each Saved Materials row now shows a cube-outline icon badge (replaces the small dot).

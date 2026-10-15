@@ -33,7 +33,7 @@ import {
   StorageQuotaError,
   updateTrip,
 } from "../src/store";
-import type { Customer, Driver, LoadingPoint, Material, Vehicle } from "../src/types";
+import type { Customer, Driver, LoadingPoint, Material, Trip, Vehicle } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -63,6 +63,7 @@ type Errors = Partial<Record<
   | "purchaseQuantity"
   | "purchaseRate"
   | "date"
+  | "dcNo"
   | "vehicle"
   | "driver",
   string
@@ -239,6 +240,9 @@ export default function AddTripScreen() {
   const [showDriver, setShowDriver] = useState(false);
 
   const [errors, setErrors] = useState<Errors>({});
+  // Every trip in this business — used to reject duplicate DC numbers
+  // when the admin types one manually (client request, Oct 2026).
+  const [allTripsList, setAllTripsList] = useState<Trip[]>([]);
   const [saving, setSaving] = useState(false);
   // Preserve the in-progress trip across App Lock / process death
   // (client request, Oct 2026). Create mode only — editing reloads the
@@ -336,6 +340,7 @@ export default function AddTripScreen() {
     setVehicles(v);
     setDrivers(dr);
     setLoadingPoints(lps);
+    setAllTripsList(allTrips);
     // Distinct previously-used site locations, most recent first, minus
     // the ones the user removed via the picker's ✕.
     const seen = new Set<string>();
@@ -787,6 +792,23 @@ export default function AddTripScreen() {
     }
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
+    // Manual DC number (client request, Oct 2026): optional — blank means
+    // the backend auto-assigns the next serial at Trip End. When typed it
+    // must be numeric and unique across this business's trips.
+    const dcTyped = dcNo.trim();
+    if (dcTyped) {
+      if (!/^\d+$/.test(dcTyped)) {
+        e.dcNo = "DC number must be numeric";
+      } else {
+        const n = parseInt(dcTyped, 10);
+        const clash = allTripsList.find((t) => {
+          if (t.id === params.editId) return false;
+          const tn = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
+          return !isNaN(tn) && tn === n;
+        });
+        if (clash) e.dcNo = `DC ${n} already exists — use another number`;
+      }
+    }
     if (!vehicleId) e.vehicle = "Please select a vehicle";
     if (canDrivers && !driverId) e.driver = "Please select a driver";
     return e;
@@ -803,6 +825,7 @@ export default function AddTripScreen() {
       const order: (keyof Errors)[] = [
         "customer",
         "date",
+        "dcNo",
         "site",
         "material",
         "vehicle",
@@ -1138,16 +1161,23 @@ export default function AddTripScreen() {
               />
             </View>
             <View style={styles.dcCol}>
-              {/* DC No is AUTO-GENERATED as a running serial (DC 68, 69,
-                  70…) and locked — manual edits would break the
-                  sequence and invite duplicates. */}
+              {/* DC No is EDITABLE (client request, Oct 2026): the admin
+                  can type a serial manually — validated numeric + unique
+                  before saving. Left blank ("Auto"), the backend assigns
+                  the next number at Trip End as before. */}
               <Field
                 testID="add-trip-dcno"
                 label="DC / No"
                 placeholder="Auto"
-                value={dcNo ? `DC ${dcNo}` : "Auto"}
-                locked
+                value={dcNo}
+                onChangeText={(v) => {
+                  setDcNo(v.replace(/[^\d]/g, "").slice(0, 6));
+                  if (errors.dcNo)
+                    setErrors((e) => ({ ...e, dcNo: undefined }));
+                }}
+                keyboardType="number-pad"
                 mono
+                error={errors.dcNo}
               />
             </View>
           </View>
