@@ -4188,3 +4188,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Root cause: `isPublishedTrip()` in store.ts was `status !== "draft"` — so "new", "loading" AND "cancelled" trips flowed into listPublishedTrips/listTripsForCustomer → getAllCustomerBalances (customer cards), getDashboardTotals (home), P&L, drivers, bill-photo reminders.
 - Fix: isPublishedTrip now returns true ONLY for status "completed"/"published" (legacy no-status = published). One change fixes customer cards, home totals, P&L and reminder feeds; Trip Overview / driver dashboard / create-new-trip use listTrips() directly and still see pipeline trips.
 - Verified e2e: created a status-"new" trip for Raki via API → Home TOTAL TRIPS stayed 4, Raki card unchanged (4 trips, old activity time, no GST badge), ledger shows no ₹0 card. Test trip cleaned up. (Note: Twins/ESSEN INFRA test customers were deleted from the DB at 09:30 UTC — not by this change.)
+
+## Customer Card — GST Chip Pinned Next to Name (Oct 2026)
+- Client report (screenshot): long customer names pushed the GST chip onto the line BELOW the name.
+- Fix (src/CustomerCard.tsx): removed `flexWrap: "wrap"` from nameRow — the name ellipsizes (existing flexShrink:1 + numberOfLines=1) and the GST chip stays fixed right next to it on the same line regardless of name length.
+- Verified: "ESSE INFRA PROJECTS" card shows name ellipsized with GST chip inline. Lint clean.
+- Note: user is live-testing deletions — Raki's completed trips were soft-deleted by the user; Raki correctly shows 0 trips / ₹0.00 and fresh cancelled quick-create trips do NOT count (dummy-trip fix working in production use).

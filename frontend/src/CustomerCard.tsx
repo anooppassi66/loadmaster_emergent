@@ -272,7 +272,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    flexWrap: "wrap",
+    // No wrapping (client request, Oct 2026): the GST chip stays pinned
+    // right next to the customer name on the SAME line — the name
+    // ellipsizes (flexShrink:1 + numberOfLines=1) instead of pushing
+    // the chip onto the next row, no matter how long the name is.
   },
   gstTag: {
     backgroundColor: "#DBEAFE",
