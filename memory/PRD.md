@@ -4148,3 +4148,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - register-admin.tsx: required "Business Type *" dropdown right after Name of Business — options: Vehicle Owner / Material Supplier / Vehicle Owner + Material Supplier (keys vehicle_owner | material_supplier | both). Empty selection blocks submit ("Please select your business type"). Saved on the user record as businessType.
 - Backend: User model gained businessType (Optional[str]); frontend types.ts User.businessType added. Reserved for future feature tailoring per business type.
 - Verified in preview: picker opens with 3 options, selection displays, validation wired. Lint clean.
+
+## Registration — Business Type Dropdown Alignment/Font Fix (Oct 2026)
+- The Business Type picker text now reuses the exact `styles.input` (same flex/fontSize 15/fontWeight 400/paddingVertical as every TextInput) instead of a separate bold pickerText style — identical height, border, radius, and left/right padding as all other fields, normal (non-bold) font like other inputs. pickerText style deleted.
+- Verified in preview: all fields align in one vertical rhythm; measured heights match (row 53 = input 43 + row padding + borders).

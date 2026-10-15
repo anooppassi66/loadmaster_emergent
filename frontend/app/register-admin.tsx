@@ -309,8 +309,10 @@ export default function RegisterAdminScreen() {
                 />
                 <Text
                   style={[
-                    styles.pickerText,
-                    !bizType && { color: colors.muted, fontWeight: "500" },
+                    styles.input,
+                    bizType
+                      ? { fontWeight: "400" }
+                      : { color: colors.muted, fontWeight: "400" },
                   ]}
                   numberOfLines={1}
                 >
@@ -732,12 +734,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.error,
     fontWeight: "600",
-  },
-  pickerText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.onSurface,
   },
   primaryBtn: {
     backgroundColor: "#FDB913",
