@@ -4172,3 +4172,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Materials Page Tweaks (Oct 2026)
 - add-material.tsx: HSN label → "HSN Code (Optional)", placeholder → "Enter HSN Code"; each Saved Materials row now shows a cube-outline icon badge (replaces the small dot).
+
+## Dummy Trips — Trip-End-Only Visibility (Oct 2026)
+- Client report (photo): customer "Twins" ledger showed a ₹0 dummy trip card right after Create New Trip — root cause: the CANCELLED quick-create placeholder (status "cancelled") was not excluded; the old filter only excluded "new"/"loading".
+- New rule (customer/[id].tsx): filteredTrips AND uninvoicedTrips (GST convert pool) show a trip ONLY when status is "completed" or "published" (admin's direct full-form save lands published = complete). "new" / "loading" / "draft" / "cancelled" never appear on the Customer Details page, its totals, statements or PDFs, and can't be billed. Legacy trips without status count as published. Trip Overview / driver dashboard untouched.
+- Verified: Twins ledger now shows TOTAL TRIPS 1, only DC 927; dummy ₹0 card gone.
+
+## DC / No Field — Next-Serial Prefill (Oct 2026)
+- add-trip.tsx: the "Auto" placeholder is gone. A NEW trip form pre-fills DC / No with the next running serial (highest existing DC + 1, e.g. 945 → 946), computed from allTripsList in load(). Still editable; numeric + duplicate validation unchanged. dcTouchedRef stops the prefill from overwriting a manually typed/cleared value; editing a trip keeps its own DC; restored drafts aren't overridden (functional setDcNo only fills when empty).
+- Save rule: the typed/preview serial is persisted ONLY when the save lands DC-worthy (status published/completed — admin's direct save). Supervisor drafts / loading saves send dcNo:"" — the backend assigns the final serial atomically at Trip End, so drafts can never hold a number another trip later collides with. Editing a not-yet-complete trip preserves whatever it had.
+- Verified: new form shows 946 in Ravi's tenant; backend manual-DC create/patch behavior re-verified earlier this session (409 duplicate, numeric 400, create preserves manual DC).

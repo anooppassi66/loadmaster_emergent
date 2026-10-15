@@ -282,13 +282,15 @@ export default function CustomerLedgerScreen() {
   const filteredTrips = useMemo(
     () =>
       trips.filter((t) => {
-        // Placeholder trips still in the loading pipeline (quick-create
-        // "new" / mid-"loading") are NOT ledger entries — they appear
-        // here only after the trip is genuinely completed/saved with
-        // its details (client report, Oct 2026: ₹0 dummy cards showing
-        // on the customer page right after Create New Trip).
+        // ONLY genuinely finished trips are ledger entries (client spec,
+        // Oct 2026): a trip shows on the customer page after Trip End —
+        // i.e. status "completed" (or "published", the admin's direct
+        // full-form save which lands already complete). Quick-create
+        // placeholders ("new"), mid-loading trips, supervisor drafts AND
+        // cancelled trips are NOT shown here at all. Legacy records
+        // without a status count as published.
         const st = t.status || "published";
-        if (st === "new" || st === "loading") return false;
+        if (st !== "published" && st !== "completed") return false;
         return inWindow(t.date);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -760,7 +762,13 @@ export default function CustomerLedgerScreen() {
   const uninvoicedTrips = useMemo(
     () =>
       trips
-        .filter((t) => !t.invoicedInInvoiceId)
+        .filter((t) => {
+          if (t.invoicedInInvoiceId) return false;
+          // Same Trip-End rule as the ledger: only finished trips can be
+          // billed — never drafts/loading placeholders or cancelled ones.
+          const st = t.status || "published";
+          return st === "published" || st === "completed";
+        })
         .sort((a, b) => {
           const na = parseInt(String(a.dcNo || "").replace(/[^\d]/g, ""), 10);
           const nb = parseInt(String(b.dcNo || "").replace(/[^\d]/g, ""), 10);

@@ -122,6 +122,9 @@ export default function AddTripScreen() {
   // always matches what the Advances screen shows.
   const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
   const [dcNo, setDcNo] = useState("");
+  // Set once the admin types/clears the DC field by hand — stops the
+  // next-serial prefill from overwriting their choice (or their blank).
+  const dcTouchedRef = useRef(false);
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   // Optional proof-of-delivery photo on the SALE card (client request,
   // Oct 2026) — same podPhoto field the End Trip sheet writes.
@@ -341,6 +344,17 @@ export default function AddTripScreen() {
     setDrivers(dr);
     setLoadingPoints(lps);
     setAllTripsList(allTrips);
+    // DC / No prefill (client request, Oct 2026): a NEW trip form shows
+    // the next running serial (highest existing DC + 1) instead of the
+    // old "Auto" text. Editing keeps the trip's own DC; a manually
+    // typed/cleared value is never overwritten.
+    if (!params.editId && !dcTouchedRef.current) {
+      const maxDc = allTrips.reduce((m, t) => {
+        const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
+        return isNaN(n) ? m : Math.max(m, n);
+      }, 0);
+      setDcNo((cur) => (cur.trim() ? cur : String(maxDc + 1)));
+    }
     // Distinct previously-used site locations, most recent first, minus
     // the ones the user removed via the picker's ✕.
     const seen = new Set<string>();
@@ -395,7 +409,7 @@ export default function AddTripScreen() {
     if (newLp && lps.some((x) => x.id === newLp)) {
       setLoadingPointId(newLp);
     }
-  }, []);
+  }, [params.editId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -866,11 +880,15 @@ export default function AddTripScreen() {
     // speaks tons so downstream ledgers/PDFs stay consistent.
     const saleTons = toTonPair(qty, rate);
     const purchaseTons = toTonPair(purchaseQty, purchaseRate);
-    // DC numbers are assigned by the BACKEND only at Trip End (status →
-    // "completed") — never here at save (client spec, Oct 2026). Editing
-    // keeps whatever DC the trip already has; new trips stay DC-less
-    // (the form shows "Auto").
-    const dcToSave = dcNo;
+    // DC persistence rule (client spec, Oct 2026): the typed/previewed
+    // serial is saved ONLY when this save lands the trip in a DC-worthy
+    // state (admin's direct "published" save / "completed"). Draft,
+    // loading and quick-create saves stay DC-less — the backend assigns
+    // the final serial atomically at Trip End, so a draft can never hold
+    // a number another trip later collides with. Editing a not-yet-
+    // complete trip keeps whatever it already had.
+    const dcWorthy = status === "completed" || status === "published";
+    const dcToSave = dcWorthy ? dcNo : editing ? dcNo : "";
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
@@ -1161,16 +1179,17 @@ export default function AddTripScreen() {
               />
             </View>
             <View style={styles.dcCol}>
-              {/* DC No is EDITABLE (client request, Oct 2026): the admin
-                  can type a serial manually — validated numeric + unique
-                  before saving. Left blank ("Auto"), the backend assigns
-                  the next number at Trip End as before. */}
+              {/* DC / No is PRE-FILLED with the next running serial and
+                  stays editable (client request, Oct 2026) — the admin
+                  can overtype it; validation keeps it numeric + unique.
+                  The number becomes final only at Trip End; draft saves
+                  send no DC at all. */}
               <Field
                 testID="add-trip-dcno"
                 label="DC / No"
-                placeholder="Auto"
                 value={dcNo}
                 onChangeText={(v) => {
+                  dcTouchedRef.current = true;
                   setDcNo(v.replace(/[^\d]/g, "").slice(0, 6));
                   if (errors.dcNo)
                     setErrors((e) => ({ ...e, dcNo: undefined }));
