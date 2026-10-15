@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
+import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
 
 // LoadMaster brand colours for the registration-success popup (client
@@ -76,8 +77,19 @@ export default function RegisterAdminScreen() {
   const [pin2, setPin2] = useState("");
   const [showPin, setShowPin] = useState(false);
   const [showPin2, setShowPin2] = useState(false);
+  // Business type chosen at registration (client request, Oct 2026) —
+  // required; used to tailor app features for the business later.
+  type BizType = "vehicle_owner" | "material_supplier" | "both";
+  const BIZ_TYPES: { key: BizType; label: string; icon: string }[] = [
+    { key: "vehicle_owner", label: "Vehicle Owner", icon: "🚛" },
+    { key: "material_supplier", label: "Material Supplier", icon: "🏗️" },
+    { key: "both", label: "Vehicle Owner + Material Supplier", icon: "🚛" },
+  ];
+  const [bizType, setBizType] = useState<BizType | "">("");
+  const [bizPickerOpen, setBizPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     businessName?: string;
+    businessType?: string;
     name?: string;
     gmail?: string;
     phone?: string;
@@ -164,6 +176,7 @@ export default function RegisterAdminScreen() {
         status: "pending",
         gmail: gmail.trim(),
         businessName: businessName.trim(),
+        businessType: bizType,
       });
       setPendingOpen(true);
     } catch (e: any) {
@@ -180,6 +193,7 @@ export default function RegisterAdminScreen() {
   const onSubmit = async () => {
     const errs: typeof errors = {};
     if (!businessName.trim()) errs.businessName = "Enter your business name";
+    if (!bizType) errs.businessType = "Please select your business type";
     if (!name.trim()) errs.name = "Enter your full name";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim()))
       errs.gmail = "Enter a valid Gmail address";
@@ -191,6 +205,7 @@ export default function RegisterAdminScreen() {
     if (Object.keys(errs).length) {
       const first =
         errs.businessName ||
+        errs.businessType ||
         errs.name ||
         errs.gmail ||
         errs.phone ||
@@ -274,6 +289,41 @@ export default function RegisterAdminScreen() {
               autoCapitalize="words"
               error={errors.businessName}
             />
+            {/* Business type — required (client request, Oct 2026).
+                Captured on the user record to tailor features later. */}
+            <View style={{ marginBottom: spacing.md }}>
+              <Text style={styles.fieldLabel}>Business Type *</Text>
+              <Pressable
+                testID="ra-biztype"
+                onPress={() => setBizPickerOpen(true)}
+                style={[
+                  styles.inputRow,
+                  errors.businessType ? { borderColor: colors.error } : null,
+                ]}
+              >
+                <Ionicons
+                  name="briefcase-outline"
+                  size={18}
+                  color={colors.onSurface}
+                  style={{ marginRight: spacing.sm }}
+                />
+                <Text
+                  style={[
+                    styles.pickerText,
+                    !bizType && { color: colors.muted, fontWeight: "500" },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {bizType
+                    ? BIZ_TYPES.find((b) => b.key === bizType)?.label
+                    : "Select your business type"}
+                </Text>
+                <Ionicons name="chevron-down" size={16} color={colors.muted} />
+              </Pressable>
+              {errors.businessType ? (
+                <Text style={styles.errorText}>{errors.businessType}</Text>
+              ) : null}
+            </View>
             <IconField
               testID="ra-name"
               label="Name"
@@ -386,6 +436,26 @@ export default function RegisterAdminScreen() {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Business type picker */}
+      <ActionSheet
+        testID="ra-biztype-sheet"
+        visible={bizPickerOpen}
+        onClose={() => setBizPickerOpen(false)}
+        title="Select your business type"
+        actions={BIZ_TYPES.map((b) => ({
+          key: b.key,
+          label: b.label,
+          icon: b.icon,
+          tone: bizType === b.key ? ("brand" as const) : ("default" as const),
+          testID: `ra-biztype-${b.key}`,
+          onPress: () => {
+            setBizType(b.key);
+            setBizPickerOpen(false);
+            setErrors((e) => ({ ...e, businessType: undefined }));
+          },
+        }))}
+      />
 
       {/* OTP verification modal — appears after tapping Send OTP. */}
       <Modal
@@ -662,6 +732,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.error,
     fontWeight: "600",
+  },
+  pickerText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.onSurface,
   },
   primaryBtn: {
     backgroundColor: "#FDB913",

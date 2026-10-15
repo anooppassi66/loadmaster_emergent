@@ -407,6 +407,10 @@ export type User = {
    *  (server) and offline (bcryptjs on-device) sign-in verification. */
   pinHash?: string;
   role: UserRole;
+  /** What the business does — chosen at registration (client request,
+   *  Oct 2026): "vehicle_owner" | "material_supplier" | "both".
+   *  Reserved for feature tailoring. */
+  businessType?: string;
   /** ID of the user who created this user (usually an admin creating a supervisor). */
   createdBy?: string | null;
   createdAt: string;

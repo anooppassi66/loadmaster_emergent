@@ -241,6 +241,10 @@ class User(BaseModel):
     # once the startup migration has run on this database.
     pinHash: Optional[str] = None
     role: str  # "super_admin" | "admin" | "supervisor"
+    # What the business does — captured at registration (client request,
+    # Oct 2026) so features can be tailored later:
+    #   "vehicle_owner" | "material_supplier" | "both"
+    businessType: Optional[str] = None
     createdBy: Optional[str] = None
     securityQuestion: Optional[str] = None
     securityAnswerHash: Optional[str] = None

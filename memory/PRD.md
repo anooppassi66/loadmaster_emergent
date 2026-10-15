@@ -4143,3 +4143,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Registration — Recovery Question Removed (Oct 2026)
 - register-admin.tsx: removed the entire recovery-question block (dropdown + Answer input + picker ActionSheet), secQ/secA/pickerOpen state, secA validation, securityQuestion/securityAnswer from the addUser payload, SECURITY_QUESTIONS + ActionSheet imports, and the now-unused recovery*/qPicker styles.
 - Forgot-PIN already works via Gmail OTP (recovery question was obsolete). Verified: form goes Confirm PIN → Send OTP & Register, no recovery fields anywhere. Lint clean.
+
+## Registration — Business Type Field (Oct 2026)
+- register-admin.tsx: required "Business Type *" dropdown right after Name of Business — options: Vehicle Owner / Material Supplier / Vehicle Owner + Material Supplier (keys vehicle_owner | material_supplier | both). Empty selection blocks submit ("Please select your business type"). Saved on the user record as businessType.
+- Backend: User model gained businessType (Optional[str]); frontend types.ts User.businessType added. Reserved for future feature tailoring per business type.
+- Verified in preview: picker opens with 3 options, selection displays, validation wired. Lint clean.
