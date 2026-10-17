@@ -94,7 +94,10 @@ type FieldProps = TextInputProps & {
 export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
   return (
     <View style={s.fieldWrap}>
-      <Text style={[s.fieldLabel, labelStyle]}>{label}</Text>
+      {/* Empty label renders nothing — an empty Text still occupied a
+          full line-height and double-spaced forms that draw their own
+          label row (e.g. Add Driver → Monthly Salary). */}
+      {label ? <Text style={[s.fieldLabel, labelStyle]}>{label}</Text> : null}
       <View
         style={[
           s.fieldInputWrap,

@@ -4210,3 +4210,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client report: Home opened with the factory "LoadMaster" brand before the tenant's business name loaded.
 - Fix (tabs/index.tsx): businessName initial state "" + new bizLoaded flag. Render gate: skeleton Bone bar until the brand is known; then the real name; "Your Business Name" placeholder only when the tenant truly has none. Brand is resolved in 3 tiers: (1) eager paint from the signed-in user's registered businessName (auth payload, zero network), (2) last-known brand cached per-tenant in AsyncStorage "gsm:brand_cache" (offline opens), (3) fresh apiGetBusinessSettings (which also refreshes the cache + logo).
 - Verified on web preview with a 4s-delayed business-settings API: "LoadMaster" never appears; real name "Prasara Aggregates" shows after load. Lint clean.
+
+## Drivers Page UI Fixes (Oct 2026)
+- add-driver.tsx: UPI ID placeholder → "Enter UPI ID" (label + optional behaviour + payment functionality untouched).
+- Monthly Salary spacing: root cause was the shared Field (src/ui.tsx) rendering an empty <Text> for label="" — a full empty line-height between the custom label row and the input. Field now renders no label node when label is empty (only add-driver used label=""). salaryLabelRow marginBottom normalized 4→6 so DRIVER TYPE / DUTY TYPE / MONTHLY SALARY all share one vertical rhythm.
+- Saved Drivers: removed the 📞 icon from the phone number row; number itself unchanged.
+- Verified in preview: all three visible and correct. Lint clean.

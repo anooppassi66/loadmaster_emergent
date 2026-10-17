@@ -486,7 +486,7 @@ export default function AddDriverScreen() {
           <Field
             testID="add-driver-upi"
             label="UPI ID (optional)"
-            placeholder="e.g. name@okhdfc — used for advance payments"
+            placeholder="Enter UPI ID"
             value={upiId}
             onChangeText={(t) => {
               setUpiId(t.trimStart());
@@ -803,7 +803,7 @@ export default function AddDriverScreen() {
                         </View>
                         <View style={styles.metaRow}>
                           {d.phone ? (
-                            <Text style={styles.rowPhone}>📞 {d.phone}</Text>
+                            <Text style={styles.rowPhone}>{d.phone}</Text>
                           ) : null}
                           {type === "salaried" &&
                           typeof d.monthlySalary === "number" &&
@@ -1198,12 +1198,13 @@ const styles = StyleSheet.create({
     textAlign: "center",
     includeFontPadding: false,
   },
-  // Monthly Salary label row (label + ⓘ icon)
+  // Monthly Salary label row (label + ⓘ icon) — same 6px gap every
+  // other field label uses, so the whole form has one vertical rhythm.
   salaryLabelRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   // Monthly Salary info popup
   infoBackdrop: {
