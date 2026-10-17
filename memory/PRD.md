@@ -4264,3 +4264,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client report: dashboard skeleton appeared on EVERY home open (tab switch / revisit), not just the first load.
 - Fix (tabs/index.tsx): firstLoadDone is now backed by a persisted AsyncStorage flag `gsm:home_loaded_once`, set after the first successful sync+load chain. On mount the flag pre-marks firstLoadDone so cached data paints instantly; background fullResync still refreshes values silently. Skeleton appears only on the very first load of a fresh install (flag absent + empty cache).
 - Verified: (1) first login → flag set, (2) tab switch away/back → hero values instantly, no skeleton, (3) full reload → paints fast after PIN, no skeleton. Lint clean.
+
+## Connectivity Banner — English + Back Online (Oct 2026)
+- Client request: English-only status messages; Telugu text removed.
+- src/OfflineBanner.tsx: offline → red pill "No Internet Connection" (cloud-offline icon, persistent while offline); reconnect → green pill "Back Online" (wifi icon) shown ~2.5s then auto-hides, plus fullResync(). Timer cleaned up on unmount/state change; banner never shows during the initial "unknown" connectivity state.
+- Verified on web preview: offline → red banner (no Telugu), reconnect → green banner, auto-hide after ~2.5s. Lint clean.

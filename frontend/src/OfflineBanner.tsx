@@ -11,15 +11,14 @@ import { fullResync } from "./sync";
  * OfflineBanner — a small professional strip pinned to the very top of
  * the app (above every screen, mounted once in the root layout).
  *
- * Behaviour (client spec, Oct 2026):
- *  - The instant connectivity drops, the banner appears.
- *  - The instant connectivity returns, it disappears AND a full resync
- *    is kicked off so the app reconciles with the backend.
- *  - No timers, no polling here — connectivity events only.
- *
- * `isConnected === false` is the only state treated as offline; `null`
- * (unknown / still determining) keeps the banner hidden so it never
- * flashes wrongly at app start.
+ * Behaviour (client spec, Oct 2026 — English-only):
+ *  - Connectivity drops  → red pill "No Internet Connection" (stays up
+ *    while offline).
+ *  - Connectivity returns → green pill "Back Online" for ~2.5s, then it
+ *    disappears automatically; a full resync is kicked off so the app
+ *    reconciles with the backend.
+ *  - No polling — connectivity events only. `isConnected === false` is
+ *    the only offline state; `null` (unknown) never shows the banner.
  *
  * Web note: when `navigator.connection` exists, NetInfo's web shim only
  * subscribes to its `change` event, which some browsers never fire on
@@ -28,17 +27,31 @@ import { fullResync } from "./sync";
  */
 export function OfflineBanner() {
   const insets = useSafeAreaInsets();
-  const [offline, setOffline] = useState(false);
+  // "offline" (persistent red) | "reconnected" (brief green) | null
+  const [status, setStatus] = useState<"offline" | "reconnected" | null>(
+    null,
+  );
   const wasOffline = useRef(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const apply = (isOffline: boolean) => {
-      setOffline(isOffline);
-      if (wasOffline.current && !isOffline) {
-        // Back online — pull the latest data and flush any queued writes.
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+      if (isOffline) {
+        setStatus("offline");
+      } else if (wasOffline.current) {
+        // Back online — pull the latest data and flush queued writes,
+        // and show the green "Back Online" pill for a moment.
         fullResync().catch(() => {
           /* best-effort; the regular sync poll will retry */
         });
+        setStatus("reconnected");
+        hideTimer.current = setTimeout(() => setStatus(null), 2500);
+      } else {
+        setStatus(null);
       }
       wasOffline.current = isOffline;
     };
@@ -55,21 +68,37 @@ export function OfflineBanner() {
         unsub();
         window.removeEventListener("offline", onOff);
         window.removeEventListener("online", onOn);
+        if (hideTimer.current) clearTimeout(hideTimer.current);
       };
     }
-    return unsub;
+    return () => {
+      unsub();
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
   }, []);
 
-  if (!offline) return null;
+  if (!status) return null;
+  const offline = status === "offline";
   return (
     <View
       pointerEvents="none"
       style={[styles.banner, { paddingTop: insets.top + 6 }]}
       testID="offline-banner"
     >
-      <View style={styles.pill}>
-        <Ionicons name="cloud-offline-outline" size={14} color="#FFFFFF" />
-        <Text style={styles.text}>ఇంటర్నెట్ కనెక్షన్ లేదు</Text>
+      <View
+        style={[
+          styles.pill,
+          { backgroundColor: offline ? colors.error : colors.success },
+        ]}
+      >
+        <Ionicons
+          name={offline ? "cloud-offline-outline" : "wifi"}
+          size={14}
+          color="#FFFFFF"
+        />
+        <Text style={styles.text}>
+          {offline ? "No Internet Connection" : "Back Online"}
+        </Text>
       </View>
     </View>
   );
@@ -88,7 +117,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: colors.error,
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 7,
