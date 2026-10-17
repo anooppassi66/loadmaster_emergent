@@ -4288,3 +4288,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client request: the Customers tab header now uses the same navy brand background (colors.brand #1A365D) as the Profit & Loss page header. Root's paddingTop:insets.top moved into the header block so the navy fills the status bar area.
 - Visibility on navy: "Customers" title is white; "+ Add New" is a translucent white pill (rgba(255,255,255,0.15), white text) matching P&L's "+ Expense" CTA; logout icon chip unchanged (light chip, visible). Search bar, count chips, customer list and all other content untouched.
 - Verified on web preview: header computed bg rgb(26,54,93), all header elements visible.
+## Trips Tab — Navy Header (Oct 2026)
+- Same client request as Customers: the Trips tab header now uses the navy brand background (colors.brand #1A365D) matching the P&L page. paddingTop:insets.top moved from root into the header block so navy fills the status bar.
+- White-on-navy: "All Trips" title and supervisor greeting ("Hi 👋 name") are white; greeting sub-line uses #CBD5E1 (same as ScreenHeader subtitle); "+ Add New" is the translucent white pill (rgba(255,255,255,0.15)); logout chip unchanged. Tab pills, search, list untouched.
+- Verified on web preview: header computed bg rgb(26,54,93).
