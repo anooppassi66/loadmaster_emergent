@@ -244,7 +244,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   // (APK / dev build / Android-15 Expo Go), small constant when the
   // shell letterboxes the app. Same result on gesture-nav and
   // 3-button-nav phones, every screen size.
-  const bottomPad = useBottomBarPad(spacing.md);
+  const bottomPad = useBottomBarPad(spacing.sm);
 
   return (
     <View

@@ -28,16 +28,16 @@ export function useIsEdgeToEdge(): boolean {
  * just the aesthetic minimum. Works identically in Expo Go, dev
  * builds and installed APKs, on gesture-nav and 3-button-nav phones.
  *
- * Oct 2026 client fix: a hard FLOOR is applied so even phones where
- * React Native under-reports the gesture inset still clear the Android
- * system nav. Any shortfall (reported inset < floor) is topped up with
- * aesthetic padding so the tab labels and raised "Create Bill" button
- * never slip under the gesture indicator.
+ * Oct 2026 client fix: edge-to-edge mode pads EXACTLY the reported
+ * inset — nothing more. Adding extra padding on top pushed the tab
+ * labels far above the Android gesture pill and left a tall empty
+ * white strip (client screenshot). A small FLOOR only guards phones
+ * that under-report the gesture inset (Create Bill / labels must never
+ * slip under the pill).
  */
 export function useBottomBarPad(min: number): number {
   const insets = useSafeAreaInsets();
   const edge = useIsEdgeToEdge();
-  const FLOOR = 18; // ≥ Android gesture-bar height on most devices
   if (!edge) return min;
-  return Math.max(insets.bottom, FLOOR) + min;
+  return Math.max(insets.bottom, 18);
 }
