@@ -246,31 +246,29 @@ export function PurchaseQuantityCard({purchaseQty,
         <Text style={[styles.totalPillLabel, { color: "#92400E" }]}>
           Total Cost
         </Text>
-        <View style={styles.totalRight}>
-          <Text
-            testID="add-trip-purchase-amount"
-            style={[styles.totalPillValue, { color: "#92400E", flexShrink: 1 }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          >
-            {formatCurrency(purchaseAmount)}
-          </Text>
-          {/* Pay Now — opens the small Scanner / PhonePe / Google Pay
-              chooser; pure addition, nothing else in the pill changed. */}
-          <Pressable
-            testID="pay-now-btn"
-            onPress={onPayNow}
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.payNowBtn,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="wallet-outline" size={12} color="#FFFFFF" />
-            <Text style={styles.payNowText}>Pay Now</Text>
-          </Pressable>
-        </View>
+        <Text
+          testID="add-trip-purchase-amount"
+          style={[styles.totalPillValue, { color: "#92400E", flexShrink: 1 }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatCurrency(purchaseAmount)}
+        </Text>
       </View>
+      {/* Pay Now — full-width green button BELOW the Total Cost box
+          (client request, Oct 2026: moved out of the pill so the pill
+          shows only the label + amount). Same payment flow, unchanged. */}
+      <Pressable
+        testID="pay-now-btn"
+        onPress={onPayNow}
+        style={({ pressed }) => [
+          styles.payNowBtn,
+          pressed && { opacity: 0.85 },
+        ]}
+      >
+        <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
+        <Text style={styles.payNowText}>Pay Now</Text>
+      </Pressable>
       {children}
       {/* Pay Now — scan the supplier's UPI QR, confirm payee + amount,
           then fire the standard UPI intent. Strictly an OUTGOING
@@ -367,24 +365,22 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontSize: 18,
   },
-  totalRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    flexShrink: 1,
-  },
+  // Full-width green Pay Now (moved out of the Total Cost pill, Oct
+  // 2026): 48px thumb-friendly height, centered wallet icon + label.
   payNowBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "center",
+    gap: 8,
     backgroundColor: colors.success,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: 12,
+    minHeight: 48,
+    marginTop: spacing.sm,
   },
   payNowText: {
     color: "#FFFFFF",
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: "800",
+    letterSpacing: 0.2,
   },
 });

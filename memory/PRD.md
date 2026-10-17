@@ -4269,3 +4269,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client request: English-only status messages; Telugu text removed.
 - src/OfflineBanner.tsx: offline → red pill "No Internet Connection" (cloud-offline icon, persistent while offline); reconnect → green pill "Back Online" (wifi icon) shown ~2.5s then auto-hides, plus fullResync(). Timer cleaned up on unmount/state change; banner never shows during the initial "unknown" connectivity state.
 - Verified on web preview: offline → red banner (no Telugu), reconnect → green banner, auto-hide after ~2.5s. Lint clean.
+
+## Purchase Quantity — Pay Now Button Relayout (Oct 2026)
+- PurchaseQuantityCard.tsx: the small Pay Now pill inside the Total Cost box removed — the box now shows only "Total Cost" + amount. A full-width green Pay Now button (48px, 12px radius, centered wallet-outline icon + 15px label) sits below the box. onPayNow → SupplierPayFlow flow untouched; testID pay-now-btn kept.
+- Verified in preview: Total Cost box = label + amount only; full-width green Pay Now below it. Lint clean.
