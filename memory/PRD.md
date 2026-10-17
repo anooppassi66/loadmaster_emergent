@@ -4232,3 +4232,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - 800/900 weights: AppText already maps ≥700 to Inter-Bold on every platform, so they are visually identical to 700 — no risky 30-file sweep needed.
 - Icon ☒ fix (client report: Quick Actions + bottom nav showed ☒ boxes while loading): root cause = Ionicons/MaterialDesignIcons glyph fonts were never loaded with useFonts. _layout.tsx now bundles both icon fonts in useFonts; module flag `_fontsReady` blocks scheduleSplashHide until glyph fonts are ready (3s pathological fallback force-hides); on web (no splash) the provider children wait behind a plain background until glyphs are ready. Verified: no ☒ anywhere from the very first frame; all quick-action + tab icons render immediately.
 - Verified: Add Payment form screenshot shows sentence-case labels, 16px inputs, blue focus ring on Amount, bold amount text. Lint clean.
+
+## Hotfix — formatDcNo Import Crash (Oct 2026)
+- Symptom (client screenshot): Uncaught Error "(0, _reactNativeWebDistIndex.formatDcNo) is not a function" on the customer details page; + Trip / + Payment broken.
+- Root cause: my import-folding script used a forward non-greedy regex that inserted `formatDcNo,` into the FIRST multi-line import block (react-native) instead of the store block, in 7 files.
+- Fix: removed the misplaced member and re-inserted it into the correct store import block (anchored by walking backwards from `} from "<mod>";`) in: (tabs)/trips.tsx, add-trip.tsx, customer/[id].tsx, driver-advance-history/[id].tsx, driver-dashboard.tsx, supervisor-balance/[id].tsx, src/TripFlowSheets.tsx.
+- Verified: customer ledger renders, + Trip navigates to Add Trip, lint clean on all 7 files.

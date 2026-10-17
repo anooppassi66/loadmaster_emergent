@@ -2,7 +2,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  formatDcNo,
   ActivityIndicator,
   Linking,
   Modal,
@@ -19,6 +18,7 @@ import { WebView } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
+  formatDcNo,
   deleteCustomer,
   deletePayment,
   deleteQuote,

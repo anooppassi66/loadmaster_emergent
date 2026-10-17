@@ -2,7 +2,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  formatDcNo,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -15,6 +14,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  formatDcNo,
   addBhatta,
   addLoadingPoint,
   addTrip,

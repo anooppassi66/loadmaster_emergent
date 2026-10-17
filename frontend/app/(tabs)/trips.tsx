@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  formatDcNo,
   Modal,
   Pressable,
   SectionList,
@@ -12,6 +11,7 @@ import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiList } from "../../src/api";
 import {
+  formatDcNo,
   deleteTrip,
   formatCurrency,
   formatDate,

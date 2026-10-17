@@ -1,7 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  formatDcNo,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,6 +11,7 @@ import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
+  formatDcNo,
   deleteExpense,
   formatCurrency,
   formatDate,
