@@ -4284,3 +4284,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip wires it to addVehicle(): uppercase match against saved vehicles first (reused if found), else created, appended to local state and selected on the trip. Gated by the same permission as onAddNew (`canAddVehicle`); the "+ Add New" footer still routes to /add-vehicle for the full form.
 - vehicleManual/vehicleManualText state, vehToggleBtn style, the save-time manual-entry block and vehicle validation were all deleted; payload sends `vehicleId: vehicleId || null`.
 - Verified e2e (web preview, admin Ravi): typed AP99ZZ9999 → "+ Add "AP99ZZ9999"" row appeared → tap → vehicle auto-saved and field shows AP99ZZ9999. Test vehicle deleted after verification.
+## Customers Tab — Navy Header (Oct 2026)
+- Client request: the Customers tab header now uses the same navy brand background (colors.brand #1A365D) as the Profit & Loss page header. Root's paddingTop:insets.top moved into the header block so the navy fills the status bar area.
+- Visibility on navy: "Customers" title is white; "+ Add New" is a translucent white pill (rgba(255,255,255,0.15), white text) matching P&L's "+ Expense" CTA; logout icon chip unchanged (light chip, visible). Search bar, count chips, customer list and all other content untouched.
+- Verified on web preview: header computed bg rgb(26,54,93), all header elements visible.

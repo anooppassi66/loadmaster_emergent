@@ -192,8 +192,11 @@ export default function CustomersScreen() {
   }, [rows]);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
+    <View style={styles.root}>
+      {/* Navy header — same brand background as the Profit & Loss page
+          header (client request, Oct 2026). Title / buttons switch to
+          white-on-navy so they stay clearly visible. */}
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={styles.title}>Customers</Text>
         <View style={styles.headerActions}>
           {!isSupervisor ? (
@@ -712,10 +715,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
+    backgroundColor: colors.brand,
   },
-  title: { fontSize: 20, fontWeight: "900", color: colors.onSurface, letterSpacing: -0.3 },
+  title: { fontSize: 20, fontWeight: "900", color: "#fff", letterSpacing: -0.3 },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -731,7 +734,9 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   addBtn: {
-    backgroundColor: colors.brand,
+    // White-on-navy pill — matches the P&L header "+ Expense" CTA so it
+    // stays clearly visible on the brand background.
+    backgroundColor: "rgba(255,255,255,0.15)",
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: radius.md,
