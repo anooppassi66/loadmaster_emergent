@@ -4246,3 +4246,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Boot/loading behaviour (already in place, verified): splash + `ready` gate mean no Login flash while the session is being read; wrong-PIN 5-attempt lockout and Sign-out → full login are unchanged.
 - Verified on web preview: login → home → full reload → "Welcome back Ravindar" PIN gate → correct PIN → home. Lint clean.
 - IMPORTANT: must be validated on a real device build (Expo Go / new APK) — the CursorWindow failure is native-only. Note: reinstalling the APK wipes local storage (full login on first launch is expected); updating over an existing install keeps the session.
+
+## Create Invoice — Auto Number Prefill + Duplicate Guard (Oct 2026)
+- Client report: Invoice No field showed only the "Auto-generated on save" placeholder.
+- quote.tsx already peeked the counter; hardening added: (1) offline fallback — if the peek fails, the next number is derived from the local quotes cache (max matching INV-n + 1) so the field is never blank; (2) manual override now validates uniqueness against the local docs cache before saving ("X already exists — use another number"); (3) after a manual INV/QT-pattern number is saved, the server counter is advanced past it via NEW endpoint POST /api/business-settings/ensure-counter (idempotent $max, never decreases, kind validated) + apiEnsureDocCounter() — so the next auto number can never collide with a hand-typed one.
+- Verified: page prefills INV-055 on open (placeholder gone), field editable, endpoint curl-tested ($max semantics + 400 on bad kind). Singleton test pollution reverted. Convert-GST popup uses the same atomic counter (INV-055 both places).
+- Format stays INV-029-style 3-digit (client's earlier explicit choice); "INV-01/02/03" in the request was illustrative.

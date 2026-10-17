@@ -1049,6 +1049,46 @@ async def peek_doc_counters(adminId: Optional[str] = None):
     }
 
 
+@api.post("/business-settings/ensure-counter")
+async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None):
+    """Advance a document counter to AT LEAST the given value (idempotent
+    `$max` — never decreases). Used after a MANUALLY-typed invoice/quote
+    number is saved (Oct 2026): the typed number bypasses the atomic
+    counter, so without this the next auto-assigned number could collide
+    with it."""
+    kind = str((body or {}).get("kind") or "")
+    if kind not in ("invoice", "quote"):
+        raise HTTPException(400, "kind must be invoice|quote")
+    try:
+        value = int((body or {}).get("value"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "value must be an integer")
+    if value < 0:
+        raise HTTPException(400, "value must be >= 0")
+    field = "invoiceCounter" if kind == "invoice" else "quoteCounter"
+    key = adminId or "singleton"
+    seed = (
+        BusinessSettings().model_dump()
+        if key == "singleton"
+        else _empty_business_settings()
+    )
+    seed.pop("invoiceCounter", None)
+    seed.pop("quoteCounter", None)
+    seed.pop("updatedAt", None)
+    await db.business_settings.update_one(
+        {"_id": key},
+        {
+            "$max": {field: value},
+            "$set": {"updatedAt": now_iso()},
+            "$setOnInsert": seed,
+        },
+        upsert=True,
+    )
+    doc = await db.business_settings.find_one({"_id": key}) or {}
+    return {"invoiceCounter": int(doc.get("invoiceCounter") or 0),
+            "quoteCounter": int(doc.get("quoteCounter") or 0)}
+
+
 @api.post("/trips/backfill-denorm")
 async def backfill_trip_denorm():
     """Fill in materialName / customerName / vehicleNumber / driverName on

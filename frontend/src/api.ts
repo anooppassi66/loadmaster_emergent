@@ -217,6 +217,17 @@ export const apiPeekDocNumbers = (adminId?: string | null) =>
   api.get<{ quoteCounter: number; invoiceCounter: number }>(
     `/business-settings/peek-counters${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
   );
+// After a MANUALLY-typed doc number is saved, advance the server counter
+// past it (idempotent $max) so the next auto number can't collide.
+export const apiEnsureDocCounter = (
+  kind: "invoice" | "quote",
+  value: number,
+  adminId?: string | null,
+) =>
+  api.post<{ quoteCounter: number; invoiceCounter: number }>(
+    `/business-settings/ensure-counter${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    { kind, value },
+  );
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");

@@ -11,7 +11,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { getQuote, getMyAdminScope, listCustomers, listMaterials, saveQuote } from "../src/store";
+import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, saveQuote } from "../src/store";
 import type { Customer, Material, QuoteRecord } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -24,6 +24,7 @@ import {
   apiNextInvoiceNumber,
   apiNextQuoteNumber,
   apiPeekDocNumbers,
+  apiEnsureDocCounter,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, sharePdf, shareToWhatsApp } from "../src/pdf";
@@ -171,7 +172,26 @@ export default function QuoteScreen() {
           numberTouchedRef.current || prev ? prev : label,
         );
       } catch {
-        /* offline — leave blank, auto-generated on save */
+        /* offline — derive the next number from the locally cached docs
+           so the field is never blank (client request, Oct 2026: the
+           "Auto-generated on save" placeholder must not be what the
+           user sees). */
+        try {
+          const isInv = params.type === "invoice";
+          const prefix = isInv ? "INV" : "QT";
+          const qs = await listQuotes();
+          const re = new RegExp(`^${prefix}-?0*(\\d+)$`, "i");
+          const max = qs.reduce((m, q) => {
+            const mt = (q.number || "").match(re);
+            return mt ? Math.max(m, parseInt(mt[1], 10)) : m;
+          }, 0);
+          const label = `${prefix}-${String(max + 1).padStart(3, "0")}`;
+          setDocNumber((prev) =>
+            numberTouchedRef.current || prev ? prev : label,
+          );
+        } catch {
+          /* leave blank — assigned on save */
+        }
       }
     })();
   }, [params.editId, params.copyId, params.type]);
@@ -281,7 +301,36 @@ export default function QuoteScreen() {
       date = existingDate || todayIso();
     } else if (numberTouchedRef.current && typedNumber) {
       // Manual override — the user typed their own document number.
-      // Used verbatim; the server counter is left untouched.
+      // Duplicate guard (client rule, Oct 2026): never reuse an existing
+      // invoice/quote number — checked against the local cache (offline-
+      // first) before saving.
+      const clash = (await listQuotes()).find(
+        (q) =>
+          q.id !== params.editId &&
+          (q.number || "").trim().toUpperCase() === typedNumber.toUpperCase(),
+      );
+      if (clash) {
+        toast.show(
+          `${typedNumber} already exists — use another number`,
+          "error",
+        );
+        return null;
+      }
+      // If the typed number follows the counter pattern (INV-057), push
+      // the server counter past it (fire-and-forget) so the NEXT auto
+      // number can never collide with this manual one.
+      const mNum = typedNumber.match(/^(?:INV|QT)-?0*(\d+)$/i);
+      if (mNum) {
+        getMyAdminScope()
+          .then((scope2) =>
+            apiEnsureDocCounter(
+              docType === "invoice" ? "invoice" : "quote",
+              parseInt(mNum[1], 10),
+              scope2 ?? undefined,
+            ),
+          )
+          .catch(() => {});
+      }
       number = typedNumber;
       date = todayIso();
     } else {
