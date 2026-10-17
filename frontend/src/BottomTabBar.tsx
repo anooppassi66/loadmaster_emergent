@@ -244,7 +244,7 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   // (APK / dev build / Android-15 Expo Go), small constant when the
   // shell letterboxes the app. Same result on gesture-nav and
   // 3-button-nav phones, every screen size.
-  const bottomPad = useBottomBarPad(spacing.sm);
+  const bottomPad = useBottomBarPad(spacing.md);
 
   return (
     <View
@@ -341,13 +341,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
+    paddingBottom: 4,
   },
   item: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 4,
-    gap: 1,
+    gap: 2,
   },
   centerSlot: {
     // Reserves horizontal room in the tab row for the raised button so the

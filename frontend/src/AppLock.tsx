@@ -237,25 +237,20 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!user || lockEnabled !== true) return;
-    // Track when the app went to background so we can decide whether
-    // to re-lock on the next foreground event. A short backgrounding
-    // (opening picker, share sheet, permission prompt, camera, brief
-    // system dialog) MUST NOT trigger the PIN screen — that was the
-    // root cause behind the "Save/File Upload/Approve kicked me to
-    // Login" bug report. Only true, user-intended app switches (30+
-    // seconds away) count as a re-lock trigger.
-    const GRACE_MS = 30_000;
+    // Re-lock on EVERY background → foreground cycle (client request,
+    // Oct 2026). The 30-second grace period previously used here was
+    // skipping the PIN whenever users reopened the app quickly, which
+    // defeats the purpose of App Lock. Legitimate short native-UI
+    // transitions (camera, gallery, map picker, document picker,
+    // share sheet) are already protected by `withAppLockSuppressed` /
+    // `withNativePickerSuspension`, so those flows still bypass the
+    // re-lock. Everything else must authenticate again.
     let leftAt: number | null = null;
     const relock = () => {
       // An open long-lived overlay (map picker) suspends re-locking.
       if (SUSPEND_RELOCK_COUNT > 0) return;
       // Trusted-native-transition guard still wins (belt-and-braces).
       if (isReLockSuppressed()) return;
-      // Grace-period check: if the app was in background for less than
-      // GRACE_MS, treat it as a brief system interaction (picker /
-      // permission prompt) and skip the re-lock. This mirrors what
-      // most banking / password apps do to stay usable.
-      if (leftAt !== null && Date.now() - leftAt < GRACE_MS) return;
       // Only re-lock if the user had explicitly unlocked this session.
       // Prevents double-lock on the initial launch where sessionUnlocked
       // is still false.
