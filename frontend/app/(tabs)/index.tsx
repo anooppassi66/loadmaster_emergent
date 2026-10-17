@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
@@ -66,7 +67,12 @@ export default function HomeScreen() {
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [businessName, setBusinessName] = useState("LoadMaster");
+  // Never a factory default like "LoadMaster" (client request, Oct
+  // 2026): starts empty, a skeleton shows until the tenant's real
+  // business name arrives (or the last-known cached brand — offline
+  // opens stay correct too).
+  const [businessName, setBusinessName] = useState("");
+  const [bizLoaded, setBizLoaded] = useState(false);
   const [logo, setLogo] = useState<string | undefined>();
   const [logoFailed, setLogoFailed] = useState(false);
   const { user: me } = useAuth();
@@ -222,6 +228,26 @@ export default function HomeScreen() {
     // running (client request, Oct 2026).
     try {
       const scope = await getMyAdminScope();
+      // The signed-in user's registered business name is already in the
+      // auth payload — paint it instantly without waiting for the
+      // settings fetch (never the "LoadMaster" default, never a
+      // skeleton flash when the name is already known).
+      const eagerName = (me?.businessName || "").trim();
+      if (eagerName) setBusinessName((cur) => cur || eagerName);
+      // Instant paint from the last-known brand for this tenant while
+      // the backend answers — no default name is ever shown.
+      try {
+        const raw = await AsyncStorage.getItem("gsm:brand_cache");
+        const map = raw ? JSON.parse(raw) : {};
+        const cached = map[scope || "default"];
+        if (cached?.name) {
+          setBusinessName(cached.name);
+          setLogo(cached.logo);
+          setLogoFailed(false);
+        }
+      } catch {
+        /* cache is best-effort */
+      }
       const s = await apiGetBusinessSettings(scope);
       // Prefer the tenant's business settings; fall back to the admin's
       // registered `user.businessName` (captured on the register-admin
@@ -230,11 +256,22 @@ export default function HomeScreen() {
       // as soon as they log in.
       const fromSettings = (s.businessName || "").trim();
       const fromUser = (me?.businessName || "").trim();
-      setBusinessName(fromSettings || fromUser);
+      const name = fromSettings || fromUser;
+      setBusinessName(name);
       setLogo(s.logo || undefined);
       setLogoFailed(false);
+      try {
+        const raw = await AsyncStorage.getItem("gsm:brand_cache");
+        const map = raw ? JSON.parse(raw) : {};
+        map[scope || "default"] = { name, logo: s.logo || undefined };
+        await AsyncStorage.setItem("gsm:brand_cache", JSON.stringify(map));
+      } catch {
+        /* cache is best-effort */
+      }
     } catch {
-      // ignore — keep defaults
+      // offline — keep whatever the brand cache gave us
+    } finally {
+      setBizLoaded(true);
     }
   }, [me?.role, me?.businessName, me?.id]);
 
@@ -321,7 +358,17 @@ export default function HomeScreen() {
             ) : null}
           </Pressable>
           <View style={{ flex: 1 }}>
-            {businessName ? (
+            {!bizLoaded && !businessName ? (
+              /* Skeleton bar while the tenant's brand loads — never a
+                 default "LoadMaster" label (client request, Oct 2026). */
+              <Bone
+                style={{
+                  width: 150,
+                  height: 18,
+                  backgroundColor: "rgba(255,255,255,0.30)",
+                }}
+              />
+            ) : businessName ? (
               <Text style={styles.heroBrand} numberOfLines={1}>
                 {businessName}
               </Text>
