@@ -33,6 +33,7 @@ export function PickerModal({
   onSelect,
   emptyText,
   onAddNew,
+  onCreateFromQuery,
   onRemoveOption,
   headerAction,
   testID,
@@ -44,6 +45,10 @@ export function PickerModal({
   onSelect: (id: string) => void;
   emptyText?: string;
   onAddNew?: () => void;
+  /** When provided and the search text doesn't exactly match any option,
+   *  the list shows a "+ Add "<text>"" row that calls this with the typed
+   *  text (quick-create, e.g. a new vehicle number typed inline). */
+  onCreateFromQuery?: (text: string) => void | Promise<void>;
   /** When provided, each option row shows a small ✕ that calls this
    *  with the option's id — used for "remove from recent" lists like
    *  saved site locations. Rows whose id starts with "__" (action
@@ -59,6 +64,19 @@ export function PickerModal({
     if (!s) return options;
     return options.filter((o) => o.label.toLowerCase().includes(s));
   }, [q, options]);
+  const createText = q.trim();
+  // Quick-create row (client request, Oct 2026): when the typed search
+  // text doesn't exactly match any option, offer "+ Add "<text>"" at the
+  // top of the list — used by Add Trip to save a new vehicle inline.
+  const showCreate =
+    !!onCreateFromQuery &&
+    createText.length > 0 &&
+    !options.some(
+      (o) => o.label.trim().toLowerCase() === createText.toLowerCase(),
+    );
+  const rows: PickerOption[] = showCreate
+    ? [{ id: "__create__", label: `+ Add "${createText}"` }, ...filtered]
+    : filtered;
 
   return (
     <Modal
@@ -121,7 +139,7 @@ export function PickerModal({
           </Pressable>
         ) : null}
         <FlatList
-          data={filtered}
+          data={rows}
           keyExtractor={(i) => i.id}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: spacing.xl }}
@@ -134,18 +152,38 @@ export function PickerModal({
           }
           renderItem={({ item }) => (
             <Pressable
-              testID={`picker-option-${item.id}`}
+              testID={
+                item.id === "__create__"
+                  ? "picker-create-from-query"
+                  : `picker-option-${item.id}`
+              }
               accessible
               accessibilityRole="button"
               accessibilityLabel={item.label}
               onPress={() => {
+                if (item.id === "__create__") {
+                  const text = createText;
+                  onClose();
+                  void onCreateFromQuery?.(text);
+                  return;
+                }
                 onSelect(item.id);
                 onClose();
               }}
-              style={({ pressed }) => [styles.item, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [
+                item.id === "__create__" ? styles.createItem : styles.item,
+                pressed && { opacity: 0.85 },
+              ]}
             >
               <View style={{ flex: 1, pointerEvents: "none" }}>
-                <Text testID={`picker-option-label-${item.id}`} style={styles.itemLabel}>
+                <Text
+                  testID={`picker-option-label-${item.id}`}
+                  style={
+                    item.id === "__create__"
+                      ? styles.createItemLabel
+                      : styles.itemLabel
+                  }
+                >
                   {item.label}
                 </Text>
                 {item.hint ? (
@@ -300,4 +338,21 @@ const styles = StyleSheet.create({
     borderColor: colors.brandSecondary,
   },
   addNewText: { color: colors.onBrandTertiary, fontWeight: "800" },
+  // Quick-create row shown at the top of the list when the search text
+  // matches nothing (see onCreateFromQuery) — same accent treatment as
+  // the "+ Add New" footer button.
+  createItem: {
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: spacing.xs + 2,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+  },
+  createItemLabel: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.onBrandTertiary,
+  },
 });

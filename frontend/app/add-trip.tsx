@@ -113,12 +113,6 @@ export default function AddTripScreen() {
   );
   const [materialId, setMaterialId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
-  // Manual vehicle entry (client request, Oct 2026 — Add Trip ONLY):
-  // the small ➕ beside the Vehicle field switches to a free-text input
-  // for vehicles not in the saved list (e.g. hired vehicles); the typed
-  // number is auto-saved to the Vehicles list on Save.
-  const [vehicleManual, setVehicleManual] = useState(false);
-  const [vehicleManualText, setVehicleManualText] = useState("");
   const [driverId, setDriverId] = useState<string | null>(null);
   // Optional daily bhatta (allowance) for the selected driver — written
   // as a separate driver_bhattas record on save, keyed to the trip date.
@@ -831,10 +825,8 @@ export default function AddTripScreen() {
         if (clash) e.dcNo = `DC ${formatDcNo(String(n))} already exists — use another number`;
       }
     }
-    if (vehicleManual ? !vehicleManualText.trim() : !vehicleId)
-      e.vehicle = vehicleManual
-        ? "Type the vehicle number"
-        : "Please select a vehicle";
+    // Vehicle is OPTIONAL (client request, Oct 2026): a trip can be
+    // saved without one — hired/unknown vehicles simply stay unlinked.
     if (canDrivers && !driverId) e.driver = "Please select a driver";
     return e;
   };
@@ -907,33 +899,10 @@ export default function AddTripScreen() {
       return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s;
     })();
     const dcToSave = dcWorthy ? dcNorm : editing ? dcNorm : "";
-    // Manual vehicle entry: reuse the saved vehicle when the number
-    // matches (case-insensitive), else auto-add it to the Vehicles list
-    // — then link it to the trip like any picked vehicle.
-    let vehicleIdFinal = vehicleId;
-    if (vehicleManual) {
-      const num = vehicleManualText.trim().toUpperCase();
-      const hit = vehicles.find(
-        (v) => v.number.trim().toUpperCase() === num,
-      );
-      if (hit) {
-        vehicleIdFinal = hit.id;
-      } else {
-        try {
-          const v = await addVehicle(num);
-          vehicleIdFinal = v.id;
-          setVehicles((vs) => [...vs, v]);
-        } catch {
-          toast.show("Couldn't save the vehicle number — try again", "error");
-          setSaving(false);
-          return;
-        }
-      }
-    }
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
-      vehicleId: vehicleIdFinal || null,
+      vehicleId: vehicleId || null,
       driverId: driverId || null,
       dcNo: dcToSave,
       billPhoto,
@@ -1682,82 +1651,19 @@ export default function AddTripScreen() {
           </View>
           )}
 
-          {/* Vehicle — picker row with a simple ➕ beside it (client
-              request, Oct 2026 — Add Trip page ONLY): the ➕ switches to
-              a free-text input for vehicles not in the saved list (e.g.
-              hired vehicles); the typed number is auto-saved to the
-              Vehicles list on Save. No other page is affected. */}
-          {vehicleManual ? (
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Field
-                  testID="add-trip-vehicle-manual"
-                  label="Vehicle *"
-                  placeholder="Type vehicle number"
-                  value={vehicleManualText}
-                  onChangeText={(t) => {
-                    setVehicleManualText(t.toUpperCase());
-                    if (errors.vehicle)
-                      setErrors((e) => ({ ...e, vehicle: undefined }));
-                  }}
-                  autoCapitalize="characters"
-                  autoFocus
-                  mono
-                  style={{ fontWeight: "700" }}
-                  error={errors.vehicle}
-                />
-              </View>
-              <Pressable
-                testID="add-trip-vehicle-list"
-                onPress={() => {
-                  setVehicleManual(false);
-                  setVehicleManualText("");
-                  if (errors.vehicle)
-                    setErrors((e) => ({ ...e, vehicle: undefined }));
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Pick from saved vehicles"
-                style={({ pressed }) => [
-                  styles.vehToggleBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Ionicons name="list-outline" size={22} color={colors.brandPrimary} />
-              </Pressable>
-            </View>
-          ) : (
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <SelectRow
-                  testID="add-trip-vehicle"
-                  label="Vehicle *"
-                  value={vehNum}
-                  placeholder="Select vehicle"
-                  onPress={() => setShowVeh(true)}
-                  error={errors.vehicle}
-                />
-              </View>
-              <Pressable
-                testID="add-trip-vehicle-add"
-                onPress={() => {
-                  setVehicleManual(true);
-                  setVehicleId(null);
-                  if (errors.vehicle)
-                    setErrors((e) => ({ ...e, vehicle: undefined }));
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Type a vehicle number manually"
-                style={({ pressed }) => [
-                  styles.vehToggleBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Ionicons name="add-circle-outline" size={22} color={colors.brandPrimary} />
-              </Pressable>
-            </View>
-          )}
+          {/* Vehicle — OPTIONAL single picker field (client request,
+              Oct 2026 — Add Trip page ONLY). No side ➕ button: a new
+              number is created from inside the dropdown itself — typing
+              an unknown number in the search box shows a "+ Add "…"" row
+              that auto-saves it to the Vehicles list and selects it. */}
+          <SelectRow
+            testID="add-trip-vehicle"
+            label="Vehicle"
+            value={vehNum}
+            placeholder="Select vehicle (optional)"
+            onPress={() => setShowVeh(true)}
+            error={errors.vehicle}
+          />
           {/* Driver + bhatta — hidden when the Drivers module is toggled
               off for this user. On edit, the trip's existing driverId is
               kept as-is in state, so saving never wipes it. Drivers see
@@ -1916,6 +1822,34 @@ export default function AddTripScreen() {
           setErrors((e) => ({ ...e, vehicle: undefined }));
         }}
         emptyText="No vehicles yet"
+        // Quick-create: typing an unknown number in the picker search
+        // shows "+ Add "…"" — tapping it saves the number to the
+        // Vehicles list and selects it for this trip.
+        onCreateFromQuery={
+          !isSupervisor || me?.permissions?.canAddVehicle !== false
+            ? async (text) => {
+                const num = text.trim().toUpperCase();
+                if (!num) return;
+                const hit = vehicles.find(
+                  (v) => v.number.trim().toUpperCase() === num,
+                );
+                if (hit) {
+                  setVehicleId(hit.id);
+                  return;
+                }
+                try {
+                  const v = await addVehicle(num);
+                  setVehicles((vs) => [...vs, v]);
+                  setVehicleId(v.id);
+                } catch {
+                  toast.show(
+                    "Couldn't save the vehicle number — try again",
+                    "error",
+                  );
+                }
+              }
+            : undefined
+        }
         onAddNew={
           !isSupervisor || me?.permissions?.canAddVehicle !== false
             ? () =>
@@ -2094,19 +2028,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-  },
-  // Small round toggle button beside the Vehicle field (➕ manual entry
-  // / ☰ back to list) — aligned with the 52px input box under the label.
-  vehToggleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 31,
   },
 
   dcCol: {
