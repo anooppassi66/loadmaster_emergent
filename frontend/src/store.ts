@@ -22,6 +22,10 @@ const K = {
   seeded: "gsm:seeded_v1",
   users: "gsm:users",
   session: "gsm:session",
+  // Self-contained snapshot of the signed-in user (tiny, own key) so the
+  // boot/PIN-gate path never has to parse the whole users blob — see
+  // getCurrentUser().
+  sessionUser: "gsm:session_user",
   activeTenant: "gsm:active_tenant",
   loginFails: "gsm:login_fails", // { [phoneNorm]: { fails, lockedUntil } }
 };
@@ -2394,7 +2398,51 @@ export async function getSessionUserId(): Promise<string | null> {
 export async function getCurrentUser(): Promise<User | null> {
   const id = await getSessionUserId();
   if (!id) return null;
-  return (await getUserById(id)) || null;
+  // Boot path (client report, Oct 2026 — PIN gate never appeared on
+  // APK/Expo Go): the signed-in user was resolved by scanning the WHOLE
+  // `gsm:users` blob. On Android, AsyncStorage is SQLite-backed and a
+  // single oversized value throws "Row too big to fit into CursorWindow"
+  // on read — the throw nulled the session and every cold start landed
+  // on the full Login screen. The web preview (localStorage) never hit
+  // the limit, which is why it only broke on native.
+  //
+  // Fix: sign-in also persists a tiny self-contained session snapshot
+  // under its own key. Boot trusts the users list when it is readable
+  // and authoritative, and falls back to the snapshot when the list is
+  // unreadable or simply not synced yet (empty).
+  let list: User[] | null = null;
+  try {
+    list = await listUsers();
+  } catch {
+    list = null; // storage read failed (e.g. Android CursorWindow)
+  }
+  if (list) {
+    const found = list.find((u) => u.id === id);
+    if (found) {
+      // Keep the snapshot fresh so the next boot's fallback is current.
+      AsyncStorage.setItem(K.sessionUser, JSON.stringify(found)).catch(
+        () => {},
+      );
+      return found;
+    }
+    if (list.length > 0) {
+      // The list is readable and populated but no longer contains this
+      // user — the account was genuinely removed. End the session.
+      return null;
+    }
+    // Empty list = not synced yet on this install — fall through to the
+    // snapshot instead of falsely concluding "no session".
+  }
+  try {
+    const snap = await AsyncStorage.getItem(K.sessionUser);
+    if (snap) {
+      const u = JSON.parse(snap) as User;
+      if (u?.id === id) return u;
+    }
+  } catch {
+    /* snapshot unreadable */
+  }
+  return null;
 }
 
 /**
@@ -2517,6 +2565,9 @@ export async function verifyLogin(
 export async function commitSignIn(u: User): Promise<void> {
   await _clearLoginFails(normalizePhone(u.phone));
   await AsyncStorage.setItem(K.session, u.id);
+  // Tiny self-contained snapshot for the native boot path — see
+  // getCurrentUser(). Own key ⇒ immune to the users-blob read limits.
+  await AsyncStorage.setItem(K.sessionUser, JSON.stringify(u));
 }
 export async function signInByRole(
   role: UserRole,
@@ -2538,6 +2589,7 @@ export async function signInByRole(
     throw new Error("Incorrect password for the selected role");
   }
   await AsyncStorage.setItem(K.session, match.id);
+  await AsyncStorage.setItem(K.sessionUser, JSON.stringify(match));
   return match;
 }
 
@@ -2575,6 +2627,7 @@ export async function updateUserSubscription(
 
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);
+  await AsyncStorage.removeItem(K.sessionUser);
 }
 
 // ------------------ Supervisor Advance & Expense Ledger ------------------
