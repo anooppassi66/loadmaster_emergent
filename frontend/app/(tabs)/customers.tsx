@@ -742,7 +742,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  searchWrap: {
+    paddingHorizontal: spacing.lg,
+    // Top gap added (client request, Oct 2026): the Total/Active/
+    // Follow-up chips were sitting flush against the navy header.
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
   // Compact chip strip showing Total / Active / Follow-up counts —
   // sits directly above the search bar so it's the first thing users
   // see when they open the tab.
