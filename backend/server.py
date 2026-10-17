@@ -2035,6 +2035,12 @@ def make_crud(name: str, collection: str, ModelCls):
                 if new_dc and not new_dc.isdigit():
                     raise HTTPException(400, "DC number must be numeric")
                 if new_dc:
+                    # Canonical form: strip leading zeros so a typed "09"
+                    # can never slip past the uniqueness check as a
+                    # duplicate of an existing "9" (two-digit "DC 09" is
+                    # a display-only format on the client).
+                    new_dc = str(int(new_dc))
+                    body["dcNo"] = new_dc
                     clash = await db.trips.find_one(
                         {
                             "adminId": target.get("adminId"),
@@ -2045,7 +2051,8 @@ def make_crud(name: str, collection: str, ModelCls):
                     )
                     if clash:
                         raise HTTPException(
-                            409, f"DC {new_dc} is already used by another trip"
+                            409,
+                            f"DC {new_dc.zfill(2)} is already used by another trip",
                         )
             # DC numbers are born only at Trip End: when this patch flips
             # the trip to "completed" and it has no DC yet, assign one

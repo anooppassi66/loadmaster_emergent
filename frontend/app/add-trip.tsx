@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  formatDcNo,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -820,7 +821,7 @@ export default function AddTripScreen() {
           const tn = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
           return !isNaN(tn) && tn === n;
         });
-        if (clash) e.dcNo = `DC ${n} already exists — use another number`;
+        if (clash) e.dcNo = `DC ${formatDcNo(String(n))} already exists — use another number`;
       }
     }
     if (!vehicleId) e.vehicle = "Please select a vehicle";
@@ -888,7 +889,14 @@ export default function AddTripScreen() {
     // a number another trip later collides with. Editing a not-yet-
     // complete trip keeps whatever it already had.
     const dcWorthy = status === "completed" || status === "published";
-    const dcToSave = dcWorthy ? dcNo : editing ? dcNo : "";
+    // Canonical storage is the UNPADDED numeric string — leading zeros
+    // are stripped so a typed "09" can never duplicate an existing "9"
+    // (the two-digit look, DC 09, is display-only via formatDcNo).
+    const dcNorm = (() => {
+      const s = dcNo.trim();
+      return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s;
+    })();
+    const dcToSave = dcWorthy ? dcNorm : editing ? dcNorm : "";
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
@@ -987,7 +995,7 @@ export default function AddTripScreen() {
         const dayKey = m
           ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`
           : iso.slice(0, 10);
-        const loadLabel = `${dcToSave ? `DC ${dcToSave}` : "Load"}${custName ? `  ${custName}` : ""}`;
+        const loadLabel = `${dcToSave ? `DC ${formatDcNo(dcToSave)}` : "Load"}${custName ? `  ${custName}` : ""}`;
         await addBhatta({
           driverId,
           date: dayKey,

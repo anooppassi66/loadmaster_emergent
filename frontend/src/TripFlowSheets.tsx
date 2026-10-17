@@ -27,6 +27,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  formatDcNo,
   ActivityIndicator,
   AppState,
   Modal,
@@ -610,7 +611,7 @@ export function StartTripSheet({
       // updates the same record (and moves it to a corrected driver).
       const amt = Number(bhattaAmt) || 0;
       if (amt > 0) {
-        const loadLabel = `${trip.dcNo ? `DC ${trip.dcNo}` : "Load"}${
+        const loadLabel = `${trip.dcNo ? `DC ${formatDcNo(trip.dcNo)}` : "Load"}${
           trip.customerName ? `  ${trip.customerName}` : ""
         }`;
         await addBhatta({

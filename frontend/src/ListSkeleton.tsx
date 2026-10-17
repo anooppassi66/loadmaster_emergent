@@ -18,7 +18,7 @@ import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { colors, radius, spacing } from "./theme";
 
-function Bone({ style }: { style?: object }) {
+export function Bone({ style }: { style?: object }) {
   const opacity = useRef(new Animated.Value(0.45)).current;
   useEffect(() => {
     const loop = Animated.loop(

@@ -2024,6 +2024,17 @@ export function formatInvNo(n: string): string {
   return `INV-${String(parseInt(m[1], 10)).padStart(3, "0")}`;
 }
 
+/** Display DC serials with at least two digits (client spec, Oct 2026):
+ *  "1" → "01", "9" → "09", "10" → "10", "946" → "946". This is a
+ *  DISPLAY-ONLY format — stored values are never rewritten, so old
+ *  trips, invoices and statements keep their original numbers.
+ *  Non-numeric values pass through unchanged; empty stays empty. */
+export function formatDcNo(dcNo?: string | null): string {
+  const s = String(dcNo ?? "").trim();
+  if (!s) return "";
+  return /^\d+$/.test(s) ? s.padStart(2, "0") : s;
+}
+
 /** Local-calendar day key ("YYYY-MM-DD") for any stored date value.
  *  Trips/expenses store ISO timestamps (UTC); plain string-slicing would
  *  use the UTC date, but every screen in the app thinks in LOCAL days
@@ -2957,7 +2968,7 @@ export async function getSupervisorBalance(supervisorId: string): Promise<{
       kind: "trip",
       date: dayKeyOf(t.date),
       amount: -amt,
-      label: `Trip purchase  DC ${t.dcNo || "-"}`,
+      label: `Trip purchase  DC ${formatDcNo(t.dcNo) || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
       createdAt: t.createdAt,
     });
@@ -3190,7 +3201,7 @@ export async function getDriverBalance(driverId: string): Promise<{
       kind: "trip",
       date: dayKeyOf(t.date),
       amount: -amt,
-      label: `Trip purchase  DC ${t.dcNo || "-"}`,
+      label: `Trip purchase  DC ${formatDcNo(t.dcNo) || "-"}`,
       note: t.status === "draft" ? "Draft" : undefined,
       createdAt: t.createdAt,
     });

@@ -23,6 +23,7 @@ import {
   listBills,
   shareBillToWhatsApp,
 } from "../src/bills";
+import { formatDcNo } from "../src/store";
 import { printPdf } from "../src/pdf";
 import { useSyncedLoader } from "../src/sync";
 
@@ -335,7 +336,7 @@ function BillRow({
   const b3 = bill.bill3;
   const b1 = bill.bill1;
   const primary = isB3
-    ? `DC ${b3?.dcNo || "—"}`
+    ? `DC ${formatDcNo(b3?.dcNo) || "—"}`
     : isB1
       ? `RST No. ${b1?.rstNo || "—"}`
       : `RST No. ${d?.ticketNo || "—"}`;
@@ -441,7 +442,7 @@ function ActionSheet({
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle} numberOfLines={1}>
             {bill.template === "bill3"
-              ? `DC ${bill.bill3?.dcNo || "—"}  ${bill.bill3?.client || "—"}`
+              ? `DC ${formatDcNo(bill.bill3?.dcNo) || "—"}  ${bill.bill3?.client || "—"}`
               : bill.template === "bill1"
                 ? `RST No. ${bill.bill1?.rstNo || "—"}  ${bill.bill1?.partyName || "—"}`
                 : `RST No. ${bill.bill2?.ticketNo || "—"}  ${bill.bill2?.customer || "—"}`}

@@ -50,7 +50,7 @@ import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { summarizeSubscription } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
-import { ListSkeleton } from "../../src/ListSkeleton";
+import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -216,7 +216,10 @@ export default function HomeScreen() {
     setCustomers(
       c.sort((a, b) => Math.abs(b.net) - Math.abs(a.net)).slice(0, 6),
     );
-    setFirstLoadDone(true);
+    // NOTE: firstLoadDone is set by the focus-effect chain (after
+    // fullResync + load), NOT here — the auth-hydration load() alone
+    // must not mark the page ready while the backend pull is still
+    // running (client request, Oct 2026).
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
@@ -241,7 +244,9 @@ export default function HomeScreen() {
       // cloud regardless of local cache staleness. Then load().
       (async () => {
         try { await fullResync(); } catch { /* offline */ }
-        await load();
+        // Ready only AFTER the sync + load chain completes — the hero
+        // shows a skeleton until then, never a misleading ₹0 / 0 trips.
+        try { await load(); } finally { setFirstLoadDone(true); }
       })();
     }, [load]),
   );
@@ -436,6 +441,28 @@ export default function HomeScreen() {
             </Pressable>
           ) : null}
 
+          {!firstLoadDone ? (
+            /* Skeleton while the first sync+load is in flight — the hero
+               must never flash ₹0 / 0 trips before the backend has
+               actually answered (client request, Oct 2026). */
+            <>
+              <View style={styles.netCard}>
+                <Bone style={{ width: 90, height: 10, alignSelf: "center", backgroundColor: "rgba(255,255,255,0.30)" }} />
+                <Bone style={{ width: 160, height: 28, alignSelf: "center", marginTop: 10, backgroundColor: "rgba(255,255,255,0.30)" }} />
+                <Bone style={{ width: 130, height: 10, alignSelf: "center", marginTop: 10, backgroundColor: "rgba(255,255,255,0.22)" }} />
+              </View>
+              <View style={styles.heroRow}>
+                {[0, 1, 2].map((i) => (
+                  <View key={i} style={styles.metricCard}>
+                    <Bone style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.22)" }} />
+                    <Bone style={{ width: "70%", height: 9, marginTop: 8, backgroundColor: "rgba(255,255,255,0.22)" }} />
+                    <Bone style={{ width: "55%", height: 14, marginTop: 6, backgroundColor: "rgba(255,255,255,0.30)" }} />
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : (
+          <>
           <View style={styles.netCard}>
             <Text style={styles.netLabel}>Net Balance</Text>
             <Text
@@ -477,6 +504,8 @@ export default function HomeScreen() {
                 testID="home-trip-count"
               />
           </View>
+          </>
+          )}
         </LinearGradient>
         ) : null}
 

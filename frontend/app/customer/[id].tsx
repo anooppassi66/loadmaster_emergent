@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  formatDcNo,
   ActivityIndicator,
   Linking,
   Modal,
@@ -1352,7 +1353,7 @@ export default function CustomerLedgerScreen() {
                           {row.kind === "trip" && row.dcNo ? (
                             <View style={styles.dcChip}>
                               <Text style={styles.dcChipText}>
-                                DC {row.dcNo}
+                                DC {formatDcNo(row.dcNo)}
                               </Text>
                             </View>
                           ) : null}
@@ -2382,7 +2383,7 @@ export default function CustomerLedgerScreen() {
                           }}
                           numberOfLines={1}
                         >
-                          DC {t.dcNo || "—"} {" "}
+                          DC {formatDcNo(t.dcNo) || "—"} {" "}
                           {materialName(t.materialId, t.materialName)}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>

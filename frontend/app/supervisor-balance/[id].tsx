@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  formatDcNo,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -291,7 +292,7 @@ export default function SupervisorBalanceDetailScreen() {
         sortKey: t.createdAt || "",
         title: `Customer: ${t.customerName || "-"}`,
         lines: [
-          `DC ${t.dcNo || "-"}`,
+          `DC ${formatDcNo(t.dcNo) || "-"}`,
           `Quantity: ${t.purchaseQuantity} Ton  Rate: ${formatCurrency(t.purchaseRate || 0)}`,
         ],
         amount: amt,

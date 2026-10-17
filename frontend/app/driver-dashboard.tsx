@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  formatDcNo,
   ActivityIndicator,
   Image,
   Modal,
@@ -1436,7 +1437,7 @@ export default function DriverDashboardScreen() {
                     {t.dcNo ? (
                       <View style={styles.tripDcPill}>
                         <Text style={styles.tripDcPillText}>
-                          DC {t.dcNo}
+                          DC {formatDcNo(t.dcNo)}
                         </Text>
                       </View>
                     ) : null}

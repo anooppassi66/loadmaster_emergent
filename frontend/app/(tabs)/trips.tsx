@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  formatDcNo,
   Modal,
   Pressable,
   SectionList,
@@ -264,7 +265,7 @@ export default function TripsScreen() {
         const stillThere = trips.find((t) => t.id === id);
         if (stillThere && stillThere.status !== "draft") {
           const dc = stillThere.dcNo || "your trip";
-          toast.show(`🎉 Your DC ${dc} was approved`);
+          toast.show(`🎉 Your DC ${formatDcNo(dc)} was approved`);
         }
       }
     }
@@ -987,7 +988,7 @@ export default function TripsScreen() {
               <View style={styles.rowMid}>
                 <Text style={styles.meta}>{formatDate(item.date)}</Text>
                 {item.dcNo ? (
-                  <Text style={styles.metaPill}>DC {item.dcNo}</Text>
+                  <Text style={styles.metaPill}>DC {formatDcNo(item.dcNo)}</Text>
                 ) : null}
                 {/* Billed on a GST invoice? Small pill right next to the DC
                     number, same style: "DC 3  INV 008". */}

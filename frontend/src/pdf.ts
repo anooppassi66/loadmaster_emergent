@@ -12,7 +12,7 @@ import type {
   Trip,
   Vehicle,
 } from "./types";
-import { formatCurrency, formatDate, formatInvNo } from "./store";
+import { formatCurrency, formatDate, formatInvNo, formatDcNo } from "./store";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -1312,7 +1312,7 @@ export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
             const pTone = profit >= 0 ? "credit" : "debit";
             return `<tr>
               <td>${esc(formatDate(t.date))}</td>
-              <td>${esc(t.dcNo || "")}</td>
+              <td>${esc(formatDcNo(t.dcNo))}</td>
               <td>${esc(custName(t.customerId))}</td>
               <td>${esc(matName(t.materialId))}</td>
               <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? "  " + drvName(t.driverId) : ""))}</td>
@@ -1868,7 +1868,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
             header: "DC No",
             align: "center",
             widthHint: 90,
-            cell: (r) => esc(r.dcNo || "-"),
+            cell: (r) => esc(formatDcNo(r.dcNo) || "-"),
           },
         ] as Col[])
       : []),

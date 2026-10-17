@@ -4194,3 +4194,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fix (src/CustomerCard.tsx): removed `flexWrap: "wrap"` from nameRow — the name ellipsizes (existing flexShrink:1 + numberOfLines=1) and the GST chip stays fixed right next to it on the same line regardless of name length.
 - Verified: "ESSE INFRA PROJECTS" card shows name ellipsized with GST chip inline. Lint clean.
 - Note: user is live-testing deletions — Raki's completed trips were soft-deleted by the user; Raki correctly shows 0 trips / ₹0.00 and fresh cancelled quick-create trips do NOT count (dummy-trip fix working in production use).
+
+## DC Number Format — Two-Digit Display (Oct 2026)
+- Client spec: every DC renders as DC 01, DC 02 … DC 09, then DC 10, DC 11; storage/numbering unchanged; old trips/invoices/statements untouched.
+- store.ts: new `formatDcNo()` display helper (pads numeric serials to 2+ digits, passes non-numeric through). Applied to every display surface: customer ledger cards + convert sheet, Trips tab pill + approval toast, driver dashboard, bills page, driver/supervisor advance history notes, TripFlowSheets labels, advance-ledger labels in store.ts, and both PDF builders (statement table + GST statement column).
+- Anti-leading-zero hardening: add-trip saves canonical unpadded numbers ("09"→"9"); backend PATCH normalizes the same way BEFORE the duplicate check, so "09" can never duplicate "9" (verified: 409 "DC 01 is already used", "0046"→46 no-op, auto counter continues 500→501).
+- Add Trip field keeps the next-serial prefill + admin edit + Trip-End-only final assignment from earlier rounds.
+
+## Home — True Loading Gate + Offline Banner (Oct 2026)
+- Home hero (Net Balance / Total Debit / Credit / Total Trips) now shows pulsing skeleton bones (exported Bone from ListSkeleton) until the FIRST fullResync+load chain completes — never flashes ₹0 / 0 trips / "No data" from an empty cache. firstLoadDone moved out of load() into the focus-effect chain so the auth-hydration load alone can't mark the page ready. Verified with a 5s-delayed /api/sync route: skeleton visible, no misleading zeros.
+- OfflineBanner (src/OfflineBanner.tsx, mounted in root _layout inside RecoveryGate): red pill "ఇంటర్నెట్ కనెక్షన్ లేదు" pinned top-center over every screen, driven by NetInfo + window online/offline fallback on web (NetInfo's web shim only subscribes to navigator.connection change which some browsers never fire). Auto-hides on reconnect and fires fullResync(). Verified on web preview: banner shows on offline, disappears + resyncs on reconnect.
+- Installed @react-native-community/netinfo@12.0.1.

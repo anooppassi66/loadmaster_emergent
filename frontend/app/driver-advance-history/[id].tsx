@@ -1,6 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
+  formatDcNo,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -102,7 +103,7 @@ export default function DriverAdvanceHistoryScreen() {
             category: "Driver Advance Used",
             amount: (t.purchaseQuantity || 0) * (t.purchaseRate || 0),
             date: (t.date || "").slice(0, 10),
-            note: `Advance Payment  DC ${t.dcNo || "-"}`,
+            note: `Advance Payment  DC ${formatDcNo(t.dcNo) || "-"}`,
             tripId: t.id,
             createdAt: t.createdAt,
           }) as Expense,
