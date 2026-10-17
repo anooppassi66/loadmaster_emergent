@@ -500,7 +500,7 @@ export default function AddDriverScreen() {
           />
 
           {/* Driver Type toggle */}
-          <Text style={styles.fieldLabel}>DRIVER TYPE</Text>
+          <Text style={styles.fieldLabel}>Driver type</Text>
           <View style={styles.typeRow}>
             <Pressable
               testID="add-driver-type-salaried"
@@ -555,7 +555,7 @@ export default function AddDriverScreen() {
           </View>
 
           {/* Duty shift — 24 Hours / Day / Night */}
-          <Text style={styles.fieldLabel}>DUTY TYPE</Text>
+          <Text style={styles.fieldLabel}>Duty type</Text>
           <View style={styles.typeRow}>
             {(
               [
@@ -607,7 +607,7 @@ export default function AddDriverScreen() {
           {driverType === "salaried" ? (
             <>
               <View style={styles.salaryLabelRow}>
-                <Text style={styles.fieldLabel}>MONTHLY SALARY (₹)</Text>
+                <Text style={styles.fieldLabel}>Monthly salary (₹)</Text>
                 <Pressable
                   testID="add-driver-salary-info"
                   onPress={() => setSalaryInfoOpen(true)}
@@ -1142,11 +1142,13 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   fieldLabel: {
-    color: colors.muted,
-    fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginBottom: 6,
+    // Design review (Oct 2026): match the shared Field label — 13px
+    // sentence-case medium instead of 11px uppercase extra-bold.
+    color: colors.onSurfaceSecondary,
+    fontWeight: "500",
+    fontSize: 13,
+    letterSpacing: 0.2,
+    marginBottom: 8,
     marginTop: spacing.sm,
   },
   typeRow: {

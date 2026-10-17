@@ -1204,6 +1204,7 @@ export default function AddTripScreen() {
                 }}
                 keyboardType="number-pad"
                 mono
+                style={{ fontWeight: "700" }}
                 error={errors.dcNo}
               />
             </View>

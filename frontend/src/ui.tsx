@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   Pressable,
@@ -92,6 +92,10 @@ type FieldProps = TextInputProps & {
 };
 
 export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
+  // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
+  // the field is active so the user can tell which box they're typing in,
+  // even outdoors in glare. Error state still wins over the focus ring.
+  const [focused, setFocused] = useState(false);
   return (
     <View style={s.fieldWrap}>
       {/* Empty label renders nothing — an empty Text still occupied a
@@ -102,6 +106,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
         style={[
           s.fieldInputWrap,
           inputWrapStyle,
+          focused && !error ? s.fieldInputWrapFocused : null,
           error
             ? { borderColor: colors.error, backgroundColor: colors.errorBg }
             : null,
@@ -111,6 +116,14 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           testID={testID}
           placeholderTextColor={colors.muted}
           editable={locked ? false : editable}
+          onFocus={(e) => {
+            setFocused(true);
+            rest.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            rest.onBlur?.(e);
+          }}
           style={[
             s.fieldInput,
             style as any,
@@ -288,26 +301,36 @@ const s = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   fieldLabel: {
-    fontSize: 11,
-    fontWeight: "600",
+    // Design review (Oct 2026): 11px uppercase was hard to read outdoors.
+    // Now 13px sentence-case medium — sentence case reads ~13% faster.
+    fontSize: 13,
+    fontWeight: "500",
     color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
+    marginBottom: spacing.sm,
+    letterSpacing: 0.2,
   },
   fieldInputWrap: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: colors.border,
+    // Darker than the card border (#E2E8F0) so inputs stay visible in
+    // sunlight; radius 8 = standard professional ledger (not playful).
+    borderColor: colors.inputBorder,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     minHeight: 52,
   },
+  fieldInputWrapFocused: {
+    borderColor: colors.brandPrimary,
+    borderWidth: 1.5,
+  },
   fieldInput: {
     flex: 1,
-    fontSize: 14,
+    // 16px/500 input text: prevents iOS auto-zoom, and user-entered text
+    // (medium) stands apart from 400-weight placeholders.
+    fontSize: 16,
+    fontWeight: "500",
     // On RN Web (Emergent preview) TextInput renders as an <input>
     // which shows the browser's default black focus outline. Set
     // outlineWidth to 0 so the field's own rounded border is the

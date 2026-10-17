@@ -320,6 +320,7 @@ export default function AddExpenseScreen() {
             }}
             keyboardType="decimal-pad"
             mono
+            style={{ fontWeight: "700" }}
             error={error?.amount}
           />
 

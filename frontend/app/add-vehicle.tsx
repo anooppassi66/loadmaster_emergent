@@ -94,6 +94,7 @@ export default function AddVehicleScreen() {
             autoFocus
             autoCapitalize="characters"
             mono
+            style={{ fontWeight: "700" }}
             error={error}
           />
           <Button

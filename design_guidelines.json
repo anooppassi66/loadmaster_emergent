@@ -1,54 +1,50 @@
 {
-  "app_name": "LoadMaster Super Admin",
-  "personality": "1 iOS-Native Clean (Strict Existing Token Match)",
-  "personality_one_liner": "A highly functional, high-contrast, card-based native interface tailored for a low-tech B2B audience, strictly using existing brand tokens.",
+  "app_name": "Load Master",
+  "personality": "5 Brutalist Mobile structure + 1 iOS-Native Clean readability",
+  "personality_one_liner": "A high-contrast, strictly functional ledger built for outdoor readability, prioritizing glanceable numbers and large touch targets over decorative UI.",
   "color": {
     "surface": "#FFFFFF",
     "onSurface": "#0F172A",
     "surfaceSecondary": "#F8FAFC",
-    "onSurfaceSecondary": "#0F172A",
-    "surfaceTertiary": "#EFF6FF",
-    "onSurfaceTertiary": "#0F172A",
-    "surfaceInverse": "#1A365D",
-    "onSurfaceInverse": "#FFFFFF",
+    "onSurfaceSecondary": "#1E293B",
+    "surfaceTertiary": "#F1F5F9",
+    "onSurfaceTertiary": "#334155",
+    "surfaceInverse": "#1E293B",
+    "onSurfaceInverse": "#F8FAFC",
     "brand": "#1A365D",
-    "onBrand": "#FFFFFF",
     "brandPrimary": "#2563EB",
     "onBrandPrimary": "#FFFFFF",
-    "brandSecondary": "#EFF6FF",
-    "onBrandSecondary": "#1A365D",
+    "brandSecondary": "#3B82F6",
+    "onBrandSecondary": "#FFFFFF",
     "brandTertiary": "#EFF6FF",
-    "onBrandTertiary": "#2563EB",
+    "onBrandTertiary": "#1D4ED8",
     "success": "#16A34A",
     "onSuccess": "#FFFFFF",
-    "successBg": "#DCFCE7",
-    "warning": "#B45309",
+    "warning": "#F59E0B",
     "onWarning": "#FFFFFF",
-    "warningBg": "#FEF3C7",
     "error": "#DC2626",
     "onError": "#FFFFFF",
-    "errorBg": "#FEE2E2",
-    "info": "#1A365D",
+    "info": "#3B82F6",
     "onInfo": "#FFFFFF",
-    "border": "#E2E8F0",
-    "borderStrong": "#64748B",
+    "border": "#CBD5E1",
+    "borderStrong": "#2563EB",
     "divider": "#E2E8F0",
-    "muted": "#64748B"
+    "muted": "#64748B",
+    "onBrand": "#FFFFFF"
   },
   "typography": {
     "displayFontFamily": "Inter",
     "textFontFamily": "Inter",
     "scale": {
-      "sm": 11,
-      "base": 13,
-      "lg": 14,
-      "xl": 15,
-      "2xl": 16,
-      "3xl": 26
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
     }
   },
   "spacing": {
-    "rule": "Use standard spacing tokens for predictable rhythm. Cards have md (12) or lg (16) inner padding. Elements within cards have sm (8) gap.",
+    "rule": "Generous touch targets (52px heights) with tightened internal relationships (8px label gap) for rapid data entry.",
     "xs": 4,
     "sm": 8,
     "md": 12,
@@ -58,27 +54,27 @@
     "3xl": 48
   },
   "radius_tokens": {
-    "sm": 6,
-    "md": 12,
-    "lg": 20,
+    "sm": 4,
+    "md": 8,
+    "lg": 12,
     "pill": 999
   },
   "shadow_tier": "0",
-  "navigation": "bottom_tabs",
-  "icon_set": "Ionicons",
+  "navigation": "stack_only",
+  "icon_set": "Feather",
   "glassmorphism": {
     "enabled": "false",
-    "do's": [
-      "Keep interface opaque and high-contrast for low-tech audience."
-    ],
+    "do's": [],
     "dont's": [
-      "Do not use blur or glass effects, as they reduce clarity and don't match the existing robust B2B app design."
+      "No blur on ledger screens",
+      "No glass over scrolling data",
+      "Do not use glass for outdoor functional apps"
     ]
   },
   "platform_libraries": {
     "glass": {
-      "ios": "solid surfaceSecondary",
-      "android": "solid surfaceSecondary",
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
       "low_end_android_fallback": "solid surfaceSecondary"
     },
     "image": "expo-image",
@@ -89,53 +85,26 @@
   },
   "screens": [
     {
-      "name": "Super Admin Home",
-      "purpose": "A contextual summary dashboard allowing the Super Admin to quickly monitor system health, switch tenants, and act on urgent pending approvals.",
+      "name": "Forms (Trips, Customers, Drivers, Vehicles, Materials, Payments, Expenses)",
+      "purpose": "Rapid, error-free data entry in outdoor environments.",
       "states": {
-        "loading": "Centered loading spinner with 'Loading Dashboard...' text.",
-        "empty": "N/A for home screen, but individual cards can have empty states (e.g., 'No pending approvals').",
-        "error": "Full screen error with #DC2626 icon, 'Failed to load dashboard' message, and navy Retry button."
+        "loading": "Skeleton rows matching input heights",
+        "empty": "N/A - Forms are entry points",
+        "error": "Inline 12px/500 red text below affected fields with 1.5px red field border"
       },
-      "layout": "1. Fixed Navy Gradient Header: Logo, Business Name, Notification Bell.\n2. Navy Hero Block: 'Net Balance' metric (heroAmount 26/700) + 3 metric cells underneath.\n3. Scrollable Light Background Area (`surfaceSecondary`):\n  a. Pending Approvals Card: High-priority card with amber/warning border. Lists top 2 pending rows (Avatar, Name, Business, Phone). Actions: inline Reject (outline red) + Activate (navy) buttons (min 44px touch targets). Chevron to 'View All'.\n  b. Subscriptions Alert Card: Only visible if a plan expires <= 7 days. Uses `errorBg` with `error` text. Pill indicators for 'Expired' or 'Nd left'.\n  c. Platform Stats Grid: 3-column row (flex-wrap) showing total Tenants, Admins, and Supervisors in crisp white cards.\n  d. Tenants Context Card: List of recent tenants. Active tenant gets a 'Viewing' pill. Shows 'days left' and 'this-month trip count'. Large 'View All Tenants' bottom button."
-    },
-    {
-      "name": "Pending Approvals List",
-      "purpose": "A dedicated, focused queue for processing new admin requests reliably.",
-      "states": {
-        "loading": "Skeleton list rows.",
-        "empty": "Centered clipboard illustration, 'No pending approvals at the moment', 'All caught up' subtitle.",
-        "error": "Standard error state with retry."
-      },
-      "layout": "Single-column scrollable list. Card-based interface (no horizontal tables). Each card represents a request: Header with Avatar + Name, body with Business Name and Phone Number. Footer of the card has a full-width flex-row for actions: 50% width Reject button (outline red) and 50% width Activate button (solid navy). Actions MUST be large and thumb-friendly. Incorporate progressive disclosure: keep the card compact, don't show full audit logs."
-    },
-    {
-      "name": "Tenant Switcher (Bottom Sheet)",
-      "purpose": "A thumb-friendly, instantly accessible drawer to switch the active business ledger context.",
-      "states": {
-        "loading": "Spinner in sheet.",
-        "empty": "No tenants found.",
-        "error": "Error loading tenants."
-      },
-      "layout": "Bottom sheet pattern (using @gorhom/bottom-sheet). Search input at the top (`md` radius, 52px height). Scrollable list of tenants below. Each row: Business Name (lg 14/600), Admin Name (base 13/400, muted). If active, show 'Viewing' pill (successBg + success text). Tapping a row immediately switches context and closes the sheet. One-handed use optimized."
+      "layout": "Single column vertical stack. Labels strictly above inputs. 16px spacing between fields. Sticky Submit button at the bottom above keyboard."
     }
   ],
-  "images": {
-    "empty_approvals": {
-      "url": "https://images.unsplash.com/photo-1651760680066-db9d32bd0357?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMHN0YXRlJTIwY2xpcGJvYXJkJTIwaWxsdXN0cmF0aW9ufGVufDB8fHx8MTc5MTY5ODk4MXww&ixlib=rb-4.1.0&q=85",
-      "alt": "Empty clipboard illustration for no pending approvals"
-    },
-    "hero_background_abstract": {
-      "url": "https://images.unsplash.com/photo-1462556791646-c201b8241a94?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA7MDR8MHwxfHNlYXJjaHwxfHxidXNpbmVzcyUyMGNvbnN0cnVjdGlvbiUyMGFic3RyYWN0JTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3OTE2OTg5ODF8MA&ixlib=rb-4.1.0&q=85",
-      "alt": "Abstract construction business background"
-    }
-  },
+  "images": {},
   "instructions_to_main_agent": [
-    "STRICT TOKEN ADHERENCE: Do NOT invent new colors, fonts, or spacing tokens. You must use the existing 'Inter' font and the fixed typography scale (11, 13, 14, 15, 16, 26).",
-    "USE EXISTING COMPONENTS: For all inputs use the 52px height, md (12px) radius Field. For buttons, use the established Navy Primary, Light Blue Secondary, and Red Danger styles.",
-    "CARD STRUCTURE: Wrap content sections in cards with a white (`surface`) background, 1px `#E2E8F0` border, and `md` or `lg` radius. Do NOT add heavy drop shadows; the existing app relies on flat, high-contrast borders.",
-    "HIERARCHY & GLANCEABILITY: For the Super Admin Home, maintain the top Navy gradient header and Hero block. The content below on the `surfaceSecondary` background must use progressive disclosure (summary cards linking to full lists).",
-    "ACTIONABLE THUMB ZONES: In the 'Pending Approvals' cards, ensure the Reject and Activate buttons are at least 44px tall and placed at the bottom of the card for easy thumb reach.",
-    "MULTI-TENANT CONTEXT: Use clear 'Viewing' pills (e.g., successBg background with success text) to explicitly show which tenant is currently active, avoiding context confusion.",
-    "LEARNING FROM RESEARCH: Mobile admin dashboards should minimize horizontal scrolling tables. Transform all table data into stacked cards with clear labels."
+    "PROFESSIONAL UI/UX DESIGN REVIEW - LOAD MASTER (SUGGESTIONS ONLY)",
+    "OVERALL VERDICT: The app has good structural bones (52px touch targets, Inter font), but suffers from low contrast and typography inconsistency which hurts outdoor readability for the 30-55yo demographic. 11px uppercase labels and #E2E8F0 borders wash out in sunlight. The codebase is overcompensating for small text by using extremely heavy, inaccessible weights (800/900).",
+    "1. INPUT TEXT (SIZE/WEIGHT/READABILITY): SUGGESTION: Increase base input text from 14px/400 to 16px/500. 16px prevents iOS auto-zoom and is the standard for high-legibility inputs. The 500 weight ensures user-entered text pops against the 400 weight placeholder.",
+    "2. BOLD FONT USAGE: SUGGESTION: Stop bolding everything. Use 600 or 700 ONLY for critical financial numbers (Amounts in Payments/Expenses) and primary identifiers (Vehicle Numbers, Invoice Numbers, Trip IDs). Standard text fields (Customer Name, Materials, Notes) must remain 500. Never use 800 or 900.",
+    "3. LABELS & PLACEHOLDERS: SUGGESTION: 11px UPPERCASE/600 is too hard to read outdoors. Change labels to 13px or 14px Sentence Case / 500 weight / #334155. Keep placeholders at 16px/400 in #64748B. Increase label-to-input gap slightly from 6px to 8px.",
+    "4. INPUT FIELD DESIGN: SUGGESTION: Keep the 52px height (excellent for touch). Darken the 1px border from #E2E8F0 to #CBD5E1 (Slate 300) for outdoor visibility. Reduce border radius from 12px (too playful) to 8px (standard professional ledger). CRITICAL: Add a focus state (1.5px border in #2563EB) so users know which field is active under glare.",
+    "5. FONT CONSISTENCY: SUGGESTION: Strip out 800 and 900 weights entirely. Enforce a strict 3-tier weight system: 400 (Helper/Placeholder), 500 (Base UI/Labels/Input), 600/700 (Titles/Amounts/IDs). Clean up rogue inline styles across Add Driver and Invoice sheets to use the shared AppText/Field components.",
+    "6. ENFORCED TYPE SCALE TO ADOPT: PageTitle (18px/600), SectionHead (14px/600), Label (13px/500), BaseInput (16px/500), HighlightInput (16px/700 for Amounts), Placeholder (16px/400), Meta/Error (12px/500).",
+    "WHAT NOT TO CHANGE: Do not change the Inter font family. Do not change the 52px field height. Do not change the 16px field-to-field spacing. Do not change the core #0F172A text color."
   ]
 }

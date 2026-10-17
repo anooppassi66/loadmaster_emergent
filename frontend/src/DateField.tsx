@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
-import { colors, monoFont, radius, spacing } from "./theme";
+import { colors, monoFont, spacing } from "./theme";
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -179,20 +179,21 @@ export function DateField({
 const s = StyleSheet.create({
   wrap: { marginBottom: spacing.lg },
   label: {
-    fontSize: 12,
-    fontWeight: "600",
+    // Design review (Oct 2026): same rhythm as the shared Field —
+    // 13px sentence-case medium, 8px gap, no uppercase.
+    fontSize: 13,
+    fontWeight: "500",
     color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
+    marginBottom: spacing.sm,
+    letterSpacing: 0.2,
   },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.inputBorder,
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: 14,
     minHeight: 52,
@@ -214,7 +215,9 @@ const s = StyleSheet.create({
   value: {
     flex: 1,
     fontFamily: monoFont,
+    // Same as the shared Field input text (16px/500) — was heavier before.
     fontSize: 16,
+    fontWeight: "500",
     color: colors.onSurface,
   },
   chev: { fontSize: 16, marginLeft: spacing.sm },

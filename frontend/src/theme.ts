@@ -31,6 +31,9 @@ export const colors = {
   info: "#0EA5E9",
   onInfo: "#FFFFFF",
   border: "#E2E8F0",
+  // Input borders are one step darker than card borders so fields stay
+  // visible outdoors in sunlight (design review, Oct 2026).
+  inputBorder: "#CBD5E1",
   borderStrong: "#94A3B8",
   divider: "#F1F5F9",
   muted: "#64748B",
@@ -89,9 +92,9 @@ export const type = {
   body: { fontSize: 13, fontWeight: "400" as const },
   meta: { fontSize: 11, fontWeight: "400" as const },
   button: { fontSize: 14, fontWeight: "600" as const },
-  input: { fontSize: 14, fontWeight: "400" as const },
+  input: { fontSize: 16, fontWeight: "500" as const },
   tabLabel: { fontSize: 11, fontWeight: "500" as const },
-  fieldLabel: { fontSize: 11, fontWeight: "600" as const },
+  fieldLabel: { fontSize: 13, fontWeight: "500" as const },
 } as const;
 
 // Monospace stack for tabular numerics — DEPRECATED: kept as an alias of

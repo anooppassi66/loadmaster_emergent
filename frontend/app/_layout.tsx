@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { seedIfEmpty, signOut } from "../src/store";
@@ -46,6 +46,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
  *      cold-start bug leaves a residual splash on the second launch.
  */
 let _splashHiddenOnce = false;
+// Glyph-font readiness (client report, Oct 2026): until the Ionicons /
+// MaterialDesignIcons fonts finish loading, every icon paints as a ☒
+// box (Quick Actions, bottom tab bar, everywhere). The splash must
+// NEVER come down before the glyph fonts are ready, so those boxes are
+// never visible — the first revealed frame already has real icons.
+let _fontsReady = false;
 async function _tryHideSplash(): Promise<boolean> {
   try {
     await SplashScreen.hideAsync();
@@ -56,6 +62,9 @@ async function _tryHideSplash(): Promise<boolean> {
   }
 }
 function scheduleSplashHide(): void {
+  // Never reveal the app before the icon glyph fonts are ready —
+  // otherwise the first visible frame shows ☒ placeholder boxes.
+  if (!_fontsReady) return;
   // Retry a few times — the very first attempt may race with the native
   // module's own initialisation, especially on cold-start.
   const attempt = (n: number) => {
@@ -70,7 +79,11 @@ function scheduleSplashHide(): void {
 // native splash MUST come down within 3 seconds of module load. Prevents
 // the app from getting stuck behind the splash icon on flaky devices.
 setTimeout(() => {
-  if (!_splashHiddenOnce) scheduleSplashHide();
+  if (!_splashHiddenOnce) {
+    // Pathological font failure is still better than a stuck splash.
+    _fontsReady = true;
+    scheduleSplashHide();
+  }
 }, 3000);
 
 // Prewarm icon assets - keep as-is
@@ -265,8 +278,32 @@ export default function RootLayout() {
     "Inter-Medium": require("../assets/fonts/Inter-Medium.ttf"),
     "Inter-SemiBold": require("../assets/fonts/Inter-SemiBold.ttf"),
     "Inter-Bold": require("../assets/fonts/Inter-Bold.ttf"),
+    // Icon glyph fonts — loaded explicitly so they are ready before the
+    // first revealed frame (fixes ☒ placeholder boxes on Quick Actions
+    // and the bottom tab bar, especially on the web preview where no
+    // native splash covers the gap).
+    Ionicons: require("@react-native-vector-icons/ionicons/fonts/Ionicons.ttf"),
+    MaterialDesignIcons: require("@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf"),
   });
-  void _fontsLoaded;
+
+  // Flip the module flag and re-attempt the splash hide the moment the
+  // fonts are ready (covers the case where first paint happened first).
+  useEffect(() => {
+    if (_fontsLoaded) {
+      _fontsReady = true;
+      scheduleSplashHide();
+    }
+  }, [_fontsLoaded]);
+
+  // Web has no native splash covering the font gap — hold a plain
+  // background until the glyph fonts are in so icons never flash ☒.
+  // A 3s fallback matches the splash fallback above.
+  const [fontFallback, setFontFallback] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setFontFallback(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const glyphsReady = _fontsLoaded || fontFallback;
 
   // Fire `hideAsync()` the moment the root view lays out for the first
   // time. This is the canonical Expo pattern that guarantees the RN
@@ -289,6 +326,12 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ToastProvider>
           <AuthProvider>
+            {/* Web has no native splash: hold a plain brand background
+                until the icon glyph fonts are in, so Quick Actions and
+                the tab bar never flash ☒ boxes (client report, Oct
+                2026). Native is covered by the splash gate above. */}
+            {glyphsReady || Platform.OS !== "web" ? (
+            <>
             <StatusBar style="light" backgroundColor="transparent" translucent />
             <AuthGate>
               <AppLockGate>
@@ -343,6 +386,8 @@ export default function RootLayout() {
               </RecoveryGate>
               </AppLockGate>
             </AuthGate>
+            </>
+            ) : null}
           </AuthProvider>
         </ToastProvider>
       </SafeAreaProvider>

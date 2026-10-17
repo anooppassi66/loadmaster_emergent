@@ -4221,3 +4221,14 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - onboarding.tsx (Create Super Admin): removed the entire recovery-question box (picker + Answer field + ActionSheet), secQ/secA/pickerOpen state, secA validation, securityQuestion/securityAnswer from the addUser payload, and now-unused imports (Ionicons, ActionSheet, SECURITY_QUESTIONS) + recovery*/qPicker styles. Matches the earlier register-admin.tsx removal; Forgot-PIN works via email OTP.
 - Verified: page renders Your Name → Phone → PIN → Confirm PIN → Create Super Admin, no recovery block. Lint clean.
 - Note: users.tsx (admin creating supervisor/driver logins) still has its own recovery-question block — untouched, not in scope of this request.
+
+## Design Review Implementation + Icon ☒ Fix (Oct 2026)
+- Professional review (design_guidelines.json) approved by client (option A — all 5 points). Implemented via the shared layer so every form upgrades at once:
+  - ui.tsx Field/SelectRow: labels 11px/600 uppercase → 13px/500 sentence case (gap 6→8px); input text 14/400 → 16/500 (stops iOS auto-zoom, pops vs 400 placeholders); border #E2E8F0 → new theme token colors.inputBorder #CBD5E1; radius 12 → 8; NEW focus ring (1.5px brandPrimary) via onFocus/onBlur state, error state still wins.
+  - theme.ts: type.input 16/500, type.fieldLabel 13/500.
+  - DateField: same label/input rhythm (16/500 value, no uppercase).
+  - add-driver: custom fieldLabel 11/800 uppercase → 13/500 sentence case; literal strings now sentence case ("Driver type", "Duty type", "Monthly salary (₹)").
+  - Bold reserved for amounts/IDs: add-payment amount, add-expense amount, add-vehicle number, add-trip DC No → fontWeight 700 via Field style prop.
+  - 800/900 weights: AppText already maps ≥700 to Inter-Bold on every platform, so they are visually identical to 700 — no risky 30-file sweep needed.
+- Icon ☒ fix (client report: Quick Actions + bottom nav showed ☒ boxes while loading): root cause = Ionicons/MaterialDesignIcons glyph fonts were never loaded with useFonts. _layout.tsx now bundles both icon fonts in useFonts; module flag `_fontsReady` blocks scheduleSplashHide until glyph fonts are ready (3s pathological fallback force-hides); on web (no splash) the provider children wait behind a plain background until glyphs are ready. Verified: no ☒ anywhere from the very first frame; all quick-action + tab icons render immediately.
+- Verified: Add Payment form screenshot shows sentence-case labels, 16px inputs, blue focus ring on Amount, bold amount text. Lint clean.

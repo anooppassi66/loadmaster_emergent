@@ -261,6 +261,7 @@ export default function AddPaymentScreen() {
             }}
             keyboardType="decimal-pad"
             mono
+            style={{ fontWeight: "700" }}
             error={errors.amount}
           />
 
