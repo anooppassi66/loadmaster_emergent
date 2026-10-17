@@ -10,13 +10,10 @@ import {
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Ionicons from "@react-native-vector-icons/ionicons";
 import { addUser, signIn } from "../src/store";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
-import { ActionSheet } from "../src/ActionSheet";
-import { SECURITY_QUESTIONS } from "../src/types";
 import { useToast } from "../src/Toast";
 
 export default function OnboardingScreen() {
@@ -28,15 +25,11 @@ export default function OnboardingScreen() {
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [pin2, setPin2] = useState("");
-  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
-  const [secA, setSecA] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
     pin?: string;
     pin2?: string;
-    secA?: string;
   }>({});
   const [busy, setBusy] = useState(false);
 
@@ -47,8 +40,6 @@ export default function OnboardingScreen() {
       errs.phone = "Enter a 10-digit phone number";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
     if (pin !== pin2) errs.pin2 = "PINs do not match";
-    if (!secA.trim())
-      errs.secA = "Answer is required so you can recover your PIN later";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -59,8 +50,6 @@ export default function OnboardingScreen() {
         phone: phone.trim(),
         pin: pin.trim(),
         role: "super_admin",
-        securityQuestion: secQ,
-        securityAnswer: secA.trim(),
       });
       await signIn(phone.trim(), pin.trim());
       await refresh();
@@ -153,46 +142,6 @@ export default function OnboardingScreen() {
               error={errors.pin2}
             />
 
-            {/* Recovery: security question */}
-            <View style={styles.recoveryBox}>
-              <View style={styles.recoveryHeader}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.recoveryTitle}>Recovery question</Text>
-              </View>
-              <Text style={styles.recoveryHint}>
-                You&apos;ll use this to reset your PIN if you forget it.
-              </Text>
-
-              <Text style={styles.qLabel}>Question</Text>
-              <Pressable
-                testID="onboard-secq"
-                onPress={() => setPickerOpen(true)}
-                style={styles.qPicker}
-              >
-                <Text style={styles.qPickerText} numberOfLines={2}>
-                  {secQ}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={colors.muted} />
-              </Pressable>
-
-              <Field
-                testID="onboard-seca"
-                label="Answer"
-                placeholder="Something only you would know"
-                value={secA}
-                onChangeText={(t) => {
-                  setSecA(t);
-                  setErrors((e) => ({ ...e, secA: undefined }));
-                }}
-                error={errors.secA}
-                autoCapitalize="none"
-              />
-            </View>
-
             <Button
               testID="onboard-submit"
               label={busy ? "Creating…" : "Create Super Admin"}
@@ -211,20 +160,6 @@ export default function OnboardingScreen() {
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
-      <ActionSheet
-        testID="onboard-secq-sheet"
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Pick a recovery question"
-        actions={SECURITY_QUESTIONS.map((q) => ({
-          key: q,
-          label: q,
-          onPress: () => {
-            setSecQ(q);
-            setPickerOpen(false);
-          },
-        }))}
-      />
     </View>
   );
 }
@@ -257,57 +192,6 @@ const styles = StyleSheet.create({
   linkText: {
     color: colors.brandPrimary,
     fontSize: 13,
-    fontWeight: "700",
-  },
-  recoveryBox: {
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.brandTertiary,
-  },
-  recoveryHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  recoveryTitle: {
-    fontSize: 13,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    letterSpacing: 0.2,
-  },
-  recoveryHint: {
-    marginTop: 4,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
-  },
-  qLabel: {
-    marginTop: spacing.sm,
-    marginBottom: 6,
-    fontSize: 12,
-    fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.4,
-  },
-  qPicker: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  qPickerText: {
-    flex: 1,
-    color: colors.onSurface,
-    fontSize: 14,
     fontWeight: "700",
   },
 });

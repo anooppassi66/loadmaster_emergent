@@ -4216,3 +4216,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Monthly Salary spacing: root cause was the shared Field (src/ui.tsx) rendering an empty <Text> for label="" — a full empty line-height between the custom label row and the input. Field now renders no label node when label is empty (only add-driver used label=""). salaryLabelRow marginBottom normalized 4→6 so DRIVER TYPE / DUTY TYPE / MONTHLY SALARY all share one vertical rhythm.
 - Saved Drivers: removed the 📞 icon from the phone number row; number itself unchanged.
 - Verified in preview: all three visible and correct. Lint clean.
+
+## Super Admin Onboarding — Recovery Question Removed (Oct 2026)
+- onboarding.tsx (Create Super Admin): removed the entire recovery-question box (picker + Answer field + ActionSheet), secQ/secA/pickerOpen state, secA validation, securityQuestion/securityAnswer from the addUser payload, and now-unused imports (Ionicons, ActionSheet, SECURITY_QUESTIONS) + recovery*/qPicker styles. Matches the earlier register-admin.tsx removal; Forgot-PIN works via email OTP.
+- Verified: page renders Your Name → Phone → PIN → Confirm PIN → Create Super Admin, no recovery block. Lint clean.
+- Note: users.tsx (admin creating supervisor/driver logins) still has its own recovery-question block — untouched, not in scope of this request.
