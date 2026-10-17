@@ -42,7 +42,7 @@ import type { CustomerBalance } from "../../src/store";
 import type { Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
-import { apiGetBusinessSettings } from "../../src/api";
+import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { PickerModal } from "../../src/Picker";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -281,6 +281,11 @@ export default function HomeScreen() {
       // cloud regardless of local cache staleness. Then load().
       (async () => {
         try { await fullResync(); } catch { /* offline */ }
+        // Idempotent housekeeping: any legacy payment without a stored
+        // serial gets its real per-customer number (Oct 2026).
+        apiBackfillPaymentSerials()
+          .then((r) => { if (r?.updated) load(); })
+          .catch(() => {});
         // Ready only AFTER the sync + load chain completes — the hero
         // shows a skeleton until then, never a misleading ₹0 / 0 trips.
         try { await load(); } finally { setFirstLoadDone(true); }

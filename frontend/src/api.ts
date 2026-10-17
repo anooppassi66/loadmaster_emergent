@@ -229,6 +229,21 @@ export const apiEnsureDocCounter = (
     { kind, value },
   );
 
+// Idempotent: every payment gets a REAL stored per-customer serial
+// (#001…) — fills records saved before serials existed (Oct 2026).
+export const apiBackfillPaymentSerials = () =>
+  api.post<{ updated: number }>(`/payments/backfill-serials`, {});
+
+// Read-only peek at the next per-customer payment serial (what the
+// backend will assign — tombstones included, never recycled).
+export const apiPeekPaymentSerial = (
+  customerId: string,
+  adminId?: string | null,
+) =>
+  api.get<{ next: string }>(
+    `/payments/next-serial?customerId=${encodeURIComponent(customerId)}${adminId ? `&adminId=${encodeURIComponent(adminId)}` : ""}`,
+  );
+
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");
 export const apiCreateUser = (u: any) => api.post<any>("/users", u);

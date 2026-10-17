@@ -12,12 +12,14 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addPayment,
+  getMyAdminScope,
   getPayment,
   listCustomers,
   listPaymentsForCustomer,
   settleInvoicesForCustomer,
   updatePayment,
 } from "../src/store";
+import { apiPeekPaymentSerial } from "../src/api";
 import { consumeLastAdded } from "../src/pickerHints";
 import { PAYMENT_METHODS } from "../src/types";
 import type { Customer, PaymentMethod } from "../src/types";
@@ -118,6 +120,18 @@ export default function AddPaymentScreen() {
     if (editing || !customerId || receiptNoEdited) return;
     let cancelled = false;
     (async () => {
+      // Prefer the backend's authoritative peek (it counts tombstoned
+      // serials too — a used number is never recycled). Offline
+      // fallback: derive from the local cache.
+      try {
+        const scope = await getMyAdminScope();
+        const r = await apiPeekPaymentSerial(customerId, scope);
+        if (cancelled) return;
+        setReceiptNo(r.next);
+        return;
+      } catch {
+        /* offline — fall through to the local estimate */
+      }
       try {
         const list = await listPaymentsForCustomer(customerId);
         if (cancelled) return;
@@ -130,7 +144,7 @@ export default function AddPaymentScreen() {
         const next = Math.max(maxStored, list.length) + 1;
         setReceiptNo(`#${String(next).padStart(3, "0")}`);
       } catch {
-        /* leave blank — the field is optional */
+        /* leave blank — the backend assigns on save */
       }
     })();
     return () => {
@@ -151,18 +165,36 @@ export default function AddPaymentScreen() {
     if (Object.keys(e).length > 0) return;
     setSaving(true);
     try {
+      // A payment is NEVER saved without its serial (client request,
+      // Oct 2026): if the field was cleared, derive the next free
+      // per-customer number from the local cache now — the backend
+      // re-validates/assigns authoritatively on sync.
+      let finalReceipt = receiptNo.trim();
+      if (!finalReceipt) {
+        try {
+          const list0 = await listPaymentsForCustomer(customerId!);
+          const maxStored0 = list0.reduce((mx, p) => {
+            const m = (p.receiptNo || "").match(/^#0*(\d+)$/);
+            return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
+          }, 0);
+          finalReceipt = `#${String(Math.max(maxStored0, list0.length) + 1).padStart(3, "0")}`;
+          setReceiptNo(finalReceipt);
+        } catch {
+          /* backend assigns on sync */
+        }
+      }
       // Serial numbers are per-customer and must NEVER repeat — the
       // auto-fill already picks the next free number, so this guards
       // hand-typed duplicates (edit mode excludes the payment itself).
-      if (receiptNo.trim()) {
+      if (finalReceipt) {
         const existing = await listPaymentsForCustomer(customerId!);
         const clash = existing.some(
-          (p) => p.receiptNo === receiptNo.trim() && p.id !== params.editId,
+          (p) => p.receiptNo === finalReceipt && p.id !== params.editId,
         );
         if (clash) {
           setErrors((x) => ({
             ...x,
-            receipt: `${receiptNo.trim()} is already used for this customer`,
+            receipt: `${finalReceipt} is already used for this customer`,
           }));
           setSaving(false);
           return;
@@ -175,7 +207,7 @@ export default function AddPaymentScreen() {
           method,
           note: method, // keep note in sync with method label for ledger display
           date: iso!,
-          receiptNo: receiptNo.trim() || null,
+          receiptNo: finalReceipt || null,
         });
         toast.success("Payment updated successfully");
       } else {
@@ -186,7 +218,7 @@ export default function AddPaymentScreen() {
           note: params.note || method,
           date: iso!,
           invoiceId: params.invoiceId || undefined,
-          receiptNo: receiptNo.trim() || undefined,
+          receiptNo: finalReceipt || undefined,
         } as any);
         // Any payment entered — directly or from an invoice — settles the
         // customer's pending invoices oldest-first (marks them Paid once
