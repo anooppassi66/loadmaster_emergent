@@ -4273,3 +4273,12 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Purchase Quantity — Pay Now Button Relayout (Oct 2026)
 - PurchaseQuantityCard.tsx: the small Pay Now pill inside the Total Cost box removed — the box now shows only "Total Cost" + amount. A full-width green Pay Now button (48px, 12px radius, centered wallet-outline icon + 15px label) sits below the box. onPayNow → SupplierPayFlow flow untouched; testID pay-now-btn kept.
 - Verified in preview: Total Cost box = label + amount only; full-width green Pay Now below it. Lint clean.
+
+## Purchase/Sale Quantity Headers — Uniform Info Icon (Oct 2026)
+- PurchaseQuantityCard.tsx: the ⓘ icon was merged INSIDE the yellow PURCHASE QUANTITY badge (white, 16px). Moved it out beside the badge — now identical to the SALE QUANTITY header: 18px information-circle-outline in brandPrimary, 8px gap, clearly separate. Yellow badge and its layout untouched; toggle behaviour (showPurchaseInfo helper note) unchanged; SALE header untouched.
+- Verified: badge + separate ⓘ renders; tapping it toggles the "Required — what you paid the seller…" helper note. Lint clean.
+
+## Add Trip — Manual Vehicle Entry (Oct 2026)
+- Client request (Add Trip page ONLY, no other page touched): beside the Vehicle * picker row there's now a simple round ➕ icon (testID add-trip-vehicle-add). Tapping switches the row to a free-text Field "Vehicle number" (auto-uppercase, bold ID style) with a ☰ icon (add-trip-vehicle-list) to switch back to the picker.
+- On Save: the typed number is matched case-insensitively against saved vehicles (reused if found) else auto-added via addVehicle() and linked to the trip (payload vehicleIdFinal). Validation: manual mode requires a non-empty number ("Type the vehicle number"). The picker's existing "Add new vehicle" option still works.
+- Verified e2e: saved a trip with manually-typed AP39T9999 → vehicle auto-created (mvc1u3zp) and linked to the trip; UI toggle both directions works. Test trip + vehicle deleted after verification.

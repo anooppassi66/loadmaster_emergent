@@ -112,30 +112,34 @@ export function PurchaseQuantityCard({purchaseQty,
   return (
     <View style={styles.groupCard}>
       <View style={styles.unitRow}>
-        <View
-          style={[
-            styles.groupBadge,
-            {
-              backgroundColor: colors.warning,
-              marginBottom: 0,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-            },
-          ]}
-        >
-          <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
-          {/* ⓘ — helper copy lives behind this icon; tap to show
-              the explanation, tap again to hide it. */}
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <View
+            style={[
+              styles.groupBadge,
+              {
+                backgroundColor: colors.warning,
+                marginBottom: 0,
+              },
+            ]}
+          >
+            <Text style={styles.groupBadgeText}>PURCHASE QUANTITY</Text>
+          </View>
+          {/* ⓘ — moved OUT of the badge so it sits clearly beside the
+              title, exactly like the SALE QUANTITY header (same 18px
+              outline icon, same colour, same spacing). Tap toggles the
+              helper note; badge colour/layout untouched. */}
           <Pressable
             testID="purchase-info-icon"
             onPress={() => setShowPurchaseInfo((v) => !v)}
-            hitSlop={8}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Purchase quantity details"
+            style={{ marginLeft: 8 }}
           >
             <Ionicons
-              name="information-circle"
-              size={16}
-              color="#FFFFFF"
+              name="information-circle-outline"
+              size={18}
+              color={colors.brandPrimary}
             />
           </Pressable>
         </View>
