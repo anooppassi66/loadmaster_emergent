@@ -4259,3 +4259,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - New endpoints: GET /api/payments/next-serial (peek, no increment — form prefill), POST /api/payments/backfill-serials (idempotent; assigns serials chronologically to legacy records; fired on Home focus via apiBackfillPaymentSerials).
 - Frontend (add-payment.tsx): Serial No prefills from the backend peek (offline fallback = local estimate); blank-on-save now auto-derives the next number — a payment can never be saved serial-less; manual duplicate guard unchanged.
 - Verified via curl: auto #002/#003 continuation, clash → silent reassign, bad format → 400, PATCH clash → 409, deleted serials never recycled (#001 deleted → next is #006, peek matches). UI: Add Payment for Raki prefills #006. Test data cleaned up.
+
+## Home Skeleton — First-Ever Load Only (Oct 2026)
+- Client report: dashboard skeleton appeared on EVERY home open (tab switch / revisit), not just the first load.
+- Fix (tabs/index.tsx): firstLoadDone is now backed by a persisted AsyncStorage flag `gsm:home_loaded_once`, set after the first successful sync+load chain. On mount the flag pre-marks firstLoadDone so cached data paints instantly; background fullResync still refreshes values silently. Skeleton appears only on the very first load of a fresh install (flag absent + empty cache).
+- Verified: (1) first login → flag set, (2) tab switch away/back → hero values instantly, no skeleton, (3) full reload → paints fast after PIN, no skeleton. Lint clean.

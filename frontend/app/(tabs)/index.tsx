@@ -113,7 +113,17 @@ export default function HomeScreen() {
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
+  // (Oct 2026, client request): "first" means FIRST EVER on this
+  // install — once data has loaded, the skeleton never appears again
+  // (not on tab switches, not on cold starts with a warm cache).
   const [firstLoadDone, setFirstLoadDone] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem("gsm:home_loaded_once")
+      .then((v) => {
+        if (v) setFirstLoadDone(true);
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     const [
@@ -288,7 +298,12 @@ export default function HomeScreen() {
           .catch(() => {});
         // Ready only AFTER the sync + load chain completes — the hero
         // shows a skeleton until then, never a misleading ₹0 / 0 trips.
-        try { await load(); } finally { setFirstLoadDone(true); }
+        try { await load(); } finally {
+          setFirstLoadDone(true);
+          // First successful load is the ONLY time the skeleton shows;
+          // remember it so tab switches / restarts paint instantly.
+          AsyncStorage.setItem("gsm:home_loaded_once", "1").catch(() => {});
+        }
       })();
     }, [load]),
   );
