@@ -694,7 +694,7 @@ export default function SupervisorTransactionHistoryScreen() {
             <View style={styles.confirmIconWrap}>
               <Ionicons name="warning" size={28} color={colors.danger} />
             </View>
-            <Text style={styles.confirmTitle}>Clear day's transactions?</Text>
+            <Text style={styles.confirmTitle}>{"Clear day's transactions?"}</Text>
             <Text style={styles.confirmMsg}>
               Are you sure you want to clear all transactions for{" "}
               {clearDay ? formatDay(clearDay) : ""}? Only advances and

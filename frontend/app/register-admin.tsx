@@ -115,9 +115,11 @@ export default function RegisterAdminScreen() {
     return () => clearInterval(t);
   }, [otpOpen, otpSecondsLeft]);
 
-  const API = (
-    process.env.EXPO_PUBLIC_BACKEND_URL || process.env.EXPO_BACKEND_URL || ""
-  ).replace(/\/$/, "");
+  // Only EXPO_PUBLIC_* vars are inlined into the Expo client bundle at
+  // build time — matches the shared client in src/api.ts. The old
+  // EXPO_BACKEND_URL fallback silently resolved to "" on deployed
+  // mobile builds, breaking OTP requests there.
+  const API = (process.env.EXPO_PUBLIC_BACKEND_URL || "").replace(/\/$/, "");
 
   const requestOtp = async () => {
     setOtpSending(true);

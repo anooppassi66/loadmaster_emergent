@@ -4300,3 +4300,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Client screenshot showed a tall empty white strip between the tab labels and the Android gesture pill. Cause: the previous fix stacked floor + min on top of the reported inset (up to 34px extra).
 - `useBottomBarPad` now pads EXACTLY max(insets.bottom, 18) on edge-to-edge builds — no additional `min`. Labels sit right above the gesture bar, the bar's white background still paints behind the pill (WhatsApp-style continuous surface). Non-edge-to-edge shells keep the plain `min` (spacing.sm).
 - BottomTabBar base call reverted to spacing.sm. Verified on web preview: Home label sits 26px above the bottom edge — compact, no strip.
+## Deployment Blockers Fixed (Oct 2026)
+- User's deploy to production was failing; shared logs showed only /health 200 OK (backend was healthy — failure was in the build/package stage).
+- Deployment agent found: root /app/.gitignore excluded `.env`, `.env.*`, `*.env` — Emergent Expo deploy needs frontend/.env for build-time EXPO_PUBLIC_* injection. REMOVED those rules (credentials.json / *.key / .credentials still ignored).
+- Fixed the only ESLint Error (react/no-unescaped-entities) in app/supervisor-transaction-history/[id].tsx (JSX text wrapped in string expression) — zero lint errors remain.
+- register-admin.tsx: removed the `EXPO_BACKEND_URL` fallback — only EXPO_PUBLIC_* vars are inlined into deployed mobile bundles; the fallback silently produced an empty API base on device builds. Now matches src/api.ts (EXPO_PUBLIC_BACKEND_URL only).
+- Deployment agent re-check: dockerignore check passes; only a non-blocking DB backfill perf warning remains (server.py line ~1155 full-collection backfill — bounded maintenance task, not a deploy blocker).

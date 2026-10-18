@@ -80,9 +80,10 @@ memory/test_credentials.md
 
 # Mobile development
 android-sdk/
-.env
-.env.*
-*.env
+# NOTE: .env files must NOT be ignored — Emergent Expo deploy needs
+# frontend/.env (EXPO_PUBLIC_* / packager URLs) and backend/.env at
+# build time. Secrets are injected by the deployment pipeline, not
+# stored here.
 credentials.json
 *.key
 .credentials
