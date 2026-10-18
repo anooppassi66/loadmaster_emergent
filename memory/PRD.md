@@ -4325,3 +4325,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - login.tsx: hero is now pinned FLUSH to the top edge — removed the status-bar inset padding and the 18px heroTopGap entirely (heroTopGap deleted from layout). resizeMode changed contain → cover with heroH = min(usableH*0.48, winW*1.05) so the portrait art fills full width and crops from the bottom (logo + truck stay visible).
 - StatusBar on login is now translucent with dark icons over the light sky.
 - Verified on web preview: image touches the top edge, full width, card curls underneath.
+## Home & Drivers Navy Header — Already Matching (Oct 2026)
+- Client asked to apply the navy header to Home + Drivers too. Verified both ALREADY use the navy brand style: Home's fixedHeader uses colors.brand (#1A365D) with white business name; Drivers uses the shared ScreenHeader (colors.brand background, white title/subtitle, white back + add buttons). No code change needed — visually confirmed on web preview.
+- All 5 main screens (Home, Customers, Trips, Drivers, P&L) now share the same navy header look.
