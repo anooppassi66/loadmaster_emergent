@@ -3,13 +3,21 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 /**
  * App Lock is an on-device security feature — it re-prompts for the
  * PIN whenever the app is cold-started (or resumed on Android).
- * Users who prefer to skip the extra step can disable it from their
- * Profile screen. The preference is stored PER-USER so a shared
- * device doesn't leak one account's choice to another.
+ * Users who want the extra step can enable it from their Profile
+ * screen. The preference is stored PER-USER so a shared device
+ * doesn't leak one account's choice to another.
  *
- * Default: enabled.
+ * Default: DISABLED (client request, Oct 2026). A fresh install must
+ * open straight to the dashboard after login; the PIN gate activates
+ * only when the user explicitly flips the toggle ON, and that choice
+ * then persists across restarts.
  */
-const KEY = "gsm:app_lock_disabled_users";
+const KEY = "gsm:app_lock_enabled_users";
+// Legacy key (pre-Oct-2026) stored users who had DISABLED the lock
+// under the old "default ON" semantics. Under the new default-OFF rule
+// those users are simply covered by the default, so the legacy key is
+// migrated away (deleted) on first read — nothing is resurrected.
+const LEGACY_KEY = "gsm:app_lock_disabled_users";
 
 /** Lightweight event bus so the AppLockGate can re-evaluate the
  *  preference the instant the Profile toggle flips — no reload needed. */
@@ -33,8 +41,17 @@ function _emit(userId: string, enabled: boolean): void {
   });
 }
 
+let _legacyMigrated = false;
+
 async function _readSet(): Promise<Set<string>> {
   try {
+    if (!_legacyMigrated) {
+      _legacyMigrated = true;
+      // One-time cleanup of the old disabled-users key. Users recorded
+      // there wanted the lock OFF — which is now the default, so no
+      // entries need copying into the new enabled-set.
+      AsyncStorage.removeItem(LEGACY_KEY).catch(() => {});
+    }
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return new Set();
     const arr = JSON.parse(raw);
@@ -53,10 +70,10 @@ async function _writeSet(s: Set<string>): Promise<void> {
 }
 
 export async function isAppLockEnabled(userId: string): Promise<boolean> {
-  if (!userId) return true;
+  if (!userId) return false;
   const s = await _readSet();
-  // Default: enabled. Disabled only if explicitly opted-out.
-  return !s.has(userId);
+  // Default: DISABLED. Enabled only if the user explicitly opted in.
+  return s.has(userId);
 }
 
 export async function setAppLockEnabled(
@@ -66,9 +83,9 @@ export async function setAppLockEnabled(
   if (!userId) return;
   const s = await _readSet();
   if (enabled) {
-    s.delete(userId);
-  } else {
     s.add(userId);
+  } else {
+    s.delete(userId);
   }
   await _writeSet(s);
   // Notify the AppLockGate synchronously so the current session

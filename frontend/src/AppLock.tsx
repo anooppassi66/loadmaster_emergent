@@ -152,7 +152,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   // Per-user "App Lock enabled" preference read from AsyncStorage.
-  // `null` = still loading — treat as enabled to fail-safe. Read every
+  // `null` = still loading — treated as DISABLED (fail-open), matching
+  // the default-OFF rule (Oct 2026): a fresh install must never flash
+  // the PIN sheet while the preference is still being read. Read every
   // time the user changes so profile toggle updates immediately on
   // the next cold-start (and current session too, via effect below).
   const [lockEnabled, setLockEnabled] = useState<boolean | null>(null);
@@ -300,12 +302,14 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, user, lockEnabled, resetSessionUnlocked]);
 
-  // Whether the lock overlay should be shown right now. Skipped
-  // entirely when the user has disabled App Lock in Profile.
+  // Whether the lock overlay should be shown right now. Shown ONLY
+  // when the preference has finished loading and is explicitly true —
+  // `null` (still reading) and `false` both render the app unlocked,
+  // so the default-OFF rule never flashes the PIN sheet on launch.
   const locked =
     ready &&
     !!user &&
-    lockEnabled !== false &&
+    lockEnabled === true &&
     !sessionUnlocked &&
     trustedChecked;
 
@@ -364,13 +368,19 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     }
   };
 
-  if (!ready || !user) return <>{children}</>;
-  if (!locked) return <>{children}</>;
-
+  // LAYOUT-INVARIANT RENDER (client bugfix, Oct 2026): previously the
+  // gate returned a bare fragment when unlocked but a `flex:1` wrapper
+  // View when locked. Mounting/unmounting that wrapper on every
+  // lock → unlock cycle made Android recompute the window layout and
+  // left a stray white strip at the bottom of the screen after the
+  // user toggled App Lock ON and dismissed the PIN sheet. Every state
+  // now renders the EXACT same wrapper, so toggling the lock can never
+  // shift the underlying layout.
   return (
     <View style={{ flex: 1 }}>
       {children}
-      <View style={styles.lockRoot}>
+      {ready && user && locked ? (
+        <View style={styles.lockRoot}>
         {/* Solid white sheet — no GSM logo behind the PIN card so the
             loading/lock screen reads as a clean minimal surface. */}
         <View
@@ -454,7 +464,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
             </Pressable>
           </View>
         </View>
-      </View>
+        </View>
+      ) : null}
     </View>
   );
 }

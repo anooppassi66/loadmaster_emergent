@@ -81,9 +81,11 @@ export default function ProfileScreen() {
   const [trustedLoading, setTrustedLoading] = useState(false);
   const [currentDeviceId, setCurrentDeviceId] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  // Per-user App Lock preference. Default `true` so the security
-  // feature stays opt-out. Loaded on mount from AsyncStorage.
-  const [appLockEnabled, setAppLockEnabledState] = useState(true);
+  // Per-user App Lock preference. Default `false` (client request, Oct
+  // 2026): fresh installs open straight to the dashboard; the PIN gate
+  // activates only when the user explicitly opts in. Loaded on mount
+  // from AsyncStorage.
+  const [appLockEnabled, setAppLockEnabledState] = useState(false);
   const [appLockBusy, setAppLockBusy] = useState(false);
   // Displayed PIN after "Regenerate" so the user can note it down / copy it.
   const [suggestedPinDialog, setSuggestedPinDialog] = useState<string | null>(
