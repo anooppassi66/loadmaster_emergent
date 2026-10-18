@@ -53,6 +53,7 @@ import { apiGetBusinessSettings } from "../src/api";
 import type { Customer, Material, Trip, User, Vehicle } from "../src/types";
 import {
   buildCustomerReportHTML,
+  docFileName,
   sharePdf,
 } from "../src/pdf";
 
@@ -484,7 +485,10 @@ export default function CustomerReportScreen() {
   const onPrint = async () => {
     if (guardEmpty()) return;
     const html = buildCustomerReportHTML(reportInput());
-    await sharePdf(html, `${selectedCustomer!.name}-report.pdf`);
+    await sharePdf(
+      html,
+      docFileName(brandName, selectedCustomer!.name, "Trip-Report", window.label),
+    );
   };
   const onDownloadPdf = onPrint; // same flow on both platforms
 

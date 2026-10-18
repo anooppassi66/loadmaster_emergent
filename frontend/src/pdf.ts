@@ -1,5 +1,6 @@
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system/legacy";
 import { Linking, Platform } from "react-native";
 import type {
   Attendance,
@@ -25,6 +26,66 @@ function esc(s: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+// ---------- Automatic PDF file naming (client request, Oct 2026) ----------
+
+/**
+ * Sanitize one human name part (business / customer / doc no) into a
+ * file-name-safe token: spaces and special characters become "_",
+ * repeats collapse, edges trim. Unicode letters/numbers (incl. Telugu)
+ * are preserved so real names stay readable.
+ */
+export function sanitizeFilePart(s: string): string {
+  return (s || "")
+    .normalize("NFKC")
+    .replace(/→/g, "-")
+    .replace(/[\\/:*?"<>|#%&{}$!'@+`=[\],;().\u20B9]+/g, "_")
+    .replace(/\s+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 60);
+}
+
+/**
+ * Build the final ".pdf" file name from parts like
+ * (businessName, customerName, "GST-Invoice", "INV-029") —
+ * e.g. "Prasara_Aggregates_ESSE_Infra_GST-Invoice_INV-029.pdf".
+ * Empty/blank parts are skipped; falls back to "Document.pdf".
+ */
+export function docFileName(
+  ...parts: (string | null | undefined)[]
+): string {
+  const clean = parts
+    .map((p) => sanitizeFilePart(String(p || "")))
+    .filter(Boolean);
+  return `${clean.join("_") || "Document"}.pdf`;
+}
+
+/**
+ * Generate the PDF and copy it into the cache directory UNDER ITS REAL
+ * DISPLAY NAME. expo-print's printToFileAsync always produces a random
+ * temp name — sharing that URI makes WhatsApp/Drive/Files show gibberish
+ * ("Print 3f2a….pdf") regardless of dialogTitle. Copying to a properly
+ * named file first makes the shared attachment carry our document name.
+ */
+export async function writeNamedPdf(
+  html: string,
+  filename: string,
+): Promise<string> {
+  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  try {
+    const dir = FileSystem.cacheDirectory;
+    if (!dir) return uri;
+    const target = dir + filename;
+    await FileSystem.deleteAsync(target, { idempotent: true }).catch(
+      () => {},
+    );
+    await FileSystem.copyAsync({ from: uri, to: target });
+    return target;
+  } catch {
+    return uri;
+  }
 }
 
 export function buildLedgerHTML(input: {
@@ -677,10 +738,11 @@ export async function shareToWhatsApp(input: {
     return;
   }
 
-  // Native: generate PDF, then open the OS share sheet (user picks WhatsApp).
+  // Native: generate PDF (named so the attachment shows the real
+  // document name), then open the OS share sheet (user picks WhatsApp).
   // We also pre-open WhatsApp with a text summary as a fallback.
   try {
-    const { uri } = await Print.printToFileAsync({ html, base64: false });
+    const uri = await writeNamedPdf(html, filename);
     const canShare = await Sharing.isAvailableAsync();
     if (canShare) {
       await Sharing.shareAsync(uri, {
@@ -773,7 +835,7 @@ export async function sharePdf(html: string, filename: string): Promise<void> {
     }
     return;
   }
-  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  const uri = await writeNamedPdf(html, filename);
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
     await Sharing.shareAsync(uri, {

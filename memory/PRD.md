@@ -4306,3 +4306,17 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Fixed the only ESLint Error (react/no-unescaped-entities) in app/supervisor-transaction-history/[id].tsx (JSX text wrapped in string expression) — zero lint errors remain.
 - register-admin.tsx: removed the `EXPO_BACKEND_URL` fallback — only EXPO_PUBLIC_* vars are inlined into deployed mobile bundles; the fallback silently produced an empty API base on device builds. Now matches src/api.ts (EXPO_PUBLIC_BACKEND_URL only).
 - Deployment agent re-check: dockerignore check passes; only a non-blocking DB backfill perf warning remains (server.py line ~1155 full-collection backfill — bounded maintenance task, not a deploy blocker).
+## Automatic PDF File Naming (Oct 2026, client request)
+- NEW helpers in /app/frontend/src/pdf.ts: `sanitizeFilePart` (spaces/special chars → "_", collapses repeats, keeps Unicode incl. Telugu, strips ₹, converts "→" to "-"), `docFileName(...parts)` → "<Business>_<Customer>_<DocType>_<No/Date>.pdf" (blank parts skipped, fallback "Document.pdf"), and `writeNamedPdf(html, filename)` — copies expo-print's random temp PDF into cacheDir under the REAL display name so WhatsApp/Drive/Files attachments carry the proper name (dialogTitle alone never renamed the file).
+- sharePdf + shareToWhatsApp (pdf.ts) and shareBillToWhatsApp (bills.ts, now takes optional businessName) all share the named file on native.
+- Naming formats per doc:
+  - Customer Statement/Ledger: <Biz>_<Customer>_Statement_<date-range> (customer/[id].tsx — preview share, direct share, download)
+  - GST Statement: <Biz>_GST-Statement_<range> (gst-statement.tsx; same base reused for .csv)
+  - GST Invoice (real invoice number only, never dummy): <Biz>_<Customer>_GST-Invoice_INV-0xx (gst-statement openInvoicePdf/shareInvoiceWa, quote.tsx 4 flows incl. convert-to-invoice, customer/[id] invoice share, QuotesList openPdf/shareWa)
+  - Quote (not yet invoice): <Biz>_<Customer>_Quote_QT-xx
+  - Non-GST Bill: <Biz>_<Party>_Bill_<RST/DC/Ticket> (bills.tsx print + WhatsApp via billPartyName/billSerialNo helpers in bills.ts; create-bill.tsx print)
+  - Customer Trip Report: <Biz>_<Customer>_Trip-Report_<period-label> (customer-report.tsx)
+  - Monthly Expense Report: <Biz>_Monthly-Report_YYYY-MM (monthly-expense-report.tsx)
+  - Business Report: <Biz>_Business-Report_YYYY-MM; Filtered PnL: <Biz>_PnL_<filters> ((tabs)/pnl.tsx)
+- Business name source: business-settings where already loaded (gst-statement/quote/QuotesList/customer screens use biz.name / brandName); elsewhere useAuth user's businessName || name (bills, create-bill, monthly-expense, pnl).
+- PDF design/fonts/calculations untouched — only naming + share plumbing. Verified sanitizer outputs via node; pages smoke-tested on web preview.

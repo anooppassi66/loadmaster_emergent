@@ -27,7 +27,7 @@ import {
   apiEnsureDocCounter,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
-import { buildQuoteHTML, buildQuoteSummary, sharePdf, shareToWhatsApp } from "../src/pdf";
+import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, shareToWhatsApp } from "../src/pdf";
 
 type LineDraft = {
   name: string;
@@ -430,7 +430,16 @@ export default function QuoteScreen() {
     try {
       const p = await buildPayload("quote");
       if (!p) return;
-      await sharePdf(p.html, `${p.number}.pdf`);
+      const custName = customers.find((c) => c.id === customerId)?.name;
+      await sharePdf(
+        p.html,
+        docFileName(
+          biz.name,
+          custName,
+          existingDocType === "invoice" ? "GST-Invoice" : "Quote",
+          p.number,
+        ),
+      );
     } catch (e: any) {
       toast.show(e?.message || "Failed to generate quote", "error");
     } finally {
@@ -465,7 +474,12 @@ export default function QuoteScreen() {
         html: p.html,
         summary: p.summary,
         phone: cust?.phone,
-        filename: `${p.number}.pdf`,
+        filename: docFileName(
+          biz.name,
+          cust?.name,
+          existingDocType === "invoice" ? "GST-Invoice" : "Quote",
+          p.number,
+        ),
       });
     } catch (e: any) {
       toast.show(e?.message || "Failed to share quote", "error");
@@ -479,7 +493,11 @@ export default function QuoteScreen() {
     try {
       const p = await buildPayload("invoice");
       if (!p) return;
-      await sharePdf(p.html, `${p.number}.pdf`);
+      const custName = customers.find((c) => c.id === customerId)?.name;
+      await sharePdf(
+        p.html,
+        docFileName(biz.name, custName, "GST-Invoice", p.number),
+      );
       toast.success(`Tax Invoice ${p.number} generated`);
       quoteDraft.clear();
     } catch (e: any) {
@@ -728,7 +746,12 @@ export default function QuoteScreen() {
                         html: p.html,
                         summary: p.summary,
                         phone: cust?.phone,
-                        filename: `${p.number}.pdf`,
+                        filename: docFileName(
+                          biz.name,
+                          cust?.name,
+                          "GST-Invoice",
+                          p.number,
+                        ),
                       });
                     } catch (e: any) {
                       toast.show(e?.message || "Failed", "error");
@@ -749,7 +772,15 @@ export default function QuoteScreen() {
                   try {
                     const p = await buildPayload("invoice");
                     if (!p) return;
-                    await sharePdf(p.html, `${p.number}.pdf`);
+                    await sharePdf(
+                      p.html,
+                      docFileName(
+                        biz.name,
+                        customers.find((c) => c.id === customerId)?.name,
+                        "GST-Invoice",
+                        p.number,
+                      ),
+                    );
                   } catch (e: any) {
                     toast.show(e?.message || "Failed", "error");
                   } finally {

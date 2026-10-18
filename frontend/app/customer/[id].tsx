@@ -58,7 +58,7 @@ import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
-import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, sharePdf, shareToWhatsApp } from "../../src/pdf";
+import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, sharePdf, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
@@ -660,7 +660,7 @@ export default function CustomerLedgerScreen() {
         html,
         summary,
         phone: customer.phone,
-        filename: `${customer.name}-statement.pdf`,
+        filename: docFileName(brandName, customer.name, "Statement", dateRange),
       });
     } catch (e) {
       console.log("Share PDF error", e);
@@ -696,7 +696,7 @@ export default function CustomerLedgerScreen() {
         html,
         summary,
         phone: customer.phone,
-        filename: `${customer.name}-statement.pdf`,
+        filename: docFileName(brandName, customer.name, "Statement", dateRange),
       });
     } catch (e) {
       console.log("Share PDF error", e);
@@ -721,7 +721,10 @@ export default function CustomerLedgerScreen() {
     try {
       // Native: generates the PDF and opens the OS share sheet (Save to
       // Files/Drive). Web: opens the document tab for Save-as-PDF.
-      await sharePdf(buildCurrentLedgerHtml(), `${customer.name}-statement.pdf`);
+      await sharePdf(
+        buildCurrentLedgerHtml(),
+        docFileName(brandName, customer.name, "Statement", dateRange),
+      );
     } catch (e) {
       console.log("Download PDF error", e);
     } finally {
@@ -951,7 +954,7 @@ export default function CustomerLedgerScreen() {
       html: invoicePreview.html || buildQuoteHTML(inp),
       summary: buildQuoteSummary(inp),
       phone: customer.phone,
-      filename: `${rec.number}.pdf`,
+      filename: docFileName(brandName, customer.name, "GST-Invoice", rec.number),
     });
   };
 

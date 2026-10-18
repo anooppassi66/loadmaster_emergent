@@ -37,9 +37,11 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import {
   buildBusinessReportHTML,
   buildFilteredPnLHTML,
+  docFileName,
   sharePdf,
 } from "../../src/pdf";
 import { useToast } from "../../src/Toast";
+import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -78,6 +80,9 @@ export default function PnLScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
+  const { user: me } = useAuth();
+  // Business name for automatic PDF file naming (client request, Oct 2026).
+  const bizName = (me?.businessName || me?.name || "").trim() || undefined;
   const [days, setDays] = useState<DayPnL[]>([]);
   const [range, setRange] = useState<Range>("mtd");
   const [busyReport, setBusyReport] = useState(false);
@@ -196,13 +201,13 @@ export default function PnLScreen() {
     try {
       const inputs = await buildReportInputs();
       const html = buildBusinessReportHTML(inputs);
-      await sharePdf(html, `Business-Report-${currentMonthKey}.pdf`);
+      await sharePdf(html, docFileName(bizName, "Business-Report", currentMonthKey));
     } catch (e: any) {
       toast.show(e?.message || "Failed to open report", "error");
     } finally {
       setBusyReport(false);
     }
-  }, [buildReportInputs, currentMonthKey, toast]);
+  }, [buildReportInputs, currentMonthKey, toast, bizName]);
 
   /**
    * Build a PDF that mirrors the on-screen P&L filters — same trip
@@ -265,7 +270,7 @@ export default function PnLScreen() {
           vehicles.find((v) => v.id === filterVehicleId)?.number || "vehicle",
         );
       const name = bits.length ? bits.join("-") : "filtered";
-      await sharePdf(html, `PnL-${name}.pdf`.replace(/\s+/g, "_"));
+      await sharePdf(html, docFileName(bizName, "PnL", name));
     } catch (e: any) {
       toast.show(e?.message || "Failed to open filtered PDF", "error");
     } finally {
@@ -283,6 +288,7 @@ export default function PnLScreen() {
     vehicles,
     drivers,
     toast,
+    bizName,
   ]);
 
   // Rebuild daily P&L from raw trips + expenses when any filter is on;

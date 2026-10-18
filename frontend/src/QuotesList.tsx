@@ -20,6 +20,7 @@ import { apiGetBusinessSettings } from "./api";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
+  docFileName,
   sharePdf,
   shareToWhatsApp,
 } from "./pdf";
@@ -139,7 +140,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const openPdf = async (rec: QuoteRecord) => {
     try {
       const html = buildQuoteHTML(buildInput(rec));
-      await sharePdf(html, `${rec.number}.pdf`);
+      await sharePdf(
+        html,
+        docFileName(biz.name, rec.billToName, "GST-Invoice", rec.number),
+      );
     } catch (e: any) {
       toast.show(e?.message || "Failed to open PDF", "error");
     }
@@ -165,7 +169,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       await shareToWhatsApp({
         html,
         summary,
-        filename: `${rec.number}.pdf`,
+        filename: docFileName(biz.name, rec.billToName, "GST-Invoice", rec.number),
       });
     } catch (e: any) {
       toast.show(e?.message || "Failed to share", "error");

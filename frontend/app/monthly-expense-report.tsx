@@ -28,7 +28,8 @@ import {
   listExpenses,
 } from "../src/store";
 import type { Driver, DriverBhatta, Expense } from "../src/types";
-import { sharePdf } from "../src/pdf";
+import { docFileName, sharePdf } from "../src/pdf";
+import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 
@@ -53,6 +54,9 @@ function shiftMonth(ym: string, delta: number): string {
 export default function MonthlyExpenseReportPage() {
   const router = useRouter();
   const toast = useToast();
+  const { user: me } = useAuth();
+  // Business name for automatic PDF file naming (client request, Oct 2026).
+  const bizName = (me?.businessName || me?.name || "").trim() || undefined;
   const now = new Date();
   const [ym, setYm] = useState(
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
@@ -168,7 +172,7 @@ export default function MonthlyExpenseReportPage() {
     </tr></tfoot>
   </table>
 </body></html>`;
-    await sharePdf(html, `Monthly-Expense-${ym}.pdf`);
+    await sharePdf(html, docFileName(bizName, "Monthly-Report", ym));
   };
 
   return (

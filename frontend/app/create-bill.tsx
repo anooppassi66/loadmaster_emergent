@@ -21,6 +21,7 @@ import { colors, digitalFont, radius, spacing } from "../src/theme";
 import { Field } from "../src/ui";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { useAuth } from "../src/auth";
 import { listMaterials, listVehicles } from "../src/store";
 import type { Material, Vehicle } from "../src/types";
 import {
@@ -38,7 +39,7 @@ import {
   saveBill,
   shareBillToWhatsApp,
 } from "../src/bills";
-import { printPdf } from "../src/pdf";
+import { docFileName, printPdf } from "../src/pdf";
 
 /**
  * Create Bill screen — manual entry + preview + print.
@@ -52,6 +53,9 @@ export default function CreateBillScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { user: me } = useAuth();
+  // Business name for automatic PDF file naming (client request, Oct 2026).
+  const bizName = (me?.businessName || me?.name || "").trim() || undefined;
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
 
   const [template, setTemplate] = useState<BillTemplateId>("bill2");
@@ -242,7 +246,16 @@ export default function CreateBillScreen() {
           : template === "bill3"
             ? bill3.dcNo || "draft"
             : bill2.ticketNo || "draft";
-      await printPdf(previewHtml, `bill-${template}-${rst}.pdf`);
+      const party =
+        template === "bill1"
+          ? bill1.partyName
+          : template === "bill3"
+            ? bill3.client
+            : bill2.customer;
+      await printPdf(
+        previewHtml,
+        docFileName(bizName, party, "Bill", rst),
+      );
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
     }

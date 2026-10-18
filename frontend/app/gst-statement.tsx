@@ -26,6 +26,7 @@ import { apiGetBusinessSettings } from "../src/api";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
+  docFileName,
   sharePdf,
   shareToWhatsApp,
 } from "../src/pdf";
@@ -239,8 +240,11 @@ export default function GstStatementScreen() {
     </body></html>`;
   };
 
+  // Automatic file naming (client request, Oct 2026): business name +
+  // doc type + period label, sanitized. Base name (no extension) so the
+  // CSV export below can reuse it.
   const statementName = () =>
-    `GST-Statement-${range.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
+    docFileName(biz.name, "GST-Statement", range.label).replace(/\.pdf$/, "");
 
   const exportPdf = async () => {
     setExporting(true);
@@ -349,7 +353,10 @@ export default function GstStatementScreen() {
 
   const openInvoicePdf = async (rec: QuoteRecord) => {
     try {
-      await sharePdf(buildQuoteHTML(buildInvoiceInput(rec)), `${rec.number}.pdf`);
+      await sharePdf(
+        buildQuoteHTML(buildInvoiceInput(rec)),
+        docFileName(biz.name, rec.billToName, "GST-Invoice", rec.number),
+      );
     } catch (e: any) {
       toast.show(e?.message || "Failed to open PDF", "error");
     }
@@ -361,7 +368,7 @@ export default function GstStatementScreen() {
       await shareToWhatsApp({
         html: buildQuoteHTML(inp),
         summary: buildQuoteSummary(inp),
-        filename: `${rec.number}.pdf`,
+        filename: docFileName(biz.name, rec.billToName, "GST-Invoice", rec.number),
       });
     } catch (e: any) {
       toast.show(e?.message || "Failed to share", "error");

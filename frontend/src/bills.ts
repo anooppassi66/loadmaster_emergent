@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
-import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { SPACE_MONO_BASE64 } from "./spacemono-base64";
 import { VT323_BASE64 } from "./vt323-base64";
 import { DOT_MATRIX_QUAD_BASE64 } from "./dotmatrixquad-base64";
+import { docFileName, writeNamedPdf } from "./pdf";
 
 /**
  * Inline @font-face rule that guarantees the printed bill renders in
@@ -909,6 +909,20 @@ export function buildBillSummary(bill: Bill): string {
   return "Bill from LoadMaster";
 }
 
+/** Party/customer name on a saved bill — used for the PDF file name. */
+export function billPartyName(bill: Bill): string {
+  if (bill.template === "bill1") return bill.bill1?.partyName || "";
+  if (bill.template === "bill2") return bill.bill2?.customer || "";
+  return bill.bill3?.client || "";
+}
+
+/** Serial/ticket number on a saved bill — used for the PDF file name. */
+export function billSerialNo(bill: Bill): string {
+  if (bill.template === "bill1") return bill.bill1?.rstNo || bill.id;
+  if (bill.template === "bill3") return bill.bill3?.dcNo || bill.id;
+  return bill.bill2?.ticketNo || bill.id;
+}
+
 /**
  * One-tap WhatsApp share. On native we first generate a PDF and then open
  * the system share sheet (WhatsApp is a top-choice in every device's
@@ -916,9 +930,20 @@ export function buildBillSummary(bill: Bill): string {
  * `https://wa.me/?text=` with the summary text, since the browser sheet
  * can't attach a file directly.
  */
-export async function shareBillToWhatsApp(bill: Bill): Promise<void> {
+export async function shareBillToWhatsApp(
+  bill: Bill,
+  businessName?: string,
+): Promise<void> {
   const summary = buildBillSummary(bill);
   const html = buildBillHTML(bill);
+  // Automatic file naming (client request, Oct 2026): business + party
+  // + "Bill" + the bill's own serial — never a dummy number.
+  const filename = docFileName(
+    businessName,
+    billPartyName(bill),
+    "Bill",
+    billSerialNo(bill),
+  );
 
   if (Platform.OS === "web") {
     // Web: no PDF attachment support in wa.me — send the summary text and
@@ -936,15 +961,14 @@ export async function shareBillToWhatsApp(bill: Bill): Promise<void> {
     return;
   }
 
-  // Native: try to open WhatsApp directly with a text body first (fast
-  // path for users who want to type/paste in the chat), and always fall
-  // through to the share sheet with the PDF so the file can be attached.
-  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  // Native: generate the PDF under its real display name so the shared
+  // attachment carries it in WhatsApp/Files, then open the share sheet.
+  const uri = await writeNamedPdf(html, filename);
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
     await Sharing.shareAsync(uri, {
       mimeType: "application/pdf",
-      dialogTitle: "Share bill via WhatsApp",
+      dialogTitle: filename,
       UTI: "com.adobe.pdf",
     });
   } else {

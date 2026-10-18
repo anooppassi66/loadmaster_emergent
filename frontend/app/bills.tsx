@@ -18,13 +18,16 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import {
   Bill,
+  billPartyName,
+  billSerialNo,
   buildBillHTML,
   deleteBill,
   listBills,
   shareBillToWhatsApp,
 } from "../src/bills";
 import { formatDcNo } from "../src/store";
-import { printPdf } from "../src/pdf";
+import { docFileName, printPdf } from "../src/pdf";
+import { useAuth } from "../src/auth";
 import { useSyncedLoader } from "../src/sync";
 
 /**
@@ -38,6 +41,9 @@ export default function BillsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { user: me } = useAuth();
+  // Business name for automatic PDF file naming (client request, Oct 2026).
+  const bizName = (me?.businessName || me?.name || "").trim() || undefined;
 
   const [bills, setBills] = useState<Bill[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,13 +132,12 @@ export default function BillsScreen() {
   const onPrint = async (b: Bill) => {
     setSelected(null);
     try {
-      const rst =
-        b.template === "bill3"
-          ? b.bill3?.dcNo || b.id
-          : b.template === "bill1"
-            ? b.bill1?.rstNo || b.id
-            : b.bill2?.ticketNo || b.id;
-      const filename = `bill-${b.template}-${rst}.pdf`;
+      const filename = docFileName(
+        bizName,
+        billPartyName(b),
+        "Bill",
+        billSerialNo(b),
+      );
       await printPdf(buildBillHTML(b), filename);
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
@@ -142,7 +147,7 @@ export default function BillsScreen() {
   const onWhatsApp = async (b: Bill) => {
     setSelected(null);
     try {
-      await shareBillToWhatsApp(b);
+      await shareBillToWhatsApp(b, bizName);
     } catch (e: any) {
       toast.show(e?.message || "Share failed", "error");
     }
