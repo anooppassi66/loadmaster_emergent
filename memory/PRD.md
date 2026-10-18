@@ -4320,3 +4320,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Business Report: <Biz>_Business-Report_YYYY-MM; Filtered PnL: <Biz>_PnL_<filters> ((tabs)/pnl.tsx)
 - Business name source: business-settings where already loaded (gst-statement/quote/QuotesList/customer screens use biz.name / brandName); elsewhere useAuth user's businessName || name (bills, create-bill, monthly-expense, pnl).
 - PDF design/fonts/calculations untouched — only naming + share plumbing. Verified sanitizer outputs via node; pages smoke-tested on web preview.
+## Login Page Hero Image Replacement (Oct 2026)
+- Replaced /app/frontend/assets/images/loadmaster-hero.jpg with the client-provided portrait LoadMaster truck artwork (1215x1555).
+- login.tsx: hero is now pinned FLUSH to the top edge — removed the status-bar inset padding and the 18px heroTopGap entirely (heroTopGap deleted from layout). resizeMode changed contain → cover with heroH = min(usableH*0.48, winW*1.05) so the portrait art fills full width and crops from the bottom (logo + truck stay visible).
+- StatusBar on login is now translucent with dark icons over the light sky.
+- Verified on web preview: image touches the top edge, full width, card curls underneath.

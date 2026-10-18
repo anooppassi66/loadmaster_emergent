@@ -55,21 +55,18 @@ export default function LoginScreen() {
     // don't pixelate the hero, never shrink below 0.72 so text stays
     // legible on 4.5" devices).
     const s = Math.max(0.72, Math.min(1.05, usableH / 760));
-    // Hero image: bounded so it never exceeds ~42% of usable height
-    // and never overflows the horizontal width. Keeps the truck fully
-    // visible even on very tall foldables.
-    const heroH = Math.min(usableH * 0.42, winW / 1.547);
-    // Breathing room ABOVE the hero (below the status bar) — the
-    // LoadMaster logo sits at the top edge of the artwork, so without
-    // this gap the logo visually sticks to the phone's status bar.
-    const heroTopGap = Math.round(18 * s);
+    // Hero image: the new portrait artwork (client request, Oct 2026) is
+    // pinned FLUSH to the top edge of the screen — no margin/padding above
+    // it. Height is bounded (~48% of usable height, or just over the
+    // screen width) and rendered with `cover`, so the logo + truck stay
+    // visible while the gravel road at the bottom is what gets cropped.
+    const heroH = Math.min(usableH * 0.48, winW * 1.05);
     // The card's negative overlap onto the hero image — matches the
     // curl-under look in the reference.
     const cardOverlap = Math.round(28 * s);
     return {
       s,
       heroH,
-      heroTopGap,
       cardOverlap,
       cardPad: Math.round(20 * s),
       inputH: Math.round(52 * s),
@@ -330,37 +327,31 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-      {/* This screen's top area is pure white — dark status-bar icons over
-          an opaque white bar (the global app default is light-over-navy
-          headers). backgroundColor applies on Android when not edge-to-
-          edge; on iOS the white container below already covers the bar. */}
-      <StatusBar style="dark" backgroundColor="#FFFFFF" translucent={false} />
+      {/* The hero artwork reaches the very top edge of the screen, so the
+          status bar overlays the sky — translucent bar, dark icons (the
+          sky is light). */}
+      <StatusBar style="dark" backgroundColor="transparent" translucent />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        {/* Hero image — occupies a bounded slice of the viewport so the
-            card underneath always fits on one screen. Absolutely no
-            scrolling: the whole page is a flex column. Rendered inside
-            a white padded container (status-bar inset + breathing gap)
-            so the LoadMaster logo at the top of the artwork never
-            sticks to the phone's status bar. `contain` keeps the whole
-            truck + logo visible without edge cropping. */}
+        {/* Hero image — pinned flush to the TOP of the screen with zero
+            margin/padding above it (client request, Oct 2026). `cover`
+            fills the full width; the portrait artwork crops from the
+            bottom so the LoadMaster logo and truck stay in view. */}
         <View
           style={{
             width: winW,
-            height: layout.heroH + insets.top + layout.heroTopGap,
-            paddingTop: insets.top + layout.heroTopGap,
+            height: layout.heroH,
             backgroundColor: "#FFFFFF",
           }}
         >
           <Image
             source={require("../assets/images/loadmaster-hero.jpg")}
-            resizeMode="contain"
+            resizeMode="cover"
             style={{
               width: winW,
               height: layout.heroH,
-              backgroundColor: "#FFFFFF",
             }}
           />
         </View>
