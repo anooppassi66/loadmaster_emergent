@@ -13,6 +13,7 @@ import { setOnAccountDisabled } from "../src/api";
 import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
 import { OfflineBanner } from "../src/OfflineBanner";
+import { ActionPopupHost } from "../src/ActionPopup";
 import { AuthProvider, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
 import { RecoveryGate } from "../src/RecoveryGate";
@@ -391,6 +392,7 @@ export default function RootLayout() {
             </>
             ) : null}
           </AuthProvider>
+          <ActionPopupHost />
         </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>

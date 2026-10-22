@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -176,7 +176,7 @@ export default function AddDriverScreen() {
       toast.success(`Imported ${c.name || "contact"}`);
     } catch (err: any) {
       if (err instanceof PermissionSettingsError) {
-        Alert.alert(
+        appAlert(
           "Contacts blocked",
           err.message,
           [

@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -95,19 +95,7 @@ export default function PurchaseBillsScreen() {
         toast.error(e?.message || "Could not delete purchase bill");
       }
     };
-    // Alert.alert is a no-op on the web preview, so use the browser's
-    // confirm() there; native keeps the proper destructive dialog.
-    if (typeof (globalThis as any).confirm === "function") {
-      if (
-        (globalThis as any).confirm(
-          `Delete purchase bill?\n${b.sellerName}  ${b.invoiceNo}. This cannot be undone.`,
-        )
-      ) {
-        void doDelete();
-      }
-      return;
-    }
-    Alert.alert(
+    appAlert(
       "Delete purchase bill?",
       `${b.sellerName}  ${b.invoiceNo}. This cannot be undone.`,
       [

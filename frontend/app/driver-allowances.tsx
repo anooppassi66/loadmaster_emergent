@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -115,13 +115,7 @@ export default function DriverAllowancesScreen() {
       const msg = `${formatDate(r.date + "T00:00:00")}  ${driverName(r.driverId)}  ${formatCurrency(
         r.amount,
       )} will be permanently removed. The driver and trip are not affected.`;
-      if (typeof (globalThis as any).confirm === "function") {
-        if ((globalThis as any).confirm(`Delete allowance entry?\n${msg}`)) {
-          void doDelete();
-        }
-        return;
-      }
-      Alert.alert("Delete allowance entry?", msg, [
+      appAlert("Delete allowance entry?", msg, [
         { text: "Keep", style: "cancel" },
         {
           text: "Delete",

@@ -1,7 +1,7 @@
+import { appAlert } from "../../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -59,7 +59,7 @@ export default function SettingsScreen() {
     tone === "ok" ? colors.success : tone === "warn" ? "#B45309" : colors.error;
 
   const onFreeSpace = () => {
-    Alert.alert(
+    appAlert(
       "Free up space",
       "This removes every saved bill photo across your trips. Trip amounts and details stay intact — only the attached photos are cleared. Continue?",
       [

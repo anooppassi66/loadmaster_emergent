@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -111,7 +111,7 @@ export default function AddCustomerScreen() {
       toast.success(`Imported ${c.name || "contact"}`);
     } catch (err: any) {
       if (err instanceof PermissionSettingsError) {
-        Alert.alert(
+        appAlert(
           "Contacts blocked",
           err.message,
           [

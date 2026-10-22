@@ -1,3 +1,4 @@
+import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -497,7 +498,7 @@ export default function CustomersScreen() {
         ]}
       />
 
-      <ActionSheet
+      <ConfirmPopup
         testID="customer-confirm-delete"
         visible={confirmDel.open}
         onClose={() => setConfirmDel({ open: false })}

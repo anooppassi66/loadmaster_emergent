@@ -1,3 +1,4 @@
+import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -531,7 +532,7 @@ export default function AddExpenseScreen() {
         onClose={() => setViewBill(null)}
       />
 
-      <ActionSheet
+      <ConfirmPopup
         testID="expense-confirm-delete"
         visible={confirmDel.open}
         onClose={() => setConfirmDel({ open: false })}

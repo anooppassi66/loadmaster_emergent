@@ -4353,3 +4353,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Day headers now group by the createdAt LOCAL day (fallback transaction date) so a backdated entry added today sits under today's heading and headings never fragment.
 - The running-balance computation (balanceByRow, chrono ascending by date+DC) is intentionally UNCHANGED — balances stay accurate per transaction date.
 - Verified live (customer Raki): order is PAYMENT #006 (saved 7:52:26 AM) → TRIP DC 953 (7:52:04 AM) → TRIP DC 952 (7:46 AM) — exactly matching the client's spec. (Preview shows UTC times; the client's IST phone shows 7:52 AM / 22 OCT correctly.)
+
+## Jun 2026 — Common Action Popup (DONE)
+- `src/ActionPopup.tsx`: ActionPopup (loading/success/error/danger/confirm/info), ConfirmPopup (replaces confirm ActionSheets), appAlert() + ActionPopupHost (replaces Alert.alert / window.confirm app-wide).
+- Add Trip save popup, all delete/cancel/remove confirms, confirmDestructive now use it. Tested: iteration_59.

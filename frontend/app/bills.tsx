@@ -1,8 +1,8 @@
+import { appAlert } from "../src/ActionPopup";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -166,11 +166,7 @@ export default function BillsScreen() {
         toast.show(e?.message || "Delete failed", "error");
       }
     };
-    if (Platform.OS === "web") {
-      if (window.confirm("Delete this bill? This can't be undone.")) doDelete();
-      return;
-    }
-    Alert.alert("Delete bill", "This can't be undone.", [
+    appAlert("Delete bill", "This can't be undone.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: doDelete },
     ]);

@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -252,14 +252,10 @@ export default function TripOverviewScreen() {
           toast.error(e?.message || "Could not cancel.");
         }
       };
-      if (typeof (globalThis as any).confirm === "function") {
-        if ((globalThis as any).confirm("Cancel this trip?")) doIt();
-      } else {
-        Alert.alert("Cancel trip?", "The trip will move to Cancelled.", [
-          { text: "Keep", style: "cancel" },
-          { text: "Cancel Trip", style: "destructive", onPress: doIt },
-        ]);
-      }
+      appAlert("Cancel trip?", "The trip will move to Cancelled.", [
+        { text: "Keep", style: "cancel" },
+        { text: "Cancel Trip", style: "destructive", onPress: doIt },
+      ]);
     },
     [load, toast],
   );
@@ -276,23 +272,14 @@ export default function TripOverviewScreen() {
           toast.error(e?.message || "Could not delete.");
         }
       };
-      if (typeof (globalThis as any).confirm === "function") {
-        if (
-          (globalThis as any).confirm(
-            "Permanently delete this cancelled trip? This cannot be undone.",
-          )
-        )
-          doIt();
-      } else {
-        Alert.alert(
-          "Delete permanently?",
-          "This removes the trip forever. There is no undo.",
-          [
-            { text: "Keep", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: doIt },
-          ],
-        );
-      }
+      appAlert(
+        "Delete permanently?",
+        "This removes the trip forever. There is no undo.",
+        [
+          { text: "Keep", style: "cancel" },
+          { text: "Delete", style: "destructive", onPress: doIt },
+        ],
+      );
     },
     [load, toast],
   );
@@ -401,14 +388,10 @@ export default function TripOverviewScreen() {
       }
       const dateLabel = tripDateISO(trip);
       const msg = `${driver.name} already has ${clashes.length} trip${clashes.length === 1 ? "" : "s"} on ${dateLabel}. Assign this trip anyway?`;
-      if (typeof (globalThis as any).confirm === "function") {
-        if ((globalThis as any).confirm(msg)) commitAssign(trip, driver);
-      } else {
-        Alert.alert("Driver already booked", msg, [
-          { text: "No", style: "cancel" },
-          { text: "Assign Anyway", onPress: () => commitAssign(trip, driver) },
-        ]);
-      }
+      appAlert("Driver already booked", msg, [
+        { text: "No", style: "cancel" },
+        { text: "Assign Anyway", onPress: () => commitAssign(trip, driver) },
+      ]);
     },
     [assignTarget, drivers, driverOverlapOnDate, commitAssign],
   );

@@ -1,3 +1,4 @@
+import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1190,7 +1191,7 @@ export default function TripsScreen() {
         actions={buildRowActions()}
       />
 
-      <ActionSheet
+      <ConfirmPopup
         testID="trip-confirm-delete"
         visible={confirmDel.open}
         onClose={() => setConfirmDel({ open: false })}

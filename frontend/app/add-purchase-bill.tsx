@@ -1,7 +1,7 @@
+import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -238,7 +238,7 @@ export default function AddPurchaseBillScreen() {
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert(
+          appAlert(
             "Permission needed",
             fromCamera
               ? "Allow camera access to snap the GST bill."
@@ -292,7 +292,7 @@ export default function AddPurchaseBillScreen() {
       await doSave();
     } catch (e: any) {
       if (e instanceof StorageQuotaError || e?.name === "StorageQuotaError") {
-        Alert.alert(
+        appAlert(
           "Storage is full",
           "Bill photos have filled up your device storage. Remove all saved bill photos to free space and save this bill?",
           [

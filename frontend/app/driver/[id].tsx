@@ -1,7 +1,7 @@
+import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -349,13 +349,7 @@ export default function DriverDetailsScreen() {
         }
       };
       const msg = `${formatDate(b.date + "T00:00:00")}  ${formatCurrency(b.amount)} will be removed.`;
-      if (typeof (globalThis as any).confirm === "function") {
-        if ((globalThis as any).confirm(`Delete bhatta entry?\n${msg}`)) {
-          void doIt();
-        }
-        return;
-      }
-      Alert.alert("Delete bhatta entry?", msg, [
+      appAlert("Delete bhatta entry?", msg, [
         { text: "Keep", style: "cancel" },
         {
           text: "Delete",
@@ -1576,7 +1570,7 @@ export default function DriverDetailsScreen() {
           },
         ]}
       />
-      <ActionSheet
+      <ConfirmPopup
         testID="driver-confirm-delete"
         visible={confirmDel}
         onClose={() => setConfirmDel(false)}
@@ -1593,7 +1587,7 @@ export default function DriverDetailsScreen() {
           },
         ]}
       />
-      <ActionSheet
+      <ConfirmPopup
         testID="driver-confirm-disable"
         visible={confirmDisable}
         onClose={() => setConfirmDisable(false)}

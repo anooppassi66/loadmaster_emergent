@@ -1,3 +1,4 @@
+import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -2203,7 +2204,7 @@ export default function CustomerLedgerScreen() {
       />
 
       {/* Confirm delete customer */}
-      <ActionSheet
+      <ConfirmPopup
         testID="confirm-delete-customer"
         visible={confirmDelCustomer}
         onClose={() => setConfirmDelCustomer(false)}
@@ -2222,7 +2223,7 @@ export default function CustomerLedgerScreen() {
       />
 
       {/* Confirm delete row */}
-      <ActionSheet
+      <ConfirmPopup
         testID="confirm-delete-row"
         visible={confirmDelRow.open}
         onClose={() => setConfirmDelRow({ open: false })}

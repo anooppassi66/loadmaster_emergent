@@ -1,9 +1,8 @@
+import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -1110,7 +1109,7 @@ export default function AddTripScreen() {
     } catch (err: any) {
       if (err instanceof StorageQuotaError || err?.name === "StorageQuotaError") {
         // Offer one-tap recovery: remove all old bill photos and retry.
-        Alert.alert(
+        appAlert(
           "Storage is full",
           "Bill photos have filled up your device storage. Remove all saved bill photos to free space and save this trip?",
           [
@@ -1801,93 +1800,59 @@ export default function AddTripScreen() {
           saving → blue spinner while the write is genuinely in flight;
           success → green check ONLY after the save completed, with an
           honest sync line; error → red card with a guarded Retry. */}
-      <Modal
+      <ActionPopup
         visible={saveModal !== "hidden"}
-        transparent
-        animationType="fade"
-        statusBarTranslucent
-        navigationBarTranslucent
+        testID="trip-save-popup"
+        variant={
+          saveModal === "saving"
+            ? "loading"
+            : saveModal === "success"
+              ? "success"
+              : "error"
+        }
+        title={
+          saveModal === "saving"
+            ? "Saving Trip…"
+            : saveModal === "success"
+              ? "Trip Added Successfully!"
+              : "Failed to save trip"
+        }
+        message={
+          saveModal === "saving"
+            ? "Please wait while we save your trip details."
+            : saveModal === "success"
+              ? "1 new trip has been saved."
+              : "Failed to save trip. Please try again."
+        }
         onRequestClose={() => {
           // Dismissible only from a terminal state — never mid-save.
           if (saveModal === "success") onSavePopupOk();
           else if (saveModal === "error") setSaveModal("hidden");
         }}
+        buttons={
+          saveModal === "success"
+            ? [{ label: "OK", onPress: onSavePopupOk, testID: "trip-save-ok" }]
+            : saveModal === "error"
+              ? [
+                  { label: "Cancel", tone: "cancel", onPress: () => setSaveModal("hidden"), testID: "trip-save-cancel" },
+                  { label: "Retry", onPress: () => onSave(), testID: "trip-save-retry" },
+                ]
+              : []
+        }
       >
-        <View style={styles.saveOverlay}>
-          <View style={styles.saveCard}>
-            {saveModal === "saving" ? (
-              <>
-                <ActivityIndicator
-                  testID="trip-save-spinner"
-                  size="large"
-                  color={colors.brandPrimary}
-                  style={{ marginVertical: spacing.md }}
-                />
-                <Text style={styles.saveTitle}>Saving Trip…</Text>
-                <Text style={styles.saveSub}>
-                  Please wait while we save your trip details.
-                </Text>
-              </>
-            ) : saveModal === "success" ? (
-              <>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={64}
-                  color={colors.success}
-                  style={{ marginBottom: spacing.xs }}
-                />
-                <Text style={styles.saveTitle}>Trip Added Successfully!</Text>
-                <Text style={styles.saveSub}>1 new trip has been saved.</Text>
-                <Text
-                  style={[
-                    styles.saveSync,
-                    saveSynced
-                      ? styles.saveSyncOk
-                      : styles.saveSyncPending,
-                  ]}
-                >
-                  {saveSynced
-                    ? "Trip synced successfully"
-                    : "Saved on this device — will sync to other devices when back online"}
-                </Text>
-                <Button
-                  testID="trip-save-ok"
-                  label="OK"
-                  onPress={onSavePopupOk}
-                  fullWidth
-                />
-              </>
-            ) : (
-              <>
-                <Ionicons
-                  name="alert-circle"
-                  size={64}
-                  color={colors.error}
-                  style={{ marginBottom: spacing.xs }}
-                />
-                <Text style={styles.saveTitle}>Failed to save trip</Text>
-                <Text style={styles.saveSub}>
-                  Failed to save trip. Please try again.
-                </Text>
-                <Button
-                  testID="trip-save-retry"
-                  label="Retry"
-                  onPress={() => onSave()}
-                  fullWidth
-                />
-                <Pressable
-                  testID="trip-save-cancel"
-                  onPress={() => setSaveModal("hidden")}
-                  hitSlop={8}
-                  style={{ marginTop: spacing.md }}
-                >
-                  <Text style={styles.saveCancel}>Cancel</Text>
-                </Pressable>
-              </>
-            )}
-          </View>
-        </View>
-      </Modal>
+        {saveModal === "success" ? (
+          <Text
+            style={[
+              styles.saveSync,
+              saveSynced ? styles.saveSyncOk : styles.saveSyncPending,
+            ]}
+          >
+            {saveSynced
+              ? "Trip synced successfully"
+              : "Saved on this device — will sync to other devices when back online"}
+          </Text>
+        ) : null}
+      </ActionPopup>
 
       <PickerModal
         visible={showCust}
@@ -2488,57 +2453,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     backgroundColor: colors.border,
   },
-  // Centered save popup (client request, Oct 2026) — white card, soft
-  // shadow, rounded corners; works identically on Expo Go / APK / web.
-  saveOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-  },
-  saveCard: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg + 6,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
-    alignItems: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOpacity: 0.18,
-        shadowRadius: 18,
-        shadowOffset: { width: 0, height: 8 },
-      },
-      android: { elevation: 10 },
-      default: {},
-    }),
-  },
-  saveTitle: {
-    fontSize: 19,
-    fontWeight: "900",
-    color: colors.onSurface,
-    textAlign: "center",
-    marginTop: spacing.sm,
-  },
-  saveSub: {
-    fontSize: 13.5,
-    fontWeight: "600",
-    color: colors.muted,
-    textAlign: "center",
-    marginTop: 6,
-    marginBottom: spacing.md,
-    lineHeight: 20,
-  },
   saveSync: {
     fontSize: 12,
     fontWeight: "800",
-    marginBottom: spacing.md,
+    marginTop: spacing.sm,
     textAlign: "center",
   },
   saveSyncOk: { color: colors.success },
   saveSyncPending: { color: "#B45309" },
-  saveCancel: { color: colors.muted, fontWeight: "700", fontSize: 14 },
 });
