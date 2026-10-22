@@ -40,6 +40,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { useToast } from "../../src/Toast";
+import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 
 /** The trip's LOCAL calendar date as YYYY-MM-DD — the same day the card
  *  renders via formatDate(). Never slice the raw ISO string: trips saved
@@ -184,7 +185,7 @@ export default function TripsScreen() {
     // is missing), fall back to the trip's business date. Guarantees a fresh
     // save lands at the top of the Trips tab regardless of trip date.
     setTrips(
-      t.sort((a, b) => {
+      t.filter((x) => !isPendingDelete(x.id)).sort((a, b) => {
         const ca = a.createdAt || "";
         const cb = b.createdAt || "";
         if (ca && cb && ca !== cb) return ca < cb ? 1 : -1;
@@ -1200,7 +1201,7 @@ export default function TripsScreen() {
             ? "Delete this draft?"
             : "Delete this trip?"
         }
-        subtitle="This cannot be undone."
+        subtitle="You can tap Undo within 5 seconds to bring it back."
         actions={[
           {
             key: "confirm",
@@ -1213,8 +1214,21 @@ export default function TripsScreen() {
             testID: "trip-confirm-delete-btn",
             onPress: async () => {
               if (!confirmDel.trip) return;
-              await deleteTrip(confirmDel.trip.id);
-              await load();
+              const tid = confirmDel.trip.id;
+              scheduleDelete(tid, () => deleteTrip(tid));
+              setTrips((l) => l.filter((x) => x.id !== tid));
+              toast.show("Trip deleted", "info", {
+                durationMs: UNDO_MS,
+                action: {
+                  label: "Undo",
+                  onPress: () => {
+                    if (cancelDelete(tid)) {
+                      toast.success("Trip restored");
+                      load();
+                    }
+                  },
+                },
+              });
             },
           },
         ]}

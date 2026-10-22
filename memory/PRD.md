@@ -4357,3 +4357,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Jun 2026 — Common Action Popup (DONE)
 - `src/ActionPopup.tsx`: ActionPopup (loading/success/error/danger/confirm/info), ConfirmPopup (replaces confirm ActionSheets), appAlert() + ActionPopupHost (replaces Alert.alert / window.confirm app-wide).
 - Add Trip save popup, all delete/cancel/remove confirms, confirmDestructive now use it. Tested: iteration_59.
+
+## Jun 2026 — Undo Delete (DONE)
+- `src/undoDelete.ts`: trip/payment delete hidden immediately, real delete after 5s; toast "Undo" cancels. Wired in customer/[id].tsx, (tabs)/trips.tsx, trip-overview.tsx. Tested: iteration_60.

@@ -1,4 +1,5 @@
 import { appAlert } from "../src/ActionPopup";
+import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../src/undoDelete";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -158,7 +159,7 @@ export default function TripOverviewScreen() {
       listDrivers(),
       listLoadingPoints(),
     ]);
-    setTrips(list);
+    setTrips(list.filter((x) => !isPendingDelete(x.id)));
     setDrivers(dr);
     setLoadingPoints(lp);
     setFirstLoadDone(true);
@@ -263,18 +264,25 @@ export default function TripOverviewScreen() {
   /** Permanently remove a cancelled trip (irreversible). */
   const onDelete = useCallback(
     (t: Trip) => {
-      const doIt = async () => {
-        try {
-          await deleteTrip(t.id);
-          toast.success("Trip deleted permanently.");
-          await load();
-        } catch (e: any) {
-          toast.error(e?.message || "Could not delete.");
-        }
+      const doIt = () => {
+        scheduleDelete(t.id, () => deleteTrip(t.id));
+        setTrips((l) => l.filter((x) => x.id !== t.id));
+        toast.show("Trip deleted", "info", {
+          durationMs: UNDO_MS,
+          action: {
+            label: "Undo",
+            onPress: () => {
+              if (cancelDelete(t.id)) {
+                toast.success("Trip restored");
+                load();
+              }
+            },
+          },
+        });
       };
       appAlert(
         "Delete permanently?",
-        "This removes the trip forever. There is no undo.",
+        "You can tap Undo within 5 seconds to bring it back.",
         [
           { text: "Keep", style: "cancel" },
           { text: "Delete", style: "destructive", onPress: doIt },

@@ -1,4 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -197,8 +198,8 @@ export default function CustomerLedgerScreen() {
       listQuotes(),
     ]);
     setCustomer(c ?? null);
-    setTrips(t);
-    setPayments(p);
+    setTrips(t.filter((x) => !isPendingDelete(x.id)));
+    setPayments(p.filter((x) => !isPendingDelete(x.id)));
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
@@ -750,21 +751,41 @@ export default function CustomerLedgerScreen() {
   };
 
   const onDeleteRowConfirmed = async (row: Row) => {
-    if (row.kind === "trip") {
-      await deleteTrip(row.id);
-    } else if (row.kind === "invoice") {
+    if (row.kind === "invoice") {
       await deleteQuote(row.id);
-    } else {
-      await deletePayment(row.id);
-      // Removing a payment may uncover an invoice it had settled — re-run
-      // the FIFO settlement so its status flips back to Pending.
-      try {
-        await settleInvoicesForCustomer(row.customerId);
-      } catch {
-        /* best-effort */
-      }
+      await load();
+      return;
     }
-    await load();
+    // Trips & payments: hide now, really delete after the Undo window.
+    const isTrip = row.kind === "trip";
+    scheduleDelete(row.id, async () => {
+      if (isTrip) {
+        await deleteTrip(row.id);
+      } else {
+        await deletePayment(row.id);
+        // Removing a payment may uncover an invoice it had settled — re-run
+        // the FIFO settlement so its status flips back to Pending.
+        try {
+          await settleInvoicesForCustomer(row.customerId);
+        } catch {
+          /* best-effort */
+        }
+      }
+    });
+    if (isTrip) setTrips((l) => l.filter((x) => x.id !== row.id));
+    else setPayments((l) => l.filter((x) => x.id !== row.id));
+    toast.show(isTrip ? "Trip deleted" : "Payment deleted", "info", {
+      durationMs: UNDO_MS,
+      action: {
+        label: "Undo",
+        onPress: () => {
+          if (cancelDelete(row.id)) {
+            toast.success(isTrip ? "Trip restored" : "Payment restored");
+            load();
+          }
+        },
+      },
+    });
   };
 
   /** Trips that haven't been billed on a GST invoice yet — the pool for the
@@ -2234,7 +2255,11 @@ export default function CustomerLedgerScreen() {
               ? "Delete this invoice?"
               : "Delete this payment?"
         }
-        subtitle="This cannot be undone."
+        subtitle={
+          confirmDelRow.row?.kind === "invoice"
+            ? "This cannot be undone."
+            : "You can tap Undo within 5 seconds to bring it back."
+        }
         actions={[
           {
             key: "confirm",
