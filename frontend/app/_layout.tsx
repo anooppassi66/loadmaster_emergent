@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { AppState, Image, LogBox, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useRef, useState } from "react";
@@ -324,6 +325,7 @@ export default function RootLayout() {
       onLayout={onRootLayout}
     >
       <SafeAreaProvider>
+        <KeyboardProvider>
         <ToastProvider>
           <AuthProvider>
             {/* Web has no native splash: hold a plain brand background
@@ -390,6 +392,7 @@ export default function RootLayout() {
             ) : null}
           </AuthProvider>
         </ToastProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

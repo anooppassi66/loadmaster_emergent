@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Modal,
@@ -45,6 +46,7 @@ import { DateField } from "../src/DateField";
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { apiAssignTripDc } from "../src/api";
+import { isEntityPending } from "../src/sync";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
 import { useToast } from "../src/Toast";
@@ -249,6 +251,18 @@ export default function AddTripScreen() {
   // when the admin types one manually (client request, Oct 2026).
   const [allTripsList, setAllTripsList] = useState<Trip[]>([]);
   const [saving, setSaving] = useState(false);
+  // Save popup state machine (client request, Oct 2026): a clean centered
+  // modal replaces the old inline "Saving..." button label.
+  // hidden → saving → success | error (error → Retry re-runs the save).
+  const [saveModal, setSaveModal] = useState<
+    "hidden" | "saving" | "success" | "error"
+  >("hidden");
+  // null = not applicable, true = backend confirmed, false = still in the
+  // offline outbox (honestly reported as "will sync when online").
+  const [saveSynced, setSaveSynced] = useState<boolean | null>(null);
+  // Hard re-entrancy guard: rapid double-taps must never create
+  // duplicate trips, even before the first render disables the button.
+  const saveBusyRef = useRef(false);
   // Preserve the in-progress trip across App Lock / process death
   // (client request, Oct 2026). Create mode only — editing reloads the
   // saved trip. Photos are NOT drafted (data URIs would be too heavy).
@@ -980,7 +994,17 @@ export default function AddTripScreen() {
       payload.approvedByUserId = me?.id || null;
       payload.approvedAt = new Date().toISOString();
     }
+    // Hard re-entrancy guard + saving popup (client request, Oct 2026):
+    // rapid double-taps must never create duplicate trips, and the user
+    // watches a clean centered popup while the backend write is in
+    // flight. New-trip saves only — edits/approvals keep the toast flow.
+    if (saveBusyRef.current) return;
+    saveBusyRef.current = true;
     setSaving(true);
+    if (!editing) {
+      setSaveSynced(null);
+      setSaveModal("saving");
+    }
     // Optional driver bhatta → write as its own LOAD-wise record linked to
     // this trip. Multiple trips for the same driver on the same date create
     // separate rows; re-saving this trip updates its own row via tripId.
@@ -1072,25 +1096,13 @@ export default function AddTripScreen() {
           }
         }
         void created;
-        toast.success(
-          `${isSupervisor ? "Trip saved as DRAFT — pending admin approval" : "Trip added successfully"}${bhattaToast(bhatta)}`,
-        );
-        // Land back where the trip was started: trips added from a
-        // customer page ("/customer/[id]" → + Trip) return to THAT
-        // customer so the fresh trip shows in their list immediately —
-        // the ledger refetches on focus (client request, Oct 2026).
-        // Trips started elsewhere keep landing on the Trips tab.
-        if (params.customerId) {
-          if (router.canGoBack()) router.back();
-          else router.replace(`/customer/${params.customerId}`);
-        } else {
-          try {
-            if (router.canDismiss?.()) router.dismissAll();
-          } catch {
-            /* noop */
-          }
-          router.replace("/(tabs)/trips");
-        }
+        void bhatta;
+        // Sync status (client request, Oct 2026): claim "synced" ONLY
+        // when the create actually reached the backend — a trip sitting
+        // in the offline outbox is honestly reported as pending.
+        const pending = await isEntityPending("trips", created.id);
+        setSaveSynced(!pending);
+        setSaveModal("success");
       }
     };
     try {
@@ -1102,12 +1114,19 @@ export default function AddTripScreen() {
           "Storage is full",
           "Bill photos have filled up your device storage. Remove all saved bill photos to free space and save this trip?",
           [
-            { text: "Cancel", style: "cancel" },
+            {
+              text: "Cancel",
+              style: "cancel",
+              onPress: () => {
+                if (!editing) setSaveModal("error");
+              },
+            },
             {
               text: "Free space & Save",
               style: "destructive",
               onPress: async () => {
                 setSaving(true);
+                if (!editing) setSaveModal("saving");
                 try {
                   const removed = await clearAllBillPhotos();
                   toast.success(
@@ -1115,9 +1134,13 @@ export default function AddTripScreen() {
                   );
                   await doSave();
                 } catch (e: any) {
-                  toast.error(
-                    e?.message || "Still couldn't save. Try deleting older trips.",
-                  );
+                  if (!editing) {
+                    setSaveModal("error");
+                  } else {
+                    toast.error(
+                      e?.message || "Still couldn't save. Try deleting older trips.",
+                    );
+                  }
                 } finally {
                   setSaving(false);
                 }
@@ -1125,11 +1148,37 @@ export default function AddTripScreen() {
             },
           ],
         );
+      } else if (!editing) {
+        // Never show the green success popup for a failed save — the red
+        // error card offers a guarded Retry that re-runs THIS save (the
+        // busy-ref blocks parallel duplicates).
+        setSaveModal("error");
       } else {
         toast.error(err?.message || "Couldn't save trip. Please try again.");
       }
     } finally {
       setSaving(false);
+      saveBusyRef.current = false;
+    }
+  };
+
+  // Post-save navigation for the new-trip popup's OK button (client
+  // request, Oct 2026): land back where the trip was started — trips
+  // added from a customer page return to THAT customer so the fresh
+  // trip shows in their list immediately; trips started elsewhere go
+  // to the Trips tab (overview).
+  const onSavePopupOk = () => {
+    setSaveModal("hidden");
+    if (params.customerId) {
+      if (router.canGoBack()) router.back();
+      else router.replace(`/customer/${params.customerId}`);
+    } else {
+      try {
+        if (router.canDismiss?.()) router.dismissAll();
+      } catch {
+        /* noop */
+      }
+      router.replace("/(tabs)/trips");
     }
   };
 
@@ -1726,25 +1775,119 @@ export default function AddTripScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-trip-save"
+            // No inline "Saving..." label (client request, Oct 2026) —
+            // the centered popup communicates progress instead. Disabled
+            // for the entire save so double-taps can't duplicate trips.
             label={
-              saving
-                ? "Saving..."
-                : isApproveMode
-                  ? "Approve & Publish"
-                  : editing
-                    ? existingStatus === "new"
-                      ? "Save & Move to Draft"
-                      : "Update Trip"
-                    : isSupervisor
-                      ? "Save as Draft"
-                      : "Save Trip"
+              isApproveMode
+                ? "Approve & Publish"
+                : editing
+                  ? existingStatus === "new"
+                    ? "Save & Move to Draft"
+                    : "Update Trip"
+                  : isSupervisor
+                    ? "Save as Draft"
+                    : "Save Trip"
             }
             onPress={onSave}
-            disabled={saving}
+            disabled={saving || saveModal !== "hidden"}
             fullWidth
           />
         </View>
       </KeyboardAvoidingView>
+
+      {/* Save progress / result popup (client request, Oct 2026): a clean
+          centered white card replaces the old inline "Saving..." label.
+          saving → blue spinner while the write is genuinely in flight;
+          success → green check ONLY after the save completed, with an
+          honest sync line; error → red card with a guarded Retry. */}
+      <Modal
+        visible={saveModal !== "hidden"}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => {
+          // Dismissible only from a terminal state — never mid-save.
+          if (saveModal === "success") onSavePopupOk();
+          else if (saveModal === "error") setSaveModal("hidden");
+        }}
+      >
+        <View style={styles.saveOverlay}>
+          <View style={styles.saveCard}>
+            {saveModal === "saving" ? (
+              <>
+                <ActivityIndicator
+                  testID="trip-save-spinner"
+                  size="large"
+                  color={colors.brandPrimary}
+                  style={{ marginVertical: spacing.md }}
+                />
+                <Text style={styles.saveTitle}>Saving Trip…</Text>
+                <Text style={styles.saveSub}>
+                  Please wait while we save your trip details.
+                </Text>
+              </>
+            ) : saveModal === "success" ? (
+              <>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={64}
+                  color={colors.success}
+                  style={{ marginBottom: spacing.xs }}
+                />
+                <Text style={styles.saveTitle}>Trip Added Successfully!</Text>
+                <Text style={styles.saveSub}>1 new trip has been saved.</Text>
+                <Text
+                  style={[
+                    styles.saveSync,
+                    saveSynced
+                      ? styles.saveSyncOk
+                      : styles.saveSyncPending,
+                  ]}
+                >
+                  {saveSynced
+                    ? "Trip synced successfully"
+                    : "Saved on this device — will sync to other devices when back online"}
+                </Text>
+                <Button
+                  testID="trip-save-ok"
+                  label="OK"
+                  onPress={onSavePopupOk}
+                  fullWidth
+                />
+              </>
+            ) : (
+              <>
+                <Ionicons
+                  name="alert-circle"
+                  size={64}
+                  color={colors.error}
+                  style={{ marginBottom: spacing.xs }}
+                />
+                <Text style={styles.saveTitle}>Failed to save trip</Text>
+                <Text style={styles.saveSub}>
+                  Failed to save trip. Please try again.
+                </Text>
+                <Button
+                  testID="trip-save-retry"
+                  label="Retry"
+                  onPress={() => onSave()}
+                  fullWidth
+                />
+                <Pressable
+                  testID="trip-save-cancel"
+                  onPress={() => setSaveModal("hidden")}
+                  hitSlop={8}
+                  style={{ marginTop: spacing.md }}
+                >
+                  <Text style={styles.saveCancel}>Cancel</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       <PickerModal
         visible={showCust}
@@ -2345,4 +2488,57 @@ const styles = StyleSheet.create({
     color: colors.muted,
     backgroundColor: colors.border,
   },
+  // Centered save popup (client request, Oct 2026) — white card, soft
+  // shadow, rounded corners; works identically on Expo Go / APK / web.
+  saveOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xl,
+  },
+  saveCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg + 6,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    alignItems: "center",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOpacity: 0.18,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 8 },
+      },
+      android: { elevation: 10 },
+      default: {},
+    }),
+  },
+  saveTitle: {
+    fontSize: 19,
+    fontWeight: "900",
+    color: colors.onSurface,
+    textAlign: "center",
+    marginTop: spacing.sm,
+  },
+  saveSub: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: colors.muted,
+    textAlign: "center",
+    marginTop: 6,
+    marginBottom: spacing.md,
+    lineHeight: 20,
+  },
+  saveSync: {
+    fontSize: 12,
+    fontWeight: "800",
+    marginBottom: spacing.md,
+    textAlign: "center",
+  },
+  saveSyncOk: { color: colors.success },
+  saveSyncPending: { color: "#B45309" },
+  saveCancel: { color: colors.muted, fontWeight: "700", fontSize: 14 },
 });

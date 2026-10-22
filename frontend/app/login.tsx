@@ -3,7 +3,6 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -11,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -331,9 +331,17 @@ export default function LoginScreen() {
           status bar overlays the sky — translucent bar, dark icons (the
           sky is light). */}
       <StatusBar style="dark" backgroundColor="transparent" translucent />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      <KeyboardAwareScrollView
+        // Production-grade keyboard handling (client request, Oct 2026):
+        // when the keyboard opens for Phone/PIN the focused input is
+        // auto-scrolled fully into view above the keyboard, on both
+        // Android and iOS. The layout still fills the screen exactly
+        // when the keyboard is closed (flexGrow), so nothing moves.
+        bottomOffset={16}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1 }}
       >
         {/* Hero image — pinned flush to the TOP of the screen with zero
             margin/padding above it (client request, Oct 2026). `cover`
@@ -576,7 +584,7 @@ export default function LoginScreen() {
               with the buttons above on short phones. */}
           <View style={{ flex: 1 }} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
 
       {/* Super Admin 2FA modal — appears after phone+PIN pass and the
           device isn't yet in the trustedDevices list. Verifying the

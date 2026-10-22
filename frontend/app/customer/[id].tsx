@@ -385,11 +385,10 @@ export default function CustomerLedgerScreen() {
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
-    // Date-wise display (client request, Oct 2026): newest TRANSACTION
-    // DATE first; within the same date, latest creation time first.
-    // Days are compared in LOCAL time — the same conversion the day
-    // headings use — so UTC-midnight-stamped trips (e.g. 18:30Z = next
-    // day 00:00 IST) group under the correct date heading.
+    // Latest-added-first display (client request, Oct 2026): the merged
+    // timeline is ordered by each row's REAL saved timestamp
+    // (`createdAt`), newest on top — a payment saved at 7:52 AM sits
+    // above a trip saved at 7:46 AM on the same day. See the sort below.
     const dayKey = (iso: string): string => {
       const d = new Date(
         iso && iso.length === 10 ? iso + "T00:00:00" : iso || "",
@@ -403,16 +402,23 @@ export default function CustomerLedgerScreen() {
       return isNaN(n) ? -1 : n;
     };
     return combined.sort((a, b) => {
+      // LATEST-ADDED FIRST (client request, Oct 2026): sort purely by the
+      // row's REAL creation timestamp — whichever was saved last, trip or
+      // payment, floats to the top. `createdAt` is stamped once at save
+      // time and never rewritten, so no dummy/current timestamps are
+      // involved. Legacy rows without createdAt fall back to their
+      // transaction date (a real value, not the current time).
+      const ac = a.createdAt || a.date || "";
+      const bc = b.createdAt || b.date || "";
+      if (ac !== bc) return ac > bc ? -1 : 1;
+      // Deterministic tie-break for identical timestamps: transaction
+      // date, then DC serial (highest first).
       const da = dayKey(a.date);
       const db = dayKey(b.date);
       if (da !== db) return da > db ? -1 : 1;
-      // Same date: DC serial number, highest first (DC 4 → 3 → 2 → 1).
       const na = dcNum(a);
       const nb = dcNum(b);
-      if (na !== nb) return nb - na;
-      const ac = a.createdAt || a.date || "";
-      const bc = b.createdAt || b.date || "";
-      return ac > bc ? -1 : ac < bc ? 1 : 0;
+      return nb - na;
     });
   }, [filteredTrips, filteredPayments, filteredInvoices]);
 
@@ -1287,11 +1293,13 @@ export default function CustomerLedgerScreen() {
               ) : null}
               {rows.map((row, idx) => {
                 const prev = rows[idx - 1];
-                // Group by the LOCAL day (formatDate) — the same value
-                // the card header prints — so the divider and the card
-                // never disagree on the date.
-                const showDayHdr =
-                  !prev || formatDate(prev.date) !== formatDate(row.date);
+                // Group by the LOCAL day of the REAL creation time —
+                // the same key the list is sorted by (client request,
+                // Oct 2026) — so a backdated trip added today still sits
+                // under today's heading and headings never fragment.
+                const rowDay = (r: Row) =>
+                  formatDate((r as { createdAt?: string }).createdAt || r.date);
+                const showDayHdr = !prev || rowDay(prev) !== rowDay(row);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
                 const time = createdAt

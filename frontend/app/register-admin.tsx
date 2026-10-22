@@ -2,15 +2,14 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -221,10 +220,6 @@ export default function RegisterAdminScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
         {/* Fixed hero image — sits at the top just like on the Login
             screen. Bounded to 30% of usable height so the form has
             plenty of room below. */}
@@ -241,9 +236,9 @@ export default function RegisterAdminScreen() {
 
         {/* Card holding the register form. Overlaps the hero image
             with a small negative margin so it curls under the truck
-            (same treatment as the Login card). ScrollView is nested
-            inside so the 8+ fields can still scroll on short screens
-            without breaking the fixed-hero design. */}
+            (same treatment as the Login card). KeyboardAwareScrollView
+            keeps the focused field above the keyboard on every device
+            (client request, Oct 2026 — keyboard auto-adjustment). */}
         <View
           style={[
             styles.card,
@@ -255,7 +250,8 @@ export default function RegisterAdminScreen() {
             },
           ]}
         >
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={16}
             contentContainerStyle={{
               paddingHorizontal: layout.cardPad,
               paddingTop: layout.cardPad,
@@ -437,9 +433,8 @@ export default function RegisterAdminScreen() {
               </Text>
               <View style={styles.footerLine} />
             </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
-      </KeyboardAvoidingView>
 
       {/* Business type picker */}
       <ActionSheet

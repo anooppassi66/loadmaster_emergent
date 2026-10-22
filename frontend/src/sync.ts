@@ -120,6 +120,17 @@ async function _writeOutbox(entries: OutboxEntry[]): Promise<void> {
   }
 }
 
+/** True when a queued (offline) push for this row is still waiting in
+ *  the outbox — i.e. the backend has NOT confirmed receipt yet. Used by
+ *  the Add Trip save popup to honestly report sync status (Oct 2026). */
+export async function isEntityPending(
+  entity: string,
+  id: string,
+): Promise<boolean> {
+  const list = await _readOutbox();
+  return list.some((op) => op.entity === entity && op.id === id);
+}
+
 /**
  * Purge every queued outbox operation that references a given customer
  * (either the customer row itself, or a linked trip/payment/quote/

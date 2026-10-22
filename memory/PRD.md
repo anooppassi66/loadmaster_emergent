@@ -4334,3 +4334,22 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - AppLock.tsx: `locked` now requires `lockEnabled === true` explicitly (was `!== false`) so the loading state never flashes the PIN sheet on a fresh install; comment updated.
 - WHITE-SPACE ROOT CAUSE FIX: the gate previously returned a bare fragment when unlocked but a `flex:1` wrapper View when locked — mounting/unmounting that wrapper on lock→unlock cycles made Android recompute the window layout and left a stray white strip. Now EVERY state renders the identical wrapper `<View flex:1>{children}{locked ? overlay : null}</View>` — toggling App Lock can never shift layout.
 - Verified on web preview: fresh load → no PIN (default OFF); profile toggle shows OFF; toggle ON → PIN gate appears immediately → unlock → layout measurements identical in OFF/ON/unlocked states; toggle OFF → back to no-gate. (The destructive "Turn Off" confirm is auto-dismissed by Playwright on web — works on device.)
+## Keyboard Auto-Adjustment — react-native-keyboard-controller (Oct 2026, client request)
+- Problem: on Android, login Phone/PIN inputs stayed hidden behind the keyboard (old code used RN KeyboardAvoidingView with behavior=undefined on Android = no-op).
+- Installed react-native-keyboard-controller@1.21.9 (yarn expo install; reanimated 4.5.1 already present). KeyboardProvider wraps the app in app/_layout.tsx (inside SafeAreaProvider).
+- login.tsx: RN KeyboardAvoidingView → KeyboardAwareScrollView (bottomOffset 16, flexGrow content so the no-keyboard layout is unchanged, keyboardShouldPersistTaps="handled"). Focused field auto-scrolls above the keyboard.
+- register-admin.tsx: removed outer no-op RN KeyboardAvoidingView; inner ScrollView → KeyboardAwareScrollView (hero image kept fixed at top).
+- forgot-pin.tsx: same swap (outer KAV removed, ScrollView → KeyboardAwareScrollView).
+- Verified on web preview: all three pages render, inputs focusable/typeable, layout unchanged when keyboard closed. Real auto-scroll behavior is native-only — verify in the APK.
+## Add Trip — Save Popup Flow (Oct 2026, client request + mockup)
+- Replaces the inline "Saving..." button label with a centered white modal (soft shadow, rounded corners, dim overlay) in /app/frontend/app/add-trip.tsx:
+  - saving: blue ActivityIndicator, "Saving Trip…", "Please wait while we save your trip details." — shown only while the write is genuinely in flight.
+  - success: green checkmark, "Trip Added Successfully!", "1 new trip has been saved.", honest sync line ("Trip synced successfully" vs "Saved on this device — will sync to other devices when back online" via NEW isEntityPending() in src/sync.ts which checks the offline outbox), full-width blue OK (testID trip-save-ok) → navigates back (customer page if started there, else Trips tab).
+  - error: red alert icon, "Failed to save trip. Please try again.", Retry (re-runs the same guarded save) + Cancel.
+- Duplicate protection: saveBusyRef re-entrancy guard + button disabled while saveModal !== "hidden". Popup applies to NEW trips only; edits/approvals keep the toast flow. Storage-quota recovery Alert still works (cancel → error popup; retry → success popup).
+- Testing agent iteration_58: ALL 7 flows PASS (spinner popup, success popup, sync line, OK navigation, no duplicates on double-tap, no inline label, edit regression). Test trip deleted after verification.
+## Customer Ledger — Latest-Added-First Sort (Oct 2026, client request, SUPERSEDES "date+DC-serial" display sort)
+- /app/frontend/app/customer/[id].tsx rows useMemo: display order is now strictly by each row's REAL `createdAt` (stamped once at save, never rewritten) descending — newest saved transaction on top regardless of type (trip/payment/invoice). Ties break by transaction date then DC serial. Legacy rows without createdAt fall back to their transaction date (never the current time).
+- Day headers now group by the createdAt LOCAL day (fallback transaction date) so a backdated entry added today sits under today's heading and headings never fragment.
+- The running-balance computation (balanceByRow, chrono ascending by date+DC) is intentionally UNCHANGED — balances stay accurate per transaction date.
+- Verified live (customer Raki): order is PAYMENT #006 (saved 7:52:26 AM) → TRIP DC 953 (7:52:04 AM) → TRIP DC 952 (7:46 AM) — exactly matching the client's spec. (Preview shows UTC times; the client's IST phone shows 7:52 AM / 22 OCT correctly.)

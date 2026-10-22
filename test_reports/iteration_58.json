@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 58 — Add Trip SAVE POPUP flow (frontend-only, live preview at 375x667, admin Ravi 9666505054/2288). ALL 7 requested flows verified: (1) Tapping Save Trip shows the centered white popup (card bg rgb(255,255,255), cx=187.5 == winCx at 375px viewport) with blue spinner (trip-save-spinner), title 'Saving Trip…', sub 'Please wait while we save your trip details.' — shown only while the save is genuinely in flight: with an artificial 1.2s delay injected per /api call, the success popup replaced it at elapsed=3.7s (≈ create + DC-assign API time, i.e. NO fixed artificial delay). (2) Success popup: green checkmark, 'Trip Added Successfully!', '1 new trip has been saved.', honest sync line 'Trip synced successfully' (online run; pending-variant wording reviewed in code via isEntityPending outbox check), full-width blue OK (trip-save-ok). (3) OK navigated to /trips (standalone start → Trips tab per spec) and popup closed. (4) New trip (customer Raki, site TESTSITEPOPUP58, M.Sand, qty 10, rate 500, driver Sand) appears EXACTLY once — local store count=1, server count=1, UI row count=1 under Non-GST tab. No duplicates. (5) Double-tap protection: add-trip-save had aria-disabled=true while saving; 2 extra hammered clicks during save produced no second save (saveBusyRef + overlay) — exactly 1 trip created. (6) No inline 'Saving...' label anywhere; button label stayed 'Save Trip' throughout. (7) REGRESSION: editing the trip (rate 500→550) used the OLD toast flow — no centered popup appeared, edit navigated back to Trips, rate persisted (₹5,500 visible in list). The single FAIL line in my script ('toast shown') was a TEST-TIMING ARTIFACT: toast auto-dismisses at 2600ms (Toast.tsx:69) and my popup-poll loop (3.2s) ran before the toast check; the toast code path provably executed (navigation back + persisted rate happen immediately after toast.success in the same block). CLEANUP DONE: test trip (mvix8ds7-585ltcf, DC 954) deleted via UI (trip-delete → trip-confirm-delete-btn); server confirms 0 trips with test site and id absent (total trips back to 14).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "app-wide", "issue": "No deprecated packages observed (no expo-av / expo-barcode-scanner / expo-background-fetch). No red screens; single benign 404 resource console error (asset) during save flow — no functional impact."}
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_58.json",
+    "/tmp/it58_01_form_filled.png",
+    "/tmp/it58_02_saving_popup.png",
+    "/tmp/it58_03_success_popup.png",
+    "/tmp/it58_04_trips_after_ok.png",
+    "/tmp/it58_06_trip_row_found.png",
+    "/tmp/it58_07_after_edit.png",
+    "/tmp/it58_08_after_delete.png"
+  ],
+  "action_items": [
+    "NONE blocking — all 7 requested flows pass. OPTIONAL (pre-existing, from iteration_57, still open): generic make_crud _list handlers (e.g. GET /api/trips) remain unauthenticated/cross-tenant and ignore query params."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:1001-1002,1161 — saveBusyRef re-entrancy guard is correct: set before first await, reset in finally, so error-Retry (trip-save-retry → onSave) re-validates and re-enters safely with no duplicate window.",
+    "add-trip.tsx:1004-1007 — popup is shown only for NEW trips (if (!editing)); edits/approvals keep toast flow — verified live (no popup during edit, edit navigated back).",
+    "add-trip.tsx:1103-1105 — honest sync line: isEntityPending('trips', id) reads the offline outbox; online run rendered 'Trip synced successfully' (green); offline path wording 'Saved on this device — will sync…' (#B45309 amber) verified by code review only (cannot force offline reliably in preview).",
+    "add-trip.tsx:1793 — Save button disabled = saving || saveModal !== 'hidden' covers the entire popup lifecycle including success (prevents a second save while success shows) — verified aria-disabled=true mid-save.",
+    "HARNESS NOTE for future agents: Trips screen defaults to the 'Draft' tab and trips-search only indexes customer/DC/vehicle (NOT site) — to find a published test trip, click trips-tab-non_gst (or trips-tab-gst) and filter rows by siteLandmark text, or read localStorage 'gsm:trips'. To observe the brief saving popup, delay /api responses via page.route('**/api/**') ~1.2s; success then appears immediately after save completes, proving there is no fixed artificial delay.",
+    "HARNESS NOTE 2: toast duration is 2600ms (Toast.tsx:69) — check for toast text IMMEDIATELY after the triggering tap, never after other polling."
+  ],
+  "updated_files": ["/app/test_reports/iteration_58.json"],
+  "success_rate": {"backend": "N/A (frontend-only request; server-side trip create/update/delete spot-checked via /api/trips — 100%)", "frontend": "100% (7/7 requested flows verified live; 28/29 scripted assertions passed, 1 failure was a test-timing artifact, not an app bug)"},
+  "seed_data_creation": "NONE left behind — test trip 'TESTSITEPOPUP58' (Raki, DC 954, id mvix8ds7-585ltcf) created during testing and deleted via the UI delete flow; server verified clean (0 matching trips, total back to 14).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Save popup testIDs: trip-save-spinner, trip-save-ok, trip-save-retry, trip-save-cancel; save button add-trip-save (label 'Save Trip' / 'Update Trip'). Popup state machine 'hidden|saving|success|error' in add-trip.tsx:257; guard saveBusyRef:265. Trips tabs: trips-tab-draft / trips-tab-non_gst / trips-tab-gst (default = draft, so new published trips are NOT visible until you switch tab). Row actions: tap trip-row-<id> → trip-edit / trip-delete → trip-confirm-delete-btn. App Lock did NOT appear this run (default OFF); if keypad appears enter 2288. Admin Ravi 9666505054/2288 works; no TFA.",
+  "rca_of_issue": "No app defects found. One test-harness failure root-caused: the edit-toast assertion failed because the toast auto-dismisses after 2600ms while the script spent 3.2s polling for the (correctly absent) save popup before asserting the toast — by then it had faded. Evidence the toast flow executed: navigation back to /trips and rate 550 persisted both happen in the same code block immediately after toast.success (add-trip.tsx:1053-1057)."
+}
