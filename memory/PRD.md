@@ -4368,3 +4368,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Share/Download export the photo as rotated (expo-image-manipulator rotate before share/save; original untouched).
 - Jun 2026: Swipe All Photos — BillPhotoPreview accepts photos[]+initialIndex; openTripPhotos(trip, field) builds Bill/Royalty/POD list; swipe (not zoomed) or ‹ › buttons, counter i/n, title + dots. Used in Trips tab & Customer ledger.
 - Jun 2026: Back from View Statements (closeStmtList) resets statement search + date filter so Customer Details always shows full data.
+- Jun 2026: Multiple POD photos on Add Trip (src/MultiPhotoField.tsx: 3-col grid, numbered badges, ✕ remove, max 10, swipe preview). Trip.podPhotos[] (backend model), podPhoto mirrors first. tripPodPhotos() merges legacy. Tested: iteration_63.

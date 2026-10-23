@@ -82,18 +82,42 @@ const TRIP_PHOTO_FIELDS = [
 /** All photos of one trip (Bill · Royalty · POD) for a swipeable preview,
  *  opened at the one the user tapped. */
 export function openTripPhotos(
-  trip: { billPhoto?: string | null; royaltyPhoto?: string | null; podPhoto?: string | null },
+  trip: {
+    billPhoto?: string | null;
+    royaltyPhoto?: string | null;
+    podPhoto?: string | null;
+    podPhotos?: string[] | null;
+  },
   field: (typeof TRIP_PHOTO_FIELDS)[number][0],
 ): { photos: PreviewPhoto[]; index: number } {
   const photos: PreviewPhoto[] = [];
   let index = 0;
   for (const [k, title] of TRIP_PHOTO_FIELDS) {
+    if (k === "podPhoto") {
+      const pods = tripPodPhotos(trip);
+      if (field === k && pods.length) index = photos.length;
+      pods.forEach((uri, i) =>
+        photos.push({ uri, title: pods.length > 1 ? `${title} ${i + 1}` : title }),
+      );
+      continue;
+    }
     const uri = trip[k];
     if (!uri) continue;
     if (k === field) index = photos.length;
     photos.push({ uri, title });
   }
   return { photos, index };
+}
+
+/** Every POD photo of a trip — the multi-photo list plus the legacy
+ *  single `podPhoto` (End Trip sheet) when it isn't already in it. */
+export function tripPodPhotos(trip: {
+  podPhoto?: string | null;
+  podPhotos?: string[] | null;
+}): string[] {
+  const list = (trip.podPhotos || []).filter(Boolean);
+  if (trip.podPhoto && !list.includes(trip.podPhoto)) list.unshift(trip.podPhoto);
+  return list;
 }
 
 type Notice =

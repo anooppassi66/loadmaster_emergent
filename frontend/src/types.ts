@@ -109,6 +109,8 @@ export type Trip = {
   /** Proof-of-Delivery photo captured on the End Trip sheet — data URL
    *  or file URI. */
   podPhoto?: string;
+  /** Multiple POD photos (Jun 2026); podPhoto mirrors the first. */
+  podPhotos?: string[];
   siteLandmark?: string;
   /** ID of the LoadingPoint (origin) the trip started from. */
   loadingPointId?: string | null;

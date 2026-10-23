@@ -1,4 +1,6 @@
 import { ActionPopup, appAlert } from "../src/ActionPopup";
+import { MultiPhotoField } from "../src/MultiPhotoField";
+import { tripPodPhotos } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -131,7 +133,8 @@ export default function AddTripScreen() {
   const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
   // Optional proof-of-delivery photo on the SALE card (client request,
   // Oct 2026) — same podPhoto field the End Trip sheet writes.
-  const [podPhoto, setPodPhoto] = useState<string | undefined>(undefined);
+  // Multiple POD photos (Jun 2026) — front, back and any others.
+  const [podPhotos, setPodPhotos] = useState<string[]>([]);
   const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
     undefined,
   );
@@ -487,7 +490,7 @@ export default function AddTripScreen() {
       setDcNo(t.dcNo || "");
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
-      setPodPhoto(t.podPhoto || undefined);
+      setPodPhotos(tripPodPhotos(t));
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
       setDeliveryLat(t.deliveryLat ?? null);
@@ -920,7 +923,8 @@ export default function AddTripScreen() {
       dcNo: dcToSave,
       billPhoto,
       royaltyPhoto,
-      podPhoto,
+      podPhoto: podPhotos[0] ?? null,
+      podPhotos,
       siteLandmark,
       loadingPointId: loadingPointId || null,
       loadingPointName: selectedLp?.name || undefined,
@@ -1688,12 +1692,12 @@ export default function AddTripScreen() {
                 (client request, Oct 2026) — same podPhoto field the End
                 Trip sheet writes; whichever is set last wins. */}
             <View style={{ marginTop: spacing.md }}>
-              <BillPhotoField
+              <MultiPhotoField
                 testID="add-trip-pod-photo"
-                label="POD Photo (Optional)"
-                value={podPhoto}
-                compact
-                onChange={setPodPhoto}
+                label="POD Photos (Optional)"
+                titlePrefix="POD Photo"
+                values={podPhotos}
+                onChange={setPodPhotos}
               />
             </View>
           </View>

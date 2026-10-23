@@ -88,8 +88,14 @@ export function BillPhotoField({
   onChange,
   testID,
   compact = false,
+  hideLabel = false,
+  emptyText = "Choose Photo",
 }: {
   label: string;
+  /** Hide the field's own label (parent renders its own header). */
+  hideLabel?: boolean;
+  /** Text on the empty-state button. */
+  emptyText?: string;
   value?: string;
   onChange: (uri?: string) => void;
   testID?: string;
@@ -241,9 +247,11 @@ export function BillPhotoField({
 
   return (
     <View style={s.wrap}>
-      <Text style={[s.label, compact && s.labelCompact]} numberOfLines={1}>
-        {label}
-      </Text>
+      {hideLabel ? null : (
+        <Text style={[s.label, compact && s.labelCompact]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
       {value ? (
         <View style={[s.previewCard, compact && s.previewCardCompact]}>
           <Pressable
@@ -344,7 +352,7 @@ export function BillPhotoField({
               ]}
               numberOfLines={1}
             >
-              {busy ? "…" : "Choose Photo"}
+              {busy ? "…" : emptyText}
             </Text>
           </Pressable>
         </View>

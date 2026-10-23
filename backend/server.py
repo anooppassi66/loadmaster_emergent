@@ -479,6 +479,9 @@ class Trip(BaseModel):
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
     podPhoto: Optional[str] = None  # proof-of-delivery photo from the End Trip sheet
+    # Multiple POD photos (front / back / others) — Jun 2026. `podPhoto`
+    # mirrors the first one for older screens.
+    podPhotos: Optional[List[str]] = None
     # "YYYY-MM-DD" — delivery/unloading date picked on the End Trip sheet
     # (defaults to the end day; editable so ledgers show the real day).
     unloadingDate: Optional[str] = None
