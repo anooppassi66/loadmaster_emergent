@@ -71,13 +71,13 @@ type Row =
   | ({ kind: "invoice" } & QuoteRecord);
 
 const POD_PDF_KEY = "lm.statementPdf.showPod";
-const DEFAULT_CREDIT_DAYS = 30;
+const DEFAULT_CREDIT_DAYS = 0; // due on the trip's created day
 // Zoho Books status colours (fixed — same in light & dark).
 const STATUS_COLORS = {
   paid: "#22A06B",
   partial: "#D97706",
   due: "#408DFB",
-  overdue: "#F0712D",
+  overdue: "#E5486C",
 } as const;
 // AsyncStorage key remembering the last GST rate used in the
 // "Convert Trips to GST Invoice" sheet.
@@ -507,7 +507,6 @@ export default function CustomerLedgerScreen() {
     for (const d of debits) {
       const paid = Math.min(pool, Math.max(0, d.amt));
       pool -= paid;
-      if (!d.trip) continue;
       const due = Math.max(0, d.amt - paid);
       if (due < 0.5) {
         map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
@@ -518,13 +517,19 @@ export default function CustomerLedgerScreen() {
         ? today
         : new Date(c.getFullYear(), c.getMonth(), c.getDate());
       const age = Math.max(0, Math.round((today.getTime() - created.getTime()) / 86400000));
-      const ageText = age === 0 ? "TODAY" : `${age} DAY${age === 1 ? "" : "S"}`;
-      if (age > credit) {
-        map.set(d.id, { label: `OVERDUE · ${ageText}`, tone: "overdue", due });
+      // Zoho Books wording: due on the trip's created day (+ credit days
+      // if the customer has terms), then "OVERDUE BY N DAYS" counting up
+      // automatically every day.
+      const over = age - credit;
+      const dayWord = (n: number) => `${n} DAY${n === 1 ? "" : "S"}`;
+      if (over > 0) {
+        map.set(d.id, { label: `OVERDUE BY ${dayWord(over)}`, tone: "overdue", due });
       } else if (paid > 0) {
-        map.set(d.id, { label: `PARTIALLY PAID · ${ageText}`, tone: "partial", due });
+        map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due });
+      } else if (over === 0) {
+        map.set(d.id, { label: "DUE TODAY", tone: "due", due });
       } else {
-        map.set(d.id, { label: `PENDING · ${ageText}`, tone: "due", due });
+        map.set(d.id, { label: `DUE IN ${dayWord(-over)}`, tone: "due", due });
       }
     }
     return map;
@@ -1594,10 +1599,24 @@ export default function CustomerLedgerScreen() {
                               </Text>
                               <Text style={styles.cardSub} numberOfLines={1}>
                                 {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
-                                {row.status
-                                  ? `  ${row.status === "paid" ? "Paid" : row.status === "partial" ? "Partial" : row.status === "sent" ? "Sent" : "Draft"}`
-                                  : ""}
                               </Text>
+                              {(() => {
+                                // Same Zoho-style status for GST invoices.
+                                const st = tripStatus.get(row.id);
+                                if (!st) return null;
+                                return (
+                                  <View style={styles.statusRow} testID={`invoice-status-${row.id}`}>
+                                    <Text style={[styles.statusText, { color: STATUS_COLORS[st.tone] }]}>
+                                      {st.label}
+                                    </Text>
+                                    {st.tone !== "paid" && st.due < (Number(row.total) || 0) - 0.5 ? (
+                                      <Text style={styles.statusDue}>
+                                        {formatCurrency(st.due)} due
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                );
+                              })()}
                             </>
                           )}
                         </View>
@@ -3814,7 +3833,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
-  statusText: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.4 },
+  statusText: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3 },
   statusDue: { fontSize: 10.5, fontWeight: "700", color: colors.muted },
   podToggleRow: {
     flexDirection: "row",

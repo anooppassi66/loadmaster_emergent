@@ -341,7 +341,7 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-credit-days"
             label="Credit Days (optional)"
-            placeholder="Trips become Overdue after (default 30 days)"
+            placeholder="Days before a trip is Overdue (default 0)"
             value={creditDays}
             onChangeText={(v) => setCreditDays(v.replace(/[^0-9]/g, "").slice(0, 3))}
             keyboardType="number-pad"
