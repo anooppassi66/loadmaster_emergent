@@ -16,6 +16,7 @@ import { ZoomableImage } from "./ZoomableImage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
+import * as ImageManipulator from "expo-image-manipulator";
 // expo-media-library has no web implementation and throws at module-load on
 // web preview ('Cannot find native module ExpoMediaLibraryNext'). Lazy-load
 // it only on native so the Download / Save-to-Gallery path works there and
@@ -94,9 +95,11 @@ export function BillPhotoPreview({
   const [ratio, setRatio] = useState(0.75);
   const [busy, setBusy] = useState<"" | "share" | "download">("");
   const [notice, setNotice] = useState<Notice>(null);
+  const [rotation, setRotation] = useState(0);
 
   useEffect(() => {
     setNotice(null);
+    setRotation(0);
     if (!uri) return;
     Image.getSize(
       uri,
@@ -114,12 +117,25 @@ export function BillPhotoPreview({
   // Fit inside the screen below the action row, keeping aspect ratio.
   const maxW = win.width - spacing.lg * 2;
   const maxH = win.height - insets.top - insets.bottom - 150;
+  // Sideways photos (90° / 270°) swap their on-screen aspect ratio.
+  const shown = rotation % 180 ? 1 / ratio : ratio;
   let w = maxW;
-  let h = w / ratio;
+  let h = w / shown;
   if (h > maxH) {
     h = maxH;
-    w = h * ratio;
+    w = h * shown;
   }
+
+  /** The photo exactly as shown — rotated copy when the user turned it
+   *  (client request, Jun 2026); untouched original otherwise. */
+  const outputUri = async (): Promise<string> => {
+    if (!uri || !rotation) return uri!;
+    const r = await ImageManipulator.manipulateAsync(uri, [{ rotate: rotation }], {
+      compress: 0.95,
+      format: ImageManipulator.SaveFormat.JPEG,
+    });
+    return r.uri;
+  };
 
   const onShare = async () => {
     if (!uri || busy) return;
@@ -127,16 +143,17 @@ export function BillPhotoPreview({
     setNotice(null);
     const name = fileNameFor(title);
     try {
+      const out = await outputUri();
       if (Platform.OS === "web") {
         const nav: any = (globalThis as any).navigator;
-        const file = new File([await webBlob(uri)], name, { type: "image/jpeg" });
+        const file = new File([await webBlob(out)], name, { type: "image/jpeg" });
         if (nav?.canShare?.({ files: [file] })) {
           await nav.share({ files: [file], title: title || "Photo" });
         } else {
-          webDownload(uri, name);
+          webDownload(out, name);
         }
       } else {
-        const local = await toLocalFile(uri, name);
+        const local = await toLocalFile(out, name);
         await Sharing.shareAsync(local, {
           mimeType: "image/jpeg",
           dialogTitle: title || "Share photo",
@@ -153,7 +170,7 @@ export function BillPhotoPreview({
 
   const saveNative = async () => {
     const name = fileNameFor(title);
-    const local = await toLocalFile(uri!, name);
+    const local = await toLocalFile(await outputUri(), name);
     await MediaLibrary.saveToLibraryAsync(local);
     setNotice({ kind: "ok", text: "Saved to Gallery" });
   };
@@ -162,8 +179,12 @@ export function BillPhotoPreview({
     if (!uri || busy) return;
     setNotice(null);
     if (Platform.OS === "web") {
-      webDownload(uri, fileNameFor(title));
-      setNotice({ kind: "ok", text: "Download started" });
+      try {
+        webDownload(await outputUri(), fileNameFor(title));
+        setNotice({ kind: "ok", text: "Download started" });
+      } catch {
+        setNotice({ kind: "err", text: "Could not download. Please try again." });
+      }
       return;
     }
     setBusy("download");
@@ -253,6 +274,13 @@ export function BillPhotoPreview({
               label="Download"
             />
             <CircleBtn
+              icon="refresh-outline"
+              onPress={() => setRotation((r) => (r + 90) % 360)}
+              disabled={!uri}
+              testID={testID ? `${testID}-rotate` : "photo-preview-rotate"}
+              label="Rotate"
+            />
+            <CircleBtn
               icon="close"
               onPress={onClose}
               testID={testID ? `${testID}-close` : "photo-preview-close"}
@@ -268,6 +296,7 @@ export function BillPhotoPreview({
                 uri={uri}
                 width={w}
                 height={h}
+                rotation={rotation}
                 testID={testID ? `${testID}-image` : undefined}
               />
             </View>
@@ -278,7 +307,7 @@ export function BillPhotoPreview({
             </View>
           )}
           {uri ? (
-            <Text style={s.zoomHint}>Pinch or double-tap to zoom</Text>
+            <Text style={s.zoomHint}>Pinch or double-tap to zoom · ↻ to rotate (shares as shown)</Text>
           ) : null}
         </View>
 
@@ -414,11 +443,11 @@ const s = StyleSheet.create({
     paddingVertical: 8,
   },
   counterText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
-  actions: { flexDirection: "row", gap: spacing.sm + 2 },
+  actions: { flexDirection: "row", gap: spacing.sm },
   circle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 1.5,
     borderColor: "rgba(255,255,255,0.75)",
     alignItems: "center",

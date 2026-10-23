@@ -4364,3 +4364,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Payment serials now TENANT-WIDE (one #001.. series across all customers), atomic claim via db.payment_serials unique _id + counter payser:{adminId}; dup PATCH 409; legacy records untouched; UI dummy serial fallback removed. Tested: iteration_61.
 - Jun 2026: Common image/bill preview (src/BillPhotoPreview.tsx) — 1/1 counter, Share/Download/Close circular icons, white-framed centered image; used by Trips, Customer ledger (Bill/Royalty/POD), Add Expense, BillPhotoField, Supervisor Balance. Download saves to Gallery via expo-media-library (native, lazy-required; web downloads file). Tested: iteration_62.
 - Jun 2026: Pinch-to-zoom (src/ZoomableImage.tsx, gesture-handler+reanimated): pinch up to 5x, pan when zoomed (clamped), double-tap 1x<->2.5x; used in BillPhotoPreview.
+- Jun 2026: Rotate button (↻, testID <preview>-rotate) in BillPhotoPreview; 90° steps, frame refits to rotated aspect, zoom resets on rotate. Share/Download keep original file.
+- Jun 2026: Share/Download export the photo as rotated (expo-image-manipulator rotate before share/save; original untouched).

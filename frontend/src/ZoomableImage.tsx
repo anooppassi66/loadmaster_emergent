@@ -18,13 +18,19 @@ export function ZoomableImage({
   uri,
   width,
   height,
+  rotation = 0,
   testID,
 }: {
   uri: string;
   width: number;
   height: number;
+  /** 0 / 90 / 180 / 270 — width/height are the ROTATED (on-screen) box. */
+  rotation?: number;
   testID?: string;
 }) {
+  const sideways = rotation % 180 !== 0;
+  const imgW = sideways ? height : width;
+  const imgH = sideways ? width : height;
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const tx = useSharedValue(0);
@@ -32,7 +38,7 @@ export function ZoomableImage({
   const savedTx = useSharedValue(0);
   const savedTy = useSharedValue(0);
 
-  // Reset whenever a different photo is shown.
+  // Reset whenever a different photo or rotation is shown.
   useEffect(() => {
     scale.value = 1;
     savedScale.value = 1;
@@ -40,7 +46,7 @@ export function ZoomableImage({
     ty.value = 0;
     savedTx.value = 0;
     savedTy.value = 0;
-  }, [uri, scale, savedScale, tx, ty, savedTx, savedTy]);
+  }, [uri, rotation, scale, savedScale, tx, ty, savedTx, savedTy]);
 
   const clamp = (v: number, s: number, size: number) => {
     "worklet";
@@ -96,10 +102,13 @@ export function ZoomableImage({
 
   return (
     <GestureDetector gesture={Gesture.Simultaneous(pinch, pan, doubleTap)}>
-      <Animated.View style={[{ width, height }, style]} testID={testID}>
+      <Animated.View style={[styles.box, { width, height }, style]} testID={testID}>
         <Image
           source={{ uri }}
-          style={[styles.img, { width, height }]}
+          style={[
+            styles.img,
+            { width: imgW, height: imgH, transform: [{ rotate: `${rotation}deg` }] },
+          ]}
           resizeMode="contain"
         />
       </Animated.View>
@@ -108,5 +117,6 @@ export function ZoomableImage({
 }
 
 const styles = StyleSheet.create({
+  box: { alignItems: "center", justifyContent: "center" },
   img: { borderRadius: 12 },
 });
