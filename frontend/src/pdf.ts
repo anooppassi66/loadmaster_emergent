@@ -151,9 +151,18 @@ export function buildLedgerHTML(input: {
     dateLabel: string;
     details: string;
     bill: boolean;
+    /** POD Front photo shown as a small thumbnail (Jun 2026). */
+    pod?: string;
     debit: number;
     credit: number;
     balAfter: number;
+  };
+  // POD Front photo of a trip — the photo tagged "Front", else the first
+  // POD photo, else the legacy single podPhoto.
+  const podFront = (t: Trip): string | undefined => {
+    const list = (t.podPhotos || []).filter(Boolean);
+    const fi = (t.podPhotoLabels || []).indexOf("Front");
+    return (fi >= 0 ? list[fi] : undefined) || list[0] || t.podPhoto || undefined;
   };
   let bal = opening;
   const toDRow = (r: Row): DRow => {
@@ -169,6 +178,7 @@ export function buildLedgerHTML(input: {
         dateLabel: dayMon(r.date),
         details: `${materialName(r.materialId, r.materialName)}${qtyRate}${site ? ` ${site}` : ""}`,
         bill: !!r.billPhoto,
+        pod: podFront(r),
         debit: r.amount,
         credit: 0,
         balAfter: bal,
@@ -257,7 +267,11 @@ export function buildLedgerHTML(input: {
         .map(
           (r) => `<tr>
         <td class="dt">${esc(r.dateLabel)}</td>
-        <td class="det">${esc(r.details)}${r.bill ? ' <span class="billicon">✓</span>' : ""}</td>
+        <td class="det">${esc(r.details)}${r.bill ? ' <span class="billicon">✓</span>' : ""}${
+          r.pod && /^(data:image\/|https?:\/\/)/.test(r.pod)
+            ? `<div class="podwrap"><img class="podimg" src="${esc(r.pod)}" alt="POD"/><span class="podtag">POD Front</span></div>`
+            : ""
+        }</td>
         <td class="num d">${r.debit ? p2(r.debit) : ""}</td>
         <td class="num c">${r.credit ? p2(r.credit) : ""}</td>
         ${balCell(r.balAfter)}
@@ -340,6 +354,9 @@ export function buildLedgerHTML(input: {
   .opn { color: #1A365D; font-weight: 700; }
   .adv { color: #16A34A; font-weight: 700; }
   .billicon { color: #16A34A; font-weight: 800; }
+  .podwrap { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .podimg { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #CBD5E1; }
+  .podtag { font-size: 9px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.3px; }
   .footer { margin-top: 18px; color: #64748B; font-size: 10.5px; }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   @media print { .save-btn { display: none; } }

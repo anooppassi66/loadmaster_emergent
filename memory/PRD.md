@@ -4370,3 +4370,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Back from View Statements (closeStmtList) resets statement search + date filter so Customer Details always shows full data.
 - Jun 2026: Multiple POD photos on Add Trip (src/MultiPhotoField.tsx: 3-col grid, numbered badges, ✕ remove, max 10, swipe preview). Trip.podPhotos[] (backend model), podPhoto mirrors first. tripPodPhotos() merges legacy. Tested: iteration_63.
 - Jun 2026: Multi gallery pick (BillPhotoField onChangeMany/maxSelect), POD Front/Back/Other tags (Trip.podPhotoLabels[], tap tag to cycle), End Trip sheet uses MultiPhotoField. Helpers tripPodItems/podItemsPatch in BillPhotoPreview. Tested: iteration_64.
+- Jun 2026: Customer statement PDF (buildLedgerHTML) shows 56px POD Front thumbnail (Front-tagged, else first POD) under each trip row.
