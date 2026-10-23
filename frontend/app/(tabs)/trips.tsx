@@ -141,6 +141,7 @@ export default function TripsScreen() {
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  const [previewTitle, setPreviewTitle] = useState("Bill");
   // Trip Route details popup — opened from the 📏 km chip on a card;
   // read-only Loading Point + Site Location details.
   const [routeInfo, setRouteInfo] = useState<Trip | null>(null);
@@ -1086,7 +1087,7 @@ export default function TripsScreen() {
                 {item.billPhoto ? (
                   <Pressable
                     testID={`trip-weigh-slip-${item.id}`}
-                    onPress={() => setBillPreview(item.billPhoto)}
+                    onPress={() => { setPreviewTitle("Bill"); setBillPreview(item.billPhoto); }}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1116,7 +1117,7 @@ export default function TripsScreen() {
                 {item.royaltyPhoto ? (
                   <Pressable
                     testID={`trip-royalty-${item.id}`}
-                    onPress={() => setBillPreview(item.royaltyPhoto)}
+                    onPress={() => { setPreviewTitle("Royalty Bill"); setBillPreview(item.royaltyPhoto); }}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1136,7 +1137,7 @@ export default function TripsScreen() {
                 {item.podPhoto ? (
                   <Pressable
                     testID={`trip-pod-${item.id}`}
-                    onPress={() => setBillPreview(item.podPhoto)}
+                    onPress={() => { setPreviewTitle("POD Photo"); setBillPreview(item.podPhoto); }}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1236,6 +1237,7 @@ export default function TripsScreen() {
 
       <BillPhotoPreview
         testID="trips-bill-preview"
+        title={previewTitle}
         uri={billPreview}
         visible={!!billPreview}
         onClose={() => setBillPreview(undefined)}

@@ -1,14 +1,13 @@
+import { BillPhotoPreview } from "./BillPhotoPreview";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import React, { useState } from "react";
 import {
   Image,
   Linking,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
@@ -101,7 +100,6 @@ export function BillPhotoField({
   const [permBlocked, setPermBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
-  const win = useWindowDimensions();
   // Camera / Gallery chooser — every entry point (empty-state tap on
   // web, Replace on all platforms) offers BOTH so a photo input is
   // never gallery-only.
@@ -391,53 +389,13 @@ export function BillPhotoField({
         ]}
       />
 
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
+      <BillPhotoPreview
+        testID={`${testID}-preview`}
+        title={label}
+        uri={value && !shouldShowFallback ? value : undefined}
         visible={preview}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreview(false)}
-      >
-        <View style={s.modalBg}>
-          {/* Backdrop tap closes the preview — it never removes the
-              uploaded photo (that's the separate Remove button). */}
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setPreview(false)}
-            testID={`${testID}-preview-backdrop`}
-          />
-          <View style={s.previewModalCard}>
-            <View style={s.previewHeader}>
-              <Text style={s.previewTitle} numberOfLines={1}>
-                {label}
-              </Text>
-              {/* ✕ close — sits in the header row ABOVE the image's
-                  top-right corner, never overlapping the photo. */}
-              <Pressable
-                testID={`${testID}-preview-close`}
-                onPress={() => setPreview(false)}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  s.previewCloseBtn,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={s.previewCloseText}>✕</Text>
-              </Pressable>
-            </View>
-            <View style={s.previewFrame}>
-              {value && !shouldShowFallback ? (
-                <Image
-                  source={{ uri: value }}
-                  style={{ width: "100%", height: Math.round(win.height * 0.6) }}
-                  resizeMode="contain"
-                />
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setPreview(false)}
+      />
     </View>
   );
 }

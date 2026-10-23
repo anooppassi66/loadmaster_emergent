@@ -1,0 +1,54 @@
+{
+  "summary": "Iteration 62 — Common Image / Bill Preview component (client Jun 2026). FRONTEND-ONLY review. CRITICAL BLOCKER FOUND AND FIXED by test agent: /app/frontend/src/BillPhotoPreview.tsx was crashing the WHOLE web app at module-load with red-screen 'Cannot find native module ExpoMediaLibraryNext'. The file does `import * as MediaLibrary from \"expo-media-library\"` at the top level, which eagerly executes `requireNativeModule('ExpoMediaLibraryNext')` on web where no `.web.js` fallback exists. Fix applied: replaced with `const MediaLibrary: any = Platform.OS === 'web' ? {} : require('expo-media-library')` so the native module is only required on native. Login as Admin Ravi 9666505054/2288 then succeeded. All 5 testIDs render correctly on the preview: `trips-bill-preview`, `trips-bill-preview-share`, `trips-bill-preview-download`, `trips-bill-preview-close`, `trips-bill-preview-image`, `trips-bill-preview-backdrop`, plus '1 / 1' counter pill (top-left) and 3 circular 48×48 action buttons (top-right). Image rendered centered at natural aspect ratio (resizeMode=contain) inside a white rounded frame — fits inside 390×844 (observed image box 358×477 at y=207). Wiring verified: (a) Trips tab (Non-GST) → Thu 22/10/2026 Raki DC962 trip card — 'View Slip' / 'View Royalty' / 'View POD' chips all open testID 'trips-bill-preview'. (b) Customer ledger (Raki) → tap TRIP row → ActionSheet 'Trip  ₹16,730.00' with 'View Bill Photo' / 'View Royalty Bill' / 'View POD Bill' — all three (row-view-bill-photo, row-view-royalty-photo, row-view-pod-photo) open testID 'ledger-bill-preview'. Interactions verified: Download triggers a real browser download named `LoadMaster_<Title>_<yyyymmdd_hhmmss>.jpg` (e.g. 'LoadMaster_POD_Photo_20261023_065839.jpg', 'LoadMaster_Bill_20261023_065848.jpg') and inline notice 'Download started' appears under testID 'photo-preview-notice'. Share button on web (navigator.canShare = false in Playwright) falls back to webDownload per code — download triggered. Close button closes preview. Backdrop testID present and sized full-screen (390×844); clicking backdrop via Playwright `page.click` did NOT fire onPress (image stayed), but dispatching PointerEvent/pointerdown or `touchscreen.tap(20, 400)` DID close it — confirms the Pressable responds to pointer/touch events but not synthetic mouse clicks in Playwright. On a real mobile browser this will work (touch dispatches pointer events). Minor: top row paddingTop is `insets.top + spacing.md`; on web `insets.top` is 0, so the action icons sit only ~12 px below viewport top (observed box y=12, 48×48). Deprecated-package audit: BillPhotoPreview uses `expo-file-system/legacy` import — this subpath is explicitly provided by SDK 57 for the legacy API, so OK but a planned migration target. No red screens anywhere else; no raw-text-outside-Text; AppText used throughout.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "BillPhotoPreview backdrop Pressable",
+        "issue": "Backdrop testID 'trips-bill-preview-backdrop' / 'ledger-bill-preview-backdrop' is correctly sized full-screen and sits beneath the sibling topRow/center Views (elementFromPoint confirms backdrop is topmost at bottom of screen), but synthetic `page.click` (mouse events) does NOT trigger onClose. Only pointer / touch events do. On real mobile touch this works, but on a desktop web user it means clicking outside the image may not close the preview (desktop fires mouse events, not pointer by default on all browsers). Recommend wrapping onPress with onPointerUp fallback, or using a plain <View onClick> on web, or testing in a real desktop browser. Reference: /app/frontend/src/BillPhotoPreview.tsx:220-224.",
+        "testID": "trips-bill-preview-backdrop",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "BillPhotoPreview top action row",
+        "issues": [
+          "On web preview `insets.top` is 0, so the counter pill (1 / 1) and the 48×48 Share/Download/Close circular buttons sit at only ~12 px from the viewport top (observed y=12). On a native device the safe-area inset will push them down; on web the top row looks slightly cramped. Consider enforcing `Math.max(insets.top, spacing.lg)` for the padding."
+        ]
+      }
+    ],
+    "react_native_issues": [
+      {
+        "component": "expo-media-library (top-level import)",
+        "issue": "`expo-media-library` ships no `ExpoMediaLibraryNext.web.js`, so a static top-level `import * as MediaLibrary from \"expo-media-library\"` crashes the web bundle at load with 'Cannot find native module ExpoMediaLibraryNext'. Already mitigated by the test agent via `Platform.OS === 'web' ? {} : require('expo-media-library')`. Longer-term fix: split BillPhotoPreview into BillPhotoPreview.native.tsx + BillPhotoPreview.web.tsx (platform-specific files) so Metro never resolves `expo-media-library` on web. Reference: /app/frontend/src/BillPhotoPreview.tsx:17-23."
+      },
+      {
+        "component": "expo-file-system/legacy",
+        "issue": "BillPhotoPreview imports `expo-file-system/legacy`. This subpath is intentionally shipped by SDK 57 as a shim for the deprecated flat API; code still works but should migrate to the new `File`/`Directory` object API of expo-file-system before SDK 58 drops it. Reference: /app/frontend/src/BillPhotoPreview.tsx:15."
+      }
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Replace the tactical `require('expo-media-library')` in BillPhotoPreview.tsx with proper platform-specific files (BillPhotoPreview.web.tsx stubbing MediaLibrary = {}) OR move the lazy load inside `onDownload` so only the native code path imports it. The current fix works and unblocks the whole app.",
+    "Verify backdrop tap closes the preview on real desktop web browsers; if not, bind onClick as well as onPress on the backdrop Pressable (or render a bare <div onClick> on web).",
+    "On web preview, add a minimum top padding (e.g. `Math.max(insets.top, spacing.lg)`) so the Share/Download/Close row isn't flush to the viewport edge when `insets.top` is 0.",
+    "Plan migration from `expo-file-system/legacy` to the modern File/Directory API of expo-file-system."
+  ],
+  "critical_code_review_comments": [
+    "BillPhotoPreview.tsx: top-level static import of a native-only Expo module caused a hard crash on the ENTIRE web app — not just this screen. Any new component that imports expo-media-library, expo-camera, expo-barcode-scanner etc. MUST wrap the import platform-conditionally or ship a .web.tsx stub.",
+    "BillPhotoPreview.tsx: file is 485 lines and mixes the preview Modal AND the BillThumb helper. Fine for now but close to the 700-line split threshold.",
+    "The sibling-View ordering under `s.bg` (backdrop first, topRow/center after) relies on React Native Web's HTML paint order to let siblings cover the backdrop. On web this works today, but if `center` ever changes from `pointerEvents=box-none` the backdrop tap-outside behaviour will silently break — worth adding a Pressable wrapper around `center` instead or an onPress on the parent."
+  ],
+  "updated_files": [
+    "/app/frontend/src/BillPhotoPreview.tsx (made expo-media-library import platform-conditional so the web bundle loads)"
+  ],
+  "success_rate": { "backend": "n/a", "frontend": "90%" },
+  "seed_data_creation": "None — reused existing Ravi tenant (admin 9666505054/2288), customer Raki DC962 trip with billPhoto / royaltyPhoto / podPhoto.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Common Preview wiring (Jun 2026): /app/frontend/src/BillPhotoPreview.tsx renders dark backdrop + '1 / 1' counter pill + 3 circular 48×48 Share/Download/Close buttons + white-framed image at natural aspect. testIDs: `${testID}-share|download|close|image|backdrop`; notice banner id = 'photo-preview-notice'. Trips tab → trips-bill-preview; Customer ledger trip row sheet → ledger-bill-preview (row-view-bill-photo / row-view-royalty-photo / row-view-pod-photo buttons); Add Expense → expense-bill-preview; Supervisor Balance → ledger-photo; BillPhotoField preview id = `${testID}-preview`. On web, Download does navigator-less file download named `LoadMaster_<Title>_<yyyymmdd_hhmmss>.jpg` + 'Download started' notice. Share falls back to the same download when navigator.canShare is unavailable. Media-library save path is native-only. Admin Ravi 9666505054/2288 on 390x844. KNOWN TEST QUIRK: Playwright `page.click` on the backdrop Pressable does not fire onPress — use `page.touchscreen.tap(x, y)` or dispatch PointerEvent to validate backdrop close in Playwright. On real touch devices it works.",
+  "rca_of_issue": "Root cause of the red-screen crash: `expo-media-library@57.0.5` ships `build/ExpoMediaLibrary.web.js` (legacy API) but NOT `build/ExpoMediaLibraryNext.web.js`. Its `build/ExpoMediaLibraryNext.js` runs `requireNativeModule('ExpoMediaLibraryNext')` at module top-level. Any top-level `import 'expo-media-library'` in a web-reachable file therefore throws synchronously during JS evaluation. BillPhotoPreview.tsx did this at line 17, and because it is imported by BillPhotoField, add-expense.tsx, trips.tsx, customer/[id].tsx, supervisor-balance/[id].tsx (basically every main screen), the whole app couldn't render on web preview. Mitigation applied: `const MediaLibrary: any = Platform.OS === 'web' ? {} : require('expo-media-library')` keeps the native path intact and bypasses the throwing module on web. Permanent fix: platform-specific files (BillPhotoPreview.web.tsx with a MediaLibrary = {} stub, BillPhotoPreview.native.tsx with the real import) so Metro only bundles the native module on native."
+}

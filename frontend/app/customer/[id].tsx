@@ -144,6 +144,7 @@ export default function CustomerLedgerScreen() {
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
   const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
+  const [previewTitle, setPreviewTitle] = useState("Bill");
   // Full-screen preview of the statement HTML. Users tap "View Statements" to
   // open it, review the ledger, then tap "Share to Customer" inside
   // the preview to send the same PDF over WhatsApp.
@@ -2121,7 +2122,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row;
                     if (r && r.kind === "trip" && r.billPhoto)
-                      setBillPreview(r.billPhoto);
+                      { setPreviewTitle("Bill"); setBillPreview(r.billPhoto); }
                   },
                 },
               ]
@@ -2139,7 +2140,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row as Trip | null;
                     if (r && r.kind === "trip" && r.royaltyPhoto)
-                      setBillPreview(r.royaltyPhoto);
+                      { setPreviewTitle("Royalty Bill"); setBillPreview(r.royaltyPhoto); }
                   },
                 },
               ]
@@ -2155,7 +2156,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row as Trip | null;
                     if (r && r.kind === "trip" && r.podPhoto)
-                      setBillPreview(r.podPhoto);
+                      { setPreviewTitle("POD Photo"); setBillPreview(r.podPhoto); }
                   },
                 },
               ]
@@ -2269,6 +2270,7 @@ export default function CustomerLedgerScreen() {
       {/* Bill Photo Preview Modal */}
       <BillPhotoPreview
         testID="ledger-bill-preview"
+        title={previewTitle}
         uri={billPreview}
         visible={!!billPreview}
         onClose={() => setBillPreview(undefined)}

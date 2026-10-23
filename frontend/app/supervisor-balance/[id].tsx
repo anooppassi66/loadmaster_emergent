@@ -1,3 +1,4 @@
+import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -1436,49 +1437,13 @@ export default function SupervisorBalanceDetailScreen() {
       {/* Ledger photo preview — framed card, ✕ close in the header
           (never deletes the photo; mirrors the shared BillPhotoField
           preview design). */}
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-        transparent
-        animationType="fade"
+      <BillPhotoPreview
+        testID="ledger-photo"
+        title="Diesel Bill Photo"
+        uri={photoPreview || undefined}
         visible={!!photoPreview}
-        onRequestClose={() => setPhotoPreview(null)}
-      >
-        <View style={styles.photoPrevBg}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setPhotoPreview(null)}
-            testID="ledger-photo-backdrop"
-          />
-          <View style={styles.photoPrevCard}>
-            <View style={styles.photoPrevHeader}>
-              <Text style={styles.photoPrevTitle} numberOfLines={1}>
-                Diesel Bill Photo
-              </Text>
-              <Pressable
-                testID="ledger-photo-close"
-                onPress={() => setPhotoPreview(null)}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.photoPrevClose,
-                  pressed && { opacity: 0.7 },
-                ]}
-              >
-                <Text style={styles.photoPrevCloseText}>✕</Text>
-              </Pressable>
-            </View>
-            <View style={styles.photoPrevFrame}>
-              {photoPreview ? (
-                <Image
-                  source={{ uri: photoPreview }}
-                  style={{ width: "100%", height: Math.round(win.height * 0.6) }}
-                  resizeMode="contain"
-                />
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setPhotoPreview(null)}
+      />
 
 
       {/* Settle modal */}

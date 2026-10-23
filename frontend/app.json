@@ -15,7 +15,12 @@
         "NSPhotoLibraryUsageDescription": "Attach a bill photo from your library",
         "NSLocationWhenInUseUsageDescription": "Pin loading points & delivery sites on your trips",
         "NSContactsUsageDescription": "Pick a customer or driver phone number",
-        "LSApplicationQueriesSchemes": ["upi", "phonepe", "tez"]
+        "LSApplicationQueriesSchemes": [
+          "upi",
+          "phonepe",
+          "tez"
+        ],
+        "NSPhotoLibraryAddUsageDescription": "Save bill and POD photos to your gallery"
       }
     },
     "android": {
@@ -85,6 +90,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Pin loading points & delivery sites on your trips"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Attach a bill photo from your library",
+          "savePhotosPermission": "Save bill and POD photos to your gallery",
+          "isAccessMediaLocationEnabled": false
         }
       ],
       "@react-native-vector-icons/ionicons",

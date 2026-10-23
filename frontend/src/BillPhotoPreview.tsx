@@ -1,43 +1,343 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
+// expo-media-library has no web implementation and throws at module-load on
+// web preview ('Cannot find native module ExpoMediaLibraryNext'). Lazy-load
+// it only on native so the Download / Save-to-Gallery path works there and
+// the web preview can still render the component (web uses webDownload).
+const MediaLibrary: any =
+  Platform.OS === "web" ? {} : require("expo-media-library");
 import { AppText as Text } from "./AppText";
-import { spacing } from "./theme";
+import { colors, spacing } from "./theme";
+
+/**
+ * LoadMaster common Image / Bill preview (client request, Jun 2026).
+ * Dark backdrop, "1 / 1" counter pill, circular Share · Download · Close
+ * buttons on top, and the photo centered in a white-bordered rounded
+ * frame at its natural aspect ratio (no crop, no quality loss).
+ * Used by View Bill, View Royalty Bill, View POD Photo and every other
+ * photo preview in the app.
+ */
+
+function fileNameFor(title?: string) {
+  const base = (title || "Photo").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+  return `LoadMaster_${base || "Photo"}_${stamp}.jpg`;
+}
+
+/** Native: materialise any uri (data:, http(s), file://) as a local file. */
+async function toLocalFile(uri: string, name: string): Promise<string> {
+  if (uri.startsWith("file://")) return uri;
+  const target = `${FileSystem.cacheDirectory}${name}`;
+  if (uri.startsWith("data:")) {
+    const b64 = uri.slice(uri.indexOf(",") + 1);
+    await FileSystem.writeAsStringAsync(target, b64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    return target;
+  }
+  const r = await FileSystem.downloadAsync(uri, target);
+  return r.uri;
+}
+
+async function webBlob(uri: string): Promise<Blob> {
+  return (await fetch(uri)).blob();
+}
+
+function webDownload(uri: string, name: string) {
+  const a = (globalThis as any).document.createElement("a");
+  a.href = uri;
+  a.download = name;
+  a.rel = "noopener";
+  (globalThis as any).document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+type Notice =
+  | { kind: "ok" | "err"; text: string }
+  | { kind: "perm"; text: string; settings: boolean }
+  | null;
 
 export function BillPhotoPreview({
   uri,
   visible,
   onClose,
   testID,
+  title,
 }: {
   uri?: string;
   visible: boolean;
   onClose: () => void;
   testID?: string;
+  /** Used for the shared / downloaded file name, e.g. "POD Photo". */
+  title?: string;
 }) {
+  const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  const [ratio, setRatio] = useState(0.75);
+  const [busy, setBusy] = useState<"" | "share" | "download">("");
+  const [notice, setNotice] = useState<Notice>(null);
+
+  useEffect(() => {
+    setNotice(null);
+    if (!uri) return;
+    Image.getSize(
+      uri,
+      (w, h) => w > 0 && h > 0 && setRatio(w / h),
+      () => undefined,
+    );
+  }, [uri]);
+
+  useEffect(() => {
+    if (notice?.kind !== "ok") return;
+    const t = setTimeout(() => setNotice(null), 2500);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // Fit inside the screen below the action row, keeping aspect ratio.
+  const maxW = win.width - spacing.lg * 2;
+  const maxH = win.height - insets.top - insets.bottom - 150;
+  let w = maxW;
+  let h = w / ratio;
+  if (h > maxH) {
+    h = maxH;
+    w = h * ratio;
+  }
+
+  const onShare = async () => {
+    if (!uri || busy) return;
+    setBusy("share");
+    setNotice(null);
+    const name = fileNameFor(title);
+    try {
+      if (Platform.OS === "web") {
+        const nav: any = (globalThis as any).navigator;
+        const file = new File([await webBlob(uri)], name, { type: "image/jpeg" });
+        if (nav?.canShare?.({ files: [file] })) {
+          await nav.share({ files: [file], title: title || "Photo" });
+        } else {
+          webDownload(uri, name);
+        }
+      } else {
+        const local = await toLocalFile(uri, name);
+        await Sharing.shareAsync(local, {
+          mimeType: "image/jpeg",
+          dialogTitle: title || "Share photo",
+          UTI: "public.jpeg",
+        });
+      }
+    } catch (e: any) {
+      if (e?.name !== "AbortError")
+        setNotice({ kind: "err", text: "Could not share. Please try again." });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const saveNative = async () => {
+    const name = fileNameFor(title);
+    const local = await toLocalFile(uri!, name);
+    await MediaLibrary.saveToLibraryAsync(local);
+    setNotice({ kind: "ok", text: "Saved to Gallery" });
+  };
+
+  const onDownload = async () => {
+    if (!uri || busy) return;
+    setNotice(null);
+    if (Platform.OS === "web") {
+      webDownload(uri, fileNameFor(title));
+      setNotice({ kind: "ok", text: "Download started" });
+      return;
+    }
+    setBusy("download");
+    try {
+      const perm = await MediaLibrary.getPermissionsAsync(true);
+      if (perm.granted) {
+        await saveNative();
+      } else if (perm.canAskAgain) {
+        setNotice({
+          kind: "perm",
+          text: "Allow photo access to save this bill to your Gallery.",
+          settings: false,
+        });
+      } else {
+        setNotice({
+          kind: "perm",
+          text: "Photo access is off. Enable it in Settings to save photos.",
+          settings: true,
+        });
+      }
+    } catch {
+      setNotice({ kind: "err", text: "Could not save. Please try again." });
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const onAllow = async () => {
+    if (notice?.kind !== "perm") return;
+    if (notice.settings) {
+      Linking.openSettings();
+      return;
+    }
+    setBusy("download");
+    try {
+      const r = await MediaLibrary.requestPermissionsAsync(true);
+      if (r.granted) await saveNative();
+      else
+        setNotice({
+          kind: "perm",
+          text: "Photo access is off. Enable it in Settings to save photos.",
+          settings: !r.canAskAgain,
+        });
+    } catch {
+      setNotice({ kind: "err", text: "Could not save. Please try again." });
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
+      statusBarTranslucent
+      navigationBarTranslucent
       visible={visible}
       transparent
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable testID={testID} style={s.bg} onPress={onClose}>
-        {uri ? (
-          <Image source={{ uri }} style={s.img} resizeMode="contain" />
-        ) : (
-          <Text style={s.empty}>No bill photo</Text>
-        )}
-        <Text style={s.tapClose}>Tap anywhere to close</Text>
-      </Pressable>
+      <View testID={testID} style={s.bg}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          testID={testID ? `${testID}-backdrop` : undefined}
+        />
+        <View style={[s.topRow, { paddingTop: Math.max(insets.top, spacing.md) + spacing.md }]}>
+          <View style={s.counter}>
+            <Text style={s.counterText}>{uri ? "1 / 1" : "0 / 0"}</Text>
+          </View>
+          <View style={s.actions}>
+            <CircleBtn
+              icon="share-social-outline"
+              onPress={onShare}
+              busy={busy === "share"}
+              disabled={!uri}
+              testID={testID ? `${testID}-share` : "photo-preview-share"}
+              label="Share"
+            />
+            <CircleBtn
+              icon="download-outline"
+              onPress={onDownload}
+              busy={busy === "download"}
+              disabled={!uri}
+              testID={testID ? `${testID}-download` : "photo-preview-download"}
+              label="Download"
+            />
+            <CircleBtn
+              icon="close"
+              onPress={onClose}
+              testID={testID ? `${testID}-close` : "photo-preview-close"}
+              label="Close"
+            />
+          </View>
+        </View>
+
+        <View style={s.center} pointerEvents="box-none">
+          {uri ? (
+            <View style={[s.frame, { width: w + 6, height: h + 6 }]}>
+              <Image
+                source={{ uri }}
+                style={{ width: w, height: h, borderRadius: 12 }}
+                resizeMode="contain"
+                testID={testID ? `${testID}-image` : undefined}
+              />
+            </View>
+          ) : (
+            <View style={s.emptyBox}>
+              <Ionicons name="image-outline" size={40} color="rgba(255,255,255,0.6)" />
+              <Text style={s.empty}>No photo attached</Text>
+            </View>
+          )}
+        </View>
+
+        {notice ? (
+          <View
+            style={[s.notice, { marginBottom: insets.bottom + spacing.lg }]}
+            testID="photo-preview-notice"
+          >
+            <Ionicons
+              name={
+                notice.kind === "ok"
+                  ? "checkmark-circle"
+                  : notice.kind === "err"
+                    ? "alert-circle"
+                    : "images-outline"
+              }
+              size={18}
+              color={notice.kind === "ok" ? colors.success : notice.kind === "err" ? colors.error : colors.brandPrimary}
+            />
+            <Text style={s.noticeText}>{notice.text}</Text>
+            {notice.kind === "perm" ? (
+              <Pressable onPress={onAllow} style={s.noticeBtn} testID="photo-preview-allow">
+                <Text style={s.noticeBtnText}>{notice.settings ? "Open Settings" : "Allow"}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
     </Modal>
+  );
+}
+
+function CircleBtn({
+  icon,
+  onPress,
+  busy,
+  disabled,
+  testID,
+  label,
+}: {
+  icon: string;
+  onPress: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  testID?: string;
+  label: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={disabled || busy}
+      hitSlop={4}
+      style={({ pressed }) => [
+        s.circle,
+        pressed && { backgroundColor: "rgba(255,255,255,0.18)" },
+        disabled && { opacity: 0.4 },
+      ]}
+    >
+      {busy ? (
+        <ActivityIndicator color="#FFFFFF" size="small" />
+      ) : (
+        <Ionicons name={icon as any} size={24} color="#FFFFFF" />
+      )}
+    </Pressable>
   );
 }
 
@@ -90,14 +390,81 @@ export function BillThumb({
 const s = StyleSheet.create({
   bg: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.92)",
+    backgroundColor: "rgba(10,14,20,0.94)",
+  },
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  counter: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  counterText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  actions: { flexDirection: "row", gap: spacing.sm + 2 },
+  circle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.75)",
     alignItems: "center",
     justifyContent: "center",
-    padding: spacing.lg,
+    backgroundColor: "rgba(255,255,255,0.06)",
   },
-  img: { width: "100%", height: "85%" },
-  empty: { color: "#fff", fontSize: 14 },
-  tapClose: { color: "#fff", marginTop: spacing.md, fontSize: 12 },
+  center: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  frame: {
+    borderRadius: 14,
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOpacity: 0.4,
+        shadowRadius: 16,
+        shadowOffset: { width: 0, height: 8 },
+      },
+      android: { elevation: 12 },
+      default: { boxShadow: "0px 8px 28px rgba(0,0,0,0.45)" } as any,
+    }),
+  },
+  emptyBox: { alignItems: "center", gap: spacing.sm },
+  empty: { color: "rgba(255,255,255,0.8)", fontSize: 14, fontWeight: "600" },
+  notice: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  noticeText: { flex: 1, color: colors.onSurface, fontSize: 13, fontWeight: "700" },
+  noticeBtn: {
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 10,
+    paddingHorizontal: spacing.md,
+    minHeight: 36,
+    justifyContent: "center",
+  },
+  noticeBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   thumbWrap: {
     overflow: "hidden",
     backgroundColor: "#F1F5F9",
