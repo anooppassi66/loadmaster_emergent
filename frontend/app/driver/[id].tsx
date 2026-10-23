@@ -337,31 +337,8 @@ export default function DriverDetailsScreen() {
     [id, toast, load],
   );
 
-  const onDeleteBhatta = useCallback(
-    (b: DriverBhatta) => {
-      const doIt = async () => {
-        try {
-          await deleteBhatta(b.id);
-          toast.success("Bhatta entry removed.");
-          await load();
-        } catch (e: any) {
-          toast.error(e?.message || "Could not delete.");
-        }
-      };
-      const msg = `${formatDate(b.date + "T00:00:00")}  ${formatCurrency(b.amount)} will be removed.`;
-      appAlert("Delete bhatta entry?", msg, [
-        { text: "Keep", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            void doIt();
-          },
-        },
-      ]);
-    },
-    [toast, load],
-  );
+  const [delBhatta, setDelBhatta] = useState<DriverBhatta | null>(null);
+  const onDeleteBhatta = setDelBhatta;
 
   // Salary tracking (uses expenses with category "Driver Salary" for this driver)
   const salaryExpenses = useMemo(
@@ -1310,22 +1287,25 @@ export default function DriverDetailsScreen() {
               </View>
               {day.rows.map((b) => (
                 <View key={b.id} style={styles.bhattaRow}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.bhattaLoad} numberOfLines={1}>
+                  <View style={styles.bhattaRowTop}>
+                    <Text style={[styles.bhattaLoad, { flex: 1 }]} numberOfLines={2}>
                       {bhattaLoadLabel(b)}
                     </Text>
-                    <Text style={styles.bhattaAmt}>
-                      {formatCurrency(b.amount)}
-                    </Text>
-                    {b.note ? (
-                      <Text style={styles.bhattaNote} numberOfLines={1}>
-                        {b.note}
+                    <View style={styles.bhattaPendingPill}>
+                      <Text style={styles.bhattaPendingPillText}>PENDING</Text>
+                    </View>
+                  </View>
+                  <View style={styles.bhattaRowTop}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.bhattaAmt}>
+                        {formatCurrency(b.amount)}
                       </Text>
-                    ) : null}
-                  </View>
-                  <View style={styles.bhattaPendingPill}>
-                    <Text style={styles.bhattaPendingPillText}>PENDING</Text>
-                  </View>
+                      {b.note ? (
+                        <Text style={styles.bhattaNote} numberOfLines={2}>
+                          {b.note}
+                        </Text>
+                      ) : null}
+                    </View>
                   <Pressable
                     testID={`bhatta-paid-${b.id}`}
                     onPress={() => onMarkBhattaPaid(b)}
@@ -1353,6 +1333,7 @@ export default function DriverDetailsScreen() {
                       <Ionicons name="trash-outline" size={14} color="#B91C1C" />
                     </Pressable>
                   ) : null}
+                  </View>
                 </View>
               ))}
             </View>
@@ -1381,10 +1362,16 @@ export default function DriverDetailsScreen() {
               </View>
               {day.rows.map((b) => (
                 <View key={b.id} style={[styles.bhattaRow, styles.bhattaRowPaid]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.bhattaLoad} numberOfLines={1}>
+                  <View style={styles.bhattaRowTop}>
+                    <Text style={[styles.bhattaLoad, { flex: 1 }]} numberOfLines={2}>
                       {bhattaLoadLabel(b)}
                     </Text>
+                    <View style={styles.bhattaPaidPill}>
+                      <Text style={styles.bhattaPaidPillText}>PAID</Text>
+                    </View>
+                  </View>
+                  <View style={styles.bhattaRowTop}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.bhattaAmt}>
                       {formatCurrency(b.amount)}
                     </Text>
@@ -1400,9 +1387,6 @@ export default function DriverDetailsScreen() {
                         : ""}
                     </Text>
                   </View>
-                  <View style={styles.bhattaPaidPill}>
-                    <Text style={styles.bhattaPaidPillText}>PAID</Text>
-                  </View>
                   {/* Delete — ADMIN ONLY, every entry incl. paid rows. */}
                   {!isSupervisor ? (
                     <Pressable
@@ -1417,6 +1401,7 @@ export default function DriverDetailsScreen() {
                       <Ionicons name="trash-outline" size={14} color="#B91C1C" />
                     </Pressable>
                   ) : null}
+                  </View>
                 </View>
               ))}
             </View>
@@ -1429,6 +1414,34 @@ export default function DriverDetailsScreen() {
             </Text>
           ) : null}
         </Card>
+        {/* Rendered INSIDE the sheet's Modal so it stacks on top of it —
+            the global popup host opens behind an open sheet on iOS. */}
+        <ConfirmPopup
+          testID="bhatta-confirm-delete"
+          visible={!!delBhatta}
+          onClose={() => setDelBhatta(null)}
+          title="Delete bhatta entry?"
+          subtitle={
+            delBhatta
+              ? `${formatDate(delBhatta.date + "T00:00:00")}  ${formatCurrency(delBhatta.amount)} will be removed.`
+              : ""
+          }
+          cancelLabel="Keep"
+          actions={[
+            {
+              key: "confirm",
+              label: "Delete",
+              tone: "danger",
+              testID: "bhatta-confirm-delete-btn",
+              onPress: async () => {
+                if (!delBhatta) return;
+                await deleteBhatta(delBhatta.id);
+                toast.success("Bhatta entry removed.");
+                await load();
+              },
+            },
+          ]}
+        />
         </SectionSheet>
 
         {/* Trips list — inside the Trip Details bottom sheet. */}
@@ -2061,12 +2074,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   bhattaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+    gap: 6,
     paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  bhattaRowTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
   bhattaRowPaid: {
     opacity: 0.85,

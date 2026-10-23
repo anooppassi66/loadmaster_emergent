@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only retest of Admin > Driver Details > 'Allowances / Bhatta Details' sheet delete-confirm fix and new bhatta card layout at 390x844 as Admin Ravi (driver Ramesh mv4yn6ii-042nagj). ALL PASS: Added entry (200/'Loading') -> trash bhatta-del-<id> opens bhatta-confirm-delete popup ON TOP of the sheet (document.elementFromPoint at popup centre resolves inside the popup; title 'Delete bhatta entry?', subtitle '23/10/2026  ₹200.00 will be removed.', Keep + Delete buttons). Keep closes popup and entry remains. Trash -> Delete (bhatta-confirm-delete-btn) removes entry, toast 'Bhatta entry removed.' shown, list + Pending/Total Due cards refresh. Clear (bhatta-paid-<id>) -> toast 'Bhatta marked as paid.', row moves to PAID / CLEARED BHATTA with PAID pill + 'Paid 23/10/2026 09:57 pm'. Clear Day (bhatta-day-paid-2026-10-23) clears remaining pending row of that date. Delete on PAID rows also opens on-top confirm and deletes. Layout: label + PENDING/PAID pill top line, amount + note left / Clear + trash right on second line; long note truncates to 2 lines with ellipsis, no clipping/overlap at 390px. No page errors. Test data (TEST_A/TEST_B, 200 Loading) deleted; pre-existing entry mvli164h-hofp8ju (24/10/2026 ₹200 Loading) untouched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Details > Bhatta sheet", "issues": [
+        "Visual touch targets below 44pt: trash button 36x29, Clear button 68x26, Clear Day ~26px tall. hitSlop=10 compensates on native (not on web). Consider minHeight 32-36 for easier tapping."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: bump bhatta Clear/Delete/Clear Day button heights closer to 44pt touch targets."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/app/driver/[id].tsx is 2600+ lines — should be split (SectionSheet, bhatta section, salary section into separate components).",
+    "ConfirmPopup subtitle derives from delBhatta which is set null on close, so subtitle text blanks during popup close animation (cosmetic)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created 3 temporary bhatta entries on driver Ramesh (23/10/2026) and deleted all of them during the test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Admin Ravi 9666505054/2288. Driver Ramesh id mv4yn6ii-042nagj, open via /driver/mv4yn6ii-042nagj then driver-sec-bhatta. testIDs: driver-bhatta-amount/-note/-save, bhatta-del-<id>, bhatta-paid-<id>, bhatta-day-paid-<YYYY-MM-DD>, bhatta-confirm-delete (popup), popup-cancel (Keep), bhatta-confirm-delete-btn. Pre-existing entry mvli164h-hofp8ju on 24/10/2026.",
+  "rca_of_issue": "Previously global appAlert host rendered beneath the open SectionSheet Modal; fix renders a local ConfirmPopup (its own Modal) inside the sheet children so it stacks above. Verified on web preview."
+}
