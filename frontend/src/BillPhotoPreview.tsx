@@ -17,12 +17,21 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import * as ImageManipulator from "expo-image-manipulator";
-// expo-media-library has no web implementation and throws at module-load on
-// web preview ('Cannot find native module ExpoMediaLibraryNext'). Lazy-load
-// it only on native so the Download / Save-to-Gallery path works there and
-// the web preview can still render the component (web uses webDownload).
-const MediaLibrary: any =
-  Platform.OS === "web" ? {} : require("expo-media-library");
+// expo-media-library throws at module-load where its native module is
+// missing (web preview AND Expo Go: 'Cannot find native module
+// ExpoMediaLibraryNext'). Load it lazily, only when Download is tapped, so
+// a missing module can never crash app start-up. null → fall back to the
+// OS share sheet ("Save to Photos / Files").
+let _ml: any | undefined;
+function mediaLibrary(): any | null {
+  if (_ml !== undefined) return _ml;
+  try {
+    _ml = Platform.OS === "web" ? null : require("expo-media-library");
+  } catch {
+    _ml = null;
+  }
+  return _ml;
+}
 import { AppText as Text } from "./AppText";
 import { colors, spacing } from "./theme";
 
@@ -261,7 +270,7 @@ export function BillPhotoPreview({
   const saveNative = async () => {
     const name = fileNameFor(title);
     const local = await toLocalFile(await outputUri(), name);
-    await MediaLibrary.saveToLibraryAsync(local);
+    await mediaLibrary().saveToLibraryAsync(local);
     setNotice({ kind: "ok", text: "Saved to Gallery" });
   };
 
@@ -278,6 +287,13 @@ export function BillPhotoPreview({
       return;
     }
     setBusy("download");
+    const MediaLibrary = mediaLibrary();
+    if (!MediaLibrary) {
+      // Expo Go: no gallery module — hand the file to the share sheet.
+      setBusy("");
+      await onShare();
+      return;
+    }
     try {
       const perm = await MediaLibrary.getPermissionsAsync(true);
       if (perm.granted) {
@@ -310,7 +326,7 @@ export function BillPhotoPreview({
     }
     setBusy("download");
     try {
-      const r = await MediaLibrary.requestPermissionsAsync(true);
+      const r = await mediaLibrary().requestPermissionsAsync(true);
       if (r.granted) await saveNative();
       else
         setNotice({
