@@ -19,6 +19,8 @@ export type Customer = {
   siteLng?: number | null;
   openingBalance?: number; // amount customer already owes (Dr)
   advancePayment?: number; // amount customer has paid in advance (Cr)
+  /** Payment terms: a trip is Overdue this many days after its date (default 30). */
+  creditDays?: number | null;
   /** Flag to remind you to follow up with this customer (highlighted on Home). */
   followUp?: boolean;
   /** ISO timestamp of when the follow-up flag was set. */

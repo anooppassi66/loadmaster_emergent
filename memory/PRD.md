@@ -4372,3 +4372,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Multi gallery pick (BillPhotoField onChangeMany/maxSelect), POD Front/Back/Other tags (Trip.podPhotoLabels[], tap tag to cycle), End Trip sheet uses MultiPhotoField. Helpers tripPodItems/podItemsPatch in BillPhotoPreview. Tested: iteration_64.
 - Jun 2026: Customer statement PDF (buildLedgerHTML) shows 56px POD Front thumbnail (Front-tagged, else first POD) under each trip row.
 - Jun 2026: View Statements 'Show POD photos in PDF' switch (stmt-pod-toggle), saved in AsyncStorage lm.statementPdf.showPod; buildLedgerHTML showPod option.
+- Jun 2026: Zoho-style trip status badges on Customer Details trip cards (PAID / PARTIALLY PAID / DUE IN X DAYS / DUE TODAY / OVERDUE BY X DAYS + ₹ due), FIFO allocation (opening first). Customer.creditDays (Add Customer 'Credit Days', default 30).

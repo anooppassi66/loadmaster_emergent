@@ -75,6 +75,7 @@ export default function AddCustomerScreen() {
   const isSuperAdmin = me?.role === "super_admin";
   const [admins, setAdmins] = useState<User[]>([]);
   const [ownerAdminId, setOwnerAdminId] = useState<string | null>(null);
+  const [creditDays, setCreditDays] = useState("");
   const [showOwnerPicker, setShowOwnerPicker] = useState(false);
 
   useEffect(() => {
@@ -95,6 +96,7 @@ export default function AddCustomerScreen() {
       setGstin(c.gstin || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
+      setCreditDays(c.creditDays != null ? String(c.creditDays) : "");
       setCustomerType(c.customerType === "gst" ? "gst" : "non_gst");
       setOwnerAdminId(c.adminId || null);
     })();
@@ -151,6 +153,7 @@ export default function AddCustomerScreen() {
           advancePayment != null && !isNaN(advancePayment) && advancePayment !== 0
             ? advancePayment
             : undefined,
+        creditDays: /^\d+$/.test(creditDays.trim()) ? parseInt(creditDays.trim(), 10) : null,
       };
       if (editing && params.editId) {
         await updateCustomer(params.editId, {
@@ -333,6 +336,15 @@ export default function AddCustomerScreen() {
             value={advance}
             onChangeText={setAdvance}
             keyboardType="decimal-pad"
+            mono
+          />
+          <Field
+            testID="add-customer-credit-days"
+            label="Credit Days (optional)"
+            placeholder="Trips become Overdue after (default 30 days)"
+            value={creditDays}
+            onChangeText={(v) => setCreditDays(v.replace(/[^0-9]/g, "").slice(0, 3))}
+            keyboardType="number-pad"
             mono
           />
         </ScrollView>

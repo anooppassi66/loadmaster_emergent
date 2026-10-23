@@ -390,6 +390,7 @@ class Customer(BaseModel):
     customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
+    creditDays: Optional[int] = None  # trip due after N days (default 30) — overdue badges
     followUp: Optional[bool] = False
     followUpAt: Optional[str] = None
     followUpNote: Optional[str] = ""

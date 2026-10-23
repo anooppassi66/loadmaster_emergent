@@ -71,6 +71,14 @@ type Row =
   | ({ kind: "invoice" } & QuoteRecord);
 
 const POD_PDF_KEY = "lm.statementPdf.showPod";
+const DEFAULT_CREDIT_DAYS = 30;
+// Zoho Books status colours (fixed — same in light & dark).
+const STATUS_COLORS = {
+  paid: "#22A06B",
+  partial: "#D97706",
+  due: "#408DFB",
+  overdue: "#F0712D",
+} as const;
 // AsyncStorage key remembering the last GST rate used in the
 // "Convert Trips to GST Invoice" sheet.
 const GST_RATE_KEY = "gsm:convert_gst_pct";
@@ -453,6 +461,60 @@ export default function CustomerLedgerScreen() {
       tripCount: filteredTrips.filter((t) => !t.invoicedInInvoiceId).length,
     };
   }, [filteredTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
+
+  // Zoho-Books-style trip payment status (client request, Jun 2026).
+  // All payments + advance are applied FIFO — opening balance first, then
+  // trips / invoices oldest-first. Unpaid trips past the customer's credit
+  // days (default 30) are OVERDUE.
+  const tripStatus = useMemo(() => {
+    const map = new Map<string, { label: string; tone: "paid" | "partial" | "due" | "overdue"; due: number }>();
+    if (!customer) return map;
+    const credit = customer.creditDays ?? DEFAULT_CREDIT_DAYS;
+    let pool =
+      payments.reduce((s, p) => s + p.amount, 0) +
+      Number(customer.advancePayment || 0) -
+      Number(customer.openingBalance || 0);
+    if (pool < 0) pool = 0;
+    const debits = [
+      ...trips
+        .filter((t) => !t.invoicedInInvoiceId)
+        .map((t) => ({ id: t.id, trip: true, date: t.date, at: t.createdAt || "", amt: t.amount })),
+      ...invoices.map((q) => ({
+        id: q.id,
+        trip: false,
+        date: q.date || "",
+        at: q.createdAt || "",
+        amt: Number(q.total) || 0,
+      })),
+    ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date)));
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (const d of debits) {
+      const paid = Math.min(pool, Math.max(0, d.amt));
+      pool -= paid;
+      if (!d.trip) continue;
+      const due = Math.max(0, d.amt - paid);
+      if (due < 0.5) {
+        map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
+        continue;
+      }
+      const base = new Date(`${String(d.date).slice(0, 10)}T00:00:00`);
+      const left = isNaN(base.getTime())
+        ? credit
+        : Math.round((base.getTime() + credit * 86400000 - today.getTime()) / 86400000);
+      if (left < 0) {
+        const n = -left;
+        map.set(d.id, { label: `OVERDUE BY ${n} DAY${n === 1 ? "" : "S"}`, tone: "overdue", due });
+      } else if (paid > 0) {
+        map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due });
+      } else if (left === 0) {
+        map.set(d.id, { label: "DUE TODAY", tone: "due", due });
+      } else {
+        map.set(d.id, { label: `DUE IN ${left} DAY${left === 1 ? "" : "S"}`, tone: "due", due });
+      }
+    }
+    return map;
+  }, [customer, trips, payments, invoices]);
 
   const dateRange = useMemo(() => {
     if (filterWindow) return activeRangeText;
@@ -1453,6 +1515,21 @@ export default function CustomerLedgerScreen() {
                                     {bits.join("    ")}
                                   </Text>
                                 ) : null;
+                              })()}
+                              {(() => {
+                                const st = tripStatus.get(row.id);
+                                if (!st) return null;
+                                const c = STATUS_COLORS[st.tone];
+                                return (
+                                  <View style={styles.statusRow} testID={`trip-status-${row.id}`}>
+                                    <Text style={[styles.statusText, { color: c }]}>{st.label}</Text>
+                                    {st.tone !== "paid" && st.due < row.amount - 0.5 ? (
+                                      <Text style={styles.statusDue}>
+                                        {formatCurrency(st.due)} due
+                                      </Text>
+                                    ) : null}
+                                  </View>
+                                );
                               })()}
                             </>
                           ) : row.kind === "payment" ? (
@@ -3722,6 +3799,9 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
+  statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  statusText: { fontSize: 10.5, fontWeight: "800", letterSpacing: 0.4 },
+  statusDue: { fontSize: 10.5, fontWeight: "700", color: colors.muted },
   podToggleRow: {
     flexDirection: "row",
     alignItems: "center",
