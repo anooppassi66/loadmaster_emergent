@@ -462,6 +462,18 @@ export default function CustomerLedgerScreen() {
     };
   }, [filteredTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
 
+  // Local "YYYY-MM-DD" of today — re-checked every minute so trip ages
+  // tick up by themselves after midnight without reopening the screen.
+  const localDay = () => {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+  };
+  const [todayKey, setTodayKey] = useState(localDay);
+  useEffect(() => {
+    const t = setInterval(() => setTodayKey((k) => (k === localDay() ? k : localDay())), 60000);
+    return () => clearInterval(t);
+  }, []);
+
   // Zoho-Books-style trip payment status (client request, Jun 2026).
   // All payments + advance are applied FIFO — opening balance first, then
   // trips / invoices oldest-first. Unpaid trips past the customer's credit
@@ -487,8 +499,11 @@ export default function CustomerLedgerScreen() {
         amt: Number(q.total) || 0,
       })),
     ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date)));
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Age is counted from the trip's CREATED date (createdAt) — day of
+    // creation = "Today", then 1, 2, 3… days, rolling over automatically
+    // at midnight (todayKey). Only falls back to the trip date when a
+    // legacy row has no createdAt.
+    const today = new Date(`${todayKey}T00:00:00`);
     for (const d of debits) {
       const paid = Math.min(pool, Math.max(0, d.amt));
       pool -= paid;
@@ -498,23 +513,22 @@ export default function CustomerLedgerScreen() {
         map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
         continue;
       }
-      const base = new Date(`${String(d.date).slice(0, 10)}T00:00:00`);
-      const left = isNaN(base.getTime())
-        ? credit
-        : Math.round((base.getTime() + credit * 86400000 - today.getTime()) / 86400000);
-      if (left < 0) {
-        const n = -left;
-        map.set(d.id, { label: `OVERDUE BY ${n} DAY${n === 1 ? "" : "S"}`, tone: "overdue", due });
+      const c = d.at ? new Date(d.at) : new Date(`${String(d.date).slice(0, 10)}T00:00:00`);
+      const created = isNaN(c.getTime())
+        ? today
+        : new Date(c.getFullYear(), c.getMonth(), c.getDate());
+      const age = Math.max(0, Math.round((today.getTime() - created.getTime()) / 86400000));
+      const ageText = age === 0 ? "TODAY" : `${age} DAY${age === 1 ? "" : "S"}`;
+      if (age > credit) {
+        map.set(d.id, { label: `OVERDUE · ${ageText}`, tone: "overdue", due });
       } else if (paid > 0) {
-        map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due });
-      } else if (left === 0) {
-        map.set(d.id, { label: "DUE TODAY", tone: "due", due });
+        map.set(d.id, { label: `PARTIALLY PAID · ${ageText}`, tone: "partial", due });
       } else {
-        map.set(d.id, { label: `DUE IN ${left} DAY${left === 1 ? "" : "S"}`, tone: "due", due });
+        map.set(d.id, { label: `PENDING · ${ageText}`, tone: "due", due });
       }
     }
     return map;
-  }, [customer, trips, payments, invoices]);
+  }, [customer, trips, payments, invoices, todayKey]);
 
   const dateRange = useMemo(() => {
     if (filterWindow) return activeRangeText;

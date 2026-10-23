@@ -4373,3 +4373,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Customer statement PDF (buildLedgerHTML) shows 56px POD Front thumbnail (Front-tagged, else first POD) under each trip row.
 - Jun 2026: View Statements 'Show POD photos in PDF' switch (stmt-pod-toggle), saved in AsyncStorage lm.statementPdf.showPod; buildLedgerHTML showPod option.
 - Jun 2026: Zoho-style trip status badges on Customer Details trip cards (PAID / PARTIALLY PAID / DUE IN X DAYS / DUE TODAY / OVERDUE BY X DAYS + ₹ due), FIFO allocation (opening first). Customer.creditDays (Add Customer 'Credit Days', default 30).
+- Jun 2026: Trip status age now counted from trip createdAt (local day): PENDING/PARTIALLY PAID/OVERDUE · TODAY / N DAYS; auto rolls over at midnight (todayKey interval). Overdue when age > creditDays (default 30).
