@@ -4378,3 +4378,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026 FIX: Expo Go crash 'Cannot read property ErrorBoundary of undefined' — expo-media-library require at module load threw (no native module in Expo Go). Now lazy-loaded on Download tap; fallback to share sheet.
 - Jun 2026: Invoice-wise payment — Add Payment 'AGAINST INVOICE' chips (Auto / pending invoices, prefill due); invoice-linked payments settle that invoice first in customer status badges; edit keeps invoiceId. Tested: iteration_65.
 - Jun 2026: Customer ledger day headers + card date now use createdAt (real saved time), 12-hour hh:mm AM/PM built manually; sort already createdAt desc.
+- Jun 2026 FIX: Customer ledger running 'Bal' now follows the displayed saved-time order (rows reversed), so top card = Net Balance.

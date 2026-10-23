@@ -511,7 +511,7 @@ export default function CustomerLedgerScreen() {
         at: q.createdAt || "",
         amt: Number(q.total) || 0,
       })),
-    ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date)));
+    ].sort((a, b) => (a.at || a.date).localeCompare(b.at || b.date)); // saved-time order, same as the list
     // Age is counted from the trip's CREATED date (createdAt) — day of
     // creation = "Today", then 1, 2, 3… days, rolling over automatically
     // at midnight (todayKey). Only falls back to the trip date when a
@@ -618,18 +618,10 @@ export default function CustomerLedgerScreen() {
    * also excludes opening/advance in that case.
    */
   const balanceByRow = useMemo(() => {
-    const dcNum = (r: Row): number => {
-      if (r.kind !== "trip") return -1;
-      const n = parseInt(String(r.dcNo || "").replace(/[^\d]/g, ""), 10);
-      return isNaN(n) ? -1 : n;
-    };
-    const chrono = [...rows].sort((a, b) => {
-      if (a.date !== b.date) return a.date > b.date ? 1 : -1;
-      const na = dcNum(a);
-      const nb = dcNum(b);
-      if (na !== nb) return na - nb; // DC 1 → 2 → 3 (chronological)
-      return (a.createdAt || "") > (b.createdAt || "") ? 1 : -1;
-    });
+    // Running balance follows the SAME order as the list (saved
+    // date-time, client request Jun 2026): `rows` is newest-first, so
+    // walk it oldest-first — the top card always shows the Net Balance.
+    const chrono = [...rows].reverse();
     let bal = (totals.opening || 0) - (totals.advance || 0);
     const map = new Map<string, number>();
     for (const r of chrono) {
