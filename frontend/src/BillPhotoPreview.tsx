@@ -386,9 +386,6 @@ export function BillPhotoPreview({
               </Pressable>
             </View>
           ) : null}
-          {uri ? (
-            <Text style={s.zoomHint}>Pinch or double-tap to zoom · ↻ to rotate (shares as shown)</Text>
-          ) : null}
         </View>
 
         {notice ? (
@@ -577,12 +574,6 @@ const s = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.35)" },
   dotOn: { backgroundColor: "#FFFFFF", width: 18 },
-  zoomHint: {
-    color: "rgba(255,255,255,0.6)",
-    fontSize: 12,
-    fontWeight: "600",
-    marginTop: spacing.md,
-  },
   emptyBox: { alignItems: "center", gap: spacing.sm },
   empty: { color: "rgba(255,255,255,0.8)", fontSize: 14, fontWeight: "600" },
   notice: {
