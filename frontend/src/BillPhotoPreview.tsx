@@ -11,6 +11,8 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ZoomableImage } from "./ZoomableImage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -221,6 +223,8 @@ export function BillPhotoPreview({
       animationType="fade"
       onRequestClose={onClose}
     >
+      {/* Modals render outside the app root, so gestures need their own root. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
       <View testID={testID} style={s.bg}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -260,10 +264,10 @@ export function BillPhotoPreview({
         <View style={s.center} pointerEvents="box-none">
           {uri ? (
             <View style={[s.frame, { width: w + 6, height: h + 6 }]}>
-              <Image
-                source={{ uri }}
-                style={{ width: w, height: h, borderRadius: 12 }}
-                resizeMode="contain"
+              <ZoomableImage
+                uri={uri}
+                width={w}
+                height={h}
                 testID={testID ? `${testID}-image` : undefined}
               />
             </View>
@@ -273,6 +277,9 @@ export function BillPhotoPreview({
               <Text style={s.empty}>No photo attached</Text>
             </View>
           )}
+          {uri ? (
+            <Text style={s.zoomHint}>Pinch or double-tap to zoom</Text>
+          ) : null}
         </View>
 
         {notice ? (
@@ -300,6 +307,7 @@ export function BillPhotoPreview({
           </View>
         ) : null}
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -440,6 +448,12 @@ const s = StyleSheet.create({
       android: { elevation: 12 },
       default: { boxShadow: "0px 8px 28px rgba(0,0,0,0.45)" } as any,
     }),
+  },
+  zoomHint: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: spacing.md,
   },
   emptyBox: { alignItems: "center", gap: spacing.sm },
   empty: { color: "rgba(255,255,255,0.8)", fontSize: 14, fontWeight: "600" },
