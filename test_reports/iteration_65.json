@@ -1,0 +1,29 @@
+{
+  "summary": "Verified new Invoice-wise Payment feature end-to-end on mobile viewport (390x844) as Admin Ravi. On ESSE INFRA PROJECTS (GST customer), the Add Payment screen now shows the AGAINST INVOICE horizontal chip row with 'Auto · Oldest first' + one chip per pending invoice (INV 055, 056, 057, 059 shown; INV 058 correctly excluded as already paid). Tapping INV 059 chip (newest pending, ₹18,821.25) pre-filled the amount field. Saving the payment with that invoice chip selected routed the money straight to INV 059: on returning to the customer page, invoice-status-inv-mvkj6u3r shows PAID while older unpaid invoices (057 OVERDUE BY 1 DAY, 056/055 OVERDUE BY 6 DAYS) remained unchanged — exactly as the client requested. The test payment #012 was deleted via the row sheet → Delete → confirm → wait > 5s undo window; the customer net balance (₹1,41,766.15), payment count (7) and INV 059 status (DUE TODAY) all restored cleanly. Non-GST customer (Ravi, id mv0pfwmp-59slv94) correctly hides the entire AGAINST INVOICE section (no label, no chips). No red screens, no backend errors; only a non-blocking GO_BACK dev warning fired because router.back() has no history when the add-payment screen is opened directly via URL — not reproducible via the normal in-app ledger-add-payment entry.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/tmp/07_addpay.png (invoice chips rendered for GST customer)",
+    "/tmp/08_chip_selected.png (INV 059 chip active, amount auto-filled 18821.25)",
+    "/tmp/10_after_pay.png (customer ledger — INV 059 PAID while older OVERDUE)",
+    "/tmp/14_after_delete.png (post-cleanup, data restored)",
+    "/tmp/15_raki_addpay.png (non-GST customer, no AGAINST INVOICE)"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "add-payment.tsx line 362: Auto chip object literal uses `due: -1` just to carry a non-invoice sentinel — harmless but mildly brittle; a dedicated discriminant would be clearer.",
+    "settleInvoicesForCustomer is awaited inside try/catch with silent swallow (lines 262, 282). The write to Mongo already succeeded by then and the UI reloads on focus, so this is acceptable, but a dev-time console.warn would help future debugging."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "n/a (frontend-only run)", "frontend": "100%" },
+  "seed_data_creation": "None. A temporary payment #012 of ₹18,821.25 was created against ESSE INFRA PROJECTS and then deleted; verified payment count returned to 7 and net balance to ₹1,41,766.15.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Admin Ravi (9666505054 / PIN 2288). ESSE INFRA PROJECTS = customer id mv9d7p96-x6zots3 (GST, has 5 invoices mvkj6u3r / mvj00iee / mvj003ph / mvbyb5t6 / mvby8qwe = INV 059/058/057/056/055). Non-GST test customer: Ravi mv0pfwmp-59slv94. Invoice chips use testID add-payment-invoice-<invoiceId> and add-payment-invoice-auto; status badges on customer page use invoice-status-<invoiceId>. The direct URL /add-payment?customerId=... produces a benign 'GO_BACK was not handled' console warning on save — safe to ignore when driving via ledger-add-payment.",
+  "rca_of_issue": "N/A — feature works as specified. The invoice-wise allocation path in settleInvoicesForCustomer correctly settles the explicitly-selected invoice first (INV 059) and leaves older unpaid invoices untouched when the payment amount exactly equals the chosen invoice's due, matching the client's requirement."
+}

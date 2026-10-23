@@ -12,7 +12,9 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addPayment,
+  getCustomerAllocations,
   getMyAdminScope,
+  listQuotes,
   getPayment,
   listCustomers,
   listPayments,
@@ -65,6 +67,10 @@ export default function AddPaymentScreen() {
   const [showCust, setShowCust] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  // Invoice-wise payment (client request, Jun 2026): null = Auto (oldest
+  // pending invoice first); an id = settle THAT invoice first.
+  const [invoiceId, setInvoiceId] = useState<string | null>(params.invoiceId || null);
+  const [pendingInv, setPendingInv] = useState<{ id: string; label: string; due: number }[]>([]);
 
   // Preserve the in-progress payment across App Lock / process death
   // (client request, Oct 2026). Create mode only — editing reloads from
@@ -110,8 +116,44 @@ export default function AddPaymentScreen() {
       setDateText(isoToDateText(p.date));
       setReceiptNo(p.receiptNo || "");
       setReceiptNoEdited(true); // keep the stored serial — don't auto-regenerate
+      setInvoiceId(p.invoiceId || null);
     })();
   }, [params.editId]);
+
+  // GST invoices of the chosen customer that still have a balance due.
+  useEffect(() => {
+    if (!customerId) {
+      setPendingInv([]);
+      return;
+    }
+    let off = false;
+    (async () => {
+      const [qs, alloc] = await Promise.all([listQuotes(), getCustomerAllocations(customerId)]);
+      if (off) return;
+      // When editing, this payment's own share is still "available" to it.
+      const own = params.editId ? alloc.paymentAllocations[params.editId] || [] : [];
+      const list = qs
+        .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
+        .map((q) => {
+          const back = own.filter((a) => a.invoiceId === q.id).reduce((x, a) => x + a.amount, 0);
+          const due = (Number(q.total) || 0) - (alloc.invoicePaid[q.id] || 0) + back;
+          const digits = (q.number || "").replace(/[^0-9]/g, "");
+          return {
+            id: q.id,
+            label: digits ? `INV ${String(parseInt(digits, 10)).padStart(3, "0")}` : q.number,
+            due: +due.toFixed(2),
+            date: q.date || "",
+          };
+        })
+        .filter((x) => x.due > 0.004 || x.id === invoiceId)
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+      setPendingInv(list);
+    })();
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customerId, params.editId]);
 
   // Auto-generate the next receipt serial for the chosen customer (count of
   // their payments + 1). Runs only for new payments and stays out of the way
@@ -213,7 +255,13 @@ export default function AddPaymentScreen() {
           note: method, // keep note in sync with method label for ledger display
           date: iso!,
           receiptNo: finalReceipt || null,
+          invoiceId: invoiceId || null,
         });
+        try {
+          await settleInvoicesForCustomer(customerId!);
+        } catch {
+          /* status sync can happen later */
+        }
         toast.success("Payment updated successfully");
       } else {
         await addPayment({
@@ -222,7 +270,7 @@ export default function AddPaymentScreen() {
           method,
           note: params.note || method,
           date: iso!,
-          invoiceId: params.invoiceId || undefined,
+          invoiceId: invoiceId || undefined,
           receiptNo: finalReceipt || undefined,
         } as any);
         // Any payment entered — directly or from an invoice — settles the
@@ -234,7 +282,7 @@ export default function AddPaymentScreen() {
           /* payment is saved; status sync can happen later */
         }
         toast.success(
-          params.invoiceId ? "Invoice payment recorded" : "Payment added successfully",
+          invoiceId ? "Invoice payment recorded" : "Payment added successfully",
         );
       }
       paymentDraft.clear();
@@ -301,6 +349,40 @@ export default function AddPaymentScreen() {
             style={{ fontWeight: "700" }}
             error={errors.amount}
           />
+
+          {pendingInv.length ? (
+            <>
+              <Text style={styles.groupLabel}>AGAINST INVOICE</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.invRow}
+                keyboardShouldPersistTaps="handled"
+              >
+                {[{ id: "", label: "Auto", due: -1 }, ...pendingInv].map((inv) => {
+                  const active = (invoiceId || "") === inv.id;
+                  return (
+                    <Pressable
+                      key={inv.id || "auto"}
+                      testID={`add-payment-invoice-${inv.id || "auto"}`}
+                      onPress={() => {
+                        setInvoiceId(inv.id || null);
+                        if (inv.id && !amount.trim() && inv.due > 0) setAmount(String(inv.due));
+                      }}
+                      style={[styles.invChip, active && styles.invChipOn]}
+                    >
+                      <Text style={[styles.invChipTitle, active && { color: colors.brandPrimary }]}>
+                        {inv.label}
+                      </Text>
+                      <Text style={styles.invChipSub}>
+                        {inv.id ? `₹${inv.due.toLocaleString("en-IN")} due` : "Oldest first"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </>
+          ) : null}
 
           <Text style={styles.groupLabel}>PAYMENT METHOD</Text>
           <View style={styles.methodGrid}>
@@ -429,6 +511,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     letterSpacing: 0.8,
   },
+  invRow: { gap: spacing.sm, paddingBottom: spacing.xs },
+  invChip: {
+    minWidth: 104,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  invChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  invChipTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  invChipSub: { fontSize: 11.5, fontWeight: "600", color: colors.muted, marginTop: 2 },
   methodGrid: {
     flexDirection: "row",
     flexWrap: "wrap",

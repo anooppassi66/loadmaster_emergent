@@ -482,10 +482,23 @@ export default function CustomerLedgerScreen() {
     const map = new Map<string, { label: string; tone: "paid" | "partial" | "due" | "overdue"; due: number }>();
     if (!customer) return map;
     const credit = customer.creditDays ?? DEFAULT_CREDIT_DAYS;
-    let pool =
-      payments.reduce((s, p) => s + p.amount, 0) +
-      Number(customer.advancePayment || 0) -
-      Number(customer.openingBalance || 0);
+    // 1) Invoice-wise payments (Jun 2026): a payment recorded against a
+    //    specific GST invoice settles THAT invoice first.
+    const linkedPaid = new Map<string, number>();
+    let general = Number(customer.advancePayment || 0);
+    for (const p of payments) {
+      const inv = p.invoiceId ? invoices.find((q) => q.id === p.invoiceId) : undefined;
+      if (inv) {
+        const left = (Number(inv.total) || 0) - (linkedPaid.get(inv.id) || 0);
+        const take = Math.max(0, Math.min(p.amount, left));
+        linkedPaid.set(inv.id, (linkedPaid.get(inv.id) || 0) + take);
+        general += p.amount - take;
+      } else {
+        general += p.amount;
+      }
+    }
+    // 2) Everything else clears the opening balance, then oldest first.
+    let pool = general - Number(customer.openingBalance || 0);
     if (pool < 0) pool = 0;
     const debits = [
       ...trips
@@ -505,8 +518,10 @@ export default function CustomerLedgerScreen() {
     // legacy row has no createdAt.
     const today = new Date(`${todayKey}T00:00:00`);
     for (const d of debits) {
-      const paid = Math.min(pool, Math.max(0, d.amt));
-      pool -= paid;
+      const pre = d.trip ? 0 : linkedPaid.get(d.id) || 0;
+      const fifo = Math.min(pool, Math.max(0, d.amt - pre));
+      pool -= fifo;
+      const paid = pre + fifo;
       const due = Math.max(0, d.amt - paid);
       if (due < 0.5) {
         map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
@@ -1430,12 +1445,16 @@ export default function CustomerLedgerScreen() {
                 const showDayHdr = !prev || rowDay(prev) !== rowDay(row);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
-                const time = createdAt
-                  ? new Date(createdAt).toLocaleTimeString([], {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })
-                  : "";
+                // 12-hour clock from the REAL saved time, e.g. "03:27 PM"
+                // (client request, Jun 2026). Built by hand so Android /
+                // Hermes never falls back to a 24-hour "15:27".
+                const time = (() => {
+                  const d = createdAt ? new Date(createdAt) : null;
+                  if (!d || isNaN(d.getTime())) return "";
+                  const h = d.getHours();
+                  const h12 = h % 12 || 12;
+                  return `${String(h12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+                })();
 
                 let cardStyle = styles.cardTrip;
                 let typeTone: string = colors.error;
@@ -1464,7 +1483,7 @@ export default function CustomerLedgerScreen() {
                       <View style={styles.dayDivider}>
                         <View style={styles.dayDividerLine} />
                         <Text style={styles.dayDividerLabel}>
-                          {dayLabel(row.date)}
+                          {dayLabel(createdAt || row.date)}
                         </Text>
                         <View style={styles.dayDividerLine} />
                       </View>
@@ -1498,7 +1517,7 @@ export default function CustomerLedgerScreen() {
                           ) : null}
                         </View>
                         <Text style={styles.cardMetaRight}>
-                          {formatDate(row.date)}
+                          {formatDate(createdAt || row.date)}
                           {time ? `  ${time}` : ""}
                         </Text>
                       </View>
