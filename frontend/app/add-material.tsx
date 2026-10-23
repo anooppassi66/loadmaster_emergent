@@ -19,6 +19,7 @@ import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
+import { appAlert } from "../src/ActionPopup";
 
 export default function AddMaterialScreen() {
   const router = useRouter();
@@ -97,9 +98,23 @@ export default function AddMaterialScreen() {
     setError(null);
   };
 
-  const onDelete = async (id: string) => {
-    await deleteMaterial(id);
-    load();
+  const onDelete = (id: string) => {
+    appAlert("Delete material?", "This material will be removed from your list.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteMaterial(id);
+            toast.success("Material deleted.");
+            load();
+          } catch (e: any) {
+            toast.error(e?.message || "Could not delete material.");
+          }
+        },
+      },
+    ]);
   };
 
   return (

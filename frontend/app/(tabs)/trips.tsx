@@ -2,12 +2,12 @@ import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Modal,
   Pressable,
   SectionList,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "../../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiList } from "../../src/api";

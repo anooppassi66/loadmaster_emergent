@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
-  Modal,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";

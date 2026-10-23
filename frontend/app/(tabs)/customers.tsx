@@ -23,10 +23,12 @@ import { CustomerCard } from "../../src/CustomerCard";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
+import { useToast } from "../../src/Toast";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const toast = useToast();
   const { user: me, refresh: refreshAuth } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const [rows, setRows] = useState<CustomerBalance[]>([]);
@@ -514,6 +516,7 @@ export default function CustomersScreen() {
             onPress: async () => {
               if (!confirmDel.row) return;
               await deleteCustomer(confirmDel.row.customer.id);
+              toast.success("Customer deleted.");
               await load();
             },
           },

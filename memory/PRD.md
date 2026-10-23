@@ -4383,3 +4383,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Verified edit trip date moves card to new date group (no duplicate, amount/DC unchanged), auto-refresh on focus.
 
 - (Jun 2026) Driver Details > Allowances/Bhatta: delete confirm popup now renders on top of the sheet (local ConfirmPopup); cleaner 2-line bhatta row card layout.
+
+- (Jun 2026) App-wide overlay layering: src/OverlayPortal.tsx + src/AppModal.tsx (all Modals import from AppModal). Toast + appAlert render into top-most open modal. Toast timers in provider, duplicate toasts deduped. Vehicle/Material/Driver-list deletes now confirm; success toasts on Customer/Driver/Expense delete.

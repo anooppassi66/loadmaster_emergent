@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "./AppModal";
+import { PortalNode } from "./OverlayPortal";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
@@ -295,9 +296,16 @@ export function ActionPopupHost() {
   };
 
   if (busy) {
-    return <ActionPopup visible variant="loading" title="Please wait…" />;
+    return (
+      <PortalNode name="popup">
+        <ActionPopup visible variant="loading" title="Please wait…" />
+      </PortalNode>
+    );
   }
+  // Portal: rendered inside the top-most open Modal so the alert is never
+  // hidden behind an active bottom sheet / popup.
   return (
+    <PortalNode name="popup">
     <ActionPopup
       visible={!!state}
       variant={state?.variant || "info"}
@@ -319,6 +327,7 @@ export function ActionPopupHost() {
         onPress: () => press(b),
       }))}
     />
+    </PortalNode>
   );
 }
 

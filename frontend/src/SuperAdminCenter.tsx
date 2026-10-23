@@ -1,6 +1,11 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing, type } from "./theme";

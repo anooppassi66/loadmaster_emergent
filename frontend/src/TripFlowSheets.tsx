@@ -29,13 +29,13 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import {
   ActivityIndicator,
   AppState,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

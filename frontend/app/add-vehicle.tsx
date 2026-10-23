@@ -18,6 +18,7 @@ import { ListSkeleton } from "../src/ListSkeleton";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
 import { useToast } from "../src/Toast";
+import { appAlert } from "../src/ActionPopup";
 
 export default function AddVehicleScreen() {
   const router = useRouter();
@@ -66,9 +67,23 @@ export default function AddVehicleScreen() {
     load();
   };
 
-  const onDelete = async (id: string) => {
-    await deleteVehicle(id);
-    load();
+  const onDelete = (id: string) => {
+    appAlert("Delete vehicle?", "This vehicle will be removed from your list.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteVehicle(id);
+            toast.success("Vehicle deleted.");
+            load();
+          } catch (e: any) {
+            toast.error(e?.message || "Could not delete vehicle.");
+          }
+        },
+      },
+    ]);
   };
 
   return (

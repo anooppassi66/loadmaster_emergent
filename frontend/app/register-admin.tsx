@@ -2,13 +2,13 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Modal } from "../src/AppModal";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

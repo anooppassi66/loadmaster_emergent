@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { Modal } from "../../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { BillPhotoField } from "../../src/BillPhotoField";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

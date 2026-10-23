@@ -1,14 +1,14 @@
-import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
+import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "../../src/AppModal";
 import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -507,7 +507,9 @@ export default function DriverDetailsScreen() {
   const onDelete = async () => {
     if (!id) return;
     await deleteDriver(id);
-    router.back();
+    toast.success("Driver deleted.");
+    if (router.canGoBack()) router.back();
+    else router.replace("/add-driver");
   };
 
   // Change Login PIN — quick PIN reset from the ⋯ menu without opening

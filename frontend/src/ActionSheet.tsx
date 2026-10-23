@@ -1,10 +1,10 @@
 import React from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "./theme";

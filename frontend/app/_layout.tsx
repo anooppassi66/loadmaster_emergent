@@ -14,6 +14,7 @@ import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
 import { OfflineBanner } from "../src/OfflineBanner";
 import { ActionPopupHost } from "../src/ActionPopup";
+import { OverlayOutlet } from "../src/OverlayPortal";
 import { AuthProvider, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
 import { RecoveryGate } from "../src/RecoveryGate";
@@ -393,6 +394,9 @@ export default function RootLayout() {
             ) : null}
           </AuthProvider>
           <ActionPopupHost />
+          {/* Base overlay layer — toasts / alerts land here when no
+              Modal is open; otherwise in the top-most Modal's outlet. */}
+          <OverlayOutlet />
         </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>

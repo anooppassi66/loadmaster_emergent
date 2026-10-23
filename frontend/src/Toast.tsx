@@ -1,13 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "./AppText";
+import { PortalNode } from "./OverlayPortal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, monoFont, radius, spacing } from "./theme";
 
@@ -67,12 +61,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       // to notice and tap; regular toasts stay snappy at 2.6s.
       const durationMs =
         opts?.durationMs ?? (opts?.action ? 5000 : 2600);
-      setItems((prev) => [
-        ...prev,
-        { id, message, kind, action: opts?.action, durationMs },
-      ]);
+      // Timer lives here (not in the card) so the toast keeps its
+      // lifetime even when it moves to another overlay layer as
+      // sheets/popups open or close.
+      setTimeout(() => dismiss(id), durationMs);
+      setItems((prev) =>
+        // Same message already on screen → don't stack a duplicate.
+        prev.some((p) => p.message === message && p.kind === kind && !opts?.action)
+          ? prev
+          : [...prev, { id, message, kind, action: opts?.action, durationMs }],
+      );
     },
-    [],
+    [dismiss],
   );
 
   const ctx: ToastCtx = {
@@ -97,46 +97,25 @@ function ToastHost({
   onDismiss: (id: string) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const visible = items.length > 0;
-  const layer = (
-    <View
-      pointerEvents="box-none"
-      style={[styles.host, { paddingTop: insets.top + spacing.md }]}
-    >
-      {items.map((it) => (
-        <ToastCard key={it.id} item={it} onDismiss={onDismiss} />
-      ))}
-    </View>
-  );
-  // Web: RN-web Modal portals stack by mount order, and the bottom
-  // sheets force `zIndex: 999` on their fixed backdrops — which beats
-  // a default-stacked Modal portal and clips the toast. So on web we
-  // skip the Modal entirely and render a plain fixed layer with a much
-  // higher z-index in the root stacking context. Guaranteed on top.
-  if (Platform.OS === "web") {
-    if (!visible) return null;
-    return (
-      <View pointerEvents="box-none" style={styles.hostWeb}>
-        {layer}
-      </View>
-    );
-  }
-  // Native: a transparent Modal mounted AFTER every other Modal is
-  // drawn on top — including the Give Advance / Settle Paid popups.
+  // Rendered through the overlay portal: always inside the top-most open
+  // Modal / popup, so it is never hidden behind an active sheet.
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      hardwareAccelerated
-      presentationStyle="overFullScreen"
-      onRequestClose={() => {}}
-    >
-      {layer}
-    </Modal>
+    <PortalNode name="toast">
+      {items.length > 0 ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.host, { paddingTop: insets.top + spacing.md }]}
+        >
+          {items.map((it) => (
+            <ToastCard key={it.id} item={it} onDismiss={onDismiss} />
+          ))}
+        </View>
+      ) : null}
+    </PortalNode>
   );
 }
+
+const animatedToastIds = new Set<string>();
 
 function ToastCard({
   item,
@@ -145,11 +124,16 @@ function ToastCard({
   item: ToastMessage;
   onDismiss: (id: string) => void;
 }) {
-  const [opacity] = useState(() => new Animated.Value(0));
-  const [translate] = useState(() => new Animated.Value(-16));
-  const dismissRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ids that already played their entry animation — a toast re-mounted
+  // in a different overlay layer must not animate (or restart) again.
+  const seen = animatedToastIds;
+  const first = !seen.has(item.id);
+  const [opacity] = useState(() => new Animated.Value(first ? 0 : 1));
+  const [translate] = useState(() => new Animated.Value(first ? -16 : 0));
 
   useEffect(() => {
+    if (!first) return;
+    seen.add(item.id);
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
@@ -162,23 +146,6 @@ function ToastCard({
         useNativeDriver: true,
       }),
     ]).start();
-    dismissRef.current = setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translate, {
-          toValue: -12,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start(() => onDismiss(item.id));
-    }, Math.max(1000, item.durationMs - 200));
-    return () => {
-      if (dismissRef.current) clearTimeout(dismissRef.current);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -215,7 +182,6 @@ function ToastCard({
         <Pressable
           testID="toast-action"
           onPress={() => {
-            if (dismissRef.current) clearTimeout(dismissRef.current);
             item.action?.onPress();
             onDismiss(item.id);
           }}
@@ -269,15 +235,6 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: "center",
     zIndex: 9999,
-  },
-  // Web-only outer layer: fixed to the viewport with a z-index far above
-  // the bottom sheets' fixed backdrops (zIndex 999).
-  hostWeb: {
-    position: "fixed" as any,
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 99999,
   },
   card: {
     flexDirection: "row",

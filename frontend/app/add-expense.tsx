@@ -548,6 +548,7 @@ export default function AddExpenseScreen() {
             onPress: async () => {
               if (!confirmDel.item) return;
               await deleteExpense(confirmDel.item.id);
+              toast.success("Expense deleted.");
               await load();
             },
           },

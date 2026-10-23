@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only retest of the iteration_67 fixes at 390x844 as Admin Ravi (9666505054/2288), using TOP_JS to check which element is on top. ALL 7 ITEMS PASS. (1) Toast timer: saved a valid expense on /add-expense, then opened and closed the expense-row sheet 4 times. The 'Expense added successfully' toast stayed at opacity 1 the whole time (no re-animation) and disappeared about 2.5-2.8s after it appeared. An Undo toast lasted about 5.3s (includes polling delay). (2) Vehicle, Material and Add-Driver list Remove now open appAlert (app-popup). Titles: 'Delete vehicle?', 'Delete material?', 'Remove driver?'. btn-0 is Cancel; btn-1 is Delete/Remove. Cancel kept the row and showed no toast. Delete removed the row, showed 'Vehicle deleted.' / 'Material deleted.' / 'Driver deleted.', and Mongo shows deleted=true. (3) Customer delete from the details menu, opened directly with no back history: showed 'Customer deleted.' on top and redirected to /customers. Customers tab Remove (customer-row-<id>-more -> customer-remove -> customer-confirm-delete-btn): showed 'Customer deleted.' and removed the row. (4) Driver delete from the details menu with no back history: showed 'Driver deleted.' and redirected to /add-driver. (5) Expense delete: showed 'Expense deleted.' on top. (6) Bill delete: appAlert on top of the My Bills sheet; Cancel kept the bill; Delete showed a toast-success 'Bill deleted'. (7) Regression: Bhatta sheet 'Note is required.' is on top, and 3 fast taps gave a single toast. The payment Undo toast is on top, a normal click works, and the payment row was restored. No overlays were left behind after any flow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/ui/seed_iter68.py", "/app/tests/ui/overlay_layering_check.py"],
+  "action_items": [
+    "Optional hardening: the delete handlers in customer/[id].tsx onDeleteCustomerConfirmed (~1097), driver/[id].tsx onDelete (~507), (tabs)/customers.tsx customer-confirm-delete-btn onPress (~516) and add-expense.tsx expense-confirm-delete-btn onPress (~549) have no try/catch. If the API call fails, no error toast is shown and the rejection is unhandled. Wrap them like add-vehicle.tsx does, with toast.error(...)."
+  ],
+  "critical_code_review_comments": [
+    "Toast.tsx show(): when a duplicate is skipped, the existing toast keeps its original timer. If the user repeats an invalid action just before it expires, the toast vanishes almost at once. This is acceptable but could reset the existing toast's timer instead.",
+    "Toast.tsx: timers started in show() are never cleared (no clearTimeout on unmount or when Undo dismisses the toast). This is harmless because dismiss on a missing id does nothing, but it is noted."
+  ],
+  "updated_files": ["/app/tests/ui/seed_iter68.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (7/7 requested items)"},
+  "seed_data_creation": "Inserted TEST68 vehicles, materials, drivers, customers and a payment (ids t68*) into Mongo for Ravi, plus one localStorage bill t68bill1. All of it was removed afterwards with seed_iter68.py cleanup, and the payment and TEST68 expense were deleted too.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use the public URL https://customer-trips.preview.emergentagent.com (localhost:3000 gives an SSL error in browser_automation). Run 'python3 /app/tests/ui/seed_iter68.py seed|state|cleanup' to seed or clean TEST68 data. Customer row menu: customer-row-<id>-more -> customer-remove. Payment Undo: /customer/<id> -> ledger-row-<payId> -> row-delete -> confirm-delete-row-btn -> toast-action.",
+  "rca_of_issue": ""
+}

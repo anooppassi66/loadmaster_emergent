@@ -20,7 +20,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -28,6 +27,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

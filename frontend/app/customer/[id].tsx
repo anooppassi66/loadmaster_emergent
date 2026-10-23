@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import {
   View,
   Switch,
 } from "react-native";
+import { Modal } from "../../src/AppModal";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { WebView } from "react-native-webview";
@@ -1097,7 +1097,9 @@ export default function CustomerLedgerScreen() {
   const onDeleteCustomerConfirmed = async () => {
     if (!id) return;
     await deleteCustomer(id);
-    router.back();
+    toast.success("Customer deleted.");
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/customers");
   };
 
   const onToggleFollowUp = async () => {

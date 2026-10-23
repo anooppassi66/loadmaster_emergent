@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +10,7 @@ import {
   Switch,
   View,
 } from "react-native";
+import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -374,9 +374,23 @@ export default function AddDriverScreen() {
     load();
   };
 
-  const onDelete = async (id: string) => {
-    await deleteDriver(id);
-    load();
+  const onDelete = (id: string) => {
+    appAlert("Remove driver?", "Trips remain, but this driver will no longer be linked.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await deleteDriver(id);
+            toast.success("Driver deleted.");
+            load();
+          } catch (e: any) {
+            toast.error(e?.message || "Could not delete driver.");
+          }
+        },
+      },
+    ]);
   };
 
   // --- Enable Login quick sheet -------------------------------------
