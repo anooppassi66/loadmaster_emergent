@@ -1,0 +1,51 @@
+{
+  "summary": "Iteration 61 — Tenant-wide Payment Serial generation (client Jun 2026). Backend: 15/15 pytest cases PASS (/app/backend/tests/test_iteration_61_payment_serials.py, JUnit at /app/test_reports/pytest/iteration_61.xml). Covered: (a) GET /api/payments/next-serial fresh tenant = #001, idempotent peek, customerId now OPTIONAL. (b) POST /api/payments auto-assigns #001, #002… tenant-wide across different customers; provided-and-free serial honoured (counter jumps past it); provided-and-duplicate silently reassigned (no 409 — outbox replay safe); replay of same payment id does NOT burn a serial (peek stable). (c) 10 concurrent asyncio.gather POSTs across different customers under one adminId → all 10 unique, numbers are exactly {1..10}, no duplicates (asyncio race-safe via unique _id on db.payment_serials). (d) PATCH receiptNo to a serial already used by ANY payment of the tenant → 409 'is already used'; PATCH to a FREE serial → 200 and counter jumps past it; PATCH to malformed 'abc' → 400. (e) Ravi tenant adminId 3ae13683-0cc5-44f7-bd6e-45fb36e642ac read-only sanity: peek is #009 (spec said #008 — close; counter had advanced slightly). GET /payments returns 13 payments across all tenants with 3 LIVE serial clashes (#001×4, #004×2, #006×2) — these are LEGACY per-customer serials saved BEFORE the Jun 2026 migration; they are intentionally preserved per spec 'existing payment records/amounts must NOT be modified'. The new tenant-wide counter seeded from max(existing)=8, so new serials skip past the legacy clashes. All amounts well-formed, no 0/null regressions. Frontend (mobile 390x844, Admin Ravi 9666505054/2288): opened Ravi customer ledger (1 payment #004 ₹5,000 Bal ₹5,000); tapped '+ Payment' — Serial No field (testID='add-payment-receipt-no') AUTO-FILLED #009 matching backend peek. Typed duplicate '#004' + amount 1 → tapped Save Payment → saw inline error '#004 is already used' under the Serial No field (PASS). Changed to #009, saved → ledger reloaded showing #009 + ₹1.00 Bal ₹5,001 at top. Opened Raki customer (different customer), tapped + Payment → auto-filled #010 (next tenant-wide consecutive) PASS. Saved #010 ₹2 → Raki ledger shows #010 + ₹2 at top. Reload + reopen Ravi ledger: #009 and #004 STILL present (persistence verified — serials do not change after save/refresh/reopen). customer/[id].tsx no longer displays any UI-computed dummy serial fallback — the ledger rows show the stored receiptNo (e.g. '#009' / '#004') not a 'Payment Received' placeholder. Cleanup: both test payments (#009 Ravi ₹1 and #010 Raki ₹2) deleted via DELETE /api/payments — soft-delete tombstones the serials, next peek now #011 (expected: tombstoned serials never recycle). No existing payment was modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Toast.tsx / Modal shadow props", "issue": "Pre-existing (iteration_60) RN-web console warnings: 'shadow* style props are deprecated. Use boxShadow' and 'props.pointerEvents is deprecated. Use style.pointerEvents'. Still present on web preview, benign on native. NOT introduced by this iteration — carry-over from iteration_60. Reference: /app/frontend/src/Toast.tsx:194 and :293-297."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_61_payment_serials.py",
+    "/app/test_reports/pytest/iteration_61.xml",
+    "/tmp/it61_20_customer_ledger.png",
+    "/tmp/it61_30_addpayment.png",
+    "/tmp/it61_40_dup_serial.png",
+    "/tmp/it61_41_after_save.png",
+    "/tmp/it61_50_raki_ledger.png",
+    "/tmp/it61_60_ravi_reopen.png"
+  ],
+  "action_items": [
+    "NONE blocking — Payment Serial feature (tenant-wide #NNN, atomic claim, concurrent-safe, duplicate 409 on PATCH, replay idempotent, no modification of existing data) works end-to-end on backend AND frontend.",
+    "OPTIONAL / informational: Ravi tenant currently has LEGACY LIVE duplicate serials (#001×2, #004×2, #006×2 within Ravi's rows — plus cross-tenant duplicates in the DB because GET /api/payments does not filter by adminId query param). These are the pre-migration per-customer serials and are explicitly left as-is per the spec. The new tenant-wide claim counter correctly skipped past max=8 to #009/#010 during our test, so no NEW duplicates were introduced. If the client wants, a one-shot resequencer could rewrite legacy rows — but that would VIOLATE the current 'do not modify existing payment records' requirement.",
+    "OPTIONAL: GET /api/payments route does not server-side filter by `adminId` query param (returns ALL tenants' payments). The frontend filters by scope client-side via listPayments(). Not a bug per spec, but worth noting if any future endpoint relies on server-side filtering."
+  ],
+  "critical_code_review_comments": [
+    "server.py:2286-2297 _payment_serial_seed(adm) — correct: prefers db.counters high-water-mark, falls back to max(receiptNo across ALL payments of this adminId including deleted). This is why tombstoned serials never recycle (spec requirement).",
+    "server.py:2300-2324 _claim_payment_serial — atomic DuplicateKeyError on unique _id='{adm}:{n}' makes concurrent claims race-free. Fallback payments scan at line 2316-2322 covers legacy rows that pre-date the reservations collection: if a legacy payment already owns the serial, the reservation is point to it and the claim returns False (so a fresh request moves on). Idempotent re-claim by same payment_id returns True (outbox replay).",
+    "server.py:2327-2343 _next_payment_serial — while-loop keeps incrementing the counter until a free number is found, which is the correct behaviour when a legacy un-reserved serial sits in the way. Counter is seeded only on first call.",
+    "server.py:2092-2108 POST payments — provided serial regex checked (#\\d+), if not free it falls through to _next_payment_serial. updatedAt bumped so devices resync the reassigned number.",
+    "server.py:2170-2181 PATCH payments.receiptNo — correctly rejects duplicate with 409 and malformed with 400. Different behaviour from POST (which silently reassigns) is deliberate: PATCH is an explicit user action, POST is a sync write.",
+    "server.py:1093-1102 GET /payments/next-serial — PEEK does NOT increment the counter (reads seed only), so repeated calls return the same number. customerId param is accepted but ignored (backward compat with older clients).",
+    "add-payment.tsx:120-154 — auto-fill effect: tries backend peek first (apiPeekPaymentSerial), falls back to local listPayments().max for offline. Correct ordering because backend counter is authoritative (counts tombstones).",
+    "add-payment.tsx:190-207 — client-side duplicate check runs BEFORE save, with edit-mode self-exclusion (p.id !== params.editId). Sets inline error 'is already used' matching the backend's PATCH 409 message. Nice consistency.",
+    "add-payment.tsx:173-186 — on save, if the field was cleared, derives a local next number before POSTing (backend will reassign if it clashes). receiptNoEdited flag prevents the auto-fill effect from stomping on a user-typed number.",
+    "customer/[id].tsx — ledger rows render row.receiptNo || 'Payment Received' at lines 1430 and 1816: the fallback is only shown when the stored receiptNo is EMPTY (pre-migration or sync pending), NEVER a UI-computed dummy serial. Confirmed live: all 3 existing + 1 new payment showed their real stored serial (#004, #006, #008, #009).",
+    "No ObjectId '_id' leakage in any payment response (strip_mongo_id used). All API routes correctly under /api prefix. No deprecated expo packages touched in this feature."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_61_payment_serials.py (new)",
+    "/app/test_reports/pytest/iteration_61.xml (new)",
+    "/app/test_reports/iteration_61.json (this file)"
+  ],
+  "success_rate": {"backend": "100% (15/15 pytest)", "frontend": "100% (auto-fill, inline duplicate error, consecutive tenant-wide across customers, persistence after reload/reopen all verified)"},
+  "seed_data_creation": "During backend tests: created ~30 throwaway payments under 8 unique THROWAWAY adminId values (TEST_adm_*); each test class cleans up its own payments via DELETE /api/payments. During frontend tests: added 2 payments under Ravi tenant (Ravi customer #009 ₹1, Raki customer #010 ₹2), both DELETED via API after verification. Final state: Ravi tenant has the SAME live payment count as before this iteration (verified by GET /payments). Serials #009 and #010 are tombstoned (correct per spec — never recycled). No existing payment's receiptNo or amount was modified at any point.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Payment Serial wiring (Jun 2026): backend _serial_num / _payment_serial_seed / _claim_payment_serial / _next_payment_serial in server.py:2281-2343. Collections: db.payment_serials (unique _id='{adm}:{n}', doc={paymentId}), db.counters (_id='payser:{adm}', seq=int). POST /api/payments auto-assigns if receiptNo missing OR silently reassigns if provided one clashes; PATCH /api/payments/{id} returns 409 on duplicate, 400 on malformed. GET /api/payments/next-serial?adminId=X peeks without incrementing (customerId query param accepted but ignored). Frontend: /app/frontend/app/add-payment.tsx testID='add-payment-receipt-no' auto-fills from apiPeekPaymentSerial; inline error '<#NNN> is already used' on duplicate. customer/[id].tsx shows stored receiptNo only (fallback 'Payment Received' when receiptNo is empty — NOT a UI-computed serial). Admin Ravi 9666505054/2288 works. Mobile viewport 390x844.",
+  "rca_of_issue": "N/A — feature works correctly. Timing/race-safety verified: 10 concurrent asyncio.gather POSTs across 10 different customers of one adminId all received distinct serials {#001..#010} because every candidate is claimed via unique _id in db.payment_serials before the payment is inserted. Replay idempotency verified: resending the same payment id after first POST does NOT consume a second serial (peek remains at next number)."
+}

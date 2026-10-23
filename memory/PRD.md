@@ -4361,3 +4361,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Jun 2026 — Undo Delete (DONE)
 - `src/undoDelete.ts`: trip/payment delete hidden immediately, real delete after 5s; toast "Undo" cancels. Wired in customer/[id].tsx, (tabs)/trips.tsx, trip-overview.tsx. Tested: iteration_60.
 - Jun 2026: Customer ledger metrics now 2x2 grid with new 'Total Payments' count card (ledger-payment-count).
+- Jun 2026: Payment serials now TENANT-WIDE (one #001.. series across all customers), atomic claim via db.payment_serials unique _id + counter payser:{adminId}; dup PATCH 409; legacy records untouched; UI dummy serial fallback removed. Tested: iteration_61.

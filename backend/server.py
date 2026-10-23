@@ -10,6 +10,7 @@ import logging
 import unicodedata
 import bcrypt
 from pymongo import ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -1091,24 +1092,13 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
 
 @api.get("/payments/next-serial")
 async def peek_next_payment_serial(
-    customerId: str, adminId: Optional[str] = None
+    customerId: Optional[str] = None, adminId: Optional[str] = None
 ):
-    """Read-only PEEK at the next per-customer payment serial (no
-    increment) — lets the Add Payment form pre-fill the exact number the
-    backend will assign, tombstoned serials included (never recycled)."""
+    """Read-only PEEK at the next payment serial (no increment). Serials
+    are TENANT-WIDE (client request, Jun 2026): one #001, #002… series
+    across all customers, tombstoned serials included (never recycled)."""
     adm = adminId or "singleton"
-    key = f"payser:{adm}:{customerId}"
-    counter = await db.counters.find_one({"_id": key})
-    seq = int((counter or {}).get("seq") or 0)
-    if not counter:
-        nums: List[int] = []
-        async for p in db.payments.find(
-            {"adminId": adm, "customerId": customerId}, {"receiptNo": 1}
-        ):
-            m = re.fullmatch(r"#0*(\d+)", str(p.get("receiptNo") or ""))
-            if m:
-                nums.append(int(m.group(1)))
-        seq = max(nums) if nums else 0
+    seq = await _payment_serial_seed(adm)
     return {"next": f"#{str(seq + 1).zfill(3)}"}
 
 
@@ -1132,13 +1122,12 @@ async def backfill_payment_serials(
             ],
         }
     ):
-        key = (p.get("adminId") or "singleton", p.get("customerId") or "")
-        groups.setdefault(key, []).append(p)
+        groups.setdefault(p.get("adminId") or "singleton", []).append(p)
     updated = 0
-    for (adm, cust), rows in groups.items():
+    for adm, rows in groups.items():
         rows.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("createdAt") or "")))
         for r in rows:
-            serial = await _next_payment_serial(adm, cust)
+            serial = await _next_payment_serial(adm, r.get("id"))
             await db.payments.update_one(
                 {"id": r["id"]},
                 {"$set": {"receiptNo": serial, "updatedAt": now_iso()}},
@@ -2101,30 +2090,22 @@ def make_crud(name: str, collection: str, ModelCls):
             # i.e. already complete, so it earns its DC at create.
             await _assign_dc_on_completion(payload, None, ("completed", "published"))
         if collection == "payments":
-            # PAYMENT SERIALS (client request, Oct 2026): every payment
-            # carries a REAL, stored, per-customer serial (#001, #002…)
-            # — never a UI-computed dummy. Missing serials are assigned
-            # atomically; a clashing provided serial (offline two-device
-            # race) is silently moved to the next free number, same as
-            # the DC create safety net (outbox replays can't show 409s).
+            # PAYMENT SERIALS (client request, Jun 2026): every payment
+            # carries a REAL, stored serial (#001, #002…) that is unique
+            # across the WHOLE business (all customers). The number is
+            # claimed atomically in `payment_serials` (unique _id), so two
+            # payments saved at the same moment can never share one; a
+            # clashing provided serial (offline / two-device race) silently
+            # moves to the next free number — outbox replays can't show 409s.
             adm = payload.get("adminId") or (actor or {}).get("id") or "singleton"
-            cust = payload.get("customerId") or ""
             provided = str(payload.get("receiptNo") or "").strip()
             if provided and not re.fullmatch(r"#\d+", provided):
                 raise HTTPException(400, "Receipt No must look like #001")
-            if provided:
-                clash = await db.payments.find_one(
-                    {
-                        "adminId": adm,
-                        "customerId": cust,
-                        "receiptNo": provided,
-                    }
-                )
-                payload["receiptNo"] = (
-                    await _next_payment_serial(adm, cust) if clash else provided
-                )
-            else:
-                payload["receiptNo"] = await _next_payment_serial(adm, cust)
+            if not (provided and await _claim_payment_serial(adm, provided, payload.get("id"))):
+                payload["receiptNo"] = await _next_payment_serial(adm, payload.get("id"))
+                if provided:
+                    # Server changed the number → bump so every device pulls it.
+                    payload["updatedAt"] = now_iso()
         await db[collection].insert_one(payload)
         # `insert_one` mutates `payload` in-place with the Mongo _id, so
         # strip it before returning (FastAPI can't serialize ObjectId).
@@ -2187,27 +2168,17 @@ def make_crud(name: str, collection: str, ModelCls):
             if (merged.get("dcNo") or "") != (target.get("dcNo") or ""):
                 body["dcNo"] = merged["dcNo"]
         if collection == "payments" and "receiptNo" in body:
-            # Manual receipt-serial edit (Oct 2026): must stay #NNN and
-            # unique within this customer — duplicates rejected outright.
+            # Manual receipt-serial edit: must stay #NNN and unique across
+            # the business — duplicates rejected outright.
             new_serial = str(body.get("receiptNo") or "").strip()
             old_serial = str(target.get("receiptNo") or "").strip()
             if new_serial != old_serial:
                 if new_serial and not re.fullmatch(r"#\d+", new_serial):
                     raise HTTPException(400, "Receipt No must look like #001")
-                if new_serial:
-                    clash = await db.payments.find_one(
-                        {
-                            "adminId": target.get("adminId"),
-                            "customerId": target.get("customerId"),
-                            "receiptNo": new_serial,
-                            "id": {"$ne": oid},
-                        }
-                    )
-                    if clash:
-                        raise HTTPException(
-                            409,
-                            f"{new_serial} is already used for this customer",
-                        )
+                if new_serial and not await _claim_payment_serial(
+                    target.get("adminId") or "singleton", new_serial, oid
+                ):
+                    raise HTTPException(409, f"{new_serial} is already used")
         await db[collection].update_one({"id": oid}, {"$set": body})
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
@@ -2307,41 +2278,68 @@ make_crud("system_notifications", "system_notifications", SystemNotification)
 # from the tenant's highest existing DC (deleted trips included — a
 # used DC is never recycled). Idempotent: a trip keeps its first DC
 # forever, so every device shows the SAME number after sync.
-async def _next_payment_serial(adm: str, customer_id: str) -> str:
-    """Next per-customer payment serial ("#001", "#002"…).
+def _serial_num(v: Any) -> Optional[int]:
+    m = re.fullmatch(r"#0*(\d+)", str(v or "").strip())
+    return int(m.group(1)) if m else None
 
-    Atomic per-(tenant, customer) counter in `db.counters`; seeds from
-    the highest serial already stored and self-heals past collisions
-    (same policy as `_next_dc_no`) — a used serial is never re-issued.
+
+async def _payment_serial_seed(adm: str) -> int:
+    """Current tenant-wide payment serial high-water mark (counter, or the
+    highest serial ever stored for this business, deleted rows included)."""
+    counter = await db.counters.find_one({"_id": f"payser:{adm}"})
+    if counter:
+        return int(counter.get("seq") or 0)
+    nums = [0]
+    async for p in db.payments.find({"adminId": adm}, {"receiptNo": 1}):
+        n = _serial_num(p.get("receiptNo"))
+        if n:
+            nums.append(n)
+    return max(nums)
+
+
+async def _claim_payment_serial(adm: str, serial: str, payment_id: Optional[str]) -> bool:
+    """Atomically reserve `serial` for one payment of this business.
+
+    The unique `_id` in `payment_serials` makes the claim race-free; the
+    payments scan covers legacy rows saved before reservations existed.
+    Re-claiming by the SAME payment (outbox replay / re-save) succeeds.
     """
-    key = f"payser:{adm}:{customer_id}"
-    counter = await db.counters.find_one({"_id": key})
-    if not counter:
-        nums: List[int] = []
-        async for p in db.payments.find(
-            {"adminId": adm, "customerId": customer_id}, {"receiptNo": 1}
-        ):
-            m = re.fullmatch(r"#0*(\d+)", str(p.get("receiptNo") or ""))
-            if m:
-                nums.append(int(m.group(1)))
-        await db.counters.update_one(
-            {"_id": key}, {"$max": {"seq": max(nums) if nums else 0}}, upsert=True
-        )
+    n = _serial_num(serial)
+    if not n:
+        return False
+    key = f"{adm}:{n}"
+    try:
+        await db.payment_serials.insert_one({"_id": key, "paymentId": payment_id})
+    except DuplicateKeyError:
+        owner = await db.payment_serials.find_one({"_id": key})
+        return bool(payment_id) and (owner or {}).get("paymentId") == payment_id
+    async for p in db.payments.find(
+        {"adminId": adm, "receiptNo": {"$regex": rf"^#0*{n}$"}}, {"id": 1}
+    ):
+        if p.get("id") != payment_id:
+            # Legacy holder — keep the reservation pointing at it.
+            await db.payment_serials.update_one({"_id": key}, {"$set": {"paymentId": p.get("id")}})
+            return False
+    await db.counters.update_one({"_id": f"payser:{adm}"}, {"$max": {"seq": n}}, upsert=True)
+    return True
+
+
+async def _next_payment_serial(adm: str, payment_id: Optional[str] = None) -> str:
+    """Next tenant-wide payment serial ("#001", "#002"…). Atomic counter in
+    `db.counters`, seeded from the highest serial already stored; every
+    candidate is claimed in `payment_serials`, so a used serial is never
+    re-issued (tombstoned payments keep theirs — same policy as DC)."""
+    key = f"payser:{adm}"
+    if not await db.counters.find_one({"_id": key}):
+        seed = await _payment_serial_seed(adm)
+        await db.counters.update_one({"_id": key}, {"$max": {"seq": seed}}, upsert=True)
     while True:
         doc = await db.counters.find_one_and_update(
-            {"_id": key},
-            {"$inc": {"seq": 1}},
-            upsert=True,
+            {"_id": key}, {"$inc": {"seq": 1}}, upsert=True,
             return_document=ReturnDocument.AFTER,
         )
         cand = f"#{str(doc['seq']).zfill(3)}"
-        # Never recycle: tombstoned payments may still appear on old
-        # statements/PDFs, so their serials stay taken forever (same
-        # policy as DC numbers).
-        clash = await db.payments.find_one(
-            {"adminId": adm, "customerId": customer_id, "receiptNo": cand}
-        )
-        if not clash:
+        if await _claim_payment_serial(adm, cand, payment_id):
             return cand
 
 

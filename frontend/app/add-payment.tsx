@@ -15,7 +15,7 @@ import {
   getMyAdminScope,
   getPayment,
   listCustomers,
-  listPaymentsForCustomer,
+  listPayments,
   settleInvoicesForCustomer,
   updatePayment,
 } from "../src/store";
@@ -133,7 +133,8 @@ export default function AddPaymentScreen() {
         /* offline — fall through to the local estimate */
       }
       try {
-        const list = await listPaymentsForCustomer(customerId);
+        // Serials are business-wide (Jun 2026) — scan ALL payments.
+        const list = await listPayments();
         if (cancelled) return;
         // Respect any stored serials too: the next number is one past the
         // highest "#00N" already stored, so edited serials never get reused.
@@ -141,7 +142,7 @@ export default function AddPaymentScreen() {
           const m = (p.receiptNo || "").match(/^#0*(\d+)$/);
           return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
         }, 0);
-        const next = Math.max(maxStored, list.length) + 1;
+        const next = maxStored + 1;
         setReceiptNo(`#${String(next).padStart(3, "0")}`);
       } catch {
         /* leave blank — the backend assigns on save */
@@ -172,29 +173,33 @@ export default function AddPaymentScreen() {
       let finalReceipt = receiptNo.trim();
       if (!finalReceipt) {
         try {
-          const list0 = await listPaymentsForCustomer(customerId!);
+          const list0 = await listPayments();
           const maxStored0 = list0.reduce((mx, p) => {
             const m = (p.receiptNo || "").match(/^#0*(\d+)$/);
             return m ? Math.max(mx, parseInt(m[1], 10)) : mx;
           }, 0);
-          finalReceipt = `#${String(Math.max(maxStored0, list0.length) + 1).padStart(3, "0")}`;
+          finalReceipt = `#${String(maxStored0 + 1).padStart(3, "0")}`;
           setReceiptNo(finalReceipt);
         } catch {
           /* backend assigns on sync */
         }
       }
-      // Serial numbers are per-customer and must NEVER repeat — the
+      // Serial numbers are business-wide and must NEVER repeat — the
       // auto-fill already picks the next free number, so this guards
       // hand-typed duplicates (edit mode excludes the payment itself).
       if (finalReceipt) {
-        const existing = await listPaymentsForCustomer(customerId!);
+        const num = (v?: string | null) => {
+          const m = (v || "").match(/^#0*(\d+)$/);
+          return m ? parseInt(m[1], 10) : -1;
+        };
+        const existing = await listPayments();
         const clash = existing.some(
-          (p) => p.receiptNo === finalReceipt && p.id !== params.editId,
+          (p) => num(p.receiptNo) === num(finalReceipt) && p.id !== params.editId,
         );
         if (clash) {
           setErrors((x) => ({
             ...x,
-            receipt: `${finalReceipt} is already used for this customer`,
+            receipt: `${finalReceipt} is already used`,
           }));
           setSaving(false);
           return;
