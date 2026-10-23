@@ -349,6 +349,20 @@ export default function CustomerLedgerScreen() {
     }
   };
 
+  /** Back from View Statements (client request, Jun 2026): the Search /
+   *  Date filter chosen there must NEVER leak into the Customer Details
+   *  screen — reset everything so the main ledger shows all data again. */
+  const closeStmtList = () => {
+    setStmtListOpen(false);
+    setStmtFilterSheetOpen(false);
+    setStmtRangeOpen(false);
+    setStmtSearch("");
+    setStmtFilter("all");
+    setFilterMode("all");
+    setFilterFrom("");
+    setFilterTo("");
+  };
+
   /** Apply the custom From/To range picked via the date cards. */
   const applyStmtRange = () => {
     const fromOk = ddmmyyyyToIsoDate(stmtRangeFrom);
@@ -1617,7 +1631,7 @@ export default function CustomerLedgerScreen() {
         navigationBarTranslucent
         visible={stmtListOpen}
         animationType="slide"
-        onRequestClose={() => setStmtListOpen(false)}
+        onRequestClose={closeStmtList}
         presentationStyle="fullScreen"
       >
         <View
@@ -1630,7 +1644,7 @@ export default function CustomerLedgerScreen() {
           <View style={styles.pdfPreviewHead}>
             <Pressable
               testID="stmt-list-close"
-              onPress={() => setStmtListOpen(false)}
+              onPress={closeStmtList}
               hitSlop={8}
               style={styles.pdfPreviewClose}
             >

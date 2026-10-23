@@ -4367,3 +4367,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Rotate button (↻, testID <preview>-rotate) in BillPhotoPreview; 90° steps, frame refits to rotated aspect, zoom resets on rotate. Share/Download keep original file.
 - Jun 2026: Share/Download export the photo as rotated (expo-image-manipulator rotate before share/save; original untouched).
 - Jun 2026: Swipe All Photos — BillPhotoPreview accepts photos[]+initialIndex; openTripPhotos(trip, field) builds Bill/Royalty/POD list; swipe (not zoomed) or ‹ › buttons, counter i/n, title + dots. Used in Trips tab & Customer ledger.
+- Jun 2026: Back from View Statements (closeStmtList) resets statement search + date filter so Customer Details always shows full data.
