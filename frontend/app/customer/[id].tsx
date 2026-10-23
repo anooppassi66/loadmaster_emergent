@@ -421,14 +421,15 @@ export default function CustomerLedgerScreen() {
       // time and never rewritten, so no dummy/current timestamps are
       // involved. Legacy rows without createdAt fall back to their
       // transaction date (a real value, not the current time).
-      const ac = a.createdAt || a.date || "";
-      const bc = b.createdAt || b.date || "";
-      if (ac !== bc) return ac > bc ? -1 : 1;
-      // Deterministic tie-break for identical timestamps: transaction
-      // date, then DC serial (highest first).
+      // DATE-WISE (client request, Jun 2026): group by the transaction's
+      // own date (DC date / payment date, local day) — latest day first;
+      // inside a day the most recently SAVED entry comes first.
       const da = dayKey(a.date);
       const db = dayKey(b.date);
       if (da !== db) return da > db ? -1 : 1;
+      const ac = a.createdAt || a.date || "";
+      const bc = b.createdAt || b.date || "";
+      if (ac !== bc) return ac > bc ? -1 : 1;
       const na = dcNum(a);
       const nb = dcNum(b);
       return nb - na;
@@ -511,7 +512,7 @@ export default function CustomerLedgerScreen() {
         at: q.createdAt || "",
         amt: Number(q.total) || 0,
       })),
-    ].sort((a, b) => (a.at || a.date).localeCompare(b.at || b.date)); // saved-time order, same as the list
+    ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date))); // same order as the list
     // Age is counted from the trip's CREATED date (createdAt) — day of
     // creation = "Today", then 1, 2, 3… days, rolling over automatically
     // at midnight (todayKey). Only falls back to the trip date when a
@@ -527,18 +528,19 @@ export default function CustomerLedgerScreen() {
         map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
         continue;
       }
-      const c = d.at ? new Date(d.at) : new Date(`${String(d.date).slice(0, 10)}T00:00:00`);
+      // Due date = transaction date (local day) + credit days.
+      const c = new Date(d.date || d.at);
       const created = isNaN(c.getTime())
         ? today
         : new Date(c.getFullYear(), c.getMonth(), c.getDate());
-      const age = Math.max(0, Math.round((today.getTime() - created.getTime()) / 86400000));
+      const age = Math.round((today.getTime() - created.getTime()) / 86400000);
       // Zoho Books wording: due on the trip's created day (+ credit days
       // if the customer has terms), then "OVERDUE BY N DAYS" counting up
       // automatically every day.
       const over = age - credit;
       const dayWord = (n: number) => `${n} DAY${n === 1 ? "" : "S"}`;
       if (over > 0) {
-        map.set(d.id, { label: `OVERDUE BY ${dayWord(over)}`, tone: "overdue", due });
+        map.set(d.id, { label: `${dayWord(over)} OVERDUE`, tone: "overdue", due });
       } else if (paid > 0) {
         map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due });
       } else if (over === 0) {
@@ -1432,8 +1434,7 @@ export default function CustomerLedgerScreen() {
                 // the same key the list is sorted by (client request,
                 // Oct 2026) — so a backdated trip added today still sits
                 // under today's heading and headings never fragment.
-                const rowDay = (r: Row) =>
-                  formatDate((r as { createdAt?: string }).createdAt || r.date);
+                const rowDay = (r: Row) => formatDate(r.date);
                 const showDayHdr = !prev || rowDay(prev) !== rowDay(row);
                 const bal = balanceByRow.get(`${row.kind}:${row.id}`) ?? 0;
                 const createdAt = (row as { createdAt?: string }).createdAt || "";
@@ -1475,7 +1476,7 @@ export default function CustomerLedgerScreen() {
                       <View style={styles.dayDivider}>
                         <View style={styles.dayDividerLine} />
                         <Text style={styles.dayDividerLabel}>
-                          {dayLabel(createdAt || row.date)}
+                          {dayLabel(row.date)}
                         </Text>
                         <View style={styles.dayDividerLine} />
                       </View>
@@ -1509,7 +1510,7 @@ export default function CustomerLedgerScreen() {
                           ) : null}
                         </View>
                         <Text style={styles.cardMetaRight}>
-                          {formatDate(createdAt || row.date)}
+                          {formatDate(row.date)}
                           {time ? `  ${time}` : ""}
                         </Text>
                       </View>
@@ -1553,11 +1554,6 @@ export default function CustomerLedgerScreen() {
                                 return (
                                   <View style={styles.statusRow} testID={`trip-status-${row.id}`}>
                                     <Text style={[styles.statusText, { color: c }]}>{st.label}</Text>
-                                    {st.tone !== "paid" && st.due < row.amount - 0.5 ? (
-                                      <Text style={styles.statusDue}>
-                                        {formatCurrency(st.due)} due
-                                      </Text>
-                                    ) : null}
                                   </View>
                                 );
                               })()}
@@ -1620,11 +1616,6 @@ export default function CustomerLedgerScreen() {
                                     <Text style={[styles.statusText, { color: STATUS_COLORS[st.tone] }]}>
                                       {st.label}
                                     </Text>
-                                    {st.tone !== "paid" && st.due < (Number(row.total) || 0) - 0.5 ? (
-                                      <Text style={styles.statusDue}>
-                                        {formatCurrency(st.due)} due
-                                      </Text>
-                                    ) : null}
                                   </View>
                                 );
                               })()}
@@ -3845,7 +3836,6 @@ const styles = StyleSheet.create({
   },
   statusRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
   statusText: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3 },
-  statusDue: { fontSize: 10.5, fontWeight: "700", color: colors.muted },
   podToggleRow: {
     flexDirection: "row",
     alignItems: "center",

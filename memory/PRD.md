@@ -4379,3 +4379,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Invoice-wise payment — Add Payment 'AGAINST INVOICE' chips (Auto / pending invoices, prefill due); invoice-linked payments settle that invoice first in customer status badges; edit keeps invoiceId. Tested: iteration_65.
 - Jun 2026: Customer ledger day headers + card date now use createdAt (real saved time), 12-hour hh:mm AM/PM built manually; sort already createdAt desc.
 - Jun 2026 FIX: Customer ledger running 'Bal' now follows the displayed saved-time order (rows reversed), so top card = Net Balance.
+- Jun 2026: Customer ledger now DATE-WISE: grouped & sorted by transaction date (DC/payment date) desc, saved time desc within day; card shows txn date + saved 12h time; status from due date: DUE TODAY / N DAY(S) OVERDUE / DUE IN N DAYS; removed '₹ due' text.
