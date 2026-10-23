@@ -13,6 +13,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  Switch,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
@@ -69,6 +70,7 @@ type Row =
   | ({ kind: "payment" } & Payment)
   | ({ kind: "invoice" } & QuoteRecord);
 
+const POD_PDF_KEY = "lm.statementPdf.showPod";
 // AsyncStorage key remembering the last GST rate used in the
 // "Convert Trips to GST Invoice" sheet.
 const GST_RATE_KEY = "gsm:convert_gst_pct";
@@ -582,6 +584,20 @@ export default function CustomerLedgerScreen() {
    * path use. Kept in one place so the customer sees the exact same
    * document you just previewed on screen.
    */
+  // Statement PDF "POD photos" On/Off (Jun 2026) — remembered per device.
+  const [showPodInPdf, setShowPodInPdf] = useState(true);
+  useEffect(() => {
+    AsyncStorage.getItem(POD_PDF_KEY)
+      .then((v) => {
+        if (v === "0") setShowPodInPdf(false);
+      })
+      .catch(() => {});
+  }, []);
+  const toggleShowPod = (v: boolean) => {
+    setShowPodInPdf(v);
+    AsyncStorage.setItem(POD_PDF_KEY, v ? "1" : "0").catch(() => {});
+  };
+
   const buildCurrentLedgerHtml = () => {
     if (!customer) return "";
     // GST customers get the Zoho-style Statement of Accounts (invoices +
@@ -632,6 +648,7 @@ export default function CustomerLedgerScreen() {
       materials,
       vehicles,
       drivers,
+      showPod: showPodInPdf,
     });
   };
 
@@ -1913,6 +1930,18 @@ export default function CustomerLedgerScreen() {
               });
             })()}
           </ScrollView>
+
+          <View style={styles.podToggleRow}>
+            <Ionicons name="images-outline" size={18} color={colors.brand} />
+            <Text style={styles.podToggleText}>Show POD photos in PDF</Text>
+            <Switch
+              testID="stmt-pod-toggle"
+              value={showPodInPdf}
+              onValueChange={toggleShowPod}
+              trackColor={{ true: colors.brand, false: colors.border }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
 
           {/* Actions — Preview opens the PDF preview; Share → WhatsApp;
               Download → PDF via the OS share sheet (web: Save-as-PDF tab). */}
@@ -3693,6 +3722,17 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
+  podToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  podToggleText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },
   stmtActBar: {
     flexDirection: "row",
     gap: spacing.md,

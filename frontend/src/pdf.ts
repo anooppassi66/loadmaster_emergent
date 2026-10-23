@@ -100,6 +100,8 @@ export function buildLedgerHTML(input: {
   materials: Material[];
   vehicles: Vehicle[];
   drivers?: { id: string; name: string }[];
+  /** Show the small POD Front photo under trip rows (default ON). */
+  showPod?: boolean;
 }): string {
   const { customer, payments, materials } = input;
   const invoices = input.invoices || [];
@@ -178,7 +180,7 @@ export function buildLedgerHTML(input: {
         dateLabel: dayMon(r.date),
         details: `${materialName(r.materialId, r.materialName)}${qtyRate}${site ? ` ${site}` : ""}`,
         bill: !!r.billPhoto,
-        pod: podFront(r),
+        pod: input.showPod === false ? undefined : podFront(r),
         debit: r.amount,
         credit: 0,
         balAfter: bal,
