@@ -33,7 +33,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { PickerModal } from "../../src/Picker";
 import { DateField } from "../../src/DateField";
-import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -140,8 +140,7 @@ export default function TripsScreen() {
   );
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
-  const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
-  const [previewTitle, setPreviewTitle] = useState("Bill");
+  const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
   // Trip Route details popup — opened from the 📏 km chip on a card;
   // read-only Loading Point + Site Location details.
   const [routeInfo, setRouteInfo] = useState<Trip | null>(null);
@@ -1087,7 +1086,7 @@ export default function TripsScreen() {
                 {item.billPhoto ? (
                   <Pressable
                     testID={`trip-weigh-slip-${item.id}`}
-                    onPress={() => { setPreviewTitle("Bill"); setBillPreview(item.billPhoto); }}
+                    onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1117,7 +1116,7 @@ export default function TripsScreen() {
                 {item.royaltyPhoto ? (
                   <Pressable
                     testID={`trip-royalty-${item.id}`}
-                    onPress={() => { setPreviewTitle("Royalty Bill"); setBillPreview(item.royaltyPhoto); }}
+                    onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1137,7 +1136,7 @@ export default function TripsScreen() {
                 {item.podPhoto ? (
                   <Pressable
                     testID={`trip-pod-${item.id}`}
-                    onPress={() => { setPreviewTitle("POD Photo"); setBillPreview(item.podPhoto); }}
+                    onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
                     hitSlop={6}
                     style={({ pressed }) => [
                       styles.viewDocBtn,
@@ -1237,10 +1236,10 @@ export default function TripsScreen() {
 
       <BillPhotoPreview
         testID="trips-bill-preview"
-        title={previewTitle}
-        uri={billPreview}
-        visible={!!billPreview}
-        onClose={() => setBillPreview(undefined)}
+        photos={photoView?.photos}
+        initialIndex={photoView?.index}
+        visible={!!photoView}
+        onClose={() => setPhotoView(null)}
       />
 
       {/* Trip Route details — read-only popup opened from the 📏 km

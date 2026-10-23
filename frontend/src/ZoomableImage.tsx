@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Image, StyleSheet } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -19,8 +20,11 @@ export function ZoomableImage({
   width,
   height,
   rotation = 0,
+  onSwipe,
   testID,
 }: {
+  /** Called with -1 / +1 on a horizontal swipe while NOT zoomed. */
+  onSwipe?: (dir: number) => void;
   uri: string;
   width: number;
   height: number;
@@ -74,9 +78,17 @@ export function ZoomableImage({
       tx.value = clamp(savedTx.value + e.translationX, scale.value, width);
       ty.value = clamp(savedTy.value + e.translationY, scale.value, height);
     })
-    .onEnd(() => {
+    .onEnd((e) => {
       savedTx.value = tx.value;
       savedTy.value = ty.value;
+      if (
+        onSwipe &&
+        scale.value <= 1.01 &&
+        Math.abs(e.translationX) > 50 &&
+        Math.abs(e.translationX) > Math.abs(e.translationY)
+      ) {
+        scheduleOnRN(onSwipe, e.translationX < 0 ? 1 : -1);
+      }
     });
 
   const doubleTap = Gesture.Tap()

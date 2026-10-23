@@ -71,17 +71,44 @@ function webDownload(uri: string, name: string) {
   a.remove();
 }
 
+export type PreviewPhoto = { uri: string; title: string };
+
+const TRIP_PHOTO_FIELDS = [
+  ["billPhoto", "Bill"],
+  ["royaltyPhoto", "Royalty Bill"],
+  ["podPhoto", "POD Photo"],
+] as const;
+
+/** All photos of one trip (Bill · Royalty · POD) for a swipeable preview,
+ *  opened at the one the user tapped. */
+export function openTripPhotos(
+  trip: { billPhoto?: string | null; royaltyPhoto?: string | null; podPhoto?: string | null },
+  field: (typeof TRIP_PHOTO_FIELDS)[number][0],
+): { photos: PreviewPhoto[]; index: number } {
+  const photos: PreviewPhoto[] = [];
+  let index = 0;
+  for (const [k, title] of TRIP_PHOTO_FIELDS) {
+    const uri = trip[k];
+    if (!uri) continue;
+    if (k === field) index = photos.length;
+    photos.push({ uri, title });
+  }
+  return { photos, index };
+}
+
 type Notice =
   | { kind: "ok" | "err"; text: string }
   | { kind: "perm"; text: string; settings: boolean }
   | null;
 
 export function BillPhotoPreview({
-  uri,
+  uri: singleUri,
   visible,
   onClose,
   testID,
-  title,
+  title: singleTitle,
+  photos: photoList,
+  initialIndex = 0,
 }: {
   uri?: string;
   visible: boolean;
@@ -89,7 +116,25 @@ export function BillPhotoPreview({
   testID?: string;
   /** Used for the shared / downloaded file name, e.g. "POD Photo". */
   title?: string;
+  /** Several photos → swipe left/right between them (1 / 3, 2 / 3…). */
+  photos?: PreviewPhoto[];
+  initialIndex?: number;
 }) {
+  const photos: PreviewPhoto[] =
+    photoList ?? (singleUri ? [{ uri: singleUri, title: singleTitle || "Photo" }] : []);
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (visible) setIndex(Math.min(initialIndex, Math.max(0, photos.length - 1)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, initialIndex]);
+  const current = photos[index];
+  const uri = current?.uri;
+  const title = current?.title ?? singleTitle;
+  const total = photos.length;
+  const go = (d: number) => {
+    if (total < 2) return;
+    setIndex((i) => Math.min(total - 1, Math.max(0, i + d)));
+  };
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const [ratio, setRatio] = useState(0.75);
@@ -116,7 +161,7 @@ export function BillPhotoPreview({
 
   // Fit inside the screen below the action row, keeping aspect ratio.
   const maxW = win.width - spacing.lg * 2;
-  const maxH = win.height - insets.top - insets.bottom - 150;
+  const maxH = win.height - insets.top - insets.bottom - (total > 1 ? 220 : 150);
   // Sideways photos (90° / 270°) swap their on-screen aspect ratio.
   const shown = rotation % 180 ? 1 / ratio : ratio;
   let w = maxW;
@@ -254,7 +299,9 @@ export function BillPhotoPreview({
         />
         <View style={[s.topRow, { paddingTop: Math.max(insets.top, spacing.md) + spacing.md }]}>
           <View style={s.counter}>
-            <Text style={s.counterText}>{uri ? "1 / 1" : "0 / 0"}</Text>
+            <Text style={s.counterText} testID={testID ? `${testID}-counter` : undefined}>
+              {total ? `${index + 1} / ${total}` : "0 / 0"}
+            </Text>
           </View>
           <View style={s.actions}>
             <CircleBtn
@@ -297,6 +344,7 @@ export function BillPhotoPreview({
                 width={w}
                 height={h}
                 rotation={rotation}
+                onSwipe={go}
                 testID={testID ? `${testID}-image` : undefined}
               />
             </View>
@@ -306,6 +354,38 @@ export function BillPhotoPreview({
               <Text style={s.empty}>No photo attached</Text>
             </View>
           )}
+          {total > 1 ? (
+            <View style={s.navRow}>
+              <Pressable
+                testID={testID ? `${testID}-prev` : undefined}
+                onPress={() => go(-1)}
+                disabled={index === 0}
+                hitSlop={8}
+                style={[s.navBtn, index === 0 && { opacity: 0.3 }]}
+              >
+                <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+              </Pressable>
+              <View style={{ alignItems: "center", gap: 6 }}>
+                <Text style={s.photoTitle} testID={testID ? `${testID}-title` : undefined}>
+                  {title}
+                </Text>
+                <View style={s.dots}>
+                  {photos.map((p, i) => (
+                    <View key={p.title + i} style={[s.dot, i === index && s.dotOn]} />
+                  ))}
+                </View>
+              </View>
+              <Pressable
+                testID={testID ? `${testID}-next` : undefined}
+                onPress={() => go(1)}
+                disabled={index === total - 1}
+                hitSlop={8}
+                style={[s.navBtn, index === total - 1 && { opacity: 0.3 }]}
+              >
+                <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          ) : null}
           {uri ? (
             <Text style={s.zoomHint}>Pinch or double-tap to zoom · ↻ to rotate (shares as shown)</Text>
           ) : null}
@@ -478,6 +558,25 @@ const s = StyleSheet.create({
       default: { boxShadow: "0px 8px 28px rgba(0,0,0,0.45)" } as any,
     }),
   },
+  navRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    alignSelf: "stretch",
+    marginTop: spacing.md,
+  },
+  navBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  photoTitle: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  dots: { flexDirection: "row", gap: 6 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.35)" },
+  dotOn: { backgroundColor: "#FFFFFF", width: 18 },
   zoomHint: {
     color: "rgba(255,255,255,0.6)",
     fontSize: 12,

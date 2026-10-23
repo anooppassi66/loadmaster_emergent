@@ -61,7 +61,7 @@ import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
 import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, sharePdf, shareToWhatsApp } from "../../src/pdf";
-import { BillPhotoPreview } from "../../src/BillPhotoPreview";
+import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
 type Row =
@@ -143,8 +143,7 @@ export default function CustomerLedgerScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
-  const [billPreview, setBillPreview] = useState<string | undefined>(undefined);
-  const [previewTitle, setPreviewTitle] = useState("Bill");
+  const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
   // Full-screen preview of the statement HTML. Users tap "View Statements" to
   // open it, review the ledger, then tap "Share to Customer" inside
   // the preview to send the same PDF over WhatsApp.
@@ -2122,7 +2121,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row;
                     if (r && r.kind === "trip" && r.billPhoto)
-                      { setPreviewTitle("Bill"); setBillPreview(r.billPhoto); }
+                      setPhotoView(openTripPhotos(r, "billPhoto"))
                   },
                 },
               ]
@@ -2140,7 +2139,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row as Trip | null;
                     if (r && r.kind === "trip" && r.royaltyPhoto)
-                      { setPreviewTitle("Royalty Bill"); setBillPreview(r.royaltyPhoto); }
+                      setPhotoView(openTripPhotos(r, "royaltyPhoto"))
                   },
                 },
               ]
@@ -2156,7 +2155,7 @@ export default function CustomerLedgerScreen() {
                   onPress: () => {
                     const r = rowSheet.row as Trip | null;
                     if (r && r.kind === "trip" && r.podPhoto)
-                      { setPreviewTitle("POD Photo"); setBillPreview(r.podPhoto); }
+                      setPhotoView(openTripPhotos(r, "podPhoto"))
                   },
                 },
               ]
@@ -2270,10 +2269,10 @@ export default function CustomerLedgerScreen() {
       {/* Bill Photo Preview Modal */}
       <BillPhotoPreview
         testID="ledger-bill-preview"
-        title={previewTitle}
-        uri={billPreview}
-        visible={!!billPreview}
-        onClose={() => setBillPreview(undefined)}
+        photos={photoView?.photos}
+        initialIndex={photoView?.index}
+        visible={!!photoView}
+        onClose={() => setPhotoView(null)}
       />
 
       {/* Full-screen Statement PDF preview */}
