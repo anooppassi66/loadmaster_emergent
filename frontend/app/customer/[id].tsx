@@ -1195,6 +1195,13 @@ export default function CustomerLedgerScreen() {
               tint={colors.brand}
               testID="ledger-trip-count"
             />
+            <Metric
+              icon="wallet"
+              label="Total Payments"
+              value={String(filteredPayments.length)}
+              tint={colors.success}
+              testID="ledger-payment-count"
+            />
           </View>
 
           {totals.opening !== 0 ? (
@@ -2980,6 +2987,7 @@ const styles = StyleSheet.create({
   },
   metricsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "stretch",
     borderRadius: radius.md,
     gap: 8,
@@ -2991,7 +2999,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.sm,
   },
   metricCard: {
-    flex: 1,
+    // 2×2 grid (client request, Jun 2026) — two cards per row.
+    flexBasis: "45%",
+    flexGrow: 1,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
