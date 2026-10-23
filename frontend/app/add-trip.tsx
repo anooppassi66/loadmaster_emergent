@@ -1,6 +1,6 @@
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { MultiPhotoField } from "../src/MultiPhotoField";
-import { tripPodPhotos } from "../src/BillPhotoPreview";
+import { podItemsPatch, tripPodItems, type PodItem } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -134,7 +134,7 @@ export default function AddTripScreen() {
   // Optional proof-of-delivery photo on the SALE card (client request,
   // Oct 2026) — same podPhoto field the End Trip sheet writes.
   // Multiple POD photos (Jun 2026) — front, back and any others.
-  const [podPhotos, setPodPhotos] = useState<string[]>([]);
+  const [podItems, setPodItems] = useState<PodItem[]>([]);
   const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
     undefined,
   );
@@ -490,7 +490,7 @@ export default function AddTripScreen() {
       setDcNo(t.dcNo || "");
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
-      setPodPhotos(tripPodPhotos(t));
+      setPodItems(tripPodItems(t));
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
       setDeliveryLat(t.deliveryLat ?? null);
@@ -923,8 +923,7 @@ export default function AddTripScreen() {
       dcNo: dcToSave,
       billPhoto,
       royaltyPhoto,
-      podPhoto: podPhotos[0] ?? null,
-      podPhotos,
+      ...podItemsPatch(podItems),
       siteLandmark,
       loadingPointId: loadingPointId || null,
       loadingPointName: selectedLp?.name || undefined,
@@ -1695,9 +1694,9 @@ export default function AddTripScreen() {
               <MultiPhotoField
                 testID="add-trip-pod-photo"
                 label="POD Photos (Optional)"
-                titlePrefix="POD Photo"
-                values={podPhotos}
-                onChange={setPodPhotos}
+                titlePrefix="POD"
+                items={podItems}
+                onChange={setPodItems}
               />
             </View>
           </View>

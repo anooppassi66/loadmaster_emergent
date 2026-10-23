@@ -87,6 +87,7 @@ export function openTripPhotos(
     royaltyPhoto?: string | null;
     podPhoto?: string | null;
     podPhotos?: string[] | null;
+    podPhotoLabels?: string[] | null;
   },
   field: (typeof TRIP_PHOTO_FIELDS)[number][0],
 ): { photos: PreviewPhoto[]; index: number } {
@@ -94,10 +95,10 @@ export function openTripPhotos(
   let index = 0;
   for (const [k, title] of TRIP_PHOTO_FIELDS) {
     if (k === "podPhoto") {
-      const pods = tripPodPhotos(trip);
+      const pods = tripPodItems(trip);
       if (field === k && pods.length) index = photos.length;
-      pods.forEach((uri, i) =>
-        photos.push({ uri, title: pods.length > 1 ? `${title} ${i + 1}` : title }),
+      pods.forEach((p, i) =>
+        photos.push({ uri: p.uri, title: `POD ${p.label}${pods.length > 1 ? ` (${i + 1})` : ""}` }),
       );
       continue;
     }
@@ -109,15 +110,35 @@ export function openTripPhotos(
   return { photos, index };
 }
 
-/** Every POD photo of a trip — the multi-photo list plus the legacy
- *  single `podPhoto` (End Trip sheet) when it isn't already in it. */
-export function tripPodPhotos(trip: {
+export type PodLabel = "Front" | "Back" | "Other";
+export type PodItem = { uri: string; label: PodLabel };
+export const POD_LABELS: PodLabel[] = ["Front", "Back", "Other"];
+
+/** Every POD photo of a trip with its Front / Back / Other tag — the
+ *  multi-photo list plus the legacy single `podPhoto` (older trips). */
+export function tripPodItems(trip: {
   podPhoto?: string | null;
   podPhotos?: string[] | null;
-}): string[] {
+  podPhotoLabels?: string[] | null;
+}): PodItem[] {
   const list = (trip.podPhotos || []).filter(Boolean);
-  if (trip.podPhoto && !list.includes(trip.podPhoto)) list.unshift(trip.podPhoto);
-  return list;
+  const labels = trip.podPhotoLabels || [];
+  const items: PodItem[] = list.map((uri, i) => ({
+    uri,
+    label: (POD_LABELS as string[]).includes(labels[i]) ? (labels[i] as PodLabel) : "Other",
+  }));
+  if (trip.podPhoto && !list.includes(trip.podPhoto))
+    items.unshift({ uri: trip.podPhoto, label: "Front" });
+  return items;
+}
+
+/** Trip fields to save for a POD list (podPhoto mirrors the first). */
+export function podItemsPatch(items: PodItem[]) {
+  return {
+    podPhoto: items[0]?.uri ?? null,
+    podPhotos: items.map((x) => x.uri),
+    podPhotoLabels: items.map((x) => x.label),
+  };
 }
 
 type Notice =

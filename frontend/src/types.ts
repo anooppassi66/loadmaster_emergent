@@ -111,6 +111,7 @@ export type Trip = {
   podPhoto?: string;
   /** Multiple POD photos (Jun 2026); podPhoto mirrors the first. */
   podPhotos?: string[];
+  podPhotoLabels?: string[];
   siteLandmark?: string;
   /** ID of the LoadingPoint (origin) the trip started from. */
   loadingPointId?: string | null;

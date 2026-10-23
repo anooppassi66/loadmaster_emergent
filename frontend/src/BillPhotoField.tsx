@@ -90,7 +90,13 @@ export function BillPhotoField({
   compact = false,
   hideLabel = false,
   emptyText = "Choose Photo",
+  onChangeMany,
+  maxSelect = 1,
 }: {
+  /** Multi-select mode: gallery picks up to `maxSelect` photos at once
+   *  and they are delivered together here (camera still adds one). */
+  onChangeMany?: (uris: string[]) => void;
+  maxSelect?: number;
   label: string;
   /** Hide the field's own label (parent renders its own header). */
   hideLabel?: boolean;
@@ -135,6 +141,13 @@ export function BillPhotoField({
     setImgFailed(false);
   }, [value]);
 
+  const multi = !!onChangeMany && maxSelect > 1;
+  const deliver = (uris: string[]) => {
+    if (!uris.length) return;
+    if (onChangeMany) onChangeMany(uris);
+    else onChange(uris[0]);
+  };
+
   const pickFromWeb = async (fromCamera = false) => {
     // The mobile browser HIDES the document while its camera / file
     // picker UI is open, and the App Lock gate reads that as the user
@@ -148,6 +161,7 @@ export function BillPhotoField({
           const input = document.createElement("input");
           input.type = "file";
           input.accept = "image/*";
+          if (multi && !fromCamera) input.multiple = true;
           // Mobile browsers open the camera directly when `capture` is
           // set; desktop browsers just show the regular file picker.
           if (fromCamera) input.setAttribute("capture", "environment");
@@ -158,12 +172,16 @@ export function BillPhotoField({
             resolve();
           };
           input.onchange = async (e: any) => {
-            const file: File | undefined = e.target.files?.[0];
-            if (!file) return done();
+            const files: File[] = Array.from(e.target.files || []).slice(
+              0,
+              Math.max(1, maxSelect),
+            ) as File[];
+            if (!files.length) return done();
             setBusy(true);
             try {
-              const compressed = await compressImageOnWeb(file);
-              onChange(compressed);
+              const out: string[] = [];
+              for (const file of files) out.push(await compressImageOnWeb(file));
+              deliver(out);
             } finally {
               setBusy(false);
               done();
@@ -204,12 +222,17 @@ export function BillPhotoField({
         const res = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ImagePicker.MediaTypeOptions.Images,
           quality: 0.7,
+          ...(multi
+            ? { allowsMultipleSelection: true, selectionLimit: maxSelect, orderedSelection: true }
+            : {}),
         });
         if (res.canceled) return;
-        const asset = res.assets?.[0];
-        if (!asset?.uri) return;
-        const compressed = await toCompressedDataUri(asset.uri);
-        onChange(compressed || asset.uri);
+        const out: string[] = [];
+        for (const asset of (res.assets || []).slice(0, Math.max(1, maxSelect))) {
+          if (!asset?.uri) continue;
+          out.push((await toCompressedDataUri(asset.uri)) || asset.uri);
+        }
+        deliver(out);
       });
     } finally {
       setBusy(false);
@@ -238,7 +261,7 @@ export function BillPhotoField({
         const asset = res.assets?.[0];
         if (!asset?.uri) return;
         const compressed = await toCompressedDataUri(asset.uri);
-        onChange(compressed || asset.uri);
+        deliver([compressed || asset.uri]);
       });
     } finally {
       setBusy(false);

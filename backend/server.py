@@ -482,6 +482,7 @@ class Trip(BaseModel):
     # Multiple POD photos (front / back / others) — Jun 2026. `podPhoto`
     # mirrors the first one for older screens.
     podPhotos: Optional[List[str]] = None
+    podPhotoLabels: Optional[List[str]] = None  # Front / Back / Other per podPhotos item
     # "YYYY-MM-DD" — delivery/unloading date picked on the End Trip sheet
     # (defaults to the end day; editable so ledgers show the real day).
     unloadingDate: Optional[str] = None

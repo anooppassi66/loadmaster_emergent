@@ -43,7 +43,8 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field, SelectRow } from "./ui";
 import { PurchaseQuantityCard } from "./PurchaseQuantityCard";
-import { BillPhotoField } from "./BillPhotoField";
+import { MultiPhotoField } from "./MultiPhotoField";
+import { podItemsPatch, tripPodItems, type PodItem } from "./BillPhotoPreview";
 import { DateField } from "./DateField";
 import { PickerModal } from "./Picker";
 import {
@@ -997,7 +998,7 @@ export function EndTripSheet({
   const [locError, setLocError] = useState<string | null>(null);
   // POD (Proof of Delivery) photo — optional, restored when re-opening
   // the sheet for a trip that already has one.
-  const [podPhoto, setPodPhoto] = useState<string | undefined>(undefined);
+  const [podItems, setPodItems] = useState<PodItem[]>([]);
   // GPS capture in progress for the "Use current location" action.
   const [capturingGps, setCapturingGps] = useState(false);
   // Unloading date — defaults to the trip day (end mode) or the saved
@@ -1010,7 +1011,7 @@ export function EndTripSheet({
     setLat(trip.deliveryLat ?? null);
     setLng(trip.deliveryLng ?? null);
     setAddress(trip.deliveryAddress || "");
-    setPodPhoto(trip.podPhoto);
+    setPodItems(tripPodItems(trip));
     setUnloadKey(trip.unloadingDate || toKey(trip.date));
     setLocError(null);
     setBusy(false);
@@ -1080,7 +1081,7 @@ export function EndTripSheet({
         deliveryAddress: address || null,
         // POD (Proof of Delivery) photo — saved together with the site
         // pin, same as the Weigh Slip on the Loading sheet.
-        podPhoto,
+        ...podItemsPatch(podItems),
         // Keep the ledger-readable landmark in sync when it was empty.
         ...(!trip.siteLandmark && address
           ? { siteLandmark: address.split(",")[0].trim().slice(0, 60) }
@@ -1126,7 +1127,7 @@ export function EndTripSheet({
     } finally {
       setBusy(false);
     }
-  }, [trip, busy, lat, lng, address, podPhoto, unloadKey, mode, toast, onDone, onClose]);
+  }, [trip, busy, lat, lng, address, podItems, unloadKey, mode, toast, onDone, onClose]);
 
   return (
     <SheetShell
@@ -1232,10 +1233,11 @@ export function EndTripSheet({
           popup (Camera / Gallery) as the Weigh Slip on the Loading
           sheet, with AppLock suspension built in. */}
       <View style={styles.groupCard}>
-        <BillPhotoField
-          label="POD Photo (optional)"
-          value={podPhoto}
-          onChange={setPodPhoto}
+        <MultiPhotoField
+          label="POD Photos (optional)"
+          titlePrefix="POD"
+          items={podItems}
+          onChange={setPodItems}
           testID="end-trip-pod"
         />
       </View>

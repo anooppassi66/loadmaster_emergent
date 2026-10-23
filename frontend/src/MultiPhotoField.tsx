@@ -4,7 +4,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 import { BillPhotoField } from "./BillPhotoField";
-import { BillPhotoPreview } from "./BillPhotoPreview";
+import { BillPhotoPreview, POD_LABELS, type PodItem, type PodLabel } from "./BillPhotoPreview";
 
 /**
  * Multiple-photo picker (client request, Jun 2026) — used for POD photos
@@ -13,23 +13,51 @@ import { BillPhotoPreview } from "./BillPhotoPreview";
  * swipeable preview. The "Add Photo" button reuses BillPhotoField so the
  * Camera / Gallery chooser, compression and permission flow are identical.
  */
+/** Default tag for a newly added photo: first Front, then Back, then Other. */
+function nextLabel(items: PodItem[]): PodLabel {
+  if (!items.some((x) => x.label === "Front")) return "Front";
+  if (!items.some((x) => x.label === "Back")) return "Back";
+  return "Other";
+}
+
 export function MultiPhotoField({
   label,
-  values,
+  items,
   onChange,
   max = 10,
   titlePrefix = "Photo",
   testID,
 }: {
   label: string;
-  values: string[];
-  onChange: (next: string[]) => void;
+  items: PodItem[];
+  onChange: (next: PodItem[]) => void;
   max?: number;
   titlePrefix?: string;
   testID?: string;
 }) {
   const [viewAt, setViewAt] = useState<number | null>(null);
-  const photos = values.map((uri, i) => ({ uri, title: `${titlePrefix} ${i + 1}` }));
+  const values = items.map((x) => x.uri);
+  const photos = items.map((x, i) => ({
+    uri: x.uri,
+    title: `${titlePrefix} ${x.label} (${i + 1})`,
+  }));
+  const addMany = (uris: string[]) => {
+    const next = [...items];
+    for (const uri of uris) {
+      if (next.length >= max) break;
+      next.push({ uri, label: nextLabel(next) });
+    }
+    onChange(next);
+  };
+  // Tap the tag to cycle Front → Back → Other.
+  const cycle = (i: number) =>
+    onChange(
+      items.map((x, j) =>
+        j === i
+          ? { ...x, label: POD_LABELS[(POD_LABELS.indexOf(x.label) + 1) % POD_LABELS.length] }
+          : x,
+      ),
+    );
 
   return (
     <View>
@@ -44,7 +72,7 @@ export function MultiPhotoField({
 
       {values.length ? (
         <View style={s.grid}>
-          {values.map((uri, i) => (
+          {items.map(({ uri, label: tag }, i) => (
             <View key={`${i}-${uri.length}`} style={s.tileWrap}>
               <Pressable
                 testID={testID ? `${testID}-thumb-${i}` : undefined}
@@ -57,8 +85,18 @@ export function MultiPhotoField({
                 </View>
               </Pressable>
               <Pressable
+                testID={testID ? `${testID}-tag-${i}` : undefined}
+                onPress={() => cycle(i)}
+                hitSlop={6}
+                style={[s.tag, tag === "Front" ? s.tagFront : tag === "Back" ? s.tagBack : s.tagOther]}
+                accessibilityLabel={`Photo ${i + 1} tag ${tag}, tap to change`}
+              >
+                <Text style={s.tagText}>{tag}</Text>
+                <Ionicons name="swap-horizontal" size={10} color="#FFFFFF" />
+              </Pressable>
+              <Pressable
                 testID={testID ? `${testID}-remove-${i}` : undefined}
-                onPress={() => onChange(values.filter((_, j) => j !== i))}
+                onPress={() => onChange(items.filter((_, j) => j !== i))}
                 hitSlop={8}
                 style={s.remove}
                 accessibilityLabel={`Remove photo ${i + 1}`}
@@ -78,7 +116,9 @@ export function MultiPhotoField({
           compact
           emptyText={values.length ? "Add More Photos" : "Add Photos"}
           value={undefined}
-          onChange={(uri) => uri && onChange([...values, uri].slice(0, max))}
+          onChange={(uri) => uri && addMany([uri])}
+          onChangeMany={addMany}
+          maxSelect={max - values.length}
         />
       ) : (
         <Text style={s.maxNote}>Maximum {max} photos reached</Text>
@@ -140,6 +180,21 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(15,23,42,0.75)",
   },
   badgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  tag: {
+    position: "absolute",
+    left: 8,
+    top: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  tagFront: { backgroundColor: colors.brandPrimary },
+  tagBack: { backgroundColor: colors.success },
+  tagOther: { backgroundColor: "rgba(71,85,105,0.9)" },
+  tagText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
   remove: {
     position: "absolute",
     top: 0,
