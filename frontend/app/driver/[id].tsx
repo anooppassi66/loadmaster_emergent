@@ -668,7 +668,6 @@ export default function DriverDetailsScreen() {
               {
                 key: "salary" as const,
                 icon: "cash-outline",
-                tint: colors.brand,
                 label: "Salary Details",
                 sub:
                   dailyRate > 0
@@ -678,7 +677,6 @@ export default function DriverDetailsScreen() {
               {
                 key: "attendance" as const,
                 icon: "calendar-outline",
-                tint: colors.info,
                 label: "Attendance Details",
                 sub: `${Number.isInteger(presentDaysThisMonth) ? presentDaysThisMonth : presentDaysThisMonth.toFixed(1)} payable days this month`,
               },
@@ -687,21 +685,18 @@ export default function DriverDetailsScreen() {
                     {
                       key: "bhatta" as const,
                       icon: "fast-food-outline",
-                      tint: "#B45309",
                       label: "Allowances / Bhatta Details",
                       sub: `Pending ${formatCurrency(bhattaTotals.pending)}  This month ${formatCurrency(bhattaTotals.total)}`,
                     },
                     {
                       key: "trips" as const,
                       icon: "cube-outline",
-                      tint: colors.success,
                       label: "Trip Details",
                       sub: `${trips.length} trip${trips.length === 1 ? "" : "s"}  ${formatCurrency(stats.revenue)}`,
                     },
                     {
                       key: "expenses" as const,
                       icon: "receipt-outline",
-                      tint: colors.error,
                       label: "Expenses Details",
                       sub: `Purchases ${formatCurrency(stats.tripPurchases)} + ${expenses.length} entr${expenses.length === 1 ? "y" : "ies"}  ${formatCurrency(stats.expenses)}`,
                     },
@@ -718,16 +713,16 @@ export default function DriverDetailsScreen() {
                 pressed && { backgroundColor: colors.surfaceSecondary },
               ]}
             >
-              <View style={[styles.secIcon, { backgroundColor: `${s.tint}1A` }]}>
-                <Ionicons name={s.icon as any} size={17} color={s.tint} />
+              <View style={styles.secIcon}>
+                <Ionicons name={s.icon as any} size={20} color={colors.onBrandSecondary} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.secLabel}>{s.label}</Text>
-                <Text style={styles.secSub} numberOfLines={1}>
+                <Text style={styles.secSub} numberOfLines={2}>
                   {s.sub}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
             </Pressable>
           ))}
         </View>
@@ -1768,40 +1763,38 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.08)",
   },
   secCard: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
+    marginHorizontal: spacing.lg,
     gap: spacing.sm,
   },
   secRow: {
-    // Each section is its own card (no outer container).
+    // Same card style as the Manage page rows (design reference).
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.md,
+    padding: spacing.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
   },
   secIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brandSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
   secLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
     color: colors.onSurface,
-    letterSpacing: -0.1,
   },
   secSub: {
-    fontSize: 11,
-    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    color: colors.muted,
     fontWeight: "600",
-    marginTop: 1,
+    marginTop: 2,
   },
   sheetBackdrop: {
     flex: 1,
@@ -1893,7 +1886,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderColor: colors.border,
     borderWidth: 1,
     padding: spacing.lg,
