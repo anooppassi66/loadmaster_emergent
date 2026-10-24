@@ -54,6 +54,17 @@ function tripDayKey(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+// Font size that keeps a summary value on one line in its narrow column
+// (adjustsFontSizeToFit is native-only, so size by text length).
+const fitSize = (text: string, base: number) => {
+  const n = text.length;
+  if (n <= 10) return base;
+  if (n <= 12) return base - 2;
+  if (n <= 14) return base - 4;
+  return base - 6;
+};
+
+
 const MONTHS = [
   "January",
   "February",
@@ -298,7 +309,9 @@ export default function TripsScreen() {
     };
   }, [trips, isSupervisor, me?.id]);
 
-  const filtered = useMemo(() => {
+  // Trips of the active tab only (scope + tab, no filters / search) —
+  // the base for both the list and the Loads summary "of Y" total.
+  const tabScoped = useMemo(() => {
     // "All Trips" is the operational ledger — only trips that have
     // actually been loaded (status: draft) or completed (published)
     // should appear here. Trips still in the pre-loading stages
@@ -311,25 +324,23 @@ export default function TripsScreen() {
         t.status !== "cancelled",
     );
     // Scope first: supervisors only ever see their own work.
-    let scoped: Trip[] = isSupervisor
+    const scoped: Trip[] = isSupervisor
       ? opTrips.filter((t) => t.createdByUserId === me?.id)
       : opTrips;
     // Then the tab — Draft / Non-GST / GST are mutually exclusive
     // buckets, so a trip appears in exactly one tab and moves
     // automatically when its status or bill type changes.
-    if (tripTab === "draft") {
-      scoped = scoped.filter((t) => t.status === "draft");
-    } else if (tripTab === "gst") {
-      scoped = scoped.filter(
-        (t) => t.status !== "draft" && t.billType === "gst",
-      );
-    } else {
-      // Non-GST: published trips never marked GST (legacy trips with
-      // no billType land here too).
-      scoped = scoped.filter(
-        (t) => t.status !== "draft" && t.billType !== "gst",
-      );
+    if (tripTab === "draft") return scoped.filter((t) => t.status === "draft");
+    if (tripTab === "gst") {
+      return scoped.filter((t) => t.status !== "draft" && t.billType === "gst");
     }
+    // Non-GST: published trips never marked GST (legacy trips with
+    // no billType land here too).
+    return scoped.filter((t) => t.status !== "draft" && t.billType !== "gst");
+  }, [trips, isSupervisor, me?.id, tripTab]);
+
+  const filtered = useMemo(() => {
+    let scoped: Trip[] = tabScoped;
     // Apply structured "Filter by" selections BEFORE search — search
     // then further narrows results. Each dimension is independent.
     if (filterCustomerId) {
@@ -419,14 +430,11 @@ export default function TripsScreen() {
     });
   }, [
     query,
-    trips,
+    tabScoped,
     customers,
     materials,
     vehicles,
     drivers,
-    isSupervisor,
-    tripTab,
-    me?.id,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
@@ -464,6 +472,80 @@ export default function TripsScreen() {
     (filterStatus !== "all" ? 1 : 0) +
     (filterMonth ? 1 : 0) +
     (filterFrom || filterTo ? 1 : 0);
+
+  // Loads summary (above the date groups). Period = date filter if set,
+  // else the current month. Count follows the active tab; when search or
+  // other filters narrow the list it reads "X of Y" so it always matches
+  // the cards on screen.
+  const loadsSummary = useMemo(() => {
+    const now = new Date();
+    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const hasDateFilter = !!(filterMonth || filterFrom || filterTo);
+    const inPeriod = (t: Trip) =>
+      hasDateFilter || tripDayKey(t.date).slice(0, 7) === curMonth;
+    const monthLabel = (ym: string) =>
+      `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+    const periodLabel =
+      filterFrom || filterTo
+        ? `${(filterFrom || "…").replace(/-/g, "/")} – ${(filterTo || "…").replace(/-/g, "/")}`
+        : filterMonth
+          ? monthLabel(filterMonth)
+          : monthLabel(curMonth);
+    const shown = filtered.filter(inPeriod);
+    const dmyMs = (dmy: string, end: boolean) => {
+      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return null;
+      return new Date(+m[3], +m[2] - 1, +m[1], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0).getTime();
+    };
+    const fromMs = filterFrom ? dmyMs(filterFrom, false) : null;
+    const toMs = filterTo ? dmyMs(filterTo, true) : null;
+    // Same date predicate the list uses, so "of Y" counts the same period.
+    const datePred = (t: Trip) => {
+      if (filterMonth && tripDayKey(t.date).slice(0, 7) !== filterMonth) return false;
+      if (fromMs != null || toMs != null) {
+        const ts = new Date(t.date).getTime();
+        if (isNaN(ts)) return false;
+        if (fromMs != null && ts < fromMs) return false;
+        if (toMs != null && ts > toMs) return false;
+      }
+      return true;
+    };
+    const base = tabScoped.filter(hasDateFilter ? datePred : inPeriod);
+    const narrowed =
+      !!query.trim() ||
+      !!filterCustomerId ||
+      !!filterMaterialId ||
+      !!filterVehicleId ||
+      !!filterDriverId ||
+      filterStatus !== "all";
+    const byPurchase = (t: Trip) => isSupervisor || t.status === "draft";
+    const qty = shown.reduce(
+      (s, t) => s + (byPurchase(t) ? t.purchaseQuantity || 0 : t.quantity || 0),
+      0,
+    );
+    const amount = shown.reduce(
+      (s, t) =>
+        s +
+        (byPurchase(t)
+          ? (t.purchaseQuantity || 0) * (t.purchaseRate || 0)
+          : t.amount || 0),
+      0,
+    );
+    return { periodLabel, count: shown.length, total: base.length, narrowed, qty, amount };
+  }, [
+    filtered,
+    tabScoped,
+    query,
+    filterCustomerId,
+    filterMaterialId,
+    filterVehicleId,
+    filterDriverId,
+    filterStatus,
+    filterMonth,
+    filterFrom,
+    filterTo,
+    isSupervisor,
+  ]);
 
   const resetFilters = useCallback(() => {
     setFilterCustomerId(null);
@@ -864,6 +946,54 @@ export default function TripsScreen() {
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
+        ListHeaderComponent={
+          firstLoadDone ? (
+            <View style={styles.loadsCard} testID="trips-loads-summary">
+              <Text style={styles.loadsPeriod} numberOfLines={1}>
+                {loadsSummary.periodLabel.toUpperCase()}
+              </Text>
+              <View style={styles.loadsRow}>
+                <View style={styles.loadsCell}>
+                  <Text style={styles.loadsLabel}>LOADS</Text>
+                  <Text style={styles.loadsValue} testID="trips-loads-count">
+                    {loadsSummary.count}
+                    {loadsSummary.narrowed ? (
+                      <Text style={styles.loadsOf}> of {loadsSummary.total}</Text>
+                    ) : null}
+                  </Text>
+                </View>
+                <View style={styles.loadsDivider} />
+                <View style={styles.loadsCell}>
+                  <Text style={styles.loadsLabel}>QUANTITY</Text>
+                  <Text
+                    style={[
+                      styles.loadsValue,
+                      { fontSize: fitSize(Number(loadsSummary.qty.toFixed(2)).toLocaleString("en-IN"), 17) },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {Number(loadsSummary.qty.toFixed(2)).toLocaleString("en-IN")}
+                  </Text>
+                </View>
+                <View style={styles.loadsDivider} />
+                <View style={[styles.loadsCell, { flex: 1.4 }]}>
+                  <Text style={styles.loadsLabel}>AMOUNT</Text>
+                  <Text
+                    style={[
+                      styles.loadsValue,
+                      { color: colors.brandPrimary, fontSize: fitSize(formatCurrency(loadsSummary.amount), 17) },
+                    ]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
+                    {formatCurrency(loadsSummary.amount)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ) : null
+        }
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.xl,
@@ -2045,6 +2175,43 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.onSurface,
   },
+  loadsCard: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    marginBottom: spacing.xs,
+  },
+  loadsPeriod: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+    color: colors.muted,
+    marginBottom: spacing.sm,
+  },
+  loadsRow: { flexDirection: "row", alignItems: "center" },
+  loadsCell: { flex: 1, minWidth: 0 },
+  loadsDivider: {
+    width: 1,
+    alignSelf: "stretch",
+    backgroundColor: colors.border,
+    marginHorizontal: spacing.sm,
+  },
+  loadsLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    color: colors.muted,
+  },
+  loadsValue: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: colors.onSurface,
+    marginTop: 2,
+  },
+  loadsOf: { fontSize: 12, fontWeight: "700", color: colors.muted },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
