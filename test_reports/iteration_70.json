@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend retest of the All Trips month bar and tile fixes from iteration_69, as Admin Ravi (9666505054/2288) at 390x844 and 360x780. Seeded 8 TEST_TILES trips with seed_trips_tiles.js and removed them afterwards (deletedCount 8). All 4 fixes PASS. FIX 1: with a 10/09-05/10 range and the month at Oct (current), tapping trips-month-next clears the range (chip-range removed) and returns to October 2026 with 6/4/2. With the range set while viewing Sep, next also clears it and goes to Oct. FIX 2: the range label reads '10 Sep – 5 Oct' and fits at both 390 and 360 (scrollWidth 104 equals clientWidth, no ellipsis). FIX 3: the Drafts badge follows the filters and matches the list. Range 10/09-05/10 gives 1 (D2). Search 'Twins' gives 1 (D1), 'Avanthika' 1 (D2), 'zzzz' no badge with 0 rows, and clearing restores 2. FIX 4: in the Drafts view, prev, next and the picker (Sep) all switch to the TOTAL LOADS tile for the target month: Sep shows G3 and N3, Oct shows 6 rows. Regression PASS: Oct Total 6/Rs.59,343 = Non-GST 4/Rs.40,143 + GST 2/Rs.19,200. Tile taps list 4, 2 and 6 rows. Sep shows 2/1/1. Next is aria-disabled at the current month with no range. Search gives 'X of Y' (Oct Twins 3 of 6, 2 of 4, 1 of 2; Sep Twins 1 of 2, 1 of 1, 0 of 1). No page errors. One minor cosmetic issue: at 360px the month label 'September 2026' is truncated to 'September 2...'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips month bar (360px)", "issues": ["Long month names are truncated at 360px: 'September 2026' shows as 'September 2...'. The label area is about 104px. Consider a short month for long names ('Sep 2026'), a slightly smaller font, or a narrower Drafts button. Reference: trips.tsx:722 (monthLabelText numberOfLines={1})"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_trips_tiles.js"],
+  "action_items": [
+    "(Minor) Make the month label fit at 360px for long month names, e.g. 'Sep 2026' instead of 'September 2026'.",
+    "Supervisor default = Drafts is still unverified: the supervisor credentials in test_credentials.md are not valid. Add a working supervisor account to /app/memory/test_credentials.md."
+  ],
+  "critical_code_review_comments": [
+    "shiftMonth (trips.tsx:468-481) now clears the range before clamping and switches the Drafts view to 'all'. The month picker onSelect (1571-1579) does the same. Logic is correct.",
+    "draftCount (423-425) now uses matchesFilters + inPeriod when a range is set, consistent with the draft list (427-436).",
+    "trips.tsx is still 2473 lines, above the 700-line guideline. Split it into modules."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 4 fixes plus regression checks passed; 1 minor cosmetic issue)"},
+  "seed_data_creation": "8 TEST_TILES trips were seeded via mongosh test_database /app/backend/tests/seed_trips_tiles.js and deleted afterwards (deletedCount 8).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Trip rows use testID trip-row-<id>, not trip-card. The range modal is opened via trips-filter-btn -> filter-open-range. Fill input[data-testid=trips-range-from/to] with 'YYYY-MM-DD', then click trips-range-apply. Month picker options use testID picker-option-YYYY-MM. The tenant has 2 real Oct-2026 non-GST trips (Twins 9,560 and Avanthika 16,583).",
+  "rca_of_issue": ""
+}

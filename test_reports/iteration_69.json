@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the All Trips redesign (month bar, Drafts button, TOTAL/NON-GST/GST tiles) as Admin Ravi (9666505054/2288) at 390x844 and 360x780. Seeded 8 trips with tag TEST_TILES using /app/backend/tests/seed_trips_tiles.js and removed them afterwards (deletedCount 8). The tenant already had 2 non-GST trips in Oct 2026. PASS: (1) Default view is Total for Oct 2026: Total 6 / Rs.59,343 = Non-GST 4 / Rs.40,143 + GST 2 / Rs.19,200, and all amounts are correct. Tapping a tile lists only that category (4, 2 and 6 cards). (2) Next is aria-disabled at the current month and tapping it does nothing. Prev goes to Sep with 2/30,900, 1/21,000 and 1/9,900, and the selected GST tile stays selected (only G3 listed). Next returns to Oct. The month label opens the 'Filter by Month' picker (Oct, Sep), and picking Sep works. (3) The Drafts badge shows 2 and the list shows both drafts (Oct 14 and Sep 11) across months. (4) Searching 'Twins' gives 3 of 6, 2 of 4 and 1 of 2 with 3 matching cards. In Sep it gives 1 of 2, 1 of 1 and 0 of 1. Clearing the search restores the tiles. The customer filter (Avanthika) gives 3 of 6, 2 of 4 and 1 of 2 and shows a chip; clearing the chip restores the tiles. (5) The Last Week preset (12/10-18/10) gives Total 1 (GST only), and the bar shows the range. A custom range 10/09-05/10 across two months gives 3 / Rs.40,900 (2 non-GST, 1 GST), and Drafts shows only D2. Prev with a range active clears the range (chip removed) and goes to Sep. (6) Layout at 360 and 390: no clipping in the tiles. With 8-digit amounts (Rs.2,22,59,564.50) the tile amount shrinks to 9px and still fits. Cards, day headers and the row sheets for published and draft rows are unchanged. The Previous Loads Summary card is removed. No console errors. FAIL: the next arrow does not clear a custom range when the month bar is on the current month (details in rca_of_issue). NOT TESTED: the supervisor default (Drafts), because the Giri supervisor account (9666622222) does not exist in the DB.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Month bar next arrow with a custom range", "issue": "With a custom date range active and viewMonth equal to the current month (the default), trips-month-next is enabled (disabled={!hasRange && ...}). Tapping it does nothing: shiftMonth computes next > CUR_MONTH() and returns BEFORE setFilterFrom('')/setFilterTo(''), so the range is not cleared. Reproduced: range 10/09-05/10 applied, tapped next, label and tiles unchanged. Reference: /app/frontend/app/(tabs)/trips.tsx:456-464 and :713", "testID": "trips-month-next", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips month bar", "issues": ["The custom range label is truncated at 390px and 360px: it shows '10/09/2026 – 05...' and '12/10/2026 – 18/...', so the end date cannot be read. Use a shorter format such as '10 Sep – 5 Oct' (drop the year when it is the current year), or allow two lines or a smaller font. Reference: trips.tsx:453-455", "Drafts badge vs list: the badge always shows the unfiltered count (2), but the Drafts list respects search and range (e.g. 1 card for 'Twins'). Consider showing 'X of Y' or the filtered count, for consistency with the tiles.", "In the Drafts view, the month bar arrows and picker still change the month, but the drafts list does not change (drafts span all months), which may confuse users. Consider dimming the month bar in the Drafts view, or showing a hint like 'All months'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_trips_tiles.js"],
+  "action_items": [
+    "Fix shiftMonth in trips.tsx:456: when hasRange is true, always clear filterFrom/filterTo, even if the target month is beyond CUR_MONTH. For example, clear the range first and then clamp next to CUR_MONTH, or make next with a range jump to the current month.",
+    "Shorten the custom range label in the month bar so both dates are visible at 360-390px.",
+    "(Optional) Make the Drafts badge reflect search/filter like the tiles, and indicate that the month bar does not apply in the Drafts view.",
+    "Verify the supervisor default = Drafts with a valid supervisor account. Giri 9666622222 from test_credentials.md is not in the DB; only Sup1 9999988888 and Sup2 8888899999 exist, with unknown PINs. Update /app/memory/test_credentials.md."
+  ],
+  "critical_code_review_comments": [
+    "The tripTab initial state uses me?.role inside the useState initializer (trips.tsx:162). If the auth user is not loaded at first mount, a supervisor would get 'all' instead of 'draft'. Consider a useEffect that sets the default once me loads.",
+    "inPeriod for a custom range uses new Date(t.date) local ms, while month mode uses tripDayKey (also local). Date-only 'YYYY-MM-DD' strings in range mode parse as UTC midnight, so they could shift by a day in negative-UTC timezones. This is an edge case and is fine for IST.",
+    "trips.tsx is 2455 lines, far above the 700-line guideline. Split the month bar/tiles, the filter sheet, the range modal and the trip card into separate modules."
+  ],
+  "updated_files": ["/app/backend/tests/seed_trips_tiles.js"],
+  "success_rate": {"backend": "N/A", "frontend": "94% (16/17 checks passed; supervisor default not tested)"},
+  "seed_data_creation": "8 trips tagged test_seed:'TEST_TILES' for Ravi's tenant (3ae13683-...), seeded by /app/backend/tests/seed_trips_tiles.js. Cleaned up afterwards: db.trips.deleteMany({test_seed:'TEST_TILES'}) deleted 8.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The browser TZ in Playwright is UTC, so the seed dates T18:30Z show on the same UTC day. The tenant already has 2 Oct-2026 non-GST trips (Twins 9,560, Avanthika 16,583). Customer IDs: Twins mvlxy911-bn785vg, Avanthika mvmao24v-fo9x7gt. Picker options use testID picker-option-<id>; month IDs are YYYY-MM. In the range modal, the DateField on web is input[data-testid=trips-range-from/to] (type=date, fill with 'YYYY-MM-DD'), then trips-range-apply.",
+  "rca_of_issue": "Next arrow with a range active: shiftMonth(1) builds next = viewMonth + 1. When viewMonth is the current month, next > CUR_MONTH() and the function returns early, so the setFilterFrom('')/setFilterTo('') calls below are never reached. The button is enabled because disabled = !hasRange && viewMonth >= CUR_MONTH(). Repro: Filter -> Custom range -> apply 10/09-05/10 -> tap the next arrow -> the range stays. Mitigation: move the range clearing above the early return (and stay on viewMonth), or clamp next to CUR_MONTH."
+}

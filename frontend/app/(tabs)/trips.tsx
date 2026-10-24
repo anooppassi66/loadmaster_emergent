@@ -80,6 +80,13 @@ const MONTHS = [
   "December",
 ];
 
+const CUR_MONTH = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+};
+const monthLabel = (ym: string) =>
+  `${MONTHS[Number(ym.slice(5, 7)) - 1] || ym.slice(5, 7)} ${ym.slice(0, 4)}`;
+
 export default function TripsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -128,7 +135,9 @@ export default function TripsScreen() {
   const [filterVehicleId, setFilterVehicleId] = useState<string | null>(null);
   const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "published">("all");
-  const [filterMonth, setFilterMonth] = useState<string | null>(null); // "YYYY-MM"
+  // Month bar (YYYY-MM) — the list and the tiles show this month only
+  // (unless a custom date range is set in the filter sheet).
+  const [viewMonth, setViewMonth] = useState<string>(CUR_MONTH);
   // Custom date range (DD-MM-YYYY strings, DateField format). When set,
   // this overrides the Month filter — the two are mutually exclusive in
   // the UI to avoid confusing double windows.
@@ -146,9 +155,20 @@ export default function TripsScreen() {
   // (sale details pending) / Non-GST / GST (published, split by bill
   // type). Derived from live trip data, so a trip moves to the correct
   // tab automatically the moment its status or bill type changes.
-  const [tripTab, setTripTab] = useState<"draft" | "non_gst" | "gst">(
-    "draft",
+  // All Trips view — Total (Non-GST + GST) / Non-GST / GST tiles for the
+  // selected month, plus the Drafts approval queue. Derived from live
+  // trip data, so a trip moves automatically when its status or bill
+  // type changes.
+  const [tripTab, setTripTab] = useState<"draft" | "all" | "non_gst" | "gst">(
+    () => (me?.role === "supervisor" ? "draft" : "all"),
   );
+  // Role may load after first render — pick the default view once.
+  const tabDefaulted = useRef(!!me);
+  useEffect(() => {
+    if (tabDefaulted.current || !me) return;
+    tabDefaulted.current = true;
+    setTripTab(me.role === "supervisor" ? "draft" : "all");
+  }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
@@ -285,152 +305,79 @@ export default function TripsScreen() {
     seenDraftIdsRef.current = currentDraftIds;
   }, [myPendingDrafts, trips, isSupervisor, me?.id, toast]);
 
-  // Tab pill counts — computed on the scoped base (BEFORE the active
-  // tab's filter) so each pill always shows its real number.
-  const tabCounts = useMemo(() => {
-    const base = trips.filter(
-      (t) =>
-        !t.deleted &&
-        t.status !== "new" &&
-        t.status !== "loading" &&
-        t.status !== "cancelled",
-    );
-    const scoped = isSupervisor
-      ? base.filter((t) => t.createdByUserId === me?.id)
-      : base;
-    const drafts = scoped.filter((t) => t.status === "draft").length;
-    const gst = scoped.filter(
-      (t) => t.status !== "draft" && t.billType === "gst",
-    ).length;
-    return {
-      draft: drafts,
-      gst,
-      non_gst: scoped.length - drafts - gst,
-    };
-  }, [trips, isSupervisor, me?.id]);
-
-  // Trips of the active tab only (scope + tab, no filters / search) —
-  // the base for both the list and the Loads summary "of Y" total.
-  const tabScoped = useMemo(() => {
-    // "All Trips" is the operational ledger — only trips that have
-    // actually been loaded (status: draft) or completed (published)
-    // should appear here. Trips still in the pre-loading stages
-    // (`new`, `loading`) live under Trip Overview until the driver
-    // logs the load, and cancelled trips stay in Trip Overview too.
+  // Operational trips in scope — only trips that have actually been
+  // loaded (draft) or completed (published). Pre-loading (`new`,
+  // `loading`) and cancelled trips stay in Trip Overview. Supervisors
+  // only ever see their own work.
+  const scopedAll = useMemo(() => {
     const opTrips = trips.filter(
       (t) =>
+        !(t as any).deleted &&
         t.status !== "new" &&
         t.status !== "loading" &&
         t.status !== "cancelled",
     );
-    // Scope first: supervisors only ever see their own work.
-    const scoped: Trip[] = isSupervisor
+    return isSupervisor
       ? opTrips.filter((t) => t.createdByUserId === me?.id)
       : opTrips;
-    // Then the tab — Draft / Non-GST / GST are mutually exclusive
-    // buckets, so a trip appears in exactly one tab and moves
-    // automatically when its status or bill type changes.
-    if (tripTab === "draft") return scoped.filter((t) => t.status === "draft");
-    if (tripTab === "gst") {
-      return scoped.filter((t) => t.status !== "draft" && t.billType === "gst");
-    }
-    // Non-GST: published trips never marked GST (legacy trips with
-    // no billType land here too).
-    return scoped.filter((t) => t.status !== "draft" && t.billType !== "gst");
-  }, [trips, isSupervisor, me?.id, tripTab]);
+  }, [trips, isSupervisor, me?.id]);
 
-  const filtered = useMemo(() => {
-    let scoped: Trip[] = tabScoped;
-    // Apply structured "Filter by" selections BEFORE search — search
-    // then further narrows results. Each dimension is independent.
-    if (filterCustomerId) {
-      scoped = scoped.filter((t) => t.customerId === filterCustomerId);
-    }
-    if (filterMaterialId) {
-      scoped = scoped.filter((t) => t.materialId === filterMaterialId);
-    }
-    if (filterVehicleId) {
-      scoped = scoped.filter((t) => t.vehicleId === filterVehicleId);
-    }
-    if (filterDriverId) {
-      scoped = scoped.filter((t) => t.driverId === filterDriverId);
-    }
-    if (filterStatus !== "all") {
-      scoped = scoped.filter((t) =>
-        filterStatus === "draft"
-          ? t.status === "draft"
-          : t.status === "published" || !t.status,
-      );
-    }
-    if (filterMonth) {
-      scoped = scoped.filter(
-        (t) => tripDayKey(t.date).slice(0, 7) === filterMonth,
-      );
-    }
-    // Custom date range — inclusive on both ends. Trip dates are ISO so
-    // we compare millisecond timestamps at day granularity.
-    if (filterFrom || filterTo) {
-      const toMs = (dmy: string, endOfDay: boolean) => {
-        const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-        if (!m) return null;
-        return new Date(
-          parseInt(m[3], 10),
-          parseInt(m[2], 10) - 1,
-          parseInt(m[1], 10),
-          endOfDay ? 23 : 0,
-          endOfDay ? 59 : 0,
-          endOfDay ? 59 : 0,
-          endOfDay ? 999 : 0,
-        ).getTime();
-      };
-      const fromMs = filterFrom ? toMs(filterFrom, false) : null;
-      const toMsV = filterTo ? toMs(filterTo, true) : null;
-      scoped = scoped.filter((t) => {
+  // Period: a custom date range (filter sheet) overrides the month bar.
+  const hasRange = !!(filterFrom || filterTo);
+  const inPeriod = useMemo(() => {
+    const dmyMs = (dmy: string, end: boolean) => {
+      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+      if (!m) return null;
+      return new Date(+m[3], +m[2] - 1, +m[1], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0).getTime();
+    };
+    const fromMs = filterFrom ? dmyMs(filterFrom, false) : null;
+    const toMs = filterTo ? dmyMs(filterTo, true) : null;
+    return (t: Trip) => {
+      if (fromMs != null || toMs != null) {
+        // Custom date range — inclusive on both ends.
         const ts = new Date(t.date).getTime();
         if (isNaN(ts)) return false;
         if (fromMs != null && ts < fromMs) return false;
-        if (toMsV != null && ts > toMsV) return false;
+        if (toMs != null && ts > toMs) return false;
         return true;
-      });
-    }
+      }
+      return tripDayKey(t.date).slice(0, 7) === viewMonth;
+    };
+  }, [filterFrom, filterTo, viewMonth]);
+
+  // "Filter by" selections + search (everything except tab and period).
+  const narrowed =
+    !!query.trim() ||
+    !!filterCustomerId ||
+    !!filterMaterialId ||
+    !!filterVehicleId ||
+    !!filterDriverId ||
+    filterStatus !== "all";
+  const matchesFilters = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return scoped;
-    return scoped.filter((t) => {
+    return (t: Trip) => {
+      if (filterCustomerId && t.customerId !== filterCustomerId) return false;
+      if (filterMaterialId && t.materialId !== filterMaterialId) return false;
+      if (filterVehicleId && t.vehicleId !== filterVehicleId) return false;
+      if (filterDriverId && t.driverId !== filterDriverId) return false;
+      if (filterStatus === "draft" && t.status !== "draft") return false;
+      if (filterStatus === "published" && !(t.status === "published" || !t.status)) return false;
+      if (!q) return true;
       const cust = customers.find((c) => c.id === t.customerId);
       const mat = materials.find((m) => m.id === t.materialId);
       const veh = vehicles.find((v) => v.id === t.vehicleId);
       const drv = drivers.find((d) => d.id === t.driverId);
-      // Month/year matching helpers based on trip.date (YYYY-MM-DD)
-      const dateStr = t.date || "";
-      const yr = dateStr.slice(0, 4);
-      const moNum = dateStr.slice(5, 7); // "09"
-      const moIdx = Number(moNum) - 1;
-      const monthFull =
-        moIdx >= 0 && moIdx < 12 ? MONTHS[moIdx].toLowerCase() : "";
-      const monthShort = monthFull ? monthFull.slice(0, 3) : "";
-      const monthYearFull = monthFull ? `${monthFull} ${yr}` : "";
-      const monthYearShort = monthShort ? `${monthShort} ${yr}` : "";
-      const numericMy = moNum && yr ? `${moNum}-${yr}` : "";
-      const numericMySlash = moNum && yr ? `${moNum}/${yr}` : "";
       return (
-        (cust?.name || "").toLowerCase().includes(q) ||
-        (mat?.name || "").toLowerCase().includes(q) ||
-        (veh?.number || "").toLowerCase().includes(q) ||
-        (drv?.name || "").toLowerCase().includes(q) ||
-        t.dcNo.toLowerCase().includes(q) ||
-        formatDate(t.date).toLowerCase().includes(q) ||
-        monthFull.includes(q) ||
-        monthShort.includes(q) ||
-        monthYearFull.includes(q) ||
-        monthYearShort.includes(q) ||
-        numericMy.includes(q) ||
-        numericMySlash.includes(q) ||
-        yr.includes(q)
+        (cust?.name || t.customerName || "").toLowerCase().includes(q) ||
+        (mat?.name || t.materialName || "").toLowerCase().includes(q) ||
+        (veh?.number || t.vehicleNumber || "").toLowerCase().includes(q) ||
+        (drv?.name || t.driverName || "").toLowerCase().includes(q) ||
+        (t.dcNo || "").toLowerCase().includes(q) ||
+        formatDate(t.date).toLowerCase().includes(q)
       );
-    });
+    };
   }, [
     query,
-    tabScoped,
     customers,
     materials,
     vehicles,
@@ -440,112 +387,98 @@ export default function TripsScreen() {
     filterVehicleId,
     filterDriverId,
     filterStatus,
-    filterMonth,
-    filterFrom,
-    filterTo,
   ]);
 
-  // Distinct months (YYYY-MM) present in the loaded trip set — used to
-  // build the "Month" picker without hard-coding a year range.
+  const isDraftT = (t: Trip) => t.status === "draft";
+  const isGstT = (t: Trip) => t.status !== "draft" && t.billType === "gst";
+  // Non-GST: published trips never marked GST (legacy trips with no
+  // billType land here too).
+  const isNonGstT = (t: Trip) => t.status !== "draft" && t.billType !== "gst";
+
+  // Month tiles: Total = Non-GST + GST (drafts are not loads yet).
+  // Each tile: count after filters/search, period total ("of Y"), amount.
+  const tiles = useMemo(() => {
+    const byPurchase = (t: Trip) => isSupervisor || t.status === "draft";
+    const amt = (l: Trip[]) =>
+      l.reduce(
+        (s, t) =>
+          s + (byPurchase(t) ? (t.purchaseQuantity || 0) * (t.purchaseRate || 0) : t.amount || 0),
+        0,
+      );
+    const periodTrips = scopedAll.filter((t) => !isDraftT(t) && inPeriod(t));
+    const shown = periodTrips.filter(matchesFilters);
+    const mk = (pred: (t: Trip) => boolean) => {
+      const l = shown.filter(pred);
+      return { count: l.length, total: periodTrips.filter(pred).length, amount: amt(l) };
+    };
+    return {
+      all: mk(() => true),
+      non_gst: mk(isNonGstT),
+      gst: mk(isGstT),
+    };
+  }, [scopedAll, inPeriod, matchesFilters, isSupervisor]);
+
+  // Drafts are an approval queue — listed across ALL months; the badge
+  // follows search / filters so it matches the Drafts list.
+  const draftCount = useMemo(
+    () => scopedAll.filter((t) => isDraftT(t) && matchesFilters(t) && (!hasRange || inPeriod(t))).length,
+    [scopedAll, matchesFilters, hasRange, inPeriod],
+  );
+
+  const filtered = useMemo(() => {
+    if (tripTab === "draft") {
+      return scopedAll.filter(
+        (t) => isDraftT(t) && matchesFilters(t) && (!hasRange || inPeriod(t)),
+      );
+    }
+    const pred = tripTab === "gst" ? isGstT : tripTab === "non_gst" ? isNonGstT : (t: Trip) => !isDraftT(t);
+    return scopedAll.filter((t) => pred(t) && inPeriod(t) && matchesFilters(t));
+  }, [scopedAll, tripTab, inPeriod, matchesFilters, hasRange]);
+
+  // Distinct months (YYYY-MM) present in the loaded trip set (plus the
+  // current month) — used by the month picker.
   const monthOptions = useMemo(() => {
-    const s = new Set<string>();
+    const s = new Set<string>([CUR_MONTH()]);
     for (const t of trips) {
       const k = tripDayKey(t.date).slice(0, 7);
       if (k) s.add(k);
     }
     return Array.from(s)
       .sort((a, b) => (a < b ? 1 : -1))
-      .map((k) => {
-        const [y, m] = k.split("-");
-        const idx = Number(m) - 1;
-        const name = idx >= 0 && idx < 12 ? MONTHS[idx] : m;
-        return { id: k, label: `${name} ${y}` };
-      });
+      .map((k) => ({ id: k, label: monthLabel(k) }));
   }, [trips]);
 
-  // Count of active filter dimensions (excluding search + supervisor toggle).
+  // Count of active filter dimensions (excluding search; the month bar
+  // is always set so it is not a "filter").
   const activeFilterCount =
     (filterCustomerId ? 1 : 0) +
     (filterMaterialId ? 1 : 0) +
     (filterVehicleId ? 1 : 0) +
     (filterDriverId ? 1 : 0) +
     (filterStatus !== "all" ? 1 : 0) +
-    (filterMonth ? 1 : 0) +
-    (filterFrom || filterTo ? 1 : 0);
+    (hasRange ? 1 : 0);
 
-  // Loads summary (above the date groups). Period = date filter if set,
-  // else the current month. Count follows the active tab; when search or
-  // other filters narrow the list it reads "X of Y" so it always matches
-  // the cards on screen.
-  const loadsSummary = useMemo(() => {
-    const now = new Date();
-    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const hasDateFilter = !!(filterMonth || filterFrom || filterTo);
-    const inPeriod = (t: Trip) =>
-      hasDateFilter || tripDayKey(t.date).slice(0, 7) === curMonth;
-    const monthLabel = (ym: string) =>
-      `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
-    const periodLabel =
-      filterFrom || filterTo
-        ? `${(filterFrom || "…").replace(/-/g, "/")} – ${(filterTo || "…").replace(/-/g, "/")}`
-        : filterMonth
-          ? monthLabel(filterMonth)
-          : monthLabel(curMonth);
-    const shown = filtered.filter(inPeriod);
-    const dmyMs = (dmy: string, end: boolean) => {
-      const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-      if (!m) return null;
-      return new Date(+m[3], +m[2] - 1, +m[1], end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0).getTime();
-    };
-    const fromMs = filterFrom ? dmyMs(filterFrom, false) : null;
-    const toMs = filterTo ? dmyMs(filterTo, true) : null;
-    // Same date predicate the list uses, so "of Y" counts the same period.
-    const datePred = (t: Trip) => {
-      if (filterMonth && tripDayKey(t.date).slice(0, 7) !== filterMonth) return false;
-      if (fromMs != null || toMs != null) {
-        const ts = new Date(t.date).getTime();
-        if (isNaN(ts)) return false;
-        if (fromMs != null && ts < fromMs) return false;
-        if (toMs != null && ts > toMs) return false;
-      }
-      return true;
-    };
-    const base = tabScoped.filter(hasDateFilter ? datePred : inPeriod);
-    const narrowed =
-      !!query.trim() ||
-      !!filterCustomerId ||
-      !!filterMaterialId ||
-      !!filterVehicleId ||
-      !!filterDriverId ||
-      filterStatus !== "all";
-    const byPurchase = (t: Trip) => isSupervisor || t.status === "draft";
-    const qty = shown.reduce(
-      (s, t) => s + (byPurchase(t) ? t.purchaseQuantity || 0 : t.quantity || 0),
-      0,
-    );
-    const amount = shown.reduce(
-      (s, t) =>
-        s +
-        (byPurchase(t)
-          ? (t.purchaseQuantity || 0) * (t.purchaseRate || 0)
-          : t.amount || 0),
-      0,
-    );
-    return { periodLabel, count: shown.length, total: base.length, narrowed, qty, amount };
-  }, [
-    filtered,
-    tabScoped,
-    query,
-    filterCustomerId,
-    filterMaterialId,
-    filterVehicleId,
-    filterDriverId,
-    filterStatus,
-    filterMonth,
-    filterFrom,
-    filterTo,
-    isSupervisor,
-  ]);
+  const shortDmy = (dmy: string) => {
+    const m = dmy.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    return m ? `${+m[1]} ${(MONTHS[+m[2] - 1] || "").slice(0, 3)}` : "…";
+  };
+  const periodLabel = hasRange
+    ? `${filterFrom ? shortDmy(filterFrom) : "…"} – ${filterTo ? shortDmy(filterTo) : "…"}`
+    : monthLabel(viewMonth);
+  const shiftMonth = (delta: number) => {
+    const [y, m] = viewMonth.split("-").map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    let next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (next > CUR_MONTH()) {
+      if (!hasRange) return;
+      next = viewMonth; // range active: arrow just returns to the month view
+    }
+    setFilterFrom("");
+    setFilterTo("");
+    setViewMonth(next);
+    // Drafts ignore the month — changing month means "show loads".
+    if (tripTab === "draft") setTripTab("all");
+  };
 
   const resetFilters = useCallback(() => {
     setFilterCustomerId(null);
@@ -553,7 +486,6 @@ export default function TripsScreen() {
     setFilterVehicleId(null);
     setFilterDriverId(null);
     setFilterStatus("all");
-    setFilterMonth(null);
     setFilterFrom("");
     setFilterTo("");
   }, []);
@@ -726,7 +658,9 @@ export default function TripsScreen() {
                   ? "Your draft trips awaiting approval"
                   : tripTab === "gst"
                     ? "Your GST-billed trips"
-                    : "Your Non-GST trips"}
+                    : tripTab === "non_gst"
+                      ? "Your Non-GST trips"
+                      : "Your approved trips"}
               </Text>
             </>
           ) : (
@@ -767,61 +701,111 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
-      {/* All Trips tabs — every trip lives in exactly ONE tab and
-          moves automatically when its status/bill type changes.
-          Pills show real counts from the scoped base (tabCounts). */}
-      <View style={styles.segmentWrap}>
+      {/* Month bar + Drafts queue, then Total / Non-GST / GST tiles.
+          Total = Non-GST + GST for the selected month. Tapping a tile
+          shows only that category's loads for the month. */}
+      <View style={styles.monthRow}>
+        <View style={styles.monthBar}>
+          <Pressable
+            testID="trips-month-prev"
+            onPress={() => shiftMonth(-1)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.monthArrow, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons name="chevron-back" size={18} color={colors.brandPrimary} />
+          </Pressable>
+          <Pressable
+            testID="trips-month-label"
+            onPress={() => setFilterPicker("month")}
+            style={({ pressed }) => [styles.monthLabelBtn, pressed && { opacity: 0.7 }]}
+          >
+            <Text
+              style={[styles.monthLabelText, periodLabel.length > 12 && { fontSize: 14 }]}
+              numberOfLines={1}
+            >
+              {periodLabel}
+            </Text>
+            <Ionicons name="chevron-down" size={14} color={colors.muted} />
+          </Pressable>
+          <Pressable
+            testID="trips-month-next"
+            onPress={() => shiftMonth(1)}
+            disabled={!hasRange && viewMonth >= CUR_MONTH()}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.monthArrow,
+              !hasRange && viewMonth >= CUR_MONTH() && { opacity: 0.3 },
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Ionicons name="chevron-forward" size={18} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+        <Pressable
+          testID="trips-tab-draft"
+          onPress={() => setTripTab("draft")}
+          style={({ pressed }) => [
+            styles.draftBtn,
+            tripTab === "draft" && styles.draftBtnActive,
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          <Ionicons
+            name="create-outline"
+            size={15}
+            color={tripTab === "draft" ? colors.onBrandPrimary : colors.onSurfaceSecondary}
+          />
+          <Text style={[styles.draftBtnText, tripTab === "draft" && styles.tileTextActive]}>
+            Drafts
+          </Text>
+          {draftCount > 0 ? (
+            <View style={[styles.draftBadge, tripTab === "draft" && styles.draftBadgeActive]}>
+              <Text style={styles.draftBadgeText}>{draftCount}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+      <View style={styles.tilesRow}>
         {(
           [
-            { key: "draft", label: "Draft", icon: "create-outline" },
-            { key: "non_gst", label: "Non-GST", icon: "receipt-outline" },
-            { key: "gst", label: "GST", icon: "shield-checkmark-outline" },
+            { key: "all", label: "TOTAL LOADS" },
+            { key: "non_gst", label: "NON-GST" },
+            { key: "gst", label: "GST" },
           ] as const
-        ).map((tab) => {
-          const n = tabCounts[tab.key];
-          const active = tripTab === tab.key;
+        ).map((tile) => {
+          const v = tiles[tile.key];
+          const active = tripTab === tile.key;
+          const amt = formatCurrency(v.amount);
           return (
             <Pressable
-              key={tab.key}
-              testID={`trips-tab-${tab.key}`}
-              onPress={() => setTripTab(tab.key)}
+              key={tile.key}
+              testID={`trips-tab-${tile.key}`}
+              onPress={() => setTripTab(tile.key)}
               style={({ pressed }) => [
-                styles.segmentBtn,
-                active && styles.segmentBtnActive,
-                pressed && { opacity: 0.75 },
+                styles.tile,
+                active && styles.tileActive,
+                pressed && { opacity: 0.85 },
               ]}
             >
-              <Ionicons
-                name={tab.icon}
-                size={15}
-                color={active ? colors.onBrandPrimary : colors.muted}
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.segmentText,
-                  active && styles.segmentTextActive,
-                ]}
-              >
-                {tab.label}
+              <Text style={[styles.tileLabel, active && styles.tileTextActive]} numberOfLines={1}>
+                {tile.label}
               </Text>
-              {n > 0 ? (
-                <View
-                  style={[
-                    styles.segmentPill,
-                    active && styles.segmentPillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentPillText,
-                      active && styles.segmentPillTextActive,
-                    ]}
-                  >
-                    {n}
-                  </Text>
-                </View>
-              ) : null}
+              <Text style={[styles.tileCount, active && styles.tileTextActive]} testID={`trips-count-${tile.key}`}>
+                {v.count}
+                {narrowed ? (
+                  <Text style={[styles.tileOf, active && styles.tileTextActive]}> of {v.total}</Text>
+                ) : null}
+              </Text>
+              <Text
+                style={[
+                  styles.tileAmount,
+                  { fontSize: Math.max(9, fitSize(amt, 12)) },
+                  active && styles.tileTextActive,
+                ]}
+                numberOfLines={1}
+              >
+                {amt}
+              </Text>
             </Pressable>
           );
         })}
@@ -906,14 +890,7 @@ export default function TripsScreen() {
                 testID="chip-status"
               />
             ) : null}
-            {filterMonth ? (
-              <FilterChip
-                label={`Month: ${monthOptions.find((m) => m.id === filterMonth)?.label || filterMonth}`}
-                onClear={() => setFilterMonth(null)}
-                testID="chip-month"
-              />
-            ) : null}
-            {filterFrom || filterTo ? (
+            {hasRange ? (
               <FilterChip
                 label={`Dates: ${filterFrom || "…"} → ${filterTo || "…"}`}
                 onClear={() => {
@@ -946,54 +923,6 @@ export default function TripsScreen() {
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
-        ListHeaderComponent={
-          firstLoadDone ? (
-            <View style={styles.loadsCard} testID="trips-loads-summary">
-              <Text style={styles.loadsPeriod} numberOfLines={1}>
-                {loadsSummary.periodLabel.toUpperCase()}
-              </Text>
-              <View style={styles.loadsRow}>
-                <View style={styles.loadsCell}>
-                  <Text style={styles.loadsLabel}>LOADS</Text>
-                  <Text style={styles.loadsValue} testID="trips-loads-count">
-                    {loadsSummary.count}
-                    {loadsSummary.narrowed ? (
-                      <Text style={styles.loadsOf}> of {loadsSummary.total}</Text>
-                    ) : null}
-                  </Text>
-                </View>
-                <View style={styles.loadsDivider} />
-                <View style={styles.loadsCell}>
-                  <Text style={styles.loadsLabel}>QUANTITY</Text>
-                  <Text
-                    style={[
-                      styles.loadsValue,
-                      { fontSize: fitSize(Number(loadsSummary.qty.toFixed(2)).toLocaleString("en-IN"), 17) },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {Number(loadsSummary.qty.toFixed(2)).toLocaleString("en-IN")}
-                  </Text>
-                </View>
-                <View style={styles.loadsDivider} />
-                <View style={[styles.loadsCell, { flex: 1.4 }]}>
-                  <Text style={styles.loadsLabel}>AMOUNT</Text>
-                  <Text
-                    style={[
-                      styles.loadsValue,
-                      { color: colors.brandPrimary, fontSize: fitSize(formatCurrency(loadsSummary.amount), 17) },
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.75}
-                  >
-                    {formatCurrency(loadsSummary.amount)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          ) : null
-        }
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.xl,
@@ -1009,15 +938,17 @@ export default function TripsScreen() {
               {tripTab === "draft"
                 ? "No draft trips"
                 : tripTab === "gst"
-                  ? "No GST trips yet"
-                  : "No Non-GST trips yet"}
+                  ? `No GST loads in ${periodLabel}`
+                  : tripTab === "non_gst"
+                    ? `No Non-GST loads in ${periodLabel}`
+                    : `No loads in ${periodLabel}`}
             </Text>
             <Text style={styles.emptyText}>
               {tripTab === "draft"
                 ? isSupervisor
                   ? "Add a new draft trip — it will appear here until your admin approves it."
                   : "Trips saved as drafts will show up here for approval."
-                : "Trips appear here once their sale details are saved with this bill type."}
+                : "Use the arrows above to see another month, or add a new trip."}
             </Text>
             {!isSupervisor || tripTab === "draft" ? (
               <Pressable
@@ -1554,9 +1485,7 @@ export default function TripsScreen() {
           },
           {
             key: "month",
-            label: filterMonth
-              ? `Month: ${monthOptions.find((m) => m.id === filterMonth)?.label || filterMonth}`
-              : "Month",
+            label: `Month: ${monthLabel(viewMonth)}`,
             icon: "📅",
             testID: "filter-open-month",
             onPress: () => {
@@ -1643,7 +1572,8 @@ export default function TripsScreen() {
         title="Filter by Month"
         options={monthOptions}
         onSelect={(id) => {
-          setFilterMonth(id);
+          setViewMonth(id);
+          if (tripTab === "draft") setTripTab("all");
           // Month and custom range are mutually exclusive — picking a
           // month clears any custom window.
           setFilterFrom("");
@@ -1702,7 +1632,6 @@ export default function TripsScreen() {
                   }
                   setFilterFrom(fmt(from));
                   setFilterTo(fmt(to));
-                  setFilterMonth(null); // one window at a time
                   setDateRangeOpen(false);
                 }}
                 style={({ pressed }) => [
@@ -1747,7 +1676,6 @@ export default function TripsScreen() {
               onPress={() => {
                 const from = dateRangeDraft.from.trim();
                 const to = dateRangeDraft.to.trim();
-                if (from || to) setFilterMonth(null); // one window at a time
                 setFilterFrom(from);
                 setFilterTo(to);
                 setDateRangeOpen(false);
@@ -2099,62 +2027,108 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#FFFFFF",
   },
-  segmentWrap: {
-    // Same card language as Manage / GST Statement: white card, thin
-    // border, solid brand fill on the active tab.
+  monthRow: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
     marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
-    marginBottom: spacing.md,
-    padding: 4,
+    marginBottom: spacing.sm,
+  },
+  monthBar: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    height: 44,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    gap: 4,
+    paddingHorizontal: 4,
   },
-  segmentBtn: {
+  monthArrow: {
+    width: 32,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.md - 2,
+  },
+  monthLabelBtn: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 4,
+  },
+  monthLabelText: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  draftBtn: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
-    minHeight: 40,
-    paddingHorizontal: 4,
-    borderRadius: radius.md - 2,
-    backgroundColor: "transparent",
+    height: 44,
+    paddingHorizontal: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
   },
-  segmentBtnActive: {
+  draftBtnActive: {
     backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
   },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.onSurfaceSecondary,
-  },
-  segmentTextActive: {
-    color: colors.onBrandPrimary,
-  },
-  segmentPill: {
+  draftBtnText: { fontSize: 13, fontWeight: "800", color: colors.onSurfaceSecondary },
+  draftBadge: {
     minWidth: 20,
-    paddingHorizontal: 6,
     height: 18,
+    paddingHorizontal: 6,
     borderRadius: 9,
-    backgroundColor: colors.brandSecondary,
+    backgroundColor: "#D97706",
     alignItems: "center",
     justifyContent: "center",
   },
-  segmentPillActive: {
-    backgroundColor: "rgba(255,255,255,0.22)",
+  draftBadgeActive: { backgroundColor: "rgba(255,255,255,0.25)" },
+  draftBadgeText: { fontSize: 11, fontWeight: "900", color: "#FFFFFF" },
+  tilesRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
   },
-  segmentPillText: {
-    fontSize: 11,
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 2,
+  },
+  tileActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  tileLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    color: colors.muted,
+  },
+  tileCount: {
+    fontSize: 22,
     fontWeight: "900",
-    color: colors.onBrandSecondary,
+    color: colors.onSurface,
+    marginTop: 2,
   },
-  segmentPillTextActive: {
-    color: colors.onBrandPrimary,
+  tileOf: { fontSize: 12, fontWeight: "700", color: colors.muted },
+  tileAmount: {
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginTop: 1,
   },
+  tileTextActive: { color: colors.onBrandPrimary },
   search: {
     flex: 1,
     // minWidth: 0 — without it the input refuses to shrink below its
@@ -2175,43 +2149,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.onSurface,
   },
-  loadsCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-    marginBottom: spacing.xs,
-  },
-  loadsPeriod: {
-    fontSize: 11,
-    fontWeight: "900",
-    letterSpacing: 0.6,
-    color: colors.muted,
-    marginBottom: spacing.sm,
-  },
-  loadsRow: { flexDirection: "row", alignItems: "center" },
-  loadsCell: { flex: 1, minWidth: 0 },
-  loadsDivider: {
-    width: 1,
-    alignSelf: "stretch",
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.sm,
-  },
-  loadsLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-    color: colors.muted,
-  },
-  loadsValue: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  loadsOf: { fontSize: 12, fontWeight: "700", color: colors.muted },
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,

@@ -4391,3 +4391,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) All Trips Draft/Non-GST/GST tabs redesigned: white bordered segmented card, solid brand active tab, icons, count pills.
 
 - (Jun 2026) All Trips Loads Summary card (period label, Loads|Quantity|Amount, tab-aware, 'X of Y' on search/filter, current month default).
+
+- (Jun 2026) All Trips: tabs replaced by month bar (‹ Month ›, picker) + Drafts button + TOTAL/NON-GST/GST tiles (count+amount, X of Y when narrowed). Total = Non-GST + GST. Drafts list all months. Custom range overrides month.
