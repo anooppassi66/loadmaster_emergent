@@ -446,7 +446,12 @@ export default function GstStatementScreen() {
             onPress={c.onPress}
             style={[styles.chip, c.active && styles.chipActive]}
           >
-            <Text style={[styles.chipText, c.active && styles.chipTextActive]}>
+            <Text
+              style={[styles.chipText, c.active && styles.chipTextActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {c.label}
             </Text>
           </Pressable>
@@ -763,7 +768,9 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     alignItems: "center",
-    paddingVertical: 8,
+    justifyContent: "center",
+    minHeight: 40,
+    paddingHorizontal: 4,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -773,7 +780,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandPrimary,
     borderColor: colors.brandPrimary,
   },
-  chipText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary },
+  chipText: { fontSize: 11, fontWeight: "800", color: colors.onSurfaceSecondary, textAlign: "center" },
   chipTextActive: { color: "#FFFFFF" },
   searchWrap: {
     flexDirection: "row",
