@@ -4387,3 +4387,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) App-wide overlay layering: src/OverlayPortal.tsx + src/AppModal.tsx (all Modals import from AppModal). Toast + appAlert render into top-most open modal. Toast timers in provider, duplicate toasts deduped. Vehicle/Material/Driver-list deletes now confirm; success toasts on Customer/Driver/Expense delete.
 
 - (Jun 2026) Driver Details section cards restyled to match Manage page rows (40px round brandSecondary icon, 15/12 type, radius md, aligned margins). No logic changes.
+
+- (Jun 2026) All Trips Draft/Non-GST/GST tabs redesigned: white bordered segmented card, solid brand active tab, icons, count pills.

@@ -691,9 +691,9 @@ export default function TripsScreen() {
       <View style={styles.segmentWrap}>
         {(
           [
-            { key: "draft", label: "Draft" },
-            { key: "non_gst", label: "Non-GST" },
-            { key: "gst", label: "GST" },
+            { key: "draft", label: "Draft", icon: "create-outline" },
+            { key: "non_gst", label: "Non-GST", icon: "receipt-outline" },
+            { key: "gst", label: "GST", icon: "shield-checkmark-outline" },
           ] as const
         ).map((tab) => {
           const n = tabCounts[tab.key];
@@ -709,7 +709,13 @@ export default function TripsScreen() {
                 pressed && { opacity: 0.75 },
               ]}
             >
+              <Ionicons
+                name={tab.icon}
+                size={15}
+                color={active ? colors.onBrandPrimary : colors.muted}
+              />
               <Text
+                numberOfLines={1}
                 style={[
                   styles.segmentText,
                   active && styles.segmentTextActive,
@@ -1964,12 +1970,17 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   segmentWrap: {
+    // Same card language as Manage / GST Statement: white card, thin
+    // border, solid brand fill on the active tab.
     flexDirection: "row",
     marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
     marginBottom: spacing.md,
     padding: 4,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
     gap: 4,
   },
   segmentBtn: {
@@ -1978,46 +1989,41 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingVertical: 8,
-    borderRadius: 999,
+    minHeight: 40,
+    paddingHorizontal: 4,
+    borderRadius: radius.md - 2,
     backgroundColor: "transparent",
   },
   segmentBtnActive: {
-    backgroundColor: colors.surface,
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    backgroundColor: colors.brandPrimary,
   },
   segmentText: {
     fontSize: 13,
     fontWeight: "800",
-    color: colors.muted,
-    letterSpacing: 0.2,
+    color: colors.onSurfaceSecondary,
   },
   segmentTextActive: {
-    color: colors.brandPrimary,
+    color: colors.onBrandPrimary,
   },
   segmentPill: {
     minWidth: 20,
     paddingHorizontal: 6,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.border,
+    backgroundColor: colors.brandSecondary,
     alignItems: "center",
     justifyContent: "center",
   },
   segmentPillActive: {
-    backgroundColor: colors.brandTertiary,
+    backgroundColor: "rgba(255,255,255,0.22)",
   },
   segmentPillText: {
     fontSize: 11,
     fontWeight: "900",
-    color: colors.muted,
+    color: colors.onBrandSecondary,
   },
   segmentPillTextActive: {
-    color: colors.brandPrimary,
+    color: colors.onBrandPrimary,
   },
   search: {
     flex: 1,
