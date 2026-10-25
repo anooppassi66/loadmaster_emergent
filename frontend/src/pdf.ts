@@ -245,7 +245,6 @@ export function buildLedgerHTML(input: {
   });
   const groupKeys = [...groups.keys()].sort();
 
-  let firstGroup = true;
   const groupsHtml = groupKeys
     .map((k) => {
       const list = groups.get(k)!;
@@ -258,13 +257,8 @@ export function buildLedgerHTML(input: {
         <td class="det mname">${esc(mLabel)}</td>
         <td class="num d"></td>
         <td class="num c"></td>
-        ${
-          firstGroup
-            ? `<td class="bal opnnote">(Opening Balance: ${p2(opening)})</td>`
-            : `<td class="bal"></td>`
-        }
+        <td class="bal"></td>
       </tr>`;
-      firstGroup = false;
       const body = list
         .map(
           (r) => `<tr>
@@ -348,7 +342,6 @@ export function buildLedgerHTML(input: {
   td.bal { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-weight: 700; white-space: nowrap; }
   td.bal.dr { color: #DC2626; }
   td.bal.cr { color: #16A34A; }
-  td.bal.opnnote { color: #94A3B8; font-weight: 500; font-size: 9.5px; }
   .mhead td { background: #F8FAFC; border-top: 1px solid #E2E8F0; }
   .mhead .mname { font-weight: 800; color: #334155; }
   .mtotal td { background: #F8FAFC; font-weight: 700; border-bottom: 1px solid #E2E8F0; }
