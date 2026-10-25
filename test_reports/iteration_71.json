@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the Add Trip EXPENSES section and the Net Profit change (backend and frontend) as Admin Ravi (9666505054/2288) at 390x844. Backend: 5/5 pytest PASS. tripFuel, tripLoadingCharges and tripOtherExpenses persist on POST. PATCH updates and clears them (null). A non-numeric value returns 422. The expenses ledger count stays the same (4 before and after). Frontend: all checks PASS. The add-trip-expenses card sits directly under add-trip-material (y 603 vs 535) and has Fuel/Loading on one row and Other at full width. Net Profit updates live: 23.9x550 / 23.9x700 gives Rs.3,585.00 (green). Adding fuel 1000 and other 200 gives Rs.2,385.00 (green) and a Total of Rs.1,200.00. Adding loading 300 gives Rs.2,085.00. Setting other to 5000 gives 'Loss' and -Rs.2,715.00 in red (rgb 220,38,38). Clearing all three returns Rs.3,585.00. Letters and '-' are stripped from inputs. Full save with customer Twins, M.Sand, typed site TEST_EXP_Site71, driver and expenses 1000/300/200 showed 'Trip Added Successfully'. Backend has tripFuel=1000, tripLoadingCharges=300, tripOtherExpenses=200. Edit (/add-trip?editId=) prefilled 1000/300/200 with Total Rs.1,500 and Net Profit Rs.2,085. Changing to fuel 1200 with loading cleared and pressing Update persisted 1200/null/200. No new Expenses entry: the API count is unchanged and /add-expense shows 'No expenses yet'. The test trip was deleted. Regression PASS: Pay Now opens the Scan Supplier's UPI QR sheet, POD 'Add Photos' opens the Take Photo / Choose from Gallery sheet, Save Trip works, and the qty/rate input wrappers are still 160px wide each (x=29/201) at 390px with no horizontal overflow. Only minor issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PATCH /api/trips", "issue": "tripFuel, tripLoadingCharges and tripOtherExpenses are plain Optional[float] with no ge=0 constraint, so the API accepts negative values. The frontend never sends negatives (expNum clamps them to 0, which is saved as null)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Expense inputs", "issue": "The sanitizer /[^\\d.]/g allows several dots. '1.2.3' is accepted and silently parsed as 1.2 (Net Profit Rs.3,583.80, Total Rs.1.20).", "testID": "add-trip-exp-fuel / add-trip-exp-loading / add-trip-exp-other", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip (390px)", "issues": [
+        "Net Profit sub-line (numberOfLines=1) is cut off at 390px once expenses exist: '₹16,730.00 − ₹13,145.00 − ₹1,200....'. The expense part of the formula is not visible.",
+        "The EXPENSES header 'Total ₹0.00' uses colors.error (red) even when the total is 0. This may be intentional, but it reads like an error state."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_71_trip_expenses.py", "/app/test_reports/pytest/pytest_iteration_71.xml"],
+  "action_items": [
+    "(Low) Allow only one decimal point in the expense inputs, e.g. v.replace(/[^\\d.]/g,'').replace(/(\\..*)\\./g,'$1').",
+    "(Low) Let the Net Profit sub-line wrap (numberOfLines=2) or shorten it, so the '− ₹X exp' part is visible at 390px.",
+    "(Optional) Add Field(ge=0) to the tripFuel, tripLoadingCharges and tripOtherExpenses fields of the backend Trip model.",
+    "(Optional) Update the outdated comment at add-trip.tsx:1756, which still says 'Net Profit = Total Sale Amount − Total Purchase Cost'."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx is 2583 lines, well over the 700-line guideline. This predates this change.",
+    "Trip expenses are used only by the Add Trip Net Profit pill. Trip Overview, P&L and the trips list profit do not subtract tripFuel, tripLoadingCharges or tripOtherExpenses, so their profit figures differ from the Add Trip pill. This matches the request ('NOT written to the Expenses ledger') but may confuse users.",
+    "The expense inputs are not locked when isLoadingStep is true, unlike Material and Site. Confirm this is intended."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_71_trip_expenses.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% of requested flows (minor cosmetic issues only)"},
+  "seed_data_creation": "Created one UI trip (id mvnxkvt9-ul56yoa, site TEST_EXP_Site71, DC 957) and deleted it via DELETE /api/trips. Pytest trips use a throwaway adminId TEST_exp_* and are deleted in teardown (0 left).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Edit URL is /add-trip?editId=<id>. Driver is required to save as Admin Ravi (canDrivers). Site: tap add-trip-site, then picker-option-__type_new__, then fill add-trip-site (it becomes a TextInput). Picker options use testID picker-option-<id>. Pay Now testID is pay-now-btn. The POD add button testID is add-trip-pod-photo-add-camera (text 'Add Photos'). GET /api/expenses with X-User-Id Ravi returned 4 rows.",
+  "rca_of_issue": ""
+}

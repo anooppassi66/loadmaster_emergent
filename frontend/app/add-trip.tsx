@@ -29,6 +29,7 @@ import {
   listDriverAdvanceCards,
   listDrivers,
   listBhattas,
+  listExpenses,
   listLoadingPoints,
   listMaterials,
   listTrips,
@@ -169,6 +170,17 @@ export default function AddTripScreen() {
   // Purchase
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
+  // Load-linked expenses (Jun 2026): "+ Add Expenses" opens the existing
+  // Expenses page with this id; every expense saved there carries
+  // tripId = this id. A new trip gets its id up-front so the link holds
+  // once the trip is saved with the same id.
+  const [newTripId, setNewTripId] = useState(
+    () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+  );
+  const [tripExpenses, setTripExpenses] = useState<{ total: number; count: number }>({
+    total: 0,
+    count: 0,
+  });
   // Weight unit toggle — affects how the user TYPES quantity + rate.
   // Storage always stays metric-ton based (quantity in tons, rate in
   // ₹/ton) so ledgers, P&L and PDFs remain comparable across trips.
@@ -289,6 +301,8 @@ export default function AddTripScreen() {
       weightUnit,
       dateText,
       saleQtyManual,
+      // Keeps "+ Add Expenses" links valid after a draft restore.
+      newTripId,
     },
     (d) => {
       if (d.customerId !== undefined) setCustomerId(d.customerId as any);
@@ -314,6 +328,7 @@ export default function AddTripScreen() {
         setWeightUnit(d.weightUnit as "ton" | "kg");
       if (d.dateText !== undefined) setDateText(String(d.dateText));
       if (d.saleQtyManual !== undefined) setSaleQtyManual(!!d.saleQtyManual);
+      if (typeof d.newTripId === "string" && d.newTripId) setNewTripId(d.newTripId);
     },
     { enabled: !editing },
   );
@@ -433,6 +448,22 @@ export default function AddTripScreen() {
     useCallback(() => {
       load();
     }, [load]),
+  );
+
+  // Linked expenses — refreshed every time we come back from the
+  // Expenses page so Total Expenses and Net Profit update instantly.
+  const expLinkId = params.editId ? String(params.editId) : newTripId;
+  useFocusEffect(
+    useCallback(() => {
+      (async () => {
+        const all = await listExpenses();
+        const mine = all.filter((e) => e.tripId === expLinkId);
+        setTripExpenses({
+          total: +mine.reduce((s2, e) => s2 + (Number(e.amount) || 0), 0).toFixed(2),
+          count: mine.length,
+        });
+      })();
+    }, [expLinkId]),
   );
 
   const resolveAutoBhatta = useCallback(
@@ -600,6 +631,9 @@ export default function AddTripScreen() {
     if (isNaN(q) || isNaN(r)) return 0;
     return +(q * r).toFixed(2);
   }, [purchaseQty, purchaseRate]);
+
+  // Sum of Expenses-page entries linked to this load (counted once).
+  const totalExpenses = tripExpenses.total;
 
   // PAYMENT TYPE (Advance Payment vs Company Payment) — supervisors see
   // their own advance wallet; drivers on the Loading page see the SAME
@@ -1058,7 +1092,8 @@ export default function AddTripScreen() {
         if (router.canGoBack()) router.back();
         else router.replace("/(tabs)/trips");
       } else {
-        const created = await addTrip(payload);
+        // Same id the "+ Add Expenses" entries were linked to.
+        const created = await addTrip({ ...payload, id: newTripId });
         tripDraft.clear();
         // Rule A (client, Oct 2026): a direct full-form save is a
         // complete trip, so the backend assigned its DC inside the
@@ -1460,6 +1495,41 @@ export default function AddTripScreen() {
             error={errors.material}
             locked={isLoadingStep}
           />
+          {/* Load expenses (Jun 2026) — "+ Add Expenses" opens the
+              existing Expenses page linked to this load; the total of the
+              linked entries is deducted once from Net Profit. */}
+          <View style={styles.groupCard} testID="add-trip-expenses">
+            <View style={styles.expHeader}>
+              <Text style={styles.expTitle}>EXPENSES</Text>
+              <Text
+                style={[styles.expTotal, totalExpenses === 0 && { color: colors.muted }]}
+                testID="add-trip-expenses-total"
+              >
+                Total {formatCurrency(totalExpenses)}
+                {tripExpenses.count > 0 ? ` · ${tripExpenses.count}` : ""}
+              </Text>
+            </View>
+            <Pressable
+              testID="add-trip-add-expenses"
+              onPress={() =>
+                router.push({
+                  pathname: "/add-expense",
+                  params: {
+                    tripId: expLinkId,
+                    tripLabel: [dcNo ? `DC ${formatDcNo(dcNo)}` : "", custName || ""]
+                      .filter(Boolean)
+                      .join("  "),
+                    // Expense dated on the trip's DC date (same P&L day).
+                    date: dateText,
+                  },
+                })
+              }
+              style={({ pressed }) => [styles.addExpBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="add-circle-outline" size={18} color={colors.brandPrimary} />
+              <Text style={styles.addExpText}>Add Expenses</Text>
+            </Pressable>
+          </View>
           {/* Purchase section (entered first) — the exact card lives in
               src/PurchaseQuantityCard.tsx so the Loading bottom sheet
               renders the identical inputs (ⓘ info icon, M.Ton/KG unit
@@ -1687,10 +1757,10 @@ export default function AddTripScreen() {
                 {formatCurrency(saleAmount)}
               </Text>
             </View>
-            {/* Net Profit = Total Sale Amount − Total Purchase Cost. Live:
+            {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
                 recomputed from the same memos as the two pills above. */}
             {(() => {
-              const profit = +(saleAmount - purchaseAmount).toFixed(2);
+              const profit = +(saleAmount - purchaseAmount - totalExpenses).toFixed(2);
               const loss = profit < 0;
               const tone = loss ? colors.error : colors.success;
               return (
@@ -1707,9 +1777,6 @@ export default function AddTripScreen() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[styles.totalPillLabel, { color: tone }]}>
                       {loss ? "Loss" : "Net Profit"}
-                    </Text>
-                    <Text style={styles.profitSub} numberOfLines={1}>
-                      {formatCurrency(saleAmount)} − {formatCurrency(purchaseAmount)}
                     </Text>
                   </View>
                   <Text testID="add-trip-net-profit-value" style={[styles.totalPillValue, { color: tone }]}>
@@ -2357,12 +2424,27 @@ const styles = StyleSheet.create({
   },
   totalPillLabel: { fontWeight: "800", fontSize: 13 },
   profitPill: { marginTop: spacing.sm, gap: spacing.sm },
-  profitSub: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.muted,
-    marginTop: 2,
+  expHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
   },
+  expTitle: { fontSize: 12, fontWeight: "900", letterSpacing: 0.8, color: colors.onSurfaceSecondary },
+  expTotal: { fontSize: 13, fontWeight: "800", color: colors.error },
+  addExpBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  addExpText: { fontSize: 14, fontWeight: "800", color: colors.brandPrimary },
   totalPillValue: {
     fontFamily: monoFont,
     fontWeight: "800",

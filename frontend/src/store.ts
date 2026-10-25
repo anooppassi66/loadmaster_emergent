@@ -1237,7 +1237,7 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
   const t: Trip = {
     ...input,
     ...denorm,
-    id: uid(),
+    id: (input as any).id || uid(),
     adminId: scope,
     createdAt: new Date().toISOString(),
     status: input.status || "published",

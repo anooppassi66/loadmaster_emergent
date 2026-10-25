@@ -502,6 +502,11 @@ class Trip(BaseModel):
     amount: float = 0
     purchaseQuantity: Optional[float] = None
     purchaseRate: Optional[float] = None
+    # Per-trip expenses entered on Add Trip (Jun 2026) — used ONLY for
+    # this trip's Net Profit; not written to the Expenses ledger.
+    tripFuel: Optional[float] = Field(default=None, ge=0)
+    tripLoadingCharges: Optional[float] = Field(default=None, ge=0)
+    tripOtherExpenses: Optional[float] = Field(default=None, ge=0)
     costPerUnit: Optional[float] = None
     vehicleId: Optional[str] = None
     driverId: Optional[str] = None

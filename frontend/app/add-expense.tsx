@@ -83,6 +83,11 @@ export default function AddExpenseScreen() {
     category?: string;
     driverId?: string;
     amount?: string;
+    // Opened from Add Trip "+ Add Expenses": link each saved expense to
+    // that load and return to the trip after saving.
+    tripId?: string;
+    tripLabel?: string;
+    date?: string; // DD-MM-YYYY prefill (trip's DC date)
   }>();
   const editing = !!params.editId;
 
@@ -168,6 +173,7 @@ export default function AddExpenseScreen() {
     if (!params.editId) {
       // Preset defaults from query params (e.g., "Pay Salary" quick action)
       if (params.category) setCategory(params.category);
+      if (params.date) setDateText(String(params.date));
       if (params.driverId) setDriverId(params.driverId);
       // "Settle Paid" on the Advances screen prefills the salary amount
       // with the outstanding advance so the admin can confirm & save
@@ -193,7 +199,7 @@ export default function AddExpenseScreen() {
         e.paymentSource === "admin_paid" ? "admin_paid" : "advance",
       );
     })();
-  }, [params.editId, params.category, params.driverId, params.amount]);
+  }, [params.editId, params.category, params.driverId, params.amount, params.date]);
 
   useEffect(() => {
     // Fetch supervisor's remaining advance balance so we can show a
@@ -244,10 +250,16 @@ export default function AddExpenseScreen() {
           // "admin_paid" implicitly.
           paymentSource: isSupervisor ? paymentSource : "admin_paid",
           billPhoto: billPhoto || undefined,
+          ...(params.tripId ? { tripId: params.tripId } : {}),
         });
         toast.success("Expense added successfully");
       }
       expenseDraft.clear();
+      // Opened from Add Trip → back to the trip (its Net Profit refreshes).
+      if (params.tripId && !editing) {
+        router.back();
+        return;
+      }
       // Reset form or exit
       if (editing) {
         router.back();
@@ -268,7 +280,11 @@ export default function AddExpenseScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={editing ? "Edit Expense" : "Add Expense"}
-        subtitle="Track your daily overheads"
+        subtitle={
+          params.tripId
+            ? `Linked to load${params.tripLabel ? ` · ${params.tripLabel}` : ""}`
+            : "Track your daily overheads"
+        }
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}

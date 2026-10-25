@@ -153,6 +153,10 @@ export type Trip = {
   // Purchase side (COGS)
   purchaseQuantity?: number;
   purchaseRate?: number;
+  /** Per-trip expenses (Add Trip, Jun 2026) — Net Profit only, not in Expenses ledger. */
+  tripFuel?: number | null;
+  tripLoadingCharges?: number | null;
+  tripOtherExpenses?: number | null;
   costPerUnit?: number; // legacy fallback
   vehicleId?: string | null;
   driverId?: string | null;

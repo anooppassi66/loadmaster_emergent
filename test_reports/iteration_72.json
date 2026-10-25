@@ -1,0 +1,37 @@
+{
+  "summary": "Tested trip expenses in P&L as Admin Ravi at 390x844. Requested items pass. On the unfiltered P&L, a published trip created today (23.9x550 / 23.9x700, fuel 1000, loading 300, other 200) shows the 25-10-2026 Daily Breakdown card as Revenue 16,730, COGS 13,145, Expenses 1,500 and Net +2,085. The MTD totals moved by exactly that much: Revenue 82,195 -> 98,925, COGS 69,728.10 -> 82,873.10, Expenses 2,500 -> 4,000, Net 9,966.90 -> 12,051.90. Expenses are counted once. Clearing the expenses (by API PATCH, and again through the Edit Trip UI with Update Trip) dropped the day's Expenses to 0 and the MTD total to 2,500 (Net 3,585). Bhatta is still counted: Last Month Expenses is 2,300, which equals the 9 Sept bhatta rows. Add Trip: typing '1.2.3' gives '1.23' and '300.5.5' gives '300.55'. The Total label is grey rgb(100,116,139) at 0 and red rgb(220,38,38) at 1,500. The Net Profit sub-line '₹16,730.00 − ₹13,145.00 − ₹1,500.00 exp' wraps to 2 lines (28px tall, no clipping, page width 390). Backend: POST with a negative tripFuel, tripLoadingCharges or tripOtherExpenses returns 422 and 0 is accepted. But PATCH accepts tripFuel=-5 (200) and stores -5. Issues found: PATCH has no validation, P&L with filters on leaves out trip expenses, and the PDFs leave out trip expenses. Test trips were deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/trips/{id}", "issue": "Negative tripFuel, tripLoadingCharges and tripOtherExpenses are accepted (200) and stored, e.g. tripFuel=-5. The generic make_crud _update takes a raw Dict and skips the Trip model's ge=0. The app's Edit Trip flow uses PATCH, so the new ge=0 only protects create. Reference: /app/backend/server.py:2124-2193"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "P&L with a customer, material, vehicle or driver filter", "issue": "The filtered path (daysScoped) rebuilds days from rawTrips but does not add tripFuel, tripLoadingCharges and tripOtherExpenses. With Customer=Twins the 25-10 card showed Expenses ₹0.00 and Net +3,585 instead of 1,500 and +2,085. These expenses belong to a single trip, so they can be filtered; only ledger expenses should be hidden. Reference: /app/frontend/app/(tabs)/pnl.tsx:337-346", "affected_testIDs": ["pnl-day-<date>", "pnl-expenses", "pnl-net-profit"]},
+      {"flow": "P&L Monthly Report PDF and Filtered PDF", "issue": "buildReportInputs only adds ledger expenses and bhatta, and buildBusinessReportHTML totals only input.expenses, so trip expenses are missing. The PDF total expenses and net profit no longer match the screen. buildFilteredPnLHTML's per-trip profit also leaves out trip expenses. Reference: /app/frontend/app/(tabs)/pnl.tsx:153-197, /app/frontend/src/pdf.ts:1099-1113", "affected_testIDs": ["pnl-report-pdf", "pnl-filtered-pdf"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_72_trip_expense_validation.py", "/app/test_reports/pytest/pytest_iteration_72.xml"],
+  "action_items": [
+    "(Medium) pnl.tsx daysScoped: inside the filtered trip loop, add day.expenses += (Number(t.tripFuel)||0)+(Number(t.tripLoadingCharges)||0)+(Number(t.tripOtherExpenses)||0), the same as getDailyPnL. Change the 'Expenses excluded while filtering' hint to say trip expenses are still included. Better: move the shared per-trip aggregation into a store helper so the two copies cannot drift.",
+    "(Medium) Business Report PDF: fold trip expenses into the expenses table as pseudo rows (category 'Trip Expenses', id 'tripexp:<tripId>'), as is done for bhatta, so the PDF totals match the screen. In buildFilteredPnLHTML, subtract trip expenses from per-trip profit.",
+    "(Low) Backend PATCH /api/trips/{id}: reject negative tripFuel, tripLoadingCharges or tripOtherExpenses with 422, e.g. validate the merged doc with Trip(**{**target, **body}) or check these 3 keys directly.",
+    "(Note, pre-existing) Optional follow-ups, not in scope: getDailyPnL uses device-local toDayKey, so in a UTC browser a trip at 2026-10-24T18:30Z (IST 25-10) appears on 24-10. Vehicle ROI and Driver Performance also leave out trip expenses."
+  ],
+  "critical_code_review_comments": [
+    "getDailyPnL (store.ts:1814-1820) counts trip expenses once, correctly. The per-trip aggregation is duplicated in pnl.tsx daysScoped, and that copy was not updated (DRY).",
+    "add-trip.tsx cleanAmt (618-623) handles one decimal point correctly. expTotal grey/red and profitSub numberOfLines=2 are applied.",
+    "pnl.tsx is 1376 lines, store.ts 3997 and add-trip.tsx 2592. All are over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_72_trip_expense_validation.py"],
+  "success_rate": {"backend": "83% (5/6; PATCH negative accepted)", "frontend": "100% of requested checks; 2 extra integration gaps found (filtered P&L, PDFs)"},
+  "seed_data_creation": "Temporary trips TEST72-c9315a32 and TEST72b-0e64487e for Ravi, deleted. Throwaway adminId trips from pytest are deleted in teardown.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The P&L route is /pnl; the day card testID is pnl-day-YYYY-MM-DD; the totals testIDs are pnl-net-profit, pnl-revenue, pnl-cogs and pnl-expenses. Ranges use pnl-range-{today|yesterday|mtd|prevMonth|all}. To filter: pnl-filter-btn, then filter-open-customer, then picker-option-<customerId> (Twins = mvlxy911-bn785vg). The browser runs in UTC, so create test trips with date = utcnow ISO to land on the same day in UTC and IST. A trip created by API with customerId mvlxy911-bn785vg did not prefill the customer or material in Edit (re-pick them in the UI before Update Trip). The Update Trip button is add-trip-save; after a successful update the app goes to /trips. Ravi's ledger expenses (Sept 7, adminId null) are not shown in his P&L; only bhatta (2,300) appears for Last Month (pre-existing). Baseline MTD for Ravi before the tests: Net 9,966.90, Expenses 2,500 (from an existing trip with tripFuel 2500 on 2026-10-24T18:30Z).",
+  "rca_of_issue": "PATCH negative: make_crud._update applies the raw body with no model validation. Filtered P&L: pnl.tsx re-implements the day aggregation for filters, and this change only updated store.getDailyPnL. PDF: buildReportInputs and the pdf.ts builders only read the Expense rows plus bhatta pseudo rows."
+}

@@ -4403,3 +4403,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) Statement PDF opening balance row shows statement start date (dd Mon) instead of '—'.
 
 - (Jun 2026) Add Trip: Net Profit / Loss pill under sale Total Amount (sale - purchase, live).
+
+- (Jun 2026) Add Trip EXPENSES card (Fuel/Loading/Other) under Material, saved as trip.tripFuel/tripLoadingCharges/tripOtherExpenses (ge=0); Net Profit = sale - purchase - expenses. P&L daily expenses now include these trip expenses (not in Expenses ledger, counted once).
+
+- (Jun 2026) Add Trip expenses changed: inline Fuel/Loading/Other inputs replaced by '+ Add Expenses' button opening existing /add-expense?tripId=..&tripLabel=..; expense saved with tripId and returns back. New trips pre-generate id (addTrip accepts input.id). Add Trip shows linked total; Net Profit = sale - purchase - linked expenses. P&L no longer adds trip.tripFuel fields (ledger expenses already counted). Backend tripFuel/.. fields remain unused.
+
+- (Jun 2026) Net Profit pill: removed breakdown sub-line. Add Trip draft persists newTripId; Add Expenses passes trip DC date to expense page (date param).
