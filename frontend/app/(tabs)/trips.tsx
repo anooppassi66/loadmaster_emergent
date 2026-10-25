@@ -159,15 +159,15 @@ export default function TripsScreen() {
   // selected month, plus the Drafts approval queue. Derived from live
   // trip data, so a trip moves automatically when its status or bill
   // type changes.
-  const [tripTab, setTripTab] = useState<"draft" | "all" | "non_gst" | "gst">(
-    () => (me?.role === "supervisor" ? "draft" : "all"),
+  const [tripTab, setTripTab] = useState<"draft" | "non_gst" | "gst">(
+    () => (me?.role === "supervisor" ? "draft" : "non_gst"),
   );
   // Role may load after first render — pick the default view once.
   const tabDefaulted = useRef(!!me);
   useEffect(() => {
     if (tabDefaulted.current || !me) return;
     tabDefaulted.current = true;
-    setTripTab(me.role === "supervisor" ? "draft" : "all");
+    setTripTab(me.role === "supervisor" ? "draft" : "non_gst");
   }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
@@ -477,7 +477,7 @@ export default function TripsScreen() {
     setFilterTo("");
     setViewMonth(next);
     // Drafts ignore the month — changing month means "show loads".
-    if (tripTab === "draft") setTripTab("all");
+    if (tripTab === "draft") setTripTab("non_gst");
   };
 
   const resetFilters = useCallback(() => {
@@ -788,17 +788,22 @@ export default function TripsScreen() {
           ] as const
         ).map((tile) => {
           const v = tiles[tile.key];
-          const active = tripTab === tile.key;
+          const display = tile.key === "all"; // Total = summary only, not a filter
+          const active = !display && tripTab === tile.key;
           const amt = formatCurrency(v.amount);
           return (
             <Pressable
               key={tile.key}
               testID={`trips-tab-${tile.key}`}
-              onPress={() => setTripTab(tile.key)}
+              disabled={display}
+              onPress={() => {
+                if (tile.key !== "all") setTripTab(tile.key);
+              }}
               style={({ pressed }) => [
                 styles.tile,
+                display && styles.tileTotal,
                 active && styles.tileActive,
-                pressed && { opacity: 0.85 },
+                pressed && !display && { opacity: 0.85 },
               ]}
             >
               <Text style={[styles.tileLabel, active && styles.tileTextActive]} numberOfLines={1}>
@@ -1580,7 +1585,7 @@ export default function TripsScreen() {
         options={monthOptions}
         onSelect={(id) => {
           setViewMonth(id);
-          if (tripTab === "draft") setTripTab("all");
+          if (tripTab === "draft") setTripTab("non_gst");
           // Month and custom range are mutually exclusive — picking a
           // month clears any custom window.
           setFilterFrom("");
@@ -2113,6 +2118,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.sm + 2,
+  },
+  tileTotal: {
+    // Summary-only tile: soft brand tint so it reads as a total, not a tab.
+    backgroundColor: colors.brandTertiary,
+    borderColor: colors.brandSecondary,
   },
   tileActive: {
     backgroundColor: colors.brandPrimary,

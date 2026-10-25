@@ -4395,3 +4395,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) All Trips: tabs replaced by month bar (‹ Month ›, picker) + Drafts button + TOTAL/NON-GST/GST tiles (count+amount, X of Y when narrowed). Total = Non-GST + GST. Drafts list all months. Custom range overrides month.
 
 - (Jun 2026) Trips tiles order: NON-GST, GST, TOTAL LOADS. Month bar/Drafts/tiles/search moved into SectionList header (scroll with list; only navy header fixed).
+
+- (Jun 2026) TOTAL LOADS tile is display-only (not clickable, light tint). Admin default view = Non-GST.
