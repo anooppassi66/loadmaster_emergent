@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,6 +37,7 @@ export function ActionSheet({
   actions,
   testID,
   children,
+  closeIcon,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -45,6 +47,8 @@ export function ActionSheet({
   testID?: string;
   /** Optional content shown between the subtitle and the actions. */
   children?: React.ReactNode;
+  /** Show a ✕ at the top-right instead of the bottom Cancel button. */
+  closeIcon?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
@@ -68,10 +72,21 @@ export function ActionSheet({
         ]}
       >
         <View style={styles.grabber} />
+        {closeIcon ? (
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            style={({ pressed }) => [styles.closeX, pressed && { opacity: 0.7 }]}
+            testID="sheet-close"
+            accessibilityLabel="Close"
+          >
+            <Ionicons name="close" size={20} color={colors.onSurface} />
+          </Pressable>
+        ) : null}
         {/* Scrolls when content is taller than the screen (small phones,
             large system font) — Cancel stays pinned below. */}
         <ScrollView style={{ maxHeight: winH * 0.75 }} bounces={false}>
-        {title ? <Text style={styles.title}>{title}</Text> : null}
+        {title ? <Text style={[styles.title, closeIcon && { paddingHorizontal: 44 }]}>{title}</Text> : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}
         <View style={{ marginTop: spacing.md }}>
@@ -105,13 +120,15 @@ export function ActionSheet({
           })}
         </View>
         </ScrollView>
-        <Pressable
-          onPress={onClose}
-          style={styles.cancel}
-          testID="sheet-cancel"
-        >
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
+        {closeIcon ? null : (
+          <Pressable
+            onPress={onClose}
+            style={styles.cancel}
+            testID="sheet-cancel"
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </Pressable>
+        )}
       </View>
     </Modal>
   );
@@ -142,6 +159,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
+  },
+  closeX: {
+    position: "absolute",
+    top: spacing.sm,
+    right: spacing.sm,
+    zIndex: 2,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
   },
   grabber: {
     alignSelf: "center",

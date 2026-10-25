@@ -6,6 +6,7 @@ import {
   Pressable,
   SectionList,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Modal } from "../../src/AppModal";
@@ -172,6 +173,8 @@ export default function TripsScreen() {
     setTripTab(me.role === "supervisor" ? "draft" : "non_gst");
   }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  const photoClosedAt = useRef(0);
+  const { width: winW } = useWindowDimensions();
   // Linked expenses of the trip open in the details sheet (Net Profit).
   const [sheetExp, setSheetExp] = useState<{ count: number; total: number } | null>(null);
   useEffect(() => {
@@ -563,6 +566,8 @@ export default function TripsScreen() {
     setTimeout(fn, 250);
   };
   const renderTripDetails = (t: Trip) => {
+    // Short labels on narrow phones so all three fit on one row.
+    const narrow = winW < 400;
     const veh = vehicles.find((v) => v.id === t.vehicleId);
     const drv = drivers.find((d) => d.id === t.driverId);
     const km =
@@ -601,7 +606,7 @@ export default function TripsScreen() {
         style={({ pressed }) => [styles.viewDocBtn, styles.sheetDocBtn, pressed && { opacity: 0.85 }]}
       >
         <Ionicons name={icon as any} size={16} color={colors.brand} />
-        <Text style={[styles.viewDocText, { fontSize: 13 }]}>{label}</Text>
+        <Text style={[styles.viewDocText, { fontSize: 13 }]} numberOfLines={1}>{label}</Text>
       </Pressable>
     );
     return (
@@ -638,14 +643,14 @@ export default function TripsScreen() {
           ) : null}
         </View>
         <View style={styles.detDocs}>
-          {t.billPhoto ? docBtn("sheet-view-slip", "View Slip", "image-outline", "billPhoto") : (
-            <View style={styles.missSlipChip}>
+          {t.billPhoto ? docBtn("sheet-view-slip", narrow ? "Slip" : "View Slip", "image-outline", "billPhoto") : (
+            <View style={[styles.missSlipChip, styles.sheetDocBtn]}>
               <Ionicons name="alert-circle" size={11} color={colors.error} />
               <Text style={styles.missSlipText}>No Slip</Text>
             </View>
           )}
-          {t.royaltyPhoto ? docBtn("sheet-view-royalty", "View Royalty", "image-outline", "royaltyPhoto") : null}
-          {t.podPhoto ? docBtn("sheet-view-pod", "View POD", "checkmark-done-outline", "podPhoto") : null}
+          {t.royaltyPhoto ? docBtn("sheet-view-royalty", narrow ? "Royalty" : "View Royalty", "image-outline", "royaltyPhoto") : null}
+          {t.podPhoto ? docBtn("sheet-view-pod", narrow ? "POD" : "View POD", "checkmark-done-outline", "podPhoto") : null}
         </View>
         {creator ? (
           <Text style={styles.detCreated}>
@@ -797,7 +802,10 @@ export default function TripsScreen() {
               lean now. */}
           <Pressable
             testID="trips-add-btn"
-            onPress={() => router.push("/add-trip")}
+            onPress={() => {
+              if (Date.now() - photoClosedAt.current < 600) return;
+              router.push("/add-trip");
+            }}
             style={styles.addBtn}
           >
             <Text style={styles.addBtnText}>+ Add New</Text>
@@ -805,6 +813,8 @@ export default function TripsScreen() {
           <Pressable
             testID="trips-logout-btn"
             onPress={async () => {
+              // Sits under the photo preview's ✕ — ignore ghost taps.
+              if (Date.now() - photoClosedAt.current < 600) return;
               await signOut();
               await refreshAuth();
               router.replace("/login");
@@ -1147,7 +1157,10 @@ export default function TripsScreen() {
           return (
             <Pressable
               testID={`trip-row-${item.id}`}
-              onPress={() => setRowSheet({ open: true, trip: item })}
+              onPress={() => {
+                if (Date.now() - photoClosedAt.current < 600) return;
+                setRowSheet({ open: true, trip: item });
+              }}
               style={({ pressed }) => [
                 styles.card,
                 isDraft && styles.cardDraft,
@@ -1217,7 +1230,7 @@ export default function TripsScreen() {
                 <Text style={styles.meta}>{formatDate(item.date)}</Text>
                 {item.siteLandmark ? (
                   <Text style={[styles.meta, { flex: 1, minWidth: 0 }]} numberOfLines={1}>
-                    · 📍 {item.siteLandmark}
+                    📍 {item.siteLandmark}
                   </Text>
                 ) : null}
               </View>
@@ -1226,7 +1239,7 @@ export default function TripsScreen() {
                   <Text style={styles.compactMatName}>
                     {mat?.name || item.materialName || "⚠ Fix material"}
                   </Text>
-                  {`  ·  ${displayQty} × ₹${displayRate}`}
+                  {`   ${displayQty} × ₹${displayRate}`}
                 </Text>
                 <View style={styles.docIcons}>
                   {item.billPhoto ? (
@@ -1290,6 +1303,7 @@ export default function TripsScreen() {
             : undefined
         }
         actions={buildRowActions()}
+        closeIcon
       >
         {rowSheet.trip ? renderTripDetails(rowSheet.trip) : null}
       </ActionSheet>
@@ -1341,7 +1355,12 @@ export default function TripsScreen() {
         photos={photoView?.photos}
         initialIndex={photoView?.index}
         visible={!!photoView}
-        onClose={() => setPhotoView(null)}
+        onClose={() => {
+          // Ghost-tap guard: the tap that closes the preview must not
+          // land on the card / header underneath and open another page.
+          photoClosedAt.current = Date.now();
+          setPhotoView(null);
+        }}
       />
 
       {/* Trip Route details — read-only popup opened from the 📏 km
@@ -2155,7 +2174,7 @@ const styles = StyleSheet.create({
   detLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
   detValue: { fontSize: 13, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
   detProfitRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 2 },
-  detDocs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.sm },
+  detDocs: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
   metaPillMuted: {
     backgroundColor: "#FEF3C7",
@@ -2327,9 +2346,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   sheetDocBtn: {
+    flex: 1,
+    minWidth: 0,
     minHeight: 44,
-    paddingHorizontal: spacing.md,
-    gap: 6,
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    gap: 4,
     borderRadius: radius.md,
   },
   viewDocText: {

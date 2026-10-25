@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the All Trips Trip Details sheet changes, run as Admin Ravi in a Playwright mobile touch context (has_touch, is_mobile, tap/touchscreen.tap) at 390x844, 375x667, 360x640/740 and 320x568. Seeded TEST75A/B/C/DI76 (A has slip, royalty and POD) and deleted them afterwards (all GONE). PASS: (1) sheet-view-slip/royalty/pod sit in one row with the same y, identical 44px height, identical width (114 at 390, 104 at 360, 90.66 at 320) and exactly 8px gaps. The row stays inside the sheet and there is no horizontal overflow. Background, border, icon and font colours are the same on all three. (2) trip-row-sheet has no sheet-cancel. sheet-close (36x36 at the top-right) does not overlap the centred title. Tapping it closes only the sheet: URL stays /trips and list scrollTop stays 461. The backdrop also closes it. (3) Ghost tap: sheet View Slip/Royalty/POD and card icons trip-weigh-slip/trip-royalty/trip-pod each open trips-bill-preview on top (counters 1/3, 2/3, 3/3) with the sheet closed. Tapping trips-bill-preview-close closes the preview with URL still /trips, no sheet reopened, no /add-trip and scroll unchanged, in all 6 cases. A forced card tap plus a '+ Add New' tap within 600ms of closing was ignored, and a card tap after 600ms opened the sheet. (4) trips-filter-sheet, customer-row-sheet and customers-sort-sheet still show sheet-cancel and no sheet-close, and Cancel closes them. FAIL: the doc button labels are cut off with an ellipsis. 'View Royalty' is cut at 390 and 360px, and all three labels are cut at 320px ('View S…', 'View R…', 'View P…'). RCA note: on web, RN-web Pressable fires onPress on 'click', and the click lands on the preview close button itself, so web cannot reproduce a pass-through ghost tap. Only a native build can confirm the guard covers every case.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip sheet doc buttons", "issue": "Labels are cut off with an ellipsis (numberOfLines=1). At 390px 'View Royalty' needs 88px but has 84px. At 360px it has 74px. At 320px each label has 61px but needs 63/88/65px, so all three show as 'View S…/View R…/View P…'. This fails the 'fit at 320-390px' requirement. Reference: app/(tabs)/trips.tsx:597-606 and styles sheetDocBtn/viewDocText ~2342", "testID": "sheet-view-royalty", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trip Details sheet (trip without slip)", "issues": ["The 'No Slip' chip (missSlipChip) is not flex:1: it is about 64px wide against 124px buttons at 360px, uses radius.sm and 11px text, so the row is no longer equal width when billPhoto is missing."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter75_compact_card.py (SUF=I76)", "/app/.screenshots/sheet_390.jpg", "/app/.screenshots/sheet_360.jpg", "/app/.screenshots/sheet_320.jpg", "/app/.screenshots/sheet_noslip_360.jpg"],
+  "action_items": [
+    "Make the three sheet doc labels fit at 320-390px. Options: shorten the labels to 'Slip' / 'Royalty' / 'POD', or cut the icon size and gap, or use adjustsFontSizeToFit with minimumFontScale on native plus a smaller fontSize on narrow widths.",
+    "Ghost-tap guard gap: trips-logout-btn (x342-374, y12-44 at 390px, hitSlop 6) sits directly under trips-bill-preview-close (x328-374, y24-70). It is NOT guarded by photoClosedAt and calls signOut() straight away with no confirmation. If a native ghost tap happens, the user is logged out. Add the same 600ms guard to the logout button, or better, guard centrally (for example a short touch-blocking overlay after preview close) so tabs, filters and month nav are covered too.",
+    "Optional: make the 'No Slip' chip in the sheet flex:1 with minHeight 44 to keep the row equal width."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2477 lines; it should be split into modules (card, sheet details, preview handling).",
+    "The ghost-tap guard is duplicated inline in two places (trips.tsx:802 and :1155); a small helper such as guardAfterPreview(fn) would be cleaner and easier to apply to the other header controls."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (layout, close behaviour, ghost-tap and other-sheet checks pass; label truncation fails)"},
+  "seed_data_creation": "TEST75AI76/BI76/CI76/DI76 seeded through seed_iter75_compact_card.py and cleaned up (all GONE).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use a separate browser context: browser.new_context(has_touch=True, is_mobile=True), log in on that page, then use p.tap / p.touchscreen.tap. Seed with a fresh SUF each run. Tap the card at (x+30, y+15) so you do not hit the doc icons. Screenshots from a custom context must be .jpg (quality is not allowed for png) and are saved under /app/.screenshots/. Measure label truncation with scrollWidth > clientWidth on the leaf text div inside each sheet-view-* button.",
+  "rca_of_issue": "Web: the tap on trips-bill-preview-close delivers pointerdown, touchstart, pointerup, touchend, mousedown, mouseup and click all to the close button, so no click passes through and no ghost tap reproduces on web. The 600ms guard works as designed for the card and '+ Add New'. Remaining risk on native: the logout button under the preview close is unguarded and signs out with no confirmation."
+}

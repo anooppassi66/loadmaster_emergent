@@ -4415,3 +4415,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) All Trips Load card compacted to 3 lines (customer+amount; DC/INV/date/site; material qty x rate + round doc icons). Tap opens existing ActionSheet (now supports children + scrolls, maxHeight 75%) with details box (vehicle, driver, site, purchase, sale, distance, created-by) and 44px View Slip/Royalty/POD buttons. Customer Details cards unchanged.
 
 - (Jun 2026) All Trips details sheet shows linked Expenses (total · count) and Net Profit/Loss (sale - purchase - expenses, admin non-draft).
+
+- (Jun 2026) Load card: removed dots before site and after material. Trip details sheet: doc buttons equal flex row (short labels <400px), No Slip chip equal size, X close (ActionSheet closeIcon prop, no Cancel), 600ms ghost-tap guard after photo preview close on card + Add New.
