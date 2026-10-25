@@ -19,6 +19,8 @@ import { ListSkeleton } from "../src/ListSkeleton";
 import {
   cancelTrip,
   deleteTrip,
+  formatCurrency,
+  getTripLinkedExpenses,
   formatDate,
   getCurrentUser,
   listDrivers,
@@ -280,13 +282,19 @@ export default function TripOverviewScreen() {
           },
         });
       };
-      appAlert(
-        "Delete permanently?",
-        "You can tap Undo within 5 seconds to bring it back.",
-        [
-          { text: "Keep", style: "cancel" },
-          { text: "Delete", style: "destructive", onPress: doIt },
-        ],
+      void getTripLinkedExpenses(t.id).then(({ count, total }) =>
+        appAlert(
+          "Delete permanently?",
+          `You can tap Undo within 5 seconds to bring it back.${
+            count > 0
+              ? `\nIts ${count} linked expense${count === 1 ? "" : "s"} (${formatCurrency(total)}) will also be deleted.`
+              : ""
+          }`,
+          [
+            { text: "Keep", style: "cancel" },
+            { text: "Delete", style: "destructive", onPress: doIt },
+          ],
+        ),
       );
     },
     [load, toast],

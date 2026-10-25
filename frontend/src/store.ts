@@ -1342,6 +1342,22 @@ export async function updateTrip(
     /* attendance is derived — never block the trip update */
   }
 }
+function isTripLinkedExpense(e: Expense, tripId: string): boolean {
+  return e.tripId === tripId && e.category !== "Driver Advance Used";
+}
+
+/** Load-linked expenses (count + total) — shown in the trip delete popup. */
+export async function getTripLinkedExpenses(
+  tripId: string,
+): Promise<{ count: number; total: number }> {
+  const list = await listExpenses();
+  const mine = list.filter((e) => isTripLinkedExpense(e, tripId));
+  return {
+    count: mine.length,
+    total: mine.reduce((s, e) => s + (Number(e.amount) || 0), 0),
+  };
+}
+
 export async function deleteTrip(id: string): Promise<void> {
   // RAW list on purpose — see updateTrip comment.
   const list = await listAllTripsRaw();
@@ -1351,6 +1367,21 @@ export async function deleteTrip(id: string): Promise<void> {
     list.filter((t) => t.id !== id),
   );
   pushDelete("trips", id);
+  // Expenses added via Add Trip "+ Add Expenses" belong to this load —
+  // remove them with it (the delete popup warns first). "Driver Advance
+  // Used" rows also carry a tripId but are advance-wallet history, so
+  // they are left untouched.
+  try {
+    const exps = await listAllExpensesRaw();
+    const linked = exps.filter((e) => isTripLinkedExpense(e, id));
+    if (linked.length) {
+      const ids = new Set(linked.map((e) => e.id));
+      await writeList(K.expenses, exps.filter((e) => !ids.has(e.id)));
+      for (const e of linked) pushDelete("expenses", e.id);
+    }
+  } catch {
+    /* never block the trip delete */
+  }
   // A deleted trip's PENDING trip-linked bhattas must not linger as
   // phantom payable rows (they also LOOK like duplicate DC numbers when
   // a later trip reuses the label). Paid bhattas are settled financial

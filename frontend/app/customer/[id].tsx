@@ -1,4 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -153,6 +154,9 @@ export default function CustomerLedgerScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelCustomer, setConfirmDelCustomer] = useState(false);
   const [confirmDelRow, setConfirmDelRow] = useState<{ open: boolean; row?: Row }>({ open: false });
+  const rowExpNote = useTripExpenseDeleteNote(
+    confirmDelRow.open && confirmDelRow.row?.kind === "trip" ? confirmDelRow.row.id : null,
+  );
   const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
   // Full-screen preview of the statement HTML. Users tap "View Statements" to
   // open it, review the ledger, then tap "Share to Customer" inside
@@ -2409,7 +2413,7 @@ export default function CustomerLedgerScreen() {
         subtitle={
           confirmDelRow.row?.kind === "invoice"
             ? "This cannot be undone."
-            : "You can tap Undo within 5 seconds to bring it back."
+            : `You can tap Undo within 5 seconds to bring it back.${confirmDelRow.row?.kind === "trip" && rowExpNote ? `\n${rowExpNote}` : ""}`
         }
         actions={[
           {

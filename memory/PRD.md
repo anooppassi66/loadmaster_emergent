@@ -4409,3 +4409,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) Add Trip expenses changed: inline Fuel/Loading/Other inputs replaced by '+ Add Expenses' button opening existing /add-expense?tripId=..&tripLabel=..; expense saved with tripId and returns back. New trips pre-generate id (addTrip accepts input.id). Add Trip shows linked total; Net Profit = sale - purchase - linked expenses. P&L no longer adds trip.tripFuel fields (ledger expenses already counted). Backend tripFuel/.. fields remain unused.
 
 - (Jun 2026) Net Profit pill: removed breakdown sub-line. Add Trip draft persists newTripId; Add Expenses passes trip DC date to expense page (date param).
+
+- (Jun 2026) Trip delete cascades linked expenses (expense.tripId, excluding 'Driver Advance Used'); delete popups (All Trips, Customer Details, Trip Overview) warn with count + total via useTripExpenseDeleteNote / getTripLinkedExpenses. Undo cancels before anything is deleted.
+
+- (Jun 2026) All Trips Load card compacted to 3 lines (customer+amount; DC/INV/date/site; material qty x rate + round doc icons). Tap opens existing ActionSheet (now supports children + scrolls, maxHeight 75%) with details box (vehicle, driver, site, purchase, sale, distance, created-by) and 44px View Slip/Royalty/POD buttons. Customer Details cards unchanged.

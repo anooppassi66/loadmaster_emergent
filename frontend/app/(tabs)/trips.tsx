@@ -1,4 +1,5 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
+import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -171,6 +172,7 @@ export default function TripsScreen() {
   }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  const tripExpNote = useTripExpenseDeleteNote(confirmDel.open ? confirmDel.trip?.id : null);
   const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
   // Trip Route details popup — opened from the 📏 km chip on a card;
   // read-only Loading Point + Site Location details.
@@ -537,6 +539,88 @@ export default function TripsScreen() {
       return { key: k, title: label, total, data: items, draftCount };
     });
   }, [filtered, isSupervisor]);
+
+  // Full load details shown at the top of the row bottom sheet (the
+  // compact card only carries the essentials). Photo / route buttons
+  // close the sheet first so their popups never open behind it.
+  const fromSheet = (fn: () => void) => {
+    setRowSheet({ open: false });
+    setTimeout(fn, 250);
+  };
+  const renderTripDetails = (t: Trip) => {
+    const veh = vehicles.find((v) => v.id === t.vehicleId);
+    const drv = drivers.find((d) => d.id === t.driverId);
+    const km =
+      t.distanceKm != null && t.distanceKm > 0 ? t.distanceKm : tripRouteKm(t, loadingPoints);
+    const pAmt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+    const creator = users.find((u) => u.id === (t.loadingByUserId || t.createdByUserId));
+    const dt = new Date(t.createdAt);
+    const rows: [string, string][] = [];
+    const vNum = veh?.number || t.vehicleNumber;
+    const dName = drv?.name || t.driverName;
+    if (vNum) rows.push(["Vehicle", vNum]);
+    if (dName) rows.push(["Driver", dName]);
+    if (t.siteLandmark) rows.push(["Site", t.siteLandmark]);
+    if (t.purchaseQuantity != null || t.purchaseRate != null)
+      rows.push(["Purchase", `${t.purchaseQuantity ?? 0} × ₹${t.purchaseRate ?? 0} = ${formatCurrency(pAmt)}`]);
+    if (!isSupervisor && t.status !== "draft")
+      rows.push(["Sale", `${t.quantity} × ₹${t.rate} = ${formatCurrency(t.amount)}`]);
+    const docBtn = (
+      id: string,
+      label: string,
+      icon: string,
+      field: "billPhoto" | "royaltyPhoto" | "podPhoto",
+    ) => (
+      <Pressable
+        key={id}
+        testID={id}
+        onPress={() => fromSheet(() => setPhotoView(openTripPhotos(t, field)))}
+        style={({ pressed }) => [styles.viewDocBtn, styles.sheetDocBtn, pressed && { opacity: 0.85 }]}
+      >
+        <Ionicons name={icon as any} size={16} color={colors.brand} />
+        <Text style={[styles.viewDocText, { fontSize: 13 }]}>{label}</Text>
+      </Pressable>
+    );
+    return (
+      <View testID="trip-details-sheet">
+        <View style={styles.detBox}>
+          {rows.map(([k, v]) => (
+            <View key={k} style={styles.detRow}>
+              <Text style={styles.detLabel}>{k}</Text>
+              <Text style={styles.detValue} numberOfLines={1}>
+                {v}
+              </Text>
+            </View>
+          ))}
+          {km != null && km > 0 ? (
+            <Pressable
+              testID={`trip-route-${t.id}`}
+              onPress={() => fromSheet(() => setRouteInfo(t))}
+              style={styles.detRow}
+            >
+              <Text style={styles.detLabel}>Distance</Text>
+              <Text style={[styles.detValue, { color: colors.brand }]}>📏 {km} km ›</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.detDocs}>
+          {t.billPhoto ? docBtn("sheet-view-slip", "View Slip", "image-outline", "billPhoto") : (
+            <View style={styles.missSlipChip}>
+              <Ionicons name="alert-circle" size={11} color={colors.error} />
+              <Text style={styles.missSlipText}>No Slip</Text>
+            </View>
+          )}
+          {t.royaltyPhoto ? docBtn("sheet-view-royalty", "View Royalty", "image-outline", "royaltyPhoto") : null}
+          {t.podPhoto ? docBtn("sheet-view-pod", "View POD", "checkmark-done-outline", "podPhoto") : null}
+        </View>
+        {creator ? (
+          <Text style={styles.detCreated}>
+            Created by: {creator.name} — {`${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   const buildRowActions = () => {
     const trip = rowSheet.trip;
@@ -1005,8 +1089,6 @@ export default function TripsScreen() {
         renderItem={({ item }) => {
           const cust = customers.find((c) => c.id === item.customerId);
           const mat = materials.find((m) => m.id === item.materialId);
-          const veh = vehicles.find((v) => v.id === item.vehicleId);
-          const drv = drivers.find((d) => d.id === item.driverId);
           const isDraft = item.status === "draft";
           // Supervisors only entered PURCHASE data; the sale side is
           // added by the Admin during approval. To keep supervisors
@@ -1069,13 +1151,14 @@ export default function TripsScreen() {
                   {formatCurrency(displayAmount)}
                 </Text>
               </View>
+              {/* Compact card (Jun 2026): 3 lines only — customer + amount,
+                  DC/date/site, material + qty × rate with document icons.
+                  Vehicle, driver, distance, created-by and full document
+                  buttons live in the bottom sheet opened by tapping. */}
               <View style={styles.rowMid}>
-                <Text style={styles.meta}>{formatDate(item.date)}</Text>
                 {item.dcNo ? (
                   <Text style={styles.metaPill}>DC {formatDcNo(item.dcNo)}</Text>
                 ) : null}
-                {/* Billed on a GST invoice? Small pill right next to the DC
-                    number, same style: "DC 3  INV 008". */}
                 {(() => {
                   const raw =
                     item.invoicedInInvoiceNumber ||
@@ -1089,164 +1172,68 @@ export default function TripsScreen() {
                     ? String(parseInt(digits, 10)).padStart(3, "0")
                     : raw;
                   return (
-                    <Text
-                      style={styles.metaPill}
-                      testID={`trip-invoice-no-${item.id}`}
-                    >
+                    <Text style={styles.metaPill} testID={`trip-invoice-no-${item.id}`}>
                       INV {short}
                     </Text>
                   );
                 })()}
                 {isDraft ? (
-                  <Text style={[styles.metaPill, styles.metaPillMuted]}>
-                    Purchase
+                  <Text style={[styles.metaPill, styles.metaPillMuted]}>Purchase</Text>
+                ) : null}
+                <Text style={styles.meta}>{formatDate(item.date)}</Text>
+                {item.siteLandmark ? (
+                  <Text style={[styles.meta, { flex: 1, minWidth: 0 }]} numberOfLines={1}>
+                    · 📍 {item.siteLandmark}
                   </Text>
                 ) : null}
               </View>
-              {item.siteLandmark ? (
-                <View style={styles.siteRow}>
-                  <Text style={styles.siteIcon}>📍</Text>
-                  <Text style={styles.siteText} numberOfLines={1}>
-                    {item.siteLandmark}
+              <View style={styles.compactLine}>
+                <Text style={styles.compactMat} numberOfLines={1}>
+                  <Text style={styles.compactMatName}>
+                    {mat?.name || item.materialName || "⚠ Fix material"}
                   </Text>
-                </View>
-              ) : null}
-              {/* The full delivery address is intentionally NOT shown on
-                  the card — it lives in the Trip Route popup (tap the
-                  📏 km chip) so the card stays clean. */}
-              {/* Compact 2-line detail block. Line 1: material / qty /
-                  rate / km. Line 2: vehicle / driver / View Bill. */}
-              <View style={styles.rowBottomLine}>
-                <MiniChip
-                  label={mat?.name || item.materialName || "⚠ Fix material"}
-                  tone="brand"
-                />
-                <MiniChip label={`Qty ${displayQty}`} tone="neutral" />
-                <MiniChip label={`₹${displayRate}`} tone="neutral" />
-                {(() => {
-                  // Stored distanceKm first (written at End Trip);
-                  // fall back to a live pin-to-pin calc for trips
-                  // saved before distanceKm was persisted.
-                  const km =
-                    item.distanceKm != null && item.distanceKm > 0
-                      ? item.distanceKm
-                      : tripRouteKm(item, loadingPoints);
-                  if (km == null || km <= 0) return null;
-                  // Tappable — opens the Trip Route popup with the
-                  // Loading Point and Site Location details.
-                  return (
+                  {`  ·  ${displayQty} × ₹${displayRate}`}
+                </Text>
+                <View style={styles.docIcons}>
+                  {item.billPhoto ? (
                     <Pressable
-                      testID={`trip-route-${item.id}`}
-                      onPress={() => setRouteInfo(item)}
+                      testID={`trip-weigh-slip-${item.id}`}
+                      onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
                       hitSlop={6}
-                      style={({ pressed }) => pressed && { opacity: 0.7 }}
+                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                      accessibilityLabel="View Slip"
                     >
-                      <MiniChip label={`📏 ${km} km`} tone="info" />
+                      <Ionicons name="document-text-outline" size={15} color={colors.brand} />
                     </Pressable>
-                  );
-                })()}
+                  ) : (
+                    <View testID={`trip-miss-slip-${item.id}`} style={[styles.docIcon, styles.docIconMiss]}>
+                      <Ionicons name="alert-circle-outline" size={15} color={colors.error} />
+                    </View>
+                  )}
+                  {item.royaltyPhoto ? (
+                    <Pressable
+                      testID={`trip-royalty-${item.id}`}
+                      onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
+                      hitSlop={6}
+                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                      accessibilityLabel="View Royalty"
+                    >
+                      <Ionicons name="ribbon-outline" size={15} color={colors.brand} />
+                    </Pressable>
+                  ) : null}
+                  {item.podPhoto ? (
+                    <Pressable
+                      testID={`trip-pod-${item.id}`}
+                      onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
+                      hitSlop={6}
+                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                      accessibilityLabel="View POD"
+                    >
+                      <Ionicons name="checkmark-done-outline" size={15} color={colors.success} />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
-              <View
-                style={[styles.rowBottomLine, { flexWrap: "wrap", gap: 4 }]}
-              >
-                {veh ? (
-                  <MiniChip label={veh.number} tone="info" compact />
-                ) : item.vehicleNumber ? (
-                  <MiniChip label={item.vehicleNumber} tone="info" compact />
-                ) : null}
-                {drv ? (
-                  <MiniChip label={`👤 ${drv.name}`} tone="success" compact />
-                ) : item.driverName ? (
-                  <MiniChip label={`👤 ${item.driverName}`} tone="success" compact />
-                ) : null}
-                {/* Document links sit on this same row — plain text buttons
-                    that open the photo popup. A missing weigh slip is
-                    flagged with an error chip. */}
-                {item.billPhoto ? (
-                  <Pressable
-                    testID={`trip-weigh-slip-${item.id}`}
-                    onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
-                    hitSlop={6}
-                    style={({ pressed }) => [
-                      styles.viewDocBtn,
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="image-outline"
-                      size={11}
-                      color={colors.brand}
-                    />
-                    <Text style={styles.viewDocText}>View Slip</Text>
-                  </Pressable>
-                ) : (
-                  <View
-                    testID={`trip-miss-slip-${item.id}`}
-                    style={styles.missSlipChip}
-                  >
-                    <Ionicons
-                      name="alert-circle"
-                      size={11}
-                      color={colors.error}
-                    />
-                    <Text style={styles.missSlipText}>No Slip</Text>
-                  </View>
-                )}
-                {item.royaltyPhoto ? (
-                  <Pressable
-                    testID={`trip-royalty-${item.id}`}
-                    onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
-                    hitSlop={6}
-                    style={({ pressed }) => [
-                      styles.viewDocBtn,
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="image-outline"
-                      size={11}
-                      color={colors.brand}
-                    />
-                    <Text style={styles.viewDocText}>View Royalty</Text>
-                  </Pressable>
-                ) : null}
-                {/* POD — Proof of Delivery photo saved on the End Trip
-                    sheet. Opens in the same photo preview popup. */}
-                {item.podPhoto ? (
-                  <Pressable
-                    testID={`trip-pod-${item.id}`}
-                    onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
-                    hitSlop={6}
-                    style={({ pressed }) => [
-                      styles.viewDocBtn,
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Ionicons
-                      name="checkmark-done-outline"
-                      size={11}
-                      color={colors.success}
-                    />
-                    <Text style={styles.viewDocText}>View POD</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              {(() => {
-                // Prefer the driver who completed the loading step
-                // (driver-completed loads) over the user who created
-                // the original New trip.
-                const creator = users.find(
-                  (u) => u.id === (item.loadingByUserId || item.createdByUserId),
-                );
-                if (!creator) return null;
-                const dt = new Date(item.createdAt);
-                const dtStr = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-                return (
-                  <Text style={styles.createdBy}>
-                    Created by: {creator.name} — {dtStr}
-                  </Text>
-                );
-              })()}
             </Pressable>
           );
         }}
@@ -1269,7 +1256,9 @@ export default function TripsScreen() {
             : undefined
         }
         actions={buildRowActions()}
-      />
+      >
+        {rowSheet.trip ? renderTripDetails(rowSheet.trip) : null}
+      </ActionSheet>
 
       <ConfirmPopup
         testID="trip-confirm-delete"
@@ -1280,7 +1269,7 @@ export default function TripsScreen() {
             ? "Delete this draft?"
             : "Delete this trip?"
         }
-        subtitle="You can tap Undo within 5 seconds to bring it back."
+        subtitle={`You can tap Undo within 5 seconds to bring it back.${tripExpNote ? `\n${tripExpNote}` : ""}`}
         actions={[
           {
             key: "confirm",
@@ -1733,105 +1722,6 @@ function FilterChip({
   );
 }
 
-/**
- * Compact chip used in the two-line trip detail block. Same tonal
- * palette as the shared `Chip` component but with tighter padding
- * and a smaller font so we can fit material / qty / rate / km on a
- * single row on 360dp phones without wrapping.
- */
-function MiniChip({
-  label,
-  tone = "neutral",
-  compact = false,
-}: {
-  label: string;
-  tone?: "neutral" | "success" | "danger" | "info" | "brand";
-  /** Slightly smaller chip — used on the crowded vehicle/driver/docs row. */
-  compact?: boolean;
-}) {
-  const p = miniChipPalette(tone);
-  return (
-    <View
-      style={[
-        miniChipStyles.chip,
-        compact && miniChipStyles.chipCompact,
-        { backgroundColor: p.bg, borderColor: p.border },
-      ]}
-    >
-      <Text
-        style={[
-          miniChipStyles.chipText,
-          compact && miniChipStyles.chipTextCompact,
-          { color: p.fg },
-        ]}
-        // Full text always — no numberOfLines/ellipsize cutting.
-        // Cap system font scaling so enlarged phone font settings
-        // can't blow up the card layout (same rule as GST cards).
-        maxFontSizeMultiplier={1.1}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-function miniChipPalette(
-  tone: "neutral" | "success" | "danger" | "info" | "brand",
-) {
-  switch (tone) {
-    case "success":
-      return {
-        bg: colors.successBg,
-        fg: colors.success,
-        border: colors.successBg,
-      };
-    case "danger":
-      return { bg: colors.errorBg, fg: colors.error, border: colors.errorBg };
-    case "info":
-      return {
-        bg: colors.brandTertiary,
-        fg: colors.info,
-        border: colors.brandSecondary,
-      };
-    case "brand":
-      return {
-        bg: colors.brandSecondary,
-        fg: colors.onBrandSecondary,
-        border: colors.brandSecondary,
-      };
-    default:
-      return {
-        bg: colors.surfaceTertiary,
-        fg: colors.onSurfaceTertiary,
-        border: colors.border,
-      };
-  }
-}
-
-const miniChipStyles = StyleSheet.create({
-  chip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    // No flexShrink here — a chip must always size to its full label.
-    // The parent row wraps, so overflow moves whole chips to the next
-    // line instead of truncating "M.Sand" → "M.Sa…".
-  },
-  chipText: {
-    fontFamily: monoFont,
-    fontSize: 11.5,
-    fontWeight: "700",
-    letterSpacing: 0.2,
-  },
-  chipCompact: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-  },
-  chipTextCompact: {
-    fontSize: 10.5,
-  },
-});
 
 
 
@@ -2195,6 +2085,43 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.4,
   },
+  compactLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: 6,
+  },
+  compactMat: { flex: 1, minWidth: 0, fontSize: 13, color: colors.onSurfaceSecondary, fontWeight: "600" },
+  compactMatName: { fontWeight: "800", color: colors.brandPrimary },
+  docIcons: { flexDirection: "row", gap: 6 },
+  docIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
+  docIconMiss: { backgroundColor: "#FEF2F2" },
+  detBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    marginTop: spacing.sm,
+  },
+  detRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 7,
+    gap: spacing.sm,
+  },
+  detLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
+  detValue: { fontSize: 13, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
+  detDocs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.sm },
+  detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
   metaPillMuted: {
     backgroundColor: "#FEF3C7",
     color: "#92400E",
@@ -2363,6 +2290,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: radius.sm,
+  },
+  sheetDocBtn: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    gap: 6,
+    borderRadius: radius.md,
   },
   viewDocText: {
     color: colors.brand,

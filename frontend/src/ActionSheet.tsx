@@ -1,7 +1,9 @@
 import React from "react";
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Modal } from "./AppModal";
@@ -33,6 +35,7 @@ export function ActionSheet({
   subtitle,
   actions,
   testID,
+  children,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -40,8 +43,11 @@ export function ActionSheet({
   subtitle?: string;
   actions: SheetAction[];
   testID?: string;
+  /** Optional content shown between the subtitle and the actions. */
+  children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   return (
     <Modal
         statusBarTranslucent
@@ -62,8 +68,12 @@ export function ActionSheet({
         ]}
       >
         <View style={styles.grabber} />
+        {/* Scrolls when content is taller than the screen (small phones,
+            large system font) — Cancel stays pinned below. */}
+        <ScrollView style={{ maxHeight: winH * 0.75 }} bounces={false}>
         {title ? <Text style={styles.title}>{title}</Text> : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {children}
         <View style={{ marginTop: spacing.md }}>
           {actions.map((a) => {
             const palette = getTone(a.tone || "default");
@@ -94,6 +104,7 @@ export function ActionSheet({
             );
           })}
         </View>
+        </ScrollView>
         <Pressable
           onPress={onClose}
           style={styles.cancel}

@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend E2E test (390x844, Admin Ravi) of the change where deleting a trip also deletes its linked expenses. Test data was seeded with the API: trip A had a Fuel 1000 expense, a Loading Charges 200 expense and a 'Driver Advance Used' 300 expense, all with tripId=A. Trip B had no expenses. Trip C was cancelled and had a Fuel 450 expense. ALL requested checks PASSED. (1) All Trips: the trip-confirm-delete popup for A said 'Its 2 linked expenses (₹1,200.00) will also be deleted.', so the Driver Advance Used row was correctly left out. Trip B showed no note. Cancel removed nothing. (2) Delete followed by Undo within 5s: no DELETE request was sent, and after 8s the trip and all expenses were still in /api/expenses. (3) Delete with a 9s wait: DELETE requests went out for the trip and its 2 expenses. The backend and the gsm:expenses localStorage list no longer had A, A1 or A2. ADV (Driver Advance Used) was still present. (4) P&L month: Revenue fell from ₹53,790 to ₹46,790, COGS from ₹47,888.10 to ₹42,888.10, Expenses from ₹4,450 to ₹3,250 and Net Profit from ₹1,451.90 to ₹651.90. These match the trip's ₹7,000 sale, ₹5,000 cost and ₹1,200 expenses. (5) Customer Details (Twins): the confirm-delete-row popup showed the note for trip A, no note for trip B, and the payment popup was unchanged ('Delete this payment?' with no note). Confirming there cascaded the deletes on the backend (trip + 2 expenses; ADV kept). (6) Trip Overview, Cancelled tab: 'Delete permanently?' said 'Its 1 linked expense (₹450.00) will also be deleted.' (singular form correct). Keep left the trip; Delete removed the trip and the expense on the backend. All TEST74* data was cleaned up. Side note: during the first run, seeded trip TEST74tripB was deleted by some other client. I could not reproduce this from my own session: Cancel never triggered a DELETE in a run that logged network requests. The backend log shows other trips and expenses being deleted by other sessions at the same time (e.g. mvnxj93r-ta5ghkt, expense mvny4ax0-p2xk0g8), so it is most likely a concurrent user or main-agent session.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter74_trip_delete.py"],
+  "action_items": [
+    "Optional: the linked-expense cascade runs only on the client, against the local expense cache. If an expense linked to the trip was added on another device and has not synced yet, the backend keeps an orphan expense. Consider adding a server-side cascade in DELETE /api/trips/{id}, using the same Driver Advance Used exclusion.",
+    "Optional: getTripLinkedExpenses (used for the popup note) reads listExpenses(), which is admin-scoped. deleteTrip reads listAllExpensesRaw(). If an expense with a null or legacy adminId carries the tripId, it is deleted without being counted in the popup. Use the same source for both.",
+    "Optional: the supervisor-balance/[id].tsx section bulk delete (line ~525) calls deleteTrip for each load, so it now also deletes linked expenses. Its confirm text does not mention this."
+  ],
+  "critical_code_review_comments": [
+    "store.ts isTripLinkedExpense correctly excludes the 'Driver Advance Used' category. Bhatta and attendance cleanup is unchanged.",
+    "undoDelete.ts: scheduleDelete waits UNDO_MS+300 before deleting, and Undo cancels the timer, so no outbox or server writes happen before then. Verified with the network log.",
+    "Note: a trip created via the UI earlier (tmvny3jx64cwcq4, not test data) had adminId=null in /api/trips. Worth checking whether addTrip always stamps adminId."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter74_trip_delete.py (new helper: seed|status|cleanup, SUF env for unique ids since deleted ids are tombstoned)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "TEST74trip{A,B,C}[r2] and TEST74exp{A1,A2,ADV,C1}[r2] were created for Admin Ravi (customer Twins) and all deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auth for API checks: header X-User-Id: 3ae13683-0cc5-44f7-bd6e-45fb36e642ac (Ravi). Seed helper: EXPO_PUBLIC_BACKEND_URL=... SUF=<unique> python /app/backend/tests/seed_iter74_trip_delete.py seed|status|cleanup. Ids must be unique per run because deleted ids are tombstoned and re-POST does not resurrect them. Selectors: All Trips row trip-row-<id> → trip-delete → trip-confirm-delete / trip-confirm-delete-btn / popup-cancel. Customer: ledger-row-<id> → row-delete → confirm-delete-row(-btn). Trip Overview: trip-overview-tab-cancelled → trip-delete-<id> → appAlert Keep/Delete. Other sessions may change Ravi's data at the same time."
+}
