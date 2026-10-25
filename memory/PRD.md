@@ -4401,3 +4401,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) Customer Statement PDF: removed clipped '(Opening Balance: …)' note from first month header row (opening already shown as its own row).
 
 - (Jun 2026) Statement PDF opening balance row shows statement start date (dd Mon) instead of '—'.
+
+- (Jun 2026) Add Trip: Net Profit / Loss pill under sale Total Amount (sale - purchase, live).

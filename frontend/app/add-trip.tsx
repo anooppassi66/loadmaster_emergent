@@ -1687,6 +1687,38 @@ export default function AddTripScreen() {
                 {formatCurrency(saleAmount)}
               </Text>
             </View>
+            {/* Net Profit = Total Sale Amount − Total Purchase Cost. Live:
+                recomputed from the same memos as the two pills above. */}
+            {(() => {
+              const profit = +(saleAmount - purchaseAmount).toFixed(2);
+              const loss = profit < 0;
+              const tone = loss ? colors.error : colors.success;
+              return (
+                <View
+                  testID="add-trip-net-profit"
+                  style={[
+                    styles.totalPill,
+                    styles.profitPill,
+                    loss
+                      ? { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }
+                      : { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
+                  ]}
+                >
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.totalPillLabel, { color: tone }]}>
+                      {loss ? "Loss" : "Net Profit"}
+                    </Text>
+                    <Text style={styles.profitSub} numberOfLines={1}>
+                      {formatCurrency(saleAmount)} − {formatCurrency(purchaseAmount)}
+                    </Text>
+                  </View>
+                  <Text testID="add-trip-net-profit-value" style={[styles.totalPillValue, { color: tone }]}>
+                    {loss ? "−" : ""}
+                    {formatCurrency(Math.abs(profit))}
+                  </Text>
+                </View>
+              );
+            })()}
             {/* Optional POD (proof-of-delivery) photo on the sale card
                 (client request, Oct 2026) — same podPhoto field the End
                 Trip sheet writes; whichever is set last wins. */}
@@ -2324,6 +2356,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   totalPillLabel: { fontWeight: "800", fontSize: 13 },
+  profitPill: { marginTop: spacing.sm, gap: spacing.sm },
+  profitSub: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.muted,
+    marginTop: 2,
+  },
   totalPillValue: {
     fontFamily: monoFont,
     fontWeight: "800",
