@@ -28,6 +28,7 @@ import {
   listVehicles,
   signOut,
   updateTrip,
+  getTripLinkedExpenses,
 } from "../../src/store";
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
@@ -171,6 +172,20 @@ export default function TripsScreen() {
     setTripTab(me.role === "supervisor" ? "draft" : "non_gst");
   }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
+  // Linked expenses of the trip open in the details sheet (Net Profit).
+  const [sheetExp, setSheetExp] = useState<{ count: number; total: number } | null>(null);
+  useEffect(() => {
+    const id = rowSheet.open ? rowSheet.trip?.id : undefined;
+    setSheetExp(null);
+    if (!id) return;
+    let alive = true;
+    getTripLinkedExpenses(id).then((r) => {
+      if (alive) setSheetExp(r);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [rowSheet.open, rowSheet.trip?.id]);
   const [confirmDel, setConfirmDel] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const tripExpNote = useTripExpenseDeleteNote(confirmDel.open ? confirmDel.trip?.id : null);
   const [photoView, setPhotoView] = useState<{ photos: PreviewPhoto[]; index: number } | null>(null);
@@ -565,6 +580,14 @@ export default function TripsScreen() {
       rows.push(["Purchase", `${t.purchaseQuantity ?? 0} × ₹${t.purchaseRate ?? 0} = ${formatCurrency(pAmt)}`]);
     if (!isSupervisor && t.status !== "draft")
       rows.push(["Sale", `${t.quantity} × ₹${t.rate} = ${formatCurrency(t.amount)}`]);
+    const expTotal = sheetExp?.total || 0;
+    rows.push([
+      "Expenses",
+      sheetExp ? `${formatCurrency(expTotal)}${sheetExp.count ? ` · ${sheetExp.count}` : ""}` : "…",
+    ]);
+    // Net Profit = Sale − Purchase − linked Expenses (admin, approved trips).
+    const showProfit = !isSupervisor && t.status !== "draft";
+    const profit = +((t.amount || 0) - pAmt - expTotal).toFixed(2);
     const docBtn = (
       id: string,
       label: string,
@@ -601,6 +624,17 @@ export default function TripsScreen() {
               <Text style={styles.detLabel}>Distance</Text>
               <Text style={[styles.detValue, { color: colors.brand }]}>📏 {km} km ›</Text>
             </Pressable>
+          ) : null}
+          {showProfit && sheetExp ? (
+            <View style={[styles.detRow, styles.detProfitRow]} testID="trip-sheet-net-profit">
+              <Text style={[styles.detLabel, { color: profit < 0 ? colors.error : colors.success }]}>
+                {profit < 0 ? "Loss" : "Net Profit"}
+              </Text>
+              <Text style={[styles.detValue, { fontSize: 15, color: profit < 0 ? colors.error : colors.success }]}>
+                {profit < 0 ? "−" : ""}
+                {formatCurrency(Math.abs(profit))}
+              </Text>
+            </View>
           ) : null}
         </View>
         <View style={styles.detDocs}>
@@ -2120,6 +2154,7 @@ const styles = StyleSheet.create({
   },
   detLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
   detValue: { fontSize: 13, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
+  detProfitRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 2 },
   detDocs: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.sm },
   detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
   metaPillMuted: {
