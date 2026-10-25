@@ -4393,3 +4393,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) All Trips Loads Summary card (period label, Loads|Quantity|Amount, tab-aware, 'X of Y' on search/filter, current month default).
 
 - (Jun 2026) All Trips: tabs replaced by month bar (‹ Month ›, picker) + Drafts button + TOTAL/NON-GST/GST tiles (count+amount, X of Y when narrowed). Total = Non-GST + GST. Drafts list all months. Custom range overrides month.
+
+- (Jun 2026) Trips tiles order: NON-GST, GST, TOTAL LOADS. Month bar/Drafts/tiles/search moved into SectionList header (scroll with list; only navy header fixed).

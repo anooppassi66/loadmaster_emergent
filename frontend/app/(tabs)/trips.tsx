@@ -701,6 +701,20 @@ export default function TripsScreen() {
           </Pressable>
         </View>
       </View>
+      {/* "My Wallet" card removed from Trips (Sep 2026). The full
+          wallet with the same styling now lives on the supervisor
+          Home tab; the Trips list stays focused on drafts/approved
+          trips only. */}
+
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id}
+        stickySectionHeadersEnabled={false}
+        // Only the navy header stays fixed — month bar, Drafts, tiles
+        // and search scroll with the list (client request).
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
       {/* Month bar + Drafts queue, then Total / Non-GST / GST tiles.
           Total = Non-GST + GST for the selected month. Tapping a tile
           shows only that category's loads for the month. */}
@@ -768,9 +782,9 @@ export default function TripsScreen() {
       <View style={styles.tilesRow}>
         {(
           [
-            { key: "all", label: "TOTAL LOADS" },
             { key: "non_gst", label: "NON-GST" },
             { key: "gst", label: "GST" },
+            { key: "all", label: "TOTAL LOADS" },
           ] as const
         ).map((tile) => {
           const v = tiles[tile.key];
@@ -914,15 +928,8 @@ export default function TripsScreen() {
         ) : null}
       </View>
 
-      {/* "My Wallet" card removed from Trips (Sep 2026). The full
-          wallet with the same styling now lives on the supervisor
-          Home tab; the Trips list stays focused on drafts/approved
-          trips only. */}
-
-      <SectionList
-        sections={sections}
-        keyExtractor={(item) => item.id}
-        stickySectionHeadersEnabled={false}
+          </View>
+        }
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.xl,
@@ -2027,6 +2034,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#FFFFFF",
   },
+  listHeader: { marginHorizontal: -spacing.lg },
   monthRow: {
     flexDirection: "row",
     alignItems: "center",
