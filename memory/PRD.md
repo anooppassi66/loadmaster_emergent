@@ -4399,3 +4399,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) TOTAL LOADS tile is display-only (not clickable, light tint). Admin default view = Non-GST.
 
 - (Jun 2026) Customer Statement PDF: removed clipped '(Opening Balance: …)' note from first month header row (opening already shown as its own row).
+
+- (Jun 2026) Statement PDF opening balance row shows statement start date (dd Mon) instead of '—'.

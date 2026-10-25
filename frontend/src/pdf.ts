@@ -216,7 +216,7 @@ export function buildLedgerHTML(input: {
   const openingRowsHtml =
     (opening !== 0
       ? `<tr>
-          <td class="dt">—</td>
+          <td class="dt">${rows.length ? esc(dayMon(rows[0].date)) : "—"}</td>
           <td class="det opn">Opening Balance</td>
           <td class="num d"></td>
           <td class="num c"></td>
