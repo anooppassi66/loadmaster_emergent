@@ -4417,3 +4417,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) All Trips details sheet shows linked Expenses (total · count) and Net Profit/Loss (sale - purchase - expenses, admin non-draft).
 
 - (Jun 2026) Load card: removed dots before site and after material. Trip details sheet: doc buttons equal flex row (short labels <400px), No Slip chip equal size, X close (ActionSheet closeIcon prop, no Cancel), 600ms ghost-tap guard after photo preview close on card + Add New.
+
+- (Jun 2026) Trip date mismatch fix: All Trips overlays pending-outbox local trips over server list; mergeIntoCache (full+incremental) keeps rows with pending outbox ops (pendingEntityIds); flushOutbox single-flight; backend generic create is idempotent (upsert $setOnInsert by id + unique index on trips.id).
+
+- (Jun 2026) Add Trip order: Customer, DC Date, DC No, Material, Vehicle, Driver (moved existing pickers, no duplicates); driver bhatta box stays in Driver section lower down.
+- Add Trip: Bhatta input moved directly under Driver, shown only after driver selected; hint text removed (Jun 2026)

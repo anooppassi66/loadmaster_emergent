@@ -1297,8 +1297,68 @@ export default function AddTripScreen() {
               />
             </View>
           </View>
-          {/* Material moved BELOW Site Location (client request,
-              Oct 2026) — see the block after the route card. */}
+          {/* Order (client request, Jun 2026): Customer → DC Date → DC No
+              → Material → Vehicle → Driver. Same single pickers as before,
+              only moved here (no duplicates). Driver bhatta renders right
+              under Driver once a driver is selected. */}
+          <SelectRow
+            testID="add-trip-material"
+            label="Material *"
+            value={matName}
+            placeholder="Select material"
+            onPress={() => setShowMat(true)}
+            error={errors.material}
+            locked={isLoadingStep}
+          />
+          {/* Vehicle — OPTIONAL single picker field (client request,
+              Oct 2026 — Add Trip page ONLY). No side ➕ button: a new
+              number is created from inside the dropdown itself — typing
+              an unknown number in the search box shows a "+ Add "…"" row
+              that auto-saves it to the Vehicles list and selects it. */}
+          <SelectRow
+            testID="add-trip-vehicle"
+            label="Vehicle"
+            value={vehNum}
+            placeholder="Select vehicle (optional)"
+            onPress={() => setShowVeh(true)}
+            error={errors.vehicle}
+          />
+          {showDriverSection ? (
+            <SelectRow
+            testID="add-trip-driver"
+            label="Driver *"
+            value={driverName}
+            placeholder="Select driver"
+            onPress={() => setShowDriver(true)}
+            error={errors.driver}
+            locked={isDriver}
+          />
+          ) : null}
+          {/* Driver bhatta — directly under Driver, rendered ONLY once a
+              driver is selected. On Save the amount is written as that
+              driver's bhatta record (save logic unchanged). */}
+          {showDriverSection && driverId ? (
+            <View style={styles.allowanceBox}>
+              <Field
+                testID="add-trip-allowance"
+                label={
+                  driverName
+                    ? `Bhatta for ${driverName} (optional)`
+                    : "Bhatta (optional)"
+                }
+                placeholder="Enter amount"
+                value={driverAllowance}
+                onChangeText={(v) => {
+                  setDriverAllowance(v.replace(/[^\d.]/g, ""));
+                  // Manual edit takes ownership — the driver-switch
+                  // re-resolution must not overwrite what the admin typed.
+                  setAllowanceLocked(false);
+                }}
+                keyboardType="decimal-pad"
+                mono
+              />
+            </View>
+          ) : null}
           {/* --- Route & distance section — Loading Point, Site Location
               and Distance inside one bordered container (like the Purchase
               Quantity card). Delivery coords auto-fill from the customer's
@@ -1484,17 +1544,6 @@ export default function AddTripScreen() {
               locked={isLoadingStep}
             />
           )}
-          {/* Material sits directly under Site Location (client request,
-              Oct 2026). */}
-          <SelectRow
-            testID="add-trip-material"
-            label="Material *"
-            value={matName}
-            placeholder="Select material"
-            onPress={() => setShowMat(true)}
-            error={errors.material}
-            locked={isLoadingStep}
-          />
           {/* Load expenses (Jun 2026) — "+ Add Expenses" opens the
               existing Expenses page linked to this load; the total of the
               linked entries is deducted once from Net Profit. */}
@@ -1801,77 +1850,14 @@ export default function AddTripScreen() {
           </View>
           )}
 
-          {/* Vehicle — OPTIONAL single picker field (client request,
-              Oct 2026 — Add Trip page ONLY). No side ➕ button: a new
-              number is created from inside the dropdown itself — typing
-              an unknown number in the search box shows a "+ Add "…"" row
-              that auto-saves it to the Vehicles list and selects it. */}
-          <SelectRow
-            testID="add-trip-vehicle"
-            label="Vehicle"
-            value={vehNum}
-            placeholder="Select vehicle (optional)"
-            onPress={() => setShowVeh(true)}
-            error={errors.vehicle}
-          />
           {/* Driver + bhatta — hidden when the Drivers module is toggled
               off for this user. On edit, the trip's existing driverId is
               kept as-is in state, so saving never wipes it. Drivers see
               this section too (Loading step); their own driver row is
               locked so they can't reassign the load. */}
-          {showDriverSection ? (
-            <>
-          <SelectRow
-            testID="add-trip-driver"
-            label="Driver *"
-            value={driverName}
-            placeholder="Select driver"
-            onPress={() => setShowDriver(true)}
-            error={errors.driver}
-            locked={isDriver}
-          />
-          {/* Driver bhatta — shown with the Driver section. It stays
-              disabled until a driver is picked; on Save the amount is written
-              automatically as that driver's daily bhatta record. */}
-          <View
-            style={[
-              styles.allowanceBox,
-              !driverId && styles.allowanceBoxDisabled,
-            ]}
-          >
-            <Field
-              testID="add-trip-allowance"
-              label={
-                driverName
-                  ? `Bhatta for ${driverName} (optional)`
-                  : "Bhatta (optional)"
-              }
-              placeholder={driverId ? "Enter amount" : "Select driver first"}
-              value={driverAllowance}
-              editable={!!driverId}
-              onChangeText={(v) => {
-                setDriverAllowance(v.replace(/[^\d.]/g, ""));
-                // Manual edit takes ownership — the driver-switch
-                // re-resolution must not overwrite what the admin typed.
-                setAllowanceLocked(false);
-              }}
-              keyboardType="decimal-pad"
-              mono
-            />
-            <Text style={styles.allowanceHint}>
-              {allowanceLocked
-                ? "Carried over from the Loading page — you can edit it here."
-                : driverId
-                  ? `Auto-added on Save under ${driverName || "this driver"} for ${dateText.split("-").join("/")}. Track it in Driver → Bhatta.`
-                  : "Select a driver to add a bhatta amount. It is auto-added on Save under that driver."}
-            </Text>
-          </View>
-
           {/* Driver Advance box (Give/Use advance inside the trip form)
               removed per client request (Oct 2026) — advances are given
               from the Advances page only. */}
-            </>
-          ) : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
@@ -2211,15 +2197,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
     marginTop: spacing.xs,
     marginBottom: spacing.md,
-  },
-  allowanceBoxDisabled: {
-    opacity: 0.65,
-  },
-  allowanceHint: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 4,
-    marginHorizontal: spacing.sm,
   },
   errorText: {
     color: colors.error,

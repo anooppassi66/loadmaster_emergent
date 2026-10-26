@@ -120,6 +120,12 @@ async function _writeOutbox(entries: OutboxEntry[]): Promise<void> {
   }
 }
 
+/** Ids of rows of `entity` with a queued (not yet confirmed) push. */
+export async function pendingEntityIds(entity: string): Promise<Set<string>> {
+  const list = await _readOutbox();
+  return new Set(list.filter((op) => op.entity === entity).map((op) => op.id));
+}
+
 /** True when a queued (offline) push for this row is still waiting in
  *  the outbox — i.e. the backend has NOT confirmed receipt yet. Used by
  *  the Add Trip save popup to honestly report sync status (Oct 2026). */
@@ -194,7 +200,19 @@ async function _enqueueOutbox(entry: Omit<OutboxEntry, "queuedAt" | "attempts">)
  * `pullFromServer()` so a flaky connection never leaves the backend
  * missing a mutation that the client believes it saved.
  */
-export async function flushOutbox(): Promise<{ sent: number; failed: number }> {
+// One flush at a time: the offline banner, screen focus and the poll can
+// all trigger a flush on reconnect — running them in parallel re-sent the
+// same queued creates and produced duplicate trips (Jun 2026).
+let _flushing: Promise<{ sent: number; failed: number }> | null = null;
+export function flushOutbox(): Promise<{ sent: number; failed: number }> {
+  if (_flushing) return _flushing;
+  _flushing = _flushOutboxOnce().finally(() => {
+    _flushing = null;
+  });
+  return _flushing;
+}
+
+async function _flushOutboxOnce(): Promise<{ sent: number; failed: number }> {
   const list = await _readOutbox();
   if (list.length === 0) return { sent: 0, failed: 0 };
   const remaining: OutboxEntry[] = [];
@@ -330,10 +348,25 @@ async function mergeIntoCache(
     incoming.filter((r) => r?.deleted === true).map((r) => r.id),
   );
   const alive = incoming.filter((r) => r?.deleted !== true);
+  // Rows with a queued (not yet uploaded) change must survive any merge —
+  // otherwise a pull would put the OLD server copy back on this device
+  // (e.g. an edited trip date reverting until the upload succeeds).
+  const pendingIds = await pendingEntityIds(entity);
   // Hard replace on full sync — this cleans up any stale local rows
   // that no longer exist on the server (e.g. deleted records that were
   // pruned before this device could pick up the tombstone).
   if (isFullSync) {
+    if (pendingIds.size) {
+      const current = await readCache(entity);
+      const keep = new Map<string, any>(
+        current.filter((r: any) => pendingIds.has(r.id)).map((r: any) => [r.id, r]),
+      );
+      const replaced = alive.map((r) => keep.get(r.id) || r);
+      const seen = new Set(replaced.map((r: any) => r.id));
+      for (const [id, r] of keep) if (!seen.has(id)) replaced.push(r);
+      await writeCache(entity, replaced);
+      return replaced.length;
+    }
     await writeCache(entity, alive);
     return alive.length;
   }
@@ -341,6 +374,7 @@ async function mergeIntoCache(
   const byId = new Map<string, any>(current.map((r: any) => [r.id, r]));
   let changed = 0;
   for (const r of alive) {
+    if (pendingIds.has(r.id) && byId.has(r.id)) continue; // local edit wins
     const existing = byId.get(r.id);
     if (!existing) {
       changed++;

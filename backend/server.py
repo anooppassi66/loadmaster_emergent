@@ -2116,9 +2116,25 @@ def make_crud(name: str, collection: str, ModelCls):
                 if provided:
                     # Server changed the number → bump so every device pulls it.
                     payload["updatedAt"] = now_iso()
-        await db[collection].insert_one(payload)
-        # `insert_one` mutates `payload` in-place with the Mongo _id, so
-        # strip it before returning (FastAPI can't serialize ObjectId).
+        # Idempotent create (Jun 2026): an outbox replay racing another
+        # replay of the SAME row must not insert a duplicate. `$setOnInsert`
+        # + upsert keyed on `id` only writes when the id is new; backed by
+        # a unique index on `id` (created lazily, ignored if old dupes).
+        if collection == "trips":
+            try:
+                await db[collection].create_index("id", unique=True, name="uniq_id")
+            except Exception:
+                pass
+        try:
+            res = await db[collection].update_one(
+                {"id": payload["id"]}, {"$setOnInsert": payload}, upsert=True
+            )
+        except DuplicateKeyError:
+            res = None
+        if res is None or res.upserted_id is None:
+            existing = await db[collection].find_one({"id": payload["id"]})
+            return strip_mongo_id(existing) if existing else strip_mongo_id(payload)
+        payload.pop("_id", None)
         return strip_mongo_id(payload)
 
     @api.patch(f"/{name}/{{oid}}", name=f"update_{name}")

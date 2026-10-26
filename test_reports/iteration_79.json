@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the Add Trip Bhatta field move (390x844 viewport, admin Ravi 9666505054/2288, Trips tab -> + button). Everything in the request passed: before a driver is picked, add-trip-allowance is not rendered (count 0) and no 'Bhatta' text shows anywhere. Picking driver 'Sand' makes the field appear straight under add-trip-driver (driver y=464,h=52; bhatta y=571; Loading Point card y=692) with the label 'Bhatta for Sand (optional)'. Switching to 'Ramesh' changes the label to 'Bhatta for Ramesh (optional)'. Field order is still Customer(96) -> DC Date/DC No(189) -> Material(280) -> Vehicle(372) -> Driver(464) -> Bhatta. The text 'Auto-added on Save' / 'Track it in Driver' does not appear in the page or anywhere in the frontend source. The code review confirms saveAllowance is unchanged: it saves only when driverId is set and amount > 0, and it passes driverId to addBhatta. The optional save-with-bhatta check was NOT run, to avoid using up a DC serial and leaving a test trip in the admin's real data.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Add Trip", "issues": ["Bhatta box (styles.allowanceBox, padding spacing.sm) has uneven inner spacing: about 8px at the top but about 24px of empty space below the input. The Field's own bottom margin adds to the box padding, which shows more now that the hint text is gone. Suggested fix: set marginBottom:0 on that Field, or reduce the box's bottom padding."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional cosmetic fix: remove the extra empty space at the bottom of the Bhatta box (add-trip.tsx allowanceBox / Field marginBottom).",
+    "Optional cleanup: the comment at add-trip.tsx:1302 ('Driver bhatta stays in the Driver section further down') is out of date. Same for the comment at about line 1853 ('Driver + bhatta')."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:1302 comment is out of date: bhatta now sits directly under Driver.",
+    "add-trip.tsx:1327-1335 SelectRow inside the showDriverSection ternary is indented inconsistently (cosmetic)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin login lands on Home; reach Add Trip from the Trips tab (click the text 'Trips') and then trips-add-btn. Driver picker options use picker-option-label-<id>. Ravi's tenant has drivers Sand and Ramesh. Bhatta testID is add-trip-allowance.",
+  "rca_of_issue": ""
+}

@@ -1,0 +1,38 @@
+{
+  "summary": "Retest of the iter77 trip-date fixes, run as Admin Ravi in a Playwright mobile context (390x844, Asia/Kolkata, has_touch) plus pytest. FIX 1 PASS: uploads were blocked by aborting POST/PATCH/PUT on /api/** while GETs still worked. Trip tmvnzsyx7ggsveb was edited from 25/10 to 23/10. All Trips and Customer Details both kept 23/10 through 2 rounds of Customer Details to All Trips navigation (fullResync each time). The local cache kept the new ISO. A pending local-only new trip (TEST78NEWA) stayed visible on both pages. After unblocking, the outbox flushed (3 sent, 0 remaining), the backend got the new date, the new trip got exactly one DC (969) and both pages still matched. FIX 2 PASS: 2 trips were queued while context.set_offline. On reconnect the outbox flushed (2 sent), there were 0 duplicates in Mongo, and each trip got one DC (970, 971; counter went up by 2). API: 2, 4 and 6 concurrent POSTs with the same id all returned 200, left 1 doc and returned the same dcNo. The unique index uniq_id now exists on trips. FIX 3 PASS: in the local cache sampled every 150ms after an online save, the new date was there from 0ms. Customer Details opened right away showed the new date and never the old one. Regression PASS (6/6 pytest): trip create/patch/soft-delete, a draft gets no DC, published create gets a DC, 3 concurrent payments got unique receiptNo, and a same-id payment replay left 1 doc. UI delete with confirm and Undo-timer commit worked. NEW ISSUE (medium): a trip deleted while uploads fail (delete queued in the outbox) comes back on All Trips after the next fullResync until the upload succeeds. MINOR: a concurrent duplicate POST burns 1 extra DC number before the upsert loses (gap in the DC sequence). Cleanup: all TEST78* trips and payments were removed from Mongo, the test-created auto attendance was removed, both reference trips were restored (tmvnzsyx7ggsveb 2026-10-24T18:30Z, mvmbl8ut-ou2meff 2026-10-20T18:30Z), and Mongo has 0 duplicate trip ids. No deprecated Expo packages were checked or found in this scope.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips (concurrent same id)", "issue": "Only one doc is stored and every response returns the same dcNo, but each racing request calls _assign_dc_on_completion → _next_dc_no BEFORE the idempotent upsert, so the loser burns a DC number. Measured: 2 concurrent POSTs moved the counter by 2 and left a gap (967 skipped). The client single-flight makes this rare. Fix: claim the DC after a successful upsert (for example, insert first, then $set dcNo when upserted_id is set), or re-check existence just before _next_dc_no."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Delete trip while uploads fail (partial connectivity)", "issue": "mergeIntoCache only protects pending rows that are still in the local cache (byId.has(r.id) in the incremental path, keep-map from current in the full-sync path). A row with a pending DELETE op has already been removed locally, so the server copy (still alive) is re-added by the next pull. Repro: block POST/PATCH/PUT/DELETE, delete TEST78DEL, wait for the 5s undo timer. The outbox holds the delete, Customer Details hides the row, then navigating to All Trips (fullResync) shows the deleted trip again and gsm:trips contains it. It disappears only after uploads succeed. Fix: in mergeIntoCache, build pendingDeleteIds from the outbox (op==='delete') and filter those ids out of `alive` in both the full and incremental paths.", "affected_testIDs": ["trip-row-<id>", "trip-confirm-delete-btn"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter78_idempotent_create.py",
+    "/app/backend/tests/iter77_trip_dates.py",
+    "/app/test_reports/pytest/iter78.xml"
+  ],
+  "action_items": [
+    "sync.ts mergeIntoCache: exclude rows with a pending outbox DELETE from both the full-sync replace and the incremental merge, so deleted trips don't come back while uploads fail.",
+    "server.py generic create (trips): avoid burning a DC number when a concurrent duplicate create loses the upsert race. Assign the DC after confirming the insert won.",
+    "(Low/design) Trip delete is deferred 5s for Undo (scheduleDelete). If the app is closed or killed inside that window, the delete is never sent or queued and the trip comes back on next load. Consider queueing the delete in the outbox right away and cancelling it on Undo."
+  ],
+  "critical_code_review_comments": [
+    "flushOutbox single-flight (module-level promise) is correct. Note that _flushOutboxOnce only writes `remaining` at the end, so an op enqueued DURING a flush is overwritten (lost) by _writeOutbox(remaining). Fix: re-read the outbox at the end and merge in new entries queued after the snapshot.",
+    "Backend create: catching DuplicateKeyError and returning the existing doc is good. The unique index creation is attempted on every trips POST; that's cheap but could move to startup.",
+    "server.py is 3276 lines, well above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter77_trip_dates.py (setdate used PUT → 405; switched to PATCH)", "/app/backend/tests/test_iter78_idempotent_create.py (new)"],
+  "success_rate": {"backend": "100% (6/6 pytest), plus 1 minor DC-gap finding", "frontend": "~90%: FIX1/FIX2/FIX3 pass; pending-delete resurrection fails"},
+  "seed_data_creation": "None persisted. TEST78* trips and payments were created and removed. payment_serials and DC counters advanced (DC counter now 972) because those numbers can't be reclaimed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use page.context.browser.new_context(timezone_id='Asia/Kolkata', has_touch=True, is_mobile=True). Log in with login-phone/login-pin/login-submit, then go to /trips. Tap the trip-row at (x+30, y+15) and wait for trip-details-sheet, then trip-edit, add-trip-date (YYYY-MM-DD), add-trip-save. Delete flow: trip-delete → trip-confirm-delete-btn, then wait 6s or more (5s Undo timer) before closing the context. Partial connectivity: p.route('**/api/**') aborting mutating methods. Editing a trip date auto-creates attendance auto:<driverId>:<date>; clean it up. Helper: EXPO_PUBLIC_BACKEND_URL=... python3 /app/backend/tests/iter77_trip_dates.py get|setdate."
+}

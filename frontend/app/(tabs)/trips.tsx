@@ -40,7 +40,7 @@ import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/B
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { fullResync, usePoll, useSyncedLoader } from "../../src/sync";
+import { fullResync, pendingEntityIds, usePoll, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { useToast } from "../../src/Toast";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
@@ -231,7 +231,23 @@ export default function TripsScreen() {
       listQuotes(),
       listLoadingPoints(),
     ]);
-    const t = serverTrips ?? (await listTrips());
+    let t = serverTrips ?? (await listTrips());
+    // Date-mismatch fix (Jun 2026): an edit not yet synced (e.g. a new DC
+    // date saved offline / moments ago) exists only in the local cache —
+    // which Customer Details reads. Overlay those pending local rows on the
+    // server list so both pages always show the same date & grouping.
+    if (serverTrips) {
+      const [local, pending] = await Promise.all([listTrips(), pendingEntityIds("trips")]);
+      if (pending.size) {
+        const localById = new Map(local.map((x) => [x.id, x]));
+        const seen = new Set<string>();
+        t = serverTrips.map((x) => {
+          seen.add(x.id);
+          return pending.has(x.id) && localById.get(x.id) ? localById.get(x.id)! : x;
+        });
+        for (const x of local) if (pending.has(x.id) && !seen.has(x.id)) t.push(x);
+      }
+    }
     // Primary sort: newest-created first. If both share a createdAt (or one
     // is missing), fall back to the trip's business date. Guarantees a fresh
     // save lands at the top of the Trips tab regardless of trip date.
