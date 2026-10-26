@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the dynamic Subscription Plans feature end to end. Backend: 18/18 pytest pass when run serially (-n 0). The tests cover: the public catalogue (enabled plans only, sorted); ?all=true and /audit returning 403 with no header or an admin header and 200 for s1; create/patch returning 403 for non-super users; create validation (negative price, bad unit, duration 0, blank name all give 400); slug key with dedup suffix (test_3_months, test_3_months_2); 3 months = 90 days; features trimmed; audit actions create, price_change, disable, enable and update; only one recommended plan at a time; 404 for an unknown key; hidden or nonexistent plan on POST /users and send-otp gives 400; a valid plan stores the requestedPlanName/Price/Days snapshot; Free Trial once per Gmail (case-insensitive) on both POST /users and send-otp; assign without s1 gives 403; assign with s1 writes the snapshot plus a subscription_history row (source=manual); a later price edit leaves the user's subscriptionPrice unchanged; subscription-history gives 403 for another admin. Frontend at 390x844: the Super Admin Home sa-sub-plans card opens /subscription-plans and shows 3 rows with prices, durations and the Recommended pill. In the Add sheet, empty Save shows all 3 inline errors. Adding a plan, editing its price and toggling it Hidden all work, and Change History lists them. The users-sub-plans link navigates correctly. On /register-admin a hidden plan does not appear; once re-enabled with a new display name it appears with that name, the badge, ₹1,499 and ₹500/month, and selecting it shows 'TEST Quarter Pack · ₹1,499'. The Free Trial reuse toast shows on Registration. The activation picker lists the dynamic plans with '· Requested'. The requested plan name shows in the SubscriptionManager hint and on the Users pending row. Activation from Manage Users works. Two problems found: (1) a HIGH security bypass, where PATCH /api/users/{uid} has no auth and accepts subscriptionPlan/subscriptionExpiresAt; (2) on Super Admin Home, Activate → Assign Plan closes the sheet, so 'Activate Now' is never reached and the admin stays pending. Cleanup is done: test plans, users, history and audit rows were deleted, and the 3 default plans were verified to be exactly restored.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/users/{uid}", "issue": "No auth or role check. UserPatch accepts subscriptionPlan, subscriptionStartAt, subscriptionExpiresAt and subscriptionAutoDisable. Reproduced: with X-User-Id set to Ravi (an admin), or with no header, I set subscriptionPlan=yearly and subscriptionExpiresAt=2099-01-01 and got 200. This bypasses the 'only Super Admin can assign subscriptions' rule and skips the snapshot and history rows. Reference: server.py:1773 update_user and the UserPatch model (lines 330-350).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "_plan_days (server.py:1960)", "issue": "months now counts as 30 days, so the 6 Months plan is 180 days. The legacy PLAN_DAYS and iteration 83 used 182. This is a behaviour change, so confirm it is intended."},
+      {"endpoint": "_assert_trial_unused (server.py:2036)", "issue": "REJECTED registrations also count as 'used'. A user rejected while on Free Trial can never use Free Trial again with that Gmail. Consider excluding status=rejected."},
+      {"endpoint": "POST /api/users response", "issue": "The response still returns the plaintext 'pin' and 'pinHash' to an unauthenticated caller (pre-existing)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SuperAdminCenter → SubscriptionManager (activation)", "issue": "In onChanged, setActivateUser(null) closes the modal right after 'Assign Plan'. The 'Activate Now' footer (activation-activate-now) is never reachable from Home, so the admin keeps status=pending with a plan assigned and stays in Pending Approvals. Manage Users (users.tsx:1299) keeps the modal open and works. Fix: in onChanged, setActivateUser(u) and refresh, instead of null. Reference: src/SuperAdminCenter.tsx:544", "testID": "sa-activate-<uid> / sub-assign", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Super Admin Home pending card", "issues": ["sa-pending-<uid> does not show the requested plan name. Users screen shows 'Plan: <name>' via pending-plan-<uid>, so add the same here, as the spec asks for it on Pending approvals."]},
+      {"screen": "/subscription-plans", "issues": ["Plan rows don't show the plan badge (e.g. 'Most Popular').", "The Shown/Hidden pill (plan-toggle-*) is about 32px tall; with hitSlop 6 it is still under 44pt."]},
+      {"screen": "PlanEditSheet", "issues": ["Inline errors stay visible after the user fixes the field; they only clear on the next Save.", "The 'Enter the duration' error wraps onto 2 lines inside the 96px duration column."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_84_dynamic_plans.py", "/app/test_reports/pytest/pytest_iter84.xml"],
+  "action_items": [
+    "HIGH: Secure PATCH /api/users/{uid}. Require an actor and reject subscription* fields unless the actor is super_admin (or remove them from UserPatch and use only POST /users/{uid}/subscription).",
+    "HIGH: In SuperAdminCenter, don't close SubscriptionManager on onChanged during activation (setActivateUser(updatedUser)), so the Super Admin can tap 'Activate Now'.",
+    "Show the requestedPlanName on the Super Admin Home pending approval card.",
+    "Optional: show the badge on plan rows, enlarge the toggle touch target, clear field errors on change, and exclude rejected users from the Free Trial check.",
+    "Old /app/backend/tests/test_iteration_83_subscription_plans.py targets the removed bulk API. Delete or update it."
+  ],
+  "critical_code_review_comments": [
+    "X-User-Id is a client-supplied header that anyone can spoof, so the super-admin 403 gates are not real authentication (architectural, pre-existing).",
+    "users.tsx (1987 lines), SubscriptionManager.tsx (1180) and register-admin.tsx (998) exceed 700 lines and should be split.",
+    "The PlanEditSheet edit sends the full body, but the backend diffs fields, so a price-only edit is still audited as price_change. Correct.",
+    "The pytest module is stateful and must run with -n 0; pytest.ini enables xdist by default."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_84_dynamic_plans.py"],
+  "success_rate": {"backend": "100% (18/18) on the feature; 1 HIGH security bypass found on the adjacent PATCH /users endpoint", "frontend": "~90% (all plan management and registration flows pass; activation from Super Admin Home is broken)"},
+  "seed_data_creation": "None persisted. All TEST_ plans, users, subscription_history and audit rows were deleted. The default 3 plans were verified as Free Trial ₹0 1 month recommended, 6 Months ₹2499, 1 Year ₹4499 'Most Popular', all enabled.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (stateful module). Super Admin 2FA bypass: add_init_script localStorage 'gsm:device_id'='e2e-test-device-1'. Python urllib gets 403 from the edge, so use curl or requests. On register-admin, the business type must be chosen via ra-biztype → ra-biztype-vehicle_owner (dispatch_event click). Plan sheet: wait 1.5s, then dispatch_event click on plan-option-* and plan-select. Toasts animate in; wait about 700ms before taking a screenshot.",
+  "rca_of_issue": "Activation bug: SuperAdminCenter.tsx:544 onChanged calls setActivateUser(null). SubscriptionManager.applyAction calls onChanged(next) after every assign, so the modal unmounts before the activation footer can be used. The backend assign only sets disabled=False and never sets status=active, so the user stays pending. Security bypass: update_user has no Depends(require_active_user) or role check, and UserPatch includes the subscription fields."
+}

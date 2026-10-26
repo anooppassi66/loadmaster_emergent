@@ -935,7 +935,7 @@ export default function UsersScreen() {
                           numberOfLines={1}
                           testID={`pending-plan-${u.id}`}
                         >
-                          Plan: {SUBSCRIPTION_PLANS.find((p) => p.key === u.requestedPlan)?.label || u.requestedPlan}
+                          Plan: {u.requestedPlanName || SUBSCRIPTION_PLANS.find((p) => p.key === u.requestedPlan)?.label || u.requestedPlan}
                         </Text>
                       ) : null}
                     </View>

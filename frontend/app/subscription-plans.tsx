@@ -1,66 +1,74 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "../src/AppText";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";
-import { Button, Field } from "../src/ui";
+import { Button } from "../src/ui";
 import { useToast } from "../src/Toast";
 import { useAuth } from "../src/auth";
-import { apiGetSubscriptionPlans, apiSaveSubscriptionPlans, type SubPlanInfo } from "../src/api";
-import { planValidity } from "../src/PlanPickerSheet";
+import {
+  apiGetSubscriptionPlans,
+  apiPlanAudit,
+  apiUpdatePlan,
+  type PlanAuditItem,
+  type SubPlanInfo,
+} from "../src/api";
+import { fmtRupees, planValidity } from "../src/PlanPickerSheet";
+import { PlanEditSheet } from "../src/PlanEditSheet";
 
-type Draft = Omit<SubPlanInfo, "price" | "features"> & { price: string; features: string };
+const ACTION_LABEL: Record<PlanAuditItem["action"], string> = {
+  create: "Plan added",
+  update: "Plan edited",
+  price_change: "Price changed",
+  enable: "Plan shown",
+  disable: "Plan hidden",
+};
 
-/** Super Admin: edit the plans + prices shown on the Registration page. */
+const fmtWhen = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+const fmtVal = (k: string, v: any) =>
+  v == null || v === "" ? "—" : k === "price" ? fmtRupees(Number(v)) : Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
+
+/** Super Admin: manage the subscription plans shown on Registration. */
 export default function SubscriptionPlansScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [tab, setTab] = useState<"plans" | "history">("plans");
+  const [plans, setPlans] = useState<SubPlanInfo[]>([]);
+  const [audit, setAudit] = useState<PlanAuditItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [edit, setEdit] = useState<{ open: boolean; plan: SubPlanInfo | null }>({ open: false, plan: null });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await apiGetSubscriptionPlans();
-        setDrafts(
-          r.plans.map((p) => ({ ...p, price: String(p.price), features: p.features.join("\n") })),
-        );
-      } catch {
-        toast.show("Couldn't load plans. Check your internet.", "error");
-      } finally {
-        setLoading(false);
-      }
-    })();
+  const load = useCallback(async () => {
+    try {
+      const [p, a] = await Promise.all([apiGetSubscriptionPlans(true), apiPlanAudit()]);
+      setPlans(p.plans);
+      setAudit(a.items);
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't load plans. Check your internet.", "error");
+    } finally {
+      setLoading(false);
+    }
   }, [toast]);
 
-  const patch = (key: string, v: Partial<Draft>) =>
-    setDrafts((ds) => ds.map((d) => (d.key === key ? { ...d, ...v } : d)));
+  useEffect(() => {
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
-  const save = async () => {
-    for (const d of drafts) {
-      const n = Number(d.price);
-      if (!d.name.trim()) return toast.show("Plan name can't be empty", "error");
-      if (d.price.trim() === "" || isNaN(n) || n < 0)
-        return toast.show(`Enter a valid price for ${d.name}`, "error");
-    }
-    setSaving(true);
+  const toggle = async (p: SubPlanInfo) => {
     try {
-      await apiSaveSubscriptionPlans(
-        drafts.map(({ days: _d, ...d }) => ({
-          ...d,
-          price: Number(d.price),
-          features: d.features.split("\n").map((f) => f.trim()).filter(Boolean),
-        })),
-      );
-      toast.success("Plans saved");
+      await apiUpdatePlan(p.key, { enabled: !p.enabled });
+      toast.success(p.enabled ? `${p.displayName} hidden` : `${p.displayName} shown`);
+      load();
     } catch (e: any) {
-      toast.show(e?.message || "Could not save plans", "error");
-    } finally {
-      setSaving(false);
+      toast.show(e?.message || "Could not update", "error");
     }
   };
 
@@ -68,97 +76,185 @@ export default function SubscriptionPlansScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
         <ScreenHeader title="Subscription Plans" subtitle="Super Admin only" />
+        <View style={styles.empty}>
+          <Ionicons name="lock-closed" size={36} color={colors.muted} />
+          <Text style={styles.emptyText}>Only the Super Admin can manage plans.</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
-      <ScreenHeader title="Subscription Plans" subtitle="Prices shown on Registration" />
+      <ScreenHeader title="Subscription Plans" subtitle="Shown on the Registration page" />
+      <View style={styles.tabs}>
+        {(["plans", "history"] as const).map((t) => (
+          <Pressable
+            key={t}
+            testID={`plans-tab-${t}`}
+            onPress={() => setTab(t)}
+            style={[styles.tab, tab === t && styles.tabActive]}
+          >
+            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
+              {t === "plans" ? `Plans (${plans.length})` : "Change History"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       {loading ? (
         <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: spacing.xl }} />
       ) : (
-        <KeyboardAwareScrollView
-          bottomOffset={16}
-          contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {drafts.map((d) => (
-            <View key={d.key} style={styles.card} testID={`plan-edit-${d.key}`}>
-              <View style={styles.headRow}>
-                <Text style={styles.cardTitle}>
-                  {d.name || d.key} · {planValidity(d.days)}
-                </Text>
+        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}>
+          {tab === "plans" ? (
+            <>
+              {plans.map((p) => (
                 <Pressable
-                  testID={`plan-enabled-${d.key}`}
-                  onPress={() => patch(d.key, { enabled: !d.enabled })}
-                  style={[styles.pill, d.enabled ? styles.pillOn : styles.pillOff]}
+                  key={p.key}
+                  testID={`plan-row-${p.key}`}
+                  onPress={() => setEdit({ open: true, plan: p })}
+                  style={({ pressed }) => [styles.card, !p.enabled && styles.cardHidden, pressed && { opacity: 0.9 }]}
                 >
-                  <Text style={[styles.pillText, { color: d.enabled ? colors.success : colors.muted }]}>
-                    {d.enabled ? "Shown" : "Hidden"}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.nameRow}>
+                      <Text style={styles.name}>{p.displayName}</Text>
+                      {p.recommended ? (
+                        <View style={styles.recPill}>
+                          <Text style={styles.recText}>Recommended</Text>
+                        </View>
+                      ) : null}
+                      {p.badge ? (
+                        <View style={[styles.recPill, { backgroundColor: "#EDE9FE" }]}>
+                          <Text style={[styles.recText, { color: "#6D28D9" }]}>{p.badge}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.meta}>
+                      {fmtRupees(p.price)} · {planValidity(p)}
+                      {p.name !== p.displayName ? ` · ${p.name}` : ""}
+                    </Text>
+                    {p.description ? (
+                      <Text style={styles.desc} numberOfLines={1}>{p.description}</Text>
+                    ) : null}
+                  </View>
+                  <Pressable
+                    testID={`plan-toggle-${p.key}`}
+                    onPress={() => toggle(p)}
+                    hitSlop={6}
+                    style={[styles.pill, p.enabled ? styles.pillOn : styles.pillOff]}
+                  >
+                    <Text style={[styles.pillText, { color: p.enabled ? colors.success : colors.muted }]}>
+                      {p.enabled ? "Shown" : "Hidden"}
+                    </Text>
+                  </Pressable>
                 </Pressable>
+              ))}
+              <Text style={styles.note}>
+                Price changes apply only to new subscriptions. Active users keep the
+                price and duration they were given.
+              </Text>
+            </>
+          ) : audit.length === 0 ? (
+            <Text style={styles.note}>No changes yet.</Text>
+          ) : (
+            audit.map((a) => (
+              <View key={a.id} style={styles.auditRow} testID={`audit-${a.id}`}>
+                <View style={styles.auditHead}>
+                  <Text style={styles.auditTitle}>
+                    {ACTION_LABEL[a.action] || a.action} · {a.planName}
+                  </Text>
+                  <Text style={styles.auditWhen}>{fmtWhen(a.at)}</Text>
+                </View>
+                {a.action !== "create"
+                  ? Object.entries(a.changes || {}).map(([k, [from, to]]) => (
+                      <Text key={k} style={styles.auditChange}>
+                        {k}: {fmtVal(k, from)} → {fmtVal(k, to)}
+                      </Text>
+                    ))
+                  : null}
+                {a.actorName ? <Text style={styles.auditBy}>by {a.actorName}</Text> : null}
               </View>
-              <Field
-                testID={`plan-name-${d.key}`}
-                label="Plan name"
-                value={d.name}
-                onChangeText={(v) => patch(d.key, { name: v })}
-              />
-              <Field
-                testID={`plan-price-${d.key}`}
-                label="Price (₹)"
-                value={d.price}
-                onChangeText={(v) => patch(d.key, { price: v.replace(/[^\d.]/g, "") })}
-                keyboardType="decimal-pad"
-              />
-              <Field
-                testID={`plan-tagline-${d.key}`}
-                label="Short description"
-                value={d.tagline || ""}
-                onChangeText={(v) => patch(d.key, { tagline: v })}
-              />
-              <Field
-                testID={`plan-badge-${d.key}`}
-                label="Badge (optional)"
-                placeholder="e.g. Most Popular"
-                value={d.badge || ""}
-                onChangeText={(v) => patch(d.key, { badge: v })}
-              />
-              <Field
-                testID={`plan-features-${d.key}`}
-                label="Features (one per line, max 5)"
-                value={d.features}
-                onChangeText={(v) => patch(d.key, { features: v })}
-                multiline
-                style={{ minHeight: 72, textAlignVertical: "top" }}
-              />
-            </View>
-          ))}
-        </KeyboardAwareScrollView>
+            ))
+          )}
+        </ScrollView>
       )}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-        <Button testID="plans-save" label={saving ? "Saving…" : "Save Plans"} onPress={save} disabled={saving || loading} fullWidth />
-      </View>
+      {tab === "plans" ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+          <Button
+            testID="plans-add"
+            label="+ Add New Plan"
+            onPress={() => setEdit({ open: true, plan: null })}
+            fullWidth
+          />
+        </View>
+      ) : null}
+      <PlanEditSheet
+        visible={edit.open}
+        plan={edit.plan}
+        onClose={() => setEdit({ open: false, plan: null })}
+        onSaved={() => {
+          setEdit({ open: false, plan: null });
+          load();
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  tabs: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+  },
+  tabActive: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  tabText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  tabTextActive: { color: "#FFFFFF" },
   card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
-  headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
-  cardTitle: { fontSize: 15, fontWeight: "800", color: colors.onSurface, flex: 1 },
-  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
+  cardHidden: { opacity: 0.6 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+  name: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  recPill: { backgroundColor: colors.successBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  recText: { fontSize: 10.5, fontWeight: "800", color: colors.success },
+  meta: { fontSize: 13, color: colors.onSurfaceSecondary, marginTop: 2 },
+  desc: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  pill: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
   pillOn: { backgroundColor: colors.successBg, borderColor: colors.successBg },
   pillOff: { backgroundColor: colors.surfaceTertiary, borderColor: colors.border },
   pillText: { fontSize: 12, fontWeight: "800" },
+  note: { fontSize: 12, color: colors.muted, marginTop: spacing.sm, lineHeight: 17 },
+  auditRow: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  auditHead: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+  auditTitle: { flex: 1, fontSize: 13, fontWeight: "800", color: colors.onSurface },
+  auditWhen: { fontSize: 11, color: colors.muted },
+  auditChange: { fontSize: 12, color: colors.onSurfaceSecondary, marginTop: 3 },
+  auditBy: { fontSize: 11, color: colors.muted, marginTop: 4 },
   footer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -166,4 +262,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  empty: { alignItems: "center", marginTop: spacing.xl, gap: spacing.sm },
+  emptyText: { color: colors.muted, fontSize: 14 },
 });

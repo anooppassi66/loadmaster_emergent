@@ -290,6 +290,14 @@ class User(BaseModel):
     # yearly). Only a request — the Super Admin assigns the real plan on
     # activation, so the validity starts on the approval day.
     requestedPlan: Optional[str] = None
+    requestedPlanName: Optional[str] = None
+    requestedPlanPrice: Optional[float] = None
+    requestedPlanDays: Optional[int] = None
+    # Snapshot of the ASSIGNED plan at assignment time (name / price /
+    # days) — later catalogue price edits never change these.
+    subscriptionPlanName: Optional[str] = None
+    subscriptionPrice: Optional[float] = None
+    subscriptionDays: Optional[int] = None
     # For role="driver", the linked Driver record id. Kept on the user
     # row (not just the driver row) so the client can build the driver
     # dashboard from a single user lookup without a second query.
@@ -1709,11 +1717,13 @@ async def create_user(body: UserCreate):
                 ),
             )
     # Free Trial is allowed ONCE per Gmail (phone is already unique).
-    if body.requestedPlan and body.requestedPlan not in ("trial", "six_months", "yearly"):
-        raise HTTPException(400, "Invalid plan")
-    if (body.requestedPlan or "") == "trial" and (body.gmail or "").strip():
-        await _assert_trial_unused(body.gmail)
+    req_plan = await _check_requested_plan(body.requestedPlan, body.gmail)
     payload = body.model_dump()
+    if req_plan:
+        # Snapshot of what the user saw on Registration (audit-safe).
+        payload["requestedPlanName"] = req_plan.get("displayName") or req_plan.get("name")
+        payload["requestedPlanPrice"] = float(req_plan.get("price") or 0)
+        payload["requestedPlanDays"] = _plan_days(req_plan)
     q = (payload.pop("securityQuestion", None) or "").strip() or None
     a = (payload.pop("securityAnswer", None) or "").strip()
     payload["securityQuestion"] = q
@@ -1761,11 +1771,27 @@ async def create_user(body: UserCreate):
 
 
 @api.patch("/users/{uid}")
-async def update_user(uid: str, body: UserPatch):
+async def update_user(
+    uid: str,
+    body: UserPatch,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
     target = await db.users.find_one({"id": uid})
     if not target:
         raise HTTPException(404, "User not found")
     raw = body.model_dump(exclude_unset=True)
+    # Subscription fields change ONLY through /users/{uid}/subscription
+    # (Super Admin) — silently drop them from generic user edits.
+    for k in ("subscriptionPlan", "subscriptionStartAt", "subscriptionExpiresAt"):
+        raw.pop(k, None)
+    if not actor or actor.get("role") != "super_admin":
+        raw.pop("subscriptionAutoDisable", None)
+        # Only the Super Admin may activate/reject accounts or grant the
+        # admin / super_admin roles.
+        if "status" in raw and raw.get("status") != target.get("status"):
+            raise HTTPException(403, "Only the Super Admin can change account status")
+        if raw.get("role") in ("super_admin", "admin") and raw.get("role") != target.get("role"):
+            raise HTTPException(403, "Only the Super Admin can grant this role")
     # Convert securityAnswer -> securityAnswerHash if present
     if "securityAnswer" in raw:
         a = (raw.pop("securityAnswer") or "").strip()
@@ -1890,43 +1916,154 @@ async def update_user(uid: str, body: UserPatch):
     return serialize_user_public(updated)
 
 
-# ---------- Subscription plan catalogue (prices editable by Super Admin) ----
-# Shown on the Registration page. Keys map to PLAN_DAYS so validity always
-# matches what the Super Admin later assigns. Defaults are only a starting
-# point — the Super Admin edits them from Manage Users → Subscription Plans.
+# ---------- Subscription plan catalogue (managed by Super Admin) ----------
+# Plans live in `subscription_plans` (one doc per plan). The Registration
+# page shows only enabled plans; the Super Admin can add / edit / enable /
+# disable plans. Every change is written to `subscription_plan_audit`.
+# Active subscriptions keep a snapshot (name / price / days) on the user and
+# in `subscription_history`, so later price edits never touch them.
+UNIT_DAYS: Dict[str, int] = {"days": 1, "months": 30, "years": 365}
+
 DEFAULT_SUB_PLANS: List[Dict[str, Any]] = [
-    {"key": "trial", "name": "Free Trial", "price": 0, "tagline": "Try all features for free",
-     "features": ["All features included", "No payment required"], "badge": "Recommended", "enabled": True},
-    {"key": "six_months", "name": "6 Months", "price": 2499, "tagline": "Best for growing businesses",
-     "features": ["All features included", "Priority support"], "badge": "", "enabled": True},
-    {"key": "yearly", "name": "1 Year", "price": 4499, "tagline": "Best value for long term",
-     "features": ["All features included", "Priority support"], "badge": "Most Popular", "enabled": True},
+    {"key": "trial", "name": "Free Trial", "displayName": "Free Trial", "price": 0,
+     "durationValue": 1, "durationUnit": "months", "description": "Try all features for free",
+     "features": ["All features included", "No payment required"], "badge": "",
+     "recommended": True, "enabled": True, "sortOrder": 1},
+    {"key": "six_months", "name": "6 Months", "displayName": "6 Months", "price": 2499,
+     "durationValue": 6, "durationUnit": "months", "description": "Best for growing businesses",
+     "features": ["All features included", "Priority support"], "badge": "",
+     "recommended": False, "enabled": True, "sortOrder": 2},
+    {"key": "yearly", "name": "1 Year", "displayName": "1 Year", "price": 4499,
+     "durationValue": 1, "durationUnit": "years", "description": "Best value for long term",
+     "features": ["All features included", "Priority support"], "badge": "Most Popular",
+     "recommended": False, "enabled": True, "sortOrder": 3},
 ]
+
+PLAN_EDIT_FIELDS = (
+    "name", "displayName", "price", "durationValue", "durationUnit", "description",
+    "features", "badge", "recommended", "enabled", "sortOrder",
+)
 
 
 class SubPlanIn(BaseModel):
-    key: str
     name: str
+    displayName: Optional[str] = None
     price: float = 0
-    tagline: Optional[str] = ""
+    durationValue: int = 1
+    durationUnit: str = "months"
+    description: Optional[str] = ""
     features: List[str] = []
     badge: Optional[str] = ""
+    recommended: bool = False
     enabled: bool = True
+    sortOrder: Optional[int] = None
 
 
-class SubPlansIn(BaseModel):
-    plans: List[SubPlanIn]
+class SubPlanPatch(BaseModel):
+    name: Optional[str] = None
+    displayName: Optional[str] = None
+    price: Optional[float] = None
+    durationValue: Optional[int] = None
+    durationUnit: Optional[str] = None
+    description: Optional[str] = None
+    features: Optional[List[str]] = None
+    badge: Optional[str] = None
+    recommended: Optional[bool] = None
+    enabled: Optional[bool] = None
+    sortOrder: Optional[int] = None
 
 
-def _with_days(plans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return [{**p, "days": PLAN_DAYS.get(p.get("key"), 0)} for p in plans]
+def _plan_days(p: Dict[str, Any]) -> int:
+    return int(p.get("durationValue") or 0) * UNIT_DAYS.get(p.get("durationUnit") or "", 0)
+
+
+def _plan_out(p: Dict[str, Any]) -> Dict[str, Any]:
+    d = {k: v for k, v in p.items() if k != "_id"}
+    d["displayName"] = d.get("displayName") or d.get("name")
+    d["days"] = _plan_days(d)
+    return d
+
+
+def _require_super(actor: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if not actor or actor.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can manage subscription plans")
+    return actor
+
+
+def _clean_plan_fields(d: Dict[str, Any]) -> Dict[str, Any]:
+    if "name" in d:
+        d["name"] = (d["name"] or "").strip()
+        if not d["name"]:
+            raise HTTPException(400, "Plan name is required")
+    if "displayName" in d and d["displayName"] is not None:
+        d["displayName"] = d["displayName"].strip()
+    if "price" in d and (d["price"] is None or d["price"] < 0):
+        raise HTTPException(400, "Price cannot be negative")
+    if "durationUnit" in d and d["durationUnit"] not in UNIT_DAYS:
+        raise HTTPException(400, "Duration unit must be days, months or years")
+    if "durationValue" in d and (d["durationValue"] is None or d["durationValue"] < 1):
+        raise HTTPException(400, "Duration must be at least 1")
+    if "features" in d and d["features"] is not None:
+        d["features"] = [f.strip() for f in d["features"] if f and f.strip()][:6]
+    return d
+
+
+async def _ensure_plans() -> None:
+    if await db.subscription_plans.count_documents({}) > 0:
+        return
+    # One-time migration from the earlier single-document catalogue.
+    old = await db.app_settings.find_one({"_id": "subscription_plans"})
+    old_by_key = {p.get("key"): p for p in (old or {}).get("plans", [])}
+    docs = []
+    for base in DEFAULT_SUB_PLANS:
+        d = {**base, "createdAt": now_iso(), "updatedAt": now_iso()}
+        o = old_by_key.get(base["key"])
+        if o:
+            d["name"] = d["displayName"] = o.get("name") or d["name"]
+            d["price"] = o.get("price", d["price"])
+            d["description"] = o.get("tagline", d["description"])
+            d["features"] = o.get("features") or d["features"]
+            d["enabled"] = o.get("enabled", True)
+        docs.append(d)
+    try:
+        await db.subscription_plans.insert_many(docs, ordered=False)
+    except Exception:
+        pass  # concurrent first call already seeded
+
+
+async def _get_plan(key: str) -> Optional[Dict[str, Any]]:
+    await _ensure_plans()
+    return await db.subscription_plans.find_one({"key": key})
+
+
+async def _audit_plan(actor: Dict[str, Any], action: str, plan: Dict[str, Any], changes: Dict[str, Any]) -> None:
+    await db.subscription_plan_audit.insert_one({
+        "id": str(uuid.uuid4()),
+        "at": now_iso(),
+        "actorId": actor.get("id"),
+        "actorName": actor.get("name"),
+        "action": action,
+        "planKey": plan.get("key"),
+        "planName": plan.get("displayName") or plan.get("name"),
+        "changes": changes,
+    })
 
 
 async def _assert_trial_unused(gmail: str) -> None:
+    """A free (₹0) plan is allowed once per Gmail."""
     used = await db.users.find_one(
         {
             "gmail": {"$regex": f"^{re.escape(gmail.strip())}$", "$options": "i"},
-            "$or": [{"requestedPlan": "trial"}, {"subscriptionPlan": "trial"}],
+            # Rejected registrations that never got a plan don't use up the trial.
+            "$and": [
+                {"$or": [{"status": {"$ne": "rejected"}}, {"subscriptionPlan": {"$ne": None}}]},
+                {"$or": [
+                    {"requestedPlan": "trial"},
+                    {"subscriptionPlan": "trial"},
+                    {"requestedPlanPrice": 0},
+                    {"subscriptionPrice": 0},
+                ]},
+            ],
         }
     )
     if used:
@@ -1936,43 +2073,108 @@ async def _assert_trial_unused(gmail: str) -> None:
         )
 
 
+async def _check_requested_plan(key: Optional[str], gmail: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Validate a plan picked on Registration. Returns the plan doc."""
+    if not key:
+        return None
+    plan = await _get_plan(key)
+    if not plan or not plan.get("enabled"):
+        raise HTTPException(400, "Invalid plan — please pick another subscription plan")
+    if float(plan.get("price") or 0) == 0 and (gmail or "").strip():
+        await _assert_trial_unused(gmail)
+    return plan
+
+
 @api.get("/subscription-plans")
-async def get_subscription_plans():
-    doc = await db.app_settings.find_one({"_id": "subscription_plans"})
-    plans = (doc or {}).get("plans") or DEFAULT_SUB_PLANS
-    return {"plans": _with_days(plans)}
+async def get_subscription_plans(
+    all: bool = False,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    await _ensure_plans()
+    q: Dict[str, Any] = {}
+    if all:
+        _require_super(actor)
+    else:
+        q["enabled"] = True
+    rows = await db.subscription_plans.find(q).sort([("sortOrder", 1), ("createdAt", 1)]).to_list(200)
+    return {"plans": [_plan_out(r) for r in rows]}
+
+
+@api.get("/subscription-plans/audit")
+async def get_subscription_plan_audit(
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    _require_super(actor)
+    rows = await db.subscription_plan_audit.find({}, {"_id": 0}).sort("at", -1).to_list(300)
+    return {"items": rows}
+
+
+async def _unset_other_recommended(actor: Dict[str, Any], keep_key: str) -> None:
+    async for other in db.subscription_plans.find({"recommended": True, "key": {"$ne": keep_key}}):
+        await db.subscription_plans.update_one({"key": other["key"]}, {"$set": {"recommended": False, "updatedAt": now_iso()}})
+        await _audit_plan(actor, "update", other, {"recommended": [True, False]})
 
 
 @api.post("/subscription-plans")
-async def put_subscription_plans(
-    body: SubPlansIn,
+async def create_subscription_plan(
+    body: SubPlanIn,
     actor: Optional[Dict[str, Any]] = Depends(require_active_user),
 ):
-    if not actor or actor.get("role") != "super_admin":
-        raise HTTPException(403, "Only the Super Admin can edit plans")
-    allowed = {"trial", "six_months", "yearly"}
-    if sorted(p.key for p in body.plans) != sorted(allowed):
-        raise HTTPException(400, "Send each plan (trial, six_months, yearly) exactly once")
-    plans = []
-    for p in body.plans:
-        if p.key not in allowed:
-            raise HTTPException(400, f"Unknown plan: {p.key}")
-        if p.price < 0:
-            raise HTTPException(400, "Price cannot be negative")
-        d = p.model_dump()
-        d["name"] = d["name"].strip() or p.key
-        d["features"] = [f.strip() for f in d["features"] if f.strip()][:5]
-        plans.append(d)
-    await db.app_settings.update_one(
-        {"_id": "subscription_plans"},
-        {"$set": {"plans": plans, "updatedAt": now_iso()}},
-        upsert=True,
+    actor = _require_super(actor)
+    await _ensure_plans()
+    d = _clean_plan_fields(body.model_dump())
+    d["displayName"] = d.get("displayName") or d["name"]
+    base = re.sub(r"[^a-z0-9]+", "_", d["name"].lower()).strip("_") or "plan"
+    key, n = base, 2
+    while await db.subscription_plans.find_one({"key": key}):
+        key, n = f"{base}_{n}", n + 1
+    if d.get("sortOrder") is None:
+        last = await db.subscription_plans.find_one(sort=[("sortOrder", -1)])
+        d["sortOrder"] = int((last or {}).get("sortOrder") or 0) + 1
+    d.update({"key": key, "createdAt": now_iso(), "updatedAt": now_iso()})
+    await db.subscription_plans.insert_one(d)
+    if d.get("recommended"):
+        await _unset_other_recommended(actor, key)
+    await _audit_plan(actor, "create", d, {k: [None, d.get(k)] for k in PLAN_EDIT_FIELDS})
+    return _plan_out(d)
+
+
+@api.patch("/subscription-plans/{key}")
+async def update_subscription_plan(
+    key: str,
+    body: SubPlanPatch,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    actor = _require_super(actor)
+    plan = await _get_plan(key)
+    if not plan:
+        raise HTTPException(404, "Plan not found")
+    patch = _clean_plan_fields({k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k in ("badge", "description")})
+    changes = {k: [plan.get(k), v] for k, v in patch.items() if plan.get(k) != v}
+    if not changes:
+        return _plan_out(plan)
+    patch["updatedAt"] = now_iso()
+    await db.subscription_plans.update_one({"key": key}, {"$set": patch})
+    if patch.get("recommended"):
+        await _unset_other_recommended(actor, key)
+    action = (
+        ("enable" if patch["enabled"] else "disable") if list(changes) == ["enabled"]
+        else "price_change" if list(changes) == ["price"]
+        else "update"
     )
-    return {"plans": _with_days(plans)}
+    updated = await db.subscription_plans.find_one({"key": key})
+    await _audit_plan(actor, action, updated, changes)
+    return _plan_out(updated)
 
 
 @api.post("/users/{uid}/subscription")
-async def update_user_subscription(uid: str, body: SubscriptionActionIn):
+async def update_user_subscription(
+    uid: str,
+    body: SubscriptionActionIn,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    if not actor or actor.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can change subscriptions")
     """Manage a user's subscription plan.
 
     Actions:
@@ -1998,43 +2200,74 @@ async def update_user_subscription(uid: str, body: SubscriptionActionIn):
         if next_val is None:
             next_val = not (target.get("subscriptionAutoDisable") is not False)
         patch["subscriptionAutoDisable"] = bool(next_val)
-    elif action in ("assign", "change", "renew"):
-        plan = (body.plan or "").strip().lower()
-        if plan not in PLAN_DAYS:
+    elif action in ("assign", "change", "renew", "extend"):
+        plan_key = (body.plan or (target.get("subscriptionPlan") if action == "extend" else "") or "").strip().lower()
+        plan_doc = await _get_plan(plan_key)
+        if plan_doc:
+            days = _plan_days(plan_doc)
+            plan_name = plan_doc.get("displayName") or plan_doc.get("name")
+            price = float(plan_doc.get("price") or 0)
+        elif plan_key in PLAN_DAYS:  # legacy keys (e.g. "monthly")
+            days, plan_name, price = PLAN_DAYS[plan_key], None, None
+        else:
             raise HTTPException(400, "Invalid plan")
-        start_iso = now_iso()
-        patch["subscriptionPlan"] = plan
+        if action == "extend":
+            # Anchor from CURRENT expiry when it's still in the future, else NOW.
+            anchor_iso = target.get("subscriptionExpiresAt") or now_iso()
+            try:
+                anchor = datetime.fromisoformat(str(anchor_iso).replace("Z", "+00:00"))
+            except Exception:
+                anchor = datetime.now(timezone.utc)
+            if anchor < datetime.now(timezone.utc):
+                anchor = datetime.now(timezone.utc)
+            start_iso = target.get("subscriptionStartAt") or now_iso()
+            expires_iso = (anchor + timedelta(days=days)).isoformat()
+        else:
+            start_iso = now_iso()
+            expires_iso = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+        patch["subscriptionPlan"] = plan_key
         patch["subscriptionStartAt"] = start_iso
-        patch["subscriptionExpiresAt"] = _plan_expiry(plan, start_iso)
+        patch["subscriptionExpiresAt"] = expires_iso
+        # Snapshot so later catalogue edits never change this subscription.
+        patch["subscriptionPlanName"] = plan_name
+        patch["subscriptionPrice"] = price
+        patch["subscriptionDays"] = days
         # A renewal / new plan always re-enables the account.
         patch["disabled"] = False
-        # Keep auto-disable at its previous value; default to True when unset.
         if target.get("subscriptionAutoDisable") is None:
             patch["subscriptionAutoDisable"] = True
-    elif action == "extend":
-        plan = (body.plan or target.get("subscriptionPlan") or "").strip().lower()
-        if plan not in PLAN_DAYS:
-            raise HTTPException(400, "Invalid plan")
-        # Anchor from CURRENT expiry when it's still in the future, else NOW.
-        anchor_iso = target.get("subscriptionExpiresAt") or now_iso()
-        try:
-            anchor = datetime.fromisoformat(str(anchor_iso).replace("Z", "+00:00"))
-        except Exception:
-            anchor = datetime.now(timezone.utc)
-        if anchor < datetime.now(timezone.utc):
-            anchor = datetime.now(timezone.utc)
-        patch["subscriptionPlan"] = plan
-        patch["subscriptionStartAt"] = (
-            target.get("subscriptionStartAt") or now_iso()
-        )
-        patch["subscriptionExpiresAt"] = _plan_expiry(plan, anchor.isoformat())
-        patch["disabled"] = False
+        await db.subscription_history.insert_one({
+            "id": str(uuid.uuid4()),
+            "userId": uid,
+            "action": action,
+            "plan": plan_key,
+            "planName": plan_name,
+            "price": price,
+            "days": days,
+            "startAt": start_iso,
+            "expiresAt": expires_iso,
+            "at": now_iso(),
+            "actorId": (actor or {}).get("id"),
+            # Manual activation by the Super Admin (no payment gateway yet).
+            "source": "manual",
+        })
     else:
         raise HTTPException(400, f"Unknown action: {body.action}")
 
     await db.users.update_one({"id": uid}, {"$set": patch})
     updated = await db.users.find_one({"id": uid})
     return serialize_user_public(updated)
+
+
+@api.get("/users/{uid}/subscription-history")
+async def get_subscription_history(
+    uid: str,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    if not actor or (actor.get("role") != "super_admin" and actor.get("id") != uid):
+        raise HTTPException(403, "Not allowed")
+    rows = await db.subscription_history.find({"userId": uid}, {"_id": 0}).sort("at", -1).to_list(200)
+    return {"items": rows}
 
 
 @api.delete("/users/{uid}")
@@ -2864,8 +3097,7 @@ async def send_registration_otp(payload: OtpSendIn):
     email = _norm_email(payload.gmail)
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Enter a valid email address")
-    if payload.requestedPlan == "trial":
-        await _assert_trial_unused(payload.gmail)
+    await _check_requested_plan(payload.requestedPlan, payload.gmail)
     await _ensure_otp_ttl_index()
     code = _gen_otp()
     # Send FIRST — if Resend rejects the recipient we don't leave a stale

@@ -32,6 +32,7 @@ import {
 } from "./types";
 import { setUserDisabled, updateUser, updateUserSubscription } from "./store";
 import { PermissionModal } from "./PermissionModal";
+import { apiGetSubscriptionPlans, type SubPlanInfo } from "./api";
 import { useToast } from "./Toast";
 
 type SubStatus = "none" | "active" | "expired" | "disabled";
@@ -67,10 +68,11 @@ export function summarizeSubscription(u: User | null | undefined): SubscriptionS
   if (disabled) status = "disabled";
   else if (!plan) status = "none";
   const meta = SUBSCRIPTION_PLANS.find((p) => p.key === plan);
+  const snapName = u?.subscriptionPlanName || null;
   return {
     plan,
-    planLabel: meta?.label || "No Plan",
-    planShort: meta?.short || "—",
+    planLabel: snapName || meta?.label || (plan ? plan : "No Plan"),
+    planShort: snapName || meta?.short || (plan ? plan : "—"),
     startAt: start,
     expiresAt: exp,
     remainingDays,
@@ -105,6 +107,14 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
   const [busy, setBusy] = useState(false);
   const [permEditorOpen, setPermEditorOpen] = useState(false);
   const [permsReviewed, setPermsReviewed] = useState(false);
+  // Live plan catalogue (Super Admin's own names/prices) for the picker.
+  const [catalog, setCatalog] = useState<SubPlanInfo[]>([]);
+  useEffect(() => {
+    if (!visible) return;
+    apiGetSubscriptionPlans(true)
+      .then((r) => setCatalog(r.plans || []))
+      .catch(() => {});
+  }, [visible]);
 
   // Activation mode = the opened user is a PENDING admin. The sheet then
   // becomes a 3-step checklist: 1) assign a plan, 2) review the admin's
@@ -259,11 +269,11 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                 />
                 <Text style={styles.activationBannerText}>
                   {user.requestedPlan
-                    ? `Requested plan: ${SUBSCRIPTION_PLANS.find((p) => p.key === user.requestedPlan)?.label || user.requestedPlan}. `
+                    ? `Requested plan: ${user.requestedPlanName || SUBSCRIPTION_PLANS.find((p) => p.key === user.requestedPlan)?.label || user.requestedPlan}${user.requestedPlanPrice != null ? ` (₹${Math.round(user.requestedPlanPrice).toLocaleString("en-IN")})` : ""}. `
                     : ""}
-                  Pending activation — assign a plan above, then tap
-                  Activate Now at the bottom. Reviewing permissions is
-                  optional.
+                  {planOk
+                    ? "Plan assigned — tap Activate Now at the bottom. Reviewing permissions is optional."
+                    : "Pending activation — assign a plan above, then tap Activate Now at the bottom. Reviewing permissions is optional."}
                 </Text>
               </View>
             ) : null}
@@ -593,7 +603,14 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                         ? "Extend by which plan?"
                         : "Renew with which plan?"}
                 </Text>
-                {SUBSCRIPTION_PLANS.map((p) => (
+                {(catalog.length
+                  ? catalog.map((c) => ({
+                      key: c.key,
+                      label: c.displayName,
+                      short: `₹${Math.round(c.price).toLocaleString("en-IN")} · ${c.days} days${c.enabled ? "" : " · Hidden"}`,
+                    }))
+                  : SUBSCRIPTION_PLANS
+                ).map((p) => (
                   <Pressable
                     key={p.key}
                     testID={`sub-plan-${p.key}`}

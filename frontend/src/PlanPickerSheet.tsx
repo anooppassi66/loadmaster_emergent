@@ -17,12 +17,20 @@ import type { SubPlanInfo } from "./api";
 export const fmtRupees = (n: number) =>
   `₹${Math.round(n).toLocaleString("en-IN")}`;
 
-export const planValidity = (days: number) =>
-  days >= 360 ? "12 months" : days >= 180 ? "6 months" : "1 month";
+/** "6 months", "1 year", "15 days" — from the plan's own duration. */
+export const planValidity = (p: { durationValue: number; durationUnit: string }) => {
+  const unit = p.durationUnit.replace(/s$/, "");
+  return `${p.durationValue} ${unit}${p.durationValue === 1 ? "" : "s"}`;
+};
 
 const perMonth = (p: SubPlanInfo) => {
-  const months = p.days >= 360 ? 12 : p.days >= 180 ? 6 : 1;
-  return p.price > 0 && months > 1 ? `${fmtRupees(p.price / months)}/month` : null;
+  const months =
+    p.durationUnit === "years"
+      ? p.durationValue * 12
+      : p.durationUnit === "months"
+        ? p.durationValue
+        : p.days / 30;
+  return p.price > 0 && months >= 2 ? `${fmtRupees(p.price / months)}/month` : null;
 };
 
 /** Bottom sheet listing the subscription plans (prices come from the
@@ -114,15 +122,20 @@ export function PlanPickerSheet({
                 >
                   <View style={{ flex: 1 }}>
                     <View style={styles.nameRow}>
-                      <Text style={styles.name}>{p.name}</Text>
-                      {p.badge ? (
+                      <Text style={styles.name}>{p.displayName}</Text>
+                      {p.recommended ? (
                         <View style={styles.badge}>
-                          <Text style={styles.badgeText}>{p.badge}</Text>
+                          <Text style={styles.badgeText}>Recommended</Text>
+                        </View>
+                      ) : null}
+                      {p.badge ? (
+                        <View style={[styles.badge, styles.badgeAlt]}>
+                          <Text style={[styles.badgeText, styles.badgeAltText]}>{p.badge}</Text>
                         </View>
                       ) : null}
                     </View>
-                    {p.tagline ? <Text style={styles.tagline}>{p.tagline}</Text> : null}
-                    {[`Valid for ${planValidity(p.days)}`, ...p.features].map((f) => (
+                    {p.description ? <Text style={styles.tagline}>{p.description}</Text> : null}
+                    {[`Valid for ${planValidity(p)}`, ...p.features].map((f) => (
                       <View key={f} style={styles.featRow}>
                         <Ionicons name="checkmark" size={14} color={colors.success} />
                         <Text style={styles.featText}>{f}</Text>
@@ -137,7 +150,7 @@ export function PlanPickerSheet({
                     />
                     <Text style={styles.price}>{fmtRupees(p.price)}</Text>
                     <Text style={styles.priceHint}>
-                      {pm ? `(${pm})` : `for ${planValidity(p.days)}`}
+                      {pm ? `(${pm})` : `for ${planValidity(p)}`}
                     </Text>
                   </View>
                 </Pressable>
@@ -219,6 +232,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   badgeText: { fontSize: 10.5, fontWeight: "800", color: colors.success },
+  badgeAlt: { backgroundColor: "#EDE9FE" },
+  badgeAltText: { color: "#6D28D9" },
   tagline: { fontSize: 12, color: colors.muted, marginTop: 2, marginBottom: 6 },
   featRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
   featText: { fontSize: 12.5, color: colors.onSurfaceSecondary },

@@ -264,22 +264,41 @@ export const apiUpdateUserSubscription = (
   body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean },
 ) => api.post<any>(`/users/${userId}/subscription`, body);
 
-// Subscription plan catalogue shown on Registration. Prices are edited by
-// the Super Admin (PUT) — never hardcoded in the app.
+// Subscription plan catalogue (managed by the Super Admin). Registration
+// gets only enabled plans; `all=true` (Super Admin) includes hidden ones.
 export type SubPlanInfo = {
-  key: "trial" | "six_months" | "yearly";
+  key: string;
   name: string;
+  displayName: string;
   price: number;
-  tagline?: string;
+  durationValue: number;
+  durationUnit: "days" | "months" | "years";
+  description?: string;
   features: string[];
   badge?: string;
+  recommended: boolean;
   enabled: boolean;
+  sortOrder?: number;
   days: number;
 };
-export const apiGetSubscriptionPlans = () =>
-  api.get<{ plans: SubPlanInfo[] }>("/subscription-plans");
-export const apiSaveSubscriptionPlans = (plans: Omit<SubPlanInfo, "days">[]) =>
-  api.post<{ plans: SubPlanInfo[] }>("/subscription-plans", { plans });
+export type SubPlanInput = Omit<SubPlanInfo, "key" | "days">;
+export type PlanAuditItem = {
+  id: string;
+  at: string;
+  actorName?: string;
+  action: "create" | "update" | "price_change" | "enable" | "disable";
+  planKey: string;
+  planName: string;
+  changes: Record<string, [any, any]>;
+};
+export const apiGetSubscriptionPlans = (all = false) =>
+  api.get<{ plans: SubPlanInfo[] }>(`/subscription-plans${all ? "?all=true" : ""}`);
+export const apiCreatePlan = (p: SubPlanInput) =>
+  api.post<SubPlanInfo>("/subscription-plans", p);
+export const apiUpdatePlan = (key: string, p: Partial<SubPlanInput>) =>
+  api.patch<SubPlanInfo>(`/subscription-plans/${encodeURIComponent(key)}`, p);
+export const apiPlanAudit = () =>
+  api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
 
 // Generic entity CRUD
 export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);

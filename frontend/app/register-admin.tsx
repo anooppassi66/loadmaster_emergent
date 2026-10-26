@@ -428,7 +428,7 @@ export default function RegisterAdminScreen() {
                   numberOfLines={1}
                 >
                   {chosenPlan
-                    ? `${chosenPlan.name} · ${fmtRupees(chosenPlan.price)}`
+                    ? `${chosenPlan.displayName} · ${fmtRupees(chosenPlan.price)}`
                     : "Select subscription plan"}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={colors.muted} />

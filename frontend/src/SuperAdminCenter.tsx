@@ -185,6 +185,20 @@ export function SuperAdminCenter({
         </View>
       </View>
 
+      {/* Subscription Plans management entry (Super Admin only). */}
+      <Pressable
+        testID="sa-sub-plans"
+        onPress={() => router.push("/subscription-plans" as any)}
+        style={({ pressed }) => [s.plansEntry, pressed && { opacity: 0.9 }]}
+      >
+        <Ionicons name="pricetags-outline" size={18} color={colors.brandPrimary} />
+        <View style={{ flex: 1 }}>
+          <Text style={s.plansEntryTitle}>Subscription Plans</Text>
+          <Text style={s.plansEntryHint}>Add, edit prices, show or hide plans</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.brandPrimary} />
+      </Pressable>
+
       {/* Expiry reminder banner — pinned to the top of the Command Center
           a few days (≤7) before any tenant's plan ends, or when one has
           already expired. Tap jumps to Manage → Users to renew. */}
@@ -267,6 +281,11 @@ export function SuperAdminCenter({
                     <Text style={s.rowMeta} numberOfLines={1}>
                       {[u.businessName, u.phone].filter(Boolean).join("  ")}
                     </Text>
+                    {u.requestedPlanName ? (
+                      <Text style={[s.rowMeta, { color: colors.brandPrimary, fontWeight: "700" }]} numberOfLines={1}>
+                        Plan: {u.requestedPlanName}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
                 <View style={s.approvalActions}>
@@ -527,8 +546,10 @@ export function SuperAdminCenter({
         visible={activateUser !== null}
         user={activateUser}
         onClose={() => setActivateUser(null)}
-        onChanged={async () => {
-          setActivateUser(null);
+        onChanged={async (u) => {
+          // Keep the sheet open with the updated user so "Activate Now"
+          // stays reachable after a plan is assigned.
+          setActivateUser((u.status || "active") === "pending" ? u : null);
           await onChanged();
         }}
       />
@@ -587,6 +608,19 @@ export function SuperAdminCenter({
 }
 
 const s = StyleSheet.create({
+  plansEntry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: spacing.md,
+  },
+  plansEntryTitle: { fontSize: 14, fontWeight: "800", color: colors.brandPrimary },
+  plansEntryHint: { fontSize: 12, color: colors.onSurfaceSecondary, marginTop: 1 },
   wrap: {
     paddingHorizontal: spacing.lg,
     marginTop: spacing.lg,

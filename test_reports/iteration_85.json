@@ -1,0 +1,37 @@
+{
+  "summary": "Retested the iteration-84 fixes; all pass. Backend: the new test_iteration_85_plan_fixes.py passes 9/9 and the iteration-84 regression passes 18/18 (-n 0). PATCH /api/users/{uid} now ignores subscriptionPlan, subscriptionStartAt and subscriptionExpiresAt for any actor (admin Ravi, no header, and s1, checked in the DB). It ignores subscriptionAutoDisable for non-super users, and s1 can still toggle it. Other fields (businessName) still update. Free Trial: a REJECTED user without an assigned plan no longer blocks the same Gmail (case-insensitive). A rejected user who was given a trial still blocks it, and an active pending trial still blocks both POST /users and /auth/register/send-otp. Frontend at 390x844: the Super Admin Home pending card shows 'Plan: 6 Months'. Activate → Assign Plan → 6 Months ('· Requested') keeps the sheet open with the plan ACTIVE for 180 days and 'Activate Now' enabled. Tapping it closed the sheet and showed 'All caught up', and the DB shows status=active, subscriptionPlan=six_months, subscriptionPrice=2499. The Plans screen shows the 'Most Popular' pill on 1 Year, and the Shown toggles are 69x44. In PlanEditSheet each inline error clears as soon as its field is edited. Cleanup is done and the default plans match the pre-test backup exactly. A separate pre-existing security hole was found: PATCH /users accepts role and status with no auth.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/users/{uid}", "issue": "Pre-existing and out of scope of this fix. With no X-User-Id header, PATCH {role:'super_admin'} returned 200 and the DB role became super_admin. PATCH {status:'active'} also activates a pending admin with no plan and no auth. That is privilege escalation and bypasses the Super-Admin-only activation. Reproduced on a temporary TEST user, which was deleted afterwards. Reference: server.py:1774 update_user (role/status/disabled/permissions are not gated).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/users response", "issue": "Pre-existing: still returns the plaintext pin/pinHash to an unauthenticated caller."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SubscriptionManager (activation mode)", "issues": ["After the plan is assigned, the info banner still says 'assign a plan above, then tap Activate Now'. Consider changing it to 'Plan assigned. Tap Activate Now'."]},
+      {"screen": "PlanEditSheet", "issues": ["The 'Enter the duration' error still wraps onto 2 lines in the narrow duration column (cosmetic)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_85_plan_fixes.py", "/app/backend/tests/test_iteration_84_dynamic_plans.py", "/app/test_reports/pytest/pytest_iter85.xml", "/app/test_reports/pytest/pytest_iter84_regress.xml"],
+  "action_items": [
+    "HIGH (pre-existing): gate PATCH /api/users/{uid} so that role, status (pending→active/rejected), disabled and permissions changes require an authorised actor (super_admin for admins; the parent admin for supervisors/drivers). Currently an unauthenticated call can set role=super_admin.",
+    "Minor: update the activation banner text after a plan is assigned.",
+    "Minor: shorten the duration error copy (e.g. 'Required') or let it span the full width."
+  ],
+  "critical_code_review_comments": [
+    "X-User-Id is still a client-supplied header that anyone can spoof, so require_active_user returns None for a missing header and every PATCH gate based on it is advisory.",
+    "SubscriptionManager.activateNow relies on PATCH /users status, so tightening PATCH auth must keep s1 allowed to do this."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_85_plan_fixes.py"],
+  "success_rate": {"backend": "100% (27/27)", "frontend": "100% (all requested flows)"},
+  "seed_data_creation": "Created a temporary pending admin 'TEST_UI85 Pending' (requestedPlan six_months) for the UI activation test, plus TEST_Fix85 and TEST_Esc users in pytest. All were deleted along with their subscription_history and business_settings rows. The 3 default plans were restored exactly (trial updatedAt reset).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0. For Super Admin 2FA bypass: add_init_script localStorage 'gsm:device_id'='e2e-test-device-1'. Use dispatch_event('click') for sub-assign, sub-plan-* and activation-activate-now. Back up subscription_plans before running the iteration-84 tests, because test_recommended_single bumps trial.updatedAt.",
+  "rca_of_issue": ""
+}

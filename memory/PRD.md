@@ -4425,3 +4425,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - New-load animation (slide-in + green flash + ✓ New badge) on All Trips and Customer details pages after adding a trip (Jun 2026)
 - Payment add animation on Customer page; Bhatta box even padding (Jun 2026)
 - Registration: Subscription Plan picker (bottom sheet; plans/prices from /api/subscription-plans, editable by Super Admin at /subscription-plans). requestedPlan saved on user; Free Trial once per Gmail; Super Admin sees requested plan on pending approvals & assigns real plan on activation (Jun 2026)
+- Subscription Plans management (Super Admin): dynamic plans collection (add/edit/price/duration/description/display name/recommended/show-hide), audit log, snapshot of plan name/price/days on users + subscription_history; Registration shows only enabled plans; manual activation by Super Admin (no payment gateway yet) (Jun 2026)
