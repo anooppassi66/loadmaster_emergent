@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only test of the new-trip highlight on the Customer details page, plus the two Trips tab fixes (390x844, admin Ravi 9666505054/2288). Every requested check PASSED. (1) Customer Twins -> ledger-add-trip -> M.Sand / driver Sand / site Bandlaguda / purchase 10x100 / sale 10x150 -> Save -> popup 'Trip Added Successfully! / Trip synced successfully' -> OK went back to /customer/mvlxy911-bn785vg. trip-new-badge ('✓ New') was present as soon as OK was tapped, last seen at about 3.72s, and gone after that. It sat on the new card ledger-row-<id> (DC 9780). The wrapper slide-in transform started at translateY(-844) and ended at 'none'. The glow opacity was 0.82 mid-animation. The card was scrolled into view (y=176). After the badge was gone, tapping the card opened ledger-row-sheet. The header updated correctly: net 1,66,277 -> 1,67,777, total trips 8 -> 9, debit +1,500. The layout and other cards were unchanged. (2) A back-dated trip (DC date 20/10/2026, deep in the ledger) also flashed, and the page scrolled so the card was visible (y=458, at the end of the list). (3) Leaving to /customers and reopening Twins showed no badge over 3s, so the badge is one-shot. A fresh open after login also showed no badge. (4) Trips tab -> trips-add-btn -> Save -> OK: the badge showed on the first card trip-row-<id> (y=338). trips-month-label stayed at y=76 and the summary cards stayed visible, so the list was not auto-scrolled. (5) Blur fix: added a trip, went to Home about 0.5s after OK, then back to Trips: 0 badge samples over 4s. Cleanup: all 4 test trips (DC 9780-9783) were deleted through the customer ledger (row-delete -> confirm-delete-row-btn). Twins is back to net ₹1,66,277 and 8 trips.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "customer/[id].tsx: the useFocusEffect dependency is [load], and load depends only on [id], so it is stable and the flash is not cut short by re-renders. OK.",
+    "add-trip.tsx:1141: markNewTrip runs for supervisor draft creates too. The draft id matches no card, so the next focused list consumes and ignores it. Harmless.",
+    "customer/[id].tsx is a very large file (>2400 lines). Consider splitting it (pre-existing)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "4 temporary Twins trips (DC 9780-9783) were created and then deleted through the UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Tab bar is custom; click by coordinates at 390 width (Home x45, Customers x118, Trips x270, y795). Customer: fill customers-search 'Twins', then click the first customer-row-*. Picker options: '[data-testid^=picker-option-]:not([data-testid^=picker-option-label])'. Site picker index 1 is a recent site. On web the DC date is <input type=date data-testid=add-trip-date> (fill YYYY-MM-DD). Popup OK testID is trip-save-ok. Customer ledger delete: tap ledger-row-<id> -> row-delete -> confirm-delete-row-btn, then wait about 7s. The badge's parentElement contains the card (ledger-row-* or trip-row-*)."
+}

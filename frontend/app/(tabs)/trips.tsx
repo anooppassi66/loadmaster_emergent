@@ -34,6 +34,8 @@ import {
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
+import { NewTripHighlight, NEW_TRIP_FLASH_MS } from "../../src/NewTripHighlight";
+import { takeNewTrip } from "../../src/newTripFlash";
 import { PickerModal } from "../../src/Picker";
 import { DateField } from "../../src/DateField";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
@@ -283,8 +285,18 @@ export default function TripsScreen() {
     [invoices],
   );
 
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const flashScrolled = useRef(false);
   useFocusEffect(
     useCallback(() => {
+      // Freshly added load → highlight it once (slide-in + green flash).
+      const fresh = takeNewTrip();
+      let flashTimer: ReturnType<typeof setTimeout> | undefined;
+      if (fresh) {
+        flashScrolled.current = false;
+        setFlashId(fresh);
+        flashTimer = setTimeout(() => setFlashId((c) => (c === fresh ? null : c)), NEW_TRIP_FLASH_MS + 500);
+      }
       // On every entry into the Trips screen force a FULL resync
       // (ignore last-sync timestamp) so this device pulls every trip
       // for the current admin scope from the backend. This is the
@@ -299,6 +311,10 @@ export default function TripsScreen() {
         }
         await load();
       })();
+      return () => {
+        if (flashTimer) clearTimeout(flashTimer);
+        setFlashId(null);
+      };
     }, [load]),
   );
   // Live multi-device sync: when any device approves/rejects/edits a
@@ -573,6 +589,27 @@ export default function TripsScreen() {
       return { key: k, title: label, total, data: items, draftCount };
     });
   }, [filtered, isSupervisor]);
+
+  const listRef = useRef<SectionList<Trip, any>>(null);
+  useEffect(() => {
+    if (!flashId || flashScrolled.current) return;
+    for (let s = 0; s < sections.length; s++) {
+      const i = sections[s].data.findIndex((t) => t.id === flashId);
+      if (i >= 0) {
+        flashScrolled.current = true;
+        // Already first in the list → it's visible; don't hide the header.
+        if (s === 0 && i === 0) return;
+        setTimeout(() => {
+          try {
+            listRef.current?.scrollToLocation({ sectionIndex: s, itemIndex: i, viewOffset: 80, animated: true });
+          } catch {
+            /* layout not ready — the card still flashes */
+          }
+        }, 150);
+        return;
+      }
+    }
+  }, [flashId, sections]);
 
   // Full load details shown at the top of the row bottom sheet (the
   // compact card only carries the essentials). Photo / route buttons
@@ -851,6 +888,8 @@ export default function TripsScreen() {
           trips only. */}
 
       <SectionList
+        ref={listRef}
+        onScrollToIndexFailed={() => {}}
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
@@ -1171,6 +1210,7 @@ export default function TripsScreen() {
             ? (item.purchaseQuantity || 0) * (item.purchaseRate || 0)
             : item.amount;
           return (
+            <NewTripHighlight active={item.id === flashId}>
             <Pressable
               testID={`trip-row-${item.id}`}
               onPress={() => {
@@ -1298,6 +1338,7 @@ export default function TripsScreen() {
                 </View>
               </View>
             </Pressable>
+            </NewTripHighlight>
           );
         }}
       />

@@ -3,7 +3,9 @@ import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NewTripHighlight, NEW_TRIP_FLASH_MS } from "../../src/NewTripHighlight";
+import { takeNewTrip } from "../../src/newTripFlash";
 import {
   ActivityIndicator,
   Linking,
@@ -249,9 +251,23 @@ export default function CustomerLedgerScreen() {
     }
   }, [id]);
 
+  // Freshly added load from this page → slide-in + green flash once.
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
   useFocusEffect(
     useCallback(() => {
+      const fresh = takeNewTrip();
+      let t: ReturnType<typeof setTimeout> | undefined;
+      if (fresh) {
+        setFlashId(fresh);
+        t = setTimeout(() => setFlashId((c) => (c === fresh ? null : c)), NEW_TRIP_FLASH_MS + 500);
+      }
       load();
+      return () => {
+        if (t) clearTimeout(t);
+        setFlashId(null);
+      };
     }, [load]),
   );
   // Multi-device live sync: refetch when any device pushes a change.
@@ -1237,7 +1253,8 @@ export default function CustomerLedgerScreen() {
         }
       />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
+        <View ref={contentRef} collapsable={false}>
         {/* Summary Card — identity header (avatar / name / date range /
             address) removed per client request, Oct 2026: the screen
             header above already shows the customer name + phone, so the
@@ -1487,6 +1504,12 @@ export default function CustomerLedgerScreen() {
                         <View style={styles.dayDividerLine} />
                       </View>
                     ) : null}
+                    <NewTripHighlight
+                      active={row.kind === "trip" && row.id === flashId}
+                      bottomInset={0}
+                      scrollRef={scrollRef}
+                      contentRef={contentRef}
+                    >
                     <Pressable
                       testID={`ledger-row-${row.id}`}
                       onPress={() => setRowSheet({ open: true, row })}
@@ -1640,6 +1663,7 @@ export default function CustomerLedgerScreen() {
                         </View>
                       </View>
                     </Pressable>
+                    </NewTripHighlight>
                   </View>
                 );
               })}
@@ -1648,6 +1672,7 @@ export default function CustomerLedgerScreen() {
           {rows.length > 0 ? (
             <Text style={styles.tapHint}>Tap a card to edit or view details</Text>
           ) : null}
+        </View>
         </View>
       </ScrollView>
 

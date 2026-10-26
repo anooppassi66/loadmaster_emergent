@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the new-trip highlight (390x844, admin Ravi 9666505054/2288). PASS on every requested check. Trips tab -> + -> Customer Twins, M.Sand, driver Sand, site Bandlaguda, purchase 10x100, sale 10x150 -> Save. The existing popup showed 'Trip Added Successfully! / Trip synced successfully', and OK went to /trips. The new card trip-row-<id> was first in the list and trip-new-badge ('✓ New', green rgb(22,163,74)) appeared about 0.02s after OK. It was last seen at about 3.68s and was gone by about 3.8s. The glow overlay opacity moved over time (0.44 at 0.7s, 0.87 at 1.35s), so the double green flash runs. The slide-in was measured: the wrapper transform went translateY -797 -> -563 -> -375 -> -188 -> 0 within about 0.3s, then the card settled at y=208. The list auto-scrolled to the card. After the badge was gone, tapping the card opened trip-details-sheet with correct data. Other cards were not affected. A fresh Trips visit showed no badge. One-shot check: in the same session, Home -> Trips again showed 0 badges over 3s. Customer path: Customer page -> ledger-add-trip (/add-trip?customerId=...) -> Save -> OK went back to /customer/<id> with no badge. Cleanup: all 4 test trips (DC 9776, 9777, 9778 for Twins and 9779 for Avanthika) were deleted through the UI, and after a resync none are left.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips (after new-trip flash)", "issues": ["The auto-scroll (scrollToLocation, viewOffset 80) runs even when the new card is already the first item. This scrolls the month selector, GST/Non-GST/Total Loads KPI cards and part of the search bar off screen, so the user lands mid-list. Consider skipping the scroll when the card is in the first section/item, or using viewOffset so the header stays visible."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional (minor UX): skip the auto-scroll when the new trip is already at the top (sectionIndex 0, itemIndex 0) so the month/KPI header is not scrolled away. Reference: /app/frontend/app/(tabs)/trips.tsx:589-605",
+    "Optional: clear the 4s flashId setTimeout in the useFocusEffect cleanup. Reference: /app/frontend/app/(tabs)/trips.tsx:297"
+  ],
+  "critical_code_review_comments": [
+    "newTripFlash.ts is a module-level one-shot (take clears it) and is called only for new, non-customer trips (add-trip.tsx:1141). This works as intended.",
+    "If the new trip's date is in another month, or a Trips filter or the Drafts view hides it (for example a supervisor-created draft), no card is rendered, so the flash is silently skipped. This is acceptable but worth knowing.",
+    "trips.tsx (2533 lines) and add-trip.tsx (2567 lines) are far over the 700-line guideline. This was already known."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created 4 test trips (DC 9776/9777/9778 for Twins, DC 9779 for Avanthika) and deleted all of them through the UI. DC serials 9776-9779 are now used up (gaps). Trip tmvoztax88g1h7x (DC 9775, Twins 25/10, 6MM) was NOT created by the tester. It appeared during the session and was left alone.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The tab bar is custom. Text-based 'Customers' clicks can fail, so click the tab bar by coordinates (390 wide: Home x45, Customers x118, Trips x270, y795). In the customer list, get_by_text('Twins').first opened Avanthika, so search instead. Add-trip site picker: option index 0 is 'Type new location…' and index 1 is a recent site. Required fields: customer, material, driver, site, purchase qty/rate (add-trip-purchase-qty/-rate), sale qty/rate. Row sheet close testID is sheet-close. Delete: trip-delete -> trip-confirm-delete-btn, then wait about 6s for the undo window."
+}

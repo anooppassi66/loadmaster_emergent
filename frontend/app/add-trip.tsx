@@ -1,4 +1,5 @@
 import { ActionPopup, appAlert } from "../src/ActionPopup";
+import { markNewTrip } from "../src/newTripFlash";
 import { MultiPhotoField } from "../src/MultiPhotoField";
 import { podItemsPatch, tripPodItems, type PodItem } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -1137,6 +1138,7 @@ export default function AddTripScreen() {
         // Sync status (client request, Oct 2026): claim "synced" ONLY
         // when the create actually reached the backend — a trip sitting
         // in the offline outbox is honestly reported as pending.
+        markNewTrip(created.id);
         const pending = await isEntityPending("trips", created.id);
         setSaveSynced(!pending);
         setSaveModal("success");
