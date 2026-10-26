@@ -1341,6 +1341,9 @@ export default function AddTripScreen() {
               driver's bhatta record (save logic unchanged). */}
           {showDriverSection && driverId ? (
             <View style={styles.allowanceBox}>
+              {/* Cancel Field's own bottom margin so the box padding is
+                  even above and below the input. */}
+              <View style={{ marginBottom: -spacing.lg }}>
               <Field
                 testID="add-trip-allowance"
                 label={
@@ -1359,6 +1362,7 @@ export default function AddTripScreen() {
                 keyboardType="decimal-pad"
                 mono
               />
+              </View>
             </View>
           ) : null}
           {/* --- Route & distance section — Loading Point, Site Location

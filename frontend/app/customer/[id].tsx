@@ -1505,7 +1505,7 @@ export default function CustomerLedgerScreen() {
                       </View>
                     ) : null}
                     <NewTripHighlight
-                      active={row.kind === "trip" && row.id === flashId}
+                      active={(row.kind === "trip" || row.kind === "payment") && row.id === flashId}
                       bottomInset={0}
                       scrollRef={scrollRef}
                       contentRef={contentRef}

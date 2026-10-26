@@ -4423,3 +4423,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - (Jun 2026) Add Trip order: Customer, DC Date, DC No, Material, Vehicle, Driver (moved existing pickers, no duplicates); driver bhatta box stays in Driver section lower down.
 - Add Trip: Bhatta input moved directly under Driver, shown only after driver selected; hint text removed (Jun 2026)
 - New-load animation (slide-in + green flash + ✓ New badge) on All Trips and Customer details pages after adding a trip (Jun 2026)
+- Payment add animation on Customer page; Bhatta box even padding (Jun 2026)

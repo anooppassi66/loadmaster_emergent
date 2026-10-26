@@ -31,6 +31,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { DateField } from "../src/DateField";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
+import { markNewTrip } from "../src/newTripFlash";
 import { useFormDraft } from "../src/useFormDraft";
 
 const METHOD_META: Record<
@@ -264,7 +265,7 @@ export default function AddPaymentScreen() {
         }
         toast.success("Payment updated successfully");
       } else {
-        await addPayment({
+        const createdPay = await addPayment({
           customerId: customerId!,
           amount: a,
           method,
@@ -273,6 +274,7 @@ export default function AddPaymentScreen() {
           invoiceId: invoiceId || undefined,
           receiptNo: finalReceipt || undefined,
         } as any);
+        markNewTrip(createdPay.id);
         // Any payment entered — directly or from an invoice — settles the
         // customer's pending invoices oldest-first (marks them Paid once
         // covered by total payments).
