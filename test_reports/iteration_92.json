@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test at 390x844 of Super Admin → Manage Users → Add User, restyled to match /register-admin. PASS: with Role=Admin all 9 rows show in the required order (business, biztype, name, gmail, phone, plan, pin, pin2, role), each with a leading Ionicon, a 14px radius, a #E2E8F0 border and the same placeholders as /register-admin. The user-biztype dropdown opens user-biztype-sheet with 3 options. It renders above the form modal (hit-test topmost) and selecting an option fills the row and clears its error. user-plan opens PlanPickerSheet (trial/six_months/yearly); selecting shows '6 Months · ₹2,499' and clears the error. Empty submit shows inline errors and red borders on business, biztype, name, gmail, phone, plan and pin. pin2 shows NO error on an empty submit (both empty count as equal) and only shows 'PINs don't match' on mismatch, same as /register-admin. user-pin-toggle and user-pin2-toggle each toggle only their own field. Phone/PIN inputs strip non-digits and cap at 10/4. Switching Role to Supervisor hides business/biztype/gmail/plan, keeps name/phone/pin/pin2 and shows supervisor-permissions-box; switching back to Admin keeps the typed values. Created 'TEST QA Admin' (9555000777, Vehicle Owner, 6 Months) end-to-end; the DB shows role=admin with the correct businessName/businessType/gmail/subscriptionPlan, and the list shows 6 MONTHS / 180d left. Edit opened prefilled with name/phone/PIN, title 'Edit User', PIN placeholder 'Leave blank to keep current PIN'. A rename to 'TEST QA Admin Edited' saved and showed in the list. Delete via user-row-delete → user-confirm-delete-btn removed the row and the DB record. Regression: /add-trip as Ravi renders all icon inputs fine (14px radius, 52px height), no errors. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add User form – Confirm PIN validation", "issue": "Submitting the empty form shows no error under user-pin2. onSubmit only sets errs.pin2 when pin !== pin2, and two empty strings are equal. The review request expected a pin2 error on empty submit. This matches /register-admin behaviour, so the expected behaviour needs to be confirmed. If an error is wanted, add `if (!editId && !/^\\d{4}$/.test(pin2)) errs.pin2 = 'Re-enter 4-digit PIN'`. Reference: /app/frontend/app/users.tsx:285", "testID": "user-pin2", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Users → Add/Edit User form", "issues": [
+        "There is zero gap between the bottom of admin-permissions-box / supervisor-permissions-box and the Add User/Cancel button row: box bottom y == user-submit top y (1114.5). The buttons visually butt into the box border. Add marginBottom: spacing.lg to styles.permBox (users.tsx:1910) or marginTop to the button row (users.tsx:947).",
+        "The asterisks differ from /register-admin. The Users form shows 'Name of Business *' and 'Gmail Id *', but /register-admin shows 'Name of Business' and 'Gmail Id' without '*'. In both screens Name and Phone Number have no '*' even though they are required. Pick one convention for full parity."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/form_top.png", ".screenshots/form_errors.png", ".screenshots/biz_sheet.png", ".screenshots/supervisor.png", ".screenshots/edit.png", ".screenshots/register_admin.png", ".screenshots/add_trip.png"],
+  "action_items": [
+    "Add a gap between the permissions box and the Add User/Cancel buttons (styles.permBox marginBottom: spacing.lg).",
+    "Decide whether Confirm PIN should show an error on empty submit. If yes, add a pin2 4-digit check in users.tsx onSubmit (and in register-admin.tsx for parity).",
+    "Make the '*' required markers on labels match /register-admin."
+  ],
+  "critical_code_review_comments": [
+    "src/ui.tsx Field: the wrapper's onFocus/onBlur handlers come BEFORE `{...rest}`. If a caller passes onFocus/onBlur, the rest spread overrides the wrapper, the focus ring state never updates, and the rest.onFocus call inside is dead code. Destructure onFocus/onBlur out of rest, or spread rest before them.",
+    "Edit mode for an Admin hides Business Name, Business Type and Gmail (newAdminForm is create-only), so the Super Admin can't fix these after creation from this form. Confirm this is intended.",
+    "users.tsx is 2100+ lines; consider splitting the form, the sheets and the list into separate modules."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95%"},
+  "seed_data_creation": "Created test admin 'TEST QA Admin' (9555000777, testqa.lm9555@gmail.com) and then deleted it through the UI. I removed its leftover subscription_history row from the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: localStorage gsm:device_id='e2e-test-device-1', then reload. Type phone/PIN with keyboard.type after a ~2.5s wait. Add User testIDs: open-add-user, user-business, user-biztype → user-biztype-sheet → user-biztype-{vehicle_owner|material_supplier|both}, user-name, user-gmail, user-phone, user-plan → plan-option-six_months → plan-select, user-pin/user-pin-toggle, user-pin2/user-pin2-toggle, user-role → role-supervisor/role-admin, user-submit. Errors use <testID>-error. Row actions: user-row-<id> → user-row-edit / user-row-delete → user-confirm-delete-btn. The inputs have maxLength, so fill() with non-digits gets truncated before sanitising. Expo restarted once mid-test (transient 502)."
+}

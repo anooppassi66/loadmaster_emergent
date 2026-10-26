@@ -74,6 +74,14 @@ function countGranted(perms: UserPermissions): number {
   );
 }
 
+// Same business types + labels as the User Registration page.
+const BIZ_TYPES = [
+  { key: "vehicle_owner", label: "Vehicle Owner", icon: "🚛" },
+  { key: "material_supplier", label: "Material Supplier", icon: "🏗️" },
+  { key: "both", label: "Vehicle Owner + Material Supplier", icon: "🚛" },
+];
+
+
 export default function UsersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -114,6 +122,8 @@ export default function UsersScreen() {
   const [pin2, setPin2] = useState("");
   const [bizName, setBizName] = useState("");
   const [bizType, setBizType] = useState("");
+  const [bizPickerOpen, setBizPickerOpen] = useState(false);
+  const [showPin2, setShowPin2] = useState(false);
   const [gmail, setGmail] = useState("");
   const [planKey, setPlanKey] = useState("");
   const [planOpen, setPlanOpen] = useState(false);
@@ -610,40 +620,14 @@ export default function UsersScreen() {
             <Text style={styles.cardTitle}>
               {editId ? "Edit User" : "Add New User"}
             </Text>
-            <Field
-              testID="user-name"
-              label="Full Name"
-              value={name}
-              onChangeText={(t) => {
-                setName(t);
-                setErrors((e) => ({ ...e, name: undefined }));
-              }}
-              autoCapitalize="words"
-              error={errors.name}
-              labelStyle={styles.popupFieldLabel}
-              inputWrapStyle={styles.popupFieldWrap}
-              style={styles.popupFieldInput}
-            />
-            <Field
-              testID="user-phone"
-              label="Phone Number"
-              value={phone}
-              onChangeText={(t) => {
-                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
-                setErrors((e) => ({ ...e, phone: undefined }));
-              }}
-              keyboardType="number-pad"
-              maxLength={10}
-              mono
-              error={errors.phone}
-              labelStyle={styles.popupFieldLabel}
-              inputWrapStyle={styles.popupFieldWrap}
-              style={styles.popupFieldInput}
-            />
+            {/* Same inputs + design as the User Registration page
+                (register-admin.tsx). Only Role & Permissions below are
+                Super-Admin specific. */}
             {newAdminForm ? (
               <>
                 <Field
                   testID="user-business"
+                  icon="business-outline"
                   label="Name of Business *"
                   placeholder="Enter business name"
                   value={bizName}
@@ -653,84 +637,93 @@ export default function UsersScreen() {
                   }}
                   autoCapitalize="words"
                   error={errors.businessName}
-                  labelStyle={styles.popupFieldLabel}
-                  inputWrapStyle={styles.popupFieldWrap}
-                  style={styles.popupFieldInput}
-                />
-                <Text style={styles.popupFieldLabel}>Business Type *</Text>
-                <View style={styles.bizTypeRow}>
-                  {[
-                    { key: "vehicle_owner", label: "Vehicle Owner" },
-                    { key: "material_supplier", label: "Material Supplier" },
-                    { key: "both", label: "Both" },
-                  ].map((b) => (
-                    <Pressable
-                      key={b.key}
-                      testID={`user-biztype-${b.key}`}
-                      onPress={() => {
-                        setBizType(b.key);
-                        setErrors((e) => ({ ...e, businessType: undefined }));
-                      }}
-                      style={[styles.bizTypeChip, bizType === b.key && styles.bizTypeChipOn]}
-                    >
-                      <Text style={[styles.bizTypeText, bizType === b.key && styles.bizTypeTextOn]}>
-                        {b.label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-                {errors.businessType ? (
-                  <Text style={styles.inlineError}>{errors.businessType}</Text>
-                ) : null}
-                <Field
-                  testID="user-gmail"
-                  label="Gmail Id *"
-                  placeholder="name@gmail.com"
-                  value={gmail}
-                  onChangeText={(t) => {
-                    setGmail(t.trim());
-                    setErrors((e) => ({ ...e, gmail: undefined }));
-                  }}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  error={errors.gmail}
-                  labelStyle={styles.popupFieldLabel}
-                  inputWrapStyle={styles.popupFieldWrap}
-                  style={styles.popupFieldInput}
                 />
                 <SelectRow
-                  testID="user-plan"
-                  label="Subscription Plan *"
-                  value={
-                    chosenPlan
-                      ? `${chosenPlan.displayName} · ${fmtRupees(chosenPlan.price)}`
-                      : "Select subscription plan"
-                  }
-                  onPress={() => {
-                    setPlanOpen(true);
-                    if (!plans.length) loadPlans();
-                  }}
+                  testID="user-biztype"
+                  icon="briefcase-outline"
+                  label="Business Type *"
+                  value={BIZ_TYPES.find((b) => b.key === bizType)?.label}
+                  placeholder="Select your business type"
+                  onPress={() => setBizPickerOpen(true)}
+                  error={errors.businessType}
                 />
-                {errors.plan ? <Text style={styles.inlineError}>{errors.plan}</Text> : null}
               </>
             ) : null}
             <Field
+              testID="user-name"
+              icon="person-outline"
+              label="Name"
+              placeholder="Enter your name"
+              value={name}
+              onChangeText={(t) => {
+                setName(t);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
+              autoCapitalize="words"
+              error={errors.name}
+            />
+            {newAdminForm ? (
+              <Field
+                testID="user-gmail"
+                icon="mail-outline"
+                label="Gmail Id *"
+                placeholder="Enter your Gmail address"
+                value={gmail}
+                onChangeText={(t) => {
+                  setGmail(t.trim());
+                  setErrors((e) => ({ ...e, gmail: undefined }));
+                }}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                error={errors.gmail}
+              />
+            ) : null}
+            <Field
+              testID="user-phone"
+              icon="call-outline"
+              label="Phone Number"
+              placeholder="Enter 10-digit phone number"
+              value={phone}
+              onChangeText={(t) => {
+                setPhone(t.replace(/[^\d]/g, "").slice(0, 10));
+                setErrors((e) => ({ ...e, phone: undefined }));
+              }}
+              keyboardType="number-pad"
+              maxLength={10}
+              error={errors.phone}
+            />
+            {newAdminForm ? (
+              <SelectRow
+                testID="user-plan"
+                icon="ribbon-outline"
+                label="Subscription Plan *"
+                value={
+                  chosenPlan
+                    ? `${chosenPlan.displayName} · ${fmtRupees(chosenPlan.price)}`
+                    : undefined
+                }
+                placeholder="Select subscription plan"
+                onPress={() => {
+                  setPlanOpen(true);
+                  if (!plans.length) loadPlans();
+                }}
+                error={errors.plan}
+              />
+            ) : null}
+            <Field
               testID="user-pin"
-              label={editId ? "4-digit PIN" : "4-digit PIN"}
+              icon="lock-closed-outline"
+              label={editId ? "4-digit PIN" : "Set 4 Digit PIN"}
               value={pin}
               onChangeText={(t) => {
                 setPin(t.replace(/[^\d]/g, "").slice(0, 4));
                 setErrors((e) => ({ ...e, pin: undefined }));
               }}
-              placeholder={editId ? "Leave blank to keep current PIN" : "e.g. 1234"}
+              placeholder={editId ? "Leave blank to keep current PIN" : "Enter 4-digit PIN"}
               keyboardType="number-pad"
               secureTextEntry={!showPin}
               maxLength={4}
-              mono
               error={errors.pin}
-              labelStyle={styles.popupFieldLabel}
-              inputWrapStyle={styles.popupFieldWrap}
-              style={styles.popupFieldInput}
               right={
                 <Pressable
                   testID="user-pin-toggle"
@@ -756,25 +749,37 @@ export default function UsersScreen() {
             {!editId ? (
               <Field
                 testID="user-pin2"
+                icon="lock-closed-outline"
                 label="Confirm PIN"
                 value={pin2}
                 onChangeText={(t) => {
                   setPin2(t.replace(/[^\d]/g, "").slice(0, 4));
                   setErrors((e) => ({ ...e, pin2: undefined }));
                 }}
-                placeholder="Re-enter PIN"
+                placeholder="Re-enter 4-digit PIN"
                 keyboardType="number-pad"
-                secureTextEntry={!showPin}
+                secureTextEntry={!showPin2}
                 maxLength={4}
-                mono
                 error={errors.pin2}
-                labelStyle={styles.popupFieldLabel}
-                inputWrapStyle={styles.popupFieldWrap}
-                style={styles.popupFieldInput}
+                right={
+                  <Pressable
+                    testID="user-pin2-toggle"
+                    onPress={() => setShowPin2((v) => !v)}
+                    hitSlop={10}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                  >
+                    <Ionicons
+                      name={showPin2 ? "eye-off-outline" : "eye-outline"}
+                      size={20}
+                      color={colors.muted}
+                    />
+                  </Pressable>
+                }
               />
             ) : null}
             <SelectRow
               testID="user-role"
+              icon="shield-checkmark-outline"
               label="Role"
               value={
                 editingSuper
@@ -1227,6 +1232,26 @@ export default function UsersScreen() {
           })}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Business type picker — same sheet as the Registration page. */}
+      <ActionSheet
+        testID="user-biztype-sheet"
+        visible={bizPickerOpen}
+        onClose={() => setBizPickerOpen(false)}
+        title="Select your business type"
+        actions={BIZ_TYPES.map((b) => ({
+          key: b.key,
+          label: b.label,
+          icon: b.icon,
+          tone: bizType === b.key ? ("brand" as const) : ("default" as const),
+          testID: `user-biztype-${b.key}`,
+          onPress: () => {
+            setBizType(b.key);
+            setBizPickerOpen(false);
+            setErrors((e) => ({ ...e, businessType: undefined }));
+          },
+        }))}
+      />
 
       <ActionSheet
         testID="role-picker"
@@ -1884,6 +1909,7 @@ const styles = StyleSheet.create({
   },
   permBox: {
     marginTop: spacing.sm,
+    marginBottom: spacing.lg,
     padding: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSecondary,
@@ -2021,20 +2047,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     lineHeight: 16,
   },
-  bizTypeRow: { flexDirection: "row", gap: 6, marginBottom: spacing.sm, flexWrap: "wrap" },
-  bizTypeChip: {
-    minHeight: 40,
-    paddingHorizontal: 12,
-    justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  bizTypeChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  bizTypeText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
-  bizTypeTextOn: { color: colors.brandPrimary },
-  inlineError: { color: colors.error, fontSize: 12, marginTop: -4, marginBottom: spacing.sm },
   pinHint: {
     fontSize: 12,
     color: colors.muted,
