@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of Super Admin Dashboard option in Home Switch Tenant popup (390x844). All 6 requested flows PASS: SA login (2FA bypass via device id); popup order = All Tenants (Super Admin view) -> Super Admin Dashboard (with hint) -> admins (Ravindar, Sandeep, Pandu, ROY); selecting dashboard hides home-net-balance/total-debit/trip-count/quick actions/recent customers/payments and shows only SuperAdminCenter (sa-stat-tenants, sa-sub-plans, sa-tenants-card visible); pill = 'Managing: Super Admin Dashboard'; popup All Tenants restores normal Home; tapping SuperAdminCenter tenant row (Ravindar) exits dashboard to tenant Home (pill 'Ravindar', net balance shown); sa-tenant-all row also exits dashboard; dashboard mode survives tab round-trip (Customers -> Home); Admin Ravi Home unaffected (no switcher, no SA center, normal hero + quick actions). Deprecated packages: none checked in scope.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SuperAdminCenter tenants card", "issue": "In dashboard mode the 'All Tenants (Super Admin view)' row shows a green 'Viewing' pill (because activeTenant is null), which is misleading since the user is in Super Admin Dashboard mode. Consider passing saDashboard to SuperAdminCenter and hiding the pill. Ref: /app/frontend/src/SuperAdminCenter.tsx:515", "testID": "sa-tenant-all", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Switch Tenant popup", "issues": ["No selected/checked indicator for the current mode (All Tenants / Dashboard / tenant) in the picker list - minor UX nicety"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: Hide 'Viewing' pill on sa-tenant-all row while saDashboard is true",
+    "OPTIONAL: saDashboard is plain useState - resets to All Tenants on app reload; persist if desired"
+  ],
+  "critical_code_review_comments": [
+    "index.tsx is 2196 lines - should be split into smaller modules",
+    "saDashboard not persisted (useState only) - reload returns to All Tenants view"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: add_init_script localStorage 'gsm:device_id'='e2e-test-device-1' then reload. Picker options testIDs: picker-option-__all__, picker-option-__sa_dashboard__, picker-option-<adminId>; use dispatch_event('click') on them. Tenant rows: sa-tenant-<id>, sa-tenant-all.",
+  "rca_of_issue": ""
+}

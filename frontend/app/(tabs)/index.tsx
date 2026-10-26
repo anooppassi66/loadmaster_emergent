@@ -80,6 +80,9 @@ export default function HomeScreen() {
   const [admins, setAdmins] = useState<User[]>([]);
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
   const [showTenantPicker, setShowTenantPicker] = useState(false);
+  // Super Admin Dashboard mode: Home shows ONLY the platform-level
+  // Super Admin panel (no tenant balances / quick actions / customers).
+  const [saDashboard, setSaDashboard] = useState(false);
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
@@ -502,13 +505,15 @@ export default function HomeScreen() {
                 {activeTenant
                   ? admins.find((a) => a.id === activeTenant)?.name ||
                     "Unknown admin"
-                  : "All Tenants"}
+                  : saDashboard
+                    ? "Super Admin Dashboard"
+                    : "All Tenants"}
               </Text>
               <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
             </Pressable>
           ) : null}
 
-          {!firstLoadDone ? (
+          {saDashboard ? null : !firstLoadDone ? (
             /* Skeleton while the first sync+load is in flight — the hero
                must never flash ₹0 / 0 trips before the backend has
                actually answered (client request, Oct 2026). */
@@ -586,7 +591,9 @@ export default function HomeScreen() {
             pendingAdmins={pendingAdmins}
             trips={allTripsList}
             activeTenant={activeTenant}
+            dashboardMode={saDashboard}
             onSwitchTenant={async (id) => {
+              setSaDashboard(false);
               await setActiveTenantId(id);
               setActiveTenantState(id);
               await load();
@@ -604,6 +611,7 @@ export default function HomeScreen() {
             focused on the balance hero + quick actions; full search
             remains available on the Trips and Customers tabs. */}
 
+        {!saDashboard ? (
         <>
         {/* Supervisor: compact Advance/Wallet card + supervisor-specific
             Quick Actions (Add Trip, New Customer, Attendance, Expenses,
@@ -1001,6 +1009,7 @@ export default function HomeScreen() {
         </>
         ) : null}
         </>
+        ) : null}
       </ScrollView>
       {isSuperAdmin ? (
         <PickerModal
@@ -1010,9 +1019,22 @@ export default function HomeScreen() {
           emptyText="No Admin users yet. Create one from Manage → Users."
           options={[
             { id: "__all__", label: "All Tenants (Super Admin view)" },
+            {
+              id: "__sa_dashboard__",
+              label: "Super Admin Dashboard",
+              hint: "Approvals, subscriptions, plans & tenants overview",
+            },
             ...admins.map((a) => ({ id: a.id, label: a.name, hint: a.phone })),
           ]}
           onSelect={async (id) => {
+            if (id === "__sa_dashboard__") {
+              setSaDashboard(true);
+              await setActiveTenantId(null);
+              setActiveTenantState(null);
+              await load();
+              return;
+            }
+            setSaDashboard(false);
             const next = id === "__all__" ? null : id;
             await setActiveTenantId(next);
             setActiveTenantState(next);

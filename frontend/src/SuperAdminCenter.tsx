@@ -42,6 +42,7 @@ export function SuperAdminCenter({
   pendingAdmins,
   trips,
   activeTenant,
+  dashboardMode = false,
   supervisorCount,
   payments,
   users,
@@ -54,6 +55,8 @@ export function SuperAdminCenter({
   pendingAdmins: User[];
   trips: Trip[];
   activeTenant: string | null;
+  /** True while Home is in "Super Admin Dashboard" mode. */
+  dashboardMode?: boolean;
   supervisorCount: number;
   payments: Payment[];
   users: User[];
@@ -506,7 +509,7 @@ export function SuperAdminCenter({
           onPress={() => onSwitchTenant(null)}
           style={({ pressed }) => [
             s.row,
-            !activeTenant && s.rowActive,
+            !activeTenant && !dashboardMode && s.rowActive,
             pressed && { opacity: 0.85 },
           ]}
         >
@@ -519,7 +522,7 @@ export function SuperAdminCenter({
           <Text style={[s.rowTitle, { flex: 1 }]} numberOfLines={1}>
             All Tenants (Super Admin view)
           </Text>
-          {!activeTenant ? (
+          {!activeTenant && !dashboardMode ? (
             <View style={[s.statusPill, s.pillSuccess]}>
               <Text style={[s.statusPillText, s.pillSuccessText]}>
                 Viewing
