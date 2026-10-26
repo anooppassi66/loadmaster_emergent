@@ -19,6 +19,7 @@ import {
 } from "./SubscriptionManager";
 import { SuperAdminInsights } from "./SuperAdminInsights";
 import { useToast } from "./Toast";
+import { PlatformRevenueCard } from "./PlatformRevenueCard";
 
 /**
  * Super Admin Command Center — rendered at the top of Home for the
@@ -201,6 +202,8 @@ export function SuperAdminCenter({
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.brandPrimary} />
       </Pressable>
+
+      <PlatformRevenueCard refreshKey={admins.length} />
 
       {/* Expiry reminder banner — pinned to the top of the Command Center
           a few days (≤7) before any tenant's plan ends, or when one has

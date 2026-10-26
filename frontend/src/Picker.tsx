@@ -37,6 +37,7 @@ export function PickerModal({
   onRemoveOption,
   headerAction,
   testID,
+  selectedId,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -56,6 +57,8 @@ export function PickerModal({
   onRemoveOption?: (id: string) => void;
   headerAction?: PickerHeaderAction;
   testID?: string;
+  /** Option id to mark with a ✓ (the current choice). */
+  selectedId?: string | null;
 }) {
   const insets = useSafeAreaInsets();
   const [q, setQ] = useState("");
@@ -190,6 +193,14 @@ export function PickerModal({
                   <Text style={styles.itemHint}>{item.hint}</Text>
                 ) : null}
               </View>
+              {selectedId != null && item.id === selectedId ? (
+                <Text
+                  testID={`picker-selected-${item.id}`}
+                  style={styles.itemTick}
+                >
+                  ✓
+                </Text>
+              ) : null}
               {onRemoveOption && !item.id.startsWith("__") ? (
                 <Pressable
                   testID={`picker-remove-${item.id}`}
@@ -314,6 +325,12 @@ const styles = StyleSheet.create({
   },
   itemLabel: { fontSize: 15, fontWeight: "600", color: colors.onSurface },
   itemHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  itemTick: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    marginLeft: spacing.sm,
+  },
   itemRemove: {
     width: 28,
     height: 28,

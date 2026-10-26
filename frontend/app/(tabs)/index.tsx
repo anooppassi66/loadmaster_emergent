@@ -53,6 +53,7 @@ import { summarizeSubscription } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
+import { PlanExpiryBanner } from "../../src/PlanExpiryBanner";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -82,7 +83,13 @@ export default function HomeScreen() {
   const [showTenantPicker, setShowTenantPicker] = useState(false);
   // Super Admin Dashboard mode: Home shows ONLY the platform-level
   // Super Admin panel (no tenant balances / quick actions / customers).
-  const [saDashboard, setSaDashboard] = useState(false);
+  const [saDashboardState, setSaDashboard] = useState(true);
+  // Dashboard mode applies ONLY to the Super Admin — other roles always
+  // see the normal Home (fix: default `true` was blanking Admin Home).
+  const saDashboard = isSuperAdmin && saDashboardState;
+  // Super Admin lands on the Dashboard by default — the first load clears
+  // any remembered tenant so the dashboard shows platform-wide data.
+  const saFirstLoad = useRef(true);
   const [gstReminderActive, setGstReminderActive] = useState(false);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
@@ -152,7 +159,13 @@ export default function HomeScreen() {
     setAllCustomers(c);
     setAllPayments(pays);
     setAdmins(ads);
-    setActiveTenantState(active);
+    if (isSuperAdmin && saFirstLoad.current) {
+      saFirstLoad.current = false;
+      if (active) await setActiveTenantId(null);
+      setActiveTenantState(null);
+    } else {
+      setActiveTenantState(active);
+    }
     // Count trips sitting in the pre-loading stages ("new" / "loading")
     // so the Trip Overview quick-action tile can show a live badge.
     // listTrips (all statuses) rather than listPublishedTrips since
@@ -502,11 +515,11 @@ export default function HomeScreen() {
               <Ionicons name="swap-horizontal" size={14} color="#FFFFFF" />
               <Text style={styles.tenantPillLabel}>Managing:</Text>
               <Text style={styles.tenantPillValue} numberOfLines={1}>
-                {activeTenant
-                  ? admins.find((a) => a.id === activeTenant)?.name ||
-                    "Unknown admin"
-                  : saDashboard
-                    ? "Super Admin Dashboard"
+                {saDashboard
+                  ? "Super Admin Dashboard"
+                  : activeTenant
+                    ? admins.find((a) => a.id === activeTenant)?.name ||
+                      "Unknown admin"
                     : "All Tenants"}
               </Text>
               <Ionicons name="chevron-down" size={14} color="#FFFFFF" />
@@ -610,6 +623,10 @@ export default function HomeScreen() {
         {/* Search bar removed per user request (Sep 2026) — Home stays
             focused on the balance hero + quick actions; full search
             remains available on the Trips and Customers tabs. */}
+
+        {/* Plan expiry reminder for Admins — shows 7 days before the
+            subscription ends (or once it has ended). */}
+        {me?.role === "admin" ? <PlanExpiryBanner user={me} /> : null}
 
         {!saDashboard ? (
         <>
@@ -1016,6 +1033,7 @@ export default function HomeScreen() {
           visible={showTenantPicker}
           onClose={() => setShowTenantPicker(false)}
           title="Switch Tenant"
+          selectedId={saDashboard ? "__sa_dashboard__" : activeTenant || "__all__"}
           emptyText="No Admin users yet. Create one from Manage → Users."
           options={[
             { id: "__all__", label: "All Tenants (Super Admin view)" },

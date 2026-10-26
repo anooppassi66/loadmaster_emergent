@@ -299,6 +299,10 @@ export const apiUpdatePlan = (key: string, p: Partial<SubPlanInput>) =>
   api.patch<SubPlanInfo>(`/subscription-plans/${encodeURIComponent(key)}`, p);
 export const apiPlanAudit = () =>
   api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
+export const apiGetMe = () => api.get<any>("/me");
+export type RevenueMonth = { month: string; total: number; count: number };
+export const apiSubscriptionRevenue = (months = 6) =>
+  api.get<{ months: RevenueMonth[]; total: number }>(`/subscription-revenue?months=${months}`);
 
 // Generic entity CRUD
 export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);

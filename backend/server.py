@@ -2259,6 +2259,42 @@ async def update_user_subscription(
     return serialize_user_public(updated)
 
 
+@api.get("/me")
+async def get_me(actor: Optional[Dict[str, Any]] = Depends(require_active_user)):
+    """Fresh copy of the signed-in user (subscription dates etc.)."""
+    if not actor:
+        raise HTTPException(401, "Not signed in")
+    return serialize_user_public(actor)
+
+
+@api.get("/subscription-revenue")
+async def get_subscription_revenue(
+    months: int = 6,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    """Subscription income per calendar month (from subscription_history
+    snapshots — the price charged at assignment time)."""
+    _require_super(actor)
+    months = max(1, min(months, 24))
+    now = datetime.now(timezone.utc)
+    keys = []
+    y, m = now.year, now.month
+    for _ in range(months):
+        keys.append(f"{y:04d}-{m:02d}")
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    keys.reverse()
+    buckets = {k: {"month": k, "total": 0.0, "count": 0} for k in keys}
+    async for h in db.subscription_history.find({"at": {"$gte": keys[0]}}, {"_id": 0, "at": 1, "price": 1}):
+        k = str(h.get("at", ""))[:7]
+        if k in buckets:
+            buckets[k]["total"] += float(h.get("price") or 0)
+            buckets[k]["count"] += 1
+    rows = [buckets[k] for k in keys]
+    return {"months": rows, "total": sum(r["total"] for r in rows)}
+
+
 @api.get("/users/{uid}/subscription-history")
 async def get_subscription_history(
     uid: str,

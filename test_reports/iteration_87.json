@@ -1,0 +1,31 @@
+{
+  "summary": "Backend + frontend test (390x844) of Switch Tenant tick, SA default Dashboard mode, Subscription Income card, /api/me, /api/subscription-revenue and the Admin plan expiry banner. Backend 9/9 pytest PASS. Frontend SA flows all PASS: login opens straight into 'Managing: Super Admin Dashboard' (no home-net-balance), tick on __sa_dashboard__ -> All Tenants moves tick to __all__ (net balance shown) -> tenant Ravindar moves tick to that id; on reload the remembered tenant (gsm:active_tenant) is cleared and dashboard is shown again. The revenue card renders 6 bars (May 26..Oct 26); with a seeded TEST yearly assign it showed this month Rs 4,499 / 6 months Rs 4,499 with a filled Oct bar. CRITICAL BUG FOUND AND FIXED: saDashboard useState(true) applied to every role, so Admin Ravi's Home was BLANK (no hero, no quick actions, only the banner). Fixed in index.tsx by deriving saDashboard = isSuperAdmin && state. After the fix Ravi Home is normal; amber banner 'Your plan ends in 3 days · Monthly Plan · valid till 29/10/2026' and red 'Your plan has ended · ended 24/10/2026' both verified. Ravi's DB values were restored exactly. Deprecated packages: none in scope.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home (index.tsx) saDashboard default", "issue": "useState(true) was not limited to super_admin, so Admin and Supervisor Home rendered empty (the hero at line ~526 and the content at line ~628 were gated by saDashboard). FIXED by tester: const saDashboard = isSuperAdmin && saDashboardState.", "testID": "home-net-balance", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_87_revenue_me.py", "/app/test_reports/pytest/pytest_iter87.xml"],
+  "action_items": [
+    "Review the tester fix in app/(tabs)/index.tsx (saDashboard derived from isSuperAdmin). Side effect: until `me` loads, the Super Admin may briefly see the normal Home before switching to the dashboard. Consider a loading guard if this flash is visible.",
+    "INFO: Ravi's real plan currently ends 2026-10-28 (about 2 days from the env clock), so the amber banner 'ends in 2 days' will show for Ravi from now on. This is expected behaviour, not a bug.",
+    "INFO: test_credentials.md is stale for supervisor Giri (9666622222/2222): login returns 'Phone number and PIN do not match'. Update the file."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx is about 2200 lines and should be split.",
+    "The red 'Your plan has ended' banner is only reachable when subscriptionAutoDisable=false, because login is blocked otherwise. Tested by temporarily setting autoDisable=false.",
+    "/api/subscription-revenue sums the subscription_history snapshots. Deleting a user leaves their history rows, so the income stays counted (probably intended).",
+    "/api/me returns pinHash/pin via serialize_user_public. This is by design per the code comment, noted for awareness."
+  ],
+  "updated_files": ["/app/frontend/app/(tabs)/index.tsx", "/app/backend/tests/test_iteration_87_revenue_me.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% after fix (Admin Home was blank before the fix)"},
+  "seed_data_creation": "Temporary TEST_Rev87 / TEST_Rev87UI admins and their subscription_history rows were created and deleted. Ravi's subscriptionExpiresAt and subscriptionAutoDisable were changed temporarily and restored to the originals (2026-10-28T07:41:16.388117+00:00, True).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA 2FA bypass: init script localStorage 'gsm:device_id'='e2e-test-device-1'. Picker: picker-option-<id> (use dispatch_event('click'); avoid the picker-option-label-* ids), tick = picker-selected-<id>. Revenue bars testID sa-revenue-YYYY-MM. Plans available: six_months (2499), yearly (4499); trial disabled; 'monthly' is not in subscription_plans.",
+  "rca_of_issue": "Iteration 87 changed the saDashboard default to true to open SA in dashboard mode, but did not gate it by role. The non-SA Home content is wrapped in {!saDashboard ? ...} and the hero in {saDashboard ? null : ...}, so all non-SA roles lost their Home."
+}
