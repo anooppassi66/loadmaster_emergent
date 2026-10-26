@@ -62,7 +62,10 @@ export function PurchaseQuantityCard({purchaseQty,
   tripId,
   onPurchasePaid,
   children,
+  withIcons,
 }: {
+  /** Registration-style inputs with leading icons (Add Trip page). */
+  withIcons?: boolean;
   purchaseQty: string;
   purchaseRate: string;
   onChangePurchaseQty: (v: string) => void;
@@ -217,6 +220,7 @@ export function PurchaseQuantityCard({purchaseQty,
         <View style={{ flex: 1 }}>
           <Field
             testID="add-trip-purchase-qty"
+            icon={withIcons ? "scale-outline" : undefined}
             label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
             placeholder="0.00"
             value={purchaseQty}
@@ -236,6 +240,7 @@ export function PurchaseQuantityCard({purchaseQty,
         <View style={{ flex: 1 }}>
           <Field
             testID="add-trip-purchase-rate"
+            icon={withIcons ? "pricetag-outline" : undefined}
             label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
             placeholder="0.00"
             value={purchaseRate}

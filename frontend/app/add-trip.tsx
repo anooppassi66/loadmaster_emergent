@@ -1258,6 +1258,7 @@ export default function AddTripScreen() {
         >
           <SelectRow
             testID="add-trip-customer"
+            icon="person-outline"
             label="Customer *"
             value={custName}
             placeholder="Select customer"
@@ -1271,6 +1272,7 @@ export default function AddTripScreen() {
             <View style={styles.dcCol}>
               <DateField
                 testID="add-trip-date"
+                icon="calendar-outline"
                 label="DC Date *"
                 value={dateText}
                 onChange={setDateText}
@@ -1284,6 +1286,7 @@ export default function AddTripScreen() {
                   send no DC at all. */}
               <Field
                 testID="add-trip-dcno"
+                icon="document-text-outline"
                 label="DC / No"
                 value={dcNo}
                 onChangeText={(v) => {
@@ -1305,6 +1308,7 @@ export default function AddTripScreen() {
               under Driver once a driver is selected. */}
           <SelectRow
             testID="add-trip-material"
+            icon="cube-outline"
             label="Material *"
             value={matName}
             placeholder="Select material"
@@ -1319,6 +1323,7 @@ export default function AddTripScreen() {
               that auto-saves it to the Vehicles list and selects it. */}
           <SelectRow
             testID="add-trip-vehicle"
+            icon="bus-outline"
             label="Vehicle"
             value={vehNum}
             placeholder="Select vehicle (optional)"
@@ -1328,6 +1333,7 @@ export default function AddTripScreen() {
           {showDriverSection ? (
             <SelectRow
             testID="add-trip-driver"
+            icon="id-card-outline"
             label="Driver *"
             value={driverName}
             placeholder="Select driver"
@@ -1343,9 +1349,10 @@ export default function AddTripScreen() {
             <View style={styles.allowanceBox}>
               {/* Cancel Field's own bottom margin so the box padding is
                   even above and below the input. */}
-              <View style={{ marginBottom: -spacing.lg }}>
+              <View style={{ marginBottom: -spacing.md }}>
               <Field
                 testID="add-trip-allowance"
+                icon="cash-outline"
                 label={
                   driverName
                     ? `Bhatta for ${driverName} (optional)`
@@ -1512,6 +1519,7 @@ export default function AddTripScreen() {
             <View>
               <Field
                 testID="add-trip-site"
+                icon="location-outline"
                 label="Site Location *"
                 placeholder="Enter Site Location"
                 value={siteLandmark}
@@ -1542,6 +1550,7 @@ export default function AddTripScreen() {
           ) : (
             <SelectRow
               testID="add-trip-site"
+              icon="location-outline"
               label="Site Location *"
               value={siteLandmark}
               placeholder="Tap to pick a recent location"
@@ -1591,6 +1600,7 @@ export default function AddTripScreen() {
               toggle, Weigh Slip + Royalty / E-Way Bill photos, quantity
               & rate fields, Total Cost pill). No copies, one source. */}
           <PurchaseQuantityCard
+            withIcons
             purchaseQty={purchaseQty}
             purchaseRate={purchaseRate}
             onChangePurchaseQty={(v) => {
@@ -1771,6 +1781,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-qty"
+                  icon="scale-outline"
                   label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
                   placeholder="0.00"
                   value={qty}
@@ -1790,6 +1801,7 @@ export default function AddTripScreen() {
               <View style={{ flex: 1 }}>
                 <Field
                   testID="add-trip-rate"
+                  icon="pricetag-outline"
                   label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
                   placeholder="0.00"
                   value={rate}

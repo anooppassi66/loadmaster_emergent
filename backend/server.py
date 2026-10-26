@@ -327,6 +327,7 @@ class UserCreate(BaseModel):
     gmail: Optional[str] = None
     businessName: Optional[str] = None
     driverId: Optional[str] = None
+    businessType: Optional[str] = None
     requestedPlan: Optional[str] = None
 
 

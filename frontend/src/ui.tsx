@@ -89,22 +89,28 @@ type FieldProps = TextInputProps & {
   labelStyle?: object;
   /** Per-screen override for the input wrapper style. */
   inputWrapStyle?: object;
+  /** Leading Ionicons name — opts into the registration-style input
+   *  (icon, bold label, 14px radius). Screens without it are unchanged. */
+  icon?: string;
 };
 
-export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, ...rest }: FieldProps) {
+export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, ...rest }: FieldProps) {
   // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
   const [focused, setFocused] = useState(false);
   return (
-    <View style={s.fieldWrap}>
+    <View style={[s.fieldWrap, icon ? s.proWrap : null]}>
       {/* Empty label renders nothing — an empty Text still occupied a
           full line-height and double-spaced forms that draw their own
           label row (e.g. Add Driver → Monthly Salary). */}
-      {label ? <Text style={[s.fieldLabel, labelStyle]}>{label}</Text> : null}
+      {label ? (
+        <Text style={[s.fieldLabel, icon ? s.proLabel : null, labelStyle]}>{label}</Text>
+      ) : null}
       <View
         style={[
           s.fieldInputWrap,
+          icon ? s.proInputWrap : null,
           inputWrapStyle,
           focused && !error ? s.fieldInputWrapFocused : null,
           error
@@ -112,6 +118,9 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
             : null,
         ]}
       >
+        {icon ? (
+          <Ionicons name={icon as any} size={18} color={colors.onSurface} style={s.proIcon} />
+        ) : null}
         <TextInput
           testID={testID}
           placeholderTextColor={colors.muted}
@@ -150,17 +159,20 @@ type SelectRowProps = {
   error?: string | null;
   /** Read-only captured value — light green, press disabled. */
   locked?: boolean;
+  /** Leading Ionicons name — registration-style row (see Field.icon). */
+  icon?: string;
 };
 
-export function SelectRow({ label, value, placeholder, onPress, testID, error, locked }: SelectRowProps) {
+export function SelectRow({ label, value, placeholder, onPress, testID, error, locked, icon }: SelectRowProps) {
   return (
-    <View style={s.fieldWrap}>
-      <Text style={s.fieldLabel}>{label}</Text>
+    <View style={[s.fieldWrap, icon ? s.proWrap : null]}>
+      <Text style={[s.fieldLabel, icon ? s.proLabel : null]}>{label}</Text>
       <Pressable
         testID={testID}
         onPress={locked ? undefined : onPress}
         style={({ pressed }) => [
           s.fieldInputWrap,
+          icon ? s.proInputWrap : null,
           {
             opacity: pressed && !locked ? 0.85 : 1,
           },
@@ -169,7 +181,11 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
             : null,
         ]}
       >
+        {icon ? (
+          <Ionicons name={icon as any} size={18} color={colors.onSurface} style={s.proIcon} />
+        ) : null}
         <Text
+          numberOfLines={icon ? 1 : undefined}
           style={[
             s.fieldInput,
             { paddingVertical: 0, color: value ? colors.onSurface : colors.muted },
@@ -180,7 +196,9 @@ export function SelectRow({ label, value, placeholder, onPress, testID, error, l
         {/* Locked rows show NO trailing icon at all — just the plain
             non-editable value (client rule, Oct 2026: no lock icon, no
             green background). */}
-        {!locked ? (
+        {!locked && icon ? (
+          <Ionicons name="chevron-down" size={18} color={colors.muted} style={{ marginLeft: spacing.sm }} />
+        ) : !locked ? (
           <Text style={{ color: colors.muted, fontSize: 18, marginRight: spacing.sm }}>
             ›
           </Text>
@@ -321,6 +339,18 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 52,
   },
+  // Registration-style variant (opt-in via the `icon` prop).
+  proWrap: { marginBottom: spacing.md },
+  proLabel: {
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0,
+  },
+  proInputWrap: {
+    borderColor: colors.border,
+    borderRadius: 14,
+  },
+  proIcon: { marginRight: spacing.sm },
   fieldInputWrapFocused: {
     borderColor: colors.brandPrimary,
     borderWidth: 1.5,

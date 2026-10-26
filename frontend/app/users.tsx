@@ -19,16 +19,17 @@ import {
   listUsers,
   setUserDisabled,
   updateUser,
+  updateUserSubscription,
 } from "../src/store";
 import { fullResync, useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { apiCleanupUsers } from "../src/api";
+import { apiCleanupUsers, apiGetSubscriptionPlans, type SubPlanInfo } from "../src/api";
+import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import {
   ADMIN_PERMISSION_MODULES,
   DEFAULT_ADMIN_PERMISSIONS,
   DEFAULT_SUPERVISOR_PERMISSIONS,
-  SECURITY_QUESTIONS,
   SUBSCRIPTION_PLANS,
   adminCanGrant,
   clipSupervisorPermissions,
@@ -98,15 +99,38 @@ export default function UsersScreen() {
     ...DEFAULT_ADMIN_PERMISSIONS,
   });
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
-  const [secQ, setSecQ] = useState<string>(SECURITY_QUESTIONS[0]);
-  const [secA, setSecA] = useState("");
-  const [secPickerOpen, setSecPickerOpen] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
     phone?: string;
     pin?: string;
-    secA?: string;
+    pin2?: string;
+    businessName?: string;
+    businessType?: string;
+    gmail?: string;
+    plan?: string;
   }>({});
+  // New-Admin fields (Super Admin → Add User → Role Admin) — same details
+  // the self-Registration page collects.
+  const [pin2, setPin2] = useState("");
+  const [bizName, setBizName] = useState("");
+  const [bizType, setBizType] = useState("");
+  const [gmail, setGmail] = useState("");
+  const [planKey, setPlanKey] = useState("");
+  const [planOpen, setPlanOpen] = useState(false);
+  const [plans, setPlans] = useState<SubPlanInfo[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const chosenPlan = plans.find((p) => p.key === planKey);
+  const loadPlans = async () => {
+    setPlansLoading(true);
+    try {
+      const r = await apiGetSubscriptionPlans();
+      setPlans(r.plans || []);
+    } catch {
+      /* sheet shows retry */
+    } finally {
+      setPlansLoading(false);
+    }
+  };
   const [busy, setBusy] = useState(false);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; user?: User }>({
     open: false,
@@ -171,8 +195,6 @@ export default function UsersScreen() {
             ? DEFAULT_SUPERVISOR_PERMISSIONS
             : DEFAULT_ADMIN_PERMISSIONS;
         setPermissions({ ...base, ...(editing.permissions || {}) });
-        if (editing.securityQuestion) setSecQ(editing.securityQuestion);
-        setSecA("");
         setFormOpen(true);
       }
     }
@@ -228,8 +250,11 @@ export default function UsersScreen() {
     setShowPin(false);
     setRole("admin");
     setPermissions({ ...DEFAULT_ADMIN_PERMISSIONS });
-    setSecQ(SECURITY_QUESTIONS[0]);
-    setSecA("");
+    setPin2("");
+    setBizName("");
+    setBizType("");
+    setGmail("");
+    setPlanKey("");
     setErrors({});
     setFormOpen(false);
     if (editId) router.setParams({ editId: undefined as any });
@@ -247,8 +272,13 @@ export default function UsersScreen() {
     if (editId && pinChanged && !/^\d{4}$/.test(pin))
       errs.pin = "PIN must be 4 digits";
     // Answer required only on create; on edit it's optional (only to change it)
-    if (!editId && !secA.trim())
-      errs.secA = "Recovery answer required so they can reset their PIN";
+    if (!editId && pin !== pin2) errs.pin2 = "PINs don't match";
+    if (newAdminForm) {
+      if (!bizName.trim()) errs.businessName = "Enter business name";
+      if (!bizType) errs.businessType = "Select business type";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim())) errs.gmail = "Enter a valid Gmail id";
+      if (!chosenPlan) errs.plan = "Select a subscription plan";
+    }
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -274,18 +304,19 @@ export default function UsersScreen() {
               : effectiveRole === "supervisor"
                 ? clipSupervisorPermissions(permissions, me?.permissions)
                 : permissions,
-          // Only update security answer if user typed a new one
-          ...(secA.trim()
-            ? {
-                securityQuestion: secQ,
-                securityAnswer: secA.trim(),
-              }
-            : { securityQuestion: secQ }),
         } as any);
-        toast.show(editingSuper ? "Super Admin updated" : "User updated");
+        toast.success(editingSuper ? "Super Admin updated" : "User updated");
       } else {
         const finalRole: UserRole = isAdmin ? "supervisor" : role;
-        await addUser({
+        const created = await addUser({
+          ...(newAdminForm
+            ? {
+                businessName: bizName.trim(),
+                businessType: bizType,
+                gmail: gmail.trim(),
+                requestedPlan: planKey,
+              }
+            : {}),
           name: name.trim(),
           phone: phone.trim(),
           pin: pin.trim(),
@@ -297,10 +328,24 @@ export default function UsersScreen() {
                 ? clipSupervisorPermissions(permissions, me?.permissions)
                 : permissions,
           createdBy: me?.id,
-          securityQuestion: secQ,
-          securityAnswer: secA.trim(),
         } as any);
-        toast.show(
+        // Super Admin-created Admins are active right away: the chosen
+        // plan starts today (snapshot + history, "Created by Super Admin").
+        if (newAdminForm && created?.id) {
+          try {
+            await updateUserSubscription(created.id, {
+              action: "assign",
+              plan: planKey,
+              reason: "Created by Super Admin",
+            });
+          } catch (e: any) {
+            toast.show(
+              `Admin added, but the plan could not be assigned: ${e?.message || "error"}. Assign it from Subscription.`,
+              "error",
+            );
+          }
+        }
+        toast.success(
           `${(isAdmin ? "Supervisor" : role === "admin" ? "Admin" : "Supervisor")} added`,
         );
       }
@@ -334,6 +379,8 @@ export default function UsersScreen() {
   const isSuperAdmin = me?.role === "super_admin";
   const isAdmin = me?.role === "admin";
   const isAdminOrSuper = isSuperAdmin || isAdmin;
+  // Super Admin creating a NEW Admin → also collect business, Gmail & plan.
+  const newAdminForm = isSuperAdmin && !editId && role === "admin";
 
   // Admins only see supervisors they created (or legacy orphaned supervisors
   // whose createdBy was never set — usually from the pre-fix era). Super
@@ -593,6 +640,80 @@ export default function UsersScreen() {
               inputWrapStyle={styles.popupFieldWrap}
               style={styles.popupFieldInput}
             />
+            {newAdminForm ? (
+              <>
+                <Field
+                  testID="user-business"
+                  label="Name of Business *"
+                  placeholder="Enter business name"
+                  value={bizName}
+                  onChangeText={(t) => {
+                    setBizName(t);
+                    setErrors((e) => ({ ...e, businessName: undefined }));
+                  }}
+                  autoCapitalize="words"
+                  error={errors.businessName}
+                  labelStyle={styles.popupFieldLabel}
+                  inputWrapStyle={styles.popupFieldWrap}
+                  style={styles.popupFieldInput}
+                />
+                <Text style={styles.popupFieldLabel}>Business Type *</Text>
+                <View style={styles.bizTypeRow}>
+                  {[
+                    { key: "vehicle_owner", label: "Vehicle Owner" },
+                    { key: "material_supplier", label: "Material Supplier" },
+                    { key: "both", label: "Both" },
+                  ].map((b) => (
+                    <Pressable
+                      key={b.key}
+                      testID={`user-biztype-${b.key}`}
+                      onPress={() => {
+                        setBizType(b.key);
+                        setErrors((e) => ({ ...e, businessType: undefined }));
+                      }}
+                      style={[styles.bizTypeChip, bizType === b.key && styles.bizTypeChipOn]}
+                    >
+                      <Text style={[styles.bizTypeText, bizType === b.key && styles.bizTypeTextOn]}>
+                        {b.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {errors.businessType ? (
+                  <Text style={styles.inlineError}>{errors.businessType}</Text>
+                ) : null}
+                <Field
+                  testID="user-gmail"
+                  label="Gmail Id *"
+                  placeholder="name@gmail.com"
+                  value={gmail}
+                  onChangeText={(t) => {
+                    setGmail(t.trim());
+                    setErrors((e) => ({ ...e, gmail: undefined }));
+                  }}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  error={errors.gmail}
+                  labelStyle={styles.popupFieldLabel}
+                  inputWrapStyle={styles.popupFieldWrap}
+                  style={styles.popupFieldInput}
+                />
+                <SelectRow
+                  testID="user-plan"
+                  label="Subscription Plan *"
+                  value={
+                    chosenPlan
+                      ? `${chosenPlan.displayName} · ${fmtRupees(chosenPlan.price)}`
+                      : "Select subscription plan"
+                  }
+                  onPress={() => {
+                    setPlanOpen(true);
+                    if (!plans.length) loadPlans();
+                  }}
+                />
+                {errors.plan ? <Text style={styles.inlineError}>{errors.plan}</Text> : null}
+              </>
+            ) : null}
             <Field
               testID="user-pin"
               label={editId ? "4-digit PIN" : "4-digit PIN"}
@@ -631,6 +752,26 @@ export default function UsersScreen() {
                 isn&apos;t visible here. Type a new 4-digit PIN to reset
                 it — the new one will be visible from now on.
               </Text>
+            ) : null}
+            {!editId ? (
+              <Field
+                testID="user-pin2"
+                label="Confirm PIN"
+                value={pin2}
+                onChangeText={(t) => {
+                  setPin2(t.replace(/[^\d]/g, "").slice(0, 4));
+                  setErrors((e) => ({ ...e, pin2: undefined }));
+                }}
+                placeholder="Re-enter PIN"
+                keyboardType="number-pad"
+                secureTextEntry={!showPin}
+                maxLength={4}
+                mono
+                error={errors.pin2}
+                labelStyle={styles.popupFieldLabel}
+                inputWrapStyle={styles.popupFieldWrap}
+                style={styles.popupFieldInput}
+              />
             ) : null}
             <SelectRow
               testID="user-role"
@@ -797,50 +938,6 @@ export default function UsersScreen() {
                 </Pressable>
               </View>
             ) : null}
-
-            {/* Recovery question */}
-            <View style={styles.recoveryBox}>
-              <View style={styles.recoveryHeader}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={16}
-                  color={colors.brandPrimary}
-                />
-                <Text style={styles.recoveryTitle}>Recovery question</Text>
-              </View>
-              <Text style={styles.recoveryHint}>
-                Used if the user forgets their PIN. Share the question with
-                them so they remember the answer.
-              </Text>
-
-              <Text style={styles.qLabel}>Question</Text>
-              <Pressable
-                testID="user-secq"
-                onPress={() => setSecPickerOpen(true)}
-                style={styles.qPicker}
-              >
-                <Text style={styles.qPickerText} numberOfLines={2}>
-                  {secQ}
-                </Text>
-                <Ionicons name="chevron-down" size={16} color={colors.muted} />
-              </Pressable>
-
-              <Field
-                testID="user-seca"
-                label={editId ? "New answer (leave blank to keep)" : "Answer"}
-                placeholder="Something the user will remember"
-                value={secA}
-                onChangeText={(t) => {
-                  setSecA(t);
-                  setErrors((e) => ({ ...e, secA: undefined }));
-                }}
-                error={errors.secA}
-                autoCapitalize="none"
-                labelStyle={styles.popupFieldLabel}
-                inputWrapStyle={styles.popupFieldWrap}
-                style={styles.popupFieldInput}
-              />
-            </View>
 
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
@@ -1148,21 +1245,6 @@ export default function UsersScreen() {
       />
 
       <ActionSheet
-        testID="user-secq-sheet"
-        visible={secPickerOpen}
-        onClose={() => setSecPickerOpen(false)}
-        title="Pick a recovery question"
-        actions={SECURITY_QUESTIONS.map((q) => ({
-          key: q,
-          label: q,
-          onPress: () => {
-            setSecQ(q);
-            setSecPickerOpen(false);
-          },
-        }))}
-      />
-
-      <ActionSheet
         testID="user-row-sheet"
         visible={rowSheet.open}
         onClose={() => setRowSheet({ open: false })}
@@ -1382,6 +1464,20 @@ export default function UsersScreen() {
           </View>
         </View>
       </Modal>
+      <PlanPickerSheet
+        visible={planOpen}
+        plans={plans}
+        loading={plansLoading}
+        error={!plansLoading && !plans.length ? "Couldn't load plans." : undefined}
+        onRetry={loadPlans}
+        initial={planKey}
+        onClose={() => setPlanOpen(false)}
+        onSelect={(p) => {
+          setPlanKey(p.key);
+          setErrors((e) => ({ ...e, plan: undefined }));
+          setPlanOpen(false);
+        }}
+      />
     </View>
   );
 }
@@ -1925,6 +2021,20 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     lineHeight: 16,
   },
+  bizTypeRow: { flexDirection: "row", gap: 6, marginBottom: spacing.sm, flexWrap: "wrap" },
+  bizTypeChip: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  bizTypeChipOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  bizTypeText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  bizTypeTextOn: { color: colors.brandPrimary },
+  inlineError: { color: colors.error, fontSize: 12, marginTop: -4, marginBottom: spacing.sm },
   pinHint: {
     fontSize: 12,
     color: colors.muted,

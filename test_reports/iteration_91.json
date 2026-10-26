@@ -1,0 +1,47 @@
+{
+  "summary": "Tested Super Admin → Manage Users → '+ Add User' with the new Admin business fields and plan-at-create (backend pytest 8/8, frontend Playwright at 390x844). PASS: with Role=Admin, user-business, the 3 user-biztype chips, user-gmail, user-plan and user-pin2 are shown; with Role=Supervisor only user-pin2 is shown. Submitting the empty form shows errors for name, phone, PIN, recovery answer, business name, business type, gmail and plan. 'PINs don't match' shows when PIN 4821 and Confirm PIN 4822 differ. PlanPickerSheet (plan-sheet) renders ABOVE the Add User modal (hit-test confirms plan-option-six_months is topmost), and plan-select fills the row with '6 Months · ₹2,499'. Created 'Test Admin QA' (9555500011, QA Biz Test, Both, qa.test.admin@example.com, six_months). DB: businessName, businessType=both, gmail, subscriptionPlan=six_months, subscriptionPlanName='6 Months', price 2499, expiry +180d (2027-04-24), status active, disabled false. subscription_history has action=assign, reason='Created by Super Admin'. The list shows the 6 MONTHS / 180d left badge, and the new admin can sign in. Free-trial-once rule: a second admin with the SAME gmail + Free Trial was ACCEPTED, which is correct because the first admin used a PAID plan, so the gmail had not used a trial yet. It got a FREE TRIAL / 30d badge and a trial_registry row. A third admin with the same gmail + Free Trial was REJECTED at create, with the toast 'Free Trial was already used for this phone, Gmail or business. Please choose a paid plan.'; the form stayed open and no user was created. Supervisor create needs Confirm PIN (an empty confirm gives the mismatch error) and then succeeds. Edit User hides all the new fields and user-pin2; saving with a blank PIN keeps the existing PIN (bcrypt check of 4821 still OK) and the subscription is unchanged. CLEANUP done: all TEST users, history, trial_registry and signin_events rows were removed. Only minor UX issues were found. Deprecated packages detected: none in the reviewed files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/users", "issue": "Pre-existing: no auth dependency. Any caller can create an Admin with status='active' and any requestedPlan. Only the plan assign (POST /users/{id}/subscription) is gated to Super Admin."},
+      {"endpoint": "POST /api/signin", "issue": "Pre-existing: the response includes the plaintext 'pin' and the 'pinHash'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add User validation", "issue": "With both PIN fields empty, the Confirm PIN error is not shown (pin === pin2 === ''). Only 'PIN must be 4 digits' appears. Mismatch works for non-empty values.", "testID": "user-pin2", "priority": "LOW"},
+      {"component": "Add User validation", "issue": "On an invalid submit the ScrollView stays at the bottom and does not scroll to the first error (name, business, gmail, plan are off-screen).", "testID": "user-submit", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "users.tsx Add User modal", "issues": [
+        "The 'Subscription Plan *' label (SelectRow) uses a lighter, non-bold style than the other popupFieldLabel labels ('Name of Business *', 'Gmail Id *').",
+        "Success toasts 'Admin added', 'Supervisor added' and 'User updated' use the default 'info' kind, which shows a '!' icon that looks like a warning. Use toast.success.",
+        "The Free Trial error toast is cut off at 2 lines ('...Please choose a paid ...') and auto-dismisses after 2.6s. Use a longer duration for error toasts or an inline error under user-plan.",
+        "Edit User: after clearing the PIN field, the hint 'This user hasn't re-saved their PIN yet...' appears even though the user has a visible PIN (pre-existing; the condition is only `!pin`)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_91_sa_add_admin.py", "/app/test_reports/pytest/pytest_iter91.xml"],
+  "action_items": [
+    "(LOW) Use toast.success for the 'Admin added', 'Supervisor added' and 'User updated' toasts.",
+    "(LOW) Show the Free Trial rejection inline under user-plan, or keep the error toast up longer so the full message can be read.",
+    "(LOW) Scroll the Add User form to the first field with an error on an invalid submit. Optionally show 'Confirm PIN required' when user-pin2 is empty.",
+    "(LOW) Match the 'Subscription Plan *' label style to the other field labels.",
+    "(OPTIONAL/security) Add an auth/role check to POST /api/users; pre-existing."
+  ],
+  "critical_code_review_comments": [
+    "users.tsx is 2177 lines and server.py is 3940 lines, both well over 700. Split them, e.g. move the Add/Edit User form into its own component.",
+    "If plan assign fails after create, the user is created with requestedPlan but no subscription. Both the error toast and the 'Admin added' toast are shown. This is acceptable, but the admin would have no active plan until the Super Admin assigns one. This path could not be triggered from the UI, because a duplicate-trial is already caught at create by _check_requested_plan.",
+    "addUser forwards the backend 'Free Trial' and 'Invalid plan' errors correctly, and the form stays open so another plan can be picked.",
+    "PlanPickerSheet is rendered after the form Modal in the tree, so it stacks above it on web; verified."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_91_sa_add_admin.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% of requested flows; minor UX issues only"},
+  "seed_data_creation": "Re-added 'e2e-test-device-1' to the Super Admin (s1) trustedDevices; it had been removed, which forced 2FA email OTP. All TEST users (9555500011-14, 9555500091-95), their subscription_history, trial_registry and signin_events rows were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: localStorage gsm:device_id='e2e-test-device-1' (make sure it is in users.s1.trustedDevices). Type phone/PIN with keyboard.type after a ~2.5s wait; fill() right after reload is lost. Backend auth for tests: header X-User-Id: s1. Plans: trial (₹0), six_months (₹2499), yearly (₹4499). Add User testIDs: open-add-user, user-form-modal, user-name, user-phone, user-business, user-biztype-*, user-gmail, user-plan, user-pin, user-pin2, user-role → role-supervisor, user-seca, user-submit; row edit: user-row-<id> → user-row-edit.",
+  "rca_of_issue": ""
+}

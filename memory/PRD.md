@@ -4431,3 +4431,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Super Admin tenant view: selected admin shows only that admin's business data/brand; SA panel hidden while tenant selected (Jun 2026)
 - Subscription expiry enforcement: backend 402 middleware for expired admins + their supervisors/drivers (allowlist me/plans/billing/signin); /subscribe page (paid plans, Razorpay Payment Link via expo-web-browser, status polling, check-status); AuthGate redirect + popup; trial_registry (phone/gmail/business) one free trial; manual extend/renew needs reason; Subscription History in SubscriptionManager (Jun 2026). Razorpay keys RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET/RAZORPAY_WEBHOOK_SECRET needed.
 - Notifications: Super Admin 'Plans Ending' card matches bell badge (shared isPlanEndingSoon) (Jun 2026)
+- Super Admin Add User (role Admin): business name, business type, Gmail, subscription plan (PlanPickerSheet), confirm PIN; plan assigned immediately (reason 'Created by Super Admin') (Jun 2026)
+- Add User form: Recovery question section removed (Jun 2026)

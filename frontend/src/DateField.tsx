@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, monoFont, spacing } from "./theme";
 
@@ -34,6 +35,7 @@ export function DateField({
   testID,
   locked,
   error,
+  icon,
 }: {
   label: string;
   value: string;
@@ -43,6 +45,8 @@ export function DateField({
   locked?: boolean;
   /** Inline red error — same treatment as Field / SelectRow. */
   error?: string;
+  /** Leading Ionicons name — registration-style row (matches Field.icon). */
+  icon?: string;
 }) {
   const [open, setOpen] = useState(false);
   const currentDate = parse(value) || new Date();
@@ -79,19 +83,23 @@ export function DateField({
       );
     };
     return (
-      <View style={s.wrap}>
-        <Text style={s.label}>{label}</Text>
+      <View style={[s.wrap, icon ? s.proWrap : null]}>
+        <Text style={[s.label, icon ? s.proLabel : null]}>{label}</Text>
         <View
           style={[
             s.inputWrap,
+            icon ? s.proInputWrap : null,
             locked ? s.inputWrapLocked : null,
             error ? s.inputWrapError : null,
           ]}
         >
-          <Text style={s.value}>
+          {icon ? (
+            <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} />
+          ) : null}
+          <Text style={[s.value, icon ? s.proValue : null]} numberOfLines={1}>
             {value ? value.split("-").join("/") : "DD/MM/YYYY"}
           </Text>
-          <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
+          {icon ? null : <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>}
           {!locked ? (
             /* @ts-ignore React Native Web accepts native input */
             <input
@@ -132,8 +140,8 @@ export function DateField({
   }
 
   return (
-    <View style={s.wrap}>
-      <Text style={s.label}>{label}</Text>
+    <View style={[s.wrap, icon ? s.proWrap : null]}>
+      <Text style={[s.label, icon ? s.proLabel : null]}>{label}</Text>
       <Pressable
         testID={testID}
         onPress={() => {
@@ -141,15 +149,19 @@ export function DateField({
         }}
         style={({ pressed }) => [
           s.inputWrap,
+          icon ? s.proInputWrap : null,
           locked ? s.inputWrapLocked : null,
           error ? s.inputWrapError : null,
           pressed && !locked && { opacity: 0.85 },
         ]}
       >
-        <Text style={s.value}>
+        {icon ? (
+          <Ionicons name={icon as any} size={18} color={colors.onSurface} style={{ marginRight: spacing.sm }} />
+        ) : null}
+        <Text style={[s.value, icon ? s.proValue : null]} numberOfLines={1}>
           {value ? value.split("-").join("/") : "DD/MM/YYYY"}
         </Text>
-        <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>
+        {icon ? null : <Text style={s.chev}>{locked ? "🔒" : "📅"}</Text>}
       </Pressable>
       {error ? (
         <Text
@@ -220,6 +232,10 @@ const s = StyleSheet.create({
     fontWeight: "500",
     color: colors.onSurface,
   },
+  proWrap: { marginBottom: spacing.md },
+  proLabel: { fontWeight: "800", color: colors.onSurface, letterSpacing: 0 },
+  proInputWrap: { borderColor: colors.border, borderRadius: 14 },
+  proValue: { fontFamily: undefined },
   chev: { fontSize: 16, marginLeft: spacing.sm },
   iosDone: {
     alignSelf: "flex-end",

@@ -2219,6 +2219,7 @@ export async function addUser(input: {
    *  the driver-dashboard can load their profile / assigned trips. */
   driverId?: string;
   requestedPlan?: string;
+  businessType?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -2286,7 +2287,8 @@ export async function addUser(input: {
     businessName: input.businessName ? input.businessName.trim() : undefined,
     driverId: input.driverId || undefined,
     requestedPlan: (input.requestedPlan as any) || undefined,
-  };
+    ...(input.businessType ? { businessType: input.businessType } : {}),
+  } as User;
   // Push to backend FIRST — if it rejects (dup phone / another Super Admin
   // exists on the server that this device hasn't pulled yet), surface the
   // error and DO NOT persist locally.
