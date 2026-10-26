@@ -1,0 +1,45 @@
+{
+  "summary": "Tested subscription expiry enforcement on the backend and frontend. Backend: 16 of 16 pytest tests pass. These cover the 402 gate for an expired admin (SUBSCRIPTION_EXPIRED) and their supervisor (TENANT_SUBSCRIPTION_EXPIRED), the allowlist (/me with subscriptionBlocked, /subscription-plans, GET /users, /billing/config, /signin), extend/renew without a reason -> 400, extend with a reason -> 200 with the reason saved in history and the admin unblocked at once, the one-free-trial registry (same user twice, deleted-and-re-registered phone, same gmail, normalised business name -> 400) and billing (config enabled:false, create-link 503 for admins and 403 for supervisors, webhook 503). Frontend: with Ravi expired, login goes to /subscribe and the 'Plan ended' popup shows. Only the paid plans (six_months, yearly) are listed, with no Free Trial. The subscribe-pay-off note shows and Pay & Activate is disabled. Going to /(tabs) or /customers bounces back to /subscribe, and subscribe-logout returns to /login. After restoring Ravi, the open app moved itself to Home within about 60s (the poll). As Super Admin: Renew or Extend without a reason shows a toast error and keeps the picker open; with a reason it succeeds, and the sub-history card lists both entries with their reasons. Cleanup is done and Ravi is restored exactly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_blocked_reason / _sub_cache", "issue": "Extend/assign only clears the cache entry for the admin. Their supervisors/drivers stay blocked for up to 20s (measured ~19s). This is within the spec's ~20s, but clearing the tenant's child uids too would make it instant."},
+      {"endpoint": "_subscription_gate", "issue": "The gate only applies when the X-User-Id header is present. A request without it skips enforcement completely, because require_active_user returns None and most business endpoints accept that. The comment 'cannot be bypassed by the app' is not accurate. This comes from the existing header-trust auth model."},
+      {"endpoint": "SUB_ALLOW_PREFIXES", "issue": "Plain prefix matching also allows /api/signin-events (via '/api/signin'). Any future route starting with /api/me..., /api/auth... or /api/otp... would also be allowed. Match on an exact path or 'prefix/' instead."},
+      {"endpoint": "POST /api/users/{uid}/subscription", "issue": "action=extend with the trial plan skips the 'already used Free Trial' check (line 2269), so the Super Admin can extend a trial any number of times. This may be intended because a reason is required. Confirm."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "_layout.tsx Plan ended popup", "issue": "warnedRef resets on every web reload, so the popup appears again after each full page load or deep link. On native it shows once per session, as intended.", "testID": "subscribe-hero", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SubscriptionManager", "issues": [
+        "The Subscription History card appears ABOVE the current-plan summary card. The current status should come first and the history after it.",
+        "The 'Auto Disable on Expiry' text still says 'the user can't sign in after the expiry date'. Users can now sign in but only reach /subscribe, so the copy is out of date.",
+        "For an expired user only Renew Plan is shown (no Extend Plan button). The flow works, but testers and users looking for 'Extend' won't find it until the plan is active again."
+      ]},
+      {"screen": "Subscribe", "issues": ["For admins on a legacy plan (subscriptionPlan='monthly', no subscriptionPlanName), the hero says 'Your plan ended on ...'. Falling back to the plan key or a legacy name would be clearer."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_89_sub_expiry.py", "/app/test_reports/pytest/pytest_iter89.xml"],
+  "action_items": [
+    "Optional: in update_user_subscription and _activate_order_once, also pop _sub_cache for the admin's supervisors/drivers so they are unblocked at once.",
+    "Make SUB_ALLOW_PREFIXES matching exact (path == p or path.startswith(p + '/')) so routes like /api/signin-events are not allowed by accident.",
+    "Update the Auto Disable description in SubscriptionManager to match the new behaviour (sign-in allowed, Subscribe page only).",
+    "Consider placing the sub-history card below the summary card."
+  ],
+  "critical_code_review_comments": [
+    "Backend enforcement depends entirely on the client sending X-User-Id. Omitting the header skips the 402 gate. This is a limit of the existing auth model, not new code, but worth noting.",
+    "_sub_cache is in-process memory. Fine with --workers 1, but it goes stale or inconsistent if the backend is scaled to several workers.",
+    "subscriptionStatus.localExpired only covers admins. Offline supervisors/drivers of an expired tenant depend on the last cached server answer, which is acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_89_sub_expiry.py (new)"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST_ admins/supervisors (phones 90077/90088/90099/90066/90055/90044xxxxx) and TEST_ui_admin89 were all removed, with their subscription_history, trial_registry and signin_events rows. Ravi's subscriptionExpiresAt/AutoDisable/Plan/StartAt/disabled/updatedAt were restored exactly (expires 2026-10-28T07:41:16.388117+00:00, autoDisable True). Users with TEST_ names: 0; trial_registry and subscription_history are back to 0 rows.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: set localStorage gsm:device_id='e2e-test-device-1' before login. The SubscriptionManager opens via /users -> user-row-<id> -> user-row-subscription. Expired users only get sub-renew; active users get sub-extend. The plan picker uses sub-plan-<key> and sub-reason. To expire or restore Ravi, use /tmp/lm_ravi.py save|expire|restore (pymongo); the snapshot is in /tmp/ravi_orig.json. Run the pytest with '-n 0' to measure the 20s supervisor cache properly, because xdist splits classes across workers. The Razorpay keys are not configured, so the Pay & Activate success path is untested."
+}

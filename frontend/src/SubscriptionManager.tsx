@@ -10,11 +10,12 @@
  *
  * Route-less: any screen imports it and mounts it with `visible`.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from "react-native";
 import { Modal } from "./AppModal";
@@ -32,7 +33,7 @@ import {
 } from "./types";
 import { setUserDisabled, updateUser, updateUserSubscription } from "./store";
 import { PermissionModal } from "./PermissionModal";
-import { apiGetSubscriptionPlans, type SubPlanInfo } from "./api";
+import { apiGetSubscriptionPlans, apiSubscriptionHistory, type SubPlanInfo } from "./api";
 import { useToast } from "./Toast";
 
 type SubStatus = "none" | "active" | "expired" | "disabled";
@@ -49,6 +50,13 @@ export type SubscriptionSummary = {
 };
 
 /** Pure helper — derive everything the UI needs from a User record. */
+/** Plan ended, or ends within 7 days — shared by the Home bell badge and
+ *  the Notifications "Plans Ending" card so they always match. */
+export function isPlanEndingSoon(u: User | null | undefined): boolean {
+  const s = summarizeSubscription(u);
+  return s.status === "expired" || (s.status === "active" && (s.remainingDays ?? 99) <= 7);
+}
+
 export function summarizeSubscription(u: User | null | undefined): SubscriptionSummary {
   const plan = (u?.subscriptionPlan as SubscriptionPlan | null | undefined) || null;
   const start = u?.subscriptionStartAt || null;
@@ -109,6 +117,18 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
   const [permsReviewed, setPermsReviewed] = useState(false);
   // Live plan catalogue (Super Admin's own names/prices) for the picker.
   const [catalog, setCatalog] = useState<SubPlanInfo[]>([]);
+  const [reason, setReason] = useState("");
+  const [history, setHistory] = useState<any[]>([]);
+  const uid = user?.id;
+  const loadHistory = useCallback(() => {
+    if (!uid) return;
+    apiSubscriptionHistory(uid)
+      .then((r) => setHistory(r.items || []))
+      .catch(() => {});
+  }, [uid]);
+  useEffect(() => {
+    if (visible) loadHistory();
+  }, [visible, loadHistory]);
   useEffect(() => {
     if (!visible) return;
     apiGetSubscriptionPlans(true)
@@ -150,12 +170,19 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
     action: "assign" | "change" | "extend" | "renew" | "toggle_auto",
     body: { plan?: string; autoDisable?: boolean } = {},
   ) => {
+    if ((action === "extend" || action === "renew") && !reason.trim()) {
+      toast.show("Enter a reason for this manual extension", "error");
+      return;
+    }
     setBusy(true);
     try {
       const next = await updateUserSubscription(user.id, {
         action,
         ...body,
+        ...(action === "toggle_auto" ? {} : { reason: reason.trim() || undefined }),
       } as any);
+      setReason("");
+      loadHistory();
       onChanged(next);
       if (action === "toggle_auto") {
         toast.success(
@@ -275,6 +302,27 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                     ? "Plan assigned — tap Activate Now at the bottom. Reviewing permissions is optional."
                     : "Pending activation — assign a plan above, then tap Activate Now at the bottom. Reviewing permissions is optional."}
                 </Text>
+              </View>
+            ) : null}
+
+            {/* Subscription history (trial, payments, manual changes). */}
+            {history.length ? (
+              <View style={styles.card} testID="sub-history">
+                <Text style={styles.historyTitle}>Subscription History</Text>
+                {history.slice(0, 8).map((h) => (
+                  <View key={h.id} style={styles.historyRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.historyMain}>
+                        {h.planName || h.plan} · ₹{Math.round(h.price || 0).toLocaleString("en-IN")} · {h.days} days
+                      </Text>
+                      <Text style={styles.historySub}>
+                        {String(h.startAt || "").slice(0, 10)} → {String(h.expiresAt || "").slice(0, 10)} ·{" "}
+                        {h.source === "razorpay" ? `Paid online${h.paymentId ? ` (${h.paymentId})` : ""}` : `Manual ${h.action}`}
+                        {h.reason ? ` · ${h.reason}` : ""}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
               </View>
             ) : null}
 
@@ -408,8 +456,8 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
               <View style={styles.autoTextWrap}>
                 <Text style={styles.autoTitle}>Auto Disable on Expiry</Text>
                 <Text style={styles.autoHint}>
-                  When on, the user can&apos;t sign in after the expiry date
-                  until you assign a new plan.
+                  When on, the user is sent to the Subscribe page after the
+                  expiry date and can&apos;t use the business until a plan is active.
                 </Text>
               </View>
               <View
@@ -603,6 +651,18 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                         ? "Extend by which plan?"
                         : "Renew with which plan?"}
                 </Text>
+                <TextInput
+                  testID="sub-reason"
+                  value={reason}
+                  onChangeText={setReason}
+                  placeholder={
+                    planPickerFor === "extend" || planPickerFor === "renew"
+                      ? "Reason (required, saved in audit log)"
+                      : "Reason / note (optional)"
+                  }
+                  placeholderTextColor={colors.muted}
+                  style={styles.reasonInput}
+                />
                 {(catalog.length
                   ? catalog.map((c) => ({
                       key: c.key,
@@ -1154,6 +1214,20 @@ const styles = StyleSheet.create({
     borderColor: colors.brandPrimary,
     backgroundColor: colors.brandTertiary,
   },
+  reasonInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    marginBottom: spacing.sm,
+    color: colors.onSurface,
+    fontSize: 14,
+  },
+  historyTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface, marginBottom: 6 },
+  historyRow: { paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.border },
+  historyMain: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  historySub: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
   planOptionLabel: {
     fontSize: 14,
     fontWeight: "800",

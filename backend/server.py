@@ -1,6 +1,9 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Header, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from fastapi import Request
+from fastapi.responses import JSONResponse, HTMLResponse
+import httpx, hmac, hashlib, json, time
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import re
@@ -392,6 +395,8 @@ class SubscriptionActionIn(BaseModel):
     action: str  # "assign" | "change" | "extend" | "renew" | "toggle_auto"
     plan: Optional[str] = None  # monthly | six_months | yearly
     autoDisable: Optional[bool] = None
+    # Why the Super Admin is doing a manual activation / extension (audit).
+    reason: Optional[str] = None
 
 
 class Customer(BaseModel):
@@ -1286,7 +1291,7 @@ async def signin(body: SignInIn):
         raise HTTPException(403, "This account is disabled. Contact your admin.")
     # Subscription enforcement: when auto-disable is on (default), block
     # sign-in past the expiry date. Super Admins are exempt.
-    if _subscription_expired(match):
+    if _subscription_expired(match) and (match.get("role") or "") != "admin":
         await _log(match["id"], False, "SubExpired")
         raise HTTPException(
             403,
@@ -1717,7 +1722,7 @@ async def create_user(body: UserCreate):
                 ),
             )
     # Free Trial is allowed ONCE per Gmail (phone is already unique).
-    req_plan = await _check_requested_plan(body.requestedPlan, body.gmail)
+    req_plan = await _check_requested_plan(body.requestedPlan, body.gmail, body.phone, body.businessName)
     payload = body.model_dump()
     if req_plan:
         # Snapshot of what the user saw on Registration (audit-safe).
@@ -2049,8 +2054,47 @@ async def _audit_plan(actor: Dict[str, Any], action: str, plan: Dict[str, Any], 
     })
 
 
-async def _assert_trial_unused(gmail: str) -> None:
-    """A free (₹0) plan is allowed once per Gmail."""
+def _norm_biz(v: Optional[str]) -> str:
+    return re.sub(r"[^a-z0-9]", "", (v or "").lower())
+
+
+async def _register_trial(user: Dict[str, Any], uid: str) -> None:
+    """Permanent record that this phone / Gmail / business used a free
+    trial — survives account deletion, reinstall and new devices."""
+    await db.trial_registry.insert_one({
+        "id": str(uuid.uuid4()),
+        "userId": uid,
+        "phone": re.sub(r"\D", "", user.get("phone") or "")[-10:] or None,
+        "gmail": (user.get("gmail") or "").strip().lower() or None,
+        "business": _norm_biz(user.get("businessName")) or None,
+        "at": now_iso(),
+    })
+
+
+async def _trial_registry_hit(phone: Optional[str], gmail: Optional[str], business: Optional[str]) -> bool:
+    ors = []
+    ph = re.sub(r"\D", "", phone or "")[-10:]
+    if ph:
+        ors.append({"phone": ph})
+    if (gmail or "").strip():
+        ors.append({"gmail": gmail.strip().lower()})
+    b = _norm_biz(business)
+    if len(b) >= 4:
+        ors.append({"business": b})
+    if not ors:
+        return False
+    return bool(await db.trial_registry.find_one({"$or": ors}))
+
+
+async def _assert_trial_unused(gmail: str, phone: Optional[str] = None, business: Optional[str] = None) -> None:
+    """A free (₹0) plan is allowed once per Gmail / phone / business."""
+    if await _trial_registry_hit(phone, gmail, business):
+        raise HTTPException(
+            400,
+            "Free Trial was already used for this phone, Gmail or business. Please choose a paid plan.",
+        )
+    if not (gmail or "").strip():
+        return
     used = await db.users.find_one(
         {
             "gmail": {"$regex": f"^{re.escape(gmail.strip())}$", "$options": "i"},
@@ -2073,15 +2117,17 @@ async def _assert_trial_unused(gmail: str) -> None:
         )
 
 
-async def _check_requested_plan(key: Optional[str], gmail: Optional[str]) -> Optional[Dict[str, Any]]:
+async def _check_requested_plan(
+    key: Optional[str], gmail: Optional[str], phone: Optional[str] = None, business: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
     """Validate a plan picked on Registration. Returns the plan doc."""
     if not key:
         return None
     plan = await _get_plan(key)
     if not plan or not plan.get("enabled"):
         raise HTTPException(400, "Invalid plan — please pick another subscription plan")
-    if float(plan.get("price") or 0) == 0 and (gmail or "").strip():
-        await _assert_trial_unused(gmail)
+    if float(plan.get("price") or 0) == 0 and ((gmail or "").strip() or phone):
+        await _assert_trial_unused(gmail or "", phone, business)
     return plan
 
 
@@ -2211,6 +2257,17 @@ async def update_user_subscription(
             days, plan_name, price = PLAN_DAYS[plan_key], None, None
         else:
             raise HTTPException(400, "Invalid plan")
+        if action in ("extend", "renew") and not (body.reason or "").strip():
+            raise HTTPException(400, "Enter a reason for this manual extension")
+        if price == 0:
+            ph = re.sub(r"\D", "", target.get("phone") or "")[-10:]
+            ors = [{"phone": ph}] if ph else []
+            if (target.get("gmail") or "").strip():
+                ors.append({"gmail": target["gmail"].strip().lower()})
+            if ors and await db.trial_registry.find_one({"$or": ors, "userId": {"$ne": uid}}):
+                raise HTTPException(400, "Free Trial was already used for this phone or Gmail. Assign a paid plan.")
+            if await db.trial_registry.find_one({"userId": uid}):
+                raise HTTPException(400, "This account already used its Free Trial. Assign a paid plan.")
         if action == "extend":
             # Anchor from CURRENT expiry when it's still in the future, else NOW.
             anchor_iso = target.get("subscriptionExpiresAt") or now_iso()
@@ -2248,9 +2305,13 @@ async def update_user_subscription(
             "expiresAt": expires_iso,
             "at": now_iso(),
             "actorId": (actor or {}).get("id"),
-            # Manual activation by the Super Admin (no payment gateway yet).
+            # Manual activation / extension by the Super Admin.
             "source": "manual",
+            "reason": (body.reason or "").strip() or None,
         })
+        if price == 0 and not await db.trial_registry.find_one({"userId": uid}):
+            await _register_trial(target, uid)
+        _sub_cache.clear()  # also unblocks this admin's supervisors/drivers
     else:
         raise HTTPException(400, f"Unknown action: {body.action}")
 
@@ -2259,12 +2320,233 @@ async def update_user_subscription(
     return serialize_user_public(updated)
 
 
+# ---------- Subscription enforcement + Razorpay billing ----------
+# Expired Admins (and their Supervisors / Drivers) can still sign in, but
+# every business API answers 402 until a paid plan is active. Only the
+# endpoints below stay open so the app can show the Subscribe page.
+SUB_ALLOW_PREFIXES = (
+    "/api/me", "/api/subscription-plans", "/api/billing", "/api/signin",
+    "/api/auth", "/api/health", "/api/register", "/api/otp",
+)
+_sub_cache: Dict[str, tuple] = {}
+
+
+async def _blocked_reason(uid: str) -> Optional[str]:
+    now = time.time()
+    c = _sub_cache.get(uid)
+    if c and now - c[0] < 20:
+        return c[1]
+    reason = None
+    user = await db.users.find_one({"id": uid})
+    if user:
+        role = user.get("role")
+        if role == "admin" and _subscription_expired(user):
+            reason = "SUBSCRIPTION_EXPIRED"
+        elif role in ("supervisor", "driver") and user.get("createdBy"):
+            parent = await db.users.find_one({"id": user["createdBy"]})
+            if parent and parent.get("role") == "admin" and _subscription_expired(parent):
+                reason = "TENANT_SUBSCRIPTION_EXPIRED"
+    _sub_cache[uid] = (now, reason)
+    return reason
+
+
+def _sub_allowed(path: str, method: str) -> bool:
+    p = path.rstrip("/")
+    if any(p == a or p.startswith(a + "/") for a in SUB_ALLOW_PREFIXES):
+        return True
+    # Users list is needed for offline sign-in on a new device.
+    return method == "GET" and path.rstrip("/") == "/api/users"
+
+
+RZP_API = "https://api.razorpay.com/v1"
+
+
+def _rzp_keys() -> Optional[tuple]:
+    kid = (os.environ.get("RAZORPAY_KEY_ID") or "").strip()
+    sec = (os.environ.get("RAZORPAY_KEY_SECRET") or "").strip()
+    return (kid, sec) if kid and sec else None
+
+
+class BillingLinkIn(BaseModel):
+    plan: str
+
+
+@api.get("/billing/config")
+async def billing_config():
+    return {"enabled": bool(_rzp_keys())}
+
+
+async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict[str, Any]:
+    """Atomic: an order activates exactly once, however many times the
+    status check / webhook fires."""
+    order = await db.billing_orders.find_one_and_update(
+        {"id": order_id, "status": {"$ne": "activated"}},
+        {"$set": {"status": "activated", "paymentId": payment_id, "activatedAt": now_iso()}},
+        return_document=True,
+    )
+    if order:
+        user = await db.users.find_one({"id": order["userId"]})
+        if user:
+            now = datetime.now(timezone.utc)
+            anchor = now
+            try:
+                cur = datetime.fromisoformat(str(user.get("subscriptionExpiresAt") or "").replace("Z", "+00:00"))
+                if cur > now:
+                    anchor = cur  # renewing early keeps the remaining days
+            except Exception:
+                pass
+            expires = (anchor + timedelta(days=int(order["days"]))).isoformat()
+            start = user.get("subscriptionStartAt") if anchor != now else now.isoformat()
+            await db.users.update_one({"id": user["id"]}, {"$set": {
+                "subscriptionPlan": order["plan"],
+                "subscriptionPlanName": order["planName"],
+                "subscriptionPrice": order["price"],
+                "subscriptionDays": order["days"],
+                "subscriptionStartAt": start or now.isoformat(),
+                "subscriptionExpiresAt": expires,
+                "disabled": False,
+                "updatedAt": now_iso(),
+            }})
+            await db.subscription_history.insert_one({
+                "id": str(uuid.uuid4()), "userId": user["id"], "action": "purchase",
+                "plan": order["plan"], "planName": order["planName"], "price": order["price"],
+                "days": order["days"], "startAt": start or now.isoformat(), "expiresAt": expires,
+                "at": now_iso(), "actorId": user["id"], "source": "razorpay",
+                "paymentId": payment_id, "orderId": order_id,
+            })
+            _sub_cache.clear()
+    return await db.billing_orders.find_one({"id": order_id}, {"_id": 0})
+
+
+async def _check_order(order: Dict[str, Any]) -> Dict[str, Any]:
+    keys = _rzp_keys()
+    if order.get("status") == "activated" or not keys:
+        return order
+    async with httpx.AsyncClient(timeout=20) as c:
+        r = await c.get(f"{RZP_API}/payment_links/{order['linkId']}", auth=keys)
+    if r.status_code != 200:
+        return order
+    link = r.json()
+    status = link.get("status")
+    if status == "paid" and int(link.get("amount_paid") or 0) == int(order["amountPaise"]):
+        pid = None
+        pays = link.get("payments") or []
+        if pays:
+            pid = pays[-1].get("payment_id")
+        return await _activate_order_once(order["id"], pid)
+    if status in ("cancelled", "expired") and order.get("status") != status:
+        await db.billing_orders.update_one({"id": order["id"]}, {"$set": {"status": status}})
+        order["status"] = status
+    return order
+
+
+@api.post("/billing/create-link")
+async def billing_create_link(
+    body: BillingLinkIn,
+    request: Request,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    if not actor or actor.get("role") != "admin":
+        raise HTTPException(403, "Only the business Admin can buy a plan")
+    keys = _rzp_keys()
+    if not keys:
+        raise HTTPException(503, "Online payment is not set up yet. Please contact the Super Admin.")
+    plan = await _get_plan(body.plan)
+    if not plan or not plan.get("enabled") or float(plan.get("price") or 0) <= 0:
+        raise HTTPException(400, "Please choose an available paid plan")
+    price = float(plan["price"])
+    order_id = str(uuid.uuid4())
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    callback = f"https://{host}/api/billing/return" if host else None
+    payload = {
+        "amount": int(round(price * 100)), "currency": "INR", "accept_partial": False,
+        "reference_id": order_id[:40],
+        "description": f"LoadMaster {plan.get('displayName') or plan.get('name')} plan",
+        "customer": {"name": actor.get("name") or "Admin", "contact": actor.get("phone") or "",
+                     **({"email": actor["gmail"]} if actor.get("gmail") else {})},
+        "notify": {"sms": False, "email": False}, "reminder_enable": False,
+        "notes": {"userId": actor["id"], "plan": plan["key"]},
+    }
+    if callback:
+        payload["callback_url"] = callback
+        payload["callback_method"] = "get"
+    async with httpx.AsyncClient(timeout=20) as c:
+        r = await c.post(f"{RZP_API}/payment_links", json=payload, auth=keys)
+    if r.status_code not in (200, 201):
+        logging.warning("razorpay create link failed %s %s", r.status_code, r.text[:300])
+        raise HTTPException(502, "Could not start the payment. Please try again.")
+    link = r.json()
+    await db.billing_orders.insert_one({
+        "id": order_id, "userId": actor["id"], "plan": plan["key"],
+        "planName": plan.get("displayName") or plan.get("name"), "price": price,
+        "days": _plan_days(plan), "amountPaise": payload["amount"],
+        "linkId": link["id"], "shortUrl": link.get("short_url"),
+        "status": "created", "createdAt": now_iso(),
+    })
+    return {"orderId": order_id, "url": link.get("short_url")}
+
+
+@api.get("/billing/orders/{order_id}/status")
+async def billing_order_status(
+    order_id: str,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    order = await db.billing_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order or not actor or (order["userId"] != actor["id"] and actor.get("role") != "super_admin"):
+        raise HTTPException(404, "Payment not found")
+    order = await _check_order(order)
+    return {"status": order.get("status"), "planName": order.get("planName")}
+
+
+@api.get("/billing/orders")
+async def billing_orders(
+    userId: Optional[str] = None,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    if not actor:
+        raise HTTPException(401, "Not signed in")
+    uid = userId if (userId and actor.get("role") == "super_admin") else actor["id"]
+    rows = await db.billing_orders.find({"userId": uid}, {"_id": 0}).sort("createdAt", -1).to_list(50)
+    return {"items": rows}
+
+
+@api.get("/billing/return", response_class=HTMLResponse)
+async def billing_return():
+    return HTMLResponse(
+        "<html><body style='font-family:sans-serif;text-align:center;padding:48px'>"
+        "<h2>Payment received</h2><p>You can close this page and return to the LoadMaster app."
+        " Your plan activates as soon as the payment is confirmed.</p></body></html>"
+    )
+
+
+@api.post("/billing/webhook")
+async def billing_webhook(request: Request):
+    secret = (os.environ.get("RAZORPAY_WEBHOOK_SECRET") or "").strip()
+    raw = await request.body()
+    if not secret:
+        raise HTTPException(503, "Webhook not configured")
+    sig = request.headers.get("x-razorpay-signature") or ""
+    expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig):
+        raise HTTPException(400, "invalid signature")
+    data = json.loads(raw or b"{}")
+    if data.get("event") == "payment_link.paid":
+        ent = (((data.get("payload") or {}).get("payment_link") or {}).get("entity")) or {}
+        order = await db.billing_orders.find_one({"linkId": ent.get("id")}, {"_id": 0})
+        if order:
+            await _check_order(order)  # re-fetch + amount check, idempotent
+    return {"ok": True}
+
+
 @api.get("/me")
 async def get_me(actor: Optional[Dict[str, Any]] = Depends(require_active_user)):
     """Fresh copy of the signed-in user (subscription dates etc.)."""
     if not actor:
         raise HTTPException(401, "Not signed in")
-    return serialize_user_public(actor)
+    out = serialize_user_public(actor)
+    out["subscriptionBlocked"] = await _blocked_reason(actor["id"])
+    out["serverTime"] = now_iso()
+    return out
 
 
 @api.get("/subscription-revenue")
@@ -3455,6 +3737,23 @@ app.include_router(api)
 # Kubernetes health probe is registered at the very top of this file
 # (right after `app = FastAPI(...)`) so it stays reachable even if a
 # later import or startup event throws. See `_health_root` / `_health_api`.
+
+
+@app.middleware("http")
+async def _subscription_gate(request: Request, call_next):
+    """Backend-level expiry enforcement (cannot be bypassed by the app)."""
+    uid = request.headers.get("x-user-id")
+    path = request.url.path
+    if uid and path.startswith("/api/") and request.method != "OPTIONS" and not _sub_allowed(path, request.method):
+        reason = await _blocked_reason(uid)
+        if reason:
+            msg = (
+                "Your business subscription has expired. Please ask your Admin to renew."
+                if reason == "TENANT_SUBSCRIPTION_EXPIRED"
+                else "Your subscription has expired. Please choose a plan to continue."
+            )
+            return JSONResponse(status_code=402, content={"detail": msg, "code": reason})
+    return await call_next(request)
 
 
 app.add_middleware(

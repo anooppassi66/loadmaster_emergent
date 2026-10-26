@@ -49,7 +49,7 @@ import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
 import { shouldShowGstReminder } from "../../src/gstReminder";
-import { summarizeSubscription } from "../../src/SubscriptionManager";
+import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
@@ -458,13 +458,7 @@ export default function HomeScreen() {
               // the Trip Overview tile — per user feedback the blue
               // bell badge looked noisy).
               const expiringPlans = isSuperAdmin
-                ? admins.filter((a) => {
-                    const s = summarizeSubscription(a);
-                    return (
-                      s.status === "expired" ||
-                      (s.status === "active" && (s.remainingDays ?? 99) <= 7)
-                    );
-                  }).length
+                ? admins.filter(isPlanEndingSoon).length
                 : 0;
               const otherCount =
                 (gstReminderActive ? 1 : 0) +

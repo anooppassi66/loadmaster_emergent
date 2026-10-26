@@ -2650,6 +2650,7 @@ export async function updateUserSubscription(
     action: "assign" | "change" | "extend" | "renew" | "toggle_auto";
     plan?: string;
     autoDisable?: boolean;
+    reason?: string;
   },
 ): Promise<User> {
   const { apiUpdateUserSubscription } = await import("./api");

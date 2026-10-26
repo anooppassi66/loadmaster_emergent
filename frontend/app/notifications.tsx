@@ -16,6 +16,7 @@ import {
   formatDate,
   getAllCustomerBalances,
   getMyAdminScope,
+  listAdmins,
   listMyUnreadNotifications,
   listPendingAdmins,
   listPendingPurchaseBills,
@@ -33,6 +34,7 @@ import { useAuth } from "../src/auth";
 import { useToast } from "../src/Toast";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useSyncedLoader } from "../src/sync";
+import { isPlanEndingSoon, summarizeSubscription } from "../src/SubscriptionManager";
 import { ListSkeleton } from "../src/ListSkeleton";
 import {
   currentGstMonth,
@@ -72,6 +74,7 @@ export default function NotificationsScreen() {
   const [gstScope, setGstScope] = useState<string | null>(null);
   const [pendingPurchaseCount, setPendingPurchaseCount] = useState(0);
   const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
+  const [expiringAdmins, setExpiringAdmins] = useState<User[]>([]);
   const [inAppNotifications, setInAppNotifications] = useState<
     SystemNotification[]
   >([]);
@@ -117,8 +120,13 @@ export default function NotificationsScreen() {
     // here so the Super Admin can jump to Users → Pending Approvals.
     if (me?.role === "super_admin") {
       setPendingAdmins(await listPendingAdmins());
+      // Admin plans ended or ending within 7 days — the same rule the
+      // Home bell badge counts, so badge and page always match.
+      const ads = await listAdmins();
+      setExpiringAdmins(ads.filter(isPlanEndingSoon));
     } else {
       setPendingAdmins([]);
+      setExpiringAdmins([]);
     }
     // System notifications (draft trip pings for admins, follow-up
     // cleared alerts for supervisors, etc.)
@@ -166,6 +174,7 @@ export default function NotificationsScreen() {
   // that the badge count is legitimate.
   const hasReminderCards =
     pendingAdmins.length > 0 ||
+    expiringAdmins.length > 0 ||
     pendingPurchaseCount > 0 ||
     inAppNotifications.length > 0 ||
     gstDue;
@@ -303,7 +312,9 @@ export default function NotificationsScreen() {
             <View style={[styles.legendDot, styles.legendDotAmber]} />
             <Text style={styles.legendText}>Follow-ups</Text>
             <View style={[styles.legendDot, styles.legendDotRed]} />
-            <Text style={styles.legendText}>GST  Bills  Approvals</Text>
+            <Text style={styles.legendText}>
+              {me?.role === "super_admin" ? "GST  Bills  Approvals  Plans" : "GST  Bills  Approvals"}
+            </Text>
           </View>
         ) : null}
 
@@ -406,6 +417,43 @@ export default function NotificationsScreen() {
               <Text style={styles.pendingAdminMeta}>
                 Tap to review and Activate / Reject →
               </Text>
+            </View>
+          </Pressable>
+        ) : null}
+        {expiringAdmins.length > 0 ? (
+          <Pressable
+            testID="plan-expiry-notif-card"
+            onPress={() => router.push("/users")}
+            style={({ pressed }) => [styles.pendingAdminCard, pressed && { opacity: 0.9 }]}
+          >
+            <View style={[styles.pendingAdminIcon, { backgroundColor: "#D97706" }]}>
+              <Ionicons name="alarm" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.pendingAdminHeaderRow}>
+                <Text style={styles.pendingAdminTitle}>Plans Ending</Text>
+                <View style={styles.pendingAdminCountPill}>
+                  <Text style={styles.pendingAdminCountText}>{expiringAdmins.length}</Text>
+                </View>
+              </View>
+              {expiringAdmins.slice(0, 4).map((a) => {
+                const s = summarizeSubscription(a);
+                return (
+                  <Text key={a.id} style={styles.pendingAdminSub}>
+                    {a.name}
+                    {a.businessName ? ` (${a.businessName})` : ""} —{" "}
+                    {s.status === "expired"
+                      ? "plan ended"
+                      : (s.remainingDays ?? 0) <= 0
+                        ? "ends today"
+                        : `ends in ${s.remainingDays} day${s.remainingDays === 1 ? "" : "s"}`}
+                  </Text>
+                );
+              })}
+              {expiringAdmins.length > 4 ? (
+                <Text style={styles.pendingAdminSub}>+{expiringAdmins.length - 4} more</Text>
+              ) : null}
+              <Text style={styles.pendingAdminMeta}>Tap to renew or extend →</Text>
             </View>
           </Pressable>
         ) : null}

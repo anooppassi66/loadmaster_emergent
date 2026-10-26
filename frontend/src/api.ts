@@ -23,6 +23,13 @@ export function setOnAccountDisabled(fn: (() => void) | null) {
 }
 const DISABLED_MSG = "Account Disabled. Please contact Super Admin.";
 
+// Called when the backend answers 402 (subscription expired). The
+// subscription gate re-checks status and routes to the Subscribe page.
+let ON_SUB_EXPIRED: ((code: string) => void) | null = null;
+export function setOnSubscriptionExpired(fn: ((code: string) => void) | null) {
+  ON_SUB_EXPIRED = fn;
+}
+
 async function req<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
@@ -38,10 +45,19 @@ async function req<T>(
   });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
+    let code = "";
     try {
       const j = await res.json();
       msg = j.detail || msg;
+      code = j.code || "";
     } catch {}
+    if (res.status === 402) {
+      try {
+        ON_SUB_EXPIRED?.(code || "SUBSCRIPTION_EXPIRED");
+      } catch {
+        /* noop */
+      }
+    }
     if (res.status === 403 && msg === DISABLED_MSG) {
       // Fire the hook once — it'll trigger sign-out + navigation.
       try {
@@ -261,7 +277,7 @@ export type SubscriptionAction =
   | "toggle_auto";
 export const apiUpdateUserSubscription = (
   userId: string,
-  body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean },
+  body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean; reason?: string },
 ) => api.post<any>(`/users/${userId}/subscription`, body);
 
 // Subscription plan catalogue (managed by the Super Admin). Registration
@@ -300,6 +316,15 @@ export const apiUpdatePlan = (key: string, p: Partial<SubPlanInput>) =>
 export const apiPlanAudit = () =>
   api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
 export const apiGetMe = () => api.get<any>("/me");
+export const apiBillingConfig = () => api.get<{ enabled: boolean }>("/billing/config");
+export const apiBillingCreateLink = (plan: string) =>
+  api.post<{ orderId: string; url: string }>("/billing/create-link", { plan });
+export const apiBillingOrderStatus = (orderId: string) =>
+  api.get<{ status: string; planName?: string }>(`/billing/orders/${encodeURIComponent(orderId)}/status`);
+export const apiBillingOrders = (userId?: string) =>
+  api.get<{ items: any[] }>(`/billing/orders${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`);
+export const apiSubscriptionHistory = (userId: string) =>
+  api.get<{ items: any[] }>(`/users/${encodeURIComponent(userId)}/subscription-history`);
 export type RevenueMonth = { month: string; total: number; count: number };
 export const apiSubscriptionRevenue = (months = 6) =>
   api.get<{ months: RevenueMonth[]; total: number }>(`/subscription-revenue?months=${months}`);

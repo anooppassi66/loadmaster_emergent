@@ -4429,3 +4429,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Switch Tenant popup: 'Super Admin Dashboard' option → Home shows only SuperAdminCenter (Jun 2026)
 - Picker tick for current tenant; Super Admin Home opens in Dashboard mode by default; Subscription Income card (/api/subscription-revenue); Admin plan-expiry banner (/api/me) (Jun 2026)
 - Super Admin tenant view: selected admin shows only that admin's business data/brand; SA panel hidden while tenant selected (Jun 2026)
+- Subscription expiry enforcement: backend 402 middleware for expired admins + their supervisors/drivers (allowlist me/plans/billing/signin); /subscribe page (paid plans, Razorpay Payment Link via expo-web-browser, status polling, check-status); AuthGate redirect + popup; trial_registry (phone/gmail/business) one free trial; manual extend/renew needs reason; Subscription History in SubscriptionManager (Jun 2026). Razorpay keys RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET/RAZORPAY_WEBHOOK_SECRET needed.
+- Notifications: Super Admin 'Plans Ending' card matches bell badge (shared isPlanEndingSoon) (Jun 2026)

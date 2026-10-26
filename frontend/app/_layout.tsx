@@ -9,7 +9,14 @@ import { useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { seedIfEmpty, signOut } from "../src/store";
-import { setOnAccountDisabled } from "../src/api";
+import { setOnAccountDisabled, setOnSubscriptionExpired } from "../src/api";
+import { appAlert } from "../src/ActionPopup";
+import {
+  localExpired,
+  markBlocked,
+  refreshSubscriptionStatus,
+  useSubscriptionStatus,
+} from "../src/subscriptionStatus";
 import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
 import { OfflineBanner } from "../src/OfflineBanner";
@@ -153,6 +160,28 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
 
+  // Subscription gate: refresh status on sign-in, every 60s and when the
+  // app returns to the foreground; a 402 from any API also re-checks.
+  const sub = useSubscriptionStatus();
+  useEffect(() => {
+    if (!ready || !user) return;
+    refreshSubscriptionStatus(user);
+    const t = setInterval(() => {
+      if (localExpired(user, sub.expiresAt)) markBlocked("SUBSCRIPTION_EXPIRED");
+      refreshSubscriptionStatus(user);
+    }, 60000);
+    const s = AppState.addEventListener("change", (st) => {
+      if (st === "active") refreshSubscriptionStatus(user);
+    });
+    setOnSubscriptionExpired((code) => markBlocked(code as any));
+    return () => {
+      clearInterval(t);
+      s.remove();
+      setOnSubscriptionExpired(null);
+    };
+  }, [ready, user, sub.expiresAt]);
+  const warnedRef = useRef(false);
+
   useEffect(() => {
     if (!ready) return;
     const first = segments[0] as string | undefined;
@@ -173,6 +202,24 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         return;
       }
+      // Plan ended → only the Subscribe page is reachable (backend also
+      // blocks business APIs). One heads-up popup if they were mid-use.
+      if (sub.blocked && user.role !== "super_admin") {
+        if (first !== "subscribe") {
+          if (!warnedRef.current && !isAuthScreen) {
+            warnedRef.current = true;
+            appAlert(
+              "Plan ended",
+              sub.blocked === "TENANT_SUBSCRIPTION_EXPIRED"
+                ? "Your business subscription has ended. Please ask your Admin to renew."
+                : "Your subscription has ended. Choose a plan to continue using LoadMaster.",
+            );
+          }
+          router.replace("/subscribe");
+        }
+        return;
+      }
+      warnedRef.current = false;
       // Signed in
       if (user.role === "driver") {
         // Drivers have a single dashboard screen plus the Add Trip
@@ -256,7 +303,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       // Admin / Super Admin
       if (isAuthScreen) router.replace("/(tabs)");
     })();
-  }, [ready, user, segments, router]);
+  }, [ready, user, segments, router, sub.blocked]);
 
   if (!ready) {
     return <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }} />;
@@ -386,6 +433,7 @@ export default function RootLayout() {
                 <Stack.Screen name="vehicle-roi" options={{ presentation: "card" }} />
                 <Stack.Screen name="driver-allowances" options={{ presentation: "card" }} />
                 <Stack.Screen name="create-new-trip" options={{ presentation: "card" }} />
+                <Stack.Screen name="subscribe" options={{ presentation: "card", gestureEnabled: false }} />
               </Stack>
               </RecoveryGate>
               </AppLockGate>

@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the fix for the Super Admin bell opening an empty Notifications page (frontend only, mobile 390x844). It works. System date: 26 Oct 2026. Super Admin Sandeep: the red badge (bell-badge-other) showed 3 = GST 1 + purchase 0 + pending admins 0 + plans ending 2 + unread in-app 0. There was no amber follow-up badge. /notifications showed plan-expiry-notif-card ('Plans Ending', pill 2: 'Ravindar (Prasara Aggregates) — ends in 2 days' and 'Sandeep (Raja) — ends in 2 days'), plus gst-reminder-card and notif-inline-empty. 'All caught up' was not shown. This matches the DB: Ravindar's plan ends 2026-10-28T07:41 and Sandeep 9111111112's ends 2026-10-28T10:58; Pandu and ROY end 10 Nov and are correctly left out. Tapping plan-expiry-notif-card opens /users. After the Super Admin dismissed GST, the plan card stayed, the page stayed non-empty and the Home badge dropped to 2. Admin Ravi: badge 1 (GST only), and the page shows gst-reminder-card with no plan card, which is correct for a non-Super-Admin. After the GST dismiss the page showed the 'You're all caught up' empty state (empty-back-home) and the Home bell had no badge at all. The badge count and the page cards matched in every state tested. Deprecated packages detected: none checked or found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Bell badge vs in-app list", "issue": "Possible mismatch: the Home badge counts all unread in-app notifications, but notifications.tsx:341 renders only inAppNotifications.slice(0, 6). The section header does show the full count. Not hit with the current data (0 unread).", "affected_testIDs": ["bell-badge-other", "notif-inapp-section"]}
+    ],
+    "design_issues": [
+      {"screen": "Notifications", "issues": [
+        "Plans Ending card lists only the first 4 admins (slice(0,4), notifications.tsx:442) and has no '+N more' line. The count pill covers it, but the list can look shorter than the badge.",
+        "The badge legend text 'GST  Bills  Approvals' does not mention plan expiry, although the plans now add to the red badge."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/sa_home.jpg", ".screenshots/sa_notifs.jpg", ".screenshots/sa_users.jpg", ".screenshots/ravi_notifs.jpg", ".screenshots/ravi_after_dismiss.jpg"],
+  "action_items": [
+    "Optional: move the 'expired or <=7 days' rule into one shared helper (e.g. isPlanEndingSoon in SubscriptionManager). It is currently copied in (tabs)/index.tsx:460-468 and notifications.tsx:126-131.",
+    "Optional: add '+N more' to the Plans Ending card when more than 4 admins match, and a '+N more' or no cap for in-app notifications beyond 6.",
+    "Optional: add 'Plans' to the badge legend text."
+  ],
+  "critical_code_review_comments": [
+    "The DRY violation above is a risk: if one copy of the expiring-plan filter changes and the other doesn't, the badge and the page will drift apart again.",
+    "notifications.tsx is 1575 lines and (tabs)/index.tsx is 2226 lines. Both are over the 700-line guideline.",
+    "listAdmins excludes disabled admins, and summarizeSubscription returns 'disabled' for them. So an expired admin who was auto-disabled is never counted on the badge or the page. This is consistent between the two, but the Super Admin gets no notice about them; check that this is intended."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. The GST dismiss was saved only in the test browser's AsyncStorage/localStorage. No DB changes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: set localStorage gsm:device_id='e2e-test-device-1' before login. With the date at 26 Oct 2026, two admins (Ravindar, Sandeep-Raja) end on 28 Oct, so the SA badge = GST 1 + 2. GST dismiss is local to the device (AsyncStorage key per admin scope), so a fresh browser shows it again. DB inspection script: /tmp/lm_inspect.py."
+}
