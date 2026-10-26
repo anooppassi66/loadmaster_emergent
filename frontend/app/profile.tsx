@@ -483,6 +483,28 @@ export default function ProfileScreen() {
       <ScreenHeader
         title="My Profile"
         subtitle="Update your name, phone & PIN"
+        right={
+          <Pressable
+            testID="profile-logout-btn"
+            accessibilityLabel="Sign out"
+            onPress={() =>
+              confirmDestructive(
+                "Sign out?",
+                "You will need your phone number and PIN to sign in again.",
+                async () => {
+                  await signOut();
+                  await refresh();
+                  router.replace("/login");
+                },
+                { confirmLabel: "Sign Out" },
+              )
+            }
+            hitSlop={6}
+            style={({ pressed }) => [styles.headerLogout, pressed && { opacity: 0.75 }]}
+          >
+            <Ionicons name="log-out-outline" size={22} color="#FFFFFF" />
+          </Pressable>
+        }
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -1105,6 +1127,14 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerLogout: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
