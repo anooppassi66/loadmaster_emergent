@@ -1,0 +1,4 @@
+SA tenant isolation test notes (iteration 88)
+Ravi (3ae13683-0cc5-44f7-bd6e-45fb36e642ac) baseline own login: Prasara Aggregates, net 3,04,067.80, trips 19, debit 3,09,067.80, credit 5,000,
+customers rows mvlxy911-bn785vg, mvmao24v-fo9x7gt ; payment mvn3bgmh-y3i669r
+Sandeep admin a4b9f657-fa21-4785-85b9-e67d289bb807 -> Raja (1 customer, 1 trip); Pandu mv36m1t4-axthzot -> KLR (0); ROY mv3b0oxo-j21ko0v -> KKR (0)

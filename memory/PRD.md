@@ -4428,3 +4428,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Subscription Plans management (Super Admin): dynamic plans collection (add/edit/price/duration/description/display name/recommended/show-hide), audit log, snapshot of plan name/price/days on users + subscription_history; Registration shows only enabled plans; manual activation by Super Admin (no payment gateway yet) (Jun 2026)
 - Switch Tenant popup: 'Super Admin Dashboard' option → Home shows only SuperAdminCenter (Jun 2026)
 - Picker tick for current tenant; Super Admin Home opens in Dashboard mode by default; Subscription Income card (/api/subscription-revenue); Admin plan-expiry banner (/api/me) (Jun 2026)
+- Super Admin tenant view: selected admin shows only that admin's business data/brand; SA panel hidden while tenant selected (Jun 2026)

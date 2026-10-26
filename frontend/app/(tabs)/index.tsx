@@ -254,12 +254,18 @@ export default function HomeScreen() {
     // running (client request, Oct 2026).
     try {
       const scope = await getMyAdminScope();
+      // Super Admin viewing a tenant: brand = THAT admin's business, never
+      // the Super Admin's own. All Tenants / Dashboard keep the SA's own.
+      const brandUser =
+        me?.role === "super_admin" && scope
+          ? ads.find((a) => a.id === scope)
+          : me;
       // The signed-in user's registered business name is already in the
       // auth payload — paint it instantly without waiting for the
       // settings fetch (never the "LoadMaster" default, never a
       // skeleton flash when the name is already known).
-      const eagerName = (me?.businessName || "").trim();
-      if (eagerName) setBusinessName((cur) => cur || eagerName);
+      const eagerName = (brandUser?.businessName || "").trim();
+      if (eagerName) setBusinessName(eagerName);
       // Instant paint from the last-known brand for this tenant while
       // the backend answers — no default name is ever shown.
       try {
@@ -275,13 +281,15 @@ export default function HomeScreen() {
         /* cache is best-effort */
       }
       const s = await apiGetBusinessSettings(scope);
+      // A newer tenant switch started meanwhile — don't overwrite its brand.
+      if (scope !== (await getMyAdminScope())) return;
       // Prefer the tenant's business settings; fall back to the admin's
       // registered `user.businessName` (captured on the register-admin
       // screen) so newly approved admins never see the "Your Business
       // Name" placeholder — the name they entered on signup shows up
       // as soon as they log in.
       const fromSettings = (s.businessName || "").trim();
-      const fromUser = (me?.businessName || "").trim();
+      const fromUser = (brandUser?.businessName || brandUser?.name || "").trim();
       const name = fromSettings || fromUser;
       setBusinessName(name);
       setLogo(s.logo || undefined);
@@ -405,7 +413,7 @@ export default function HomeScreen() {
                 }}
               />
             ) : businessName ? (
-              <Text style={styles.heroBrand} numberOfLines={1}>
+              <Text style={styles.heroBrand} numberOfLines={1} testID="home-business-name">
                 {businessName}
               </Text>
             ) : (
@@ -598,7 +606,9 @@ export default function HomeScreen() {
             approvals, expiring subscriptions, tenants overview) pinned
             to the top of Home. Rendered only for the super_admin role;
             admins/supervisors/drivers never see it. */}
-        {isSuperAdmin ? (
+        {/* Selected-tenant view shows ONLY that admin's business data —
+            the Super Admin panel is hidden while a tenant is selected. */}
+        {isSuperAdmin && !activeTenant ? (
           <SuperAdminCenter
             admins={admins}
             pendingAdmins={pendingAdmins}
