@@ -135,6 +135,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           }}
           style={[
             s.fieldInput,
+            icon ? { minWidth: 0 } : null,
             style as any,
           ]}
           {...rest}

@@ -1679,7 +1679,10 @@ async def list_users():
 
 
 @api.post("/users")
-async def create_user(body: UserCreate):
+async def create_user(
+    body: UserCreate,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
     # Enforce single Super Admin: only one super_admin can ever exist.
     if body.role == "super_admin":
         existing = await db.users.find_one({"role": "super_admin"})
@@ -1723,7 +1726,15 @@ async def create_user(body: UserCreate):
                 ),
             )
     # Free Trial is allowed ONCE per Gmail (phone is already unique).
-    req_plan = await _check_requested_plan(body.requestedPlan, body.gmail, body.phone, body.businessName)
+    # Super Admin adding a user by hand may grant Free Trial freely — the
+    # once-only rule applies to self-registration only.
+    by_super = bool(actor and actor.get("role") == "super_admin")
+    req_plan = await _check_requested_plan(
+        body.requestedPlan,
+        None if by_super else body.gmail,
+        None if by_super else body.phone,
+        body.businessName,
+    )
     payload = body.model_dump()
     if req_plan:
         # Snapshot of what the user saw on Registration (audit-safe).
@@ -2260,13 +2271,9 @@ async def update_user_subscription(
             raise HTTPException(400, "Invalid plan")
         if action in ("extend", "renew") and not (body.reason or "").strip():
             raise HTTPException(400, "Enter a reason for this manual extension")
+        # Only the Super Admin reaches here, and they may grant Free Trial
+        # to anyone — just not twice to the same account.
         if price == 0:
-            ph = re.sub(r"\D", "", target.get("phone") or "")[-10:]
-            ors = [{"phone": ph}] if ph else []
-            if (target.get("gmail") or "").strip():
-                ors.append({"gmail": target["gmail"].strip().lower()})
-            if ors and await db.trial_registry.find_one({"$or": ors, "userId": {"$ne": uid}}):
-                raise HTTPException(400, "Free Trial was already used for this phone or Gmail. Assign a paid plan.")
             if await db.trial_registry.find_one({"userId": uid}):
                 raise HTTPException(400, "This account already used its Free Trial. Assign a paid plan.")
         if action == "extend":
