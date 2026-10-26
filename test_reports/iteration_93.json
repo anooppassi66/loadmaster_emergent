@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test at 390x844 of Super Admin → Manage Users filtered by tenant. Login as Sandeep (2FA bypassed with the e2e device id). Home tenant switcher → picker-option-<Ravindar id> set localStorage gsm:active_tenant=3ae13683… and the pill read 'Managing: Ravindar'. PASS on /users: tenant-business-card shows Prasara Aggregates / Ravindar / 9666505054 / gsmsuppliers18@gmail.com / '1 Month 2d left'. Stats show stats-tenant-supervisors=0, stats-tenant-drivers=12, stats-tenant-total=12, and stats-admins is absent. The section title is \"Ravindar's Users\" (rendered uppercase). The list has exactly 12 rows, all DRIVERs with createdBy=Ravindar (Sathi, Rami, Pandu, Sand, Srinu-1, Ramu Driver, Ranj, Srinivas x3, Sandeep-driver x2), which matches the DB. Ravindar, Sandeep (super admin) and Sup1/Sup2 are not listed and there is no pending card. PASS adding a supervisor with the tenant selected: Role → Supervisor hides business/biztype/gmail/plan and shows supervisor-permissions-box. 'TEST Tenant Sup' 9555000888 was created and the DB shows createdBy=Ravindar's id. It showed at the top of the list as SUPERVISOR 'added by Ravindar', and the stats changed to 1 supervisor / 13 total. Delete via user-row-delete → user-confirm-delete-btn removed the row and the DB record, and the stats went back to 0. PASS switching back to All Tenants: the localStorage key is removed, the business card is gone and stats-admins=6 / stats-supervisors=2 / stats-total=21. The 'All Users' list shows the super admin, 6 admins and Sup1/Sup2, with no drivers. There are no pending admins in the DB, so the pending card was correctly absent. Add User form regression (role switching, fields, submit) still works. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/users (All Tenants)", "issues": ["stats-total (21) counts driver users even though the All Users list hides drivers (9 rows visible). This is pre-existing and could confuse users."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: if gsm:active_tenant points to an admin that no longer exists, tenantAdmin is null. The card is then hidden and the title falls back to 'All Users', but the list stays filtered and empty. Consider clearing the stale tenant id.",
+    "Optional: in the All Tenants view, make stats-total match the visible list (exclude drivers) or label it clearly."
+  ],
+  "critical_code_review_comments": [
+    "users.tsx visibleItems (lines 409-421): the tenant filter is correct. It excludes the tenant itself, all admins and the super admin, and matches createdBy or adminId.",
+    "users.tsx:346-349: createdBy is set to tenantId only for supervisors. Admins created while a tenant is selected keep createdBy=super admin, which is correct.",
+    "The backend keeps a plaintext 'pin' field on users alongside pinHash (server.py ~1752; the newly created TEST supervisor had pin '4826' in the DB). This looks deliberate (PIN recovery), but the credentials doc says plaintext pins are removed. Flagged as a security note.",
+    "Data note: Sup1/Sup2 have createdBy=c621b6f4…, an admin that does not exist (orphaned)."
+  ],
+  "updated_files": ["/app/test_reports/iteration_93.json"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created and deleted supervisor 'TEST Tenant Sup' 9555000888 (createdBy Ravindar). Nothing left behind.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: localStorage gsm:device_id='e2e-test-device-1', then reload. Tenant switcher: home-tenant-switcher → picker-option-<adminId> or picker-option-__all__ or picker-option-__sa_dashboard__. Tenant view testIDs: tenant-business-card, tenant-business-name, stats-tenant-supervisors/drivers/total. All Tenants view: stats-admins/supervisors/total. Ravindar has 12 driver users (11 have disabled=true in the DB, including Sathi, so the credentials doc is stale) and 0 supervisors.",
+  "rca_of_issue": ""
+}

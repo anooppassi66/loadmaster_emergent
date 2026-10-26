@@ -16,7 +16,9 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   addUser,
   deleteUser,
+  getActiveTenantId,
   listUsers,
+  setActiveTenantId,
   setUserDisabled,
   updateUser,
   updateUserSubscription,
@@ -46,6 +48,7 @@ import {
   summarizeSubscription,
 } from "../src/SubscriptionManager";
 import { PermissionModal } from "../src/PermissionModal";
+import { TenantBusinessCard } from "../src/TenantBusinessCard";
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {
@@ -91,6 +94,8 @@ export default function UsersScreen() {
   const editId = params.editId;
 
   const [items, setItems] = useState<User[]>([]);
+  // Super Admin's selected Admin (tenant switcher) — null = all tenants.
+  const [tenantId, setTenantId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
@@ -169,12 +174,21 @@ export default function UsersScreen() {
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
-    const list = await listUsers();
+    const [list, savedTenant] = await Promise.all([listUsers(), getActiveTenantId()]);
+    // A saved selection pointing to a deleted Admin is cleared so the
+    // list never stays filtered to nobody.
+    let tenant = savedTenant;
+    if (tenant && !list.some((u) => u.id === tenant)) {
+      await setActiveTenantId(null);
+      tenant = null;
+    }
+    setTenantId(tenant);
     // sort: super_admin first, then admin, then supervisor. Within each by createdAt.
     const rank: Record<UserRole, number> = {
       super_admin: 0,
       admin: 1,
       supervisor: 2,
+      driver: 3,
     };
     list.sort(
       (a, b) =>
@@ -337,7 +351,10 @@ export default function UsersScreen() {
               : finalRole === "supervisor"
                 ? clipSupervisorPermissions(permissions, me?.permissions)
                 : permissions,
-          createdBy: me?.id,
+          createdBy:
+            isSuperAdmin && tenantId && finalRole === "supervisor"
+              ? tenantId
+              : me?.id,
         } as any);
         // Super Admin-created Admins are active right away: the chosen
         // plan starts today (snapshot + history, "Created by Super Admin").
@@ -398,6 +415,18 @@ export default function UsersScreen() {
   // Approvals card) and driver-role users (they're managed from the Add
   // Driver form's "Enable Driver Login" toggle, not from Users mgmt).
   const visibleItems = useMemo(() => {
+    if (isSuperAdmin && tenantId) {
+      // Selected Admin → only THAT admin's own users (supervisors,
+      // drivers, …). The admin itself, other admins and the Super Admin
+      // never appear in this list.
+      return items.filter(
+        (u) =>
+          u.id !== tenantId &&
+          u.role !== "admin" &&
+          u.role !== "super_admin" &&
+          (u.createdBy === tenantId || (u as any).adminId === tenantId),
+      );
+    }
     if (isSuperAdmin) {
       return items.filter(
         (u) =>
@@ -413,7 +442,10 @@ export default function UsersScreen() {
       );
     }
     return [];
-  }, [items, isSuperAdmin, isAdmin, me?.id]);
+  }, [items, isSuperAdmin, isAdmin, me?.id, tenantId]);
+
+  const tenantAdmin =
+    isSuperAdmin && tenantId ? items.find((u) => u.id === tenantId) || null : null;
 
   // Dashboard stats
   const adminCount = items.filter((u) => u.role === "admin").length;
@@ -533,7 +565,34 @@ export default function UsersScreen() {
           keyboardShouldPersistTaps="handled"
         >
           {/* Dashboard stat cards */}
-          {isSuperAdmin ? (
+          {isSuperAdmin && tenantId ? (
+            <>
+              <TenantBusinessCard admin={tenantAdmin} />
+              <View style={styles.statsRow}>
+                <StatCard
+                  label="Supervisors"
+                  value={visibleItems.filter((u) => u.role === "supervisor").length}
+                  icon="people"
+                  tint={colors.success}
+                  testID="stats-tenant-supervisors"
+                />
+                <StatCard
+                  label="Drivers"
+                  value={visibleItems.filter((u) => u.role === "driver").length}
+                  icon="car"
+                  tint={colors.brand}
+                  testID="stats-tenant-drivers"
+                />
+                <StatCard
+                  label="Total"
+                  value={visibleItems.length}
+                  icon="person"
+                  tint={colors.info}
+                  testID="stats-tenant-total"
+                />
+              </View>
+            </>
+          ) : isSuperAdmin ? (
             <View style={styles.statsRow}>
               <StatCard
                 label="Admins"
@@ -982,7 +1041,7 @@ export default function UsersScreen() {
               <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} />
             </Pressable>
           ) : null}
-          {isSuperAdmin && pendingAdmins.length > 0 ? (
+          {isSuperAdmin && !tenantId && pendingAdmins.length > 0 ? (
             <View style={styles.pendingCard} testID="pending-admins-card">
               <View style={styles.pendingHeader}>
                 <View style={styles.pendingIconDot}>
@@ -1074,7 +1133,9 @@ export default function UsersScreen() {
           ) : null}
 
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>All Users</Text>
+            <Text style={styles.sectionTitle}>
+              {tenantAdmin ? `${tenantAdmin.name}'s Users` : "All Users"}
+            </Text>
             <Pressable
               testID="users-refresh"
               onPress={async () => {
@@ -1510,21 +1571,25 @@ export default function UsersScreen() {
 function roleLabelFor(r: UserRole): string {
   if (r === "super_admin") return "Super Admin";
   if (r === "admin") return "Admin";
+  if (r === "driver") return "Driver";
   return "Supervisor";
 }
 function roleShort(r: UserRole): string {
   if (r === "super_admin") return "SUPER";
   if (r === "admin") return "ADMIN";
+  if (r === "driver") return "DRIVER";
   return "SUPERVISOR";
 }
 function rolePillBg(r: UserRole): string {
   if (r === "super_admin") return "#FEF3C7";
   if (r === "admin") return colors.brandTertiary;
+  if (r === "driver") return "#E0F2FE";
   return colors.successBg;
 }
 function rolePillFg(r: UserRole): string {
   if (r === "super_admin") return "#92400E";
   if (r === "admin") return colors.brand;
+  if (r === "driver") return colors.info;
   return colors.success;
 }
 
