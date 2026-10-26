@@ -457,6 +457,9 @@ export type User = {
   subscriptionExpiresAt?: string | null;
   /** Auto-block sign-in on expiry. Defaults to `true` on the server. */
   subscriptionAutoDisable?: boolean;
+  /** Plan picked on the Registration page — a request only; the Super
+   *  Admin assigns the real plan when activating. */
+  requestedPlan?: SubscriptionPlan | null;
   /** For users with role="driver", the id of the Driver record they
    *  represent. Set when an admin ticks "Enable Driver Login" on the
    *  Add Driver screen. Used by the Driver Dashboard to pull the
@@ -464,7 +467,7 @@ export type User = {
   driverId?: string;
 };
 
-export type SubscriptionPlan = "monthly" | "six_months" | "yearly";
+export type SubscriptionPlan = "trial" | "monthly" | "six_months" | "yearly";
 
 export const SUBSCRIPTION_PLANS: {
   key: SubscriptionPlan;
@@ -472,6 +475,7 @@ export const SUBSCRIPTION_PLANS: {
   short: string;
   days: number;
 }[] = [
+  { key: "trial", label: "Free Trial", short: "Free Trial", days: 30 },
   { key: "monthly", label: "Monthly Plan", short: "1 Month", days: 30 },
   { key: "six_months", label: "6 Months Plan", short: "6 Months", days: 182 },
   { key: "yearly", label: "Yearly Plan", short: "1 Year", days: 365 },

@@ -264,6 +264,23 @@ export const apiUpdateUserSubscription = (
   body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean },
 ) => api.post<any>(`/users/${userId}/subscription`, body);
 
+// Subscription plan catalogue shown on Registration. Prices are edited by
+// the Super Admin (PUT) — never hardcoded in the app.
+export type SubPlanInfo = {
+  key: "trial" | "six_months" | "yearly";
+  name: string;
+  price: number;
+  tagline?: string;
+  features: string[];
+  badge?: string;
+  enabled: boolean;
+  days: number;
+};
+export const apiGetSubscriptionPlans = () =>
+  api.get<{ plans: SubPlanInfo[] }>("/subscription-plans");
+export const apiSaveSubscriptionPlans = (plans: Omit<SubPlanInfo, "days">[]) =>
+  api.post<{ plans: SubPlanInfo[] }>("/subscription-plans", { plans });
+
 // Generic entity CRUD
 export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);
 export const apiCreate = <T>(entity: string, body: any) =>

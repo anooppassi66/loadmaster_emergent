@@ -29,6 +29,7 @@ import {
   DEFAULT_ADMIN_PERMISSIONS,
   DEFAULT_SUPERVISOR_PERMISSIONS,
   SECURITY_QUESTIONS,
+  SUBSCRIPTION_PLANS,
   adminCanGrant,
   clipSupervisorPermissions,
 } from "../src/types";
@@ -868,6 +869,17 @@ export default function UsersScreen() {
           </Modal>
 
           {/* Pending Admin approvals — Super Admin only. */}
+          {isSuperAdmin ? (
+            <Pressable
+              testID="users-sub-plans"
+              onPress={() => router.push("/subscription-plans" as any)}
+              style={({ pressed }) => [styles.plansLink, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="pricetags-outline" size={16} color={colors.brandPrimary} />
+              <Text style={styles.plansLinkText}>Subscription Plans & Prices</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} />
+            </Pressable>
+          ) : null}
           {isSuperAdmin && pendingAdmins.length > 0 ? (
             <View style={styles.pendingCard} testID="pending-admins-card">
               <View style={styles.pendingHeader}>
@@ -917,6 +929,15 @@ export default function UsersScreen() {
                         {u.phone}
                         {u.gmail ? `  ${u.gmail}` : ""}
                       </Text>
+                      {u.requestedPlan ? (
+                        <Text
+                          style={[styles.rowPhone, { color: colors.brandPrimary, fontWeight: "700" }]}
+                          numberOfLines={1}
+                          testID={`pending-plan-${u.id}`}
+                        >
+                          Plan: {SUBSCRIPTION_PLANS.find((p) => p.key === u.requestedPlan)?.label || u.requestedPlan}
+                        </Text>
+                      ) : null}
                     </View>
                     <View style={styles.pendingActions}>
                       <Pressable
@@ -1666,6 +1687,18 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.2,
   },
+  plansLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: spacing.md,
+  },
+  plansLinkText: { flex: 1, color: colors.brandPrimary, fontWeight: "800", fontSize: 14 },
   pendingCard: {
     marginBottom: spacing.md,
     backgroundColor: colors.surface,

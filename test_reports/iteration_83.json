@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the Subscription Plan feature end to end. Backend: 7/7 pytest pass. GET /api/subscription-plans returns 3 plans with days 30/182/365. POST returns 403 with no actor and 403 for an admin actor; the Super Admin can save and the change persists; an unknown key gives 400 and a negative price gives 400. Free Trial once per Gmail works (case-insensitive 400) and a paid plan with the same Gmail is allowed. Frontend: the ra-plan field sits between ra-phone and ra-pin. The sheet shows all 3 options. Selecting yearly shows '1 Year · ₹4,499'. Submitting without a plan shows 'Please select a subscription plan' inline and in a toast. Prices are dynamic: after the Super Admin edited 6 Months to 2599, registration showed ₹2,599 (₹433/month). Layout is fine at 390x844 and 360x640. Super Admin flow verified (trusted device id used, no 2FA email): users-sub-plans link goes to /subscription-plans; editing and saving works ('Plans saved'); the pending row shows 'Plan: Yearly Plan' (pending-plan-<id>); Activate shows the 'Requested plan' banner and the requested option is highlighted in Assign. One CRITICAL bug: a duplicate Free Trial 400 is swallowed and the UI shows 'Registration Successful!'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/users", "issue": "requestedPlan is not checked against the allowed keys. 'bogus' was accepted and saved."},
+      {"endpoint": "POST /api/users", "issue": "The Free Trial check only runs when gmail is non-empty. A trial request without a gmail skips the once-per-Gmail rule."},
+      {"endpoint": "POST /api/subscription-plans", "issue": "Duplicate keys and partial lists are accepted. Saving only 1 plan deletes the others from the catalogue. Consider requiring exactly the 3 unique keys."},
+      {"endpoint": "POST /api/subscription-plans", "issue": "Authorisation trusts the X-User-Id header, which can be spoofed (anyone who sends 's1' can change prices). This follows the existing app pattern, so it is noted only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Register with Free Trial using a Gmail that already had a trial", "issue": "CRITICAL. The backend correctly returns 400 'Free Trial was already used with this Gmail. Please choose a paid plan.' But store.addUser (src/store.ts ~2303-2314) only re-throws errors containing 'already exists', 'Super Admin' or 'uses this password'. This message matches none of them, so it is treated as an offline failure: the user is saved locally only and the 'Registration Successful!' modal appears. The user is never created on the server. Reproduced in the browser (OTP endpoints mocked; real POST /api/users returned 400; ra-pending-go-login modal shown).", "affected_testIDs": ["ra-otp-verify", "ra-pending-go-login"]},
+      {"flow": "Free Trial check timing", "issue": "The duplicate-trial check only runs after the user has received and entered the email OTP. Validate trial eligibility before sending the OTP (in send-otp or a pre-check endpoint) so the user can switch plans first.", "affected_testIDs": ["ra-submit", "ra-plan"]}
+    ],
+    "design_issues": [
+      {"screen": "Users pending row / SubscriptionManager", "issues": ["The requested plan label comes from the hard-coded SUBSCRIPTION_PLANS in types.ts ('Yearly Plan', '6 Months Plan'), not from the Super Admin's catalogue name ('1 Year'). Wording is inconsistent with what the user picked."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_83_subscription_plans.py", "/app/test_reports/pytest/iter83.xml"],
+  "action_items": [
+    "HIGH: In src/store.ts addUser catch, also re-throw /Free Trial/i or, better, any 4xx semantic error (e.g. check err.status). Registration must not show success when the server rejects it. Then show the message on the register page and let the user pick another plan.",
+    "MEDIUM: Check Free Trial eligibility before sending the OTP (e.g. send-otp accepts requestedPlan and returns 400) so the user isn't rejected after OTP.",
+    "LOW: Validate requestedPlan in POST /api/users against {trial, six_months, yearly}.",
+    "LOW: In POST /api/subscription-plans, require unique keys (and probably all 3 plans).",
+    "LOW: Show the catalogue plan name (from /api/subscription-plans) on the pending row and in the SubscriptionManager requested banner, for consistency."
+  ],
+  "critical_code_review_comments": [
+    "src/store.ts addUser: the semantic-error whitelist (string matching) is fragile. New backend 400 messages are silently treated as offline. Use the HTTP status instead.",
+    "register-admin.tsx: loadPlans() and the initial useEffect repeat the same fetch logic; reuse loadPlans in the effect.",
+    "register-admin.tsx is 999 lines (over the 700-line guideline); consider extracting the OTP modal and pending modal.",
+    "Creating pending admins sends a Super Admin notification email for each one (seen in backend logs). Test runs generate real emails."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_83_subscription_plans.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "90% (all requested UI checks pass; duplicate-trial error handling broken)"},
+  "seed_data_creation": "Temporary TEST_ users were created and deleted. Plan catalogue restored to defaults (trial 0, six_months 2499, yearly 4499 with the original taglines, features and badges). Note: app_settings 'subscription_plans' now exists in the DB with the default values; before testing it was absent and the backend fell back to the built-in defaults.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass for tests: set localStorage 'gsm:device_id' = 'e2e-test-device-1' (already in s1.trustedDevices) with add_init_script before login. Mock /api/auth/register/send-otp and verify-otp with page.route to test registration without real OTP emails. The plan sheet slides in, so wait about 1.2s or use dispatch_event('click') on plan-option-*.",
+  "rca_of_issue": "Duplicate Free Trial: backend returns 400 -> apiCreateUser throws Error('Free Trial was already used...') -> addUser catch only re-throws matches for 'already exists'/'Super Admin'/'uses this password' -> no match, so it is logged as offline, the user is pushed to the local list and returned -> createAdmin calls setPendingOpen(true). Fix: add the Free Trial message to the whitelist, or re-throw all 4xx responses."
+}

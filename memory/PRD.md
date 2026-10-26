@@ -4424,3 +4424,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Add Trip: Bhatta input moved directly under Driver, shown only after driver selected; hint text removed (Jun 2026)
 - New-load animation (slide-in + green flash + ✓ New badge) on All Trips and Customer details pages after adding a trip (Jun 2026)
 - Payment add animation on Customer page; Bhatta box even padding (Jun 2026)
+- Registration: Subscription Plan picker (bottom sheet; plans/prices from /api/subscription-plans, editable by Super Admin at /subscription-plans). requestedPlan saved on user; Free Trial once per Gmail; Super Admin sees requested plan on pending approvals & assigns real plan on activation (Jun 2026)

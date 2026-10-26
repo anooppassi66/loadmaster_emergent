@@ -17,6 +17,8 @@ import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
+import { apiGetSubscriptionPlans, type SubPlanInfo } from "../src/api";
+import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 
 // LoadMaster brand colours for the registration-success popup (client
 // request, Oct 2026) — navy/amber brand literals, identical everywhere.
@@ -94,8 +96,35 @@ export default function RegisterAdminScreen() {
     phone?: string;
     pin?: string;
     pin2?: string;
+    plan?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+
+  // Subscription plans (prices managed by the Super Admin on the backend).
+  const [plans, setPlans] = useState<SubPlanInfo[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansErr, setPlansErr] = useState<string | undefined>(undefined);
+  const [planKey, setPlanKey] = useState("");
+  const [planOpen, setPlanOpen] = useState(false);
+  const chosenPlan = plans.find((p) => p.key === planKey);
+  const loadPlans = async () => {
+    setPlansLoading(true);
+    setPlansErr(undefined);
+    try {
+      const r = await apiGetSubscriptionPlans();
+      setPlans((r.plans || []).filter((p) => p.enabled));
+    } catch {
+      setPlansErr("Couldn't load plans. Check your internet and try again.");
+    } finally {
+      setPlansLoading(false);
+    }
+  };
+  useEffect(() => {
+    apiGetSubscriptionPlans()
+      .then((r) => setPlans((r.plans || []).filter((p) => p.enabled)))
+      .catch(() => setPlansErr("Couldn't load plans. Check your internet and try again."))
+      .finally(() => setPlansLoading(false));
+  }, []);
 
   // OTP modal state
   const [otpOpen, setOtpOpen] = useState(false);
@@ -127,7 +156,7 @@ export default function RegisterAdminScreen() {
       const r = await fetch(`${API}/api/auth/register/send-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gmail: gmail.trim() }),
+        body: JSON.stringify({ gmail: gmail.trim(), requestedPlan: planKey }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
@@ -178,7 +207,8 @@ export default function RegisterAdminScreen() {
         gmail: gmail.trim(),
         businessName: businessName.trim(),
         businessType: bizType,
-      });
+        requestedPlan: planKey,
+      } as any);
       setPendingOpen(true);
     } catch (e: any) {
       const msg: string = e?.message || "Failed to create account";
@@ -200,6 +230,7 @@ export default function RegisterAdminScreen() {
       errs.gmail = "Enter a valid Gmail address";
     if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
       errs.phone = "Enter a 10-digit phone number";
+    if (!chosenPlan) errs.plan = "Please select a subscription plan";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
     if (pin !== pin2) errs.pin2 = "PINs do not match";
     setErrors(errs);
@@ -210,6 +241,7 @@ export default function RegisterAdminScreen() {
         errs.name ||
         errs.gmail ||
         errs.phone ||
+        errs.plan ||
         errs.pin ||
         errs.pin2;
       if (first) toast.show(first, "error");
@@ -365,6 +397,46 @@ export default function RegisterAdminScreen() {
               maxLength={10}
               error={errors.phone}
             />
+            {/* Subscription plan — required. Prices come from the backend
+                (Super Admin edits them); the sheet opens from the bottom. */}
+            <View style={{ marginBottom: spacing.md }}>
+              <Text style={styles.fieldLabel}>Subscription Plan *</Text>
+              <Pressable
+                testID="ra-plan"
+                onPress={() => {
+                  setPlanOpen(true);
+                  if (!plans.length) loadPlans();
+                }}
+                style={[
+                  styles.inputRow,
+                  errors.plan ? { borderColor: colors.error } : null,
+                ]}
+              >
+                <Ionicons
+                  name="ribbon-outline"
+                  size={18}
+                  color={colors.onSurface}
+                  style={{ marginRight: spacing.sm }}
+                />
+                <Text
+                  style={[
+                    styles.input,
+                    chosenPlan
+                      ? { fontWeight: "400" }
+                      : { color: colors.muted, fontWeight: "400" },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {chosenPlan
+                    ? `${chosenPlan.name} · ${fmtRupees(chosenPlan.price)}`
+                    : "Select subscription plan"}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+              </Pressable>
+              {errors.plan ? (
+                <Text style={styles.errorText}>{errors.plan}</Text>
+              ) : null}
+            </View>
             <IconField
               testID="ra-pin"
               label="Set 4 Digit PIN"
@@ -457,6 +529,20 @@ export default function RegisterAdminScreen() {
       />
 
       {/* OTP verification modal — appears after tapping Send OTP. */}
+      <PlanPickerSheet
+        visible={planOpen}
+        plans={plans}
+        loading={plansLoading}
+        error={plansErr}
+        onRetry={loadPlans}
+        initial={planKey}
+        onClose={() => setPlanOpen(false)}
+        onSelect={(p) => {
+          setPlanKey(p.key);
+          setErrors((e) => ({ ...e, plan: undefined }));
+          setPlanOpen(false);
+        }}
+      />
       <Modal
         statusBarTranslucent
         navigationBarTranslucent

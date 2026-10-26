@@ -286,6 +286,10 @@ class User(BaseModel):
     # `subscriptionExpiresAt` has passed. Super Admin can toggle this
     # off per-user to grace-period an admin without revoking access.
     subscriptionAutoDisable: Optional[bool] = True
+    # Plan the admin picked on the Registration page (trial | six_months |
+    # yearly). Only a request — the Super Admin assigns the real plan on
+    # activation, so the validity starts on the approval day.
+    requestedPlan: Optional[str] = None
     # For role="driver", the linked Driver record id. Kept on the user
     # row (not just the driver row) so the client can build the driver
     # dashboard from a single user lookup without a second query.
@@ -312,6 +316,7 @@ class UserCreate(BaseModel):
     gmail: Optional[str] = None
     businessName: Optional[str] = None
     driverId: Optional[str] = None
+    requestedPlan: Optional[str] = None
 
 
 class UserPatch(BaseModel):
@@ -337,6 +342,7 @@ class UserPatch(BaseModel):
 
 
 PLAN_DAYS: Dict[str, int] = {
+    "trial": 30,
     "monthly": 30,
     "six_months": 182,
     "yearly": 365,
@@ -1702,6 +1708,11 @@ async def create_user(body: UserCreate):
                     else f"Another {body.role.replace('_', ' ')} already uses this password."
                 ),
             )
+    # Free Trial is allowed ONCE per Gmail (phone is already unique).
+    if body.requestedPlan and body.requestedPlan not in ("trial", "six_months", "yearly"):
+        raise HTTPException(400, "Invalid plan")
+    if (body.requestedPlan or "") == "trial" and (body.gmail or "").strip():
+        await _assert_trial_unused(body.gmail)
     payload = body.model_dump()
     q = (payload.pop("securityQuestion", None) or "").strip() or None
     a = (payload.pop("securityAnswer", None) or "").strip()
@@ -1877,6 +1888,87 @@ async def update_user(uid: str, body: UserPatch):
             except Exception as e:
                 logger.warning("business_settings sync failed for %s: %s", uid, e)
     return serialize_user_public(updated)
+
+
+# ---------- Subscription plan catalogue (prices editable by Super Admin) ----
+# Shown on the Registration page. Keys map to PLAN_DAYS so validity always
+# matches what the Super Admin later assigns. Defaults are only a starting
+# point — the Super Admin edits them from Manage Users → Subscription Plans.
+DEFAULT_SUB_PLANS: List[Dict[str, Any]] = [
+    {"key": "trial", "name": "Free Trial", "price": 0, "tagline": "Try all features for free",
+     "features": ["All features included", "No payment required"], "badge": "Recommended", "enabled": True},
+    {"key": "six_months", "name": "6 Months", "price": 2499, "tagline": "Best for growing businesses",
+     "features": ["All features included", "Priority support"], "badge": "", "enabled": True},
+    {"key": "yearly", "name": "1 Year", "price": 4499, "tagline": "Best value for long term",
+     "features": ["All features included", "Priority support"], "badge": "Most Popular", "enabled": True},
+]
+
+
+class SubPlanIn(BaseModel):
+    key: str
+    name: str
+    price: float = 0
+    tagline: Optional[str] = ""
+    features: List[str] = []
+    badge: Optional[str] = ""
+    enabled: bool = True
+
+
+class SubPlansIn(BaseModel):
+    plans: List[SubPlanIn]
+
+
+def _with_days(plans: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [{**p, "days": PLAN_DAYS.get(p.get("key"), 0)} for p in plans]
+
+
+async def _assert_trial_unused(gmail: str) -> None:
+    used = await db.users.find_one(
+        {
+            "gmail": {"$regex": f"^{re.escape(gmail.strip())}$", "$options": "i"},
+            "$or": [{"requestedPlan": "trial"}, {"subscriptionPlan": "trial"}],
+        }
+    )
+    if used:
+        raise HTTPException(
+            400,
+            "Free Trial was already used with this Gmail. Please choose a paid plan.",
+        )
+
+
+@api.get("/subscription-plans")
+async def get_subscription_plans():
+    doc = await db.app_settings.find_one({"_id": "subscription_plans"})
+    plans = (doc or {}).get("plans") or DEFAULT_SUB_PLANS
+    return {"plans": _with_days(plans)}
+
+
+@api.post("/subscription-plans")
+async def put_subscription_plans(
+    body: SubPlansIn,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+):
+    if not actor or actor.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can edit plans")
+    allowed = {"trial", "six_months", "yearly"}
+    if sorted(p.key for p in body.plans) != sorted(allowed):
+        raise HTTPException(400, "Send each plan (trial, six_months, yearly) exactly once")
+    plans = []
+    for p in body.plans:
+        if p.key not in allowed:
+            raise HTTPException(400, f"Unknown plan: {p.key}")
+        if p.price < 0:
+            raise HTTPException(400, "Price cannot be negative")
+        d = p.model_dump()
+        d["name"] = d["name"].strip() or p.key
+        d["features"] = [f.strip() for f in d["features"] if f.strip()][:5]
+        plans.append(d)
+    await db.app_settings.update_one(
+        {"_id": "subscription_plans"},
+        {"$set": {"plans": plans, "updatedAt": now_iso()}},
+        upsert=True,
+    )
+    return {"plans": _with_days(plans)}
 
 
 @api.post("/users/{uid}/subscription")
@@ -2758,6 +2850,8 @@ async def _notify_super_admin_new_admin(new_admin_doc: Dict[str, Any]) -> None:
 
 class OtpSendIn(BaseModel):
     gmail: str
+    # When given, Free Trial eligibility is checked BEFORE the OTP is sent.
+    requestedPlan: Optional[str] = None
 
 
 class OtpVerifyIn(BaseModel):
@@ -2770,6 +2864,8 @@ async def send_registration_otp(payload: OtpSendIn):
     email = _norm_email(payload.gmail)
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Enter a valid email address")
+    if payload.requestedPlan == "trial":
+        await _assert_trial_unused(payload.gmail)
     await _ensure_otp_ttl_index()
     code = _gen_otp()
     # Send FIRST — if Resend rejects the recipient we don't leave a stale

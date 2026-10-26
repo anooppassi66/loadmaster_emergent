@@ -258,6 +258,9 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   color={colors.brandPrimary}
                 />
                 <Text style={styles.activationBannerText}>
+                  {user.requestedPlan
+                    ? `Requested plan: ${SUBSCRIPTION_PLANS.find((p) => p.key === user.requestedPlan)?.label || user.requestedPlan}. `
+                    : ""}
                   Pending activation — assign a plan above, then tap
                   Activate Now at the bottom. Reviewing permissions is
                   optional.
@@ -609,13 +612,17 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                     disabled={busy}
                     style={({ pressed }) => [
                       styles.planOption,
+                      user.requestedPlan === p.key && styles.planOptionRequested,
                       pressed && { opacity: 0.9 },
                       busy && { opacity: 0.5 },
                     ]}
                   >
                     <View>
                       <Text style={styles.planOptionLabel}>{p.label}</Text>
-                      <Text style={styles.planOptionHint}>{p.short}</Text>
+                      <Text style={styles.planOptionHint}>
+                        {p.short}
+                        {user.requestedPlan === p.key ? "  · Requested" : ""}
+                      </Text>
                     </View>
                     <Ionicons
                       name="chevron-forward"
@@ -721,6 +728,8 @@ const STATUS_META: Record<
 
 function planBadgeTone(plan: SubscriptionPlan | null) {
   switch (plan) {
+    case "trial":
+      return { backgroundColor: colors.successBg };
     case "monthly":
       return { backgroundColor: colors.brandSecondary };
     case "six_months":
@@ -1123,6 +1132,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     marginBottom: 8,
+  },
+  planOptionRequested: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
   },
   planOptionLabel: {
     fontSize: 14,

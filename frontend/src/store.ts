@@ -2218,6 +2218,7 @@ export async function addUser(input: {
   /** For role="driver" — links the User back to the Driver record so
    *  the driver-dashboard can load their profile / assigned trips. */
   driverId?: string;
+  requestedPlan?: string;
 }): Promise<User> {
   const list = await listUsers();
   const p = normalizePhone(input.phone);
@@ -2284,6 +2285,7 @@ export async function addUser(input: {
     gmail: input.gmail ? input.gmail.trim().toLowerCase() : undefined,
     businessName: input.businessName ? input.businessName.trim() : undefined,
     driverId: input.driverId || undefined,
+    requestedPlan: (input.requestedPlan as any) || undefined,
   };
   // Push to backend FIRST — if it rejects (dup phone / another Super Admin
   // exists on the server that this device hasn't pulled yet), surface the
@@ -2305,7 +2307,9 @@ export async function addUser(input: {
     if (
       msg.includes("already exists") ||
       msg.includes("Super Admin") ||
-      msg.includes("uses this password")
+      msg.includes("uses this password") ||
+      msg.includes("Free Trial") ||
+      msg.includes("Invalid plan")
     ) {
       throw new Error(msg);
     }
