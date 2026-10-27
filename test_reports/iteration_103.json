@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend test of the Super Admin Subscriptions card and the new Admin Subscription Details page (app/admin-subscription/[id].tsx), on a 390x844 viewport. Logged in as Sandeep (Super Admin) with gsm:device_id=e2e-test-device-1, so no 2FA was needed. No seeding was needed: Ravindar (1d left) and admin Sandeep (2d left) were already expiring. 1) The sa-expiring-card shows each admin's name, plan, end date, an 'Nd left' pill and a Manage chip. With 2 admins the header says 'View All' and goes to /users. 2) Tapping the Manage chip (sa-expiring-manage-{id}) or the row (sa-expiring-{id}) opens /admin-subscription/{id} for the correct admin. 3) The details page shows admin info (business, name, phone, gmail), plan name, an Active pill, days left, start and valid-till dates (dd/mm/yyyy), Auto Disable, Subscription History and Online Payments (empty state text when there are none). header-back-btn returns to Home, including after a deep-link reload. A bogus id shows 'Admin not found.' 4) admin-sub-manage opens the SubscriptionManager sheet. Extend with no reason is blocked by a toast. Extending Ravindar with reason 'TEST_ extension iteration103' via the 6 Months plan worked: after closing the sheet the page showed days 1->181, valid till 28/10/2026->26/04/2027, and a new history row 'Manual extend · TEST_ extension iteration103'. 5) Back on Home, Ravindar was gone from the card. With only Sandeep left, the header said 'Manage' and opened /admin-subscription/{Sandeep id}. All requested flows PASS. Only minor UX inconsistencies were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/users/{uid}/subscription (action=extend)", "issue": "Extend with a different plan replaces the admin's plan. Ravindar's 'Monthly Plan' became '6 Months' (subscriptionPlan, PlanName and Price are overwritten), but the start date stays 28/09/2026. Check whether extend should keep the current plan label and only add days."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Subscriptions card row", "issue": "Two admins whose plans both end 2026-10-28 show '1d left' and '2d left'. remainingDays is Math.ceil(ms/day) from the exact timestamp, while the date shown is the calendar date, so the same date gives different day counts. Count calendar days instead (local midnight to local midnight).", "testID": "sa-expiring-{id}", "priority": "LOW"},
+      {"component": "Subscriptions card header link", "issue": "The 'View All'/'Manage' link is only 44x14 px. hitSlop 8 brings it to about 30px tall, still under the 44pt minimum.", "testID": "sa-expiring-viewall", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home - Subscriptions card", "issues": ["The expiry date uses raw ISO 'ends 2026-10-28' while the details page uses dd/mm/yyyy (28/10/2026). Use the same format on both."]},
+      {"screen": "SubscriptionManager sheet vs Details page", "issues": ["The same plan has different names: the page says 'Monthly Plan' (planLabel) and the sheet chip says '1 MONTH' (planShort).", "The sheet's history row uses ISO dates (2026-09-28 → 2027-04-26) while the page uses dd/mm/yyyy."]},
+      {"screen": "Admin Subscription Details", "issues": ["The 'Subscription updated' success toast was not visible in the DOM about 3s after a successful extend, although the data did update. The toast may be rendered under the Modal on web; not confirmed."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter103_admin_sub_state.py"],
+  "action_items": [
+    "(Low) Make 'days left' match the shown expiry date by counting calendar days (Home card and details page).",
+    "(Low) Show the Home card expiry date as dd/mm/yyyy so it matches the details page.",
+    "(Low) Make the sa-expiring-viewall touch target at least 44pt (padding or larger hitSlop).",
+    "(Optional) Decide whether 'extend' should keep the admin's current plan name and only add days.",
+    "(Optional) Add a super_admin role guard to app/admin-subscription/[id].tsx. Today any signed-in user can open the route; the backend blocks changes with 403, but the page still shows the Manage button."
+  ],
+  "critical_code_review_comments": [
+    "admin-subscription/[id].tsx calls listUsers() and then .find(id) to load one admin. This fetches the whole user list for one record; a GET /users/{id} would be cheaper.",
+    "Errors from apiSubscriptionHistory and apiBillingOrders are swallowed (.catch(() => {})). A failed request looks the same as 'No history yet' / 'No online payments yet'; consider an error state.",
+    "The page has no role check (see action items).",
+    "SubscriptionManager.tsx is 1255 lines, over the 700-line guideline (existing issue)."
+  ],
+  "updated_files": ["/app/backend/tests/iter103_admin_sub_state.py (new helper: prints admins' subscription state)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (5/5)"},
+  "seed_data_creation": "No seeding. Ravindar (3ae13683-0cc5-44f7-bd6e-45fb36e642ac) was extended through the UI with the 6 Months plan, reason 'TEST_ extension iteration103': now plan six_months, expires 2027-04-26 (access extended, nothing broken). Admin Sandeep (a4b9f657-...) is untouched and expires 2026-10-28T10:58Z.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Container date is about 2026-10-27. Super Admin login: /login, fill login-phone/login-pin, then login-submit, after setting localStorage gsm:device_id=e2e-test-device-1. Signin API is POST /api/signin with {phone, pin, deviceId}. Ravindar is no longer expiring (until 2027-04-26). Admin 'Sandeep' a4b9f657 expires 2026-10-28T10:58Z, so after that it shows as Expired on the card; extend it if needed. The details page back button is header-back-btn. In the Manager sheet: sub-extend, then sub-reason, then sub-plan-<key> (six_months/yearly/trial), then sub-close.",
+  "rca_of_issue": ""
+}

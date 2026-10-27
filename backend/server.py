@@ -1413,7 +1413,18 @@ async def signin(body: SignInIn):
     match = candidate
     status = (match.get("status") or "active").lower()
     if status == "pending":
+        # Paid at Registration but the app closed before confirmation →
+        # re-verify any open orders with Razorpay now.
+        async for o in db.billing_orders.find({"userId": match["id"], "status": "created"}, {"_id": 0}):
+            await _check_order(o)
+        match = await db.users.find_one({"id": match["id"]}) or match
+        status = (match.get("status") or "active").lower()
+    if status == "pending":
         await _log(match["id"], False, "Pending")
+        req = await _get_plan(match.get("requestedPlan") or "") if match.get("requestedPlan") else None
+        if req and float(req.get("price") or 0) > 0 and _rzp_keys():
+            # Self-serve: they just need to finish paying.
+            raise HTTPException(402, "PAYMENT_PENDING: Complete the payment for your plan to activate your account.")
         raise HTTPException(
             403,
             "Your account is awaiting Super Admin approval. Please try again once activated.",
@@ -2655,6 +2666,9 @@ async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict
             expires = (anchor + timedelta(days=int(order["days"]))).isoformat()
             start = user.get("subscriptionStartAt") if anchor != now else now.isoformat()
             await db.users.update_one({"id": user["id"]}, {"$set": {
+                # Paid at Registration → the account goes live now (no
+                # Super Admin approval needed once payment is verified).
+                **({"status": "active"} if user.get("status") == "pending" else {}),
                 "subscriptionPlan": order["plan"],
                 "subscriptionPlanName": order["planName"],
                 "subscriptionPrice": order["price"],
@@ -2713,6 +2727,12 @@ async def billing_create_link(
         raise HTTPException(400, "Please choose an available paid plan")
     if actor.get("businessType") and plan.get("businessType") and plan["businessType"] != actor["businessType"]:
         raise HTTPException(400, "This plan is not available for your Business Type")
+    return await _create_payment_link(actor, plan, request, keys)
+
+
+async def _create_payment_link(
+    actor: Dict[str, Any], plan: Dict[str, Any], request: Request, keys: tuple,
+) -> Dict[str, Any]:
     price = float(plan["price"])
     order_id = str(uuid.uuid4())
     host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
@@ -2742,7 +2762,88 @@ async def billing_create_link(
         "linkId": link["id"], "shortUrl": link.get("short_url"),
         "status": "created", "createdAt": now_iso(),
     })
-    return {"orderId": order_id, "url": link.get("short_url")}
+    return {"orderId": order_id, "url": link.get("short_url"), "amount": price,
+            "planName": plan.get("displayName") or plan.get("name")}
+
+
+class RegisterPayIn(BaseModel):
+    phone: str
+    pin: str
+
+
+@api.post("/billing/register-link")
+async def billing_register_link(body: RegisterPayIn, request: Request):
+    """Paid plan picked at Registration: the just-registered (pending)
+    Admin proves ownership with phone + PIN and gets a Razorpay checkout
+    for the plan they chose. Re-callable for Retry Payment."""
+    keys = _rzp_keys()
+    if not keys:
+        raise HTTPException(503, "Online payment is not set up yet. Please contact the Super Admin.")
+    p = re.sub(r"\D", "", body.phone or "")[-10:]
+    # Brute-force guard: 5 wrong PINs → 15 minute lock per phone.
+    fails = _REG_PAY_FAILS.get(p)
+    if fails and fails[0] >= 5 and datetime.now(timezone.utc) < fails[1]:
+        raise HTTPException(429, "Too many wrong PINs. Try again in 15 minutes.")
+    user = await db.users.find_one({"phoneNorm": p, "role": "admin"})
+    if not user or not user_matches_pin(user, body.pin):
+        n = (fails[0] if fails and datetime.now(timezone.utc) < fails[1] else 0) + 1
+        _REG_PAY_FAILS[p] = (n, datetime.now(timezone.utc) + timedelta(minutes=15))
+        raise HTTPException(401, "Invalid phone or PIN")
+    _REG_PAY_FAILS.pop(p, None)
+    if user.get("status") != "pending":
+        raise HTTPException(400, "This account is already active. Please sign in.")
+    plan = await _get_plan(user.get("requestedPlan") or "")
+    if not plan or not plan.get("enabled") or float(plan.get("price") or 0) <= 0:
+        raise HTTPException(400, "Please choose an available paid plan")
+    # One open checkout at a time: cancel older unpaid links so the user
+    # can never pay twice for the same registration.
+    async for o in db.billing_orders.find({"userId": user["id"], "status": "created"}, {"_id": 0}):
+        o = await _check_order(o)
+        if o.get("status") == "activated":
+            raise HTTPException(400, "This account is already active. Please sign in.")
+        try:
+            async with httpx.AsyncClient(timeout=15) as c:
+                await c.post(f"{RZP_API}/payment_links/{o['linkId']}/cancel", auth=keys)
+        except Exception:
+            pass
+        await db.billing_orders.update_one({"id": o["id"], "status": "created"}, {"$set": {"status": "cancelled"}})
+    return await _create_payment_link(user, plan, request, keys)
+
+
+_REG_PAY_FAILS: Dict[str, tuple] = {}
+
+
+@api.get("/billing/register-status/{order_id}")
+async def billing_register_status(order_id: str):
+    """Poll a Registration payment. Activation happens only after the
+    server re-verifies the paid amount with Razorpay (idempotent)."""
+    order = await db.billing_orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Payment not found")
+    order = await _check_order(order)
+    return {"status": order.get("status"), "planName": order.get("planName")}
+
+
+@api.get("/billing/all-orders")
+async def billing_all_orders(me: Optional[Dict[str, Any]] = Depends(session_user)):
+    """Super Admin monitoring: every subscription payment."""
+    if not me or me.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can view payments")
+    rows = await db.billing_orders.find({}, {"_id": 0}).sort("createdAt", -1).to_list(200)
+    ids = list({r["userId"] for r in rows})
+    users = {u["id"]: u for u in await db.users.find({"id": {"$in": ids}}).to_list(500)}
+    out = []
+    for r in rows:
+        u = users.get(r["userId"]) or {}
+        out.append({
+            "orderId": r["id"], "userName": u.get("name"), "phone": u.get("phone"),
+            "businessName": u.get("businessName"), "plan": r.get("planName"),
+            "amount": r.get("price"), "status": r.get("status"),
+            "transactionId": r.get("paymentId"), "createdAt": r.get("createdAt"),
+            "startAt": u.get("subscriptionStartAt") if r.get("status") == "activated" else None,
+            "expiresAt": u.get("subscriptionExpiresAt") if r.get("status") == "activated" else None,
+        })
+    return {"items": out}
 
 
 @api.get("/billing/orders/{order_id}/status")

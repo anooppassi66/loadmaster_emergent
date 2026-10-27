@@ -120,6 +120,7 @@ const SECTIONS: {
   { key: "trips", label: "Trips", icon: "map-outline", color: "#2563EB", route: "/(tabs)/trips" },
   { key: "customers", label: "Customers", icon: "people-outline", color: "#7C3AED", route: "/(tabs)/customers" },
   { key: "users", label: "Users", icon: "person-add-outline", color: "#16A34A", route: "/users" },
+  { key: "payments", label: "Payments", icon: "card-outline", color: "#0891B2", route: "/payments" },
   { key: "reports", label: "Reports", icon: "bar-chart-outline", color: "#0D9488", route: "/customer-report" },
   { key: "expenses", label: "Expenses", icon: "receipt-outline", color: "#DC2626", route: "/add-expense" },
   { key: "manage", label: "Manage", icon: "menu", color: "#3B82F6", route: "/manage" },

@@ -18,6 +18,7 @@ import { fullResync } from "../src/sync";
 import { useAuth } from "../src/auth";
 import type { User } from "../src/types";
 import { setSessionToken } from "../src/sessionToken";
+import { RegisterPaymentSheet } from "../src/RegisterPaymentSheet";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
@@ -49,6 +50,22 @@ export default function RegisterAdminScreen() {
   const { refresh, markSessionUnlocked } = useAuth();
   // Set when a Free Trial was auto-activated (no approval needed).
   const [trialUser, setTrialUser] = useState<User | null>(null);
+  // Razorpay checkout for paid plans picked at Registration.
+  const [payOpen, setPayOpen] = useState(false);
+  // Server sign-in (issues the session token) once the account is live.
+  const signInLive = async () => {
+    try {
+      const su = await apiSignIn(phone.trim(), pin.trim());
+      if (su?.sessionToken && (su.status || "active") === "active" && su.subscriptionExpiresAt) {
+        await setSessionToken(su.sessionToken);
+        setApiSession(su.sessionToken);
+        delete su.sessionToken;
+        setTrialUser(su as User);
+      }
+    } catch {
+      /* offline / still pending — falls back to the pending message */
+    }
+  };
   const insets = useSafeAreaInsets();
 
   // Responsive geometry mirrors the Login screen so both auth flows
@@ -226,17 +243,13 @@ export default function RegisterAdminScreen() {
       // server (issues the session token) so the user can jump straight
       // into the Dashboard.
       if (chosenPlan && chosenPlan.price === 0) {
-        try {
-          const su = await apiSignIn(phone.trim(), pin.trim());
-          if (su?.sessionToken && (su.status || "active") === "active" && su.subscriptionExpiresAt) {
-            await setSessionToken(su.sessionToken);
-            setApiSession(su.sessionToken);
-            delete su.sessionToken;
-            setTrialUser(su as User);
-          }
-        } catch {
-          /* offline / still pending — falls back to the pending message */
-        }
+        await signInLive();
+      }
+      // Paid plan → Razorpay checkout first; the account activates only
+      // after the server verifies the payment.
+      if (chosenPlan && chosenPlan.price > 0) {
+        setPayOpen(true);
+        return;
       }
       setPendingOpen(true);
     } catch (e: any) {
@@ -660,6 +673,21 @@ export default function RegisterAdminScreen() {
           Redesigned (client request, Oct 2026): LoadMaster wordmark,
           simple pending clock icon, navy/amber/white brand colours,
           prominent Back to Login button. */}
+      <RegisterPaymentSheet
+        visible={payOpen}
+        phone={phone.trim()}
+        pin={pin.trim()}
+        onPaid={async () => {
+          setPayOpen(false);
+          await signInLive();
+          setPendingOpen(true);
+        }}
+        onClose={() => {
+          // Pay later → account stays pending (shown as awaiting).
+          setPayOpen(false);
+          setPendingOpen(true);
+        }}
+      />
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
@@ -688,12 +716,16 @@ export default function RegisterAdminScreen() {
             </View>
 
             <Text style={styles.pendingTitle} maxFontSizeMultiplier={1.3}>
-              {trialUser ? "Free Trial Activated!" : "Registration Successful!"}
+              {trialUser
+                ? (trialUser.subscriptionPrice || 0) > 0
+                  ? "Subscription Activated!"
+                  : "Free Trial Activated!"
+                : "Registration Successful!"}
             </Text>
             <Text style={styles.pendingSub} testID={trialUser ? "ra-trial-active" : undefined}>
               {name.trim() ? `Thanks, ${name.trim().split(" ")[0]}! ` : ""}
               {trialUser
-                ? `Your ${trialUser.subscriptionPlanName || "Free Trial"} is active till ${fmtDay(trialUser.subscriptionExpiresAt)}. Start using LoadMaster right away.`
+                ? `Your ${trialUser.subscriptionPlanName || "Free Trial"}${(trialUser.subscriptionPrice || 0) > 0 ? " plan" : ""} is active till ${fmtDay(trialUser.subscriptionExpiresAt)}. Start using LoadMaster right away.`
                 : "Your account is awaiting approval. You'll be able to log in once approved."}
             </Text>
 

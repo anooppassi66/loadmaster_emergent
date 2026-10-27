@@ -4433,3 +4433,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Notifications: Super Admin 'Plans Ending' card matches bell badge (shared isPlanEndingSoon) (Jun 2026)
 - Super Admin Add User (role Admin): business name, business type, Gmail, subscription plan (PlanPickerSheet), confirm PIN; plan assigned immediately (reason 'Created by Super Admin') (Jun 2026)
 - Add User form: Recovery question section removed (Jun 2026)
+
+## Recent updates (fork session, Oct 2026)
+- Add Trip / Add User inputs use registration-style design (icon prop on Field/SelectRow/DateField).
+- Super Admin: tenant-filtered Manage Users + Business Details card; dashboard order Stats → Quick Sections → Subscriptions → Subscription Income; Payments screen (/payments).
+- Subscription plans per Business Type (vehicle_owner / material_supplier / both); registration shows only matching plans.
+- Business-type default permissions (Material Supplier: no vehicles/drivers; Create Bill OFF for all new admins; bottom-tab Create Bill hidden when OFF); backend 403 for disabled modules.
+- Free Trial auto-activates at registration (verified Gmail OTP); paid plans → Razorpay checkout at registration (RegisterPaymentSheet), server verifies & activates; login shows checkout for PAYMENT_PENDING.
+- Session tokens (Bearer) for users endpoints; PIN uniqueness removed (phone is the unique id).
+- Material Supplier trip forms hide driver/bhatta/vehicle/loading point; Quotation quick action for suppliers.
+- Subscription details moved from Home to Profile.
+- Pending: business data APIs (/sync, CRUD) still trust X-User-Id only; Razorpay webhook secret not set.
+- Super Admin Dashboard → Subscriptions card: each admin row has Manage chip → /admin-subscription/[id] (plan, days left, dates, history, online payments, Change/Extend/Renew sheet).

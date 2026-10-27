@@ -207,17 +207,21 @@ export function SuperAdminCenter({
             </View>
             <Pressable
               testID="sa-expiring-viewall"
-              onPress={() => router.push("/users")}
-              hitSlop={8}
+              onPress={() =>
+                expiring.length === 1
+                  ? router.push(`/admin-subscription/${expiring[0].a.id}` as any)
+                  : router.push("/users")
+              }
+              hitSlop={14}
             >
-              <Text style={s.linkText}>Manage</Text>
+              <Text style={s.linkText}>{expiring.length === 1 ? "Manage" : "View All"}</Text>
             </Pressable>
           </View>
           {expiring.map(({ a, s: sub }) => (
             <Pressable
               key={a.id}
               testID={`sa-expiring-${a.id}`}
-              onPress={() => router.push("/users")}
+              onPress={() => router.push(`/admin-subscription/${a.id}` as any)}
               style={({ pressed }) => [s.row, pressed && { opacity: 0.85 }]}
             >
               <View style={{ flex: 1 }}>
@@ -226,7 +230,9 @@ export function SuperAdminCenter({
                 </Text>
                 <Text style={s.rowMeta} numberOfLines={1}>
                   {sub.planLabel}
-                  {sub.expiresAt ? `  ends ${sub.expiresAt.slice(0, 10)}` : ""}
+                  {sub.expiresAt
+                    ? `  ends ${sub.expiresAt.slice(8, 10)}/${sub.expiresAt.slice(5, 7)}/${sub.expiresAt.slice(0, 4)}`
+                    : ""}
                 </Text>
               </View>
               <View
@@ -247,6 +253,10 @@ export function SuperAdminCenter({
                     ? "Expired"
                     : `${sub.remainingDays}d left`}
                 </Text>
+              </View>
+              <View style={s.manageChip} testID={`sa-expiring-manage-${a.id}`}>
+                <Text style={s.manageChipText}>Manage</Text>
+                <Ionicons name="chevron-forward" size={13} color={colors.brandPrimary} />
               </View>
             </Pressable>
           ))}
@@ -867,6 +877,22 @@ const s = StyleSheet.create({
   linkText: {
     ...type.meta,
     fontWeight: "700",
+    color: colors.brandPrimary,
+  },
+  manageChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    minHeight: 32,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  manageChipText: {
+    fontSize: 12,
+    fontWeight: "800",
     color: colors.brandPrimary,
   },
   backdrop: {

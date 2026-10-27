@@ -1,0 +1,59 @@
+{
+  "summary": "Tested paid plans at Registration with Razorpay TEST mode from start to finish (backend + UI). Backend pytest 11/11 passed: register-link (200 for a pending paid admin, returns orderId, an rzp.io url, amount 3999 and planName '6 Months'; 401 for a wrong PIN or unknown phone; 400 for an active account or the free plan), register-status (created / 404), Retry creates a new order, and all-orders (403 for anonymous users and Admins, 200 for Super Admin with all fields). We made two REAL Razorpay test-card payments (Visa 4386 2894 0766 0153, OTP 123456). (1) API path: polling register-status gave 'activated' 3 times and created exactly 1 subscription_history row (source razorpay, paymentId pay_TsrT1UsyfYQEQX). User went pending->active with start/expiry set. Signin returned a session token. A new register-link returned 400. (2) UI path on /register-admin: Vehicle Owner + 6 Months -> OTP -> Register -> ra-pay-sheet showed '6 Months · ₹3,999'. After payment the sheet auto-closed and showed 'Subscription Activated! ... active till 25/04/2027'. Go to Dashboard opened the tenant dashboard with a session token saved. Retry Payment (ra-pay-retry) creates a new link. Pay later (ra-pay-close) shows the 'awaiting approval' modal. Super Admin Quick Sections has the Payments tile (sa-section-payments) -> /payments lists business, user, phone, plan, amount, status, txn id, start and expiry correctly. Problems found: duplicate payment links when the sheet opens (intermittent, seen in 1 of 4 runs) plus a leaked poll interval; no way to resume payment after 'Pay later'; activation depends only on client polling (webhook secret not set); days are 180, not 182; no brute-force limit on register-link. No deprecated Expo packages found in package.json.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "Activation path (/api/billing/webhook, /api/signin, /api/billing/all-orders)", "issue": "RAZORPAY_WEBHOOK_SECRET is not set (webhook returns 503). Only the client's register-status polling triggers _check_order. If the user pays and the app is killed or closed before the poll, the order stays 'created' and the user stays pending forever. Signin returns 'awaiting Super Admin approval' and does not re-check the user's open orders. all-orders also does not re-check, so Super Admin sees 'Awaiting payment' for a payment that was actually made.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/billing/register-link", "issue": "No rate limit or lockout on wrong PINs: 7 wrong PINs in a row all returned 401 and none were blocked. This lets anyone guess PINs of pending admins and create unlimited Razorpay links. Reuse the signin _record_fail lockout here."},
+      {"endpoint": "_create_payment_link / register-link retry", "issue": "Earlier 'created' payment links for the same user are never cancelled when a new link is made (Retry) or after activation. A user who pays two open links is charged twice, and the second payment adds another 180 days."},
+      {"endpoint": "_plan_days", "issue": "vehicle_owner_six_months is stored as durationValue 6 x 30 = 180 days. The spec and the legacy constant ('six_months': 182) say 182. Expiry came out as +180 days (2026-10-27 -> 2027-04-25)."},
+      {"endpoint": "POST /api/billing/register-link", "issue": "Does not check that the plan's businessType matches the user's businessType, unlike create-link. Registration validates this earlier, so the risk is low."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RegisterPaymentSheet useEffect", "issue": "useEffect([visible, start]): start depends on check, which depends on onPaid. register-admin.tsx:680 passes onPaid/onClose as new inline arrows on every render, so any re-render of the parent while the sheet is open (e.g. setBusy(false) in createAdmin's finally) calls start() again. That creates another Razorpay link and opens another browser tab. Seen in 1 of 4 runs: 2 register-link calls and 2 popups (plink_TsrXsi5XS87tnl and plink_TsrXskqgQR9MJ4) on a single Register. The overlapping start() calls also overwrite timer.current, so one setInterval is never cleared and keeps polling an old order after Retry and after 'Pay later'. Fix: wrap onPaid/onClose in useCallback (or hold them in a ref), run the effect only when visible changes, and use a started-ref guard. Reference: /app/frontend/src/RegisterPaymentSheet.tsx:78 and /app/frontend/app/register-admin.tsx:680", "testID": "ra-pay-sheet", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Pay later -> resume payment", "issue": "After 'Pay later' the user gets 'awaiting approval'. Login then returns 'Your account is awaiting Super Admin approval'. No screen or button lets a pending paid-plan user open RegisterPaymentSheet again, so they can only wait for manual Super Admin approval. That goes against the 'no Super Admin approval' requirement.", "affected_testIDs": ["ra-pay-close", "ra-pending-go-login", "login-submit"]}
+    ],
+    "design_issues": [
+      {"screen": "register-admin success modal (after payment)", "issues": ["Wording: 'Your 6 Months is active till ...'. Should read 'Your 6 Months plan is active till ...'"]},
+      {"screen": "/payments", "issues": ["Duplicate 'Awaiting payment' rows (one per Retry or duplicate link) clutter the Super Admin list. Consider grouping by user or hiding superseded 'created' orders."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_102_register_payment.py",
+    "/app/backend/tests/iter102_pay_helper.py",
+    "/app/backend/tests/iter102_otp_loop.py",
+    "/app/test_reports/pytest/pytest_iter102.xml"
+  ],
+  "action_items": [
+    "HIGH: Fix RegisterPaymentSheet effect re-running (duplicate Razorpay links/popups + leaked interval). Use useCallback for onPaid/onClose in register-admin.tsx, depend the effect on [visible] only, and use a ref guard plus clearInterval for every timer.",
+    "HIGH: Make activation not depend on the client poll. Set RAZORPAY_WEBHOOK_SECRET and register the webhook (payment_link.paid). In /api/signin, re-check (_check_order) the open 'created' orders of a pending admin with a paid requestedPlan; optionally do the same in all-orders.",
+    "HIGH: Add a 'Complete Payment' resume path for pending paid-plan admins, e.g. Login shows RegisterPaymentSheet when signin returns pending with a paid requestedPlan.",
+    "MEDIUM: Rate-limit or lock out wrong PIN attempts on /api/billing/register-link.",
+    "MEDIUM: Cancel earlier 'created' Razorpay payment links (POST /payment_links/{id}/cancel) when a new link is created or an order is activated.",
+    "LOW: Decide 180 vs 182 days for 6-month plans (durationUnit months = 30 days).",
+    "LOW: Fix the 'Your 6 Months is active' wording."
+  ],
+  "critical_code_review_comments": [
+    "_activate_order_once uses an atomic find_one_and_update on status != activated. Idempotency verified: 3 polls -> 1 history row.",
+    "_check_order verifies status == paid and amount_paid == amountPaise. Good server-side verification.",
+    "register-status is unauthenticated, which is acceptable because activation is always re-verified with Razorpay. It only returns status and planName.",
+    "server.py is 4300+ lines and register-admin.tsx is about 1100 lines (>700). Consider splitting the billing routes into their own module."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_102_register_payment.py (new)",
+    "/app/backend/tests/iter102_pay_helper.py (new)",
+    "/app/backend/tests/iter102_otp_loop.py (new)"
+  ],
+  "success_rate": {"backend": "100% (11/11 pytest + real payment activation/idempotency verified)", "frontend": "85% (core flows pass; duplicate-link bug and missing payment resume path)"},
+  "seed_data_creation": "Created TEST_Pay*/TEST_RegPay* pending admins and billing orders, plus 2 real Razorpay TEST-mode payments (pay_TsrT1UsyfYQEQX, pay_TsrdyJJqhkZpag). All test users, orders, history rows, sessions and OTP docs were cleaned up (iter102_pay_helper.py cleanup). The pre-existing 'Testing 9912345678' activated order was left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Razorpay test checkout can be automated: page.goto(the rzp.io url) at 1920x1080, find the frame whose url contains 'checkout/public'. Click input[type=tel] and type a 10-digit phone (auto-advances; skipped when the link has the customer's contact). Click 'Cards', type 4386289407660153 / 1230 / 123, click get_by_test_id('bottom-cta-button'), 'Maybe later', then Enter OTP 123456 -> Continue. Popups opened by expo-web-browser on web did NOT render the checkout headlessly, so close them and open the url in context.new_page(). Registration OTP: run tests/iter102_otp_loop.py <gmail> in the background; Resend can return 429 (the backend then returns 502 on send-otp), so wait or switch the delivered+tag. The plan picker needs plan-option-<key> then plan-select. Run the pytest with -n0 (xdist breaks the shared STATE). Creating files in /app/backend/tests triggers a backend reload (WatchFiles).",
+  "rca_of_issue": "Duplicate links: RegisterPaymentSheet's useEffect deps [visible, start] change on every parent render because onPaid is an inline arrow in register-admin.tsx (start -> check -> onPaid). The re-render from setBusy(false) right after setPayOpen(true) calls start() a second time. Reproduced: 2 register-link requests and 2 browser popups on one Register (1 of 4 runs, timing-dependent), and the old poll interval kept running after 'Pay later'."
+}
