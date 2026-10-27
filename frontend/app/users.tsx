@@ -551,7 +551,7 @@ export default function UsersScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title="Manage Users"
-        subtitle="Passwords must be unique within a role"
+        subtitle="Each user signs in with their phone number and PIN"
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}

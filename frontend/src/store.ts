@@ -3,6 +3,8 @@ import type { Attendance, AttendanceStatus, Customer, Driver, DriverBhatta, Expe
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
+import { setApiSession } from "./api";
+import { setSessionToken } from "./sessionToken";
 
 const K = {
   customers: "gsm:customers",
@@ -2236,28 +2238,7 @@ export async function addUser(input: {
   if (list.some((u) => normalizePhone(u.phone) === p)) {
     throw new Error("A user with this phone already exists");
   }
-  if (list.some((u) => u.role === input.role && verifyPinLocal(input.pin, u))) {
-    // Drivers are scoped per admin — an admin's driver PIN must not
-    // clash with another driver already under the SAME admin, but it
-    // is fine for two different admins' drivers to share the same
-    // 4-digit PIN (each admin only knows their own drivers).
-    if (input.role !== "driver") {
-      throw new Error(
-        `Another ${input.role.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
-      );
-    }
-    const clashSameAdmin = list.some(
-      (u) =>
-        u.role === "driver" &&
-        (u.createdBy || null) === (input.createdBy ?? null) &&
-        verifyPinLocal(input.pin, u),
-    );
-    if (clashSameAdmin) {
-      throw new Error(
-        "Another driver of yours already uses this password. Please choose a different 4-digit PIN.",
-      );
-    }
-  }
+  // PINs need not be unique — the phone number identifies the account.
   const q = (input.securityQuestion || "").trim() || undefined;
   const a = (input.securityAnswer || "").trim();
   // Store BOTH the plaintext PIN (so Super Admins can view it in the
@@ -2330,31 +2311,12 @@ export async function updateUser(
   const list = await listUsers();
   const target = list.find((u) => u.id === id);
   if (!target) return;
-  const nextRole = patch.role ?? target.role;
-  // If the patch changes the PIN, verify uniqueness across the target
-  // role using bcrypt-aware comparison, then hash locally so the cached
-  // record matches what the backend will store.
+  // If the patch changes the PIN, hash locally so the cached record
+  // matches what the backend will store (PINs need not be unique).
   let pinPlainForWire: string | undefined;
   const localPatch: Record<string, any> = { ...patch };
   if (typeof patch.pin === "string" && patch.pin.trim()) {
     const newPinPlain = patch.pin.trim();
-    const dup = list.find(
-      (u) =>
-        u.id !== id &&
-        u.role === nextRole &&
-        // Drivers scope their PIN check per-admin so different admins'
-        // drivers can share the same 4-digit PIN.
-        (nextRole !== "driver" ||
-          (u.createdBy || null) === (target.createdBy || null)) &&
-        verifyPinLocal(newPinPlain, u),
-    );
-    if (dup) {
-      throw new Error(
-        nextRole === "driver"
-          ? "Another driver of yours already uses this password. Please choose a different 4-digit PIN."
-          : `Another ${nextRole.replace("_", " ")} already uses this password. Please choose a different 4-digit password.`,
-      );
-    }
     pinPlainForWire = newPinPlain;
     localPatch.pinHash = hashPinLocal(newPinPlain);
     // Retain the plaintext locally too — Super Admins can view it in
@@ -2680,6 +2642,8 @@ export async function updateUserSubscription(
 export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);
   await AsyncStorage.removeItem(K.sessionUser);
+  await setSessionToken(null);
+  setApiSession(null);
 }
 
 // ------------------ Supervisor Advance & Expense Ledger ------------------

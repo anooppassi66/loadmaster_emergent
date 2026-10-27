@@ -789,6 +789,7 @@ class SignInIn(BaseModel):
     phone: str
     pin: str
     role: Optional[str] = None  # kept for backwards compat, ignored
+    deviceId: Optional[str] = None
 
 
 class BootstrapIn(BaseModel):
@@ -933,6 +934,82 @@ def serialize_user_public(doc: Dict[str, Any]) -> Dict[str, Any]:
     clean = strip_mongo_id(doc)
     clean.pop("securityAnswerHash", None)
     return clean
+
+
+# ---------- Session tokens (server-verified sign-in) ----------
+# /signin (and /2fa/verify for the Super Admin) issues an opaque random
+# token; only its SHA-256 is stored. Sensitive user endpoints require it
+# as `Authorization: Bearer <token>` — the X-User-Id header alone is never
+# trusted for them.
+SESSION_TTL = timedelta(days=30)
+
+
+def _token_hash(raw: str) -> str:
+    import hashlib
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+async def _issue_session(uid: str) -> str:
+    import secrets
+    raw = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    await db.sessions.insert_one({
+        "tokenHash": _token_hash(raw),
+        "uid": uid,
+        "createdAt": now,
+        "expiresAt": now + SESSION_TTL,
+    })
+    return raw
+
+
+async def session_user(
+    authorization: Optional[str] = Header(default=None),
+) -> Optional[Dict[str, Any]]:
+    """User behind a valid Bearer session token, else None."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    raw = authorization.split(" ", 1)[1].strip()
+    if len(raw) < 32:
+        return None
+    s = await db.sessions.find_one({"tokenHash": _token_hash(raw)})
+    if not s:
+        return None
+    exp = s.get("expiresAt")
+    if isinstance(exp, datetime) and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if not exp or exp < datetime.now(timezone.utc):
+        return None
+    u = await db.users.find_one({"id": s["uid"]})
+    if not u or u.get("disabled"):
+        return None
+    return u
+
+
+def _users_visible_to(me: Dict[str, Any], rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Scope + redact the users list for the signed-in user.
+    - Super Admin: everyone, including the recoverable 4-digit PIN.
+    - Admin: self + own supervisors/drivers (PIN hash kept so they can
+      sign in offline on the admin's shared device), no plaintext PIN.
+    - Supervisor / Driver: self (with hash) + own admin & teammates
+      (names/roles only, no PIN data)."""
+    role = me.get("role")
+    out: List[Dict[str, Any]] = []
+    if role == "super_admin":
+        return [serialize_user_public(r) for r in rows]
+    tenant = me["id"] if role == "admin" else me.get("createdBy")
+    for r in rows:
+        mine = r.get("id") == me["id"]
+        in_tenant = r.get("id") == tenant or r.get("createdBy") == tenant
+        if not (mine or in_tenant):
+            continue
+        if r.get("role") == "super_admin":
+            continue
+        u = serialize_user_public(r)
+        u.pop("pin", None)
+        if not mine and not (role == "admin" and r.get("createdBy") == me["id"]):
+            u.pop("pinHash", None)
+        out.append(u)
+    return out
 
 
 # Simple in-memory rate limiter (per-process, MVP)
@@ -1251,10 +1328,19 @@ async def backfill_trip_denorm():
     return {"updated": updated, "total": len(trips)}
 
 
+@api.get("/setup-status")
+async def setup_status():
+    """Public: whether any account exists yet (Login shows Register vs
+    first-time Super Admin setup). Reveals no user data."""
+    return {"hasUsers": (await db.users.count_documents({}, limit=1)) > 0}
+
+
 @api.post("/users/cleanup-duplicates")
-async def cleanup_user_duplicates():
+async def cleanup_user_duplicates(me: Optional[Dict[str, Any]] = Depends(session_user)):
     """Admin utility: keep the OLDEST record for each phoneNorm. Multiple
     super_admins are allowed and will not be trimmed."""
+    if not me or me.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can run this")
     all_users = await db.users.find({}).to_list(length=10000)
     # Sort by createdAt (fallback to id) ascending — oldest first.
     all_users.sort(key=lambda u: (u.get("createdAt") or "", u.get("id") or ""))
@@ -1357,7 +1443,18 @@ async def signin(body: SignInIn):
         )
     _clear_fails(lock_key)
     await _log(match["id"], True, "OK")
-    return serialize_user_public(match)
+    out = serialize_user_public(match)
+    if (match.get("role") or "") != "super_admin":
+        out.pop("pin", None)
+    # Super Admin on an untrusted device gets the token only after 2FA.
+    needs_2fa = (
+        match.get("role") == "super_admin"
+        and "@" in (match.get("gmail") or "")
+        and (body.deviceId or "") not in (match.get("trustedDevices") or [])
+    )
+    if not needs_2fa:
+        out["sessionToken"] = await _issue_session(match["id"])
+    return out
 
 
 @api.get("/signin-events")
@@ -1484,20 +1581,8 @@ async def forgot_reset(body: ForgotResetIn):
     user = await db.users.find_one({"id": entry["userId"]})
     if not user:
         raise HTTPException(404, "User not found")
-    # Prevent duplicate PIN within role — bcrypt-aware lookup. For
-    # drivers, scope by createdBy so different admins' drivers can
-    # share the same PIN.
-    dup = await _find_user_by_role_and_pin(
-        user["role"],
-        new_pin,
-        exclude_id=user["id"],
-        created_by=user.get("createdBy") if user["role"] == "driver" else None,
-    )
-    if dup:
-        raise HTTPException(
-            400,
-            f"Another {user['role'].replace('_', ' ')} already uses this password. Pick a different PIN.",
-        )
+    # PINs need not be unique — sign-in is phone + PIN, so the phone
+    # number identifies the account.
     await db.users.update_one(
         {"id": user["id"]},
         {
@@ -1730,16 +1815,29 @@ async def forgot_verify_otp(body: ForgotOtpVerifyIn):
 # ---------- Users ----------
 
 @api.get("/users")
-async def list_users():
+async def list_users(me: Optional[Dict[str, Any]] = Depends(session_user)):
+    if not me:
+        raise HTTPException(401, "Sign in required")
     users = await db.users.find({}).sort("createdAt", 1).to_list(1000)
-    return [serialize_user_public(u) for u in users]
+    return _users_visible_to(me, users)
 
 
 @api.post("/users")
 async def create_user(
     body: UserCreate,
-    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    actor: Optional[Dict[str, Any]] = Depends(session_user),
 ):
+    # Without a signed-in session only self-registration (role admin,
+    # forced pending below) is possible.
+    if not actor and body.role != "admin":
+        raise HTTPException(401, "Sign in required")
+    if actor and actor.get("role") not in ("super_admin", "admin") and body.role != "driver":
+        raise HTTPException(403, "You are not allowed to create this user")
+    # Admins add only their own supervisors / drivers.
+    if actor and actor.get("role") == "admin":
+        if body.role not in ("supervisor", "driver"):
+            raise HTTPException(403, "Admins can add only supervisors and drivers")
+        body.createdBy = actor["id"]
     # Enforce single Super Admin: only one super_admin can ever exist.
     if body.role == "super_admin":
         existing = await db.users.find_one({"role": "super_admin"})
@@ -1762,26 +1860,8 @@ async def create_user(
     dup_phone = await db.users.find_one({"phoneNorm": p})
     if dup_phone:
         raise HTTPException(400, "A user with this phone already exists")
-    # Prevent duplicate pin within role. Only enforced when the caller
-    # supplied a plaintext PIN — a pre-hashed `pinHash` cannot be
-    # compared against other hashed users without the plaintext.
-    if raw_pin:
-        dup_pin = await _find_user_by_role_and_pin(
-            body.role,
-            raw_pin,
-            # Drivers are scoped per-admin — otherwise every admin's
-            # drivers would compete for the same 40 000 possible PINs.
-            created_by=body.createdBy if body.role == "driver" else None,
-        )
-        if dup_pin:
-            raise HTTPException(
-                400,
-                (
-                    "Another driver of yours already uses this password."
-                    if body.role == "driver"
-                    else f"Another {body.role.replace('_', ' ')} already uses this password."
-                ),
-            )
+    # No PIN-uniqueness check: accounts are identified by phone (unique,
+    # above) + their own id; comparing PINs across users would leak them.
     # Free Trial is allowed ONCE per Gmail (phone is already unique).
     # Super Admin adding a user by hand may grant Free Trial freely — the
     # once-only rule applies to self-registration only.
@@ -1911,18 +1991,28 @@ async def create_user(
             asyncio.create_task(_notify_super_admin_new_admin(doc))
         except Exception as e:
             logging.warning("Could not schedule Super Admin notif: %s", e)
-    return serialize_user_public(doc)
+    out = serialize_user_public(doc)
+    if not (actor and actor.get("role") == "super_admin"):
+        out.pop("pin", None)
+    return out
 
 
 @api.patch("/users/{uid}")
 async def update_user(
     uid: str,
     body: UserPatch,
-    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    actor: Optional[Dict[str, Any]] = Depends(session_user),
 ):
+    if not actor:
+        raise HTTPException(401, "Sign in required")
     target = await db.users.find_one({"id": uid})
     if not target:
         raise HTTPException(404, "User not found")
+    # Ownership: Super Admin → anyone; others → self or users they created.
+    if actor.get("role") != "super_admin" and not (
+        actor["id"] == uid or target.get("createdBy") == actor["id"]
+    ):
+        raise HTTPException(403, "You are not allowed to edit this user")
     raw = body.model_dump(exclude_unset=True)
     # Subscription fields change ONLY through /users/{uid}/subscription
     # (Super Admin) — silently drop them from generic user edits.
@@ -1930,6 +2020,10 @@ async def update_user(
         raw.pop(k, None)
     if not actor or actor.get("role") != "super_admin":
         raw.pop("subscriptionAutoDisable", None)
+        # Admins can't change their own feature access / business type.
+        if actor["id"] == uid:
+            raw.pop("permissions", None)
+            raw.pop("businessType", None)
         # Only the Super Admin may activate/reject accounts or grant the
         # admin / super_admin roles.
         if "status" in raw and raw.get("status") != target.get("status"):
@@ -1959,21 +2053,6 @@ async def update_user(
         if raw_pin:
             if not re.fullmatch(r"\d{4}", raw_pin):
                 raise HTTPException(400, "PIN must be exactly 4 digits")
-            dup = await _find_user_by_role_and_pin(
-                new_role,
-                raw_pin,
-                exclude_id=uid,
-                created_by=target.get("createdBy") if new_role == "driver" else None,
-            )
-            if dup:
-                raise HTTPException(
-                    400,
-                    (
-                        "Another driver of yours already uses this password."
-                        if new_role == "driver"
-                        else f"Another {new_role.replace('_', ' ')} already uses this password."
-                    ),
-                )
             # Persist BOTH the hash (used for authentication) and the
             # plaintext (surfaced to Super Admins who want to recover
             # a forgotten PIN).
@@ -2062,7 +2141,10 @@ async def update_user(
                     )
             except Exception as e:
                 logger.warning("business_settings sync failed for %s: %s", uid, e)
-    return serialize_user_public(updated)
+    out = serialize_user_public(updated)
+    if actor.get("role") != "super_admin":
+        out.pop("pin", None)
+    return out
 
 
 # ---------- Subscription plan catalogue (managed by Super Admin) ----------
@@ -2393,7 +2475,7 @@ async def update_subscription_plan(
 async def update_user_subscription(
     uid: str,
     body: SubscriptionActionIn,
-    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    actor: Optional[Dict[str, Any]] = Depends(session_user),
 ):
     if not actor or actor.get("role") != "super_admin":
         raise HTTPException(403, "Only the Super Admin can change subscriptions")
@@ -2721,6 +2803,10 @@ async def get_me(actor: Optional[Dict[str, Any]] = Depends(require_active_user))
     if not actor:
         raise HTTPException(401, "Not signed in")
     out = serialize_user_public(actor)
+    # Identity here comes from the X-User-Id header only — never return
+    # PIN data on it.
+    out.pop("pin", None)
+    out.pop("pinHash", None)
     out["subscriptionBlocked"] = await _blocked_reason(actor["id"])
     out["serverTime"] = now_iso()
     return out
@@ -2766,8 +2852,21 @@ async def get_subscription_history(
 
 
 @api.delete("/users/{uid}")
-async def delete_user(uid: str):
+async def delete_user(uid: str, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    if not me:
+        raise HTTPException(401, "Sign in required")
+    target = await db.users.find_one({"id": uid})
+    if not target:
+        return {"ok": True}
+    if target.get("role") == "super_admin":
+        raise HTTPException(403, "The Super Admin account can't be deleted")
+    allowed = me.get("role") == "super_admin" or (
+        me.get("role") == "admin" and target.get("createdBy") == me["id"]
+    )
+    if not allowed:
+        raise HTTPException(403, "You are not allowed to delete this user")
     await db.users.delete_one({"id": uid})
+    await db.sessions.delete_many({"uid": uid})
     return {"ok": True}
 
 
@@ -3342,7 +3441,7 @@ async def purge_deleted_records(
 # ---------- Delta sync ----------
 
 @api.get("/sync")
-async def sync(since: Optional[str] = None):
+async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depends(session_user)):
     """Return all entities updated since given ISO timestamp (or all if not set).
     Frontend polls this every ~15s to keep devices in sync.
     """
@@ -3354,8 +3453,11 @@ async def sync(since: Optional[str] = None):
         return [strip_mongo_id(r) for r in rows]
 
     async def _fetch_users() -> List[Dict[str, Any]]:
+        # Users (and their PIN data) only for a signed-in session.
+        if not me:
+            return []
         rows = await db.users.find(q).to_list(5000)
-        return [serialize_user_public(r) for r in rows]
+        return _users_visible_to(me, rows)
 
     return {
         "serverTime": now_iso(),
@@ -3800,6 +3902,11 @@ async def verify_2fa_code(payload: TwoFaVerifyIn):
         _2FA_STORE.pop(key, None)
         raise HTTPException(status_code=400, detail="Code expired. Request a new one.")
     if (payload.code or "").strip() != entry["code"]:
+        # Max 5 wrong codes per challenge — then a fresh code is needed.
+        entry["fails"] = int(entry.get("fails") or 0) + 1
+        if entry["fails"] >= 5:
+            _2FA_STORE.pop(key, None)
+            raise HTTPException(status_code=400, detail="Too many wrong codes. Request a new one.")
         raise HTTPException(status_code=400, detail="Incorrect verification code")
     _2FA_STORE.pop(key, None)
     # Trust this device from now on. Also record human-readable
@@ -3833,13 +3940,19 @@ async def verify_2fa_code(payload: TwoFaVerifyIn):
     updated = await db.users.find_one({"id": payload.userId})
     if not updated:
         raise HTTPException(status_code=404, detail="User not found")
-    return {"ok": True, "user": strip_mongo_id(updated)}
+    return {
+        "ok": True,
+        "user": serialize_user_public(updated),
+        "sessionToken": await _issue_session(payload.userId),
+    }
 
 
 @api.get("/2fa/trusted-devices/{user_id}")
-async def list_trusted_devices(user_id: str):
+async def list_trusted_devices(user_id: str, me: Optional[Dict[str, Any]] = Depends(session_user)):
     """List every trusted device for a user together with the metadata
     captured on 2FA verify. Used by the Super Admin Profile screen."""
+    if not me or (me["id"] != user_id and me.get("role") != "super_admin"):
+        raise HTTPException(401, "Sign in required")
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -3907,10 +4020,12 @@ async def touch_trusted_device(
 
 
 @api.delete("/2fa/trusted-devices/{user_id}/{device_id}")
-async def revoke_trusted_device(user_id: str, device_id: str):
+async def revoke_trusted_device(user_id: str, device_id: str, me: Optional[Dict[str, Any]] = Depends(session_user)):
     """Revoke a specific trusted device. Next sign-in from that device
     forces a fresh 2FA email challenge. Returns the updated list so the
     UI can update without a round-trip."""
+    if not me or (me["id"] != user_id and me.get("role") != "super_admin"):
+        raise HTTPException(401, "Sign in required")
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -4036,6 +4151,15 @@ async def _backfill_business_settings_from_admin_user():
             "Backfilled business_settings.businessName from user record on %d admin(s)",
             updated,
         )
+
+
+@app.on_event("startup")
+async def _session_indexes():
+    try:
+        await db.sessions.create_index("tokenHash", unique=True)
+        await db.sessions.create_index("expiresAt", expireAfterSeconds=0)
+    except Exception as e:
+        logger.warning("session index setup failed: %s", e)
 
 
 @app.on_event("startup")

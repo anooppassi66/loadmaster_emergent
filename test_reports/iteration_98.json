@@ -1,0 +1,52 @@
+{
+  "summary": "Tested the session-token security fix on the backend and the frontend. Backend: all 23 in-scope pytest checks passed. These cover GET /users (401 for anonymous, X-User-Id only, random token and short token; super admin sees everyone with PINs; admin Ravi sees only himself plus his own users with no 'pin'; scoping for supervisors and drivers), /sync users scoping (empty without a token, other entities still returned), DELETE /users (401 for anonymous; 403 for super admin deleting the super admin, admin deleting another admin, and supervisor deleting; 200 for admin deleting his own supervisor, which also revokes that supervisor's token), /me has no pin or pinHash, super admin /signin on an untrusted or missing deviceId returns no sessionToken, and /2fa/verify with nothing pending returns 400 with no token. Two extra security probes FAILED. These are new critical gaps that still leak or change PINs without login: (1) anonymous PATCH /api/users/s1 with body {} returns the Super Admin's plaintext pin (1111), and anonymous PATCH {pin} changes any user's PIN, after which /signin hands out a session token (account takeover); (2) GET /api/2fa/trusted-devices/{uid} needs no auth. Frontend: these work: Ravi online login (token stored and Bearer sent on /sync, /me and /business-settings), Manage Users, logout clears the token and re-login works, super admin login on trusted device e2e-test-device-1 with Users list (9 rows) and PIN visible in the edit modal, supervisor login, driver login (needs a linked Driver record), the Free Trial registration flow through Go to Dashboard with a token, and an old session with no token being bounced to login once. Two frontend regressions: (a) OFFLINE LOGIN IS BROKEN — the cached-hash fallback shows 'Welcome, Ravindar' and then immediately returns to Login, because finalizeLogin calls refresh() in auth.tsx, which signs out any session without a token; (b) on a fresh device the Login screen shows 'Create Super Admin' instead of 'Register as Admin', because anonymous /sync now returns users [] so hasAnyUser() is false. No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/users/{uid}", "issue": "No authentication required: anonymous PATCH with body {} returns the full user document including the plaintext 'pin' (verified for the Super Admin s1, pin 1111). Anonymous PATCH {\"pin\":\"9137\"} changed a TEST user's PIN, and /signin then issued a sessionToken. This is account takeover of any user, including the Super Admin. It uses require_active_user (X-User-Id only, actor None allowed) and returns serialize_user_public. Needs session_user plus role/ownership checks, and the response should be redacted like _users_visible_to.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/users", "issue": "Anonymous create is allowed (role=admin created with 200), and the response echoes the plaintext pin. Should require a session token (except the registration path).", "priority": "HIGH"},
+      {"endpoint": "POST /api/users/cleanup-duplicates", "issue": "Unauthenticated and destructive: it deletes users (code review only, not executed). Needs a super_admin session or should be removed.", "priority": "HIGH"},
+      {"endpoint": "POST /api/2fa/verify", "issue": "Issues a Super Admin sessionToken with only userId+deviceId+code (no PIN proof), and there is no limit on wrong attempts (the entry is not invalidated on a bad code) during the 300s window. Anyone can call /2fa/send for 's1' and then brute-force the 6-digit code to get a token. Add an attempt counter and bind verify to a recent successful PIN signin (a pending-2FA nonce returned by /signin).", "priority": "HIGH"},
+      {"endpoint": "GET/DELETE /api/2fa/trusted-devices/{uid}", "issue": "No auth: anyone can list the Super Admin's trusted deviceIds (lets an attacker with the PIN skip 2FA) or revoke them.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/users/{uid}/subscription, POST /api/users", "issue": "The response comes from serialize_user_public, so it includes the plaintext pin. It is guarded by an X-User-Id super_admin check, but X-User-Id: s1 is spoofable."},
+      {"endpoint": "PIN change", "issue": "Changing or resetting a PIN does not revoke existing sessions, and there is no /logout endpoint to revoke the server session on signOut."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Login (fresh device)", "issue": "A fresh install at /login shows the 'Create Super Admin' button (login-open-onboarding) instead of 'Register as Admin', because anonymous /sync now returns users [] and hasAnyUser() is false (login.tsx:125,548).", "testID": "login-open-onboarding", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Offline login", "issue": "Offline fallback (verifyLogin) succeeds and shows the 'Welcome' toast, then the user is immediately bounced back to Login. finalizeLogin -> refresh() (auth.tsx:46-52) signs out whenever there is no token, and offline login never has one. Fix: keep the previous token when signing in offline, or only bounce tokenless sessions once via a migration flag, and not right after an explicit offline sign-in.", "affected_testIDs": ["login-submit"]},
+      {"flow": "Expired/revoked token", "issue": "The client has no 401 handling. With an invalid token, fullResync gets users [] and overwrites the local users cache (sync.ts:372), so Manage Users goes empty with no prompt to sign in again. Should detect 401 on /users (or a flag from sync) and sign out.", "affected_testIDs": []},
+      {"flow": "Delete user", "issue": "pushDelete queues 403 'not allowed' responses in the outbox and retries them forever. isPermanent (sync.ts:239) does not match /not allowed|can't be deleted|Sign in required/, and the local row is removed even though the server refused.", "affected_testIDs": []}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_98_session_tokens.py", "/app/test_reports/pytest/pytest_iter98.xml"],
+  "action_items": [
+    "CRITICAL: Secure PATCH /api/users/{uid}: require a Bearer session (session_user), allow only super_admin, self, or the admin owner (createdBy == me), and redact pin and pinHash in the response for non-super-admins. Today anonymous callers can read the Super Admin PIN and change anyone's PIN.",
+    "Secure POST /api/users (session required, except the self-registration path), POST /api/users/cleanup-duplicates (super_admin only), and GET/DELETE /api/2fa/trusted-devices/* (self or super_admin session).",
+    "Harden /2fa/verify: cap wrong attempts (for example 5, then invalidate the code), and require a short-lived pending-2FA nonce issued by a successful /signin, so a token can't be obtained without the PIN.",
+    "Fix the offline login regression in auth.tsx refresh() / login.tsx finalizeLogin: don't sign out right after a successful offline sign-in (or keep the existing token).",
+    "Fix the fresh-device Login screen showing 'Create Super Admin': base anyUser on a public server check (for example a /setup-status endpoint that says whether a super admin exists) instead of the local users cache.",
+    "Handle 401 (invalid or expired token) on the client: sign out and send the user to Login, and don't wipe the users cache with an empty list from an unauthenticated sync.",
+    "Add 403 'not allowed' messages to isPermanent in sync.ts, and roll back the local delete when the server refuses.",
+    "Update /app/memory/test_credentials.md: Giri's PIN 2222 fails (401) and Sathi is now DISABLED (403)."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 4262 lines; split auth/session, users, 2FA and sync into routers.",
+    "serialize_user_public returns the plaintext pin by design. Every endpoint other than list_users/sync (PATCH /users, POST /users, /users/{uid}/subscription, /2fa/verify) still returns it unredacted.",
+    "session_user and _users_visible_to look correct. The sessions TTL index on expiresAt and the unique tokenHash index exist (server.py:4158).",
+    "Super admin /signin response still includes trustedDevices and pin before 2FA. That is acceptable because the PIN was already proven, but it leaks the trusted deviceIds."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_98_session_tokens.py"],
+  "success_rate": {"backend": "100% in scope (23/23); 2 additional security probes failed (25 total)", "frontend": "80% (8/10 flows)"},
+  "seed_data_creation": "Temporary TEST_ supervisor, driver (plus a linked Driver record) and a TEST_Reg98 free-trial admin (gmail delivered+t98ui@resend.dev) were created. All were deleted along with their sessions, trial_registry and subscription_history rows. Old TEST_ driver records were also purged. 0 TEST_ users remain.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Super Admin token without OTP: sign in with deviceId 'e2e-test-device-1' (already trusted). In the UI, set localStorage 'gsm:device_id'='e2e-test-device-1' before logging in. The token is stored in localStorage 'gsm_session_token'. Giri's PIN 2222 is invalid and Sathi is disabled, so create TEST_ supervisor/driver users under Ravi through POST /api/users with X-User-Id. A driver needs a Driver record plus user.driverId, otherwise driver-dashboard signs them out. Free Trial UI flow: use gmail delivered+tag@resend.dev and run a background loop that overwrites db.otp_codes.code with a fixed value. Use setsid so the bash call doesn't hang.",
+  "rca_of_issue": "Offline login: login.tsx:190 verifyLogin -> token=null -> finalizeLogin -> refresh() -> auth.tsx:49 'if (u && !token) signOut()' -> back to Login. Fresh-device 'Create Super Admin': /sync without a token returns users [] -> local users cache empty -> hasAnyUser() false -> login.tsx:548 renders the onboarding button. PIN leak: PATCH /users/{uid} (server.py:2007) depends on require_active_user, which returns None for anonymous callers and still proceeds, and it returns serialize_user_public (keeps the pin)."
+}

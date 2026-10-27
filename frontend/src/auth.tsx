@@ -1,8 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { User, UserPermissions, UserRole } from "./types";
 import { SUPERVISOR_KEY_REQUIRES } from "./types";
-import { getCurrentUser } from "./store";
-import { setApiActor } from "./api";
+import { getCurrentUser, signOut } from "./store";
+import { setApiActor, setApiSession } from "./api";
+import { getSessionToken } from "./sessionToken";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const TOKEN_MIGRATED = "gsm:session_token_migrated";
 
 type AuthCtx = {
   user: User | null;
@@ -41,7 +45,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionUnlocked, setSessionUnlocked] = useState(false);
 
   const refresh = useCallback(async () => {
-    const u = await getCurrentUser();
+    let u = await getCurrentUser();
+    const token = await getSessionToken();
+    // One-time migration: sessions from before server-verified sign-in
+    // have no token — sign in once more so the server can issue one.
+    // (Later offline sign-ins legitimately have no token; they're kept.)
+    if (u && !token && !(await AsyncStorage.getItem(TOKEN_MIGRATED))) {
+      await signOut();
+      u = null;
+    }
+    await AsyncStorage.setItem(TOKEN_MIGRATED, "1");
+    setApiSession(token);
     setUser(u);
     // Keep the API layer's actor id in sync so every backend call
     // carries the X-User-Id header for the disabled-account guard.

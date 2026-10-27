@@ -13,14 +13,15 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { addUser, commitSignIn, listUsers } from "../src/store";
+import { addUser, commitSignIn } from "../src/store";
 import { fullResync } from "../src/sync";
 import { useAuth } from "../src/auth";
 import type { User } from "../src/types";
+import { setSessionToken } from "../src/sessionToken";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
-import { apiGetSubscriptionPlans, plansForBiz, type SubPlanInfo } from "../src/api";
+import { apiGetSubscriptionPlans, apiSignIn, plansForBiz, setApiSession, type SubPlanInfo } from "../src/api";
 import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 
 // LoadMaster brand colours for the registration-success popup (client
@@ -221,19 +222,20 @@ export default function RegisterAdminScreen() {
         businessType: bizType,
         requestedPlan: planKey,
       } as any);
-      // Free Trial goes live instantly on the server — pull the active
-      // account so the user can jump straight into the Dashboard.
+      // Free Trial goes live instantly on the server — sign in through the
+      // server (issues the session token) so the user can jump straight
+      // into the Dashboard.
       if (chosenPlan && chosenPlan.price === 0) {
         try {
-          await fullResync();
+          const su = await apiSignIn(phone.trim(), pin.trim());
+          if (su?.sessionToken && (su.status || "active") === "active" && su.subscriptionExpiresAt) {
+            await setSessionToken(su.sessionToken);
+            setApiSession(su.sessionToken);
+            delete su.sessionToken;
+            setTrialUser(su as User);
+          }
         } catch {
-          /* offline — falls back to the pending message */
-        }
-        const live = (await listUsers()).find(
-          (u) => u.phone.replace(/\D/g, "").slice(-10) === phone.replace(/\D/g, "").slice(-10),
-        );
-        if (live && (live.status || "active") === "active" && live.subscriptionExpiresAt) {
-          setTrialUser(live);
+          /* offline / still pending — falls back to the pending message */
         }
       }
       setPendingOpen(true);
@@ -701,6 +703,11 @@ export default function RegisterAdminScreen() {
                 setPendingOpen(false);
                 if (trialUser) {
                   await commitSignIn(trialUser);
+                  try {
+                    await fullResync();
+                  } catch {
+                    /* offline is ok */
+                  }
                   await refresh();
                   markSessionUnlocked();
                   router.replace("/(tabs)");

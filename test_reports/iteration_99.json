@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 99 tested two things: PINs no longer have to be unique, and the remaining session/ownership security gaps. Backend: all 17 in-scope pytest checks passed. (1) Anonymous admin registration with Ravi's PIN 2288 succeeds with status forced to pending and no pin in the response. Super Admin adding a supervisor with 2288 and a driver with 1111 succeeds. Ravi adding a supervisor with 2288 succeeds, both accounts log in with 2288 and each phone gets its own account, and PATCH to PIN 1111 returns 200. (2) A duplicate phone on create or patch still returns 400 'A user with this phone already exists'. (3) PATCH: anonymous 401, spoofed X-User-Id 401, cross-tenant (s1, Balaji) 403, PIN hidden unless the caller is Super Admin. Creating a supervisor or driver anonymously returns 401 and a supervisor creating a supervisor returns 403. cleanup-duplicates returns 403 for anonymous and for an admin. POST /users/{uid}/subscription returns 403 without a Super Admin session. trusted-devices list/revoke return 401 for anonymous and for another user. /setup-status returns {hasUsers:true}. 2FA locks out after 5 wrong codes. Two report-only probes FAILED (new findings): an admin can create an ACTIVE admin, and an admin can create a supervisor under another tenant's createdBy. Separate pre-existing CRITICAL finding: business entity endpoints (/api/sync, /api/trips, /api/customers ...) need no auth at all. Anonymous GET returns every tenant's data, and anonymous POST and DELETE /api/customers work, with cascade delete. Frontend (375x667): /register-admin with PIN 2288 shows no PIN error and the flow continues to OTP and then 'Registration Successful' (pending). A fresh device shows 'Register as Admin' (login-open-register-admin), not 'Create Super Admin', and first launch goes to /register-admin. Offline login regression is FIXED: after online login and logout, an offline login with Ravi stays on Home for more than 15s. Ravi in Manage Users added a supervisor with PIN 1111 (POST 200), then edited it (PATCH 200) and deleted it (DELETE 200). NEW integration issue: after an offline login with no token, the app never gets a session token when the network returns. Adding a supervisor then gets POST /users 401, but the UI shows the user as created (local only, not on the server) with no error. Stale copy: the Manage Users subtitle still says 'Passwords must be unique within a role'. No deprecated Expo packages were checked or changed in this iteration (iteration 98 reported none).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/sync, GET/POST/DELETE /api/customers, /api/trips (and other entity routes)", "issue": "No authentication on business data. Anonymous GET /api/sync returns every tenant's data (69 customers, 80 trips, 45 payments, 182 expenses...). Anonymous POST /api/customers creates a record (adminId null), and anonymous DELETE /api/customers/{id} deletes it with cascade delete of trips/payments/quotes/bills. This was already there before this iteration, but it is the biggest remaining security hole.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/users (actor=admin)", "issue": "An admin session can create role='admin' with status 'active'. The status is only forced to pending when there is no session, so this skips Super Admin approval and subscription. The frontend says 'Admins can only add Supervisors', but the backend does not enforce it.", "priority": "HIGH"},
+      {"endpoint": "POST /api/users (actor=admin/supervisor)", "issue": "body.createdBy is trusted. Ravi created a supervisor with createdBy=Balaji's id (another tenant), and it returned 200. createdBy should be forced to actor.id for admins, and to the actor's tenant for supervisors creating drivers.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/2fa/send", "issue": "Anonymous, needs only userId and deviceId. Each call creates a fresh challenge, so the 5-wrong-code lockout can be bypassed by calling send again, and the Super Admin's inbox can be spammed. /2fa/verify issues a sessionToken without the PIN being re-checked. Add a per-user send rate limit, or tie the challenge to a successful /signin."},
+      {"endpoint": "POST /api/2fa/send", "issue": "_send_2fa_email does not catch httpx.ReadTimeout. One run timed out after 30s and the exception was unhandled (500). Wrap it and return 502."},
+      {"endpoint": "PATCH /api/users/{uid} (self, admin)", "issue": "An admin can PATCH their own 'permissions' and 'businessType'. Only supervisors are clipped, so an admin can grant themselves modules their plan or business type doesn't include."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "users.tsx header subtitle", "issue": "Still says 'Passwords must be unique within a role', which contradicts the new behaviour. Reference: /app/frontend/app/users.tsx:554", "testID": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Offline login, then network returns", "issue": "Offline sign-in has no token and none is obtained once back online (gsm_session_token stays null). Session-gated writes fail silently: adding a supervisor gives POST /api/users 401, yet the row appears in the list (local only, not on the server) with no error toast. Suggest: when connectivity returns and there is no token, re-auth silently (keep the PIN in memory for the session and call /signin) or prompt 'Sign in again to sync'. Also show an error when a sync gets 401.", "affected_testIDs": ["open-add-user", "user-submit"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_99_pin_nonunique_security.py", "/app/test_reports/pytest/pytest_iter99.xml"],
+  "action_items": [
+    "CRITICAL: add session_user auth plus tenant scoping to /api/sync and to all entity CRUD routes (customers, trips, payments, expenses, drivers, vehicles, ...). Anonymous read/write/delete currently works.",
+    "POST /api/users: when actor.role=='admin', allow only role supervisor/driver (403 for admin) and force createdBy=actor.id. When actor is a supervisor, force createdBy to the actor's tenant.",
+    "PATCH /api/users/{uid}: block admins from changing their own permissions/businessType (or clip them to the plan/business-type defaults).",
+    "/2fa/send: rate-limit per userId, or require a recent successful /signin for that user and device. Catch httpx timeouts in _send_2fa_email.",
+    "Frontend: after an offline login, re-acquire a session token when back online, and show an error when a write gets 401 instead of a silent local-only save.",
+    "Update the users.tsx:554 subtitle (remove 'Passwords must be unique within a role'). Optionally remove the dead 'uses this password' handling in profile.tsx:332, sync.ts:242/605/646 and store.ts:2293."
+  ],
+  "critical_code_review_comments": [
+    "server.py create_user: the PIN-uniqueness check is removed and phone uniqueness is kept on phoneNorm. Good.",
+    "server.py is 4255 lines; it should be split into routers (users/auth/2fa/sync/entities).",
+    "server.py create_user: an anonymous caller may send a pre-computed pinHash with no raw pin. That is acceptable, but the hash is not validated as bcrypt.",
+    "server.py: the plaintext 'pin' is still stored next to pinHash (a product decision). It is now only returned to Super Admin sessions."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_99_pin_nonunique_security.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "17/17 in-scope passed (100%); 2 extra probes failed (new HIGH findings)", "frontend": "100% of requested flows passed (register with repeated PIN, fresh-device Register button, first launch, offline login, Manage Users add/edit/delete); 1 new integration issue (after offline login, back online)"},
+  "seed_data_creation": "None kept. TEST_ users created by pytest were deleted through the fixture. TEST_UIReg (registered via UI, pending) and 6 leftover TEST_ customers were deleted from Mongo. The TEST_OffSup row exists only in that browser's local storage (the server rejected it with 401).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Credentials updated in /app/memory/test_credentials.md (Giri does not exist; use driver Sand 9000000017/9017; use a trusted Super Admin device e2e-test-device-1). Run pytest with '-n 0' (xdist is on by default, and the class attribute TestPinNotUnique.sup needs sequential order). OTP: setsid background loop updating db.otp_codes {_id:/resend\\.dev$/} code to 123456. trips-logout-btn logs out directly. Admins have no role picker in Add User (supervisor only). Observation: the pending admin TEST_UIReg I registered (id mvqafurw-tavt9aa) was activated by someone else's Super Admin session (POST /subscription + PATCH 200 in the logs) during my run, not by my tests.",
+  "rca_of_issue": "Offline-then-online 401: login.tsx onLogin falls back to verifyLogin() with no token when offline, and nothing calls apiSignIn again later. The auth.tsx migration flag keeps tokenless sessions alive (as intended), but every endpoint that now needs a Bearer token (POST/PATCH/DELETE users, GET /users) returns 401. The local store saves optimistically, so the UI shows success."
+}

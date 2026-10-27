@@ -18,13 +18,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   commitSignIn,
   getUserById,
-  getUserByPhone,
   hasAnyUser,
   updateUser,
   verifyLogin,
 } from "../src/store";
 import { fullResync } from "../src/sync";
-import { apiSend2fa, apiVerify2fa } from "../src/api";
+import { apiSend2fa, apiSignIn, apiVerify2fa, setApiSession } from "../src/api";
+import { setSessionToken } from "../src/sessionToken";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
@@ -124,6 +124,14 @@ export default function LoginScreen() {
     }
     const has = await hasAnyUser();
     setAnyUser(has);
+    // Users aren't synced before sign-in any more — ask the server
+    // whether any account exists.
+    try {
+      const r = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL || ""}/api/setup-status`);
+      if (r.ok) setAnyUser(Boolean((await r.json()).hasUsers) || has);
+    } catch {
+      /* offline — keep the local answer */
+    }
     const lastPhone = await AsyncStorage.getItem("gsm:last_login_phone");
     if (lastPhone) setPhone(lastPhone);
   }, []);
@@ -175,21 +183,29 @@ export default function LoginScreen() {
       // on known phones never retry (no double lockout counting), and
       // offline simply falls through with the original error.
       let u: User;
-      const cached = await getUserByPhone(p);
-      if (!cached) {
-        try {
-          await fullResync();
-        } catch {
-          /* offline — fall back to whatever the cache holds */
-        }
+      const deviceId = await getDeviceId();
+      // Online: the SERVER verifies the PIN and issues a session token.
+      // Offline: fall back to the PIN hash cached for this device.
+      let token: string | null = null;
+      try {
+        const su = await apiSignIn(p, pin, deviceId);
+        token = su.sessionToken || null;
+        delete su.sessionToken;
+        u = su as User;
+      } catch (e: any) {
+        const m = String(e?.message || "");
+        if (!/network|failed to fetch|load failed|timed? ?out/i.test(m)) throw e;
+        u = await verifyLogin(p, pin);
       }
-      u = await verifyLogin(p, pin);
+      if (token) {
+        await setSessionToken(token);
+        setApiSession(token);
+      }
       // Super Admin 2FA gate — only kicks in when:
       //   - the account is a Super Admin
       //   - a Gmail is on file (opt-in via Profile)
       //   - this deviceId is NOT in the trustedDevices list
       // If any of those don't hold, we skip 2FA and sign in directly.
-      const deviceId = await getDeviceId();
       const isTrusted =
         Array.isArray(u.trustedDevices) &&
         u.trustedDevices.includes(deviceId);
@@ -296,6 +312,10 @@ export default function LoginScreen() {
         deviceLabel,
       );
       const serverUser = resp.user as User;
+      if (resp.sessionToken) {
+        await setSessionToken(resp.sessionToken);
+        setApiSession(resp.sessionToken);
+      }
       try {
         await updateUser(serverUser.id, {
           trustedDevices: serverUser.trustedDevices || [deviceId],

@@ -12,6 +12,11 @@ let ACTOR_ID: string | null = null;
 export function setApiActor(userId: string | null) {
   ACTOR_ID = userId;
 }
+// Bearer session token (from /signin) — required by the users endpoints.
+let SESSION: string | null = null;
+export function setApiSession(token: string | null) {
+  SESSION = token;
+}
 
 // Called when the backend responds with `403 Account Disabled`. Any
 // screen or store call can hook in — the auth layer wires it up to
@@ -38,6 +43,7 @@ async function req<T>(
   const headers: Record<string, string> = {};
   if (body) headers["Content-Type"] = "application/json";
   if (ACTOR_ID) headers["X-User-Id"] = ACTOR_ID;
+  if (SESSION) headers["Authorization"] = `Bearer ${SESSION}`;
   const res = await fetch(`${BASE}/api${path}`, {
     method,
     headers,
@@ -87,8 +93,8 @@ export const apiBootstrap = (
   securityQuestion?: string,
   securityAnswer?: string,
 ) => api.post<any>("/bootstrap", { name, phone, pin, securityQuestion, securityAnswer });
-export const apiSignIn = (phone: string, pin: string) =>
-  api.post<any>("/signin", { phone, pin });
+export const apiSignIn = (phone: string, pin: string, deviceId?: string) =>
+  api.post<any>("/signin", { phone, pin, deviceId });
 
 // Super Admin two-factor (email OTP for new devices)
 export const apiSend2fa = (userId: string, deviceId: string) =>
@@ -102,7 +108,7 @@ export const apiVerify2fa = (
   code: string,
   deviceLabel?: string,
 ) =>
-  api.post<{ ok: boolean; user: any }>("/2fa/verify", {
+  api.post<{ ok: boolean; user: any; sessionToken?: string }>("/2fa/verify", {
     userId,
     deviceId,
     code,
