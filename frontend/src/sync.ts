@@ -240,6 +240,8 @@ async function _flushOutboxOnce(): Promise<{ sent: number; failed: number }> {
         /not found/i.test(msg) ||
         /already exists/i.test(msg) ||
         /uses this password/i.test(msg) ||
+        // Feature disabled for this Business Type — retrying can't help.
+        /not enabled for your business/i.test(msg) ||
         // One-active-trip-per-driver rule: retrying can never help once
         // another load is active, so drop instead of looping forever.
         /active trip/i.test(msg);

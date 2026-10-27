@@ -299,6 +299,23 @@ export const DEFAULT_ADMIN_PERMISSIONS: UserPermissions = {
   canEditBranding: true,
 };
 
+/** Business Type → default Admin features (mirrors backend
+ *  `biz_default_permissions`). Material Suppliers start without the
+ *  vehicle & driver modules; Vehicle Owner and "both" get everything. */
+export function bizDefaultPermissions(businessType?: string | null): UserPermissions {
+  // Create Bill starts OFF for every Business Type (Super Admin enables it).
+  const base = { ...DEFAULT_ADMIN_PERMISSIONS, canCreateBill: false };
+  if (businessType !== "material_supplier") return base;
+  return {
+    ...base,
+    canAccessVehicles: false,
+    canAccessDrivers: false,
+    canAddVehicle: false,
+    canAddDriver: false,
+    canMarkAttendance: false,
+  };
+}
+
 /** Ordered list of admin-scope permission keys (used to render the toggle UI
  * and to enumerate access checks). */
 export const ADMIN_PERMISSION_MODULES: {

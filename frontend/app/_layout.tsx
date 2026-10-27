@@ -300,6 +300,28 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         router.replace("/(tabs)");
         return;
       }
+      // Admin: Business-Type-disabled modules can't be opened by link.
+      if (user.role === "admin") {
+        const p = user.permissions || {};
+        const noVeh = p.canAccessVehicles === false;
+        const noDrv = p.canAccessDrivers === false;
+        const blocked: Record<string, boolean> = {
+          "add-vehicle": noVeh,
+          vehicles: noVeh,
+          "vehicle-roi": noVeh,
+          "add-driver": noDrv,
+          drivers: noDrv,
+          driver: noDrv,
+          attendance: noDrv,
+          "driver-allowances": noDrv,
+          "create-bill": p.canCreateBill === false,
+          bills: p.canCreateBill === false,
+        };
+        if (first && blocked[first]) {
+          router.replace("/(tabs)");
+          return;
+        }
+      }
       // Admin / Super Admin
       if (isAuthScreen) router.replace("/(tabs)");
     })();

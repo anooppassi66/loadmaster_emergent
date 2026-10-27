@@ -31,6 +31,7 @@ import type { User, UserPermissions, UserRole } from "../src/types";
 import {
   ADMIN_PERMISSION_MODULES,
   DEFAULT_ADMIN_PERMISSIONS,
+  bizDefaultPermissions,
   DEFAULT_SUPERVISOR_PERMISSIONS,
   SUBSCRIPTION_PLANS,
   adminCanGrant,
@@ -994,6 +995,24 @@ export default function UsersScreen() {
                   ) : null}
                 </View>
                 <Pressable
+                  testID="reset-biz-permissions"
+                  onPress={() =>
+                    setPermissions(
+                      bizDefaultPermissions(
+                        editId
+                          ? items.find((x) => x.id === editId)?.businessType
+                          : bizType,
+                      ),
+                    )
+                  }
+                  hitSlop={8}
+                  style={{ alignSelf: "flex-start", paddingVertical: 6, marginBottom: 4 }}
+                >
+                  <Text style={{ color: colors.brandPrimary, fontWeight: "700", fontSize: 13 }}>
+                    Reset to Business Type defaults
+                  </Text>
+                </Pressable>
+                <Pressable
                   testID="open-permissions-modal"
                   onPress={() => setPermModalOpen(true)}
                   style={({ pressed }) => [
@@ -1312,6 +1331,9 @@ export default function UsersScreen() {
           testID: `user-biztype-${b.key}`,
           onPress: () => {
             setBizType(b.key);
+            // Features follow the Business Type (Super Admin can still
+            // override in Admin Permissions below).
+            setPermissions(bizDefaultPermissions(b.key));
             // Plans differ per Business Type — drop a plan of another type.
             const cur = plans.find((p) => p.key === planKey);
             if (cur?.businessType && cur.businessType !== b.key) setPlanKey("");

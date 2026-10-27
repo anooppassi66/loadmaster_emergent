@@ -94,6 +94,61 @@ def _admin_allows(admin_perms: Optional[Dict[str, Any]], key: str) -> bool:
     return True if v is None else bool(v)
 
 
+# BUSINESS TYPE → FEATURE DEFAULTS. Material Suppliers don't run their own
+# fleet, so vehicle & driver modules start OFF. Vehicle Owner and "both"
+# get everything. Super Admin can still override any toggle afterwards.
+BIZ_TYPE_PERMISSIONS_OFF: Dict[str, List[str]] = {
+    "material_supplier": [
+        "canAccessVehicles", "canAccessDrivers",
+        "canAddVehicle", "canAddDriver", "canMarkAttendance",
+    ],
+}
+ALL_ADMIN_PERMISSION_KEYS = (
+    "canAddCustomer", "canAddVehicle", "canAddDriver", "canAddExpense",
+    "canMarkAttendance", "canCreateBill",
+    "canAccessCustomers", "canAccessTrips", "canAccessDrivers",
+    "canAccessVehicles", "canAccessMaterials", "canAccessPayments",
+    "canAccessExpenses", "canAccessReports", "canAccessQuotesInvoices",
+    "canManageSupervisors", "canViewDashboardAnalytics", "canEditBranding",
+)
+
+
+def biz_default_permissions(business_type: Optional[str]) -> Dict[str, bool]:
+    off = set(BIZ_TYPE_PERMISSIONS_OFF.get(business_type or "", []))
+    # Create Bill starts OFF for every Business Type — Super Admin turns it
+    # on per Admin when needed.
+    off.add("canCreateBill")
+    return {k: k not in off for k in ALL_ADMIN_PERMISSION_KEYS}
+
+
+# Collections guarded by a module permission at the API layer, so a hidden
+# feature can't be used by calling the API directly.
+COLLECTION_MODULE: Dict[str, str] = {
+    "vehicles": "canAccessVehicles",
+    "drivers": "canAccessDrivers",
+    "attendances": "canAccessDrivers",
+    "driver_bhattas": "canAccessDrivers",
+}
+
+
+async def _actor_has_module(actor: Optional[Dict[str, Any]], key: str) -> bool:
+    if not actor or actor.get("role") in ("super_admin", "driver"):
+        return True
+    if not _admin_allows(actor.get("permissions"), key):
+        return False
+    if actor.get("role") == "supervisor" and actor.get("createdBy"):
+        parent = await db.users.find_one({"id": actor["createdBy"]}, {"permissions": 1})
+        if parent and not _admin_allows(parent.get("permissions"), key):
+            return False
+    return True
+
+
+async def _assert_collection_allowed(actor: Optional[Dict[str, Any]], collection: str) -> None:
+    key = COLLECTION_MODULE.get(collection)
+    if key and not await _actor_has_module(actor, key):
+        raise HTTPException(403, "This feature is not enabled for your business type")
+
+
 def clip_supervisor_permissions(
     supervisor: Optional[Dict[str, Any]],
     admin: Optional[Dict[str, Any]],
@@ -347,6 +402,7 @@ class UserPatch(BaseModel):
     rejectionReason: Optional[str] = None
     gmail: Optional[str] = None
     businessName: Optional[str] = None
+    businessType: Optional[str] = None
     subscriptionPlan: Optional[str] = None
     subscriptionStartAt: Optional[str] = None
     subscriptionExpiresAt: Optional[str] = None
@@ -1757,6 +1813,11 @@ async def create_user(
     else:
         payload["pinHash"] = incoming_hash
         payload.pop("pin", None)
+    # BUSINESS TYPE DEFAULTS: a new Admin's features follow the Business
+    # Type picked at registration. The Super Admin's Add User form may send
+    # its own (overridden) toggles, which win.
+    if body.role == "admin" and body.businessType and not (by_super and body.permissions):
+        payload["permissions"] = biz_default_permissions(body.businessType)
     # HIERARCHY: for supervisors, clip requested permissions to the
     # creator admin's own permissions so a supervisor can never be
     # created with more access than its parent admin.
@@ -1861,6 +1922,11 @@ async def update_user(
     # them to the parent admin's permissions so admins cannot ever grant a
     # supervisor more than they have themselves.
     target_role = patch.get("role", target["role"])
+    # Business Type changed → that type's feature defaults replace the old
+    # toggles (unless this same request sets permissions explicitly).
+    if target_role == "admin" and patch.get("businessType") and \
+            patch["businessType"] != target.get("businessType") and "permissions" not in patch:
+        patch["permissions"] = biz_default_permissions(patch["businessType"])
     if "permissions" in patch and target_role == "supervisor":
         parent_id = patch.get("createdBy") or target.get("createdBy")
         if parent_id:
@@ -2701,9 +2767,14 @@ def make_crud(name: str, collection: str, ModelCls):
         body: Dict[str, Any],
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
     ):
+        await _assert_collection_allowed(actor, collection)
         body.setdefault("id", new_id())
         body.setdefault("createdAt", now_iso())
         body["updatedAt"] = now_iso()
+        # No driver assignment for businesses without the Drivers module.
+        if collection == "trips" and body.get("driverId") and \
+                not await _actor_has_module(actor, "canAccessDrivers"):
+            body["driverId"] = None
         try:
             obj = ModelCls(**body)
         except ValidationError as ve:
@@ -2834,10 +2905,15 @@ def make_crud(name: str, collection: str, ModelCls):
         body: Dict[str, Any],
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
     ):
+        await _assert_collection_allowed(actor, collection)
         target = await db[collection].find_one({"id": oid})
         if not target:
             raise HTTPException(404, f"{name[:-1]} not found")
         body.pop("id", None)
+        # No driver assignment for businesses without the Drivers module.
+        if collection == "trips" and body.get("driverId") and \
+                not await _actor_has_module(actor, "canAccessDrivers"):
+            body.pop("driverId", None)
         body.pop("createdAt", None)
         body["updatedAt"] = now_iso()
         if collection == "trips":
@@ -2904,6 +2980,7 @@ def make_crud(name: str, collection: str, ModelCls):
         oid: str,
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
     ):
+        await _assert_collection_allowed(actor, collection)
         # Soft-delete so the deletion propagates to other devices through
         # the /sync delta (which returns rows updated after `since`).
         await db[collection].update_one(

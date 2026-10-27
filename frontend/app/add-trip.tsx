@@ -87,6 +87,8 @@ export default function AddTripScreen() {
   // Driver picker and the driver bhatta box are hidden entirely and the
   // driver is no longer required to save a trip.
   const canDrivers = hasAccess(me, "canAccessDrivers");
+  // Material Suppliers (vehicles module off) don't pick a vehicle.
+  const canVehicles = hasAccess(me, "canAccessVehicles");
   // Drivers completing their assigned load (Loading step) also see the
   // driver section — bhatta + Driver Advance box with Payment Type chips
   // — so they can record the advance the admin handed them at the
@@ -1321,6 +1323,7 @@ export default function AddTripScreen() {
               number is created from inside the dropdown itself — typing
               an unknown number in the search box shows a "+ Add "…"" row
               that auto-saves it to the Vehicles list and selects it. */}
+          {canVehicles ? (
           <SelectRow
             testID="add-trip-vehicle"
             icon="bus-outline"
@@ -1330,6 +1333,7 @@ export default function AddTripScreen() {
             onPress={() => setShowVeh(true)}
             error={errors.vehicle}
           />
+          ) : null}
           {showDriverSection ? (
             <SelectRow
             testID="add-trip-driver"

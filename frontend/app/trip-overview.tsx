@@ -36,6 +36,7 @@ import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
 import { TripDistanceRow } from "../src/TripDistanceRow";
 import type { Driver, LoadingPoint, Trip } from "../src/types";
+import { hasAccess, useAuth } from "../src/auth";
 import { useToast } from "../src/Toast";
 
 /**
@@ -133,6 +134,9 @@ export default function TripOverviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { user: me } = useAuth();
+  // Material Suppliers (no Drivers module) can't assign drivers.
+  const canDrivers = hasAccess(me, "canAccessDrivers");
   const [trips, setTrips] = useState<Trip[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
@@ -514,7 +518,7 @@ export default function TripOverviewScreen() {
                   onDelete={active === "cancelled" ? () => onDelete(t) : undefined}
                   onReload={active === "cancelled" ? () => onReload(t) : undefined}
                   onAssign={
-                    active === "cancelled" || t.status === "completed"
+                    !canDrivers || active === "cancelled" || t.status === "completed"
                       ? undefined
                       : () => setAssignTarget(t)
                   }

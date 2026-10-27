@@ -230,7 +230,9 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const onCreateBill = () => {
     if (!createBillEnabled) {
       toast.show(
-        "Ask your admin to grant the Create Bill permission.",
+        user?.role === "admin"
+          ? "Create Bill is off for your account. Ask the Super Admin to enable it."
+          : "Ask your admin to grant the Create Bill permission.",
         "info",
       );
       return;

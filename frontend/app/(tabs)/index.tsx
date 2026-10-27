@@ -1084,14 +1084,18 @@ export default function HomeScreen() {
             onPress: () =>
               router.push("/supervisor-advances?mode=supervisor"),
           },
-          {
-            key: "driver",
-            label: "Driver Advance",
-            icon: "🚚",
-            tone: "brand",
-            testID: "advance-chooser-driver",
-            onPress: () => router.push("/supervisor-advances?mode=driver"),
-          },
+          ...(hasAccess(me, "canAccessDrivers")
+            ? [
+                {
+                  key: "driver",
+                  label: "Driver Advance",
+                  icon: "🚚",
+                  tone: "brand" as const,
+                  testID: "advance-chooser-driver",
+                  onPress: () => router.push("/supervisor-advances?mode=driver"),
+                },
+              ]
+            : []),
         ]}
       />
 

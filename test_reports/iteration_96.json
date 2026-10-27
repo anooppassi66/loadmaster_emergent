@@ -1,0 +1,49 @@
+{
+  "summary": "Business Type permissions tested on backend and frontend (390x844). BACKEND: 15/15 pytest pass (tests/test_iteration_96_biz_type_permissions.py, run with -n 0). Default permissions are correct for material_supplier (vehicles/drivers/addVehicle/addDriver/markAttendance/createBill off), vehicle_owner and both (only createBill off). A Super Admin override is kept. As a MS admin, POST/PATCH/DELETE on vehicles, drivers, attendances and driver_bhattas returns 403. Customers and trips work, and driverId is removed on trip create. A supervisor under a MS admin is clipped and blocked (403). A PATCH of businessType resets permissions in both directions. Existing admins' permissions are unchanged and Ravi can still create vehicles. FRONTEND: In Super Admin Add User with the Admin role, the pill shows 10/13 for MS (Drivers and Vehicles chips gone) and 12/13 for VO. reset-biz-permissions restores 12/13 after a manual change made in open-permissions-modal. A MS admin sees no Vehicles/Drivers/Loading Points/Attendance/Bhatta entries in Manage, and Add Trip hides the Vehicle and Driver fields. A MS trip saved OK. The Create Bill FAB is greyed out and shows a toast for both MS and VO admins. A VO admin sees all vehicle/driver entries and fields. Regression: Ravi 9666505054/2288 Add Trip with vehicle and driver saved (popup shown; the DB row has driverId and vehicleId). GAPS FOUND: the Trip Overview 'Assign Driver' button is still shown to MS, and PATCH /api/trips accepts a driverId from MS. The Advance Give chooser still offers 'Driver Advance' to MS. The /add-vehicle route is not guarded, and a 403 'not enabled for your business type' is not treated as a permanent error in the sync outbox, so a vehicle saved locally retries forever and is never shown as an error. All test data has been cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/trips/{id}", "issue": "driverId is removed only on create (make_crud _create). A PATCH from a material_supplier admin with driverId='X' returns 200 and stores driverId. Driver assignment is still possible through update (and Trip Overview uses update to assign drivers)."},
+      {"endpoint": "POST /api/users (no X-User-Id)", "issue": "Pre-existing: without an actor, anyone can create role=admin with status='active', which skips Super Admin approval. The response also includes the plaintext pin and pinHash."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip Overview card", "issue": "The 'Assign Driver' button is visible to a material_supplier admin even though Driver Assignment should be OFF. onAssign is not gated by hasAccess(me,'canAccessDrivers'). Reference: app/trip-overview.tsx:516-520, 787", "testID": "n/a (Assign Driver button)", "priority": "MEDIUM"},
+      {"component": "Home Advance Give chooser", "issue": "The 'Driver Advance' option (advance-chooser-driver) is still shown to a MS admin. It should be hidden when canAccessDrivers is false. Reference: app/(tabs)/index.tsx:1087-1093", "testID": "advance-chooser-driver", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Hidden module via direct route + offline outbox", "issue": "/add-vehicle (and probably /add-driver and /attendance) opens for a MS admin with no route guard. Saving adds the vehicle to the local list, the backend returns POST /vehicles 403, and the op stays in gsm:sync_outbox and retries forever with no user-facing error. The sync.ts isPermanent regex does not include /not enabled for your business type/. The same happens to queued ops when Super Admin switches an admin from VO to MS. Reference: src/sync.ts:239-245", "affected_testIDs": ["add-vehicle-number", "add-vehicle-save"]}
+    ],
+    "design_issues": [
+      {"screen": "Manage / Add Trip (Material Supplier)", "issues": ["manage-loading-points is gated by canAccessVehicles, so MS cannot manage Loading Points, but the Add Trip Loading Point picker is still shown. Confirm whether loading points should belong to MS (quarry/material source).", "Monthly Expense Report subtitle still says 'Bhatta + driver expenses' for MS.", "Create New Trip hint text still says 'fill Vehicle, Driver, Purchase and Sale details' (app/create-new-trip.tsx:493)."]},
+      {"screen": "Bottom tab Create Bill (Admin)", "issues": ["The disabled toast says 'Ask your admin to grant the Create Bill permission.' For an Admin user it should say 'Super Admin' (src/BottomTabBar.tsx:232)."]},
+      {"screen": "Users Add Admin", "issues": ["Before a business type is picked, admin-permissions-box shows 13/13 with Create Bill ON. The default should start with Create Bill off (bizDefaultPermissions(undefined)). Business type is required so this is cosmetic.", "The reset-biz-permissions link is 28px tall. hitSlop=8 brings it to about 44px, which is acceptable."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_96_biz_type_permissions.py", "/app/test_reports/pytest/pytest_iter96.xml"],
+  "action_items": [
+    "Backend make_crud _update: when collection=='trips' and the body has driverId and the actor lacks canAccessDrivers, set driverId (and driverName) to None, the same as _create.",
+    "Gate the Trip Overview 'Assign Driver' (onAssign / button at trip-overview.tsx:787) behind hasAccess(me,'canAccessDrivers').",
+    "Hide advance-chooser-driver in the Home Advance Give sheet when canAccessDrivers is false. If only Supervisor Advance remains, consider skipping the chooser.",
+    "Add a route guard (redirect + toast) on add-vehicle, add-driver, attendance, driver-allowances, driver-performance and vehicle-roi when the module is off.",
+    "sync.ts isPermanent: treat 403 'not enabled for your business type' as permanent (drop the op, and ideally roll back the local row and show a toast).",
+    "Decide whether Loading Points should stay under canAccessVehicles for Material Suppliers. The Add Trip loading point picker is still visible to them.",
+    "Change the Create Bill toast copy for the Admin role to 'Ask Super Admin…'.",
+    "(Pre-existing security) Consider rejecting status='active' on unauthenticated POST /api/users role=admin."
+  ],
+  "critical_code_review_comments": [
+    "server.py: biz_default_permissions and _assert_collection_allowed are clean. Supervisor parent check costs one extra DB read per mutation, which is fine.",
+    "server.py update_user: a businessType change resets permissions only when 'permissions' is not in the patch. The frontend edit form doesn't expose businessType, so this path is API-only.",
+    "users.tsx reset-biz-permissions in edit mode uses the stored businessType. For legacy admins with no businessType, it returns all-on with Create Bill off.",
+    "users.tsx (2203 lines), add-trip.tsx (2587) and (tabs)/index.tsx (2219) are far over 700 lines and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_96_biz_type_permissions.py"],
+  "success_rate": {"backend": "100% (15/15) for the requested scope; 1 minor gap found (trip PATCH driverId)", "frontend": "~85% (all requested checks pass; Assign Driver, Driver Advance and route/outbox gaps found)"},
+  "seed_data_creation": "Temporary admins TEST_UI_material_supplier (9712340001) and TEST_UI_vehicle_owner (9712340002), pytest admins and supervisor, plus their customers/materials/trips/vehicles, Ravi's test trip DC 9789 and its auto attendance. All were deleted from the DB afterwards.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (the module fixture creates admins with random unique PINs). The module fixture snapshot for existing admins is read from /tmp/admin_perm_snapshot.json; regenerate it before running. Tenant scoping on rows uses adminId (not createdBy). New admins created via API need a securityQuestion (PATCH securityQuestion + securityAnswer) or a recovery-question modal blocks the UI. Assign a subscription with POST /api/users/{id}/subscription {action:'assign', plan:'<biz>_six_months'} as X-User-Id s1. For Add Trip site location: tap add-trip-site -> 'Type new location' -> fill input[placeholder='Enter Site Location']. Fill all 4 input[placeholder='0.00'] for qty/rate. SA 2FA bypass: localStorage gsm:device_id='e2e-test-device-1'.",
+  "rca_of_issue": "Driver assignment leak: the backend only strips driverId in make_crud._create, while Trip Overview assigns drivers via PATCH (update). The frontend Trip Overview never checks canAccessDrivers. Outbox loop: sync.ts classifies only not found / already exists / uses this password / active trip as permanent, so the new 403 message is retried forever."
+}
