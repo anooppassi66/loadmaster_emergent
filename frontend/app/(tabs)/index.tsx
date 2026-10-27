@@ -54,7 +54,6 @@ import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
-import { PlanExpiryBanner } from "../../src/PlanExpiryBanner";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -632,7 +631,6 @@ export default function HomeScreen() {
 
         {/* Plan expiry reminder for Admins — shows 7 days before the
             subscription ends (or once it has ended). */}
-        {me?.role === "admin" ? <PlanExpiryBanner user={me} /> : null}
 
         {!saDashboard ? (
         <>
