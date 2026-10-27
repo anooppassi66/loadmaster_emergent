@@ -13,7 +13,10 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { addUser } from "../src/store";
+import { addUser, commitSignIn, listUsers } from "../src/store";
+import { fullResync } from "../src/sync";
+import { useAuth } from "../src/auth";
+import type { User } from "../src/types";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
@@ -42,6 +45,9 @@ const LM_AMBER = "#F59E0B";
 export default function RegisterAdminScreen() {
   const router = useRouter();
   const toast = useToast();
+  const { refresh, markSessionUnlocked } = useAuth();
+  // Set when a Free Trial was auto-activated (no approval needed).
+  const [trialUser, setTrialUser] = useState<User | null>(null);
   const insets = useSafeAreaInsets();
 
   // Responsive geometry mirrors the Login screen so both auth flows
@@ -156,7 +162,13 @@ export default function RegisterAdminScreen() {
       const r = await fetch(`${API}/api/auth/register/send-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gmail: gmail.trim(), requestedPlan: planKey }),
+        body: JSON.stringify({
+          gmail: gmail.trim(),
+          requestedPlan: planKey,
+          phone: phone.trim(),
+          businessName: businessName.trim(),
+          businessType: bizType,
+        }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.detail || "Could not send OTP");
@@ -209,6 +221,21 @@ export default function RegisterAdminScreen() {
         businessType: bizType,
         requestedPlan: planKey,
       } as any);
+      // Free Trial goes live instantly on the server — pull the active
+      // account so the user can jump straight into the Dashboard.
+      if (chosenPlan && chosenPlan.price === 0) {
+        try {
+          await fullResync();
+        } catch {
+          /* offline — falls back to the pending message */
+        }
+        const live = (await listUsers()).find(
+          (u) => u.phone.replace(/\D/g, "").slice(-10) === phone.replace(/\D/g, "").slice(-10),
+        );
+        if (live && (live.status || "active") === "active" && live.subscriptionExpiresAt) {
+          setTrialUser(live);
+        }
+      }
       setPendingOpen(true);
     } catch (e: any) {
       const msg: string = e?.message || "Failed to create account";
@@ -651,22 +678,34 @@ export default function RegisterAdminScreen() {
             {/* Simple pending indicator — clock in a soft amber disc,
                 tells the user approval is pending at a glance. */}
             <View style={styles.pendingIconDisc}>
-              <Ionicons name="time-outline" size={36} color={LM_AMBER} />
+              <Ionicons
+                name={trialUser ? "checkmark-circle-outline" : "time-outline"}
+                size={36}
+                color={LM_AMBER}
+              />
             </View>
 
             <Text style={styles.pendingTitle} maxFontSizeMultiplier={1.3}>
-              Registration Successful!
+              {trialUser ? "Free Trial Activated!" : "Registration Successful!"}
             </Text>
-            <Text style={styles.pendingSub}>
+            <Text style={styles.pendingSub} testID={trialUser ? "ra-trial-active" : undefined}>
               {name.trim() ? `Thanks, ${name.trim().split(" ")[0]}! ` : ""}
-              Your account is awaiting approval. You&apos;ll be able to log
-              in once approved.
+              {trialUser
+                ? `Your ${trialUser.subscriptionPlanName || "Free Trial"} is active till ${fmtDay(trialUser.subscriptionExpiresAt)}. Start using LoadMaster right away.`
+                : "Your account is awaiting approval. You'll be able to log in once approved."}
             </Text>
 
             <Pressable
-              testID="ra-pending-go-login"
-              onPress={() => {
+              testID={trialUser ? "ra-trial-go-dashboard" : "ra-pending-go-login"}
+              onPress={async () => {
                 setPendingOpen(false);
+                if (trialUser) {
+                  await commitSignIn(trialUser);
+                  await refresh();
+                  markSessionUnlocked();
+                  router.replace("/(tabs)");
+                  return;
+                }
                 router.replace("/login");
               }}
               style={({ pressed }) => [
@@ -674,14 +713,27 @@ export default function RegisterAdminScreen() {
                 pressed && { opacity: 0.9 },
               ]}
             >
-              <Ionicons name="log-in-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.pendingBtnText}>Back to Login</Text>
+              <Ionicons
+                name={trialUser ? "speedometer-outline" : "log-in-outline"}
+                size={18}
+                color="#FFFFFF"
+              />
+              <Text style={styles.pendingBtnText}>
+                {trialUser ? "Go to Dashboard" : "Back to Login"}
+              </Text>
             </Pressable>
           </View>
         </View>
       </Modal>
     </View>
   );
+}
+
+/** DD/MM/YYYY for the trial-activated message. */
+function fmtDay(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 
 /**

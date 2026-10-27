@@ -1834,10 +1834,73 @@ async def create_user(
     # consistent.
     if payload.get("id") is None:
         payload.pop("id", None)
+    # FREE TRIAL AUTO-ACTIVATION: a self-registered Admin who picked a ₹0
+    # plan and verified their Gmail OTP goes live immediately — no Super
+    # Admin approval. Start = now, expiry = now + plan days. The
+    # once-only trial rule was already enforced by _check_requested_plan.
+    # Anonymous (self-registration) Admins never start active — only the
+    # verified Free Trial path below may activate them.
+    if body.role == "admin" and not actor:
+        payload["status"] = "pending"
+    auto_trial = False
+    if (
+        not by_super
+        and body.role == "admin"
+        and req_plan
+        and float(req_plan.get("price") or 0) == 0
+        and (payload.get("status") or "active") == "pending"
+        and body.gmail
+    ):
+        from datetime import datetime as _dt, timezone as _tz
+        ver = await db.otp_verified.find_one({"_id": _norm_email(body.gmail)})
+        ver_at = (ver or {}).get("at")
+        if isinstance(ver_at, _dt) and ver_at.tzinfo is None:
+            ver_at = ver_at.replace(tzinfo=_tz.utc)
+        if ver_at and _dt.now(_tz.utc) - ver_at < timedelta(minutes=30):
+            auto_trial = True
+            days = _plan_days(req_plan)
+            start = _dt.now(_tz.utc)
+            payload.update({
+                "status": "active",
+                "subscriptionPlan": req_plan["key"],
+                "subscriptionStartAt": start.isoformat(),
+                "subscriptionExpiresAt": (start + timedelta(days=days)).isoformat(),
+                "subscriptionPlanName": req_plan.get("displayName") or req_plan.get("name"),
+                "subscriptionPrice": 0.0,
+                "subscriptionDays": days,
+                "subscriptionAutoDisable": True,
+            })
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
     await db.users.insert_one(doc)
+    # The verified-Gmail marker is single-use, whatever plan was chosen.
+    if body.role == "admin" and body.gmail and not by_super:
+        await db.otp_verified.delete_one({"_id": _norm_email(body.gmail)})
+    if auto_trial:
+        await db.subscription_history.insert_one({
+            "id": str(uuid.uuid4()),
+            "userId": doc["id"],
+            "action": "assign",
+            "plan": doc["subscriptionPlan"],
+            "planName": doc.get("subscriptionPlanName"),
+            "price": 0.0,
+            "days": doc.get("subscriptionDays"),
+            "startAt": doc["subscriptionStartAt"],
+            "expiresAt": doc["subscriptionExpiresAt"],
+            "at": now_iso(),
+            "actorId": doc["id"],
+            "source": "auto_trial",
+            "reason": "Free Trial auto-activated at registration",
+        })
+        await _register_trial(doc, doc["id"])
+        if (doc.get("businessName") or "").strip():
+            await db.business_settings.update_one(
+                {"_id": doc["id"]},
+                {"$set": {"businessName": doc["businessName"].strip(), "updatedAt": now_iso()}},
+                upsert=True,
+            )
+        _sub_cache.clear()
     # If a new Admin just landed in "pending" state (self-registration via
     # OTP), fire off a heads-up email to the Super Admin so they get
     # pinged even when the app is closed. Fire-and-forget: the email must
@@ -3528,6 +3591,9 @@ class OtpSendIn(BaseModel):
     gmail: str
     # When given, Free Trial eligibility is checked BEFORE the OTP is sent.
     requestedPlan: Optional[str] = None
+    phone: Optional[str] = None
+    businessName: Optional[str] = None
+    businessType: Optional[str] = None
 
 
 class OtpVerifyIn(BaseModel):
@@ -3540,7 +3606,9 @@ async def send_registration_otp(payload: OtpSendIn):
     email = _norm_email(payload.gmail)
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Enter a valid email address")
-    await _check_requested_plan(payload.requestedPlan, payload.gmail)
+    await _check_requested_plan(
+        payload.requestedPlan, payload.gmail, payload.phone, payload.businessName, payload.businessType,
+    )
     await _ensure_otp_ttl_index()
     code = _gen_otp()
     # Send FIRST — if Resend rejects the recipient we don't leave a stale
@@ -3583,6 +3651,13 @@ async def verify_registration_otp(payload: OtpVerifyIn):
         raise HTTPException(status_code=400, detail="Incorrect OTP")
     # Consume the OTP on success so it can't be reused.
     await db.otp_codes.delete_one({"_id": email})
+    # Remember the verified Gmail for a short while so the very next
+    # registration call can auto-activate a Free Trial (no approval).
+    await db.otp_verified.update_one(
+        {"_id": email},
+        {"$set": {"at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
     return {"ok": True, "verified": True}
 
 

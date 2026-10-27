@@ -1,0 +1,41 @@
+{
+  "summary": "Tested Free Trial auto-activation at self-registration, on the backend and the frontend. Backend: 11 of 11 pytest checks passed (1 skipped on purpose). They cover: auto-activation when OTP is verified (active, 30-day window, auto_trial history row, trial_registry row, business_settings row, otp_verified row consumed); stays pending without OTP; stays pending with a stale OTP older than 30 minutes; paid plan stays pending; a second trial is blocked by gmail, by business name (case/space-insensitive) and by phone; the registry survives account deletion; send-otp rejects a gmail that already used its trial; an expired trial gets 402 SUBSCRIPTION_EXPIRED on /api/customers while /api/me still returns 200. Frontend at 375x667 using the real OTP flow (Resend recipient delivered@resend.dev, code overwritten in db.otp_codes): the trial shows the 'Free Trial Activated!' modal, ra-trial-go-dashboard opens Home with plan-summary-card 'Free Trial · 30 days left / Started 27/10/2026 · Valid till 26/11/2026'; an expired user who logs in is sent to /subscribe with paid plans only; a paid-plan registration shows 'Registration Successful! ... awaiting approval', and ra-pending-go-login goes to /login; trying the trial again with a used gmail shows the 'Free Trial was already used' toast before any OTP is sent. All test data was cleaned up, including the main agent's 'Trial Auto' user (9555000931) and its registry, history and business_settings rows.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/register/send-otp", "issue": "The trial check only looks at gmail (_check_requested_plan(payload.requestedPlan, payload.gmail)). If the phone or business name already used a trial, the user still receives and enters an OTP, and only then gets the 400 from POST /api/users. The client should also send phone and businessName so the check runs before the OTP goes out."},
+      {"endpoint": "POST /api/auth/register/verify-otp", "issue": "The otp_verified row is only consumed when a trial is activated. After a paid-plan registration it stays for 30 minutes, so another registration with that gmail and a Free Trial in that window would auto-activate without a new OTP."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home after trial activation / Subscribe (expired)", "issues": ["The 'Set a recovery question' modal opens on top of the Dashboard right after 'Go to Dashboard'. On /subscribe, the 'Plan ended' alert and the recovery-question modal stack on top of the renewal page as 3 layers.", "The error toast 'Free Trial was already used for this phone, Gmail or business. Please choose a paid plan.' is cut off at 2 lines on a 375px width."]},
+      {"screen": "Admin Home (PlanExpiryBanner)", "issues": ["With 7 days or fewer left, the amber plan-expiry-banner replaces plan-summary-card, so the start date is no longer shown (spec says the Dashboard shows plan, start date, expiry date and remaining days)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_97_free_trial_auto.py", "/app/test_reports/pytest/iter97.xml"],
+  "action_items": [
+    "SECURITY (existing before this change, high priority): unauthenticated GET /api/users returns every user, including the plaintext 'pin' and 'pinHash'. Any visitor can read all PINs, including the Super Admin's.",
+    "SECURITY (existing before this change): unauthenticated POST /api/users accepts status:'active' for role admin, which skips Super Admin approval entirely (checked and cleaned up). Force status='pending' for self-registered admins when the caller is not a super_admin, and remove plaintext 'pin' from the response.",
+    "SECURITY (existing before this change): DELETE /api/users/{uid} has no auth or actor check.",
+    "Send phone and businessName in the send-otp request and pass them to _check_requested_plan so a used trial is caught before the OTP is sent.",
+    "Consume or clear the otp_verified row on every successful POST /api/users, not only on trial activation.",
+    "Optional UX: delay the recovery-question prompt on /subscribe and right after trial activation; show the start date in the <=7-day banner."
+  ],
+  "critical_code_review_comments": [
+    "Auto-trial block in create_user: the logic is correct. It requires not-super, role admin, price 0, requested status pending, and an OTP verified less than 30 minutes ago. Expiry is start + plan days, and history, registry and business_settings rows are written.",
+    "_sub_cache is 20s per user (cleared on auto-trial only). After a DB-side expiry change, the 402 gate can take up to 20s to apply.",
+    "register-admin.tsx and SubscriptionManager.tsx are over 1000 lines; consider splitting them.",
+    "Frontend uses client-generated user ids (e.g. 'mvq7ucra-pnie3ee'); fine, but note for test cleanup."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_97_free_trial_auto.py"],
+  "success_rate": {"backend": "100% (11/11, 1 skipped by design)", "frontend": "100% (4/4 flows)"},
+  "seed_data_creation": "None kept. All TEST users, trial_registry, subscription_history, business_settings, otp_verified and otp_codes rows were removed, including the main agent's Trial Auto 9555000931.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Resend blocks fake gmail recipients (422 undeliverable, which surfaces as a 502 from send-otp). For UI OTP flows, use delivered@resend.dev or delivered+tag@resend.dev and overwrite db.otp_codes.code with a fixed value (a background mongosh loop works). For the backend, seed db.otp_codes yourself and call verify-otp. Clean up trial_registry rows by gmail, phone or business, otherwise later trial tests fail with 'Free Trial already used'.",
+  "rca_of_issue": ""
+}
