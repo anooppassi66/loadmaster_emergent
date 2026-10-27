@@ -37,6 +37,7 @@ import { TripPaidBadge } from "../src/TripPaidBadge";
 import { TripDistanceRow } from "../src/TripDistanceRow";
 import type { Driver, LoadingPoint, Trip } from "../src/types";
 import { hasAccess, useAuth } from "../src/auth";
+import { useIsSupplier } from "../src/useIsSupplier";
 import { useToast } from "../src/Toast";
 
 /**
@@ -136,7 +137,8 @@ export default function TripOverviewScreen() {
   const toast = useToast();
   const { user: me } = useAuth();
   // Material Suppliers (no Drivers module) can't assign drivers.
-  const canDrivers = hasAccess(me, "canAccessDrivers");
+  const isSupplier = useIsSupplier();
+  const canDrivers = hasAccess(me, "canAccessDrivers") && !isSupplier;
   const [trips, setTrips] = useState<Trip[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
@@ -522,19 +524,26 @@ export default function TripOverviewScreen() {
                       ? undefined
                       : () => setAssignTarget(t)
                   }
+                  // Material Suppliers have no Loading → Unloading sheets
+                  // (vehicle/driver/loading point) — every step opens the
+                  // supplier Add Trip form instead.
                   onStartTrip={() => {
+                    if (isSupplier) return router.push(`/add-trip?editId=${t.id}` as any);
                     setStartSheetMode("start");
                     setStartTripTarget(t);
                   }}
                   onEndTrip={() => {
+                    if (isSupplier) return router.push(`/add-trip?editId=${t.id}` as any);
                     setEndSheetMode("end");
                     setEndTripTarget(t);
                   }}
                   onEditLoading={() => {
+                    if (isSupplier) return router.push(`/add-trip?editId=${t.id}` as any);
                     setStartSheetMode("edit");
                     setStartTripTarget(t);
                   }}
                   onEditDelivery={() => {
+                    if (isSupplier) return router.push(`/add-trip?editId=${t.id}` as any);
                     setEndSheetMode("edit");
                     setEndTripTarget(t);
                   }}
@@ -631,6 +640,7 @@ function TripCard({
   onEditDelivery?: () => void;
   onMoveDraft?: () => void;
 }) {
+  const isSupplier = useIsSupplier();
   return (
     <Pressable
       testID={`trip-card-${trip.id}`}
@@ -806,7 +816,7 @@ function TripCard({
               ]}
             >
               <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
-              <Text style={styles.smallPrimaryText}>Loading</Text>
+              <Text style={styles.smallPrimaryText}>{isSupplier ? "Fill Details" : "Loading"}</Text>
             </Pressable>
           ) : null}
           {trip.status === "loading" ? (
@@ -824,7 +834,7 @@ function TripCard({
                   ]}
                 >
                   <Ionicons name="create-outline" size={13} color={colors.brand} />
-                  <Text style={styles.smallOutlineText}>Edit Loading</Text>
+                  <Text style={styles.smallOutlineText}>{isSupplier ? "Edit" : "Edit Loading"}</Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -840,7 +850,7 @@ function TripCard({
                 ]}
               >
                 <Ionicons name="stop-circle-outline" size={14} color="#FFFFFF" />
-                <Text style={styles.smallPrimaryText}>End Trip</Text>
+                <Text style={styles.smallPrimaryText}>{isSupplier ? "Complete" : "End Trip"}</Text>
               </Pressable>
             </>
           ) : null}
@@ -859,7 +869,7 @@ function TripCard({
                   ]}
                 >
                   <Ionicons name="create-outline" size={13} color={colors.brand} />
-                  <Text style={styles.smallOutlineText}>Edit Delivery</Text>
+                  <Text style={styles.smallOutlineText}>{isSupplier ? "Edit" : "Edit Delivery"}</Text>
                 </Pressable>
               ) : null}
               <Pressable

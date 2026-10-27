@@ -26,6 +26,7 @@ import { Field } from "./ui";
 import { BillPhotoField } from "./BillPhotoField";
 import { formatCurrency } from "./store";
 import { useToast } from "./Toast";
+import { useIsSupplier } from "./useIsSupplier";
 import {
   SupplierPayFlow,
   type SupplierPaymentInfo,
@@ -103,6 +104,7 @@ export function PurchaseQuantityCard({purchaseQty,
   // (Quantity × Rate) — it is never edited inside the payment flow.
   const toast = useToast();
   const [payOpen, setPayOpen] = useState(false);
+  const isSupplier = useIsSupplier();
 
   const onPayNow = () => {
     if (purchaseAmount <= 0) {
@@ -266,7 +268,9 @@ export function PurchaseQuantityCard({purchaseQty,
       </View>
       {/* Pay Now — full-width green button BELOW the Total Cost box
           (client request, Oct 2026: moved out of the pill so the pill
-          shows only the label + amount). Same payment flow, unchanged. */}
+          shows only the label + amount). Same payment flow, unchanged.
+          Not offered to Material Suppliers. */}
+      {!isSupplier ? (
       <Pressable
         testID="pay-now-btn"
         onPress={onPayNow}
@@ -278,6 +282,7 @@ export function PurchaseQuantityCard({purchaseQty,
         <Ionicons name="wallet-outline" size={20} color="#FFFFFF" />
         <Text style={styles.payNowText}>Pay Now</Text>
       </Pressable>
+      ) : null}
       {children}
       {/* Pay Now — scan the supplier's UPI QR, confirm payee + amount,
           then fire the standard UPI intent. Strictly an OUTGOING

@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend test (mobile 375x667, Expo web) of the Material Supplier changes on Create New Trip and Trip Overview, plus a regression check of the vehicle-owner flow. Setup: a TEST_ material_supplier admin and supervisor, with securityQuestion set in the DB, and a TEST_ customer/material stamped with adminId. MS ADMIN /create-new-trip: Customer, Trip Date, Site Location, Materials & Loads and Total are shown. The help text reads 'fill Purchase and Sale details there' with no 'Vehicle, Driver', and no Vehicle/Driver/Bhatta/Loading Point text appears. Creating a trip worked (status=new, siteLandmark saved) and the trip appeared in /trip-overview under New. MS /trip-overview: no trip-assign-* buttons. trip-loading-<id> reads 'Fill Details' and opens /add-trip?editId=<id> with no start-trip-sheet. That form has no driver/vehicle/loading-point/allowance/sitelocation/direction fields and none of the words Vehicle/Driver/Bhatta/Loading Point/Distance. Save & Move to Draft sent PATCH 200, the trip status became 'draft' and it left the overview. For a loading-status trip, the buttons read 'Edit' and 'Complete'. For a completed trip they read 'Edit' and 'Save & Move to Draft'. All Edit/Complete buttons opened /add-trip?editId with no start/end sheets. MS SUPERVISOR: same results (help text has no Vehicle/Driver, no Assign, Fill Details/Edit/Complete open add-trip, save moved the trip to draft). RAVI (vehicle owner) is unchanged: the help text includes 'Vehicle, Driver', and the card buttons read Assign Driver, Loading, Edit Loading, End Trip and Edit Delivery. 'Loading' opens StartTripSheet with start-trip-vehicle/driver/bhatta/loading-point. 'End Trip' opens EndTripSheet (end-trip-sitelocation, Unloading Date, POD). One functional gap: for a supplier trip already in 'loading' status, 'Complete' opens add-trip in Loading-step mode (no sale fields, 'Update Trip' button) and saving keeps status='loading', so the trip does NOT move forward. All test data has been cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "trip-overview 'Complete' for supplier (status=loading)", "issue": "Opens /add-trip?editId. Since existingStatus==='loading', isLoadingStep=true, so the sale section is hidden, the title is 'Loading' and the button says 'Update Trip'. On save, status = existingStatus || 'published' keeps it as 'loading' (add-trip.tsx:928-936), so 'Complete' never completes the trip. This is an edge case: supplier trips normally go new→draft via Fill Details and reach 'loading' only through legacy data, a driver app or a businessType change.", "testID": "trip-end-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "trip-overview (supplier)", "issues": ["The TripStatusTimeline on every supplier card still shows 'Loading → Completed → Draft' stage labels, although suppliers have no Loading/Unloading flow. Consider hiding it or relabelling it for suppliers.", "The card action buttons are 36px tall, below the 44px touch-target guideline. This is a pre-existing styling issue."]},
+      {"screen": "add-trip (supplier, opened via Fill Details/Complete/Edit on new/loading trips)", "issues": ["The header shows 'Loading — Capture load details — sale added later', which is loading terminology the supplier flow is meant to avoid. Consider 'Fill Details' / 'Trip Details' when isSupplier."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter101_setup.py", "/app/backend/tests/iter101_db.py", "/app/backend/tests/iter101_clone.py", "/app/backend/tests/iter101_ravi.py"],
+  "action_items": [
+    "add-trip.tsx save status (line ~928): when isSupplier and existingStatus is 'loading', move the trip to 'draft' (same as 'new'), or show the sale section, so the supplier's 'Complete' button actually advances the trip. Alternatively, decide whether supplier loading-trips should show 'Fill Details' instead.",
+    "Optional: for suppliers, hide or relabel TripStatusTimeline on trip-overview cards and the add-trip 'Loading' header/subtitle."
+  ],
+  "critical_code_review_comments": [
+    "useIsSupplier for supervisors/drivers resolves asynchronously via getUserById(me.createdBy). Until it resolves, isSupplier=false, so the Trip Overview can briefly show 'Loading'/'End Trip' and a fast tap would open StartTripSheet/EndTripSheet (vehicle/driver). canDrivers also briefly allows Assign Driver if the supervisor has canAccessDrivers. Consider returning the parent businessType in the signin/me payload, or caching it.",
+    "useIsSupplier is called separately in TripOverview and in every TripCard, each with its own state. For supervisors, every card triggers its own getUserById fetch. Pass isSupplier down as a prop instead.",
+    "create-new-trip help text says 'fill Purchase and Sale details there' for supervisors too, even though supervisors never see sale fields. This is pre-existing and minor.",
+    "trip-overview.tsx is 1133 lines and add-trip.tsx is 2594 lines, both well above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter101_setup.py (new)", "/app/backend/tests/iter101_db.py (new)", "/app/backend/tests/iter101_clone.py (new)", "/app/backend/tests/iter101_ravi.py (new)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% (all requested checks pass; one edge-case gap: supplier Complete on loading-status trip doesn't advance)"},
+  "seed_data_creation": "Created and then deleted: TEST_MS_3a0d62 admin, TEST_MSSup_3a0d62 supervisor, TEST_Cust_3a0d62, TEST_Mat_3a0d62, 4 MS trips (1 via the UI, 3 DB clones test101-*), 3 Ravi-tenant DB-clone trips test101-ravi-*, 8 signin_events and 2 system_notifications. Ravi's real data was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run python /app/backend/tests/iter101_setup.py. It creates the MS admin+supervisor with securityQuestion set (no recovery popup), writes /tmp/iter101.json, and stamps adminId on the customer/material. Trips dated today land in the New tab regardless of status (new/loading/completed). Clone helper: iter101_clone.py. Cleanup: iter101_db.py cleanup, plus delete system_notifications by userId. Without a back stack, create-new-trip navigates to /(tabs)/trips after create (expected)."
+}

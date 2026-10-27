@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend test of the Material Supplier Trip Form (mobile 375x667, Expo web). Created a TEST_ material_supplier admin (anonymous POST /api/users, activated via DB status=active + trial subscription fields + securityQuestion), a TEST_ supervisor under it, and a TEST_ customer/material. MS admin /add-trip: add-trip-driver, add-trip-allowance, add-trip-loading-point, add-trip-swap-locations, add-trip-vehicle, add-trip-sitelocation, add-trip-direction all ABSENT (0 matches); the texts 'Loading Point', 'Distance', 'Bhatta', 'Driver' and 'Vehicle' do not appear on the page. Customer, DC Date, DC/No, Material, Site Location (add-trip-site picker / 'Type new location' text field), Purchase Qty/Rate and Sale Qty/Rate are all present. Save worked without a driver: POST /api/trips returned 200 with vehicleId=null, driverId=null, loadingPointId=null, distanceKm=null and status=published, then the 'Trip Added Successfully' modal appeared. The MS supervisor also gets the supplier form, with the same fields absent, and saved a draft (200). I also blocked the GET for the parent admin; the form stayed in supplier mode because the supervisor's permissions already have drivers/vehicles turned off. Ravi (vehicle owner) /add-trip is unchanged: Vehicle, Driver *, the route card (Loading Point, swap, Site Location map pin, Distance) and the add-trip-site text field are all present. Selecting driver Sand shows 'Bhatta for Sand (optional)'. Saving with vehicle and driver returned 200. All test data was removed: 3 trips, the customer, the material, 2 users and their signin_events/notifications.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips/{id}/assign-dc", "issue": "Race seen on the MS admin save: assign-dc was sent before POST /api/trips had finished (separate connections) and got 404 'trip not found'. A retry then succeeded with 200. The save still worked, but the client should await the create before calling assign-dc."},
+      {"endpoint": "POST /api/customers, POST /api/materials", "issue": "When called with an admin Bearer token and no adminId in the body, the record is stored with adminId=null, which makes it global/untenanted. The backend does not stamp adminId from the session. It relies on the client to send it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter100_setup.py"],
+  "action_items": [
+    "Optional: await trip creation before calling /api/trips/{id}/assign-dc to avoid the transient 404 race.",
+    "Optional: backend should derive adminId from the session for admin-created customers/materials instead of trusting the client."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx is 2606 lines, well above the 700-line guideline. Consider splitting the route card, driver section and sale section into components.",
+    "For supervisors, tenantBiz is resolved asynchronously via getUserById(me.createdBy). It still works if the fetch fails because MS supervisor permissions already turn drivers/vehicles off, but returning the parent businessType in the /signin or /me payload would avoid the extra call.",
+    "serialize_user_public returns pinHash (bcrypt of a 4-digit PIN, which can be brute-forced in seconds) in signin and user responses. This is intentional for the offline lock, but it is a security trade-off worth noting."
+  ],
+  "updated_files": ["/app/backend/tests/iter100_setup.py (new test-data setup helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted: TEST_MS_33b88d admin (material_supplier), TEST_MSSup_33b88d supervisor, TEST_Cust_33b88d, TEST_Mat_33b88d, 2 MS trips, and 1 Ravi trip (site 'TEST_Ravi Site iter100', DC 9789; the DC counter may have advanced by 1).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To activate an anonymously registered admin for UI tests, set users.status=active, subscriptionPlan/subscriptionExpiresAt, and securityQuestion + securityAnswer in the DB. Otherwise the 'Set a recovery question' modal blocks the UI. Purchase inputs are add-trip-purchase-qty/rate (in src/PurchaseQuantityCard.tsx). The site field is a picker when past sites exist: pick picker-option-__type_new__ to get the text input."
+}

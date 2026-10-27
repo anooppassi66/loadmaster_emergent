@@ -47,6 +47,7 @@ import { PickerModal } from "../src/Picker";
 import { DateField } from "../src/DateField";
 
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
+import { useIsSupplier } from "../src/useIsSupplier";
 import { BillPhotoField } from "../src/BillPhotoField";
 import { apiAssignTripDc } from "../src/api";
 import { isEntityPending } from "../src/sync";
@@ -83,18 +84,21 @@ export default function AddTripScreen() {
   const { user: me } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const isDriver = me?.role === "driver";
+  // Material Suppliers get the supplier-only form: no Driver, Trip
+  // Bhatta, Vehicle or Loading Point / route fields.
+  const isSupplier = useIsSupplier();
   // When the Super Admin turns OFF the Drivers module for this user, the
   // Driver picker and the driver bhatta box are hidden entirely and the
   // driver is no longer required to save a trip.
-  const canDrivers = hasAccess(me, "canAccessDrivers");
+  const canDrivers = hasAccess(me, "canAccessDrivers") && !isSupplier;
   // Material Suppliers (vehicles module off) don't pick a vehicle.
-  const canVehicles = hasAccess(me, "canAccessVehicles");
+  const canVehicles = hasAccess(me, "canAccessVehicles") && !isSupplier;
   // Drivers completing their assigned load (Loading step) also see the
   // driver section — bhatta + Driver Advance box with Payment Type chips
   // — so they can record the advance the admin handed them at the
   // loading point. `hasAccess` returns false for the driver role, so we
   // explicitly OR it in here.
-  const showDriverSection = canDrivers || isDriver;
+  const showDriverSection = canDrivers || (isDriver && !isSupplier);
   const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
   const editing = !!params.editId;
 
@@ -926,7 +930,7 @@ export default function AddTripScreen() {
       : isApproveMode
         ? "published"
         : editing
-          ? existingStatus === "new"
+          ? existingStatus === "new" || (isSupplier && existingStatus === "loading")
             ? "draft"
             : existingStatus || "published"
           : "published";
@@ -1241,7 +1245,9 @@ export default function AddTripScreen() {
           isApproveMode
             ? "Enter Sale Qty & Rate to publish"
             : isLoadingStep
-              ? "Capture load details — sale added later"
+              ? isSupplier
+                ? "Enter trip details — sale added later"
+                : "Capture load details — sale added later"
               : isSupervisor
                 ? "Sale details will be added by Admin"
                 : editing
@@ -1381,6 +1387,7 @@ export default function AddTripScreen() {
               Quantity card). Delivery coords auto-fill from the customer's
               saved site pin, so there's no separate Delivery Location
               input. ------------------------------------------- */}
+          {!isSupplier ? (
           <View style={styles.groupCard}>
             <View style={[styles.gpsRow, { marginBottom: 0 }]}>
               <View style={styles.gpsCol}>
@@ -1513,6 +1520,7 @@ export default function AddTripScreen() {
             )}
             </View>
           </View>
+          ) : null}
 
           {/* Site Location text — same "Tap to pick a recent location"
               picker the Create New Trip page uses, placed right under the
@@ -1891,7 +1899,7 @@ export default function AddTripScreen() {
               isApproveMode
                 ? "Approve & Publish"
                 : editing
-                  ? existingStatus === "new"
+                  ? existingStatus === "new" || (isSupplier && existingStatus === "loading")
                     ? "Save & Move to Draft"
                     : "Update Trip"
                   : isSupervisor
