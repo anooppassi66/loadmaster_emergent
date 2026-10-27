@@ -48,6 +48,7 @@ import { PickerModal } from "../../src/Picker";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
+import { useIsSupplier } from "../../src/useIsSupplier";
 import { shouldShowGstReminder } from "../../src/gstReminder";
 import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
@@ -77,6 +78,7 @@ export default function HomeScreen() {
   const [logo, setLogo] = useState<string | undefined>();
   const [logoFailed, setLogoFailed] = useState(false);
   const { user: me } = useAuth();
+  const isSupplier = useIsSupplier();
   const isSuperAdmin = me?.role === "super_admin";
   const [admins, setAdmins] = useState<User[]>([]);
   const [activeTenant, setActiveTenantState] = useState<string | null>(null);
@@ -836,7 +838,18 @@ export default function HomeScreen() {
               />
             ) : null}
             {/* Quotes tile removed from Quick Actions per user request
-                (Oct 2026) — /quotes is still reachable via Manage. */}
+                (Oct 2026) — /quotes is still reachable via Manage.
+                Material Suppliers get a Quotation tile back. */}
+            {isSupplier && hasAccess(me, "canAccessQuotesInvoices") ? (
+              <ActionTile
+                testID="home-action-quotation"
+                iconSet="ion"
+                iconName="document-text-outline"
+                label="Quotation"
+                onPress={() => router.push("/quotes")}
+                iconColor="#0891B2"
+              />
+            ) : null}
             {hasAccess(me, "canAccessQuotesInvoices") ? (
               <ActionTile
                 testID="home-action-invoices"
