@@ -458,8 +458,16 @@ export function SuperAdminInsights({
           })
         )}
       </View>
+    </View>
+  );
+}
 
-      {/* Quick Sections — shortcut tiles into the main areas */}
+/** Quick Sections — shortcut tiles into the main areas (shown at the
+ *  top of the Super Admin dashboard). */
+export function SuperAdminQuickSections() {
+  const router = useRouter();
+  return (
+    <View testID="sa-quick-sections">
       <Text style={s.blockTitle}>QUICK SECTIONS</Text>
       <View style={s.sectionsGrid}>
         {SECTIONS.map((sec) => (

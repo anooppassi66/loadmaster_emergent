@@ -17,7 +17,7 @@ import {
   SubscriptionManager,
   summarizeSubscription,
 } from "./SubscriptionManager";
-import { SuperAdminInsights } from "./SuperAdminInsights";
+import { SuperAdminInsights, SuperAdminQuickSections } from "./SuperAdminInsights";
 import { useToast } from "./Toast";
 import { PlatformRevenueCard } from "./PlatformRevenueCard";
 
@@ -143,7 +143,9 @@ export function SuperAdminCenter({
         <Text style={s.headTitle}>SUPER ADMIN</Text>
       </View>
 
-      {/* Platform stats — glanceable system health at a glance. */}
+      {/* Order (client rule): Tenants/Supervisors/Pending stats →
+          Quick Sections → Subscriptions → Subscription Income, then the
+          rest of the dashboard. */}
       <View style={s.statsRow}>
         <View style={s.statCard} testID="sa-stat-tenants">
           <Ionicons
@@ -189,6 +191,70 @@ export function SuperAdminCenter({
         </View>
       </View>
 
+      <SuperAdminQuickSections />
+
+      {/* Subscriptions expiring / expired */}
+      {expiring.length > 0 ? (
+        <View style={s.card} testID="sa-expiring-card">
+          <View style={s.cardHeadRow}>
+            <View style={s.cardHeadLeft}>
+              <Ionicons
+                name="card-outline"
+                size={15}
+                color={colors.brandPrimary}
+              />
+              <Text style={s.cardTitle}>Subscriptions</Text>
+            </View>
+            <Pressable
+              testID="sa-expiring-viewall"
+              onPress={() => router.push("/users")}
+              hitSlop={8}
+            >
+              <Text style={s.linkText}>Manage</Text>
+            </Pressable>
+          </View>
+          {expiring.map(({ a, s: sub }) => (
+            <Pressable
+              key={a.id}
+              testID={`sa-expiring-${a.id}`}
+              onPress={() => router.push("/users")}
+              style={({ pressed }) => [s.row, pressed && { opacity: 0.85 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.rowTitle} numberOfLines={1}>
+                  {a.name}
+                </Text>
+                <Text style={s.rowMeta} numberOfLines={1}>
+                  {sub.planLabel}
+                  {sub.expiresAt ? `  ends ${sub.expiresAt.slice(0, 10)}` : ""}
+                </Text>
+              </View>
+              <View
+                style={[
+                  s.statusPill,
+                  sub.status === "expired" ? s.pillRed : s.pillAmber,
+                ]}
+              >
+                <Text
+                  style={[
+                    s.statusPillText,
+                    sub.status === "expired"
+                      ? s.pillRedText
+                      : s.pillAmberText,
+                  ]}
+                >
+                  {sub.status === "expired"
+                    ? "Expired"
+                    : `${sub.remainingDays}d left`}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <PlatformRevenueCard refreshKey={admins.length} />
+
       {/* Subscription Plans management entry (Super Admin only). */}
       <Pressable
         testID="sa-sub-plans"
@@ -202,8 +268,6 @@ export function SuperAdminCenter({
         </View>
         <Ionicons name="chevron-forward" size={18} color={colors.brandPrimary} />
       </Pressable>
-
-      <PlatformRevenueCard refreshKey={admins.length} />
 
       {/* Expiry reminder banner — pinned to the top of the Command Center
           a few days (≤7) before any tenant's plan ends, or when one has
@@ -381,66 +445,6 @@ export function SuperAdminCenter({
         activeTenant={activeTenant}
         outstanding={outstanding}
       />
-
-      {/* 2 ─ Subscriptions expiring / expired */}
-      {expiring.length > 0 ? (
-        <View style={s.card} testID="sa-expiring-card">
-          <View style={s.cardHeadRow}>
-            <View style={s.cardHeadLeft}>
-              <Ionicons
-                name="card-outline"
-                size={15}
-                color={colors.brandPrimary}
-              />
-              <Text style={s.cardTitle}>Subscriptions</Text>
-            </View>
-            <Pressable
-              testID="sa-expiring-viewall"
-              onPress={() => router.push("/users")}
-              hitSlop={8}
-            >
-              <Text style={s.linkText}>Manage</Text>
-            </Pressable>
-          </View>
-          {expiring.map(({ a, s: sub }) => (
-            <Pressable
-              key={a.id}
-              testID={`sa-expiring-${a.id}`}
-              onPress={() => router.push("/users")}
-              style={({ pressed }) => [s.row, pressed && { opacity: 0.85 }]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={s.rowTitle} numberOfLines={1}>
-                  {a.name}
-                </Text>
-                <Text style={s.rowMeta} numberOfLines={1}>
-                  {sub.planLabel}
-                  {sub.expiresAt ? `  ends ${sub.expiresAt.slice(0, 10)}` : ""}
-                </Text>
-              </View>
-              <View
-                style={[
-                  s.statusPill,
-                  sub.status === "expired" ? s.pillRed : s.pillAmber,
-                ]}
-              >
-                <Text
-                  style={[
-                    s.statusPillText,
-                    sub.status === "expired"
-                      ? s.pillRedText
-                      : s.pillAmberText,
-                  ]}
-                >
-                  {sub.status === "expired"
-                    ? "Expired"
-                    : `${sub.remainingDays}d left`}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
 
       {/* 3 ─ Tenants overview */}
       <View style={s.card} testID="sa-tenants-card">

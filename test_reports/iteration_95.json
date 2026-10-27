@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend-only test (390x844) of the Super Admin Home section reorder. Signed in as Super Admin 9666888937/1111 using the device bypass. The order inside super-admin-center was checked from bounding-box y positions in both views. In the Super Admin Dashboard view: header 170 < sa-quick-sections 193 < sa-expiring-card 399 < sa-revenue-card 562 < sa-stat-tenants 818 < sa-sub-plans 911 < sa-expiry-reminder 982 < sa-caughtup-card 1051 < OVERVIEW insights 1135 < sa-tenants-card 2408. The All Tenants view (picker-option-__all__) has the same order (431/637/800/1056/1149/1220/1289/2646). There is exactly 1 sa-quick-sections and exactly 1 'QUICK SECTIONS' label, so Overview insights has no duplicate. All 6 tiles open the right screens: trips->/trips, customers->/customers, users->/users, reports->/customer-report, expenses->/add-expense, manage->/manage. The Subscriptions Manage link (sa-expiring-viewall) opens /users. The Subscription Income card shows data: This month ₹0, 2 plans assigned, Last 6 months ₹0, and May–Oct 26 bars. Admin Ravi 9666505054/2288 Home is unaffected: it has no super-admin-center or quick sections and shows the normal Quick Actions. No regressions found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Super Admin Home", "issues": ["Minor (not caused by this change): the QUICK SECTIONS label sits only about 23px below the SUPER ADMIN header with almost no gap between them. Consider spacing.sm/md above the block title."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": ["SuperAdminCenter.tsx (896 lines) and SuperAdminInsights.tsx (744 lines) are both over 700 lines. Consider splitting them into smaller modules (pre-existing)."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: set localStorage gsm:device_id='e2e-test-device-1' before login. By default SA Home lands in 'Super Admin Dashboard' mode. Switch views with home-tenant-switcher -> picker-option-__all__ / __sa_dashboard__. Section testIDs: sa-quick-sections, sa-section-<trips|customers|users|reports|expenses|manage>, sa-expiring-card, sa-expiring-viewall, sa-revenue-card, sa-stat-tenants, sa-sub-plans, sa-expiry-reminder, sa-caughtup-card, sa-tenants-card.",
+  "rca_of_issue": ""
+}
