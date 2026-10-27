@@ -8,7 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
-import { seedIfEmpty, signOut } from "../src/store";
+import { isFirstLaunch, seedIfEmpty, signOut } from "../src/store";
 import { setOnAccountDisabled, setOnSubscriptionExpired } from "../src/api";
 import { appAlert } from "../src/ActionPopup";
 import {
@@ -193,12 +193,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
     (async () => {
       if (!user) {
-        // Fresh install (no local users) OR signed-out session → always
-        // land on the Login page. Users can tap "Create Super Admin"
-        // from Login to reach the onboarding flow if this really is a
-        // first-time install.
+        // First launch on this install → Registration (it links to
+        // Login for existing users). Devices that have signed in
+        // before → Login.
         if (!isAuthScreen) {
-          router.replace("/login");
+          router.replace((await isFirstLaunch()) ? "/register-admin" : "/login");
         }
         return;
       }

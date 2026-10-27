@@ -2605,6 +2605,20 @@ export async function commitSignIn(u: User): Promise<void> {
   // Tiny self-contained snapshot for the native boot path — see
   // getCurrentUser(). Own key ⇒ immune to the users-blob read limits.
   await AsyncStorage.setItem(K.sessionUser, JSON.stringify(u));
+  // This device has a signed-in account → later launches open Login,
+  // not Registration.
+  await AsyncStorage.setItem(HAS_ACCOUNT_KEY, "1");
+}
+
+const HAS_ACCOUNT_KEY = "gsm:has_account";
+/** First launch on this install (never signed in here) → show
+ *  Registration instead of Login. */
+export async function isFirstLaunch(): Promise<boolean> {
+  const [flag, lastPhone] = await Promise.all([
+    AsyncStorage.getItem(HAS_ACCOUNT_KEY),
+    AsyncStorage.getItem("gsm:last_login_phone"),
+  ]);
+  return !flag && !lastPhone;
 }
 export async function signInByRole(
   role: UserRole,

@@ -321,7 +321,7 @@ export default function RegisterAdminScreen() {
           >
             <Pressable
               testID="register-admin-back"
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/login"))}
               hitSlop={12}
               style={styles.backChip}
             >
