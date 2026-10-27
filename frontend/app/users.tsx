@@ -25,7 +25,7 @@ import {
 } from "../src/store";
 import { fullResync, useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { apiCleanupUsers, apiGetSubscriptionPlans, type SubPlanInfo } from "../src/api";
+import { apiCleanupUsers, apiGetSubscriptionPlans, plansForBiz, type SubPlanInfo } from "../src/api";
 import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import {
@@ -763,6 +763,10 @@ export default function UsersScreen() {
                 }
                 placeholder="Select subscription plan"
                 onPress={() => {
+                  if (!bizType) {
+                    setErrors((e) => ({ ...e, businessType: "Select the business type first to see its plans" }));
+                    return;
+                  }
                   setPlanOpen(true);
                   if (!plans.length) loadPlans();
                 }}
@@ -1308,6 +1312,9 @@ export default function UsersScreen() {
           testID: `user-biztype-${b.key}`,
           onPress: () => {
             setBizType(b.key);
+            // Plans differ per Business Type — drop a plan of another type.
+            const cur = plans.find((p) => p.key === planKey);
+            if (cur?.businessType && cur.businessType !== b.key) setPlanKey("");
             setBizPickerOpen(false);
             setErrors((e) => ({ ...e, businessType: undefined }));
           },
@@ -1552,7 +1559,7 @@ export default function UsersScreen() {
       </Modal>
       <PlanPickerSheet
         visible={planOpen}
-        plans={plans}
+        plans={plansForBiz(plans, bizType)}
         loading={plansLoading}
         error={!plansLoading && !plans.length ? "Couldn't load plans." : undefined}
         onRetry={loadPlans}

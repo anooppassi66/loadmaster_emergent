@@ -296,6 +296,7 @@ class User(BaseModel):
     requestedPlanName: Optional[str] = None
     requestedPlanPrice: Optional[float] = None
     requestedPlanDays: Optional[int] = None
+    requestedPlanBusinessType: Optional[str] = None
     # Snapshot of the ASSIGNED plan at assignment time (name / price /
     # days) — later catalogue price edits never change these.
     subscriptionPlanName: Optional[str] = None
@@ -1734,6 +1735,7 @@ async def create_user(
         None if by_super else body.gmail,
         None if by_super else body.phone,
         body.businessName,
+        body.businessType,
     )
     payload = body.model_dump()
     if req_plan:
@@ -1741,6 +1743,7 @@ async def create_user(
         payload["requestedPlanName"] = req_plan.get("displayName") or req_plan.get("name")
         payload["requestedPlanPrice"] = float(req_plan.get("price") or 0)
         payload["requestedPlanDays"] = _plan_days(req_plan)
+        payload["requestedPlanBusinessType"] = req_plan.get("businessType")
     q = (payload.pop("securityQuestion", None) or "").strip() or None
     a = (payload.pop("securityAnswer", None) or "").strip()
     payload["securityQuestion"] = q
@@ -1958,12 +1961,15 @@ DEFAULT_SUB_PLANS: List[Dict[str, Any]] = [
 
 PLAN_EDIT_FIELDS = (
     "name", "displayName", "price", "durationValue", "durationUnit", "description",
-    "features", "badge", "recommended", "enabled", "sortOrder",
+    "features", "badge", "recommended", "enabled", "sortOrder", "businessType",
 )
+
+PLAN_BIZ_TYPES = ("vehicle_owner", "material_supplier", "both")
 
 
 class SubPlanIn(BaseModel):
     name: str
+    businessType: str = "both"
     displayName: Optional[str] = None
     price: float = 0
     durationValue: int = 1
@@ -1988,6 +1994,7 @@ class SubPlanPatch(BaseModel):
     recommended: Optional[bool] = None
     enabled: Optional[bool] = None
     sortOrder: Optional[int] = None
+    businessType: Optional[str] = None
 
 
 def _plan_days(p: Dict[str, Any]) -> int:
@@ -2022,11 +2029,31 @@ def _clean_plan_fields(d: Dict[str, Any]) -> Dict[str, Any]:
         raise HTTPException(400, "Duration must be at least 1")
     if "features" in d and d["features"] is not None:
         d["features"] = [f.strip() for f in d["features"] if f and f.strip()][:6]
+    if "businessType" in d and d["businessType"] not in PLAN_BIZ_TYPES:
+        raise HTTPException(400, "Business Type must be vehicle_owner, material_supplier or both")
     return d
+
+
+async def _migrate_plan_business_types() -> None:
+    """One-time: plans made before per-Business-Type pricing become the
+    'both' plans, and an independent copy is made for the other two types
+    (same prices to start; edited separately afterwards)."""
+    legacy = await db.subscription_plans.find({"businessType": {"$exists": False}}).to_list(200)
+    for p in legacy:
+        await db.subscription_plans.update_one({"_id": p["_id"]}, {"$set": {"businessType": "both"}})
+        for bt in ("vehicle_owner", "material_supplier"):
+            key = f"{bt}_{p['key']}"
+            if await db.subscription_plans.find_one({"key": key}):
+                continue
+            copy = {k: v for k, v in p.items() if k != "_id"}
+            copy.update({"key": key, "businessType": bt, "createdAt": now_iso(), "updatedAt": now_iso()})
+            await db.subscription_plans.insert_one(copy)
 
 
 async def _ensure_plans() -> None:
     if await db.subscription_plans.count_documents({}) > 0:
+        if await db.subscription_plans.find_one({"businessType": {"$exists": False}}):
+            await _migrate_plan_business_types()
         return
     # One-time migration from the earlier single-document catalogue.
     old = await db.app_settings.find_one({"_id": "subscription_plans"})
@@ -2046,6 +2073,7 @@ async def _ensure_plans() -> None:
         await db.subscription_plans.insert_many(docs, ordered=False)
     except Exception:
         pass  # concurrent first call already seeded
+    await _migrate_plan_business_types()
 
 
 async def _get_plan(key: str) -> Optional[Dict[str, Any]]:
@@ -2131,6 +2159,7 @@ async def _assert_trial_unused(gmail: str, phone: Optional[str] = None, business
 
 async def _check_requested_plan(
     key: Optional[str], gmail: Optional[str], phone: Optional[str] = None, business: Optional[str] = None,
+    business_type: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """Validate a plan picked on Registration. Returns the plan doc."""
     if not key:
@@ -2138,6 +2167,8 @@ async def _check_requested_plan(
     plan = await _get_plan(key)
     if not plan or not plan.get("enabled"):
         raise HTTPException(400, "Invalid plan — please pick another subscription plan")
+    if business_type and plan.get("businessType") and plan["businessType"] != business_type:
+        raise HTTPException(400, "This plan is not available for the selected Business Type")
     if float(plan.get("price") or 0) == 0 and ((gmail or "").strip() or phone):
         await _assert_trial_unused(gmail or "", phone, business)
     return plan
@@ -2146,6 +2177,7 @@ async def _check_requested_plan(
 @api.get("/subscription-plans")
 async def get_subscription_plans(
     all: bool = False,
+    businessType: Optional[str] = None,
     actor: Optional[Dict[str, Any]] = Depends(require_active_user),
 ):
     await _ensure_plans()
@@ -2154,6 +2186,8 @@ async def get_subscription_plans(
         _require_super(actor)
     else:
         q["enabled"] = True
+    if businessType:
+        q["businessType"] = businessType
     rows = await db.subscription_plans.find(q).sort([("sortOrder", 1), ("createdAt", 1)]).to_list(200)
     return {"plans": [_plan_out(r) for r in rows]}
 
@@ -2167,8 +2201,9 @@ async def get_subscription_plan_audit(
     return {"items": rows}
 
 
-async def _unset_other_recommended(actor: Dict[str, Any], keep_key: str) -> None:
-    async for other in db.subscription_plans.find({"recommended": True, "key": {"$ne": keep_key}}):
+async def _unset_other_recommended(actor: Dict[str, Any], keep_key: str, business_type: Optional[str]) -> None:
+    # "Recommended" is one per Business Type.
+    async for other in db.subscription_plans.find({"recommended": True, "key": {"$ne": keep_key}, "businessType": business_type}):
         await db.subscription_plans.update_one({"key": other["key"]}, {"$set": {"recommended": False, "updatedAt": now_iso()}})
         await _audit_plan(actor, "update", other, {"recommended": [True, False]})
 
@@ -2182,7 +2217,7 @@ async def create_subscription_plan(
     await _ensure_plans()
     d = _clean_plan_fields(body.model_dump())
     d["displayName"] = d.get("displayName") or d["name"]
-    base = re.sub(r"[^a-z0-9]+", "_", d["name"].lower()).strip("_") or "plan"
+    base = re.sub(r"[^a-z0-9]+", "_", f"{d['businessType']} {d['name']}".lower()).strip("_") or "plan"
     key, n = base, 2
     while await db.subscription_plans.find_one({"key": key}):
         key, n = f"{base}_{n}", n + 1
@@ -2192,7 +2227,7 @@ async def create_subscription_plan(
     d.update({"key": key, "createdAt": now_iso(), "updatedAt": now_iso()})
     await db.subscription_plans.insert_one(d)
     if d.get("recommended"):
-        await _unset_other_recommended(actor, key)
+        await _unset_other_recommended(actor, key, d["businessType"])
     await _audit_plan(actor, "create", d, {k: [None, d.get(k)] for k in PLAN_EDIT_FIELDS})
     return _plan_out(d)
 
@@ -2214,7 +2249,7 @@ async def update_subscription_plan(
     patch["updatedAt"] = now_iso()
     await db.subscription_plans.update_one({"key": key}, {"$set": patch})
     if patch.get("recommended"):
-        await _unset_other_recommended(actor, key)
+        await _unset_other_recommended(actor, key, patch.get("businessType") or plan.get("businessType"))
     action = (
         ("enable" if patch["enabled"] else "disable") if list(changes) == ["enabled"]
         else "price_change" if list(changes) == ["price"]
@@ -2261,6 +2296,9 @@ async def update_user_subscription(
     elif action in ("assign", "change", "renew", "extend"):
         plan_key = (body.plan or (target.get("subscriptionPlan") if action == "extend" else "") or "").strip().lower()
         plan_doc = await _get_plan(plan_key)
+        if plan_doc and action != "extend" and plan_doc.get("businessType") and \
+                plan_doc["businessType"] != (target.get("businessType") or "both"):
+            raise HTTPException(400, "This plan is not for this user's Business Type")
         if plan_doc:
             days = _plan_days(plan_doc)
             plan_name = plan_doc.get("displayName") or plan_doc.get("name")
@@ -2462,6 +2500,8 @@ async def billing_create_link(
     plan = await _get_plan(body.plan)
     if not plan or not plan.get("enabled") or float(plan.get("price") or 0) <= 0:
         raise HTTPException(400, "Please choose an available paid plan")
+    if actor.get("businessType") and plan.get("businessType") and plan["businessType"] != actor["businessType"]:
+        raise HTTPException(400, "This plan is not available for your Business Type")
     price = float(plan["price"])
     order_id = str(uuid.uuid4())
     host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""

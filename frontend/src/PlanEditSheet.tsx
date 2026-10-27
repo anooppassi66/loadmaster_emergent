@@ -47,6 +47,8 @@ const toForm = (p: SubPlanInfo | null): Form => ({
 export function PlanEditSheet(props: {
   visible: boolean;
   plan: SubPlanInfo | null;
+  /** Business Type a NEW plan is created for. */
+  businessType: NonNullable<SubPlanInfo["businessType"]>;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -57,10 +59,12 @@ export function PlanEditSheet(props: {
 
 function PlanEditForm({
   plan,
+  businessType,
   onClose,
   onSaved,
 }: {
   plan: SubPlanInfo | null;
+  businessType: NonNullable<SubPlanInfo["businessType"]>;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -103,7 +107,7 @@ function PlanEditForm({
     setSaving(true);
     try {
       if (plan) await apiUpdatePlan(plan.key, body);
-      else await apiCreatePlan(body);
+      else await apiCreatePlan({ ...body, businessType });
       toast.success(plan ? "Plan updated" : "Plan added");
       onSaved();
     } catch (err: any) {

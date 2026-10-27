@@ -12,6 +12,7 @@ import {
   apiGetSubscriptionPlans,
   apiPlanAudit,
   apiUpdatePlan,
+  plansForBiz,
   type PlanAuditItem,
   type SubPlanInfo,
 } from "../src/api";
@@ -34,13 +35,22 @@ const fmtWhen = (iso: string) => {
 const fmtVal = (k: string, v: any) =>
   v == null || v === "" ? "—" : k === "price" ? fmtRupees(Number(v)) : Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v);
 
+const BIZ_TABS: { key: NonNullable<SubPlanInfo["businessType"]>; label: string }[] = [
+  { key: "vehicle_owner", label: "Vehicle Owner" },
+  { key: "material_supplier", label: "Material Supplier" },
+  { key: "both", label: "Both" },
+];
+
 /** Super Admin: manage the subscription plans shown on Registration. */
 export default function SubscriptionPlansScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [tab, setTab] = useState<"plans" | "history">("plans");
-  const [plans, setPlans] = useState<SubPlanInfo[]>([]);
+  // Each Business Type has its own independent plans & prices.
+  const [biz, setBiz] = useState<NonNullable<SubPlanInfo["businessType"]>>("vehicle_owner");
+  const [allPlans, setPlans] = useState<SubPlanInfo[]>([]);
+  const plans = plansForBiz(allPlans, biz);
   const [audit, setAudit] = useState<PlanAuditItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [edit, setEdit] = useState<{ open: boolean; plan: SubPlanInfo | null }>({ open: false, plan: null });
@@ -96,7 +106,7 @@ export default function SubscriptionPlansScreen() {
             style={[styles.tab, tab === t && styles.tabActive]}
           >
             <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-              {t === "plans" ? `Plans (${plans.length})` : "Change History"}
+              {t === "plans" ? `Plans (${allPlans.length})` : "Change History"}
             </Text>
           </Pressable>
         ))}
@@ -107,6 +117,26 @@ export default function SubscriptionPlansScreen() {
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xl }}>
           {tab === "plans" ? (
             <>
+              <View style={styles.bizTabs}>
+                {BIZ_TABS.map((b) => (
+                  <Pressable
+                    key={b.key}
+                    testID={`plans-biz-${b.key}`}
+                    onPress={() => setBiz(b.key)}
+                    style={[styles.bizTab, biz === b.key && styles.bizTabActive]}
+                  >
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.bizTabText, biz === b.key && styles.bizTabTextActive]}
+                    >
+                      {b.label} ({plansForBiz(allPlans, b.key).length})
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {plans.length === 0 ? (
+                <Text style={styles.note}>No plans for this Business Type yet. Tap “+ Add New Plan”.</Text>
+              ) : null}
               {plans.map((p) => (
                 <Pressable
                   key={p.key}
@@ -149,8 +179,9 @@ export default function SubscriptionPlansScreen() {
                 </Pressable>
               ))}
               <Text style={styles.note}>
-                Price changes apply only to new subscriptions. Active users keep the
-                price and duration they were given.
+                Each Business Type has its own plans — changing a price here does not
+                change the other types. Price changes apply only to new subscriptions.
+                Active users keep the price and duration they were given.
               </Text>
             </>
           ) : audit.length === 0 ? (
@@ -181,7 +212,7 @@ export default function SubscriptionPlansScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="plans-add"
-            label="+ Add New Plan"
+            label={`+ Add New Plan · ${BIZ_TABS.find((b) => b.key === biz)?.label}`}
             onPress={() => setEdit({ open: true, plan: null })}
             fullWidth
           />
@@ -190,6 +221,7 @@ export default function SubscriptionPlansScreen() {
       <PlanEditSheet
         visible={edit.open}
         plan={edit.plan}
+        businessType={biz}
         onClose={() => setEdit({ open: false, plan: null })}
         onSaved={() => {
           setEdit({ open: false, plan: null });
@@ -219,6 +251,18 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
   tabText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   tabTextActive: { color: "#FFFFFF" },
+  bizTabs: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceTertiary,
+    borderRadius: radius.md,
+    padding: 4,
+    gap: 4,
+    marginBottom: spacing.md,
+  },
+  bizTab: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: radius.sm, paddingHorizontal: 4 },
+  bizTabActive: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  bizTabText: { fontSize: 11.5, fontWeight: "700", color: colors.muted, textAlign: "center" },
+  bizTabTextActive: { color: colors.brandPrimary, fontWeight: "800" },
   card: {
     flexDirection: "row",
     alignItems: "center",

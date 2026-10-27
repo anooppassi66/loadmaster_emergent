@@ -1,0 +1,40 @@
+{
+  "summary": "Tested Subscription Plans per Business Type in the backend and the frontend (390x844). BACKEND: 14/14 pytest cases pass after one fix. There are 9 seeded plans, each with a businessType, and the ?businessType filter works. Creating a plan in one type keeps it in that type only (key prefix vehicle_owner_, days computed). PATCHing the price of vehicle_owner_six_months does not change material_supplier_six_months or six_months. 'Recommended' is unset only within the same type. Invalid businessType returns 400 and a non-super user returns 403. POST /api/users with a plan from another type returns 400 'not available for the selected Business Type'. With a matching plan it saves requestedPlanName/Price/Days. BUG FIXED: requestedPlanBusinessType was silently dropped because the User Pydantic model had no such field. I added it and it now persists. FRONTEND: /subscription-plans as Super Admin works. Tabs plans-biz-vehicle_owner/material_supplier/both each show 3 own plans. Editing the VO 6 Months price to 2299 changed only VO; MS and Both stayed at 2499. '+ Add New Plan · Material Supplier' created material_supplier_test_ui_quarterly, which appears only in the MS tab. The Shown/Hidden toggle works both ways. /register-admin: tapping ra-plan before choosing a type shows the 'Select your business type first' error and no sheet opens. Vehicle Owner shows only VO plans (with 2299, the edited price). Switching type clears the chosen plan, MS lists only MS plans and Both only the base plans. Manage Users > Add User (Admin) behaves the same with user-biztype/user-plan. Created a VO admin end-to-end via the UI; the DB has businessType=vehicle_owner, requestedPlan and subscriptionPlan=vehicle_owner_six_months, price 2299, 180 days, requestedPlanBusinessType=vehicle_owner. CLEANUP: VO 6 Months price restored to 2499, test plans deleted, test users deleted. All 9 plans are back to 0/2499/4499 and enabled.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/users", "issue": "FIXED by testing agent: requestedPlanBusinessType was set in the payload (server.py ~1745) but dropped because the User model had no such field. Added `requestedPlanBusinessType: Optional[str] = None` to User model."},
+      {"endpoint": "POST /api/users/{uid}/subscription (assign)", "issue": "Super Admin assign does not check that the plan's businessType matches the target user's businessType (e.g. a VO admin can be assigned material_supplier_yearly). Billing checkout does check it (server.py ~2500). Decide whether this is intended."},
+      {"endpoint": "POST /api/auth/register/send-otp", "issue": "OtpSendIn has no businessType, so a plan/type mismatch is only caught after OTP verification at POST /api/users. The UI clears mismatched plans, so this is low risk."},
+      {"endpoint": "GET /api/subscription-plans?businessType=xyz", "issue": "Unknown businessType values are not validated; the endpoint returns an empty list instead of 400."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Admin /subscribe and Super Admin SubscriptionManager plan list for admins without businessType", "issue": "plansForBiz(plans, undefined) returns ALL plans of all 3 types. 5 existing admins in the DB have businessType=null, so they see duplicate '6 Months'/'1 Year' cards (3 of each, possibly at different prices). Default to 'both' when businessType is missing. Reference: /app/frontend/src/api.ts:302-303, /app/frontend/app/subscribe.tsx:56, /app/frontend/src/SubscriptionManager.tsx:667", "affected_testIDs": ["plan-option-*"]}
+    ],
+    "design_issues": [
+      {"screen": "/subscription-plans", "issues": ["At 390px the middle business type tab label is cut off as 'Material Supplie...'. Use a shorter label (e.g. 'Supplier') or allow 2 lines.", "Biz type tabs are 40px tall, below the 44px touch target."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_94_plans_per_biztype.py", "/app/test_reports/pytest/pytest_iter94.xml"],
+  "action_items": [
+    "Make plansForBiz fall back to 'both' when the user's businessType is null/undefined, so legacy admins don't see 9 duplicate plans on /subscribe and in SubscriptionManager. Optionally backfill businessType for the 5 legacy admins.",
+    "Optional: validate the plan's businessType against the target user's businessType in POST /api/users/{uid}/subscription (assign).",
+    "Optional: shorten the 'Material Supplier' tab label on the Subscription Plans screen and raise the tab height to 44px."
+  ],
+  "critical_code_review_comments": [
+    "server.py User model was missing requestedPlanBusinessType (fixed).",
+    "create_subscription_plan computes sortOrder globally rather than per businessType. This is harmless, but new plans of one type get high sortOrder numbers.",
+    "PATCH allows changing a plan's businessType, but the key keeps its old prefix (e.g. vehicle_owner_x moved to 'both'). This is cosmetic, but it can confuse later key-based logic."
+  ],
+  "updated_files": ["/app/backend/server.py (added requestedPlanBusinessType field to User model)", "/app/backend/tests/test_iteration_94_plans_per_biztype.py"],
+  "success_rate": {"backend": "100% (14/14 after fix)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None persisted. All test plans and users were deleted, and the VO 6 Months price was restored to 2499.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin 2FA bypass: localStorage gsm:device_id='e2e-test-device-1' then reload. Plan keys are trial/six_months/yearly (both) plus vehicle_owner_* and material_supplier_*. Testids on /subscription-plans: plans-biz-<type>, plan-row-<key>, plan-toggle-<key>, plans-add, and in the sheet plan-f-name/price/duration/unit-months/save. Wait about 1.2s after opening the sheet before tapping plan-f-save, because of the slide animation. Plan picker: plan-option-<key> then plan-select, close with plan-sheet-close. Add User testids: open-add-user, user-business, user-biztype(-<type>), user-name, user-gmail, user-phone, user-plan, user-pin, user-pin2, user-submit. In pytest use '-n 0' to disable xdist when the module fixture restores state.",
+  "rca_of_issue": "requestedPlanBusinessType missing: POST /api/users builds the payload dict, then calls User(**payload). Pydantic ignores unknown keys, so the field never reached Mongo. Fixed by declaring it on the model."
+}

@@ -296,6 +296,13 @@ export type SubPlanInfo = {
   enabled: boolean;
   sortOrder?: number;
   days: number;
+  businessType?: "vehicle_owner" | "material_supplier" | "both";
+};
+/** Plans of one Business Type (plans without a type fit every type).
+ *  Older accounts with no Business Type get the "both" plans. */
+export const plansForBiz = (plans: SubPlanInfo[], biz?: string | null) => {
+  const b = biz || "both";
+  return plans.filter((p) => !p.businessType || p.businessType === b);
 };
 export type SubPlanInput = Omit<SubPlanInfo, "key" | "days">;
 export type PlanAuditItem = {

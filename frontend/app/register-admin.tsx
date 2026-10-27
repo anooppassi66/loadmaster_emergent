@@ -17,7 +17,7 @@ import { addUser } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
-import { apiGetSubscriptionPlans, type SubPlanInfo } from "../src/api";
+import { apiGetSubscriptionPlans, plansForBiz, type SubPlanInfo } from "../src/api";
 import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 
 // LoadMaster brand colours for the registration-success popup (client
@@ -404,6 +404,10 @@ export default function RegisterAdminScreen() {
               <Pressable
                 testID="ra-plan"
                 onPress={() => {
+                  if (!bizType) {
+                    setErrors((e) => ({ ...e, businessType: "Select your business type first to see its plans" }));
+                    return;
+                  }
                   setPlanOpen(true);
                   if (!plans.length) loadPlans();
                 }}
@@ -522,6 +526,9 @@ export default function RegisterAdminScreen() {
           testID: `ra-biztype-${b.key}`,
           onPress: () => {
             setBizType(b.key);
+            // Plans differ per Business Type — drop a plan of another type.
+            const cur = plans.find((p) => p.key === planKey);
+            if (cur?.businessType && cur.businessType !== b.key) setPlanKey("");
             setBizPickerOpen(false);
             setErrors((e) => ({ ...e, businessType: undefined }));
           },
@@ -531,7 +538,7 @@ export default function RegisterAdminScreen() {
       {/* OTP verification modal — appears after tapping Send OTP. */}
       <PlanPickerSheet
         visible={planOpen}
-        plans={plans}
+        plans={plansForBiz(plans, bizType)}
         loading={plansLoading}
         error={plansErr}
         onRetry={loadPlans}

@@ -33,7 +33,7 @@ import {
 } from "./types";
 import { setUserDisabled, updateUser, updateUserSubscription } from "./store";
 import { PermissionModal } from "./PermissionModal";
-import { apiGetSubscriptionPlans, apiSubscriptionHistory, type SubPlanInfo } from "./api";
+import { apiGetSubscriptionPlans, apiSubscriptionHistory, plansForBiz, type SubPlanInfo } from "./api";
 import { useToast } from "./Toast";
 
 type SubStatus = "none" | "active" | "expired" | "disabled";
@@ -664,7 +664,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   style={styles.reasonInput}
                 />
                 {(catalog.length
-                  ? catalog.map((c) => ({
+                  ? plansForBiz(catalog, user?.businessType).map((c) => ({
                       key: c.key,
                       label: c.displayName,
                       short: `₹${Math.round(c.price).toLocaleString("en-IN")} · ${c.days} days${c.enabled ? "" : " · Hidden"}`,

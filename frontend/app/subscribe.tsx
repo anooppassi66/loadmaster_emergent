@@ -16,6 +16,7 @@ import {
   apiBillingCreateLink,
   apiBillingOrderStatus,
   apiGetSubscriptionPlans,
+  plansForBiz,
   type SubPlanInfo,
 } from "../src/api";
 import { fmtRupees, planValidity } from "../src/PlanPickerSheet";
@@ -51,7 +52,8 @@ export default function SubscribeScreen() {
   useEffect(() => {
     apiGetSubscriptionPlans()
       .then((r) => {
-        const paid = (r.plans || []).filter((p) => p.price > 0);
+        // Only plans of this Admin's Business Type.
+        const paid = plansForBiz(r.plans || [], user?.businessType).filter((p) => p.price > 0);
         setPlans(paid);
         setSel((cur) => cur || paid.find((p) => p.recommended)?.key || paid[0]?.key || "");
       })
@@ -60,7 +62,7 @@ export default function SubscribeScreen() {
       .then((c) => setPayEnabled(c.enabled))
       .catch(() => setPayEnabled(false));
     AsyncStorage.getItem(PENDING_KEY).then((v) => setPendingOrder(v));
-  }, []);
+  }, [user?.businessType]);
 
   // Back to the app the moment the plan is active again.
   useEffect(() => {
