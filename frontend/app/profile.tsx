@@ -512,6 +512,9 @@ export default function ProfileScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          // No Android overscroll "glow" arc at the list end (it looked like
+          // a stray grey bubble above the nav bar on Samsung phones).
+          overScrollMode="never"
           contentContainerStyle={{
             padding: spacing.lg,
             paddingBottom: insets.bottom + spacing.xl,
