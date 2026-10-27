@@ -123,7 +123,10 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   // We use `canAccessTab === true` for `index` as a proxy for "the user
   // is signed in as one of our roles" so the FAB never appears on the
   // login-less screens.
-  const showCreateBillSlot = canAccessTab(user?.role, "index");
+  // Create Bill is shown ONLY when its toggle (canCreateBill) is ON —
+  // when OFF the button and its reserved slot are removed entirely and
+  // the remaining tabs (flex: 1) spread evenly.
+  const showCreateBillSlot = canAccessTab(user?.role, "index") && createBillEnabled;
 
   // Split visible tabs around a centered slot for the raised "Create Bill"
   // action. `Math.ceil` keeps the extra tab on the left when odd, matching
@@ -228,15 +231,6 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   };
 
   const onCreateBill = () => {
-    if (!createBillEnabled) {
-      toast.show(
-        user?.role === "admin"
-          ? "Create Bill is off for your account. Ask the Super Admin to enable it."
-          : "Ask your admin to grant the Create Bill permission.",
-        "info",
-      );
-      return;
-    }
     router.push("/create-bill");
   };
 
@@ -288,34 +282,17 @@ export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
             onPress={onCreateBill}
             accessibilityRole="button"
             accessibilityLabel="Create Bill"
-            accessibilityState={createBillEnabled ? {} : { disabled: true }}
             style={({ pressed }) => [
-              pressed && createBillEnabled
-                ? { transform: [{ scale: 0.96 }] }
-                : null,
+              pressed ? { transform: [{ scale: 0.96 }] } : null,
             ]}
           >
-            <View
-              style={[
-                styles.centerRing,
-                createBillEnabled
-                  ? null
-                  : { borderColor: "#CBD5E1", opacity: 0.55 },
-              ]}
-            >
+            <View style={styles.centerRing}>
               <MaterialCommunityIcons
                 name="file-document-plus-outline"
                 size={26}
-                color={createBillEnabled ? colors.brandPrimary : "#94A3B8"}
+                color={colors.brandPrimary}
               />
-              <Text
-                style={[
-                  styles.centerLabel,
-                  createBillEnabled ? null : { color: "#94A3B8" },
-                ]}
-              >
-                Create Bill
-              </Text>
+              <Text style={styles.centerLabel}>Create Bill</Text>
             </View>
           </Pressable>
         </View>
