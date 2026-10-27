@@ -646,7 +646,7 @@ export default function UsersScreen() {
           <View style={styles.addUserWrap}>
             <Button
               testID="open-add-user"
-              label="+ Add User"
+              label={me?.role === "super_admin" ? "+ Add User" : "+ Add Supervisor"}
               onPress={() => {
                 reset();
                 setFormOpen(true);
@@ -1030,7 +1030,7 @@ export default function UsersScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   testID="user-submit"
-                  label={busy ? "Saving…" : editId ? "Update" : "Add User"}
+                  label={busy ? "Saving…" : editId ? "Update" : me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
                   onPress={onSubmit}
                   disabled={busy}
                   fullWidth
