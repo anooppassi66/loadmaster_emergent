@@ -4445,3 +4445,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Subscription details moved from Home to Profile.
 - Pending: business data APIs (/sync, CRUD) still trust X-User-Id only; Razorpay webhook secret not set.
 - Super Admin Dashboard → Subscriptions card: each admin row has Manage chip → /admin-subscription/[id] (plan, days left, dates, history, online payments, Change/Extend/Renew sheet).
+- GST Auto Fill: GSTIN Fetch button on Add Customer → POST /api/gst/lookup (APIserver.in, key APISERVER_KEY backend-only, 30-day cache in db.gst_lookups, 100/day/tenant limit, offline checksum validation src/gstin.ts). Fills Customer Name (Trade Name, fallback Legal Name) + Address, editable. KEY NOT YET PROVIDED.

@@ -2639,6 +2639,99 @@ class BillingLinkIn(BaseModel):
     plan: str
 
 
+# ---------- GSTIN lookup (APIserver.in) ----------
+_GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z0-9]{10}[0-9A-Z]Z[0-9A-Z]$")
+_GST_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+GST_DAILY_LIMIT = 100
+GST_CACHE_DAYS = 30
+
+
+def _gstin_valid(g: str) -> bool:
+    if not _GSTIN_RE.match(g):
+        return False
+    total = 0
+    for i, ch in enumerate(g[:14]):
+        v = _GST_CHARS.index(ch) * (2 if i % 2 else 1)
+        total += v // 36 + v % 36
+    return _GST_CHARS[(36 - total % 36) % 36] == g[14]
+
+
+def _gst_address(p: Optional[Dict[str, Any]]) -> str:
+    """APIserver.in `principal_place` → one readable line."""
+    if not p:
+        return ""
+    seen: List[str] = []
+    for k in ("line1", "line2", "locality", "city", "district", "state"):
+        v = str(p.get(k) or "").strip()
+        if v and v not in seen:
+            seen.append(v)
+    out = ", ".join(seen)
+    pin = str(p.get("pincode") or "").strip()
+    return f"{out} - {pin}" if pin else out
+
+
+class GstLookupIn(BaseModel):
+    gstin: str
+
+
+@api.post("/gst/lookup")
+async def gst_lookup(body: GstLookupIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    g = (body.gstin or "").strip().upper()
+    if not _gstin_valid(g):
+        raise HTTPException(400, "Invalid GSTIN. Please check the number.")
+    now = datetime.now(timezone.utc)
+    cached = await db.gst_lookups.find_one({"gstin": g}, {"_id": 0})
+    if cached:
+        ts = cached.get("fetchedAt")
+        if isinstance(ts, datetime) and ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        if ts and now - ts < timedelta(days=GST_CACHE_DAYS):
+            return {**cached["result"], "cached": True}
+    key = (os.environ.get("APISERVER_KEY") or "").strip()
+    if not key:
+        raise HTTPException(503, "GST lookup is not set up yet. Enter details manually.")
+    day = now.strftime("%Y-%m-%d")
+    tenant = me["id"] if me.get("role") in ("admin", "super_admin") else (me.get("createdBy") or me["id"])
+    usage = await db.gst_usage.find_one({"tenant": tenant, "day": day}) or {}
+    if usage.get("n", 0) >= GST_DAILY_LIMIT:
+        raise HTTPException(429, "Daily GST lookup limit reached. Enter details manually.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0)) as c:
+            r = await c.post(
+                "https://api.apiserver.in/v1/gst/verify",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"gstin": g},
+            )
+        data = r.json()
+    except Exception:
+        raise HTTPException(503, "GST service not reachable. Enter details manually.")
+    await db.gst_usage.update_one({"tenant": tenant, "day": day}, {"$inc": {"n": 1}}, upsert=True)
+    if r.status_code != 200 or not isinstance(data, dict) or not data.get("success"):
+        err = (data.get("error") if isinstance(data, dict) else None) or {}
+        code = err.get("code", "") if isinstance(err, dict) else ""
+        logging.warning("GST lookup failed: %s %s", r.status_code, code)
+        if code == "RECORD_NOT_FOUND" or r.status_code == 404:
+            raise HTTPException(404, "No business found for this GSTIN.")
+        if code == "VALIDATION_FAILED" or r.status_code == 400:
+            raise HTTPException(400, "Invalid GSTIN. Please check the number.")
+        raise HTTPException(503, "GST service is busy. Enter details manually.")
+    d = data.get("data") or {}
+    result = {
+        "gstin": d.get("gstin") or g,
+        "legalName": d.get("legal_name") or "",
+        "tradeName": d.get("trade_name") or "",
+        "status": d.get("status") or "",
+        "address": _gst_address(d.get("principal_place")),
+        "state": d.get("state") or "",
+    }
+    await db.gst_lookups.update_one(
+        {"gstin": g}, {"$set": {"gstin": g, "result": result, "fetchedAt": now}}, upsert=True,
+    )
+    return result
+
+
 @api.get("/billing/config")
 async def billing_config():
     return {"enabled": bool(_rzp_keys())}

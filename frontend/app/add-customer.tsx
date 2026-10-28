@@ -2,6 +2,7 @@ import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -32,6 +33,8 @@ import {
   pickPhoneContact,
 } from "../src/pickPhoneContact";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { apiGstLookup, type GstLookup } from "../src/api";
+import { isValidGstin } from "../src/gstin";
 
 type Errors = Partial<Record<"name" | "phone", string>>;
 
@@ -54,6 +57,48 @@ export default function AddCustomerScreen() {
   );
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const [gstBusy, setGstBusy] = useState(false);
+  const [gstError, setGstError] = useState("");
+  const [gstInfo, setGstInfo] = useState<GstLookup | null>(null);
+  const gstActive = (gstInfo?.status || "").toLowerCase() === "active";
+
+  const onFetchGst = async () => {
+    const g = gstin.trim().toUpperCase();
+    setGstInfo(null);
+    if (!isValidGstin(g)) {
+      setGstError("Invalid GSTIN. Please check the 15-character number.");
+      return;
+    }
+    setGstError("");
+    setGstBusy(true);
+    try {
+      const r = await apiGstLookup(g);
+      setGstInfo(r);
+      const nm = r.tradeName || r.legalName;
+      if (nm) {
+        setName(nm);
+        setErrors((p) => ({ ...p, name: undefined }));
+      }
+      if (r.address) setAddress(r.address);
+      if (r.status && r.status.toLowerCase() !== "active") {
+        toast.show(`This GSTIN is ${r.status}. Please check before saving.`, "error");
+      } else {
+        toast.success("GST details filled. Please review.");
+      }
+    } catch (e: any) {
+      const msg = String(e?.message || "");
+      if (/invalid gstin|no business found/i.test(msg)) setGstError(msg);
+      else
+        toast.show(
+          /network|fetch|failed to fetch/i.test(msg) || !msg
+            ? "No internet. Enter customer details manually."
+            : msg,
+          "error",
+        );
+    } finally {
+      setGstBusy(false);
+    }
+  };
   // Preserve the in-progress customer across App Lock / process death
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
@@ -269,6 +314,8 @@ export default function AddCustomerScreen() {
                   // GSTIN is only meaningful for GST customers — clear any
                   // in-flight value so it isn't saved while hidden.
                   setGstin("");
+                  setGstError("");
+                  setGstInfo(null);
                 }}
                 style={[
                   styles.typeBtn,
@@ -309,16 +356,57 @@ export default function AddCustomerScreen() {
             </Text>
           </View>
           {customerType === "gst" ? (
-            <Field
-              testID="add-customer-gstin"
-              label="GSTIN (optional)"
-              placeholder="Enter GSTIN"
-              value={gstin}
-              onChangeText={(t) => setGstin(t.toUpperCase())}
-              autoCapitalize="characters"
-              maxLength={15}
-              mono
-            />
+            <View>
+              <Field
+                testID="add-customer-gstin"
+                label="GSTIN (optional)"
+                placeholder="Enter GSTIN"
+                value={gstin}
+                onChangeText={(t) => {
+                  setGstin(t.toUpperCase().replace(/\s/g, ""));
+                  setGstInfo(null);
+                  setGstError("");
+                }}
+                autoCapitalize="characters"
+                maxLength={15}
+                mono
+                error={gstError || undefined}
+                right={
+                  <Pressable
+                    testID="add-customer-gst-fetch"
+                    onPress={onFetchGst}
+                    disabled={gstBusy}
+                    style={({ pressed }) => [
+                      styles.fetchBtn,
+                      (pressed || gstBusy) && { opacity: 0.7 },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Fetch GST details"
+                    hitSlop={8}
+                  >
+                    {gstBusy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.fetchText}>Fetch</Text>
+                    )}
+                  </Pressable>
+                }
+              />
+              {gstInfo ? (
+                <View style={styles.gstInfo} testID="add-customer-gst-info">
+                  <Ionicons
+                    name={gstActive ? "checkmark-circle" : "alert-circle"}
+                    size={15}
+                    color={gstActive ? colors.success : colors.error}
+                  />
+                  <Text style={styles.gstInfoText}>
+                    {gstInfo.legalName ? `Legal Name: ${gstInfo.legalName}` : ""}
+                    {gstInfo.tradeName ? ` · Trade Name: ${gstInfo.tradeName}` : ""}
+                    {gstInfo.status ? ` · ${gstInfo.status}` : ""}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
           <Field
             testID="add-customer-opening"
@@ -446,6 +534,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandPrimary,
     marginLeft: spacing.xs,
   },
+  fetchBtn: {
+    minWidth: 64,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandPrimary,
+    marginLeft: spacing.xs,
+  },
+  fetchText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
+  gstInfo: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    marginTop: -4,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 2,
+  },
+  gstInfoText: { flex: 1, fontSize: 12, fontWeight: "700", color: colors.muted, lineHeight: 17 },
   contactBtnText: {
     // No longer rendered — kept so any old imports don't break.
     display: "none",

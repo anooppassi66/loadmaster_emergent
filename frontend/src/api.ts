@@ -329,6 +329,15 @@ export const apiUpdatePlan = (key: string, p: Partial<SubPlanInput>) =>
 export const apiPlanAudit = () =>
   api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
 export const apiGetMe = () => api.get<any>("/me");
+export type GstLookup = {
+  gstin: string;
+  legalName: string;
+  tradeName: string;
+  status: string;
+  address: string;
+  state: string;
+};
+export const apiGstLookup = (gstin: string) => api.post<GstLookup>("/gst/lookup", { gstin });
 export const apiBillingConfig = () => api.get<{ enabled: boolean }>("/billing/config");
 export const apiBillingCreateLink = (plan: string) =>
   api.post<{ orderId: string; url: string }>("/billing/create-link", { plan });

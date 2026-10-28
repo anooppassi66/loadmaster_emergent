@@ -205,14 +205,29 @@ export default function TripsScreen() {
   // up and empty states hidden while the backend/local load runs.
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (localOnly?: boolean) => {
+    try {
+      await loadInner(localOnly === true);
+    } catch (e) {
+      console.warn("Trips load failed", e);
+    } finally {
+      // Never leave the screen stuck on the skeleton.
+      setFirstLoadDone(true);
+    }
+  }, []);
+
+  const loadInner = async (localOnly: boolean) => {
     // SERVER-FIRST: fetch trips directly from the backend so every
     // device logged into the same admin displays the EXACT same list.
-    // Local cache is only a fallback for offline. This eliminates every
-    // divergence caused by stale AsyncStorage on a given device.
+    // Local cache is only a fallback for offline (and the instant
+    // first paint via `localOnly`).
     let serverTrips: Trip[] | null = null;
-    try {
-      const raw = await apiList<Trip>("trips");
+    if (!localOnly) try {
+      // 15s cap — on a weak signal fall back to the cache instead of hanging.
+      const raw = await Promise.race([
+        apiList<Trip>("trips"),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000)),
+      ]);
       // Scope-filter client side using the same rule as getMyAdminScope():
       //   super_admin → sees everything
       //   admin      → sees trips whose adminId matches their own user id
@@ -271,8 +286,7 @@ export default function TripsScreen() {
     // Supervisor wallet snapshot no longer fetched here — the Home tab
     // renders its own richer wallet card and calls `getSupervisorBalance`
     // there.
-    setFirstLoadDone(true);
-  }, []);
+  };
 
   /** invoiceId → invoice number, so a billed Load Card can show
    *  "Invoice No: INV-…" prominently. */
@@ -304,8 +318,13 @@ export default function TripsScreen() {
       // identical Trips + Drafts, regardless of how stale their local
       // last-sync timestamp is. Local storage is only an offline cache.
       (async () => {
+        // Instant paint from the offline cache, then refresh from server.
+        await load(true);
         try {
-          await fullResync();
+          await Promise.race([
+            fullResync(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 20000)),
+          ]);
         } catch {
           /* offline — fall back to local cache */
         }

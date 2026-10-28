@@ -1,0 +1,35 @@
+{
+  "summary": "Tested GST Auto Fill on Add Customer at a 390x844 viewport. Backend: POST /api/gst/lookup returns 401 with no token or a junk token. It returns 400 'Invalid GSTIN. Please check the number.' for a bad checksum (27AAPFU0939F1ZX), short input, lowercase input with a bad checksum, non-GSTIN text and a 16-char value. It returns 422 for an empty body. It returns 503 'GST lookup is not set up yet. Enter details manually.' for the valid 27AAPFU0939F1ZV, including lowercase input with spaces. The API key is never exposed. A customer saved with a GSTIN persists gstin and customerType=gst. Result: 12/12 pytest passed. Frontend: logged in as Ravindar, then Customers -> + Add New -> GST. The Fetch button sits inside the GSTIN field (64x36, right side) and the layout is intact. Fetching an invalid GSTIN shows the inline error 'Invalid GSTIN. Please check the 15-character number.' Editing the field clears it. A short input also shows the inline error. Lowercase input is uppercased. Fetching the valid GSTIN shows the error toast 'GST lookup is not set up yet. Enter details manually.' and the form stays usable. Saving manually (TEST_GST Cust) worked: the app returned to Customers, the card has a GST badge, and the DB has gstin 27AAPFU0939F1ZV. Choosing Non-GST hides the GSTIN field. TEST_ customers were deleted. No deprecated Expo packages were found in the files reviewed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/gst/lookup", "issue": "The daily usage counter (gst_usage) goes up before the upstream call. Failed or timed-out upstream calls still count toward the 100/day limit."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "add-customer Customer Type toggle", "issue": "Tapping Non-GST clears gstin but not gstError or gstInfo. If the user taps GST again, an old 'Invalid GSTIN' error or GST info line shows over an empty field. Reference: /app/frontend/app/add-customer.tsx:312-317", "testID": "customer-type-non-gst", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_104_gst_lookup.py", "/app/test_reports/pytest/pytest_iter104.xml"],
+  "action_items": [
+    "(LOW) In the customer-type-non-gst onPress, also call setGstError('') and setGstInfo(null).",
+    "(LOW, optional) Only count gst_usage after a successful upstream response, or roll the count back when the upstream call fails.",
+    "(Product decision) A successful Fetch overwrites any Name or Address the user already typed. Decide whether to fill only empty fields or ask first."
+  ],
+  "critical_code_review_comments": [
+    "The API key stays on the backend: it is read from APISERVER_KEY at request time, and the frontend only calls /api/gst/lookup.",
+    "The frontend and backend GSTIN mod-36 checksum code is the same, and both accept 27AAPFU0939F1ZV and reject ...ZX.",
+    "The frontend shows 'Invalid GSTIN' and 'No business found' inline and all other errors as a toast. Network errors map to 'No internet. Enter customer details manually.'"
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_104_gst_lookup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_GST API Cust and TEST_GST Cust under Ravindar. Both were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open Add Customer from the app (/customers -> customers-add-btn). Going straight to the /add-customer URL leaves no history, so router.back() after saving shows a 'GO_BACK not handled' toast; this is a test-only artifact. The GSTIN inline error testID is add-customer-gstin-error. The lookup success path cannot be tested until APISERVER_KEY is set in backend/.env.",
+  "rca_of_issue": ""
+}
