@@ -28,6 +28,7 @@ import {
   buildQuoteHTML,
   buildQuoteSummary,
   docFileName,
+  printPdf,
   sharePdf,
   shareToWhatsApp,
 } from "./pdf";
@@ -278,6 +279,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     setPreview({ open: true, html: buildQuoteHTML(buildInput(rec)), rec });
   };
 
+  /** Print one invoice — read-only: never touches status, payments or GST. */
+  const printDoc = async (rec: QuoteRecord) => {
+    try {
+      await printPdf(
+        buildQuoteHTML(buildInput(rec)),
+        docFileName(biz.name, rec.billToName, rec.documentType === "invoice" ? "GST-Invoice" : "Quote", rec.number),
+      );
+    } catch (e: any) {
+      toast.show(e?.message || "Print failed", "error");
+    }
+  };
+
   const shareWa = async (rec: QuoteRecord) => {
     if (isDraftInvoice(rec) && draftIssues(rec).length) return ensureReady(rec, () => {});
     try {
@@ -351,10 +364,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   };
 
   /** ⋮ menu — one consistent rule set per status:
-   *  Draft: Mark as Sent, Preview, WhatsApp, Edit, Delete
-   *  Sent/Unpaid/Partial: Ledger, WhatsApp, Edit, Void, Delete
-   *  Paid: Ledger, WhatsApp, Void, Delete (no Edit — totals locked)
-   *  Void: Ledger, Preview only.  Quotes: WhatsApp, Edit, Delete. */
+   *  Draft: Mark as Sent, Preview, Print, WhatsApp, Edit, Delete
+   *  Sent/Unpaid/Partial: Ledger, Print, WhatsApp, Edit, Void, Delete
+   *  Paid: Ledger, Print, WhatsApp, Void, Delete (no Edit — totals locked)
+   *  Void: Ledger, Preview, Print.  Quotes: Print, WhatsApp, Edit, Delete. */
   const menuActions = (rec: QuoteRecord) => {
     const run = (fn: (r: QuoteRecord) => void) => () => {
       setMenuRec(null);
@@ -369,6 +382,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           onPress: run((r) => router.push(`/customer/${r.customerId}?highlight=${r.id}`)) }]
       : [];
     const preview = { key: "preview", label: "Preview", ionicon: "eye-outline", tone: "brand" as const, testID: `qh-menu-preview-${rec.id}`, onPress: run(openPreview) };
+    const print = { key: "print", label: "Print", ionicon: "print-outline", tone: "brand" as const, testID: `qh-print-${rec.id}`, onPress: run(printDoc) };
     const wa = { key: "wa", label: "Share on WhatsApp", ionicon: "logo-whatsapp", tone: "success" as const, testID: `qh-wa-${rec.id}`, onPress: run(shareWa) };
     const edit = { key: "edit", label: isInv ? "Edit Invoice" : "Edit Quote", ionicon: "create-outline", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
       onPress: run((r) => router.push(`/quote?editId=${r.id}`)) };
@@ -376,8 +390,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const voidA = me?.role !== "supervisor"
       ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
       : [];
-    if (!isInv) return [wa, edit, del];
-    if (rec.voided) return [...ledger, preview];
+    if (!isInv) return [print, wa, edit, del];
+    if (rec.voided) return [...ledger, preview, print];
     if (draft) {
       const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
         onPress: run((r) =>
@@ -392,7 +406,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ),
           ),
         ) };
-      return [markSentA, preview, wa, edit, del];
+      return [markSentA, preview, print, wa, edit, del];
     }
     // No customer → no ledger payments; allow marking paid/unpaid by hand.
     const manual = !rec.customerId && !ps
@@ -410,8 +424,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           ),
         }]
       : [];
-    if (paid) return [...ledger, ...manual, wa, ...voidA, del];
-    return [...ledger, ...manual, wa, edit, ...voidA, del];
+    if (paid) return [...ledger, ...manual, print, wa, ...voidA, del];
+    return [...ledger, ...manual, print, wa, edit, ...voidA, del];
   };
 
   const title =

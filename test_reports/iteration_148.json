@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend test of the new per-invoice Print action in the Invoices ⋮ menu, logged in as admin Task (6363636363/2288) at 390x844 and 320x568. All checks passed (100%). SENT INV-012 menu: View Customer Ledger, Print (print-outline icon, 53px row, testID qh-print-inv-mvscmhvf), Share on WhatsApp, Edit Invoice, Void Invoice, Delete. PAID INV-001: Ledger, Print, WhatsApp, Void, Delete. VOID INV-002: Ledger, Preview, Print. DRAFT INV-DRAFT148 (TEST_): Mark as Sent, Preview, Print, WhatsApp, Edit Invoice, Delete. Tapping Print with window.open stubbed: window.open is called once with a blob: URL, popup.print() is called once about 1.2s later, the sheet closes, no toast appears, there are no page errors, and the page stays on /invoices. With a real popup (no stub) a new tab opens with the invoice HTML (TAX INVOICE # INV-012, Bill To RAMYA, GSTIN, Balance Due ₹20,223.00). The 'Save as PDF' button is hidden by @media print. Before and after Print on all 4 invoices: Billed ₹41,545.35, Received ₹5,000.00 and Due ₹36,545.35 are identical. The status pills (DUE TODAY / PAID / VOID / PARTIALLY PAID / DRAFT) are also identical. The draft stays DRAFT, also after a reload, and the '1 draft not sent yet' banner remains. Zero non-GET /api/quotes requests were made during Print, so it is read-only. At 320x568 the draft menu (6 items) and the sent menu both fit. Cancel is 50px tall with its bottom at 556/568 and closes the sheet. The TEST_ draft was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter147_invoice_menu_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The QuotesList.tsx menuActions header comment (lines 366-370) still lists the old per-status menus and does not mention Print. This is cosmetic.",
+    "QuotesList.tsx is about 1509 lines, which is over the 700-line guideline. Consider splitting the menu, summary and row components into separate files (pre-existing).",
+    "printDoc is read-only, as the review asked: no saveQuote/markSent call. On web, window.open runs synchronously inside the tap gesture, so popup blockers should not trigger."
+  ],
+  "updated_files": ["/app/backend/tests/iter147_invoice_menu_helper.py (draft id changed to test-draft-148 because test-draft-147 is a soft-deleted tombstone that a re-create with an old createdAt will not resurrect)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created the TEST_ draft test-draft-148 (INV-DRAFT148) and deleted it after testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Each draft id in iter147_invoice_menu_helper.py can be used only once. DELETE soft-deletes the row into a tombstone, and a POST with the same id and the old copied createdAt returns 200 but stays hidden. Bump the id suffix (e.g. test-draft-149) before running create. To test Print on web, stub window.open via add_init_script, or use context.expect_page to catch the real blob: popup."
+}
