@@ -2,6 +2,7 @@
 // their existing shape by using this in the store layer (see store.ts).
 
 import { startLoading } from "./globalLoading";
+import { setPdfBrandMode } from "./pdfBrand";
 
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
 
@@ -230,6 +231,8 @@ export const apiCleanupUsers = () =>
 // Business settings (singleton)
 export type BusinessSettings = {
   businessName?: string;
+  /** PDF header: "logo" | "name" (default) | "both". */
+  pdfBrandMode?: "logo" | "name" | "both";
   tagline?: string;
   logo?: string;
   address?: string;
@@ -245,9 +248,15 @@ export type BusinessSettings = {
   bankBranch?: string;
 };
 export const apiGetBusinessSettings = (adminId?: string | null) =>
-  api.get<BusinessSettings>(
-    `/business-settings${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
-  );
+  api
+    .get<BusinessSettings>(
+      `/business-settings${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    )
+    .then((s) => {
+      // Every PDF fetches settings first — keep the header mode in sync.
+      setPdfBrandMode(s?.pdfBrandMode);
+      return s;
+    });
 export const apiPatchBusinessSettings = (
   patch: BusinessSettings,
   adminId?: string | null,

@@ -16,7 +16,7 @@ from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -807,6 +807,7 @@ class BootstrapIn(BaseModel):
 
 class BusinessSettings(BaseModel):
     businessName: Optional[str] = "LoadMaster"
+    pdfBrandMode: Optional[str] = "name"  # PDF header: logo | name | both
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
     address: Optional[str] = "KPHB Colony Kukatpally Hyderabad Telangana 500072 India"
@@ -825,6 +826,7 @@ class BusinessSettings(BaseModel):
 
 class BusinessPatch(BaseModel):
     businessName: Optional[str] = None
+    pdfBrandMode: Optional[Literal["logo", "name", "both"]] = None
     tagline: Optional[str] = None
     logo: Optional[str] = None
     address: Optional[str] = None

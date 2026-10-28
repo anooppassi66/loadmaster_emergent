@@ -1,4 +1,5 @@
 import { startLoading } from "./globalLoading";
+import { pdfBrandParts } from "./pdfBrand";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
@@ -120,7 +121,8 @@ export function buildLedgerHTML(input: {
   // Trips already billed on a GST invoice are superseded by the invoice row.
   const trips = input.trips.filter((t) => !t.invoicedInInvoiceId);
   const brand = input.brandName || "LoadMaster";
-  const logo = input.brandLogo || "";
+  const bp = pdfBrandParts(!!input.brandLogo);
+  const logo = bp.showLogo ? input.brandLogo || "" : "";
 
   // Chronological (oldest → newest) so the running Balance column reads
   // top-down like the reference Khatabook statement.
@@ -374,7 +376,7 @@ export function buildLedgerHTML(input: {
   <div class="brand-bar">
     <div class="left">
       ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
-      <div class="brand-name">${esc(brand)}</div>
+      ${bp.showName ? `<div class="brand-name">${esc(brand)}</div>` : ""}
     </div>
     <div class="app-name">LoadMaster</div>
   </div>
@@ -605,12 +607,12 @@ export function buildGstStatementHTML(input: {
   <div class="container">
     <div class="head">
       <div>
-        ${biz.logo
-          ? `<img class="brand-logo" src="${esc(biz.logo)}" />`
-          : `<div class="brand-fallback"><div class="lm"><span class="lm1">Load</span><span class="lm2">Master</span></div></div>`}
+        ${pdfBrandParts(!!biz.logo).showLogo
+          ? `<img class="brand-logo" src="${esc(biz.logo || "")}" />`
+          : ""}
       </div>
       <div class="biz">
-        <div class="name">${esc(biz.name)}</div>
+        ${pdfBrandParts(!!biz.logo).showName ? `<div class="name">${esc(biz.name)}</div>` : ""}
         ${biz.address ? esc(biz.address).replace(/\n/g, "<br/>") : ""}
         ${biz.gstin ? `<div>GSTIN ${esc(biz.gstin)}</div>` : ""}
         ${biz.phone ? `<div>${esc(biz.phone)}</div>` : ""}
@@ -1717,11 +1719,12 @@ export function buildQuoteHTML(input: QuoteInput): string {
   <div class="container">
     <div class="head">
       <div>
-        ${business.logo
-          ? `<img class="brand-logo" src="${esc(business.logo)}" />`
-          : `<div class="brand-fallback">
-               <div class="lm"><span class="lm1">Load</span><span class="lm2">Master</span></div>
-             </div>`}
+        ${pdfBrandParts(!!business.logo).showLogo
+          ? `<img class="brand-logo" src="${esc(business.logo || "")}" />`
+          : ""}
+        ${pdfBrandParts(!!business.logo).showName
+          ? `<div style="font-weight:800;font-size:18px;color:#0F172A;margin:4px 0 2px;">${esc(business.name)}</div>`
+          : ""}
         <div class="biz-info">
           ${business.address ? esc(business.address).replace(/\n/g, "<br/>") : ""}
           ${business.gstin ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
@@ -2157,8 +2160,8 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
 <body>
   <div class="head">
     <div class="brand-row">
-      ${input.brandLogo ? `<img src="${esc(input.brandLogo)}" alt="logo"/>` : ""}
-      <div class="brand-name">${esc(brand)}</div>
+      ${input.brandLogo && pdfBrandParts(true).showLogo ? `<img src="${esc(input.brandLogo)}" alt="logo"/>` : ""}
+      ${pdfBrandParts(!!input.brandLogo).showName ? `<div class="brand-name">${esc(brand)}</div>` : ""}
     </div>
     <div class="project"><h2>${esc(input.projectTitle)}</h2></div>
     <div class="date-box">${esc(input.dateRangeLabel)}</div>

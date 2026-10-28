@@ -30,6 +30,7 @@ import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { SubscriptionDetailsCard } from "../src/SubscriptionDetailsCard";
+import { PdfDisplaySettings } from "../src/PdfDisplaySettings";
 import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
 import { Button, Field } from "../src/ui";
@@ -559,6 +560,8 @@ export default function ProfileScreen() {
 
           {/* Subscription Details (moved here from Home). Admins only. */}
           {me.role === "admin" ? <SubscriptionDetailsCard user={me} /> : null}
+
+          {me.role === "admin" || me.role === "super_admin" ? <PdfDisplaySettings /> : null}
 
           {/* Edit Business Profile — logo + name + tagline. Only the
               brand owner (Admin / Super Admin) edits these; the values

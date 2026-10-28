@@ -1,0 +1,107 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Ionicons from "@react-native-vector-icons/ionicons";
+import { AppText as Text } from "./AppText";
+import { colors, radius, spacing } from "./theme";
+import { apiGetBusinessSettings, apiPatchBusinessSettings } from "./api";
+import { getMyAdminScope } from "./store";
+import { setPdfBrandMode, type PdfBrandMode } from "./pdfBrand";
+import { useToast } from "./Toast";
+
+const OPTIONS: { key: PdfBrandMode; label: string; hint: string; icon: string }[] = [
+  { key: "logo", label: "Logo Only", hint: "Only your business logo on the PDF", icon: "image-outline" },
+  { key: "name", label: "Business Name Only", hint: "Only your business name on the PDF", icon: "text-outline" },
+  { key: "both", label: "Logo + Business Name", hint: "Both logo and name on the PDF", icon: "albums-outline" },
+];
+
+/** My Profile → PDF Display Settings (saved to Business Settings). */
+export function PdfDisplaySettings() {
+  const toast = useToast();
+  const [mode, setMode] = useState<PdfBrandMode>("name");
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const s = await apiGetBusinessSettings(await getMyAdminScope());
+        const m = s?.pdfBrandMode;
+        setMode(m === "logo" || m === "both" ? m : "name");
+      } catch {
+        /* offline — keep default */
+      }
+    })();
+  }, []);
+
+  const choose = async (m: PdfBrandMode) => {
+    if (m === mode) return;
+    const prev = mode;
+    setMode(m);
+    try {
+      await apiPatchBusinessSettings({ pdfBrandMode: m } as any, await getMyAdminScope());
+      setPdfBrandMode(m);
+      toast.success("PDF display setting saved");
+    } catch (e: any) {
+      setMode(prev);
+      toast.show(e?.message || "Couldn't save. Check internet and try again.", "error");
+    }
+  };
+
+  return (
+    <View style={styles.card} testID="pdf-display-settings">
+      <Text style={styles.title}>PDF Display Settings</Text>
+      <Text style={styles.hint}>Choose what appears at the top of your PDF statements and invoices.</Text>
+      {OPTIONS.map((o) => {
+        const on = mode === o.key;
+        return (
+          <Pressable
+            key={o.key}
+            testID={`pdf-brand-${o.key}`}
+            onPress={() => choose(o.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on, selected: on }}
+            aria-checked={on}
+            style={({ pressed }) => [styles.opt, on && styles.optOn, pressed && { opacity: 0.9 }]}
+          >
+            <Ionicons name={o.icon as any} size={20} color={on ? colors.brandPrimary : colors.muted} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.optLabel, on && { color: colors.brandPrimary }]}>{o.label}</Text>
+              <Text style={styles.optHint}>{o.hint}</Text>
+            </View>
+            <Ionicons
+              name={on ? "radio-button-on" : "radio-button-off"}
+              size={22}
+              color={on ? colors.brandPrimary : colors.border}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  title: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
+  hint: { fontSize: 12.5, color: colors.muted, marginBottom: 4 },
+  opt: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  optOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  optLabel: { fontSize: 14.5, fontWeight: "700", color: colors.onSurface },
+  optHint: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
+});

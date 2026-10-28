@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the PDF Display Settings feature (Profile) for Admin Ravindar at 390x844, covering both the backend and the UI. Backend: 5 of 6 tests pass. pdfBrandMode PATCH→GET persists for all 3 modes and leaves logo, name and counters unchanged. Invalid values are accepted (200). UI: with pdfBrandMode unset, 'Business Name Only' is selected by default. Tapping 'Logo + Business Name' shows the toast 'PDF display setting saved', the API returns 'both' and the choice survives a page reload. PDF HTML was captured from the blob for each mode. Ledger statement (customer Twins, View Statements → Download) and GST invoice (GST Report → INV-061 → PDF) both follow the setting: both = img.brand-logo + 'Prasara Aggregates'; logo = img only, no name; name = name only, no img. Ravindar is restored to 'name'. No TEST_ data left.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/business-settings", "issue": "pdfBrandMode is not validated. 'TEST_bogus' was stored with a 200 response. The frontend falls back to 'name', so nothing breaks today. Should be Literal['logo','name','both'] and return 422 otherwise."},
+      {"endpoint": "GET/PATCH /api/business-settings", "issue": "Existing issue: there is no auth or tenant check. Any unauthenticated caller can PATCH any adminId's settings, and an unknown adminId gets a new doc upserted (confirmed with adminId=nonexist-xyz, then cleaned up)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Profile → PDF Display Settings", "issues": ["Options use accessibilityRole='radio' and accessibilityState checked, but on web no aria-checked attribute is rendered (it is null for every option). Use the aria-checked prop or role='radio' with aria-checked for web accessibility. Visuals are fine: cards are 56px tall, and the selected card has a blue border and tint."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_108_pdf_brand_mode.py", "/app/test_reports/pytest/pytest_iter108.xml"],
+  "action_items": [
+    "Backend: limit BusinessPatch.pdfBrandMode to Literal['logo','name','both'] (return 422 on any other value).",
+    "Recommended: add Bearer auth and tenant-scope checks to GET/PATCH /api/business-settings, and do not upsert docs for an arbitrary adminId.",
+    "Minor: pdfBrand.ts keeps one module-level mode and one device-wide AsyncStorage key (gsm:pdfBrandMode). Every apiGetBusinessSettings(anyAdminId) call overwrites it, so a Super Admin fetching another tenant's settings, or offline admin switching on a shared device, could render with the wrong mode. Consider keying by adminId, or only setting the mode when adminId === getMyAdminScope().",
+    "Minor: render aria-checked on the web radio options."
+  ],
+  "critical_code_review_comments": [
+    "pdfBrandParts logic is correct: a 'logo' choice with no logo falls back to the name. Checked by code review only, because Ravindar has a logo.",
+    "Wired into buildLedgerHTML, buildGstStatementHTML, buildQuoteHTML (invoice/quote) and the customer aggregate report. The salary slip, business report and P&L brand bars still show text only (emoji + name) and ignore the setting. This is probably fine because they are not statements or invoices.",
+    "The ledger brand-bar also always shows the 'LoadMaster' app name on the right, even in 'logo' mode. This existed before."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_108_pdf_brand_mode.py"],
+  "success_rate": {"backend": "83% (5/6, the failure is the missing enum validation)", "frontend": "100%"},
+  "seed_data_creation": "None. Ravindar's pdfBrandMode was briefly unset in Mongo to test the default, then restored to 'name' through the API. A stray business_settings doc 'nonexist-xyz' created during the probe was deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravindar id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac has a logo. Non-GST customer: Twins mvlxy911-bn785vg. GST invoice INV-061 is under GST Report for Oct 2026. To capture web PDF HTML: add_init_script that wraps URL.createObjectURL to read blob.text() and stubs window.open. Option cards: pdf-brand-logo/name/both; the selected card has backgroundColor rgb(239,246,255)."
+}
