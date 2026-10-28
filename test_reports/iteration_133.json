@@ -1,0 +1,37 @@
+{
+  "summary": "I tested the frontend only, using Playwright on the Expo web build at 375px and 320px, logged in as Sandeep. Every requested flow passed. (1) Filter chips are All, Unpaid, Partial, Paid and Void, with no Draft chip. All 5 fit at 320px. (2) /quote?type=invoice shows 'Save as Draft' and 'Save as Sent' side by side, 140px each, each label on one line at 320px. Save as Draft created INV-014 and returned to /invoices with that invoice at the top. (3) The qh-drafts-banner shows 'N drafts not sent yet · View'. Tapping it shows only drafts with the text 'Showing 2 drafts only · Show all'; tapping again shows all 10 rows. Drafts are pinned at the top. (4) A draft card shows the pill 'DRAFT · NOT SENT' and qh-not-added 'Not added to balance', with no DUE. Drafts are left out of This-Month Billed. (5) The ⋮ menus match the rules for every status: draft, sent, partial, paid (no Edit), void (Ledger + Preview), sent with no customer, and quote (WhatsApp, Edit, Delete). (6) Mark as Sent asks for confirmation, then the same id changes to sent with no new record (backend checked). The row count stayed at 10, the menu drops Mark as Sent, and the customer NET BALANCE went from ₹1,180 to ₹2,360, up by exactly the ₹1,180 total. (7) Pre-send validation: a draft with qty 0 shows 'Fill these details first • Items (quantity & rate above 0)' on both Mark as Sent and WhatsApp, and it stays a draft. 'Edit now' opens /quote?editId. With the business GSTIN temporarily blanked through the API (then restored), the alert lists '• Your business GSTIN' and 'Edit now' opens /business-settings. The editor's Save as Sent also blocks qty 0 ('Item #1: quantity must be > 0'). (8) Sharing a complete draft on WhatsApp opened api.whatsapp.com and marked it sent. (9) The invoice status pill is aria-disabled and tapping does nothing. I checked draft, sent, paid, and a sent invoice with no customer, after a reload too. On Quotes the pill still cycles DRAFT→SENT→ACCEPTED→DRAFT. Not checked in the UI: supervisors not seeing Void (confirmed in code only, QuotesList.tsx:357). No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices: invoices with no customer", "issue": "The status pill is now read-only and the ⋮ menu has no 'Mark as Paid'. An invoice with no customer and no ledger payments (e.g. INV-000001 'Gbbb', SENT) now has no way to be marked Paid, so it stays in This-Month Due forever. Before this change the pill tap was the only path. Add a 'Mark as Paid' (and 'Mark as Unpaid') action with confirmation for non-customer invoices.", "testID": "qh-status-mtujpze0-dwren9i / qh-more-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices card at 320px", "issues": ["The wide 'DRAFT · NOT SENT' pill cuts the invoice number to 'INV-TEST...' at 320px. Short numbers like INV-014 fit, but longer numbering schemes will be cut off. Consider 'DRAFT' on the pill, since the footer already says 'Not added to balance', or shrink the pill font at narrow widths.", "The draft pill is grey text on a grey background with a dashed border, which is fairly low contrast."]},
+      {"screen": "Invoices drafts-only mode", "issues": ["While only drafts are shown, the 'All' chip keeps its active background, which conflicts with the banner text 'Showing N drafts only'. The banner count also uses all drafts, not the drafts matching the search, so with a search query the count can differ from the rows shown."]},
+      {"screen": "Invoices filter chips", "issues": ["The chips are still 53x26px, under the 44px touch target (existed before this change)."]},
+      {"screen": "WhatsApp share text", "issues": ["buildQuoteSummary still writes '*LoadMaster — Quote*' / 'Quote #: INV-014' for invoices. This was carried over from iteration_132 and is still not fixed."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter133_draft_ui_helper.py"],
+  "action_items": [
+    "MEDIUM: Add a 'Mark as Paid' action (with confirm) to the ⋮ menu for sent invoices with no customerId. With the pill no longer tappable they cannot be marked paid at all.",
+    "LOW: Make the business-GSTIN rule consistent. List Mark as Sent and WhatsApp hard-block on a missing business GSTIN, but the editor's 'Save as Sent' only shows a soft 'Business details missing' alert with 'Save Anyway'.",
+    "LOW: Shorten the draft pill or let the number area grow at 320px so invoice numbers are not cut off.",
+    "LOW: In drafts-only mode, don't highlight the 'All' chip, and base the banner count on the filtered or search results.",
+    "LOW: The WhatsApp summary says 'Quote' for invoices (pdf.ts buildQuoteSummary)."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx: biz.gstin starts as '' and is filled in asynchronously by load(). If the business-settings fetch fails (offline) or is still loading, draftIssues() wrongly reports 'Your business GSTIN' and blocks Mark as Sent. Consider tracking a 'settings loaded' flag, or skip the GSTIN check when settings are unknown.",
+    "QuotesList.tsx markSent(): the saveQuote failure is not caught on the menu path (only shareWa has a try/catch), so a failed save gives the user no error toast.",
+    "QuotesList.tsx:180 pins with isDraftInvoice(), which does not check voided. A voided draft (unlikely, since Void is hidden for drafts) would be pinned at the top.",
+    "QuotesList.tsx (1460 lines) and quote.tsx (1388 lines) are still far over 700 lines and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/iter133_draft_ui_helper.py (new seed/cleanup helper: seed, seedquote, list, getgstin, setgstin, cleanup)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks pass (supervisor Void check confirmed in code only); 1 MEDIUM UX gap"},
+  "seed_data_creation": "Created through the API: customer TEST_Draft Cust, INV-TEST301 (complete draft), INV-TEST302 (draft with qty 0), INV-TEST303 (sent) and QT-TEST301. Created through the UI: INV-014 draft. All deleted with the helper's cleanup command. Sandeep's business GSTIN was blanked for one test and restored to 36CBWPA2030B1Z6 (verified).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: EXPO_PUBLIC_BACKEND_URL=<url> python3 /app/backend/tests/iter133_draft_ui_helper.py seed|seedquote|list|getgstin|setgstin <val>|cleanup. Sandeep's baseline has 7 non-TEST invoices: INV-001..006 plus INV-000001 (no customer, sent). Business GSTIN is 36CBWPA2030B1Z6. The invoice number counter moved to INV-014 because of the UI-created draft. ⋮ menu sheet testID: qh-menu-sheet. Alerts render as in-app popups; click their buttons by text."
+}

@@ -14,10 +14,11 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, isDraftInvoice, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
+import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
 import { useAuth } from "./auth";
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
@@ -36,7 +37,7 @@ import { useSyncedLoader } from "./sync";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
-type PayFilter = "all" | "unpaid" | "partial" | "paid" | "void";
+type PayFilter = "all" | "draft" | "unpaid" | "partial" | "paid" | "void";
 
 const todayKey = () => {
   const n = new Date();
@@ -76,6 +77,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     bankBranch: "",
   });
   const [bizMissing, setBizMissing] = useState<string[]>([]);
+  const [bizLoaded, setBizLoaded] = useState(false);
   // Invoice id → payment status, computed with the same FIFO allocation as
   // the Customer Ledger so both pages always agree.
   const [payStatus, setPayStatus] = useState<Map<string, DebitStatus>>(new Map());
@@ -85,14 +87,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const { user: me } = useAuth();
 
   const load = useCallback(async () => {
-    const list = await listQuotes({ includeVoid: true });
+    const list = await listQuotes({ includeVoid: true, includeDraft: true });
     setItems(list);
     try {
       const [custs, trips, pays] = await Promise.all([listCustomers(), listTrips(), listPayments()]);
       const day = todayKey();
       const all = new Map<string, DebitStatus>();
       for (const c of custs) {
-        const inv = list.filter((q) => q.documentType === "invoice" && !q.voided && q.customerId === c.id);
+        const inv = list.filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q) && q.customerId === c.id);
         if (!inv.length) continue;
         computeDebitStatus(
           c,
@@ -110,6 +112,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
       setBizMissing(missingBizFields(s));
+      setBizLoaded(true);
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || "",
@@ -149,15 +152,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((it) => {
+    const out = items.filter((it) => {
       if (effectiveType !== "all" && it.documentType !== effectiveType)
         return false;
       if (fixedType === "invoice") {
         if (payFilter === "void") return !!it.voided;
+        if (payFilter === "draft") return !it.voided && isDraftInvoice(it);
         if (payFilter !== "all") {
-          if (it.voided) return false;
+          if (it.voided || isDraftInvoice(it)) return false;
           const ps = payStatus.get(it.id);
-          const tone = ps?.tone === "paid" ? "paid" : ps?.tone === "partial" ? "partial" : "unpaid";
+          const tone = ps
+            ? ps.tone === "paid" ? "paid" : ps.tone === "partial" ? "partial" : "unpaid"
+            : it.status === "paid" ? "paid" : "unpaid";
           if (tone !== payFilter) return false;
         }
       } else {
@@ -171,7 +177,40 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         (it.billToGstin || "").toLowerCase().includes(q)
       );
     });
+    // Invoices page: unsent drafts are pinned to the top so they're never lost.
+    if (fixedType !== "invoice") return out;
+    return [...out.filter(isDraftInvoice), ...out.filter((x) => !isDraftInvoice(x))];
   }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus]);
+
+  const draftCount = useMemo(
+    () => (fixedType === "invoice" ? items.filter((x) => !x.voided && isDraftInvoice(x)).length : 0),
+    [items, fixedType],
+  );
+
+  /** Details required before a draft can be sent to the customer. */
+  const draftIssues = (rec: QuoteRecord): string[] => {
+    const out: string[] = [];
+    if (!rec.customerId && !(rec.billToName || "").trim()) out.push("Customer");
+    if (!(rec.number || "").trim()) out.push("Invoice number");
+    if (!rec.date) out.push("Invoice date");
+    const goodItems = (rec.items || []).filter((it) => (Number(it.qty) || 0) > 0 && (Number(it.rate) || 0) > 0);
+    if (!goodItems.length || goodItems.length !== (rec.items || []).length) out.push("Items (quantity & rate above 0)");
+    if (!rec.billOfSupply && bizLoaded && !biz.gstin.trim()) out.push("Your business GSTIN");
+    return out;
+  };
+  /** Runs `then` only if the draft is complete; otherwise asks to fix it. */
+  const ensureReady = (rec: QuoteRecord, then: () => void) => {
+    const issues = draftIssues(rec);
+    if (!issues.length) return then();
+    const bizOnly = issues.length === 1 && issues[0] === "Your business GSTIN";
+    appAlert("Fill these details first", `Before sending ${formatInvNo(rec.number)}:\n• ${issues.join("\n• ")}`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Edit now",
+        onPress: () => router.push(bizOnly ? bizFixRoute(["GSTIN"]) : (`/quote?editId=${rec.id}` as any)),
+      },
+    ]);
+  };
 
   // This month on the Invoices page: billed / received / due.
   const monthSummary = useMemo(() => {
@@ -180,12 +219,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     let received = 0;
     let due = 0;
     for (const it of items) {
-      if (it.documentType !== "invoice" || it.voided || !(it.date || "").startsWith(ym)) continue;
+      if (it.documentType !== "invoice" || it.voided || isDraftInvoice(it) || !(it.date || "").startsWith(ym)) continue;
       const total = Number(it.total) || 0;
       const ps = payStatus.get(it.id);
+      const manualPaid = !ps && it.status === "paid";
       billed += total;
-      received += ps ? ps.paid : 0;
-      due += ps ? ps.due : total;
+      received += ps ? ps.paid : manualPaid ? total : 0;
+      due += ps ? ps.due : manualPaid ? 0 : total;
     }
     return { billed, received, due };
   }, [items, payStatus]);
@@ -237,6 +277,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   };
 
   const shareWa = async (rec: QuoteRecord) => {
+    if (isDraftInvoice(rec) && draftIssues(rec).length) return ensureReady(rec, () => {});
     try {
       const inp = buildInput(rec);
       const html = buildQuoteHTML(inp);
@@ -246,9 +287,32 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         summary,
         filename: docFileName(biz.name, rec.billToName, "GST-Invoice", rec.number),
       });
+      // Sharing a draft invoice with the customer = it has been sent.
+      if (isDraftInvoice(rec)) await markSent(rec);
     } catch (e: any) {
       toast.show(e?.message || "Failed to share", "error");
     }
+  };
+
+  const markSent = async (rec: QuoteRecord) => {
+    try {
+      await saveQuote({ ...rec, status: "sent" });
+      toast.success(`${formatInvNo(rec.number)} marked as Sent — added to customer balance`);
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't mark as Sent", "error");
+    }
+    load();
+  };
+
+  /** Invoices without a customer have no ledger payments — paid is set by hand. */
+  const setManualPaid = async (rec: QuoteRecord, paid: boolean) => {
+    try {
+      await saveQuote({ ...rec, status: paid ? "paid" : "sent" });
+      toast.success(`${formatInvNo(rec.number)} marked as ${paid ? "Paid" : "Unpaid"}`);
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't update status", "error");
+    }
+    load();
   };
 
   const cycleStatus = async (rec: QuoteRecord) => {
@@ -282,6 +346,69 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         { text: "Delete", style: "destructive", onPress: doAction },
       ],
     );
+  };
+
+  /** ⋮ menu — one consistent rule set per status:
+   *  Draft: Mark as Sent, Preview, WhatsApp, Edit, Delete
+   *  Sent/Unpaid/Partial: Ledger, WhatsApp, Edit, Void, Delete
+   *  Paid: Ledger, WhatsApp, Void, Delete (no Edit — totals locked)
+   *  Void: Ledger, Preview only.  Quotes: WhatsApp, Edit, Delete. */
+  const menuActions = (rec: QuoteRecord) => {
+    const run = (fn: (r: QuoteRecord) => void) => () => {
+      setMenuRec(null);
+      fn(rec);
+    };
+    const isInv = rec.documentType === "invoice";
+    const draft = isInv && !rec.voided && isDraftInvoice(rec);
+    const ps = payStatus.get(rec.id);
+    const paid = isInv && !rec.voided && !draft && (ps ? ps.tone === "paid" : rec.status === "paid");
+    const ledger = rec.customerId && !draft
+      ? [{ key: "ledger", label: "View Customer Ledger", tone: "brand" as const, testID: `qh-ledger-${rec.id}`,
+          onPress: run((r) => router.push(`/customer/${r.customerId}?highlight=${r.id}`)) }]
+      : [];
+    const preview = { key: "preview", label: "Preview", tone: "brand" as const, testID: `qh-menu-preview-${rec.id}`, onPress: run(openPreview) };
+    const wa = { key: "wa", label: "Share on WhatsApp", tone: "success" as const, testID: `qh-wa-${rec.id}`, onPress: run(shareWa) };
+    const edit = { key: "edit", label: "Edit", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
+      onPress: run((r) => router.push(`/quote?editId=${r.id}`)) };
+    const del = { key: "delete", label: "Delete", tone: "danger" as const, testID: `qh-delete-${rec.id}`, onPress: run(confirmDelete) };
+    const voidA = me?.role !== "supervisor"
+      ? [{ key: "void", label: "Void Invoice", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
+      : [];
+    if (!isInv) return [wa, edit, del];
+    if (rec.voided) return [...ledger, preview];
+    if (draft) {
+      const markSentA = { key: "sent", label: "Mark as Sent", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
+        onPress: run((r) =>
+          ensureReady(r, () =>
+            appAlert(
+              "Mark as Sent?",
+              `${formatInvNo(r.number)} will be added to ${r.billToName}'s balance and the GST report.`,
+              [
+                { text: "Cancel", style: "cancel" },
+                { text: "Mark as Sent", onPress: () => markSent(r) },
+              ],
+            ),
+          ),
+        ) };
+      return [markSentA, preview, wa, edit, del];
+    }
+    // No customer → no ledger payments; allow marking paid/unpaid by hand.
+    const manual = !rec.customerId && !ps
+      ? [{
+          key: "manual-paid",
+          label: paid ? "Mark as Unpaid" : "Mark as Paid",
+          tone: "success" as const,
+          testID: `qh-mark-paid-${rec.id}`,
+          onPress: run((r) =>
+            appAlert(paid ? "Mark as Unpaid?" : "Mark as Paid?", `${formatInvNo(r.number)}  ${r.billToName}`, [
+              { text: "Cancel", style: "cancel" },
+              { text: paid ? "Mark as Unpaid" : "Mark as Paid", onPress: () => setManualPaid(r, !paid) },
+            ]),
+          ),
+        }]
+      : [];
+    if (paid) return [...ledger, ...manual, wa, ...voidA, del];
+    return [...ledger, ...manual, wa, edit, ...voidA, del];
   };
 
   const title =
@@ -468,6 +595,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             </View>
           </View>
         ) : null}
+        {fixedType === "invoice" && (draftCount > 0 || payFilter === "draft") ? (
+          <Pressable
+            testID="qh-drafts-banner"
+            onPress={() => setPayFilter(payFilter === "draft" ? "all" : "draft")}
+            style={styles.draftBanner}
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.onSurfaceSecondary} />
+            <Text style={styles.draftBannerText} numberOfLines={1}>
+              {payFilter === "draft"
+                ? `Showing ${draftCount} draft${draftCount === 1 ? "" : "s"} only`
+                : `${draftCount} draft${draftCount === 1 ? "" : "s"} not sent yet`}
+            </Text>
+            <Text style={styles.draftBannerCta}>{payFilter === "draft" ? "Show all" : "View"}</Text>
+          </Pressable>
+        ) : null}
         {filtered.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons
@@ -528,6 +670,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             // Invoices linked to a customer show the ledger-computed payment
             // status (read-only); others keep the manual Draft/Sent/Paid tag.
             const ps = isInvoice && !rec.voided ? payStatus.get(rec.id) : undefined;
+            const isDraft = !rec.voided && isDraftInvoice(rec);
             const statusColors = rec.voided
               ? { bg: "#FEE2E2", fg: "#991B1B" }
               : ps
@@ -539,10 +682,28 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     ? { bg: "#FEE2E2", fg: "#991B1B" }
                     : { bg: "#E2E8F0", fg: "#475569" }
               : manualColors;
+            // Left accent stripe — status at a glance.
+            const stripeColor = rec.voided
+              ? colors.borderStrong
+              : isDraftInvoice(rec)
+                ? colors.muted
+              : ps
+                ? ps.tone === "paid"
+                  ? colors.success
+                  : ps.tone === "partial"
+                    ? colors.warning
+                    : ps.tone === "overdue"
+                      ? colors.error
+                      : colors.brandPrimary
+                : status === "paid"
+                  ? colors.success
+                  : status === "sent"
+                    ? colors.warning
+                    : colors.border;
             return (
               <View
                 key={rec.id}
-                style={styles.card}
+                style={[styles.card, { borderLeftColor: stripeColor }]}
                 testID={`qh-row-${rec.id}`}
               >
                 {/* Row 1: number (+ doc type when useful) on the left, status on the right */}
@@ -559,12 +720,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
-                        onPress={ps || rec.voided ? undefined : () => cycleStatus(rec)}
-                        disabled={!!ps || !!rec.voided}
+                        // Only quotes cycle by tap. Invoice status changes go
+                        // through the ⋮ menu (Mark as Sent / Void) or payments.
+                        onPress={isInvoice ? undefined : () => cycleStatus(rec)}
+                        disabled={isInvoice}
                         hitSlop={4}
                         style={[
                           styles.statusPill,
                           { backgroundColor: statusColors.bg },
+                          isDraft && styles.draftPill,
                         ]}
                       >
                         <Text
@@ -573,7 +737,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             { color: statusColors.fg },
                           ]}
                         >
-                          {rec.voided ? "VOID" : ps ? ps.label : statusLabel}
+                          {rec.voided ? "VOID" : isDraft ? (winW < 400 ? "DRAFT" : "DRAFT · NOT SENT") : ps ? ps.label : statusLabel}
                         </Text>
                       </Pressable>
                   <Pressable
@@ -605,11 +769,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         {rec.billToName}
                       </Text>
                     )}
-                    <Text style={styles.rowMeta} numberOfLines={1}>
-                      {formatDate(rec.date + "T00:00:00")}
-                      {`  ·  ${rec.items.length} item${rec.items.length === 1 ? "" : "s"}`}
-                      {rec.billToGstin ? `  ·  ${rec.billToGstin}` : ""}
-                    </Text>
+                    <InvoiceMetaTiles
+                      testID={`qh-meta-${rec.id}`}
+                      dateLabel={isInvoice ? "Invoice Date" : "Quote Date"}
+                      date={formatDate(rec.date + "T00:00:00")}
+                      items={rec.items.length}
+                      gstin={rec.billToGstin || undefined}
+                    />
 
                 {/* Line items — quick glance at what's on this invoice/quote
                     without opening it. Shows up to 3 items with qty × rate
@@ -675,7 +841,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         {formatCurrency(rec.total)}
                       </Text>
                     </View>
-                    {ps && ps.tone !== "paid" ? (
+                    {isDraft ? (
+                      <>
+                        <View style={styles.amtDivider} />
+                        <Text style={styles.notAddedText} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>
+                          Not added to balance
+                        </Text>
+                      </>
+                    ) : ps && ps.tone !== "paid" ? (
                       <>
                         <View style={styles.amtDivider} />
                         <View style={styles.amtCol}>
@@ -754,76 +927,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         subtitle={menuRec?.billToName}
         actions={
           menuRec
-            ? [
-                ...(menuRec.customerId
-                  ? [
-                      {
-                        key: "ledger",
-                        label: "View Customer Ledger",
-                        tone: "brand" as const,
-                        testID: `qh-ledger-${menuRec.id}`,
-                        onPress: () => {
-                          const r = menuRec;
-                          setMenuRec(null);
-                          router.push(`/customer/${r.customerId}?highlight=${r.id}`);
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  key: "wa",
-                  label: "Share on WhatsApp",
-                  tone: "success" as const,
-                  testID: `qh-wa-${menuRec.id}`,
-                  onPress: () => {
-                    const r = menuRec;
-                    setMenuRec(null);
-                    shareWa(r);
-                  },
-                },
-                ...(menuRec.voided
-                  ? []
-                  : [
-                      {
-                        key: "edit",
-                        label: "Edit",
-                        icon: "✎",
-                        tone: "brand" as const,
-                        testID: `qh-edit-${menuRec.id}`,
-                        onPress: () => {
-                          const r = menuRec;
-                          setMenuRec(null);
-                          router.push(`/quote?editId=${r.id}`);
-                        },
-                      },
-                    ]),
-                ...(menuRec.documentType === "invoice" && !menuRec.voided && me?.role !== "supervisor"
-                  ? [
-                      {
-                        key: "void",
-                        label: "Void Invoice",
-                        tone: "danger" as const,
-                        testID: `qh-void-${menuRec.id}`,
-                        onPress: () => {
-                          const r = menuRec;
-                          setMenuRec(null);
-                          setVoidRec(r);
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  key: "delete",
-                  label: "Delete",
-                  tone: "danger" as const,
-                  testID: `qh-delete-${menuRec.id}`,
-                  onPress: () => {
-                    const r = menuRec;
-                    setMenuRec(null);
-                    confirmDelete(r);
-                  },
-                },
-              ]
+            ? menuActions(menuRec)
             : []
         }
       />
@@ -1052,8 +1156,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
+    borderLeftWidth: 4,
     marginTop: spacing.md,
     padding: spacing.md,
+    paddingLeft: spacing.md + 2,
+    shadowColor: colors.onSurface,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   cardTop: {
     flexDirection: "row",
@@ -1069,7 +1180,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   rowNumber: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "900",
     color: colors.onSurface,
     fontFamily: monoFont,
@@ -1090,6 +1201,23 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 999,
   },
+  draftPill: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
+  notAddedText: { flexShrink: 1, fontSize: 11, fontWeight: "700", color: colors.muted, fontStyle: "italic" },
+  draftBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceTertiary,
+  },
+  draftBannerText: { flex: 1, fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary },
+  draftBannerCta: { fontSize: 12.5, fontWeight: "900", color: colors.brandPrimary },
   statusText: {
     fontSize: 9,
     fontWeight: "900",
@@ -1100,12 +1228,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.onSurface,
     marginTop: 8,
-  },
-  rowMeta: {
-    fontSize: 11,
-    color: colors.muted,
-    marginTop: 4,
-    fontWeight: "600",
   },
   amtRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
   amtCol: { flexShrink: 1, minWidth: 0 },

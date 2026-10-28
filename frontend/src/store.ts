@@ -837,12 +837,18 @@ export async function getBhattaSummary(
 }
 
 // ------------------ Quotes / Invoices ------------------
-/** Quotes/invoices of my business. VOID invoices are excluded unless asked
- *  for — they never count in balances, totals, loads or allocations. */
-export async function listQuotes(opts?: { includeVoid?: boolean }): Promise<QuoteRecord[]> {
+/** A DRAFT invoice is not yet sent to the customer — it never counts in
+ *  balances, GST reports, loads or payment allocations. */
+export const isDraftInvoice = (q: QuoteRecord) => q.documentType === "invoice" && q.status === "draft";
+
+/** Quotes/invoices of my business. VOID and DRAFT invoices are excluded
+ *  unless asked for — they never count in balances, totals, loads or allocations. */
+export async function listQuotes(opts?: { includeVoid?: boolean; includeDraft?: boolean }): Promise<QuoteRecord[]> {
   const list = await readList<QuoteRecord>(K.quotes);
   const scope = await getMyAdminScope();
-  const scoped = filterByAdminScope(list, scope).filter((q) => opts?.includeVoid || !q.voided);
+  const scoped = filterByAdminScope(list, scope).filter(
+    (q) => (opts?.includeVoid || !q.voided) && (opts?.includeDraft || !isDraftInvoice(q)),
+  );
   // Newest-created quote first so freshly generated docs land at the top.
   return scoped.sort((a, b) => {
     const ca = a.createdAt || "";
@@ -1531,7 +1537,8 @@ async function autoMatchInvoice(payment: Payment): Promise<void> {
     (q) =>
       q.documentType === "invoice" &&
       q.customerId === payment.customerId &&
-      (q.status || "draft") !== "paid" &&
+      !q.voided &&
+      (q.status || "draft") === "sent" &&
       Math.round((q.total || 0) * 100) === Math.round(amount * 100),
   );
   if (!match) return;

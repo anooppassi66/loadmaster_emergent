@@ -18,7 +18,7 @@ import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
-import type { Customer, Material, QuoteRecord } from "../src/types";
+import type { Customer, Material, QuoteRecord, QuoteStatus } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
@@ -109,6 +109,7 @@ export default function QuoteScreen() {
     "quote" | "invoice" | null
   >(null);
   const [existingDate, setExistingDate] = useState<string | null>(null);
+  const [existingStatus, setExistingStatus] = useState<QuoteStatus | null>(null);
   const [biz, setBiz] = useState({
     name: "LoadMaster",
     address:
@@ -278,7 +279,7 @@ export default function QuoteScreen() {
         try {
           const isInv = params.type === "invoice";
           const prefix = isInv ? (biz.gstRegistered ? "INV" : "BOS") : "QT";
-          const qs = await listQuotes({ includeVoid: true });
+          const qs = await listQuotes({ includeVoid: true, includeDraft: true });
           const re = new RegExp(`^${prefix}-?0*(\\d+)$`, "i");
           const max = qs.reduce((m, q) => {
             const mt = (q.number || "").match(re);
@@ -315,6 +316,7 @@ export default function QuoteScreen() {
         setExistingNumber(q.number);
         setExistingDocType(q.documentType);
         setExistingDate(q.date);
+        setExistingStatus((q.status as QuoteStatus) || null);
         if (q.documentType === "invoice") setBosRecord(!!q.billOfSupply);
       }
       setCustomerId(q.customerId || null);
@@ -410,6 +412,7 @@ export default function QuoteScreen() {
 
   const buildPayload = async (
     docType: "quote" | "invoice" = "quote",
+    statusOverride?: QuoteStatus,
   ): Promise<
     | { number: string; html: string; summary: string; record: QuoteRecord }
     | null
@@ -447,7 +450,7 @@ export default function QuoteScreen() {
       // Duplicate guard (client rule, Oct 2026): never reuse an existing
       // invoice/quote number — checked against the local cache (offline-
       // first) before saving.
-      const clash = (await listQuotes({ includeVoid: true })).find(
+      const clash = (await listQuotes({ includeVoid: true, includeDraft: true })).find(
         (q) =>
           q.id !== params.editId &&
           (q.number || "").trim().toUpperCase() === typedNumber.toUpperCase(),
@@ -516,7 +519,9 @@ export default function QuoteScreen() {
       number,
       documentType: docType,
       billOfSupply: bosDoc,
-      status: "sent", // generating & sharing = sent
+      // Explicit choice (Save Draft / Mark as Sent) wins; re-saving keeps the
+      // record's status; generating & sharing a new doc = sent.
+      status: statusOverride ?? (isReissuingSameDoc && existingStatus ? existingStatus : "sent"),
       date,
       customerId,
       billToName: billToName.trim(),
@@ -640,6 +645,41 @@ export default function QuoteScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const onSaveInvoice = (status: "draft" | "sent") => {
+    const doSave = async () => {
+      setBusy(true);
+      try {
+        // Save only — no PDF preview; return to the Invoices list.
+        const p = await buildPayload("invoice", status);
+        if (!p) return;
+        toast.show(
+          status === "draft"
+            ? `Draft ${p.number} saved — not added to balance yet`
+            : `${p.number} saved & marked as Sent`,
+          "success",
+        );
+        quoteDraft.clear();
+        // Pops back to an existing Invoices screen, or opens it.
+        router.dismissTo("/invoices" as any);
+      } catch (e: any) {
+        toast.show(e?.message || "Failed to save invoice", "error");
+      } finally {
+        setBusy(false);
+      }
+    };
+    if (bizMissing.length === 0) return doSave();
+    // Soft reminder — the invoice draft is kept, so the user
+    // can fill the details and come back, or save anyway.
+    appAlert(
+      "Business details missing",
+      `${bizMissing.join(", ")} will be blank on this invoice header. Add them first?`,
+      [
+        { text: "Save Anyway", onPress: doSave },
+        { text: "Add Details", onPress: () => router.push(bizFixRoute(bizMissing)) },
+      ],
+    );
   };
 
   const onConvertToInvoice = async () => {
@@ -988,54 +1028,37 @@ export default function QuoteScreen() {
             { paddingBottom: insets.bottom + spacing.sm },
           ]}
         >
-          {editingId ? (
-            // Editing an existing quote/invoice — offer a single Save & Update button.
+          {editingId && !(existingDocType === "invoice" && existingStatus === "draft") ? (
+            // Editing an existing quote / sent invoice — a single Save & Update button.
             <Button
               testID="quote-save-update"
               label={"Save & Update"}
               onPress={onSaveOnly}
               fullWidth
             />
-          ) : startAsInvoice ? (
-            <>
-              <Button
-                testID="quote-save-invoice-pdf"
-                label={"Save Invoice"}
-                onPress={() => {
-                  const doSave = async () => {
-                    setBusy(true);
-                    try {
-                      // Save only — no PDF preview; return to the Invoices list.
-                      const p = await buildPayload("invoice");
-                      if (!p) return;
-                      toast.show("Invoice Saved Successfully", "success");
-                      quoteDraft.clear();
-                      // Pops back to an existing Invoices screen, or opens it.
-                      router.dismissTo("/invoices" as any);
-                    } catch (e: any) {
-                      toast.show(e?.message || "Failed to save invoice", "error");
-                    } finally {
-                      setBusy(false);
-                    }
-                  };
-                  if (bizMissing.length === 0) return doSave();
-                  // Soft reminder — the invoice draft is kept, so the user
-                  // can fill the details and come back, or save anyway.
-                  appAlert(
-                    "Business details missing",
-                    `${bizMissing.join(", ")} will be blank on this invoice header. Add them first?`,
-                    [
-                      { text: "Save Anyway", onPress: doSave },
-                      {
-                        text: "Add Details",
-                        onPress: () => router.push(bizFixRoute(bizMissing)),
-                      },
-                    ],
-                  );
-                }}
-                fullWidth
-              />
-            </>
+          ) : startAsInvoice || editingId ? (
+            // New invoice, or editing a DRAFT invoice: save as Draft (not yet
+            // counted in the ledger / GST) or Save & Mark as Sent.
+            <View style={styles.twoBtnRow}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="quote-save-draft"
+                  label={"Save as Draft"}
+                  variant="secondary"
+                  onPress={() => onSaveInvoice("draft")}
+                  fullWidth
+                />
+              </View>
+              <View style={{ width: spacing.sm }} />
+              <View style={{ flex: 1 }}>
+                <Button
+                  testID="quote-save-invoice-pdf"
+                  label={"Save as Sent"}
+                  onPress={() => onSaveInvoice("sent")}
+                  fullWidth
+                />
+              </View>
+            </View>
           ) : (
             <>
               <View style={styles.footerRow}>

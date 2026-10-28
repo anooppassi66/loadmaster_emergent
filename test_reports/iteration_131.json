@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the new invoice card (InvoiceMetaTiles, status stripe, void styling) on /invoices and /quotes, logged in as Sandeep with a trusted deviceId. Checked widths 320, 360, 390, 412, 430, 480 and 520. PASSED: every card has qh-meta-<id> with Invoice Date and Items tiles. The GSTIN tile (qh-meta-<id>-gstin) appears only when billToGstin is set: the TEST_ invoices without a GSTIN have no GSTIN tile. At 320, 360 and 390 the GSTIN tile sits on its own line and nothing is clipped; the full 15-character GSTIN 29ABCDE1234F1Z5 shows. Footer TOTAL and DUE amounts are never truncated at any width, including ₹1,48,750.50. The stripe is 4px and its colour matches the status: paid green, partial amber, due blue, void grey. The void card INV-002 has a struck-through total and the line 'VOID on 28/10/2026: Order cancelled'. The BOS badge shows as 'BOS' under 400px and the invoice number is no longer cut off at 320. THIS MONTH values use 12px at 320 and are not cut off. There is no sideways scrolling. Regression passed: the more button opens the action sheet; Preview opens the INV-005 preview; the customer link goes to /customer/mvrmeseh-d01c9a3?highlight=inv-mvryswap; all 5 filter chips filter; /quotes cards render, status goes DRAFT to SENT, and the more sheet opens. FAILED (HIGH): at 412 and 430, where all 3 tiles share one row, every tile is cut off with an ellipsis ('Invoice D…', '28/10/2…', '03 It…', '29ABCDE123…'). The 3 tiles need about 402px of row width, which a 430 viewport only gives at 367px, so a single row only fits at a viewport of about 465px or more.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "InvoiceMetaTiles 3-tile row", "issue": "At 412 and 430 the date, items label/value and GSTIN are all cut off with an ellipsis, on invoices and quotes. Measured at 430: row width 367px; content needs date 71, items 51 and GSTIN 114 (mono), plus icons, gaps and padding, about 402px in total. The 'narrow = width < 400' breakpoint is too low. The single row fits without cutting at 480 and 520. Fix: raise the breakpoint to about 480 (or measure with onLayout), or use flexWrap so the GSTIN wraps when needed. Reference: /app/frontend/src/InvoiceMetaTiles.tsx:11", "testID": "qh-meta-<id> / qh-meta-<id>-gstin", "priority": "HIGH"},
+      {"component": "Invoice pay filters / THIS MONTH (invoices with no customerId)", "issue": "An invoice with no customer has no ledger payStatus, so a manually marked PAID invoice (e.g. TEST_ INV-TEST98, real INV-000001 type) shows under the 'Unpaid' chip with a PAID pill, does not appear under 'Paid', and its total is added to the THIS MONTH Due. Fall back to rec.status === 'paid' when ps is undefined. Reference: QuotesList.tsx:161 and 189", "testID": "qh-pay-filter-unpaid / qh-month-due", "priority": "MEDIUM"},
+      {"component": "Quote card meta tile label", "issue": "Quote cards on /quotes are also labelled 'Invoice Date'; they should say 'Quote Date' or 'Date'. Pass a label prop from QuotesList. Reference: InvoiceMetaTiles.tsx:13", "testID": "qh-meta-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices card stripe", "issues": ["When an invoice has no customer, the fallback stripe for manual status 'sent' is amber (colors.warning), the same as 'partial'. Blue (brandPrimary), like the ledger 'due' tone, would be more consistent. Reference: QuotesList.tsx:556-557", "The draft quote stripe uses colors.border (#E2E8F0) and is barely visible."]},
+      {"screen": "Invoice action sheet", "issues": ["The Edit row still has a '✎' glyph while no other row has an icon (carried over)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_invoice_tiles_test.py"],
+  "action_items": [
+    "HIGH: in InvoiceMetaTiles, raise the narrow breakpoint from 400 to about 480 (or decide from the container width with onLayout or flexWrap) so the 3-tile row never cuts off text at 412 and 430.",
+    "MEDIUM: for invoices with no customerId, use the manual rec.status ('paid') in the pay filter (QuotesList.tsx:161) and in the THIS MONTH due/received (QuotesList.tsx:186-189).",
+    "LOW: let the date tile label be set from outside so quote cards show 'Quote Date'.",
+    "Optional: make the 'sent' fallback stripe blue for consistency; remove the '✎' glyph from Edit."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is now 1389 lines (over 700); extract InvoiceCard, the action sheet and MonthCell into their own files.",
+    "adjustsFontSizeToFit is still on the footer and MonthCell Text; it is ignored on web and redundant with the width-based font sizes.",
+    "useWindowDimensions in InvoiceMetaTiles is called once per card; it would be cheaper to pass 'narrow' down from the parent, which already reads winW."
+  ],
+  "updated_files": ["/app/backend/tests/seed_invoice_tiles_test.py (new seed/cleanup helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "85%"},
+  "seed_data_creation": "Seeded TEST_ INV-TEST97 (GSTIN 29ABCDE1234F1Z5, 3 items, ₹1,48,750.50), INV-TEST98 (paid, no GSTIN), INV-TEST99 (BOS) and QT-TEST01 (quote with GSTIN). All deleted afterwards (200).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run 'python3 /app/backend/tests/seed_invoice_tiles_test.py seed|cleanup' with EXPO_PUBLIC_BACKEND_URL exported. The real data's GSTINs are junk (e.g. 'JSJSJWJWJSBBSBS', 19-char 'HHVVV…'), so use the TEST_ invoice with a valid 15-char GSTIN. To detect cutting, compare scrollWidth with clientWidth on div[dir=auto] inside qh-meta-<id>. No overdue invoice was in the data, so the red stripe was checked only in code (ps.tone === 'overdue' gives colors.error).",
+  "rca_of_issue": "The 3-tile row is laid out with flexShrink 1 and minWidth 0 on each tileWrap. When the content is wider than the row, every tile shrinks and its numberOfLines={1} Text cuts off. The content needs about 402px, but the breakpoint only moves GSTIN to its own line below a 400px viewport, and a 412 or 430 viewport gives the row just 349 or 367px after card padding, border and list margins."
+}

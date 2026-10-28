@@ -4467,3 +4467,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Void follow-ups: server void/unvoid check uses session_user role (admin/super_admin only), {voided:false} on void → 409; void PDF hides Balance Due; WhatsApp summary says VOID; void error toast; void edit link falls back to /invoices. Tested iter 127 (11/11 backend).
 - 2026-10-28: Invoices card customer name + chevron alignment fixed (QuotesList.tsx custLink styles). Tested iteration_128.
 - 2026-10-28: Invoices card redesign (number+status+more top row, customer, meta line, Total|Due footer, responsive sizes, 'Partial' chip). Tested iteration_129/130.
+- 2026-10-28: Invoice card info tiles (InvoiceMetaTiles.tsx), status stripe, shadow. GSTIN tile own line <480px. Pending: Draft/Sent workflow proposal awaiting user approval.
+- 2026-10-28: Draft→Sent invoice workflow (drafts excluded from balance/GST; Save as Draft/Save as Sent; Mark as Sent in ⋮ with pre-send checks; drafts banner + pinned; consistent ⋮ rules per status; invoice pill not tappable; Mark as Paid/Unpaid for no-customer invoices). Tested iteration_132/133.

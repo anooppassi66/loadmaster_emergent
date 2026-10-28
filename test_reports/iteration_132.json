@@ -1,0 +1,41 @@
+{
+  "summary": "I tested the Draft→Sent invoice workflow in the frontend through Playwright on the Expo web build, at widths of 320, 375, 412, 430 and 500 px, logged in as Sandeep. Everything requested works. (1) Save as Draft: the card shows a DRAFT pill, a grey stripe and no DUE amount. The draft is not in the customer balance (₹0), not in the GST report and not in This-Month Billed. It syncs to the backend with status=draft. (2) The Draft chip shows only drafts. The Unpaid chip leaves drafts out. All 6 chips fit at 320px. (3) More menu on a draft: Mark as Sent opens a confirm dialog. Void is hidden and Delete works. After Mark as Sent the card shows DUE TODAY with the DUE amount. The customer balance rose by the total, the GST report includes the invoice, and Billed/Due went up. Void then appears in the menu. (4) Editing a draft shows Save as Draft and Save & Mark Sent. Saving as draft keeps DRAFT, and Save & Mark Sent from the edit screen makes it sent. Editing a sent invoice shows only Save & Update and it stays sent. (5) Save & Mark Sent on a new invoice counts it straight away. (6) Sharing a draft on WhatsApp from the list marks it Sent. (7) Regression: at 412/430 the GSTIN tile sits on its own line with no truncation, and at 500 it is inline. The Quotes page works and shows 'Quote Date'. Convert to Invoice creates a sent invoice. A manually PAID invoice with no customer shows under Paid and is not counted in This-Month Due. Found 1 MEDIUM bug: tapping the status pill on an invoice with no customer cycles PAID→DRAFT with no confirmation, which silently drops it from the GST report and This-Month totals. No deprecated Expo packages were in the files reviewed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/quotes (Quote model, server.py:775)", "issue": "Quote.status defaults to 'draft'. Since drafts are now left out of balances/GST, any invoice POSTed without an explicit status (an old client, a seed or a stale outbox item) silently becomes a hidden DRAFT. The current frontend always sends status, so the risk is low. Consider default 'sent' for documentType=invoice."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuotesList status pill: cycleStatus (src/QuotesList.tsx:267-283, 593)", "issue": "For invoices with no customer (no ledger payStatus) the pill stays tappable and cycles draft→sent→paid→draft. Reproduced: INV-TEST98 (no customer, PAID). One tap turned it DRAFT; Billed went from ₹3,10,913.10 to ₹3,10,388.10, Received from ₹5,530.25 to ₹5,005.25, and the invoice vanished from the GST report. There was no confirmation. Before this change DRAFT was only a label; now it means 'not counted'. Fix: for invoices, cycle only sent↔paid (drafts already go through Mark as Sent), or ask for confirmation before moving to draft.", "testID": "qh-status-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice footer at 320px", "issues": ["The 'Save & Mark Sent' label wraps to 2 lines and is left-aligned inside the button, while 'Save as Draft' fits on one line. Centre the text, or shorten the label at narrow widths (e.g. 'Mark Sent')."]},
+      {"screen": "Invoices filter chips", "issues": ["The chips (qh-pay-filter-*) are 43x26px, below the 44px minimum touch target (existed before this change). Consider hitSlop or minHeight 32 + hitSlop."]},
+      {"screen": "GST Report period chips at 375px", "issues": ["'Last 3 Months' is cut off to 'Last 3 Mont...' (existed before this change)."]},
+      {"screen": "WhatsApp share text from Invoices list", "issues": ["buildQuoteSummary (src/pdf.ts:1838-1840) always writes '*<Biz> — Quote*' / 'Quote #: INV-010' even for invoices (existed before this change)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter132_draft_helper.py", "/app/backend/tests/seed_invoice_tiles_test.py"],
+  "action_items": [
+    "MEDIUM: In QuotesList.cycleStatus, stop invoices with no customer from cycling into 'draft' (cycle only sent↔paid for invoices, or confirm first). Today one tap removes a PAID/SENT invoice from the GST report and This-Month totals.",
+    "LOW: Centre or shorten the 'Save & Mark Sent' label at 320px (quote.tsx footer twoBtnRow).",
+    "LOW: Consider backend Quote.status default 'sent' for invoices, or reject invoice creates that have no status, so older clients cannot create hidden drafts.",
+    "LOW: The WhatsApp summary says 'Quote' for invoices (pdf.ts buildQuoteSummary). Use 'Invoice'/'Bill of Supply' when documentType is invoice."
+  ],
+  "critical_code_review_comments": [
+    "store.ts autoMatchInvoice uses (q.status || 'draft') === 'sent', so legacy invoices with no status are treated as draft there but as sent by isDraftInvoice (status === 'draft'). Make this consistent (treat missing status as sent).",
+    "QuotesList.tsx (1425 lines), quote.tsx (1388) and store.ts (4066) are far over 700 lines and should be split.",
+    "Six stale TEST_ draft invoices (BOS-TEST/INV-TEST) from earlier iterations were left in the DB under adminId 3ae13683…. I removed them."
+  ],
+  "updated_files": ["/app/backend/tests/iter132_draft_helper.py (new seed/cleanup helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% (all requested flows pass; 1 MEDIUM edge-case bug)"},
+  "seed_data_creation": "Created customer TEST_Draft Cust (GSTIN 36ABCDE1234F1Z5) and invoices INV-008…013 + QT-008 through the UI, plus INV-TEST97/98/99 via seed_invoice_tiles_test.py. All cleaned up: quotes deleted and the customer cascade-deleted. Only deleted tombstones remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sandeep's scope had 5 sent invoices this month (Billed ₹21,327.60 / Received ₹5,005.25 / Due ₹16,322.35) and 0 quotes. Helper: EXPO_PUBLIC_BACKEND_URL=... python3 /app/backend/tests/iter132_draft_helper.py seed|list|cleanup. GST customers need a GSTIN to show in the invoice customer picker. Save flows may show the 'Business details missing' alert; click 'Save Anyway'. Save & Update uses router.back(), so it stays on /quote when you open the edit URL directly.",
+  "rca_of_issue": "cycleStatus order ['draft','sent','paid'] predates the new draft semantics. For invoices without a customer, ps is undefined, so the pill is enabled and PAID → next = 'draft'. isDraftInvoice then filters it out of listQuotes (GST report, month summary, balances)."
+}
