@@ -13,11 +13,13 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
+import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -64,6 +66,18 @@ function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+/** "YYYY-MM-DD" ⇄ "DD-MM-YYYY" (DateField's format). */
+const isoToDmy = (iso: string) => (iso ? iso.slice(0, 10).split("-").reverse().join("-") : "");
+const dmyToIso = (dmy: string) => {
+  const m = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(dmy.trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+};
+function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  if (isNaN(d.getTime())) return iso;
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
@@ -83,7 +97,15 @@ export default function QuoteScreen() {
       return;
     }
     listTripsForCustomer(customerId)
-      .then((ts) => live && setUnbilledTrips(ts.filter((t) => !t.invoicedInInvoiceId).length))
+      .then(async (ts) => {
+        // Trips held by a draft convert invoice aren't "unbilled" either.
+        const reserved = new Set(
+          (await listQuotes({ includeDraft: true }))
+            .filter((q) => q.documentType === "invoice" && q.status === "draft")
+            .flatMap((q) => q.pendingTripIds || []),
+        );
+        if (live) setUnbilledTrips(ts.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id)).length);
+      })
       .catch(() => {});
     return () => {
       live = false;
@@ -98,6 +120,12 @@ export default function QuoteScreen() {
   const [billToName, setBillToName] = useState("");
   const [billToGstin, setBillToGstin] = useState("");
   const [placeOfSupply, setPlaceOfSupply] = useState("Telangana (36)");
+  // Invoice header: customer PO (optional), invoice date, due date.
+  const [poNumber, setPoNumber] = useState("");
+  const [invDate, setInvDate] = useState(todayIso());
+  const [dueDate, setDueDate] = useState(todayIso());
+  // Once the user picks a due date by hand we stop auto-suggesting it.
+  const dueTouchedRef = useRef(false);
   const [notes, setNotes] = useState("Looking forward for your business.");
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const [showCust, setShowCust] = useState(false);
@@ -132,17 +160,33 @@ export default function QuoteScreen() {
   const isBos =
     (startAsInvoice || existingDocType === "invoice") &&
     (bosRecord ?? !biz.gstRegistered);
+  const isInvoiceDoc = startAsInvoice || existingDocType === "invoice";
+  // Narrow phones: date icons dropped so DD/MM/YYYY always fits.
+  const narrowDates = useWindowDimensions().width < 360;
+  const creditDays = Math.max(0, Number(customers.find((c) => c.id === customerId)?.creditDays) || 0);
+  // Suggest Due Date = Invoice Date + customer's credit days (editable).
+  useEffect(() => {
+    if (!dueTouchedRef.current) setDueDate(addDaysIso(invDate, creditDays));
+  }, [invDate, creditDays]);
   // Preserve the in-progress quote/invoice across App Lock / process
   // death (client request, Oct 2026). Create mode only — edit/copy paths
   // reload from the saved document.
   const quoteDraftEnabled = !params.editId && !params.copyId;
   const quoteDraft = useFormDraft(
     `quote:${params.type || "quote"}`,
-    { customerId, billToName, billToGstin, placeOfSupply, notes, lines },
+    { customerId, billToName, billToGstin, placeOfSupply, notes, lines, poNumber, invDate, dueDate, dueTouched: dueTouchedRef.current },
     (d) => {
       if (d.customerId !== undefined) setCustomerId(d.customerId as any);
       if (d.billToName !== undefined) setBillToName(String(d.billToName));
       if (d.billToGstin !== undefined) setBillToGstin(String(d.billToGstin));
+      if (d.poNumber !== undefined) setPoNumber(String(d.poNumber));
+      if (d.invDate) setInvDate(String(d.invDate));
+      if (d.dueDate) {
+        // Restore a hand-picked due date as fixed; a suggested one keeps
+        // following the invoice date / customer.
+        dueTouchedRef.current = !!d.dueTouched;
+        setDueDate(String(d.dueDate));
+      }
       if (d.placeOfSupply !== undefined)
         setPlaceOfSupply(String(d.placeOfSupply));
       if (d.notes !== undefined) setNotes(String(d.notes));
@@ -324,6 +368,12 @@ export default function QuoteScreen() {
       setBillToName(q.billToName || "");
       setBillToGstin(q.billToGstin || "");
       setPlaceOfSupply(q.placeOfSupply || "Telangana (36)");
+      setPoNumber(q.poNumber || "");
+      if (q.date) setInvDate(q.date.slice(0, 10));
+      if (q.dueDate) {
+        setDueDate(q.dueDate);
+        dueTouchedRef.current = true;
+      }
       setNotes(q.notes || "");
       setLines(
         (q.items || []).map((it) => ({
@@ -512,6 +562,8 @@ export default function QuoteScreen() {
       sgstAmount += (amt * it.sgstPct) / 100;
     }
     const total = +(subTotal + cgstAmount + sgstAmount).toFixed(2);
+    // Invoices always carry the Invoice Date picked on the form.
+    if (docType === "invoice" && invDate) date = invDate;
 
     // Persist to store
     const record = await saveQuote({
@@ -519,6 +571,9 @@ export default function QuoteScreen() {
       number,
       documentType: docType,
       billOfSupply: bosDoc,
+      ...(docType === "invoice"
+        ? { poNumber: poNumber.trim(), dueDate: dueDate < date ? date : dueDate }
+        : {}),
       // Explicit choice (Save Draft / Mark as Sent) wins; re-saving keeps the
       // record's status; generating & sharing a new doc = sent.
       status: statusOverride ?? (isReissuingSameDoc && existingStatus ? existingStatus : "sent"),
@@ -564,6 +619,9 @@ export default function QuoteScreen() {
       billOfSupply: bosDoc,
       quoteNumber: number,
       quoteDate: date,
+      ...(docType === "invoice"
+        ? { poNumber: poNumber.trim() || undefined, dueDate: dueDate < date ? date : dueDate }
+        : {}),
       business: biz,
       billTo: {
         name: billToName.trim(),
@@ -795,6 +853,55 @@ export default function QuoteScreen() {
                 <Text style={styles.unbilledBtnText}>Open</Text>
               </Pressable>
             </View>
+          ) : null}
+          {isInvoiceDoc ? (
+            <>
+              <Field
+                testID="quote-po-number"
+                icon="document-attach-outline"
+                label="PO Number (Optional)"
+                placeholder="Customer PO no."
+                value={poNumber}
+                onChangeText={(t) => setPoNumber(t.toUpperCase())}
+                autoCapitalize="characters"
+              />
+              <View style={styles.dateRow}>
+                <View style={{ flex: 1 }}>
+                  <DateField
+                    testID="quote-inv-date"
+                    icon={narrowDates ? undefined : "calendar-outline"}
+                    compact={narrowDates}
+                    label="Invoice Date"
+                    value={isoToDmy(invDate)}
+                    onChange={(v) => {
+                      const iso = dmyToIso(v);
+                      if (iso) setInvDate(iso);
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <DateField
+                    testID="quote-due-date"
+                    icon={narrowDates ? undefined : "time-outline"}
+                    compact={narrowDates}
+                    label="Due Date"
+                    value={isoToDmy(dueDate)}
+                    error={dueDate < invDate ? "Before invoice date" : undefined}
+                    onChange={(v) => {
+                      const iso = dmyToIso(v);
+                      if (!iso) return;
+                      dueTouchedRef.current = true;
+                      setDueDate(iso);
+                    }}
+                  />
+                </View>
+              </View>
+              <Text style={styles.dueHint} testID="quote-due-hint">
+                {creditDays > 0
+                  ? `Suggested: ${creditDays} day${creditDays === 1 ? "" : "s"} credit for this customer`
+                  : "Suggested: due on receipt"}
+              </Text>
+            </>
           ) : null}
           <Field
             testID="quote-place"
@@ -1265,6 +1372,8 @@ const styles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.6,
   },
+  dateRow: { flexDirection: "row", gap: spacing.sm },
+  dueHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: -8, marginBottom: spacing.md },
   gstinRowValue: {
     fontFamily: monoFont,
     fontSize: 14,

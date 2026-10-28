@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,8 @@ export type SheetAction = {
   label: string;
   tone?: "default" | "danger" | "success" | "brand";
   icon?: string;
+  /** Ionicons glyph name — rendered at a uniform size before the label. */
+  ionicon?: string;
   onPress: () => void;
   testID?: string;
 };
@@ -67,7 +70,10 @@ export function ActionSheet({
         style={[
           styles.sheet,
           {
-            paddingBottom: insets.bottom + spacing.md,
+            // Translucent-nav Modal draws under the Android nav bar, yet some
+            // shells (non edge-to-edge main window) report insets.bottom = 0.
+            // Reserve at least a 3-button nav bar height so Cancel is never covered.
+            paddingBottom: Math.max(insets.bottom, Platform.OS === "android" ? 56 : 0) + spacing.md,
           },
         ]}
       >
@@ -85,7 +91,11 @@ export function ActionSheet({
         ) : null}
         {/* Scrolls when content is taller than the screen (small phones,
             large system font) — Cancel stays pinned below. */}
-        <ScrollView style={{ maxHeight: winH * 0.75 }} bounces={false}>
+        <ScrollView
+          style={{ maxHeight: Math.max(160, Math.min(winH * 0.75, winH - insets.top - Math.max(insets.bottom, Platform.OS === "android" ? 56 : 0) - 160)) }}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+        >
         {title ? <Text style={[styles.title, closeIcon && { paddingHorizontal: 44 }]}>{title}</Text> : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}
@@ -107,7 +117,11 @@ export function ActionSheet({
                   pressed && { opacity: 0.85 },
                 ]}
               >
-                {a.icon ? (
+                {a.ionicon ? (
+                  <View style={styles.ionBox}>
+                    <Ionicons name={a.ionicon as any} size={20} color={palette.fg} />
+                  </View>
+                ) : a.icon ? (
                   <Text style={[styles.actionIcon, { color: palette.fg }]}>
                     {a.icon}
                   </Text>
@@ -123,10 +137,13 @@ export function ActionSheet({
         {closeIcon ? null : (
           <Pressable
             onPress={onClose}
-            style={styles.cancel}
+            style={({ pressed }) => [styles.cancel, pressed && { opacity: 0.85 }]}
             testID="sheet-cancel"
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
           >
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Ionicons name="close-circle-outline" size={20} color={colors.onSurfaceSecondary} />
+            <Text style={styles.cancelText} numberOfLines={1}>Cancel</Text>
           </Pressable>
         )}
       </View>
@@ -204,12 +221,19 @@ const styles = StyleSheet.create({
   },
   actionIcon: { fontSize: 18, fontWeight: "800", width: 20, textAlign: "center" },
   actionLabel: { fontSize: 15, fontWeight: "700" },
+  ionBox: { width: 24, alignItems: "center", justifyContent: "center" },
   cancel: {
-    marginTop: spacing.xs,
-    paddingVertical: 14,
+    marginTop: spacing.sm,
+    minHeight: 50,
+    paddingHorizontal: spacing.lg,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
     borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surfaceTertiary,
   },
-  cancelText: { color: colors.onSurfaceSecondary, fontWeight: "700" },
+  cancelText: { color: colors.onSurfaceSecondary, fontWeight: "700", fontSize: 15 },
 });

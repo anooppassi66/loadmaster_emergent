@@ -1503,6 +1503,9 @@ export type QuoteInput = {
   billOfSupply?: boolean;
   quoteNumber: string; // e.g. "QT-000006" or "INV-000006"
   quoteDate: string; // "YYYY-MM-DD"
+  /** Invoice: customer PO number + payment due date ("YYYY-MM-DD"). */
+  poNumber?: string;
+  dueDate?: string;
   /** Already settled against this invoice (from the ledger) → Balance Due = total − paid. */
   amountPaid?: number;
   /** VOID invoice → big diagonal "VOID" watermark on the document. */
@@ -1758,8 +1761,13 @@ export function buildQuoteHTML(input: QuoteInput): string {
       </div>
       <table class="meta-table">
         <tr><td class="k">${isInvoice ? "Invoice" : "Quote"} Date :</td><td class="v">${esc(dateFmt)}</td></tr>
-        ${isInvoice ? `<tr><td class="k">Terms :</td><td class="v">Due on Receipt</td></tr>
-        <tr><td class="k">Due Date :</td><td class="v">${esc(dateFmt)}</td></tr>` : ""}
+        ${isInvoice && input.poNumber ? `<tr><td class="k">PO Number :</td><td class="v">${esc(input.poNumber)}</td></tr>` : ""}
+        ${isInvoice ? (() => {
+          const due = input.dueDate && input.dueDate > quoteDate ? input.dueDate : quoteDate;
+          const days = Math.round((new Date(`${due}T00:00:00`).getTime() - new Date(`${quoteDate}T00:00:00`).getTime()) / 86400000);
+          return `<tr><td class="k">Terms :</td><td class="v">${days > 0 ? `Net ${days}` : "Due on Receipt"}</td></tr>
+        <tr><td class="k">Due Date :</td><td class="v">${esc(formatDate(due + "T00:00:00"))}</td></tr>`;
+        })() : ""}
       </table>
     </div>
 

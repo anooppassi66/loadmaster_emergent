@@ -794,6 +794,8 @@ class Quote(BaseModel):
     notes: Optional[str] = ""
     # Convert-from-trips invoice: trips to bill when it stops being a draft.
     pendingTripIds: Optional[List[str]] = None
+    poNumber: Optional[str] = ""
+    dueDate: Optional[str] = None  # YYYY-MM-DD
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

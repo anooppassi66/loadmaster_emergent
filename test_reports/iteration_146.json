@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend retest of the iteration_145 follow-ups (Create Invoice PO Number / Invoice Date / Due Date), logged in as Task 6363636363 at 390px and 320px. 4 of 5 checks PASSED, 1 FAILED. (1) PASS: Convert to GST Invoice for TEST_Conv Net7 (creditDays 7). Save Draft gave INV-013 with date 2026-10-28 and dueDate 2026-11-04. Create & Send with the invoice date changed to 25/10 gave INV-014 with dueDate 2026-11-01. In the PDF preview both show 'Terms: Net 7' and the matching Due Date (04/11/2026 and 01/11/2026). The list shows INV-014 as 'DUE IN 4 DAYS', which matches 01/11 (today is 28/10). INV-013 shows 'DRAFT'. The ledger trips show 'DUE IN 7 DAYS'. (2) PASS: Form-draft restore, tested by leaving the screen in the app and coming back (no reload). With Due Date untouched, the restored form had due 04/11; changing Invoice Date to 20/10 moved Due Date to 27/10. After hand-editing Due Date to 15/11, leaving and coming back, Due Date stayed 15/11, and changing Invoice Date to 22/10 did not move it. (3) PASS: typing 'po-777' shows 'PO-777' and saves poNumber 'PO-777'. (4) FAIL: at 320px the leading icons are hidden, but the Invoice Date is still cut off ('26/10/20…', text scrollWidth 89 > clientWidth 86). Due Date only just fits (86/86). At 390px the icons show and both dates fit (box 175px, text 123px). Nothing scrolls sideways at either width. (5) Regression PASS: a new invoice saved as Draft kept PO-777, 2026-10-26 and 2026-11-02. Editing it and tapping Save as Sent kept all three, with status sent. The new quote form (/quote) shows none of the PO/date fields. All TEST_ data was deleted and invoiceCounter restored to 12.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DateField at narrow widths (src/DateField.tsx:96-102, used by app/quote.tsx:864/876)", "issue": "At 320px the Invoice Date still shows '26/10/20…'. When icon is undefined, DateField does two things: (a) it shows a trailing 📅 emoji instead (fontSize 16 + marginLeft 8, about 30px), and (b) it drops the 'pro' styles, so the value uses the wider monoFont, and the box gets radius 8 and inputBorder color instead of the radius 14 used by the PO field. So removing the leading icon frees almost no room, and the monospace font makes the text wider.", "testID": "quote-inv-date / quote-due-date", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice at 320px", "issues": ["The date boxes switch to a different look (radius 8, different border color, monospace font, trailing 📅) from the PO Number field (radius 14) right above them. It looks inconsistent."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter146_invoice_dates_helper.py", "/app/backend/tests/iter145_invoice_dates_helper.py"],
+  "action_items": [
+    "MEDIUM: Fix the 320px date cut-off. Add a prop to DateField (e.g. compact or hideIcon) that keeps the pro styles (proWrap/proInputWrap/proValue) but renders no leading Ionicon and no trailing 📅 chev. Pass it from quote.tsx when narrowDates is true instead of icon={undefined}. Optionally also reduce the value fontSize to 15 below 360px.",
+    "MINOR (pre-existing, outside scope): the quote.tsx unbilled-trips note (lines 99-100) counts every trip without invoicedInInvoiceId. Unlike customer/[id].tsx uninvoicedTrips, it does not exclude trips reserved by draft invoices or apply the status filter. After converting trips to a DRAFT invoice, the Create Invoice form still said 'This customer has 2 unbilled trips'."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx:1001-1005 now builds dueDate = isoDate + creditDays using local date parts. Correct, and verified in the UI.",
+    "quote.tsx:169-180 now persists dueTouched in the draft and restores it. Correct. The hook value reads dueTouchedRef.current, which only gets saved when another state changes. That is fine here because the due-date onChange also calls setDueDate.",
+    "quote.tsx is still about 1488 lines, over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter146_invoice_dates_helper.py (new test helper only)"],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "80% (4/5 requested checks pass; 320px Invoice Date still truncated)"},
+  "seed_data_creation": "Created customer TEST_Conv Net7 (creditDays 7, GST) with 4 published trips via the API. INV-013 (draft, converted), INV-014 (sent, converted) and INV-015 (created in the form) were made in the UI. All deleted; invoiceCounter restored to 12.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: python /app/backend/tests/iter146_invoice_dates_helper.py create [nTrips]|state|cleanup|settings|setcounter N (creates TEST_Conv Net7 with trips for the Convert sheet). Today in the env is 2026-10-28. Convert sheet: ledger-convert-gst-btn → convert-trip-<id> toggles (all preselected) → input[data-testid=convert-inv-date] (fill YYYY-MM-DD) → convert-save-draft / convert-confirm. Draft restore: open /invoices with page.goto, tap qh-fab-invoice (qh-new-invoice is not visible at 390px), pick a customer, wait >1s, page.go_back(), then tap qh-fab-invoice again. Don't use reload, because bootWipe clears drafts. Customer picker option: picker-option-label-<customerId>. Material picker: quote-line-0-mat-pick → picker-option-label-<materialId>. The headless browser launch sometimes crashes with SIGSEGV; waiting 15-20s and retrying works."
+}

@@ -235,6 +235,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
+    poNumber: rec.poNumber || undefined,
+    dueDate: rec.dueDate || undefined,
     amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
     voided: !!rec.voided,
     business: biz,
@@ -363,21 +365,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const ps = payStatus.get(rec.id);
     const paid = isInv && !rec.voided && !draft && (ps ? ps.tone === "paid" : rec.status === "paid");
     const ledger = rec.customerId && !draft
-      ? [{ key: "ledger", label: "View Customer Ledger", tone: "brand" as const, testID: `qh-ledger-${rec.id}`,
+      ? [{ key: "ledger", label: "View Customer Ledger", ionicon: "book-outline", tone: "brand" as const, testID: `qh-ledger-${rec.id}`,
           onPress: run((r) => router.push(`/customer/${r.customerId}?highlight=${r.id}`)) }]
       : [];
-    const preview = { key: "preview", label: "Preview", tone: "brand" as const, testID: `qh-menu-preview-${rec.id}`, onPress: run(openPreview) };
-    const wa = { key: "wa", label: "Share on WhatsApp", tone: "success" as const, testID: `qh-wa-${rec.id}`, onPress: run(shareWa) };
-    const edit = { key: "edit", label: "Edit", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
+    const preview = { key: "preview", label: "Preview", ionicon: "eye-outline", tone: "brand" as const, testID: `qh-menu-preview-${rec.id}`, onPress: run(openPreview) };
+    const wa = { key: "wa", label: "Share on WhatsApp", ionicon: "logo-whatsapp", tone: "success" as const, testID: `qh-wa-${rec.id}`, onPress: run(shareWa) };
+    const edit = { key: "edit", label: isInv ? "Edit Invoice" : "Edit Quote", ionicon: "create-outline", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
       onPress: run((r) => router.push(`/quote?editId=${r.id}`)) };
-    const del = { key: "delete", label: "Delete", tone: "danger" as const, testID: `qh-delete-${rec.id}`, onPress: run(confirmDelete) };
+    const del = { key: "delete", label: "Delete", ionicon: "trash-outline", tone: "danger" as const, testID: `qh-delete-${rec.id}`, onPress: run(confirmDelete) };
     const voidA = me?.role !== "supervisor"
-      ? [{ key: "void", label: "Void Invoice", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
+      ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
       : [];
     if (!isInv) return [wa, edit, del];
     if (rec.voided) return [...ledger, preview];
     if (draft) {
-      const markSentA = { key: "sent", label: "Mark as Sent", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
+      const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
         onPress: run((r) =>
           ensureReady(r, () =>
             appAlert(
@@ -397,6 +399,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       ? [{
           key: "manual-paid",
           label: paid ? "Mark as Unpaid" : "Mark as Paid",
+          ionicon: paid ? "close-circle-outline" : "checkmark-circle-outline",
           tone: "success" as const,
           testID: `qh-mark-paid-${rec.id}`,
           onPress: run((r) =>

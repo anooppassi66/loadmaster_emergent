@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend test of the Invoices ⋮ ActionSheet redesign, logged in as admin Task (6363636363 / 2288) at 390x844, 320x568 and 320x440. All checks PASSED (100%). DRAFT menu (on TEST_ draft INV-DRAFT147): Mark as Sent (send-outline), Preview (eye-outline), Share on WhatsApp (logo-whatsapp), Edit Invoice (create-outline), Delete (trash-outline), plus Cancel (close-circle-outline). SENT menu (INV-012): View Customer Ledger (book-outline), Share on WhatsApp, Edit Invoice, Void Invoice (ban-outline), Delete. Every icon is 20px at the same x=35. Every action row is 53px tall with an 8px gap. Cancel is 50px tall with a border and bg, centered with its icon, and fully visible (bottom 832/844 at 390; 556/568 at 320x568). 'Edit' is renamed to 'Edit Invoice'. Actions: Delete opens the 'Delete this record?' confirm and Cancel keeps the record. Mark as Sent opens its confirm and Cancel keeps it. Preview opens the invoice preview modal. Edit Invoice navigates to /quote?editId=test-draft-147. WhatsApp (on the sent INV-012) opens api.whatsapp.com/send with the text. Cancel closes the sheet. At 320x440 the action list scrolls (scrollHeight 354 > clientHeight 300) while Cancel stays pinned and visible. At 320x568 everything fits without scrolling. No real data was changed; the TEST_ draft was deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WhatsApp share summary (pdf.ts buildQuoteSummary)", "issue": "Existing issue, not caused by this change. The WhatsApp text for an INVOICE starts '*Kota — Quote*' / 'Quote #: INV-012'. It should say Invoice when documentType is invoice. Reference: /app/frontend/src/pdf.ts:1846-1848", "testID": "qh-wa-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list (320px)", "issues": ["Low priority: the 'Create Invoice' FAB can cover a card's ⋮ button when that card is scrolled to the bottom edge. A Playwright tap on ⋮ after the default scroll-into-view opened Create Invoice instead. Consider extra bottom padding in the list."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter147_invoice_menu_helper.py"],
+  "action_items": [
+    "Optional (low): make buildQuoteSummary use 'Invoice' wording for documentType=invoice (pdf.ts:1846-1848).",
+    "Optional (low): add bottom contentInset/padding in the QuotesList FlatList so the FAB never covers the last card's ⋮ button."
+  ],
+  "critical_code_review_comments": [
+    "ActionSheet.tsx: the ionicon prop renders through a 24px ionBox, so icon width/alignment is the same on every row. The ScrollView maxHeight (winH - insets - 140, min 160) keeps Cancel pinned. Looks good.",
+    "QuotesList.tsx shareWa marks a DRAFT invoice as sent after sharing (existing behaviour, intentional). Testers must not tap WhatsApp on real drafts."
+  ],
+  "updated_files": ["/app/backend/tests/iter147_invoice_menu_helper.py (new test helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ draft invoice id test-draft-147 (INV-DRAFT147, copy of INV-012 with no customer and status draft) via POST /api/quotes, then deleted it via `python iter147_invoice_menu_helper.py cleanup`.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "There are no draft invoices in Task's data, so create one with `python /app/backend/tests/iter147_invoice_menu_helper.py create` (test-draft-147) and remove it with `cleanup`. Before tapping ⋮, run scrollIntoView({block:'center'}), otherwise the FAB intercepts the tap at 320px. The confirm dialogs have no testIDs, so use get_by_text('Cancel', exact=True).last. Do NOT tap WhatsApp on a draft, because it auto-marks it sent.",
+  "rca_of_issue": ""
+}

@@ -4474,3 +4474,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-10-28: All Trips cards show 'Created by · time' line again (moved to sheet in compact redesign); trips stamp createdByName.
 - 2026-10-28: P&L now counts direct GST invoices (Create Bill, not converted from trips) as revenue at taxable value (subTotal); void/draft excluded; customer filter includes them.
 - 2026-10-28: Convert to GST Invoice: Save Draft (trips reserved via pendingTripIds, still counted as loads) or Create & Send; saveQuote links pending trips when invoice leaves draft.
+- 2026-10-28: Create Invoice: PO Number (optional), Invoice Date, Due Date (suggested = date + customer creditDays, editable). Saved on quote (poNumber, dueDate), in drafts, PDF meta (PO, Terms Net N, Due Date), ledger due status uses dueDate when set.
+- 2026-06: Invoice ⋮ menu: Ionicons on every action, 'Edit Invoice' label, Cancel button restyled (icon, border, 50px), Android bottom space min 56px so Cancel is never hidden under the nav bar.

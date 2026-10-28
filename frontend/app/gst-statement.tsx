@@ -352,6 +352,8 @@ export default function GstStatementScreen() {
     documentType: rec.documentType,
     quoteNumber: rec.number,
     quoteDate: rec.date,
+    poNumber: rec.poNumber || undefined,
+    dueDate: rec.dueDate || undefined,
     business: biz,
     billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
     placeOfSupply: rec.placeOfSupply,

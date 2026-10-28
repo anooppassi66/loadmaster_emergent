@@ -642,6 +642,11 @@ export type QuoteRecord = {
   /** Convert-from-trips invoices: trips to bill once the invoice is sent
    *  (a DRAFT reserves them; saveQuote links them on send, then clears). */
   pendingTripIds?: string[];
+  /** Customer's purchase order number (optional, invoices). */
+  poNumber?: string;
+  /** Payment due date "YYYY-MM-DD" (invoices). Missing on older invoices →
+   *  due = invoice date + customer credit days, as before. */
+  dueDate?: string;
   date: string; // YYYY-MM-DD
   customerId?: string | null;
   billToName: string;

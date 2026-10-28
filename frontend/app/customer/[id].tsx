@@ -997,6 +997,12 @@ export default function CustomerLedgerScreen() {
         documentType: "invoice",
         billOfSupply: bos,
         date: isoDate,
+        // Due = invoice date + customer's credit days (matches list status).
+        dueDate: (() => {
+          const d = new Date(`${isoDate}T00:00:00`);
+          d.setDate(d.getDate() + Math.max(0, Number(customer.creditDays) || 0));
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        })(),
         billToName: customer.name,
         billToGstin: customer.gstin || "",
         placeOfSupply: "Telangana (36)",
@@ -1034,6 +1040,8 @@ export default function CustomerLedgerScreen() {
     billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
+    poNumber: rec.poNumber || undefined,
+    dueDate: rec.dueDate || undefined,
     amountPaid: tripStatus.get(rec.id)?.paid,
     business: biz || {
       name: brandName,

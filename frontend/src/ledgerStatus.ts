@@ -44,13 +44,14 @@ export function computeDebitStatus(
   const debits = [
     ...trips
       .filter((t) => !t.invoicedInInvoiceId)
-      .map((t) => ({ id: t.id, trip: true, date: t.date, at: t.createdAt || "", amt: t.amount })),
+      .map((t) => ({ id: t.id, trip: true, date: t.date, at: t.createdAt || "", amt: t.amount, due: "" })),
     ...invoices.map((q) => ({
       id: q.id,
       trip: false,
       date: q.date || "",
       at: q.createdAt || "",
       amt: Number(q.total) || 0,
+      due: q.dueDate || "",
     })),
   ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date)));
   const today = new Date(`${todayKey}T00:00:00`);
@@ -65,13 +66,17 @@ export function computeDebitStatus(
       map.set(d.id, { label: "PAID", tone: "paid", due: 0, paid });
       continue;
     }
-    // Due date = transaction date (local day) + credit days.
+    // Due date = the invoice's own Due Date when set; otherwise the
+    // transaction date (local day) + credit days (older invoices, trips).
     const c = new Date(d.date || d.at);
     const created = isNaN(c.getTime())
       ? today
       : new Date(c.getFullYear(), c.getMonth(), c.getDate());
-    const age = Math.round((today.getTime() - created.getTime()) / 86400000);
-    const over = age - credit;
+    const dueOn = d.due ? new Date(`${d.due.slice(0, 10)}T00:00:00`) : null;
+    const over =
+      dueOn && !isNaN(dueOn.getTime())
+        ? Math.round((today.getTime() - dueOn.getTime()) / 86400000)
+        : Math.round((today.getTime() - created.getTime()) / 86400000) - credit;
     if (over > 0) {
       map.set(d.id, { label: `${dayWord(over)} OVERDUE`, tone: "overdue", due, paid });
     } else if (paid > 0) {

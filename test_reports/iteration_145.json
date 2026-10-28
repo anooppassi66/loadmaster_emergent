@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend test of the Create Invoice PO Number / Invoice Date / Due Date fields, logged in as Task 6363636363. Viewports 390px and 320px. Everything requested PASSED. (1) Layout: on /quote?type=invoice the order is customer picker -> PO Number (quote-po-number) -> Invoice Date + Due Date side by side -> hint (quote-due-hint) -> Place of Supply. Nothing scrolls sideways at 320px or 390px. (2) Defaults: both dates start at today and the hint reads 'Suggested: due on receipt'. Picking a customer with creditDays 7 moves Due Date to today+7 and the hint changes to '7 days credit'. Changing Invoice Date to 20/10 moves Due Date to 27/10. Switching to a customer with creditDays 0 sets Due Date to the invoice date. After a manual Due Date edit, changing Invoice Date no longer moves it. A Due Date before the Invoice Date shows a red 'Before invoice date' error (quote-due-date-error). On Save as Sent the date is clamped: due 20/10 with invoice 26/10 was saved as 2026-10-26. (3) Save as Draft with PO-123, invoice date yesterday (27/10) and due 03/11 saved INV-013 as draft with poNumber, date and dueDate. Reopening via editId restored all three. Draft -> Save as Sent kept all three, status sent. (4) Preview meta table for INV-013: 'Invoice Date 27/10/2026 | PO Number PO-123 | Terms Net 7 | Due Date 03/11/2026'. An old invoice with no dueDate shows 'Terms Due on Receipt | Due Date 24/10/2026' and no PO row. (5) Invoices list status: dueDate +5 -> 'DUE IN 5 DAYS', dueDate -3 -> '3 DAYS OVERDUE', INV-013 -> 'DUE IN 6 DAYS', old invoice with no dueDate (creditDays 0, dated 4 days ago) -> '4 DAYS OVERDUE', same as before. (6) /quote (new quote) and editing a quote show none of the new fields. Found 1 medium consistency issue and some minor ones (see below). All TEST_ data deleted and invoiceCounter restored to 12.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PATCH /api/quotes", "issue": "dueDate (Optional[str]) and poNumber are accepted without format or length checks. Any string is stored. Suggest checking dueDate matches YYYY-MM-DD and is not before date."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer page 'Convert to GST Invoice' (app/customer/[id].tsx:994-1012)", "issue": "Invoices converted from trips are saved WITHOUT dueDate or poNumber. For a customer with creditDays 7, the list/ledger status counts date+7 (e.g. 'DUE IN 7 DAYS'), but the PDF says 'Terms: Due on Receipt' and Due Date = invoice date. The PDF and the status disagree on new invoices. Fix: set dueDate = isoDate + customer.creditDays on that record (and optionally add PO/Due Date fields to the convert sheet).", "testID": "n/a", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create Invoice at 320px", "issues": ["The Invoice Date value is cut off ('22/10/20...') while Due Date fits ('15/10/2026'): the left box is about 138px wide vs about 138px on the right, but the icon plus padding leave too little room. Consider a smaller font/icon or less padding at narrow widths.", "The PO placeholder 'Customer's purchase order no.' is cut off at 320px. Use a shorter placeholder such as 'e.g. PO-1234'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter145_invoice_dates_helper.py"],
+  "action_items": [
+    "MEDIUM: In app/customer/[id].tsx (Convert to GST Invoice, about line 994), set dueDate = invoice date + customer.creditDays (and poNumber '') so the PDF Terms/Due Date match the list/ledger status for newly converted invoices.",
+    "MINOR: In quote.tsx (about line 173), the useFormDraft restore always sets dueTouchedRef = true, because the draft always contains a dueDate (default today). After restoring a draft (App Lock/background), Due Date stops following Invoice Date or customer changes. Only mark it touched if the user had actually edited it (persist a dueTouched flag in the draft).",
+    "MINOR: autoCapitalize='characters' on PO Number has no effect on web. 'po-777' was saved lowercase. Optionally uppercase on save, or leave as typed.",
+    "MINOR: At 320px the Invoice Date text is cut off. Tighten the padding/icon in the dateRow at narrow widths."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1483 lines, well over the 700-line guideline. Consider extracting the invoice header (PO/date/due) into its own component.",
+    "quote.tsx about line 359: the load path calls setInvDate(q.date) for copyId too, and buildPayload then forces date = invDate for invoices. So a copied invoice would keep the source's date instead of today. copyId is not linked anywhere at the moment, so this is a latent issue only.",
+    "pdf.ts about line 1766: when there is no dueDate, Terms falls back to 'Due on Receipt' and ignores customer creditDays, while ledgerStatus uses creditDays. This matches the spec for old invoices but is why trip-converted invoices disagree (see ui_bugs)."
+  ],
+  "updated_files": ["/app/backend/tests/iter145_invoice_dates_helper.py (new test helper only)"],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "100% of requested checks passed; 1 medium consistency issue outside the Create Invoice form"},
+  "seed_data_creation": "Created customers TEST_Due Net7 (creditDays 7) and TEST_Due Zero (creditDays 0), seeded invoices TINV-F1/P1/O1 and quote QT-T145. INV-013 and INV-014 were created via the UI. All deleted; invoiceCounter restored to 12.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: python /app/backend/tests/iter145_invoice_dates_helper.py create|seed|state|cleanup|settings|setcounter N. Today in the env is 2026-10-28. The web DateField is a hidden <input type=date data-testid=quote-inv-date / quote-due-date>, so use page.fill('YYYY-MM-DD'). The due error testID is quote-due-date-error. Read the preview meta from document.querySelector('iframe').contentDocument.querySelector('.meta-table'). NOTE: in the middle of the run, the first 3 API-seeded TINV invoices were DELETEd by an unknown frontend client (DELETE /api/quotes/... at 16:52:3x in backend.out.log). The test scripts did not cause it; it was probably another concurrent session. Re-seeding worked fine. useFormDraft wipes drafts on a cold reload (by design), so draft restore can't be tested with page.reload().",
+  "rca_of_issue": "Trip-converted invoices: the record built in customer/[id].tsx has no dueDate. pdf.ts falls back to quoteDate ('Due on Receipt'), while computeDebitStatus falls back to date + customer.creditDays, so the two disagree."
+}
