@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend-only test of the new 'Add New' button in the Create Invoice 'Select Material' popup (390x844 mobile viewport, Admin Ravi). All checks passed. On /quote?type=invoice, the line-item picker (quote-line-0-mat-pick) opens quote-mat-modal, and the green 'Add New' header button (quote-mat-add-new, 358x56) appears under Search, styled the same as the Select Customer popup. Tapping it closes the popup and goes to /add-material?pickerReturn=1. Saving TEST_Mat with HSN 12345678 returns to the invoice and fills line #1 with name=TEST_Mat and HSN=12345678. The rest of the draft was kept: customer Raky with GSTIN, Place of Supply, Qty 7, Rate 100, doc number INV-070, total Rs.735. Reopening the picker lists TEST_Mat with the hint 'HSN 12345678'. Extra checks: (a) pressing back from Add Material without saving leaves the lines unchanged; (b) Add New opened from line #2 fills only line #2 (TEST_Mat2, which had no HSN, got the default 25051011) and line #1 stays as it was. TEST_Mat and TEST_Mat2 were deleted from the Materials screen afterwards, so the original 6 materials remain. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "quote.tsx is ~1197 lines (over the 700-line guideline), so it should eventually be split up. Not caused by this change."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_Mat and TEST_Mat2 under Ravi; both deleted. No invoices saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login (the root URL shows registration). The material line picker is quote-line-{idx}-mat-pick, Add New is quote-mat-add-new, and the Add Material inputs are add-material-name / add-material-hsn / add-material-save. To delete: material-delete-{id}, then the popup's 'Delete' button."
+}

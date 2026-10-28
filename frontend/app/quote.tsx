@@ -213,6 +213,31 @@ export default function QuoteScreen() {
     }, [toast, isBos]),
   );
 
+  // Back from Select Material → Add New: refresh materials and fill the
+  // new one into the line that opened the picker.
+  const addMatLineRef = useRef<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const newId = consumeLastAdded("material");
+      const idx = addMatLineRef.current;
+      addMatLineRef.current = null;
+      if (!newId) return;
+      listMaterials().then((ms) => {
+        setMaterials(ms);
+        const m = ms.find((x) => x.id === newId);
+        if (m && idx !== null) {
+          setLines((prev) =>
+            prev.map((l, i) =>
+              i === idx
+                ? { ...l, name: m.name, custom: false, hsn: (m.hsn || "").trim() || DEFAULT_HSN }
+                : l,
+            ),
+          );
+        }
+      });
+    }, []),
+  );
+
   // Pre-fill the document number with the NEXT number for a brand-new
   // doc (peeked — never increments the counter; the authoritative
   // number is still assigned atomically at save time).
@@ -956,12 +981,22 @@ export default function QuoteScreen() {
         visible={pickerLineIdx !== null}
         onClose={() => setPickerLineIdx(null)}
         title="Select Material"
+        headerAction={{
+          label: "Add New",
+          testID: "quote-mat-add-new",
+          icon: <Ionicons name="add" size={18} color={colors.success} />,
+          onPress: () => {
+            addMatLineRef.current = pickerLineIdx;
+            setPickerLineIdx(null);
+            router.push("/add-material?pickerReturn=1");
+          },
+        }}
         options={materials.map((m) => ({
           id: m.id,
           label: m.name,
           ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
         }))}
-        emptyText="No materials yet. Type the item name directly in the field."
+        emptyText="No materials yet. Tap Add New to create one, or type the item name directly in the field."
         onSelect={(id) => {
           if (pickerLineIdx !== null) {
             {
