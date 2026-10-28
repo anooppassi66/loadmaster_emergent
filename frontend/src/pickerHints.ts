@@ -18,17 +18,20 @@ export type PickerEntityKind =
   | "driver"
   | "loadingPoint";
 
-let lastAdded: { kind: PickerEntityKind; id: string } | null = null;
+let lastAdded: { kind: PickerEntityKind; id: string; at: number } | null = null;
+// A hint older than this is stale (e.g. a customer added from the Customers
+// tab long ago) and must never auto-select into an unrelated form.
+const HINT_TTL_MS = 2 * 60 * 1000;
 
 export function setLastAdded(kind: PickerEntityKind, id: string): void {
-  lastAdded = { kind, id };
+  lastAdded = { kind, id, at: Date.now() };
 }
 
 export function consumeLastAdded(kind: PickerEntityKind): string | null {
   if (lastAdded && lastAdded.kind === kind) {
-    const id = lastAdded.id;
+    const { id, at } = lastAdded;
     lastAdded = null;
-    return id;
+    return Date.now() - at <= HINT_TTL_MS ? id : null;
   }
   return null;
 }

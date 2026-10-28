@@ -123,6 +123,8 @@ export default function AddTripScreen() {
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
+  // True while the user is away on THIS form's "+ Add New" customer flow.
+  const pickedFromHereRef = useRef(false);
   const [materialId, setMaterialId] = useState<string | null>(null);
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [driverId, setDriverId] = useState<string | null>(null);
@@ -314,7 +316,20 @@ export default function AddTripScreen() {
       newTripId,
     },
     (d) => {
-      if (d.customerId !== undefined) setCustomerId(d.customerId as any);
+      // Opened from a customer's page (+ Trip) → that customer always wins
+      // over whatever customer an older draft had. The old draft's site and
+      // DC belong to the other customer, so they are not carried over.
+      const otherCustomer =
+        !!params.customerId && !!d.customerId && d.customerId !== params.customerId;
+      if (params.customerId) setCustomerId(params.customerId);
+      else if (d.customerId !== undefined) setCustomerId(d.customerId as any);
+      if (otherCustomer) {
+        delete d.dcNo;
+        delete d.siteLandmark;
+        delete d.deliveryLat;
+        delete d.deliveryLng;
+        delete d.deliveryAddress;
+      }
       if (d.materialId !== undefined) setMaterialId(d.materialId as any);
       if (d.vehicleId !== undefined) setVehicleId(d.vehicleId as any);
       if (d.driverId !== undefined) setDriverId(d.driverId as any);
@@ -428,10 +443,14 @@ export default function AddTripScreen() {
     // the newly-created record so the user doesn't have to re-open the picker
     // and hunt for it. Clears the hints so a subsequent visit is clean.
     const newCust = consumeLastAdded("customer");
-    if (newCust && c.some((x) => x.id === newCust)) {
+    // Opened for a specific customer (+ Trip) → only a customer created
+    // from THIS form's picker (it replaces the preselect via the param-less
+    // picker flow) may win; a hint from elsewhere is just discarded.
+    if (newCust && c.some((x) => x.id === newCust) && !(params.customerId && !pickedFromHereRef.current)) {
       setCustomerId(newCust);
       setErrors((e) => ({ ...e, customer: undefined }));
     }
+    pickedFromHereRef.current = false;
     const newMat = consumeLastAdded("material");
     if (newMat && m.some((x) => x.id === newMat)) {
       setMaterialId(newMat);
@@ -451,7 +470,7 @@ export default function AddTripScreen() {
     if (newLp && lps.some((x) => x.id === newLp)) {
       setLoadingPointId(newLp);
     }
-  }, [params.editId]);
+  }, [params.editId, params.customerId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1987,11 +2006,13 @@ export default function AddTripScreen() {
         emptyText="No customers yet"
         onAddNew={
           !isSupervisor || me?.permissions?.canAddCustomer !== false
-            ? () =>
+            ? () => {
+                pickedFromHereRef.current = true;
                 router.push({
                   pathname: "/add-customer",
                   params: { pickerReturn: "1" },
-                })
+                });
+              }
             : undefined
         }
       />

@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only retest at 390x844 as Admin Ravi, using in-app navigation only. ALL 5 requested items PASS. (1) Stale-hint bug is fixed. Customers tab > + Add New > save TEST_CustB > Avanthika ledger > + Trip showed Avanthika, and + Payment showed Avanthika too. The reverse order also passed: add TEST_CustC > + Payment first, then + Trip; both showed Avanthika. (2) Inline picker still works. On /add-trip with no customerId: picker > Add New (/add-customer?pickerReturn=1) > save TEST_Cust2 > back on /add-trip with TEST_Cust2 selected. On /add-trip?customerId=Avanthika: picker > Add New > TEST_Cust3 was selected. On /add-payment?customerId=Avanthika: picker > Add New > TEST_Cust4 was selected. (3) Draft with another customer: a draft was made from Home with Twins, DC 5555 and site TEST_SiteTwins, and Home > Add Trip restored all three. Avanthika > + Trip then showed customer Avanthika, DC 9789 (the next serial, not 5555), and an empty site and GPS. Control check: a draft for the same customer (Avanthika, site TEST_SiteAvan) did keep its site, and switching to Twins dropped it. (4) /profile renders cleanly: identity card, Subscription Details (6 Months, 181 Days Left, start/valid-till dates) and the 3 PDF Display Settings options. No text is clipped or off-screen anywhere on the page (DOM audit). Choosing a PDF option shows the 'PDF display setting saved' toast and the radio state updates; the setting was put back to 'both'. (5) All 6 TEST_ customers were deleted (200 each); no trips or payments were saved. No page errors or red screens.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "My Profile", "issues": [
+        "Some labels are now 9.5px: the 'ADMIN' role pill, 'START DATE' and 'VALID TILL' (SubscriptionDetailsCard). They can still be read but are below an 11px minimum; consider 10.5-11px.",
+        "The unselected PDF option radio icon uses colors.border (#E2E8F0) on white, so it is barely visible (PdfDisplaySettings.tsx:66). Consider colors.muted.",
+        "The 'Regenerate' PIN chip and the 'Show PIN' link are about 28px tall, under the 44px touch target. hitSlop is recommended."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/cust_check.py (cleanup helper, reused)"],
+  "action_items": [
+    "LOW (optional): Profile polish: raise the 9.5px labels to at least 10.5px, darken the unselected radio icon, and add hitSlop to Regenerate / Show PIN."
+  ],
+  "critical_code_review_comments": [
+    "pickerHints TTL (2 min) plus the pickedFromHereRef guard in add-trip.tsx:449 and add-payment.tsx:102 is correct. Remaining edge case: on /add-trip with NO customerId, a customer added from the Customers tab less than 2 minutes earlier still auto-selects (Customers tab add > Home > Add Trip). This is by design but could still surprise users. Passing pickerReturn=1 into setLastAdded (add-customer.tsx:227 already receives that param) would remove it completely.",
+    "add-trip.tsx:326-332: for a different customer, the draft restore drops DC, site and GPS but keeps loadingPointId, qty, rate, material, vehicle and driver. That is probably acceptable, but rate is often customer-specific."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_Cust, TEST_CustB, TEST_CustC, TEST_Cust2, TEST_Cust3, TEST_Cust4 (all deleted). The PDF brand mode was toggled to 'logo' and put back to 'both'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login (9666505054/2288, with localStorage gsm:device_id=e2e-test-device-1). Tapping customer-row-{id} now opens the ledger directly (customer-open-ledger sheet not shown). /add-trip without a customerId: Home home-action-add-trip. /profile: home-logo-edit. Customer picker Add New: picker-add-new. Site: add-trip-site > first picker option 'Type new' > fill the input. Avanthika=mvmao24v-fo9x7gt, Twins=mvlxy911-bn785vg. Cleanup: EXPO_PUBLIC_BACKEND_URL=... python3 /app/backend/tests/cust_check.py --clean"
+}

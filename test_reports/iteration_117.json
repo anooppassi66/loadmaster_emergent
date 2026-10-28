@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the '+ Trip' customer preselect fix on the web preview (390x844), logged in as Admin Ravi. Every navigation stayed inside the app, because a full page reload runs bootWipe and clears drafts. Scenario A passed: a draft was made from Home with Twins and DC 987, then Avanthika > + Trip showed Avanthika, and the draft's DC 987 was restored. Scenario B passed: + Trip from Raky (GST, no phone) and from Twins showed the right customer each time, with no error toast, red screen, console error or page error. Scenario C passed: saving from Avanthika > + Trip showed 'Trip Added Successfully! / Trip synced successfully', and OK went back to /customer/mvmao24v-fo9x7gt with the new DC 9789 card marked New; the trip was then deleted. NEW BUG REPRODUCED: if a customer is added from the Customers tab (+) and you then open a DIFFERENT customer's ledger and tap + Trip, the Add Trip page selects the NEWLY ADDED customer, not the one whose ledger you opened. This matches the user's report ('does not auto-select that customer'). The same leak affects + Payment (add-payment.tsx). No supervisor test: the + Trip footer is hidden for supervisors (customer/[id].tsx:1700).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Customers tab > + Add Customer (save) > open ANOTHER customer's ledger > + Trip", "issue": "The Customer field shows the newly added customer (TEST_PlusTripCust) instead of Avanthika, even though the URL has ?customerId=mvmao24v-fo9x7gt. Root cause: add-customer.tsx:227 always calls setLastAdded('customer', id), even when the customer is not created from a picker's '+ Add New'. The hint is module-level and stays until something consumes it. add-trip.tsx:433-437 load() consumes it on focus and calls setCustomerId(newCust), overwriting params.customerId.", "affected_testIDs": ["ledger-add-trip", "add-trip-customer"]},
+      {"flow": "Customers tab > + Add Customer > another customer's ledger > + Payment", "issue": "Same stale-hint override. add-payment.tsx:99-103 consumeLastAdded('customer') overwrites the preselected ?customerId. Found by code review; not run in the browser.", "affected_testIDs": ["ledger-add-payment"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: In add-trip.tsx load() (line ~433), do not let consumeLastAdded('customer') override a customer passed in the route: skip it when params.customerId is set, but still call consumeLastAdded so the hint is cleared. Do the same in add-payment.tsx load() (line ~99). Better still: only call setLastAdded in add-customer.tsx when the screen was opened from a picker's '+ Add New' (pass a route flag such as ?fromPicker=1), or clear the hint when the Customers tab or ledger gains focus. The same pattern applies to material, vehicle, driver and loading-point hints.",
+    "MEDIUM: In the add-trip draft restore (add-trip.tsx:316-344), when params.customerId differs from d.customerId, do not restore customer-specific fields from the old draft: siteLandmark, deliveryLat, deliveryLng, deliveryAddress, and arguably rate/qty. Otherwise the new customer's trip gets the previous customer's site pin, and the auto-fill of the customer's default site (useEffect ~686) never runs because deliveryLat is already set."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:319: the params.customerId-wins fix in the draft restore is correct and confirmed working at runtime.",
+    "The draft also saves the untouched prefilled DC serial. A stale draft can bring back a DC that is already taken, giving a 'DC 0xxxx already exists' validation toast on Save. This is a possible source of the 'error' the user saw; the user could not be reproduced exactly.",
+    "add-trip.tsx is 2602 lines and customer/[id].tsx is 4000 lines, far beyond the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "75% (Scenarios A, B and C pass; new-customer stale-hint scenario fails)"},
+  "seed_data_creation": "TEST_PlusTripCust customer (mvrph2f5-9csniwz) and test trip tmvrpkvztvtbxe7 (Avanthika, DC 9789) were created and then deleted with DELETE (200 each). Neither appears in the list endpoints any more.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (9666505054 / 2288). Use in-app navigation only (tab-customers > customer-row-{id} > customer-open-ledger > ledger-add-trip). page.goto reloads the JS bundle, which wipes form drafts (bootWipe) and the in-memory pickerHints. Repro for the bug: tab-customers > customers-add-btn > fill add-customer-name/add-customer-phone > add-customer-save > open Avanthika (mvmao24v-fo9x7gt) ledger > ledger-add-trip > add-trip-customer shows the new customer. Picker options: [data-testid^=picker-option-]:not([data-testid^=picker-option-label]); the first site-picker option is 'Type new location…'. Save popup: trip-save-popup / trip-save-ok."
+}

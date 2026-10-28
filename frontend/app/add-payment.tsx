@@ -1,7 +1,7 @@
 import { useLoadingPopup } from "../src/globalLoading";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -58,6 +58,7 @@ export default function AddPaymentScreen() {
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
   );
+  const pickedFromHereRef = useRef(false);
   // Pre-filled when arriving from an invoice row's "Record Payment" action.
   const [amount, setAmount] = useState(params.amount || "");
   const [method, setMethod] = useState<PaymentMethod>("Cash");
@@ -97,11 +98,13 @@ export default function AddPaymentScreen() {
     const cs = await listCustomers();
     setCustomers(cs);
     const newCust = consumeLastAdded("customer");
-    if (newCust && cs.some((x) => x.id === newCust)) {
+    // A + Payment for a specific customer ignores hints from elsewhere.
+    if (newCust && cs.some((x) => x.id === newCust) && !(params.customerId && !pickedFromHereRef.current)) {
       setCustomerId(newCust);
       setErrors((e) => ({ ...e, customer: undefined }));
     }
-  }, []);
+    pickedFromHereRef.current = false;
+  }, [params.customerId]);
   useFocusEffect(
     useCallback(() => {
       load();
@@ -468,12 +471,13 @@ export default function AddPaymentScreen() {
           setErrors((e) => ({ ...e, customer: undefined }));
         }}
         emptyText="No customers yet"
-        onAddNew={() =>
+        onAddNew={() => {
+          pickedFromHereRef.current = true;
           router.push({
             pathname: "/add-customer",
             params: { pickerReturn: "1" },
-          })
-        }
+          });
+        }}
       />
     </View>
   );

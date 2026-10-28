@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only retest at 390x844 as Admin Ravi, using in-app navigation only. ALL 7 requested items PASS. (1) Customers tab > + Add New (URL /add-customer, no pickerReturn) > save TEST_A > Home > Add Trip: Customer showed 'Select customer', so TEST_A was not preselected. Extra check: Customers tab > add TEST_E > Home > Recent Payments '+ Add' also left Customer empty. (2) Add Trip picker > Add New (/add-customer?pickerReturn=1) > save TEST_B > back on /add-trip with TEST_B selected. (3) Add Payment picker > Add New > save TEST_C > TEST_C selected. (4) Invoice > FAB > /quote?type=invoice > Bill To picker > quote-cust-add-new opens /add-customer?type=gst&pickerReturn=1 with GST already selected > save TEST_D with GSTIN 36AABCU9603R1ZM > back on the invoice with TEST_D selected, CUSTOMER GSTIN auto-filled and Place of Supply set to Telangana (36). (5) Avanthika ledger > + Trip > /add-trip?customerId=... preselects Avanthika. (6) /profile (via home-logo-edit) renders cleanly; the ADMIN badge and the START DATE / VALID TILL labels have computed font-size 10.5px and the unselected PDF radios are visible. (7) All 5 TEST_ customers (A-E) were deleted (200 each); no trips, payments or invoices were saved. No page errors and no red screens.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/cust_check.py"],
+  "action_items": [
+    "Optional (low): the customer picker's Add New in customer-report.tsx:852 pushes plain /add-customer, and that screen never consumes the hint, so the new customer is not auto-selected there. Add pickerReturn=1 plus consumeLastAdded('customer') if the same behaviour is wanted."
+  ],
+  "critical_code_review_comments": [
+    "add-customer.tsx:228 now calls setLastAdded only when params.pickerReturn === '1'. All form pickers pass pickerReturn=1: add-trip, add-payment, create-new-trip and quote (both BOS and GST). The tab, home and edit entry points do not pass it. Correct."
+  ],
+  "updated_files": ["/app/test_reports/iteration_119.json"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_A..TEST_E customers created via UI and deleted afterwards",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login /login 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1. Bottom tabs have no role=tab: click get_by_text('Customers', exact=True).last. Entry points: Add Trip = home-action-add-trip; Add Payment = home-view-all-payments; Invoice = home-action-invoices > qh-fab-invoice; invoice picker = quote-cust-picker > quote-cust-add-new; form pickers' Add New = picker-add-new. Avanthika row = customer-row-mvmao24v-fo9x7gt > ledger-add-trip. Cleanup: EXPO_PUBLIC_BACKEND_URL=... python3 /app/backend/tests/cust_check.py --clean"
+}

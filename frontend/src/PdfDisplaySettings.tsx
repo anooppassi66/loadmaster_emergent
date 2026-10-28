@@ -61,15 +61,15 @@ export function PdfDisplaySettings() {
             aria-checked={on}
             style={({ pressed }) => [styles.opt, on && styles.optOn, pressed && { opacity: 0.9 }]}
           >
-            <Ionicons name={o.icon as any} size={20} color={on ? colors.brandPrimary : colors.muted} />
+            <Ionicons name={o.icon as any} size={18} color={on ? colors.brandPrimary : colors.muted} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.optLabel, on && { color: colors.brandPrimary }]}>{o.label}</Text>
               <Text style={styles.optHint}>{o.hint}</Text>
             </View>
             <Ionicons
               name={on ? "radio-button-on" : "radio-button-off"}
-              size={22}
-              color={on ? colors.brandPrimary : colors.border}
+              size={20}
+              color={on ? colors.brandPrimary : colors.muted}
             />
           </Pressable>
         );
@@ -84,24 +84,25 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
+    padding: spacing.md,
     marginBottom: spacing.md,
     gap: spacing.sm,
   },
-  title: { fontSize: 16, fontWeight: "800", color: colors.onSurface },
-  hint: { fontSize: 12.5, color: colors.muted, marginBottom: 4 },
+  title: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  hint: { fontSize: 12, color: colors.muted, marginBottom: 2, lineHeight: 16 },
   opt: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    minHeight: 56,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
-    borderRadius: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   optOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  optLabel: { fontSize: 14.5, fontWeight: "700", color: colors.onSurface },
-  optHint: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
+  optLabel: { fontSize: 13.5, fontWeight: "700", color: colors.onSurface },
+  optHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
 });

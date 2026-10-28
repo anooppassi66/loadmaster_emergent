@@ -942,7 +942,7 @@ export default function QuoteScreen() {
           icon: <Ionicons name="add" size={18} color={colors.success} />,
           onPress: () => {
             setShowCust(false);
-            router.push(isBos ? "/add-customer" : "/add-customer?type=gst");
+            router.push(isBos ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
           },
         }}
         // Only GST-registered customers can be billed on a GST quote/invoice —

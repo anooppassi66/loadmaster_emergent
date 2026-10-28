@@ -58,6 +58,7 @@ import type {
   Vehicle,
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
+import { CustomerDetailsCard } from "../../src/CustomerDetailsCard";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
@@ -1271,6 +1272,12 @@ export default function CustomerLedgerScreen() {
 
       <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <View ref={contentRef} collapsable={false}>
+        {customer ? (
+          <CustomerDetailsCard
+            customer={customer}
+            onEdit={!isSupervisor ? () => router.push(`/add-customer?editId=${customer.id}`) : undefined}
+          />
+        ) : null}
         {/* Summary Card — identity header (avatar / name / date range /
             address) removed per client request, Oct 2026: the screen
             header above already shows the customer name + phone, so the

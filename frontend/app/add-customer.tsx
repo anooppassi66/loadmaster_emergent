@@ -41,7 +41,7 @@ export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string; type?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; type?: string; pickerReturn?: string }>();
   const editing = !!params.editId;
 
   const [name, setName] = useState("");
@@ -224,7 +224,8 @@ export default function AddCustomerScreen() {
             ? { ...payload, adminIdOverride: ownerAdminId }
             : payload,
         );
-        setLastAdded("customer", created.id);
+        // Auto-select only when opened from a form's picker "+ Add New".
+        if (params.pickerReturn === "1") setLastAdded("customer", created.id);
         toast.success("Customer added successfully");
       }
       customerDraft.clear();
