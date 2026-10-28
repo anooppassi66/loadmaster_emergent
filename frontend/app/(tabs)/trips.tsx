@@ -478,16 +478,37 @@ export default function TripsScreen() {
       );
     const periodTrips = scopedAll.filter((t) => !isDraftT(t) && inPeriod(t));
     const shown = periodTrips.filter(matchesFilters);
-    const mk = (pred: (t: Trip) => boolean) => {
+    // GST invoices raised directly (not converted from trips) are loads too
+    // — same rule as the customer cards and Home, so all counts agree.
+    const linked = new Set(scopedAll.map((t) => t.invoicedInInvoiceId).filter(Boolean));
+    const directInv = isSupervisor
+      ? []
+      : invoices.filter(
+          (q) =>
+            q.documentType === "invoice" &&
+            !!q.customerId &&
+            !linked.has(q.id) &&
+            !!q.date &&
+            inPeriod({ date: `${q.date.slice(0, 10)}T00:00:00` } as Trip),
+        );
+    const invLoads = directInv.reduce((s, q) => s + (q.items?.length || 0), 0);
+    const invAmt = directInv.reduce((s, q) => s + (Number(q.total) || 0), 0);
+    const mk = (pred: (t: Trip) => boolean, withInv: boolean) => {
       const l = shown.filter(pred);
-      return { count: l.length, total: periodTrips.filter(pred).length, amount: amt(l) };
+      const addCount = withInv && !narrowed ? invLoads : 0;
+      return {
+        count: l.length + addCount,
+        total: periodTrips.filter(pred).length + (withInv ? invLoads : 0),
+        amount: amt(l) + (withInv && !narrowed ? invAmt : 0),
+      };
     };
     return {
-      all: mk(() => true),
-      non_gst: mk(isNonGstT),
-      gst: mk(isGstT),
+      all: mk(() => true, true),
+      non_gst: mk(isNonGstT, false),
+      gst: mk(isGstT, true),
+      invLoads,
     };
-  }, [scopedAll, inPeriod, matchesFilters, isSupervisor]);
+  }, [scopedAll, inPeriod, matchesFilters, isSupervisor, invoices, narrowed]);
 
   // Drafts are an approval queue — listed across ALL months; the badge
   // follows search / filters so it matches the Drafts list.
@@ -1031,6 +1052,19 @@ export default function TripsScreen() {
           );
         })}
       </View>
+      {tiles.invLoads > 0 && tripTab !== "draft" && tripTab !== "non_gst" ? (
+        <Pressable
+          testID="trips-invoice-loads-note"
+          onPress={() => router.push("/invoices")}
+          style={styles.invNote}
+        >
+          <Ionicons name="document-text-outline" size={16} color={colors.brandPrimary} />
+          <Text style={styles.invNoteText} numberOfLines={2}>
+            {tiles.invLoads} load{tiles.invLoads === 1 ? "" : "s"} billed directly on GST invoices this period
+          </Text>
+          <Text style={styles.invNoteLink}>View →</Text>
+        </Pressable>
+      ) : null}
       <View style={styles.searchWrap}>
         <View style={styles.searchRow}>
           <TextInput
@@ -1152,7 +1186,9 @@ export default function TripsScreen() {
               {tripTab === "draft"
                 ? "No draft trips"
                 : tripTab === "gst"
-                  ? `No GST loads in ${periodLabel}`
+                  ? tiles.invLoads > 0
+                    ? `No GST trips in ${periodLabel}`
+                    : `No GST loads in ${periodLabel}`
                   : tripTab === "non_gst"
                     ? `No Non-GST loads in ${periodLabel}`
                     : `No loads in ${periodLabel}`}
@@ -1906,6 +1942,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
     position: "relative",
   },
+  invNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+  },
+  invNoteText: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
+  invNoteLink: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
   searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   searchRow: {
     flexDirection: "row",

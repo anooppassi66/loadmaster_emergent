@@ -574,9 +574,24 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         </Text>
                       </Pressable>
                     </View>
-                    <Text style={styles.rowCust} numberOfLines={1}>
-                      {rec.billToName}
-                    </Text>
+                    {rec.customerId ? (
+                      <Pressable
+                        testID={`qh-cust-link-${rec.id}`}
+                        onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}`)}
+                        hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}
+                        style={styles.custLink}
+                        accessibilityRole="link"
+                      >
+                        <Text style={[styles.rowCust, styles.custLinkText]} numberOfLines={1}>
+                          {rec.billToName}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+                      </Pressable>
+                    ) : (
+                      <Text style={styles.rowCust} numberOfLines={1}>
+                        {rec.billToName}
+                      </Text>
+                    )}
                     <Text style={styles.rowMeta}>
                       {formatDate(rec.date + "T00:00:00")}
                       {rec.billToGstin ? `  ${rec.billToGstin}` : ""}
@@ -715,6 +730,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         actions={
           menuRec
             ? [
+                ...(menuRec.customerId
+                  ? [
+                      {
+                        key: "ledger",
+                        label: "View Customer Ledger",
+                        tone: "brand" as const,
+                        testID: `qh-ledger-${menuRec.id}`,
+                        onPress: () => {
+                          const r = menuRec;
+                          setMenuRec(null);
+                          router.push(`/customer/${r.customerId}?highlight=${r.id}`);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   key: "wa",
                   label: "Share on WhatsApp",
@@ -1130,6 +1160,8 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
+  custLink: { flexDirection: "row", alignItems: "center", gap: 2, alignSelf: "flex-start", maxWidth: "100%" },
+  custLinkText: { color: colors.brandPrimary, flexShrink: 1 },
   bizBanner: {
     flexDirection: "row",
     alignItems: "center",

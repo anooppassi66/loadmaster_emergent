@@ -24,16 +24,19 @@ export function NewTripHighlight({
   bottomInset = spacing.sm,
   scrollRef,
   contentRef,
+  showBadge = true,
 }: {
   active: boolean;
   children: ReactNode;
   bottomInset?: number;
   scrollRef?: RefObject<ScrollView | null>;
   contentRef?: RefObject<View | null>;
+  /** "✓ New" badge — off when highlighting an existing row (deep link). */
+  showBadge?: boolean;
 }) {
   const glow = useSharedValue(0);
   const [badgeDone, setBadgeDone] = useState(false);
-  const badge = active && !badgeDone;
+  const badge = active && showBadge && !badgeDone;
   const selfRef = useRef<View>(null);
 
   useEffect(() => {

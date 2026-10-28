@@ -94,9 +94,10 @@ export default function CustomerLedgerScreen() {
   const { user: me } = useAuth();
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
-  const { id, openFollowUp } = useLocalSearchParams<{
+  const { id, openFollowUp, highlight } = useLocalSearchParams<{
     id: string;
     openFollowUp?: string;
+    highlight?: string;
   }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -261,9 +262,13 @@ export default function CustomerLedgerScreen() {
   const [flashId, setFlashId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null);
+  const highlightUsedRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      const fresh = takeNewTrip();
+      // Opened from the Invoices page → flash that invoice once.
+      const fromLink = !highlightUsedRef.current && highlight ? highlight : null;
+      if (fromLink) highlightUsedRef.current = true;
+      const fresh = takeNewTrip() || fromLink;
       let t: ReturnType<typeof setTimeout> | undefined;
       if (fresh) {
         setFlashId(fresh);
@@ -274,7 +279,7 @@ export default function CustomerLedgerScreen() {
         if (t) clearTimeout(t);
         setFlashId(null);
       };
-    }, [load]),
+    }, [load, highlight]),
   );
   // Multi-device live sync: refetch when any device pushes a change.
   useSyncedLoader(load);
@@ -1466,7 +1471,8 @@ export default function CustomerLedgerScreen() {
                       </View>
                     ) : null}
                     <NewTripHighlight
-                      active={(row.kind === "trip" || row.kind === "payment") && row.id === flashId}
+                      active={row.id === flashId}
+                      showBadge={row.id !== highlight}
                       bottomInset={0}
                       scrollRef={scrollRef}
                       contentRef={contentRef}

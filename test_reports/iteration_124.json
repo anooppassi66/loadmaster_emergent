@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend tests (390x844) as Ravi 9666505054/2288. LOAD COUNT FIX WORKS. Baseline: Home TOTAL TRIPS 19 = Twins 11 + Avanthika 8 + Raky 0, and Home TOTAL DEBIT Rs 3,09,067.80 = sum of customer debits. Added TEST_ direct GST invoice INV-T124 for Raky (2 lines, Rs 2,100, dated 2026-10-28). Results: Home went 19->21 and Rs 3,11,167.80. Raky card shows '2 trips' and Rs 2,100. Trips Oct-2026 tiles: GST 0->2 (Rs 2,100), TOTAL LOADS 19->21, NON-GST unchanged at 19. The note 'trips-invoice-loads-note' ('2 loads billed directly on GST invoices this period') shows on the GST tab, and tapping it opens /invoices. The note is hidden on NON-GST and in Sep-2026 (count 0). Search still works: 'Twins' gives 11 of 19 / 0 of 2 / 11 of 21. The Invoices page shows a blue (rgb 37,99,235) customer link with chevron (qh-cust-link-<id>). Tapping it opens /customer/<cid>?highlight=<invId>. On Twins' long ledger, with an older TEST_ invoice dated 02 Oct, the screen scrolled to that row and flashed it green, the flash cleared after about 4s, and Back returned to /invoices. The menu option 'View Customer Ledger' (qh-ledger-<id>) comes first and does the same. An invoice with no customer (TEST_Walkin) shows a plain name, no link and no ledger option. Admin 'Task' 6363636363: PIN is not in test_credentials.md, so UI login was skipped. A DB check shows 0 trips and 4 invoices with 1+1+1+3 lines, so expected Home TOTAL TRIPS = 6 (Priya 5, Ramya 1) and Trips GST/TOTAL = 6 for Oct 2026. This is the same code path verified with Ravi. All TEST_ invoices were deleted and counts confirmed back to 19 / 0 / 19 in the UI. Deprecated packages: none detected (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips GST tab empty state", "issue": "When the only GST loads are direct-invoice lines, the GST tile shows 2 but the list says 'No GST loads in October 2026 ... + Add First Trip'. This contradicts the tile, though the note above links to invoices. Show an invoice-aware empty state instead, e.g. 'Loads in this month were billed directly on GST invoices – View'.", "testID": "trips-tab-gst", "priority": "LOW"},
+      {"component": "Customer ledger highlight badge", "issue": "Opening the ledger from Invoices reuses NewTripHighlight, so an old invoice (02 Oct, 26 days overdue) gets a green 'New' badge. That is misleading. Consider hiding the 'New' label when the flash comes from the ?highlight param. Reference: app/customer/[id].tsx:266-283, 1473", "testID": "ledger-row-<invoiceId>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips", "issues": ["trips-invoice-loads-note is hidden on the default NON-GST tab (condition tripTab !== 'non_gst', trips.tsx:1055), so users only see the explanation after tapping GST. The TOTAL LOADS tile, which is visible by default, includes those loads. Consider also showing the note on the default view.", "When search/filters narrow the list, direct-invoice lines are dropped entirely (e.g. searching 'Raky' gives GST '0 of 2' even though both lines belong to Raky). Consider matching direct invoices on billToName/customer filter."]},
+      {"screen": "Invoices", "issues": ["Customer link touch target is 54x19 (about 35px tall with hitSlop top/bottom 8). That is below 44px; add left/right hitSlop or more padding (QuotesList.tsx:581).", "Header says '1 saved records' (pluralisation)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter124_helper.py"],
+  "action_items": [
+    "(LOW) Trips GST tab: replace the 'No GST loads / Add First Trip' empty state when tiles.invLoads > 0.",
+    "(LOW) Do not show the 'New' badge when highlighting a row opened via the ?highlight= param.",
+    "(LOW) Consider showing trips-invoice-loads-note on the default NON-GST tab too, and including direct-invoice lines when a customer search/filter matches.",
+    "(LOW) Enlarge the qh-cust-link touch target to 44px or more; fix '1 saved records' pluralisation."
+  ],
+  "critical_code_review_comments": [
+    "getDashboardTotals (store.ts:1778) counts every invoice with a customerId, but getAllCustomerBalances only counts invoices of customers that still exist. If a customer is deleted while their invoices remain, Home will exceed the sum of the cards. Filter invoices by existing customer ids for strict parity.",
+    "Home TOTAL CREDIT showed Rs 5,000 while /api/payments returns Rs 9,000. The extra Rs 4,000 payment (mvizkecy-1ibw3gh) belongs to deleted customer mvizfdf9-e15o69k and is apparently scope-filtered on the client. This predates the change and is not a regression, but there is an orphan payment in the data.",
+    "Trips tiles exclude invoices linked from any trip (linked set), while Home counts the item count of every invoice and drops invoiced trips. When a trip-converted invoice has a different number of lines than trips, Home and Trips TOTAL could differ. Not observed in the current data."
+  ],
+  "updated_files": ["/app/backend/tests/iter124_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows passed; 2 low-priority UX issues"},
+  "seed_data_creation": "Created and then deleted test124-inv (Raky, 2 lines), test124-inv-tw (Twins, 02 Oct), test124-inv-nc (no customer). Fixed numbers INV-T124* were used, so the invoice counter was not touched. Ravi has 0 quotes again.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /login directly (root URL opens registration). Ravi baseline: 19 published uninvoiced trips (Twins 11, Avanthika 8), 0 quotes; Home 19 / Rs 3,09,067.80. Helper: python3 /app/backend/tests/iter124_helper.py stats|mk <date>|mknocust <date>|clean. Do NOT use iter122_helper.py clean: it deletes ALL of Raky's payments. Task admin id mvrlsc83-iyunfoj (PIN unknown) has 4 invoices, 6 lines.",
+  "rca_of_issue": "Verified the fix: Home and Trips used to count trips only. They now add invoice line items, using the same rule as the customer cards."
+}

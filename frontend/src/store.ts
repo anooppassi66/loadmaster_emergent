@@ -1766,18 +1766,29 @@ export async function getDashboardTotals(): Promise<{
   tripCount: number;
   customerCount: number;
 }> {
-  const [customers, trips, payments] = await Promise.all([
+  const [customers, trips, payments, quotes] = await Promise.all([
     listCustomers(),
     listPublishedTrips(),
     listPayments(),
+    listQuotes(),
   ]);
-  const totalDebit = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  // Same rules as the customer cards / ledger: a trip already billed on a
+  // GST invoice is represented by that invoice (no double count), and a
+  // directly-raised invoice counts each of its lines as a load.
+  const ids = new Set(customers.map((c) => c.id));
+  const invoices = quotes.filter(
+    (q) => q.documentType === "invoice" && !!q.customerId && ids.has(q.customerId),
+  );
+  const uninvoiced = trips.filter((t) => !t.invoicedInInvoiceId);
+  const totalDebit =
+    uninvoiced.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
+    invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
   const totalCredit = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   return {
     totalDebit,
     totalCredit,
     net: totalDebit - totalCredit,
-    tripCount: trips.length,
+    tripCount: uninvoiced.length + invoices.reduce((s, q) => s + (q.items?.length || 0), 0),
     customerCount: customers.length,
   };
 }
