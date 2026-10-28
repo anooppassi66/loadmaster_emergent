@@ -1,0 +1,19 @@
+{
+  "summary": "Frontend test of the Create Invoice 'Save Invoice' flow at 390x844, logged in as Admin Ravindar. PASS: (1) From /invoices, tapping qh-fab-invoice opens /quote?type=invoice. With customer Raky (GST), material M.Sand, qty 3 and rate 1111, tapping quote-save-invoice-pdf saved INV-063 (total 3,499.65), showed toast 'Invoice Saved Successfully' and went back to /invoices. The new invoice appeared at the top and the count went from 2 to 3. window.open was never called, no new page or popup opened and window.print was not called, so no PDF preview. (2) Opening /quote?type=invoice directly after a full page load and saving INV-064 used router.replace and landed on /invoices with the toast. (3) Saving with no customer showed toast-error 'Please add a Bill To (customer)' and stayed on the page. (4) Both test invoices were deleted. The global-loading-popup card was not seen. This is expected: the overlay only shows the card after a delay (an invisible tap-blocker covers the wait) and the save finished before that delay.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Invoices (after save)", "issues": ["The success toast is drawn at the top over the header title and the 'GST Report' button. It disappears on its own, so this is cosmetic only."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: Save Invoice calls router.back() whenever canGoBack() is true. /quotes-history uses the combined QuotesList, which also pushes /quote?type=invoice (QuotesList.tsx lines 255 and 563), so saving from there returns to the combined list instead of /invoices. If 'always go to the Invoices page' is a strict requirement, use router.replace('/invoices') or dismissTo instead."],
+  "critical_code_review_comments": ["quote.tsx is 1081 lines (over 700). Consider splitting it.", "Observation: during my run, another session (most likely the main agent) deleted pre-existing invoices INV-061 and INV-062, and also my INV-063, through DELETE /api/quotes between 02:43:05 and 02:43:23. My scripts deleted only INV-064. This is not an app bug."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (4/4)"},
+  "seed_data_creation": "Created INV-063 and INV-064 (customer Raky). Both are now deleted (soft delete).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: qh-fab-invoice, then quote-cust-picker, then picker-option-<id> (exclude picker-option-label-*), then quote-line-0-mat-pick or quote-line-0-mat, quote-line-0-qty, quote-line-0-rate, then quote-save-invoice-pdf. Toasts use toast-success and toast-error. Delete is qh-delete-<id>, then app-popup-btn-1."
+}

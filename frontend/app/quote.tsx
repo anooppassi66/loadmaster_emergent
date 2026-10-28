@@ -774,19 +774,15 @@ export default function QuoteScreen() {
                 onPress={async () => {
                   setBusy(true);
                   try {
+                    // Save only — no PDF preview; return to the Invoices list.
                     const p = await buildPayload("invoice");
                     if (!p) return;
-                    await sharePdf(
-                      p.html,
-                      docFileName(
-                        biz.name,
-                        customers.find((c) => c.id === customerId)?.name,
-                        "GST-Invoice",
-                        p.number,
-                      ),
-                    );
+                    toast.show("Invoice Saved Successfully", "success");
+                    quoteDraft.clear();
+                    // Pops back to an existing Invoices screen, or opens it.
+                    router.dismissTo("/invoices" as any);
                   } catch (e: any) {
-                    toast.show(e?.message || "Failed", "error");
+                    toast.show(e?.message || "Failed to save invoice", "error");
                   } finally {
                     setBusy(false);
                   }
