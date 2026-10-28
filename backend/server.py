@@ -563,6 +563,7 @@ class Trip(BaseModel):
     # invoice, so NO DC number is ever assigned. Old trips lack the flag
     # and keep their existing behaviour.
     gstTrip: Optional[bool] = False
+    createdByName: Optional[str] = None
     # Purchase photos (any number); billPhoto/royaltyPhoto mirror the first two.
     purchasePhotos: Optional[List[str]] = None
     billPhoto: Optional[str] = None

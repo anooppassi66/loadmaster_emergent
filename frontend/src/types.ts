@@ -194,6 +194,8 @@ export type Trip = {
    */
   billType?: "gst" | "non_gst" | null;
   createdByUserId?: string | null;
+  /** Creator's display name, stamped at create (for "Created by"). */
+  createdByName?: string | null;
   /** When this trip is billed on a GST invoice its debit is not counted
    *  again in the ledger — the invoice total supersedes it. */
   invoicedInInvoiceId?: string | null;

@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the All Trips 'Created by' fix. PASS. Every Load Card now has a 4th line (testID trip-created-<id>) with person icon + 'Name · DD/MM/YYYY, h:mm AM'. Super Admin Sandeep (Oct 2026: 'Task · 28/10/2026, 2:34 PM', 'Vanitha · ...') and Admin Ravi (19/19 cards: 'Ravindar · 26/10/2026, 10:31 AM') both checked. At 320px and 390px the line stays on one row (14px tall, no text overflow, stays inside the card) and never overlaps the doc icons (0 overlaps measured). Tapping a card still opens the bottom sheet; trip-sheet-created shows the same text as the card ('Created by: Task · 28/10/2026, 2:34 PM'). Fallback check: trip mu3mir1h-zdyq4hk (Sept 2026) was created by a deleted user (c621b6f4…, not in users list, no loadingByName). Its card shows time only ('16/09/2026, 4:51 AM') and so does its sheet ('Created by: 16/09/2026, 4:51 AM'). git diff of trips.tsx is limited to createdInfo(), the new card line, the sheet line and 2 styles; NewTripHighlight is untouched. I did not run the highlight animation live because that needs a new trip. Supervisor was not tested: no supervisor account exists and I created no data. Per the code, /api/users gives supervisors their tenant's users, so names should still resolve. No deprecated Expo packages in the changed code.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips card (time-only fallback)", "issues": ["When the creator name is unknown, the person-circle icon sits next to a timestamp only. A clock icon would read better in this case (cosmetic)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/created_info_data_check.py"],
+  "action_items": [
+    "Optional: store createdByName on trips at creation time (backend now only stores loadingByName, and only on driver paths). Without it, trips whose creator is outside the viewer's users list show the time only. Example: a trip created by the Super Admin, viewed by a tenant admin. All 39 trips in the DB have loadingByName = null.",
+    "Optional: toLocaleTimeString([], {hour:'numeric'}) depends on the device locale, so some phones will show 24h time or lowercase 'am'. Use an explicit 'en-IN' locale or format the time by hand if you want it consistent."
+  ],
+  "critical_code_review_comments": [
+    "renderTripDetails calls createdInfo(t) twice (once in the condition, once in the render). This is trivial; storing it in a const is cleaner.",
+    "createdInfo runs users.find() on every card render, which is O(trips × users). That's fine at the current scale (≤40 trips, 28 users)."
+  ],
+  "updated_files": ["/app/backend/tests/created_info_data_check.py (new helper script, data check only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in with POST /api/signin {phone,pin,deviceId:'e2e-test-device-1'} → sessionToken. Trip mu3mir1h-zdyq4hk (Sept 2026, Super Admin view) has a deleted creator and is useful for testing name fallbacks. Card testIDs: trip-row-<id>, trip-created-<id>. Sheet testID: trip-sheet-created."
+}

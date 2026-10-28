@@ -1285,12 +1285,16 @@ export async function addTrip(input: Omit<Trip, "id" | "createdAt">): Promise<Tr
         : undefined) ||
       undefined,
   };
+  const me = await getCurrentUser().catch(() => null);
   const t: Trip = {
     ...input,
     ...denorm,
     id: (input as any).id || uid(),
     adminId: scope,
     createdAt: new Date().toISOString(),
+    // Creator's name stamped once so "Created by" reads even for viewers
+    // whose user list doesn't include the creator.
+    createdByName: (input as any).createdByName || me?.name || undefined,
     status: input.status || "published",
   };
   list.push(t);

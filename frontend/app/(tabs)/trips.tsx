@@ -658,6 +658,25 @@ export default function TripsScreen() {
     setRowSheet({ open: false });
     setTimeout(fn, 250);
   };
+  /** "Ravi · 28/10/2026, 10:45 AM" — who created/loaded the trip and when.
+   *  Falls back to the name stamped on the trip (or me) when the user list
+   *  doesn't include the creator; time-only when no name is known. */
+  const createdInfo = (t: Trip): string => {
+    const uid = t.loadingByUserId || t.createdByUserId;
+    const name =
+      users.find((u) => u.id === uid)?.name ||
+      t.loadingByName ||
+      t.createdByName ||
+      (uid && uid === me?.id ? me?.name : "") ||
+      "";
+    const dt = t.createdAt ? new Date(t.createdAt) : null;
+    const when =
+      dt && !isNaN(dt.getTime())
+        ? `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${((dt.getHours() + 11) % 12) + 1}:${String(dt.getMinutes()).padStart(2, "0")} ${dt.getHours() < 12 ? "AM" : "PM"}`
+        : "";
+    return [name, when].filter(Boolean).join(" · ");
+  };
+
   const renderTripDetails = (t: Trip) => {
     // Short labels on narrow phones so all three fit on one row.
     const narrow = winW < 400;
@@ -666,8 +685,6 @@ export default function TripsScreen() {
     const km =
       t.distanceKm != null && t.distanceKm > 0 ? t.distanceKm : tripRouteKm(t, loadingPoints);
     const pAmt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
-    const creator = users.find((u) => u.id === (t.loadingByUserId || t.createdByUserId));
-    const dt = new Date(t.createdAt);
     const rows: [string, string][] = [];
     const vNum = veh?.number || t.vehicleNumber;
     const dName = drv?.name || t.driverName;
@@ -745,9 +762,9 @@ export default function TripsScreen() {
           {t.royaltyPhoto ? docBtn("sheet-view-royalty", narrow ? "Royalty" : "View Royalty", "image-outline", "royaltyPhoto") : null}
           {t.podPhoto ? docBtn("sheet-view-pod", narrow ? "POD" : "View POD", "checkmark-done-outline", "podPhoto") : null}
         </View>
-        {creator ? (
-          <Text style={styles.detCreated}>
-            Created by: {creator.name} — {`${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
+        {createdInfo(t) ? (
+          <Text style={styles.detCreated} testID="trip-sheet-created">
+            Created by: {createdInfo(t)}
           </Text>
         ) : null}
       </View>
@@ -1392,6 +1409,21 @@ export default function TripsScreen() {
                   ) : null}
                 </View>
               </View>
+              {(() => {
+                const c = createdInfo(item);
+                return c ? (
+                  <View style={styles.createdLine} testID={`trip-created-${item.id}`}>
+                    <Ionicons
+                      name={c.includes(" · ") ? "person-circle-outline" : "time-outline"}
+                      size={13}
+                      color={colors.muted}
+                    />
+                    <Text style={styles.createdText} numberOfLines={1}>
+                      {c}
+                    </Text>
+                  </View>
+                ) : null;
+              })()}
             </Pressable>
             </NewTripHighlight>
           );
@@ -2301,6 +2333,8 @@ const styles = StyleSheet.create({
   detProfitRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 2 },
   detDocs: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
+  createdLine: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  createdText: { flex: 1, fontSize: 11, color: colors.muted, fontWeight: "600" },
   metaPillMuted: {
     backgroundColor: "#FEF3C7",
     color: "#92400E",
