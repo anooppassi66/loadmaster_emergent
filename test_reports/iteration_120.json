@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test at 390x844 as Admin Ravi of the GSTIN hint in customer pickers. ALL 7 pickers PASS. Rows in /add-trip and /add-payment Select Customer and /customer-report Pick Customer: Raky (GSTIN, no phone) -> 'GSTIN: NVVVVVBBVBBBBBH'; Twins/Avanthika -> phone only; temporary TEST_ customer with phone+GSTIN -> '9000011111  •  GSTIN: 36AABCU9603R1ZM'. /quote?type=invoice lists only GSTIN customers (Raky, TEST_), with the same hint format. Rows in /create-new-trip Pick Customer and the Trips/P&L 'Filter by Customer' pickers: GSTIN line only for GST customers and no hint for Twins/Avanthika. Selecting a customer worked in every popup: the trigger shows the chosen name, and Trips/P&L show a 'Customer: Raky' filter chip. Layout: no overflow or clipping at 390px, even with a long name plus phone+GSTIN (scrollWidth<=clientWidth, right edge 361px), and the popup design is unchanged. Customer Ledger Details card on Raky: it expands to show PHONE —, GSTIN NVVVVVBBVBBBBBH with a copy button, and ADDRESS —; copy shows the 'GSTIN copied' toast and the clipboard holds the GSTIN. No page errors. The temporary TEST_ customer was deleted (200).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/{customers,trips,payments,...} (make_crud _list, server.py:3128)", "issue": "Pre-existing, not part of this change: the list endpoints have no auth dependency and no tenant filter. A curl with no Authorization header returns 200 with every tenant's customers (16 rows across many adminIds), and /api/trips returns about 1.3MB. This is a data leak across tenants.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "SECURITY (pre-existing): add Depends(require_active_user) and an adminId/tenant filter to make_crud _list (server.py:3128) so unauthenticated or cross-tenant reads are refused.",
+    "Optional DRY: the inline GSTIN-only hint is repeated in create-new-trip.tsx:532, (tabs)/trips.tsx:1659 and (tabs)/pnl.tsx:756. Move it into a helper in src/gstin.ts."
+  ],
+  "critical_code_review_comments": [
+    "customerPickerHint in src/gstin.ts is correct: it trims values, uses an empty string or undefined when there is no hint, so no blank hint row renders.",
+    "The GSTIN-only hint expression is duplicated three times (create-new-trip, trips, pnl)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100%"},
+  "seed_data_creation": "Created a temporary customer test-gstphone-1 'TEST_GstPhone Long Customer Name Pvt Ltd' (phone 9000011111, GSTIN 36AABCU9603R1ZM) under Ravi to check the phone+GSTIN format and overflow. It was deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login /login 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1. Signin returns 'sessionToken'. Picker rows: picker-option-{customerId}. Triggers: add-trip-customer, add-payment-customer, quote-cust-picker, report-pick-customer, new-trip-customer. Trips/P&L filter: trips-filter-btn / pnl-filter-btn > filter-open-customer (.last). Ravi customers: Raky mvrhkqbz-emnml7k (gst, no phone), Twins mvlxy911-bn785vg, Avanthika mvmao24v-fo9x7gt. Ledger card: ledger-details-toggle, ledger-details-copy-gstin. Direct page.goto to routes works once logged in."
+}

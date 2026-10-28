@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { customerPickerHint } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
@@ -952,7 +953,7 @@ export default function QuoteScreen() {
           .map((c) => ({
             id: c.id,
             label: c.name,
-            hint: c.gstin ? `${c.phone}  ${c.gstin}` : c.phone,
+            hint: customerPickerHint(c),
           }))}
         emptyText={
           isBos

@@ -1,4 +1,5 @@
 // Customer Reports screen.
+import { customerPickerHint } from "../src/gstin";
 //
 // A read-only aggregate view of trip/load data for a single customer,
 // filterable by Monthly / Weekly / Custom date range. The data comes
@@ -843,7 +844,7 @@ export default function CustomerReportScreen() {
         options={customers.map((c) => ({
           id: c.id,
           label: c.name,
-          hint: c.phone || undefined,
+          hint: customerPickerHint(c) || undefined,
         }))}
         onSelect={(id) => {
           setCustomerId(id);

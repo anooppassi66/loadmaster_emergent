@@ -11,3 +11,11 @@ export function isValidGstin(g: string): boolean {
   }
   return CHARS[(36 - (total % 36)) % 36] === g[14];
 }
+
+/** Picker hint for a customer: phone, plus GSTIN only when the customer has one. */
+export function customerPickerHint(c: { phone?: string; gstin?: string }): string {
+  const phone = (c.phone || "").trim();
+  const gstin = (c.gstin || "").trim();
+  if (!gstin) return phone;
+  return phone ? `${phone}  •  GSTIN: ${gstin}` : `GSTIN: ${gstin}`;
+}

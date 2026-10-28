@@ -529,7 +529,7 @@ export default function CreateNewTripScreen() {
         visible={showCustomerPicker}
         onClose={() => setShowCustomerPicker(false)}
         title="Pick Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.gstin?.trim() ? `GSTIN: ${c.gstin.trim()}` : undefined }))}
         onSelect={(id) => {
           setCustomerId(id);
           setShowCustomerPicker(false);

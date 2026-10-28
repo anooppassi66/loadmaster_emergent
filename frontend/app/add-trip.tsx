@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { customerPickerHint } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { markNewTrip } from "../src/newTripFlash";
@@ -1998,7 +1999,7 @@ export default function AddTripScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.phone }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, hint: customerPickerHint(c) }))}
         onSelect={(id) => {
           setCustomerId(id);
           setErrors((e) => ({ ...e, customer: undefined }));

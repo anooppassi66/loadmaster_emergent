@@ -1656,7 +1656,7 @@ export default function TripsScreen() {
         visible={filterPicker === "customer"}
         onClose={() => setFilterPicker(null)}
         title="Filter by Customer"
-        options={customers.map((c) => ({ id: c.id, label: c.name }))}
+        options={customers.map((c) => ({ id: c.id, label: c.name, hint: c.gstin?.trim() ? `GSTIN: ${c.gstin.trim()}` : undefined }))}
         onSelect={(id) => {
           setFilterCustomerId(id);
           setFilterPicker(null);
