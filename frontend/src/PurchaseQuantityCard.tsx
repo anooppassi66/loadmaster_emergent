@@ -64,7 +64,10 @@ export function PurchaseQuantityCard({purchaseQty,
   onPurchasePaid,
   children,
   withIcons,
+  showPayNow = true,
 }: {
+  /** Pay Now button — shown only on the Loading sheet, never on Add Trip. */
+  showPayNow?: boolean;
   /** Registration-style inputs with leading icons (Add Trip page). */
   withIcons?: boolean;
   purchaseQty: string;
@@ -270,7 +273,7 @@ export function PurchaseQuantityCard({purchaseQty,
           (client request, Oct 2026: moved out of the pill so the pill
           shows only the label + amount). Same payment flow, unchanged.
           Not offered to Material Suppliers. */}
-      {!isSupplier ? (
+      {!isSupplier && showPayNow ? (
       <Pressable
         testID="pay-now-btn"
         onPress={onPayNow}

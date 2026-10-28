@@ -2574,7 +2574,7 @@ export default function CustomerLedgerScreen() {
                           }}
                           numberOfLines={1}
                         >
-                          DC {formatDcNo(t.dcNo) || "—"} {" "}
+                          {t.dcNo ? `DC ${formatDcNo(t.dcNo)}` : "Load"} {" "}
                           {materialName(t.materialId, t.materialName)}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>

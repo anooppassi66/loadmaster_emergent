@@ -247,6 +247,8 @@ export default function CreateNewTripScreen() {
             siteLandmark: siteLocation.trim(),
             siteLocation: siteLocation.trim(),
             dcNo: "",
+            // GST customers are billed via GST invoice — no DC serial.
+            gstTrip: customers.find((c) => c.id === customerId)?.customerType === "gst",
             quantity: 0,
             rate: 0,
             amount: 0,
@@ -296,12 +298,14 @@ export default function CreateNewTripScreen() {
           <View style={styles.card}>
             <SelectRow
               testID="new-trip-customer"
+              icon="person-outline"
               label="Customer *"
               value={customerName || "Select customer"}
               onPress={() => setShowCustomerPicker(true)}
             />
             <DateField
               testID="new-trip-date"
+              icon="calendar-outline"
               label="Trip Date *"
               value={tripDate}
               onChange={setTripDate}
@@ -310,6 +314,7 @@ export default function CreateNewTripScreen() {
               <View>
                 <Field
                   testID="new-trip-site"
+                  icon="location-outline"
                   label="Site Location *"
                   placeholder="Enter Site Location"
                   value={siteLocation}
@@ -337,6 +342,7 @@ export default function CreateNewTripScreen() {
             ) : (
               <SelectRow
                 testID="new-trip-site"
+                icon="location-outline"
                 label="Site Location *"
                 value={siteLocation}
                 placeholder="Tap to pick a recent location"
@@ -368,6 +374,7 @@ export default function CreateNewTripScreen() {
               >
                 <SelectRow
                   testID={`new-trip-material-${idx}`}
+                  icon="cube-outline"
                   label={`Material ${idx + 1} *`}
                   value={materialNameById(row.materialId) || "Select material"}
                   onPress={() => {

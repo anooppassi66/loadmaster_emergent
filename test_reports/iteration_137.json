@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the rule 'GST customer trips get no DC number' on the backend and the UI. Backend pytest: 7/7 passed (as Ravi, a tenant admin). A GST trip saved as published gets dcNo '' and gstTrip true, and does not use up a serial: Non-GST trip A gets N, then a GST trip, then Non-GST trip B gets N+1. POST /trips/{id}/assign-dc returns {dcNo:''} for GST trips. Moving a GST trip new→draft→completed by PATCH assigns no DC, even when the PATCH body leaves out gstTrip. A Non-GST trip moved new→completed gets the next serial, and assign-dc returns 409 before completion. Old GST-customer trips without the flag still get and keep their DC. A manual duplicate DC is rejected with 409. 10 parallel creates (5 GST, 5 Non-GST) gave unique DCs and blank DCs for GST, with no duplicates in the tenant. UI at 375x667 as Sandeep: on /add-trip a Non-GST customer shows add-trip-dcno prefilled with the next serial. A GST customer hides the DC field, shows add-trip-gst-dc-note, and DC Date goes full width (341px). Switching back brings the DC field back with the same number. A GST trip saved from the UI was stored with dcNo '' and gstTrip true; its trip card and customer ledger show no DC chip. The ledger balance of Rs 1,100 was correct. A Non-GST trip saved from the UI kept its prefilled DC. /create-new-trip stores gstTrip true for a GST customer and false for a Non-GST one. Trip Overview → End Trip (TripFlowSheets) as Ravi: the GST trip ended as completed with dcNo '', and the Non-GST trip ended with DC 984 assigned by the backend. Editing an old GST-customer trip still shows DC 88801 in the field. Editing a new GST trip keeps the field hidden and shows the note. Typing a duplicate DC in the UI shows 'DC 88801 already exists — use another number'. All TEST_ customers and trips were deleted (verified 0 left).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_next_dc_no / counters dc:<adminId>", "issue": "Pre-existing, not caused by this change. In Ravi's tenant the counter is at 984 while the highest stored DC is 9788 (typed by hand), so End Trip handed out 984. Meanwhile the add-trip prefill shows highest DC + 1 (9789). The two sources of 'next serial' disagree. Numbers are still unique, but they are not one running sequence."},
+      {"endpoint": "_assign_dc_on_completion", "issue": "For gstTrip it returns early without clearing a dcNo the client sends. A GST trip created through the API with dcNo '5' keeps '5'. The current client always sends '', so this is low risk."},
+      {"endpoint": "POST /api/trips (super admin scope)", "issue": "Pre-existing. Trips created with adminId null (Sandeep / super admin) never get a backend DC because there is no adminId. Only the client-side prefill gives them a DC."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "GST vs Non-GST definition", "issues": ["add-trip.tsx:689-698 decides gstTrip from customer.gstin but billType from customer.customerType==='gst'. A customer with a GSTIN but customerType non_gst gets no DC yet is counted as NON-GST on the Trips tab. A customer with customerType gst but no GSTIN gets a DC. Use one rule for both."]},
+      {"screen": "Labels for DC-less trips", "issues": ["customer/[id].tsx:2577 (Convert Trips to GST Invoice picker) shows 'DC —' for GST trips.", "supervisor-balance/[id].tsx:300, driver-advance-history/[id].tsx:106 and store.ts:3101/3334 show 'DC -'.", "Consider using 'Load' for GST trips, the same as add-trip.tsx:1098 and TripFlowSheets.tsx:619."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_137_gst_trip_dc.py",
+    "/app/backend/tests/iter137_ui_helper.py",
+    "/app/backend/tests/iter137_flow_helper.py",
+    "/app/test_reports/pytest/iter137.xml"
+  ],
+  "action_items": [
+    "Optional: use one rule for 'GST customer' (gstin vs customerType) so the DC rule and Bill Type always agree.",
+    "Optional: show 'Load' instead of 'DC —' / 'DC -' for GST trips in the Convert-to-Invoice picker, supervisor balance, driver advance history and the store ledger labels.",
+    "Optional, pre-existing: line up the add-trip prefill (max+1) with the backend counter dc:<adminId>, which is behind the hand-typed 9788 in Ravi's tenant."
+  ],
+  "critical_code_review_comments": [
+    "Backend change is small and correct: the gstTrip check comes before the 'kept DC' logic and also checks prior, so a PATCH without the flag cannot assign a DC. assign-dc returns '' before the 409 status check.",
+    "add-trip only sends gstTrip on create (...(editing ? {} : { gstTrip })), so old records keep their flag. Good.",
+    "add-trip.tsx is 2653 lines and customer/[id].tsx is over 2500 lines. Both should be split (existing tech debt).",
+    "Old regression tests test_iteration_57 and test_iteration_61 still authenticate with X-User-Id and now fail with 401. They are out of date, not a regression from this change."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_137_gst_trip_dc.py",
+    "/app/backend/tests/iter137_ui_helper.py",
+    "/app/backend/tests/iter137_flow_helper.py"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST_UI_* customers and trips (Sandeep) and TEST_FLOW_* and TEST_NonGST/GST_Cust customers and trips (Ravi). All deleted. Note: about 11 DC serials in Ravi's counter (around 974-984) were used by the test trips and are not reused.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use Ravi (9666505054/2288, deviceId e2e-test-device-1) for DC backend checks. Super admin trips have adminId null, so the backend assigns them no DC. The client must send adminId in POST bodies; the server does not add it. The signin response key is 'sessionToken'. pytest.ini adds -n, so pass '-n 0' for ordered tests. Site picker: the first option is 'Type new location…', then fill input/textarea[data-testid=add-trip-site|new-trip-site]. A 'loading' trip with deliveryLat/Lng shows trip-end-<id> on /trip-overview under the New tab.",
+  "rca_of_issue": ""
+}

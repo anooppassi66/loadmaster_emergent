@@ -119,6 +119,7 @@ export default function AddLoadingPointScreen() {
           <View style={styles.formCard}>
             <Field
               testID="lp-name"
+              icon="location-outline"
               label="Loading Point Name *"
               value={name}
               onChangeText={setName}

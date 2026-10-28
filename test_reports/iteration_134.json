@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the leading-icon style (Playwright on the Expo web build at 390px and 320px, logged in as Sandeep). The reference is /add-trip: wrapper radius 14px, height 52px, Ionicons 18px in rgb(15,23,42), 13px from the left edge, vertically centred (0px offset). I measured every requested field against it. All of them match exactly: /add-loading-point lp-name; /create-new-trip customer, date, site and material-0 (SelectRows show chevron-down); /business-settings, all 9 fields; /add-driver name, phone, upi, salary, login-pin and the Enable Login dialog phone and PIN; /profile business name, tagline, name, phone, gmail, new, confirm and current PIN. No page scrolls sideways at 320px. The multiline Address field (70px, 2 lines) has its icon centred and looks fine. All inputs accept typing. The contact-pick button still works (it shows the 'Contacts are only available on the mobile app' toast on web). The Login PIN toggle shows the PIN field. The Enable Login dialog opens and closes. Saving business settings without changes sent PATCH /api/business-settings (200), and the data was unchanged after reload. Possible gap: the 'Loading' sheet (StartTripSheet in src/TripFlowSheets.tsx, title 'Loading'/'Edit Loading', opened from trip-overview and driver-dashboard) has no icons yet. It may be the 'Loading page' the user meant. Separate backend bug: POST /api/2fa/trusted-devices/{uid}/{did}/touch returns 500. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/2fa/trusted-devices/{user_id}/{device_id}/touch", "issue": "Returns 500 when the device is trusted (seen on every profile load for e2e-test-device-1). Cause: touch_trusted_device calls list_trusted_devices(user_id) directly, so `me` is left as the Depends(session_user) default object, and me['id'] raises TypeError: 'Depends' object is not subscriptable. The touch endpoint also has no auth check of its own. Reference: /app/backend/server.py:4238-4276 and 4208-4212. This was not caused by the icon change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Loading sheet (StartTripSheet / Edit Loading) in src/TripFlowSheets.tsx:686-735", "issues": ["Trip Date (DateField), Vehicle Number (SelectRow), Select Driver (SelectRow) and Trip Bhatta (Field) have no icon prop, so they still use the old style. The user's 'Loading page' most likely means this sheet. Suggested icons: calendar-outline, bus-outline/car-outline, person-outline, cash-outline. EndTripSheet's Unloading Date (line ~1224) also has no icon."]},
+      {"screen": "/add-driver", "issues": ["'Driver type', 'Duty type' and 'Monthly salary (₹)' are custom labels in the old 500-weight grey style, sitting next to the new 800-weight Field labels, so the form looks mixed.", "In the Enable Driver Login card, the '4-digit PIN' label sits right under the card description with almost no gap."]},
+      {"screen": "/profile @320px", "issues": ["The long Gmail value gets cut at the right edge of the input ('...gmail.con'). This is normal single-line input behaviour, and the icon takes about 26px of width. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/icon_check_helpers.py"],
+  "action_items": [
+    "Decide whether 'Loading page' means the Loading sheet (StartTripSheet in src/TripFlowSheets.tsx). If it does, add icon props to start-trip-date, start-trip-vehicle, start-trip-driver and start-trip-bhatta, and to end-trip-unloading-date in EndTripSheet.",
+    "Fix POST /api/2fa/trusted-devices/{uid}/{did}/touch returning 500: pass me explicitly, e.g. `await list_trusted_devices(user_id, me)`, and add `me = Depends(session_user)` plus an auth check to touch_trusted_device.",
+    "Optional: give the custom /add-driver section labels (Driver type, Duty type, Monthly salary) the same bold label style as the Fields."
+  ],
+  "critical_code_review_comments": [
+    "Field, SelectRow and DateField share the same icon size, colour and styles (proWrap, proLabel, proInputWrap, proIcon). The implementation is consistent.",
+    "add-driver.tsx (1510 lines), profile.tsx (1580), add-trip.tsx (2620) and create-new-trip.tsx (767) are over 700 lines and should be split. This was not introduced in this change."
+  ],
+  "updated_files": ["/app/tests/icon_check_helpers.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the requested fields (29/29 match the reference style)"},
+  "seed_data_creation": "None. Nothing was saved: the TEST_ driver and loading point were typed but not submitted, and the profile PIN change was not submitted. Business settings were re-saved with identical values.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Field metrics come from parentElement of input[data-testid] (for SelectRow, from the testID element itself). Reference /add-trip: r=14, h=52, Ionicons 18px, rgb(15,23,42), iconLeft=13. Screenshot paths must use .jpg (png + quality fails). Escape closes the Enable Login modal.",
+  "rca_of_issue": "trusted-devices touch 500: FastAPI dependency default leaks when a route function is called directly as a helper (server.py:4257/4276 -> list_trusted_devices with me=Depends obj)."
+}

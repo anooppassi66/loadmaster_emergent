@@ -460,6 +460,7 @@ export default function AddDriverScreen() {
         >
           <Field
             testID="add-driver-name"
+            icon="person-outline"
             label="Driver Name"
             placeholder="Enter driver name"
             value={name}
@@ -472,6 +473,7 @@ export default function AddDriverScreen() {
           />
           <Field
             testID="add-driver-phone"
+            icon="call-outline"
             label="Phone (optional)"
             placeholder="10-digit mobile number"
             value={phone}
@@ -501,6 +503,7 @@ export default function AddDriverScreen() {
           />
           <Field
             testID="add-driver-upi"
+            icon="wallet-outline"
             label="UPI ID (optional)"
             placeholder="Enter UPI ID"
             value={upiId}
@@ -640,6 +643,7 @@ export default function AddDriverScreen() {
               </View>
               <Field
                 testID="add-driver-salary"
+                icon="cash-outline"
                 label=""
                 placeholder="Enter Monthly Salary"
                 value={salary}
@@ -657,6 +661,7 @@ export default function AddDriverScreen() {
             <>
               <Field
                 testID="add-driver-rent"
+                icon="cash-outline"
                 label="Daily Rent (₹)"
                 placeholder="Enter Daily Rent"
                 value={rent}
@@ -715,6 +720,7 @@ export default function AddDriverScreen() {
               <>
                 <Field
                   testID="add-driver-login-pin"
+                  icon="lock-closed-outline"
                   label={
                     linkedUserId
                       ? "New 4-digit PIN (leave blank to keep current)"
@@ -987,6 +993,7 @@ export default function AddDriverScreen() {
             </Text>
             <Field
               testID="enable-login-phone"
+              icon="call-outline"
               label="Sign-in Phone"
               placeholder="10-digit mobile number"
               value={elPhone}
@@ -1002,6 +1009,7 @@ export default function AddDriverScreen() {
             />
             <Field
               testID="enable-login-pin"
+              icon="lock-closed-outline"
               label="4-Digit PIN"
               placeholder="e.g. 4521"
               value={elPin}

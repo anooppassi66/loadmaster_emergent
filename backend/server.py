@@ -559,6 +559,10 @@ class Trip(BaseModel):
     customerId: str
     date: str
     dcNo: Optional[str] = ""
+    # GST customer trip (set at create time): billed through the GST
+    # invoice, so NO DC number is ever assigned. Old trips lack the flag
+    # and keep their existing behaviour.
+    gstTrip: Optional[bool] = False
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
     podPhoto: Optional[str] = None  # proof-of-delivery photo from the End Trip sheet
@@ -3601,6 +3605,9 @@ async def _assign_dc_on_completion(
     draft (update → published) deliberately stays DC-less until Trip End."""
     if (doc.get("status") or "") not in statuses:
         return
+    # GST customer trips never get a DC (they don't consume the serial).
+    if doc.get("gstTrip") or (prior or {}).get("gstTrip"):
+        return
     kept = str((prior or {}).get("dcNo") or "").strip() or str(
         doc.get("dcNo") or ""
     ).strip()
@@ -3626,6 +3633,8 @@ async def _assign_trip_dc(
         raise HTTPException(404, "trip not found")
     if str(t.get("dcNo") or "").strip():
         return {"dcNo": t["dcNo"]}
+    if t.get("gstTrip"):
+        return {"dcNo": ""}
     if (t.get("status") or "") not in ("completed", "published"):
         raise HTTPException(
             409, "DC number is generated only after the trip is completed"

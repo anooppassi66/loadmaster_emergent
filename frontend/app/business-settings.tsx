@@ -240,6 +240,7 @@ export default function BusinessSettingsScreen() {
           </Text>
           <Field
             testID="business-address"
+            icon="home-outline"
             label="Address"
             placeholder="Full postal address"
             value={address}
@@ -275,6 +276,7 @@ export default function BusinessSettingsScreen() {
           {gstRegistered ? (
           <Field
             testID="business-gstin"
+            icon="document-text-outline"
             label="GSTIN"
             placeholder="Enter GSTIN"
             value={gstin}
@@ -288,6 +290,7 @@ export default function BusinessSettingsScreen() {
           ) : null}
           <Field
             testID="business-phone"
+            icon="call-outline"
             label="Phone (shown on quotes)"
             placeholder="10-digit mobile number"
             value={phone}
@@ -298,6 +301,7 @@ export default function BusinessSettingsScreen() {
           />
           <Field
             testID="business-email"
+            icon="mail-outline"
             label="Email"
             placeholder="business@example.com"
             value={email}
@@ -311,6 +315,7 @@ export default function BusinessSettingsScreen() {
           </Text>
           <Field
             testID="business-bank-name"
+            icon="business-outline"
             label="Bank Name"
             placeholder="Enter Bank Name"
             value={bankName}
@@ -318,6 +323,7 @@ export default function BusinessSettingsScreen() {
           />
           <Field
             testID="business-bank-holder"
+            icon="person-outline"
             label="Account Holder Name"
             placeholder="Enter Account Holder Name"
             value={bankHolder}
@@ -325,6 +331,7 @@ export default function BusinessSettingsScreen() {
           />
           <Field
             testID="business-bank-acc"
+            icon="card-outline"
             label="A/C Number"
             placeholder="Enter A/C Number"
             value={bankAcc}
@@ -334,6 +341,7 @@ export default function BusinessSettingsScreen() {
           />
           <Field
             testID="business-bank-ifsc"
+            icon="keypad-outline"
             label="IFSC Code"
             placeholder="Enter IFSC Code"
             value={bankIfsc}
@@ -346,6 +354,7 @@ export default function BusinessSettingsScreen() {
           />
           <Field
             testID="business-bank-branch"
+            icon="git-branch-outline"
             label="Branch (optional)"
             placeholder="Enter Branch"
             value={bankBranch}

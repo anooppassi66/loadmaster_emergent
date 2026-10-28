@@ -139,6 +139,7 @@ export default function AddTripScreen() {
   // always matches what the Advances screen shows.
   const [driverAdvanceBalance, setDriverAdvanceBalance] = useState(0);
   const [dcNo, setDcNo] = useState("");
+  const [existingGstTrip, setExistingGstTrip] = useState(false);
   // Set once the admin types/clears the DC field by hand — stops the
   // next-serial prefill from overwriting their choice (or their blank).
   const dcTouchedRef = useRef(false);
@@ -548,6 +549,7 @@ export default function AddTripScreen() {
       setVehicleId(t.vehicleId ?? null);
       setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo || "");
+      setExistingGstTrip(!!t.gstTrip);
       setBillPhoto(t.billPhoto);
       setRoyaltyPhoto(t.royaltyPhoto);
       setPodItems(tripPodItems(t));
@@ -688,6 +690,10 @@ export default function AddTripScreen() {
     customers.find((c) => c.id === customerId)?.customerType === "gst"
       ? "gst"
       : "non_gst";
+  // GST customer → no DC number (billed through the GST invoice). Same
+  // rule as Bill Type. New trips follow the selected customer live; saved
+  // trips keep the flag they were created with, so old records never change.
+  const gstTrip = editing ? existingGstTrip : derivedBillType === "gst";
   const matName = materials.find((m) => m.id === materialId)?.name;
   const vehNum = vehicles.find((v) => v.id === vehicleId)?.number;
   const driverName = drivers.find((d) => d.id === driverId)?.name;
@@ -890,7 +896,7 @@ export default function AddTripScreen() {
     // Manual DC number (client request, Oct 2026): optional — blank means
     // the backend auto-assigns the next serial at Trip End. When typed it
     // must be numeric and unique across this business's trips.
-    const dcTyped = dcNo.trim();
+    const dcTyped = gstTrip ? "" : dcNo.trim();
     if (dcTyped) {
       if (!/^\d+$/.test(dcTyped)) {
         e.dcNo = "DC number must be numeric";
@@ -977,13 +983,14 @@ export default function AddTripScreen() {
       const s = dcNo.trim();
       return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s;
     })();
-    const dcToSave = dcWorthy ? dcNorm : editing ? dcNorm : "";
+    const dcToSave = gstTrip ? "" : dcWorthy ? dcNorm : editing ? dcNorm : "";
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
       vehicleId: vehicleId || null,
       driverId: driverId || null,
       dcNo: dcToSave,
+      ...(editing ? {} : { gstTrip }),
       billPhoto,
       royaltyPhoto,
       ...podItemsPatch(podItems),
@@ -1130,7 +1137,7 @@ export default function AddTripScreen() {
         // the number lands, then write it locally for instant display.
         // Offline → retries fail fast and the DC arrives with the next
         // sync pull instead.
-        if (!isSupervisor) {
+        if (!isSupervisor && !gstTrip) {
           for (let i = 0; i < 3; i++) {
             try {
               const dc = await apiAssignTripDc(created.id);
@@ -1309,6 +1316,7 @@ export default function AddTripScreen() {
                 onChange={setDateText}
               />
             </View>
+            {gstTrip ? null : (
             <View style={styles.dcCol}>
               {/* DC / No is PRE-FILLED with the next running serial and
                   stays editable (client request, Oct 2026) — the admin
@@ -1332,7 +1340,16 @@ export default function AddTripScreen() {
                 error={errors.dcNo}
               />
             </View>
+            )}
           </View>
+          {gstTrip ? (
+            <View style={styles.gstDcNote} testID="add-trip-gst-dc-note">
+              <Ionicons name="information-circle-outline" size={16} color={colors.brandPrimary} />
+              <Text style={styles.gstDcNoteText}>
+                GST customer — billed through GST Invoice, DC not needed
+              </Text>
+            </View>
+          ) : null}
           {/* Order (client request, Jun 2026): Customer → DC Date → DC No
               → Material → Vehicle → Driver. Same single pickers as before,
               only moved here (no duplicates). Driver bhatta renders right
@@ -1636,6 +1653,7 @@ export default function AddTripScreen() {
               & rate fields, Total Cost pill). No copies, one source. */}
           <PurchaseQuantityCard
             withIcons
+            showPayNow={false}
             purchaseQty={purchaseQty}
             purchaseRate={purchaseRate}
             onChangePurchaseQty={(v) => {
@@ -2280,6 +2298,18 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  gstDcNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: -4,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandTertiary,
+  },
+  gstDcNoteText: { flex: 1, fontSize: 12, fontWeight: "700", color: colors.brandPrimary },
   siteBackLink: {
     flexDirection: "row",
     alignItems: "center",

@@ -673,6 +673,7 @@ export default function ProfileScreen() {
               </View>
               <Field
                 testID="profile-business-name"
+                icon="business-outline"
                 label="Business Name"
                 placeholder="Enter Business Name"
                 value={businessName}
@@ -685,6 +686,7 @@ export default function ProfileScreen() {
               />
               <Field
                 testID="profile-business-tagline"
+                icon="pricetag-outline"
                 label="Tagline"
                 placeholder="Enter Tagline"
                 value={tagline}
@@ -698,6 +700,7 @@ export default function ProfileScreen() {
             <Text style={styles.cardTitle}>Basic Details</Text>
             <Field
               testID="profile-name"
+              icon="person-outline"
               label="Name"
               value={name}
               onChangeText={(t) => {
@@ -709,6 +712,7 @@ export default function ProfileScreen() {
             />
             <Field
               testID="profile-phone"
+              icon="call-outline"
               label="Phone Number"
               value={phone}
               onChangeText={(t) => {
@@ -722,6 +726,7 @@ export default function ProfileScreen() {
             />
             <Field
               testID="profile-gmail"
+              icon="mail-outline"
               label={
                 me.role === "super_admin"
                   ? "Gmail (for new-admin alerts)"
@@ -771,6 +776,7 @@ export default function ProfileScreen() {
             </View>
             <Field
               testID="profile-new-pin"
+              icon="lock-closed-outline"
               label="New 4-digit PIN"
               value={newPin}
               onChangeText={(t) => {
@@ -785,6 +791,7 @@ export default function ProfileScreen() {
             />
             <Field
               testID="profile-confirm-pin"
+              icon="lock-closed-outline"
               label="Confirm PIN"
               value={confirmPin}
               onChangeText={(t) => {
@@ -829,6 +836,7 @@ export default function ProfileScreen() {
               </Text>
               <Field
                 testID="profile-current-pin"
+                icon="key-outline"
                 label="Current PIN"
                 value={currentPin}
                 onChangeText={(t) => {
