@@ -139,7 +139,9 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
           }}
           style={[
             s.fieldInput,
-            icon ? { minWidth: 0 } : null,
+            // Lets the input shrink inside narrow (side-by-side) fields so
+            // focusing it never widens the row and scrolls the form sideways.
+            { minWidth: 0 },
             style as any,
           ]}
           {...rest}

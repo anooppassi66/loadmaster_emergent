@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend test (390x844, Ravi 9666505054/2288) of invoice line-item reorder and the new item-card layout in /app/frontend/app/quote.tsx and src/ReorderItem.tsx. PASSED: Each card header has the drag handle (quote-line-N-drag), '#N' and the line amount (quote-line-N-amount). Up, down and delete buttons only show when there is more than one line, and up on the first line and down on the last line are aria-disabled no-ops. The card shows Material, then Qty and Rate side by side, then a 'Tax Details: HSN 25051011 · GST 5%' toggle that starts collapsed and expands to show HSN and GST %. Clearing HSN or entering GST 40 auto-opens the panel and turns it red (rgb 220,38,38), and tapping the toggle cannot collapse it while it is bad. I added 3 lines (TEST_Sand 2x1000 at 5%, TEST_Metal 3x500 at 12%, TEST_Dust 1x700 at 18%) and reordered them with Up/Down and with a real mouse drag on the handle (hold 400ms, then drag). The drag works on web. Name, qty, rate, HSN, GST, amount and the open/closed tax state all move together, and the total stays Rs 4,606.00. Save Invoice (through 'Save Anyway') stored the items in display order. The Invoices Preview iframe showed the same order (Metal, Dust, Sand), and so did ⋯ → Edit. I then dragged Sand to the top in Edit and used Save & Update. The new order was stored, and the number INV-071, the date and the total were unchanged. Test invoices were deleted through the UI and the baseline is restored (0 quotes, Home 19 / Rs 3,09,067.80). FAILED / ISSUES: (1) The auto-opened Tax Details panel collapses while the user is typing. As soon as the value becomes valid (for example GST 40 -> backspace -> '4'), the field unmounts, focus is lost and the next keystroke is dropped. (2) In the PDF/Preview the CGST/SGST rate label comes from items[0], so reordering lines with mixed GST rates changes the printed label (CGST6 (6%) vs CGST2.5 (2.5%)). The amounts are still correct. (3) The right-column TextInputs (Rate, GST %) overflow their box (input right edge at 463px on a 390px viewport), so focusing them scrolls the form sideways by 73px. Bill of Supply mode was skipped because it needs a change to business settings.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Tax Details auto-open panel", "issue": "showTax = taxBad || taxOpen[idx]. When the panel was opened automatically (taxOpen false, for example an invoice loaded with GST 40 or an HSN missing while collapsed), fixing the value makes taxBad false, so the panel collapses on that keystroke. The HSN/GST input unmounts, focus is lost and further typing is dropped (reproduced: GST 40 -> Backspace -> panel closes showing 'GST 4%', typing '0' has no effect). Reference: /app/frontend/app/quote.tsx:749-750,882", "testID": "quote-line-0-gst", "priority": "MEDIUM"},
+      {"component": "Field (Rate / GST % right column)", "issue": "The TextInput inside a flex:1 column has no minWidth:0, so its intrinsic width (~249px) overflows the bordered box (right edge 463px vs 390px viewport). Focusing Rate or GST % scrolls the whole form horizontally by about 73px and cuts off the labels on the left. Fix: add minWidth:0 (or width:'100%') to s.fieldInput in /app/frontend/src/ui.tsx:140-144. Today only the icon variant has it. This is a shared component, so check the other forms afterwards.", "testID": "quote-line-0-rate", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Reorder -> PDF/Preview tax label", "issue": "The CGST/SGST rate label in the PDF totals uses items[0].cgstPct (/app/frontend/src/pdf.ts:1614-1615,1780). When lines have mixed GST rates, reordering changes the printed label (for example 'CGST6 (6%)' when Metal 12% is first, 'CGST2.5 (2.5%)' when Sand 5% is first). The amounts (203.00) are correct. This bug existed before, but reordering now exposes it. Suggest showing just 'CGST' or a per-rate breakdown when rates differ.", "affected_testIDs": ["qh-preview-*"]}
+    ],
+    "design_issues": [
+      {"screen": "Create/Edit Invoice line card", "issues": [
+        "Drag handle hit box is 32x40 (+8 hitSlop), below 44pt without the slop. Up/down/delete are 36x40 (+6 hitSlop).",
+        "No auto-scroll while dragging. Cards are about 300-330px tall, so moving an item more than 2 places on a phone means dragging off-screen. Up/Down buttons are the workaround.",
+        "GST 40% is shown in red as invalid (limit 0-28), but India's GST 2.0 (Sept 2025) added a 40% slab. Save is not blocked (validate() never checked GST/HSN), so this is visual only. Confirm the 28 limit with the product owner."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter124_helper.py (stats used for baseline check)"],
+  "action_items": [
+    "quote.tsx: keep the Tax Details panel open after it auto-opened. For example, when taxBad first becomes true set taxOpen[idx]=true (useEffect on lines), or close it only through the user's toggle. This stops the HSN/GST input from unmounting mid-typing.",
+    "ui.tsx Field: add minWidth:0 to the TextInput style so right-column inputs (Rate, GST %) don't overflow and scroll the form sideways on web.",
+    "pdf.ts: don't take the CGST/SGST label rate from items[0] when line rates differ, because reorder changes the printed label.",
+    "Optional: enlarge the drag handle to 44pt; consider auto-scroll while dragging."
+  ],
+  "critical_code_review_comments": [
+    "ReorderItem: heights are stored by index and rows use key={idx}. This works because onLayout fires again when the content of a row changes height after a move. Drop math falls back to 120px if a height is missing.",
+    "activateAfterLongPress(150) is in place (the request said about 200ms). Only the handle starts a drag, so scrolling is not hijacked.",
+    "moveLine updates lines and taxOpen with separate setState calls; taxOpen is rebuilt from lines.length in the closure. Fine for single-tap moves.",
+    "No deprecated Expo packages in the reviewed files. GestureHandlerRootView is present in app/_layout.tsx."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "85% (all requested reorder/persistence/layout checks pass; 3 issues found: tax panel collapses mid-typing, Field overflow, PDF tax label depends on first item)"},
+  "seed_data_creation": "Created INV-071 (UI, Raky, 3 TEST_ lines) and test125-inv40 / INV-T125 (API, GST 40). Both deleted through the UI. Baseline restored: 0 quotes.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /login. Ravi has 0 quotes at baseline; the next invoice number is INV-071. Save Invoice shows the 'Business details missing' modal: click 'Save Anyway'. Drag works on web with page.mouse: down on [data-testid=quote-line-N-drag], wait 400ms, move in about 25px steps, then up. To reproduce the tax-panel bug, create an invoice via POST /api/quotes with cgstPct 20/sgstPct 20, open /quote?editId=<id>, press Backspace in quote-line-0-gst. The browser tool crashes intermittently at launch (SIGSEGV); retrying works.",
+  "rca_of_issue": "Tax panel collapse: quote.tsx line 750 uses showTax = taxBad || !!taxOpen[idx]. Auto-open never writes taxOpen, so it ends the moment taxBad becomes false, and the input under {showTax ? ... : null} unmounts. Horizontal overflow: the RN-web TextInput has an intrinsic size and the row's flex:1 child has no minWidth:0."
+}

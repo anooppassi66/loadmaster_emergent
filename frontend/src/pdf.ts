@@ -1613,6 +1613,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
   const words = numberToWordsIndian(total);
   const cgstRate = items.length > 0 ? items[0].cgstPct : 2.5;
   const sgstRate = items.length > 0 ? items[0].sgstPct : 2.5;
+  // Mixed GST rates → no single % in the label (item order must not matter).
+  const mixedRates = items.some((it) => it.cgstPct !== cgstRate || it.sgstPct !== sgstRate);
   const dateFmt = formatDate(quoteDate + "T00:00:00");
   const notesText =
     (notes || "").trim() || (isInvoice ? "Thanks for your business." : "");
@@ -1777,8 +1779,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
     <div class="totals">
       <table>
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
-        ${isBos ? "" : `<tr><td class="k">CGST${cgstRate} (${cgstRate}%)</td><td class="v">${fmt(totalCgst)}</td></tr>
-        <tr><td class="k">SGST${sgstRate} (${sgstRate}%)</td><td class="v">${fmt(totalSgst)}</td></tr>`}
+        ${isBos ? "" : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
+        <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">Total</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
       </table>

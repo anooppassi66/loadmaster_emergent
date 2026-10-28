@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend retest at 390x844 as Ravi 9666505054/2288 of the iteration_125 fixes in /app/frontend/app/quote.tsx, src/ui.tsx and src/pdf.ts. PASSED: (1) Tax Details keystroke loss is fixed. On a new invoice, GST 45 turns the toggle red (rgb 220,38,38). Backspace gives '4' and typing '0' gives '40'; the panel stays open, the GST input keeps focus and the toggle goes back to normal. Clearing HSN and retyping 25051011 also keeps the panel open and focused. Once the value is valid, the toggle collapses and reopens the panel. An invoice saved with GST 45 auto-opens the panel when opened in Edit, and fixing it to 40 also keeps focus. (2) No sideways scroll: focusing Qty, Rate or GST % gives scrollLeft 0 and scrollWidth 390, and the inputs stay inside their boxes (Rate 214-348px). Business Settings, Add Customer and Add Trip: no input overflows, no sideways scroll on focus, and the layout looks normal. (3) PDF Preview with mixed rates (5% and 12%) shows 'CGST 140.00 / SGST 140.00'. After editing to equal rates it shows 'CGST2.5 (2.5%) 87.50 / SGST2.5 (2.5%) 87.50'. The amounts are correct (3,780 and 3,675). (4) GST 40% is accepted as valid, is not red after saving and reloading, and the total is correct (4,375). The drag handle is 40x44. ISSUES: (a) The totals box on the Create/Edit form still labels CGST/SGST with lines[0]'s rate, so mixed 5% + 12% lines show 'CGST (2.5%) 140.00'. (b) While a line is still invalid, tapping the toggle now collapses the panel (iteration 125 kept it open). Editing any other field on that line (for example Qty) then pops the panel back open. Cleanup: test invoice INV-072 was deleted through the UI, and Invoices shows 0 records.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Form totals card CGST/SGST label", "issue": "The on-screen totals still use lines[0].gstPct for the label (quote.tsx:946-953). With mixed rates (line 1 at 5%, line 2 at 12%) it shows 'CGST (2.5%) 140.00', which is wrong because 140 = 50 + 90. This is the same bug that was fixed in pdf.ts (mixedRates), but not here. Reordering lines also changes this label.", "testID": "quote-total", "priority": "LOW"},
+      {"component": "Tax Details toggle while invalid", "issue": "showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx]===undefined). Tapping the toggle while the line is bad sets taxOpen=false, and the panel collapses. The useEffect only runs when lines change, so it does not reopen the panel. Typing in Qty/Rate on that line then reopens it unexpectedly. The red toggle and alert icon stay visible, so the problem is still noticeable. Either block collapsing while taxBad, for example showTax = taxBad || !!taxOpen[idx] together with the useEffect latch, or accept the current behaviour. Reference: /app/frontend/app/quote.tsx:362-373,764,874-880", "testID": "quote-line-0-tax-toggle", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Create/Edit Invoice line card", "issues": ["Up/Down/Delete buttons are still 36x40 (6px hitSlop added), which is under 44pt without the hitSlop (quote.tsx:1251)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "quote.tsx:946-953: use the same mixed-rate logic as pdf.ts for the on-screen totals. Show plain 'CGST'/'SGST' when line rates differ.",
+    "Optional: decide whether Tax Details may collapse while invalid. Right now it can, and it then reopens when another field on the line is edited.",
+    "Optional: make lineIconBtn 44x44."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1354 lines. Consider extracting the line-item card into its own component.",
+    "No other code still uses the 0-28 GST limit. The 0-40 limit is applied consistently in the useEffect and in taxBad (the logic is duplicated and could be one helper)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all 4 requested fixes pass; 2 minor leftovers)"},
+  "seed_data_creation": "Created invoice INV-072 (Raky; TEST_Sand, TEST_Metal), then deleted it through the UI. Invoices list shows 0 records.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Invoices: Preview button text 'Preview' (a plain get_by_text click works better than force-clicking qh-preview-*). The iframe srcdoc holds the PDF HTML. Edit flow: qh-more-* → qh-edit-* → quote-save-update → the 'Save Anyway' prompt appears because business details are missing. The only GST customer is 'Raky'.",
+  "rca_of_issue": ""
+}

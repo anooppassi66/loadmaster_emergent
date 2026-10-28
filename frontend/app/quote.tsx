@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
 import { appAlert } from "../src/ActionPopup";
 import { bizFixRoute, missingBizFields } from "../src/bizDetails";
+import { ReorderItem } from "../src/ReorderItem";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -348,9 +349,43 @@ export default function QuoteScreen() {
 
   const removeLine = (idx: number) => {
     setLines((prev) => prev.filter((_, i) => i !== idx));
+    setTaxOpen((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const addLine = () => setLines((prev) => [...prev, newLine()]);
+
+  // Display order only — names, HSN, GST and totals travel with each line.
+  const lineHeights = useRef<number[]>([]);
+  // Mixed GST rates → totals show plain CGST/SGST (order-independent label).
+  const mixedGst = lines.some(
+    (l) => (parseFloat(l.gstPct) || 0) !== (parseFloat(lines[0]?.gstPct) || 0),
+  );
+  const [taxOpen, setTaxOpen] = useState<boolean[]>([]);
+  // A line with bad tax data opens its Tax Details and keeps it open while
+  // the user fixes it (closing mid-typing would drop keystrokes).
+  useEffect(() => {
+    setTaxOpen((prev) => {
+      let changed = false;
+      const next = lines.map((l, i) => {
+        const g = parseFloat(l.gstPct);
+        const bad = !l.hsn.trim() || (!isBos && (isNaN(g) || g < 0 || g > 40));
+        if (bad && !prev[i]) changed = true;
+        return bad || !!prev[i];
+      });
+      return changed ? next : prev;
+    });
+  }, [lines, isBos]);
+  const moveLine = (from: number, to: number) => {
+    if (to < 0 || to >= lines.length || from === to) return;
+    const mv = <T,>(arr: T[]) => {
+      const a = [...arr];
+      const [x] = a.splice(from, 1);
+      a.splice(to, 0, x);
+      return a;
+    };
+    setLines((prev) => mv(prev));
+    setTaxOpen((prev) => mv(Array.from({ length: lines.length }, (_, i) => !!prev[i])));
+  };
 
   const validate = (): string | null => {
     if (!billToName.trim()) return "Please add a Bill To (customer)";
@@ -726,18 +761,65 @@ export default function QuoteScreen() {
           {lines.map((l, idx) => {
             const amt =
               (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
+            const gstVal = parseFloat(l.gstPct);
+            // Tax details stay open when something needs fixing, so GST
+            // data can never be left blank unnoticed.
+            const taxBad = !l.hsn.trim() || (!isBos && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
+            const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
             return (
-              <View key={idx} style={styles.lineCard}>
+              <ReorderItem
+                key={idx}
+                index={idx}
+                count={lines.length}
+                heights={lineHeights}
+                onMove={moveLine}
+                handleTestID={`quote-line-${idx}-drag`}
+              >
+                {(handle) => (
+              <View style={styles.lineCard}>
                 <View style={styles.lineHeader}>
-                  <Text style={styles.lineIdx}>#{idx + 1}</Text>
+                  <View style={styles.lineHeadLeft}>
+                    {handle}
+                    <Text style={styles.lineIdx}>#{idx + 1}</Text>
+                  </View>
+                  <Text style={styles.lineHeadAmt} testID={`quote-line-${idx}-amount`}>
+                    ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </Text>
                   {lines.length > 1 ? (
-                    <Pressable
-                      testID={`quote-remove-line-${idx}`}
-                      onPress={() => removeLine(idx)}
-                      hitSlop={8}
-                    >
-                      <Ionicons name="trash-outline" size={18} color={colors.error} />
-                    </Pressable>
+                    <View style={styles.lineHeadActions}>
+                      <Pressable
+                        testID={`quote-line-${idx}-up`}
+                        onPress={() => moveLine(idx, idx - 1)}
+                        disabled={idx === 0}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                        accessibilityLabel="Move item up"
+                      >
+                        <Ionicons name="chevron-up" size={18} color={idx === 0 ? colors.border : colors.muted} />
+                      </Pressable>
+                      <Pressable
+                        testID={`quote-line-${idx}-down`}
+                        onPress={() => moveLine(idx, idx + 1)}
+                        disabled={idx === lines.length - 1}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                        accessibilityLabel="Move item down"
+                      >
+                        <Ionicons
+                          name="chevron-down"
+                          size={18}
+                          color={idx === lines.length - 1 ? colors.border : colors.muted}
+                        />
+                      </Pressable>
+                      <Pressable
+                        testID={`quote-remove-line-${idx}`}
+                        onPress={() => removeLine(idx)}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={colors.error} />
+                      </Pressable>
+                    </View>
                   ) : null}
                 </View>
                 <Field
@@ -769,18 +851,6 @@ export default function QuoteScreen() {
                 <View style={styles.row2}>
                   <View style={{ flex: 1 }}>
                     <Field
-                      testID={`quote-line-${idx}-hsn`}
-                      label="HSN/SAC"
-                      placeholder="25051011"
-                      value={l.hsn}
-                      onChangeText={(t) => updateLine(idx, { hsn: t })}
-                      keyboardType="numeric"
-                      mono
-                    />
-                  </View>
-                  <View style={{ width: spacing.md }} />
-                  <View style={{ flex: 1 }}>
-                    <Field
                       testID={`quote-line-${idx}-qty`}
                       label="Qty"
                       placeholder="1"
@@ -790,8 +860,7 @@ export default function QuoteScreen() {
                       mono
                     />
                   </View>
-                </View>
-                <View style={styles.row2}>
+                  <View style={{ width: spacing.md }} />
                   <View style={{ flex: 1 }}>
                     <Field
                       testID={`quote-line-${idx}-rate`}
@@ -800,6 +869,44 @@ export default function QuoteScreen() {
                       value={l.rate}
                       onChangeText={(t) => updateLine(idx, { rate: t })}
                       keyboardType="decimal-pad"
+                      mono
+                    />
+                  </View>
+                </View>
+                <Pressable
+                  testID={`quote-line-${idx}-tax-toggle`}
+                  onPress={() =>
+                    !taxBad &&
+                    setTaxOpen((p) => {
+                      const a = [...p];
+                      a[idx] = !a[idx];
+                      return a;
+                    })
+                  }
+                  style={[styles.taxToggle, taxBad && styles.taxToggleBad]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showTax }}
+                >
+                  <Text style={[styles.taxToggleText, taxBad && { color: colors.error }]} numberOfLines={1}>
+                    Tax Details: HSN {l.hsn.trim() || "—"}
+                    {isBos ? "" : `  ·  GST ${l.gstPct.trim() || "—"}%`}
+                  </Text>
+                  {taxBad ? (
+                    <Ionicons name="alert-circle" size={16} color={colors.error} />
+                  ) : (
+                    <Ionicons name={showTax ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+                  )}
+                </Pressable>
+                {showTax ? (
+                <View style={styles.row2}>
+                  <View style={{ flex: 1 }}>
+                    <Field
+                      testID={`quote-line-${idx}-hsn`}
+                      label="HSN/SAC"
+                      placeholder="25051011"
+                      value={l.hsn}
+                      onChangeText={(t) => updateLine(idx, { hsn: t })}
+                      keyboardType="numeric"
                       mono
                     />
                   </View>
@@ -820,13 +927,10 @@ export default function QuoteScreen() {
                   </>
                   )}
                 </View>
-                <View style={styles.lineAmount}>
-                  <Text style={styles.lineAmountLabel}>Line Amount</Text>
-                  <Text style={styles.lineAmountVal}>
-                    ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Text>
-                </View>
+                ) : null}
               </View>
+                )}
+              </ReorderItem>
             );
           })}
 
@@ -845,11 +949,11 @@ export default function QuoteScreen() {
             {isBos ? null : (
               <>
                 <Row
-                  label={`CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+                  label={mixedGst ? "CGST" : `CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
                   value={totals.cgst}
                 />
                 <Row
-                  label={`SGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+                  label={mixedGst ? "SGST" : `SGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
                   value={totals.sgst}
                 />
               </>
@@ -1138,27 +1242,31 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   row2: { flexDirection: "row" },
-  lineAmount: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-  },
-  lineAmountLabel: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
-    letterSpacing: 0.4,
-  },
-  lineAmountVal: {
+  lineHeadLeft: { flexDirection: "row", alignItems: "center", gap: 2 },
+  lineHeadAmt: {
+    flex: 1,
+    textAlign: "right",
     fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "900",
     color: colors.brandPrimary,
+    marginHorizontal: spacing.sm,
   },
+  lineHeadActions: { flexDirection: "row", alignItems: "center" },
+  lineIconBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  taxToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceTertiary,
+    marginBottom: spacing.sm,
+  },
+  taxToggleBad: { borderWidth: 1, borderColor: colors.error },
+  taxToggleText: { flex: 1, fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   addLineBtn: {
     flexDirection: "row",
     alignItems: "center",
