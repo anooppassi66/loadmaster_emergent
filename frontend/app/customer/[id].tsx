@@ -137,6 +137,8 @@ export default function CustomerLedgerScreen() {
   // Editable GST rate (total %, split equally into CGST + SGST). The last
   // used rate is remembered on-device so repeat invoicing needs no retyping.
   const [convertGstPct, setConvertGstPct] = useState("5");
+  // Non-GST business → the convert sheet creates a Bill of Supply.
+  const [convertBos, setConvertBos] = useState(false);
   const convertGstPctNum = useMemo(() => {
     const n = parseFloat(convertGstPct);
     return isNaN(n) || n < 0 ? 0 : Math.min(n, 100);
@@ -973,13 +975,19 @@ export default function CustomerLedgerScreen() {
     // incremented for real when the invoice is actually created).
     setConvertInvNo("");
     (async () => {
+      let bos = false;
       try {
         const scope = await getMyAdminScope();
         const s = (await apiGetBusinessSettings(scope)) as any;
-        const next = (s?.invoiceCounter || 0) + 1;
-        setConvertInvNo(`INV-${String(next).padStart(3, "0")}`);
+        bos = s?.gstRegistered === false;
+        AsyncStorage.setItem("gsm:gstRegistered", bos ? "0" : "1").catch(() => {});
+        setConvertBos(bos);
+        const next = ((bos ? s?.bosCounter : s?.invoiceCounter) || 0) + 1;
+        setConvertInvNo(`${bos ? "BOS" : "INV"}-${String(next).padStart(3, "0")}`);
       } catch {
-        setConvertInvNo(`INV-${String(Date.now()).slice(-6)}`);
+        bos = (await AsyncStorage.getItem("gsm:gstRegistered").catch(() => null)) === "0";
+        setConvertBos(bos);
+        setConvertInvNo(`${bos ? "BOS" : "INV"}-${String(Date.now()).slice(-6)}`);
       }
     })();
   };
@@ -996,13 +1004,16 @@ export default function CustomerLedgerScreen() {
       // with existing invoices, even if this device's cache is stale.
       // Falls back to a timestamp suffix when offline.
       let number: string;
+      // Non-GST business → this becomes a Bill of Supply (BOS series, no GST).
+      const bos = convertBos;
       try {
         const scope = await getMyAdminScope();
-        const r = await apiNextInvoiceNumber(scope);
-        number = `INV-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
+        const r = await apiNextInvoiceNumber(scope, bos ? "bos" : undefined);
+        number = `${bos ? "BOS" : "INV"}-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
       } catch {
-        number = `INV-${String(Date.now()).slice(-6)}`;
+        number = `${bos ? "BOS" : "INV"}-${String(Date.now()).slice(-6)}`;
       }
+      const gstHalf = bos ? 0 : convertGstHalf;
       // Turn each trip into an invoice line item. No DC number in the
       // description (per client), and the standard sand/aggregate HSN.
       // GST rate comes from the editable field in the convert sheet —
@@ -1014,8 +1025,8 @@ export default function CustomerLedgerScreen() {
         hsn: "25051011",
         qty: Number(t.quantity) || 0,
         rate: Number(t.rate) || 0,
-        cgstPct: convertGstHalf,
-        sgstPct: convertGstHalf,
+        cgstPct: gstHalf,
+        sgstPct: gstHalf,
       }));
       const subTotal = items.reduce((s, it) => s + it.qty * it.rate, 0);
       const cgst = items.reduce(
@@ -1036,6 +1047,7 @@ export default function CustomerLedgerScreen() {
         id: invoiceId,
         number,
         documentType: "invoice",
+        billOfSupply: bos,
         date: isoDate,
         billToName: customer.name,
         billToGstin: customer.gstin || "",
@@ -1072,6 +1084,7 @@ export default function CustomerLedgerScreen() {
 
   const buildInvoiceInput = (rec: QuoteRecord) => ({
     documentType: "invoice" as const,
+    billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
     business: biz || {
@@ -1492,7 +1505,9 @@ export default function CustomerLedgerScreen() {
                 } else if (row.kind === "invoice") {
                   cardStyle = styles.cardInvoice;
                   typeTone = colors.info;
-                  typeLabel = "GST Invoice";
+                  typeLabel = (row.number || "").toUpperCase().startsWith("BOS")
+                    ? "Bill of Supply"
+                    : "GST Invoice";
                   typeIcon = "receipt-outline";
                 }
 
@@ -1631,7 +1646,8 @@ export default function CustomerLedgerScreen() {
                                   const num = row.number || "";
                                   const digits = num.replace(/[^0-9]/g, "");
                                   if (digits) {
-                                    return `INV ${String(parseInt(digits, 10)).padStart(3, "0")}`;
+                                    const pre = num.toUpperCase().startsWith("BOS") ? "BOS" : "INV";
+                                    return `${pre} ${String(parseInt(digits, 10)).padStart(3, "0")}`;
                                   }
                                   return num || "Tax Invoice";
                                 })()}
@@ -2523,7 +2539,9 @@ export default function CustomerLedgerScreen() {
                 <Ionicons name="receipt" size={20} color={colors.info} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Convert to GST Invoice</Text>
+                <Text style={styles.modalTitle}>
+                  {convertBos ? "Convert to Bill of Supply" : "Convert to GST Invoice"}
+                </Text>
                 <Text style={styles.modalSub}>
                   Pick trips to bill as one invoice  {convertGstHalf}% CGST +{" "}
                   {convertGstHalf}% SGST
@@ -2629,7 +2647,7 @@ export default function CustomerLedgerScreen() {
             {(() => {
               const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
               const sub = picked.reduce((s, t) => s + t.amount, 0);
-              const gst = +((sub * convertGstPctNum) / 100).toFixed(2);
+              const gst = convertBos ? 0 : +((sub * convertGstPctNum) / 100).toFixed(2);
               const gstHalf = +(gst / 2).toFixed(2);
               const tot = +(sub + gst).toFixed(2);
               return (
@@ -2784,7 +2802,8 @@ export default function CustomerLedgerScreen() {
                       </Text>
                       <TextInput
                         testID="convert-gst-pct"
-                        value={convertGstPct}
+                        value={convertBos ? "0" : convertGstPct}
+                        editable={!convertBos}
                         onChangeText={(v) => {
                           const clean = v.replace(/[^\d.]/g, "").slice(0, 5);
                           setConvertGstPct(clean);

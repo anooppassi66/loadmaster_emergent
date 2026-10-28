@@ -629,6 +629,8 @@ export type QuoteRecord = {
   adminId?: string | null;
   number: string; // QT-000001 or INV-000001
   documentType: QuoteDocType;
+  /** Invoice issued by a non-GST-registered business (no tax). */
+  billOfSupply?: boolean;
   status?: QuoteStatus;
   date: string; // YYYY-MM-DD
   customerId?: string | null;

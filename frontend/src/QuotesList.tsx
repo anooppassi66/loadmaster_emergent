@@ -17,6 +17,7 @@ import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, 
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
+import { bizFixRoute, missingBizFields } from "./bizDetails";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
@@ -47,10 +48,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [biz, setBiz] = useState({
     name: "LoadMaster",
     address:
-      "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
-    gstin: "36CBWPA2030B1Z6",
-    phone: "9666888937",
-    email: "gsmsuppliers18@gmail.com",
+      "",
+    gstin: "",
+    phone: "",
+    email: "",
     logo: undefined as string | undefined,
     bankName: "",
     bankAccountHolder: "",
@@ -58,6 +59,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     bankIfsc: "",
     bankBranch: "",
   });
+  const [bizMissing, setBizMissing] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     const list = await listQuotes();
@@ -65,12 +67,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
+      setBizMissing(missingBizFields(s));
       setBiz((b) => ({
         name: s.businessName || b.name,
-        address: s.address || b.address,
-        gstin: s.gstin || b.gstin,
-        phone: s.phone || b.phone,
-        email: s.email || b.email,
+        address: s.address || "",
+        gstin: s.gstin || "",
+        phone: s.phone || "",
+        email: s.email || "",
         logo: s.logo || undefined,
         bankName: s.bankName || "",
         bankAccountHolder: s.bankAccountHolder || "",
@@ -120,6 +123,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
+    billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
     business: biz,
@@ -344,6 +348,25 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           paddingBottom: insets.bottom + 100,
         }}
       >
+        {bizMissing.length > 0 && fixedType !== "quote" ? (
+          <View style={styles.bizBanner} testID="qh-biz-banner">
+            <Ionicons name="business-outline" size={22} color={colors.warning} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bizBannerTitle}>Complete your business details</Text>
+              <Text style={styles.bizBannerText}>
+                Missing: {bizMissing.join(", ")}. These appear on every invoice header.
+              </Text>
+            </View>
+            <Pressable
+              testID="qh-biz-banner-fix"
+              onPress={() => router.push(bizFixRoute(bizMissing))}
+              hitSlop={6}
+              style={styles.bizBannerBtn}
+            >
+              <Text style={styles.bizBannerBtnText}>Add Now</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {filtered.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons
@@ -427,7 +450,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             },
                           ]}
                         >
-                          {isInvoice ? "INVOICE" : "QUOTE"}
+                          {isInvoice ? (rec.billOfSupply ? "BILL OF SUPPLY" : "INVOICE") : "QUOTE"}
                         </Text>
                       </View>
                       <Pressable
@@ -950,6 +973,28 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.4,
   },
+  bizBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.warningBg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  bizBannerTitle: { fontSize: 13, fontWeight: "900", color: colors.onSurface },
+  bizBannerText: { fontSize: 11, color: colors.onSurfaceSecondary, marginTop: 2, fontWeight: "600" },
+  bizBannerBtn: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.pill,
+    minHeight: 40,
+    justifyContent: "center",
+  },
+  bizBannerBtnText: { color: colors.onBrand, fontWeight: "900", fontSize: 12 },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the iteration 111 fixes on a 390x844 mobile viewport as Ravi. All 5 requested items PASS. (1) HIGH, quote.tsx: in a non-GST business, Get Quote (preview QT-002) → Convert to Invoice changed the number field to BOS-005 and the header to 'Edit Invoice BOS-005', with total ₹1,000 (GST removed). Save & Update kept BOS-005. In the DB the record is BOS-005 with billOfSupply=true, cgst=0 and total 1000, and nothing was renamed to QT-. (2) HIGH, customer convert sheet in a non-GST business: title 'Convert to Bill of Supply', preview BOS-006, the GST input shows 0 and is not editable (is_editable=false), total ₹1,400 = subtotal. It saved BOS-006 with 0 GST and the trip was linked. With GET /api/business-settings blocked and gsm:gstRegistered='0', the sheet was still a Bill of Supply (preview BOS-262828, a timestamp fallback), GST was 0 and read-only, and the saved record was BOS-007 with 0 GST. (3) MEDIUM: ledger rows show 'BILL OF SUPPLY' and 'BOS 005/006/007'. (4) No 36CBWPA2030B1Z6 or KPHB anywhere in frontend .ts/.tsx; the initial biz state in quote.tsx, QuotesList.tsx and gst-statement.tsx has blank address, gstin, phone and email. (5) Regression with gstRegistered=true: the sheet shows 'Convert to GST Invoice', INV-066 and an editable GST field (5% → ₹1,470, 12% → ₹1,568); /quote?type=invoice shows 'Create Invoice', INV-066 and a GST field. Only previews were checked; no INV number was used. Only cosmetic leftovers remain in the BOS convert sheet.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer convert sheet in BOS mode (app/customer/[id].tsx ~2540-2860)", "issue": "Cosmetic. The subtitle still says '2.5% CGST + 2.5% SGST', the number label is 'INV No', the 'CGST @ 2.5%' and 'SGST @ 2.5%' rows are still shown (₹0.00), and the button says 'Create Invoice'. Hide the CGST/SGST rows and subtitle, and use the 'BOS No' and 'Create Bill of Supply' labels when convertBos is true.", "testID": "convert-inv-no, convert-confirm", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Offline fallback for gsm:gstRegistered", "issue": "The cache is written only when quote.tsx or the convert sheet loads settings successfully; right after login it was null. A device that is offline before ever opening those screens would fall back to GST/INV. Consider writing the cache at login sync or from business-settings.tsx.", "affected_testIDs": ["ledger-convert-gst-btn"]},
+      {"flow": "Offline convert preview", "issue": "With the settings fetch blocked, the preview shows BOS-<timestamp> (BOS-262828) but the saved number is BOS-007 from the server counter. This is a minor preview/save mismatch and existed before.", "affected_testIDs": ["convert-inv-no"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/it112_after_convert.png", ".screenshots/it112_convert_sheet.png", ".screenshots/it112_after_confirm.png", ".screenshots/it112_gst_sheet.png"],
+  "action_items": [
+    "LOW: make the convert sheet labels BOS-aware (subtitle, 'INV No', the CGST/SGST rows and the 'Create Invoice' button) when convertBos is true.",
+    "LOW: populate the gsm:gstRegistered cache at login/data sync so the offline fallback works on a fresh device.",
+    "Known/out of scope (carried over): the convert button is still gated on isGstCust, so non_gst customers of a non-GST business cannot convert trips."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx buildPayload now calls setDocNumber(number) and resets numberTouchedRef after a non-reissue save (lines 446-456). This is correct.",
+    "customer/[id].tsx openConvertModal reads gstRegistered and caches it, falling back to the cache on error. onConvertTripsToInvoice uses the convertBos state, so the save uses the same mode as the preview."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (5/5 requested items passed)"},
+  "seed_data_creation": "Temporarily inserted trips TEST_trip_it112, TEST_trip_it112b and TEST_trip_it112c for Raky (hard-deleted afterwards). Created QT-001 (mvrl88zh-tbxcfer), BOS-005 (mvrl9ml3-ejstzuy), BOS-006 (inv-mvrlar3h) and BOS-007 (inv-mvrlbp32), all now soft-deleted (deleted:true). Restored Ravi to bosCounter=4, quoteCounter=0 and gstRegistered=true; invoiceCounter 65 is unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login lands on the registration screen at '/', so go to /login directly. The Convert to Invoice button on /quote shows only for a NEW quote, not in edit mode. Raky (mvrhkqbz-emnml7k) is the only GST customer; copy a trip doc with customerId set to Raky to test the convert sheet. Toggle gstRegistered via Mongo in business_settings (_id = Ravi uid 3ae13683-0cc5-44f7-bd6e-45fb36e642ac), and reset the counters afterwards.",
+  "rca_of_issue": "All 3 iteration-111 bugs are fixed and verified."
+}

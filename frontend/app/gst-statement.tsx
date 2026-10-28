@@ -116,10 +116,10 @@ export default function GstStatementScreen() {
   const [exporting, setExporting] = useState(false);
   const [biz, setBiz] = useState({
     name: "LoadMaster",
-    address: "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
-    gstin: "36CBWPA2030B1Z6",
-    phone: "9666888937",
-    email: "gsmsuppliers18@gmail.com",
+    address: "",
+    gstin: "",
+    phone: "",
+    email: "",
     logo: undefined as string | undefined,
   });
 
@@ -130,10 +130,10 @@ export default function GstStatementScreen() {
       const s = await apiGetBusinessSettings(scope);
       setBiz((b) => ({
         name: s.businessName || b.name,
-        address: s.address || b.address,
-        gstin: s.gstin || b.gstin,
-        phone: s.phone || b.phone,
-        email: s.email || b.email,
+        address: s.address || "",
+        gstin: s.gstin || "",
+        phone: s.phone || "",
+        email: s.email || "",
         logo: s.logo || b.logo,
       }));
     } catch {
@@ -152,7 +152,7 @@ export default function GstStatementScreen() {
   const invoices = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items
-      .filter((it) => it.documentType === "invoice")
+      .filter((it) => it.documentType === "invoice" && !it.billOfSupply)
       .filter((it) => {
         const d = (it.date || "").slice(0, 10);
         return d >= range.start && d <= range.end;

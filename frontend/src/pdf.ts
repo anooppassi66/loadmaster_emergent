@@ -1499,6 +1499,8 @@ export type QuoteItem = {
 
 export type QuoteInput = {
   documentType?: "quote" | "invoice"; // defaults to "quote"
+  /** Invoice from a non-GST business → "BILL OF SUPPLY", no tax lines. */
+  billOfSupply?: boolean;
   quoteNumber: string; // e.g. "QT-000006" or "INV-000006"
   quoteDate: string; // "YYYY-MM-DD"
   business: {
@@ -1573,7 +1575,8 @@ function numberToWordsIndian(num: number): string {
 export function buildQuoteHTML(input: QuoteInput): string {
   const { business, billTo, items, notes, quoteNumber, quoteDate } = input;
   const isInvoice = input.documentType === "invoice";
-  const docTitle = isInvoice ? "TAX INVOICE" : "QUOTATION";
+  const isBos = isInvoice && !!input.billOfSupply;
+  const docTitle = isBos ? "BILL OF SUPPLY" : isInvoice ? "TAX INVOICE" : "QUOTATION";
   // Reference layout uses Western thousand grouping (125,078.47).
   const fmt = (n: number) =>
     n.toLocaleString("en-US", {
@@ -1727,7 +1730,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
           : ""}
         <div class="biz-info">
           ${business.address ? esc(business.address).replace(/\n/g, "<br/>") : ""}
-          ${business.gstin ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
+          ${business.gstin && !isBos ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
           ${business.phone ? `<div>${esc(business.phone)}</div>` : ""}
           ${business.email ? `<div>${esc(business.email)}</div>` : ""}
         </div>
@@ -1772,8 +1775,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
     <div class="totals">
       <table>
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
-        <tr><td class="k">CGST${cgstRate} (${cgstRate}%)</td><td class="v">${fmt(totalCgst)}</td></tr>
-        <tr><td class="k">SGST${sgstRate} (${sgstRate}%)</td><td class="v">${fmt(totalSgst)}</td></tr>
+        ${isBos ? "" : `<tr><td class="k">CGST${cgstRate} (${cgstRate}%)</td><td class="v">${fmt(totalCgst)}</td></tr>
+        <tr><td class="k">SGST${sgstRate} (${sgstRate}%)</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">Total</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(total)}</td></tr>` : ""}
       </table>
@@ -1783,6 +1786,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div class="k">Total In Words:</div>
       <div class="v">${esc(words)}</div>
     </div>
+    ${isBos ? `<div class="words"><div class="v" style="font-style:italic;">Supplier not registered under GST — no tax charged on this supply.</div></div>` : ""}
 
     ${notesText || (isInvoice && hasBank) ? `<div class="notes">
       ${notesText ? `<div class="notes-label">Notes</div><div class="notes-body">${esc(notesText)}</div>` : ""}

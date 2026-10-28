@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the Invoices business-details soft reminder, logged in as Admin Ravi (9666505054) on a 390x844 viewport. When testing started, Ravi's address and GSTIN were already blank (business name was 'Prasara Aggregates', gstRegistered was true). Working: the banner (qh-biz-banner) shows 'Missing: Address, GSTIN' on /invoices and does not show on /quotes. 'Add Now' opens /business-settings, or /profile when only Business Name is missing. GSTIN is not required when gstRegistered=false. After saving address and GSTIN on Business Settings and going back, the banner hides because the list reloads on focus. 'Save Invoice' with missing details shows the 'Business details missing' popup. 'Save Anyway' saves, shows the 'Invoice Saved Successfully' toast and returns to /invoices. 'Add Details' opens /business-settings and the draft is kept on return. With complete details, Save Invoice skips the popup and saves directly. One bug: on the Create Invoice screen the missing-details state (bizMissing) is loaded only once, so the popup still appears after the user fills the details through 'Add Details' and comes back.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Create Invoice 'Save Invoice' business-details check", "issue": "Stale state. In app/quote.tsx, load() (which sets bizMissing and biz from GET /business-settings) runs only in a mount useEffect (line ~176). The useFocusEffect at line ~182 only handles the newly added customer. Reproduced: Save Invoice -> popup -> Add Details -> fill address and GSTIN -> business-save (router.back to /quote) -> Save Invoice -> the popup still says 'Address, GSTIN will be blank'. The backend already had the new values. The 'biz' object used for the invoice PDF HTML input is also stale on this screen.", "testID": "quote-save-invoice-pdf", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Business details missing popup", "issues": ["'Save Anyway' and 'Add Details' both use the primary blue tone, so neither stands out as the recommended action. Consider making 'Add Details' primary and 'Save Anyway' secondary/cancel tone.", "Form validation (Bill To / line items) runs only after 'Save Anyway'. With an empty form the user gets the business-details popup first and then a validation error. Consider validating before showing the reminder."]},
+      {"screen": "Profile (Add Now when only Business Name is missing)", "issues": ["Lands at the top of /profile. The Edit Business Profile name field is far below the fold, so the user has to scroll to find it. Consider scrolling to or focusing that field."]},
+      {"screen": "Invoices banner", "issues": ["The 'Add Now' button is 78x40 (hitSlop 6 makes the effective target fine). Otherwise the layout and contrast look good."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter113_biz.py"],
+  "action_items": [
+    "app/quote.tsx: re-fetch business settings on focus, e.g. call load() or the business-settings part of it inside useFocusEffect, or fetch the settings fresh inside the Save Invoice onPress before checking bizMissing. Then returning from Add Details with filled fields will no longer show the popup, and the biz header will be current.",
+    "Optional: run validate() before showing the 'Business details missing' popup, and give 'Save Anyway' and 'Add Details' different button tones."
+  ],
+  "critical_code_review_comments": [
+    "app/quote.tsx: bizMissing and biz are set only on mount. See ui_bugs.",
+    "app/quote.tsx is very large (>900 lines). Consider extracting the footer save handlers and the business-details reminder into a hook.",
+    "The popup buttons rely on positional testIDs (app-popup-btn-0/1). That works, but semantic testIDs would be more robust."
+  ],
+  "updated_files": ["/app/backend/tests/iter113_biz.py (test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (9/10 checks passed; the stale-popup-after-Add-Details case failed)"},
+  "seed_data_creation": "Created test invoices INV-067 (TEST_Sand) and INV-068 (TEST_Gravel) and deleted both through the UI. The invoice counter advanced, so the next number will be INV-069. Ravi's business settings were restored to the state found at test start: businessName 'Prasara Aggregates', address '', gstin '', gstRegistered true. There were no original address or GSTIN values to restore.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login, not '/', which shows registration. Ravi's tenant adminId is 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Ravi has one GST customer, 'Raky'. Use iter113_biz.py (get/backup/clear/nameonly/final) to toggle business settings. Popup buttons: app-popup-btn-0 = Save Anyway, app-popup-btn-1 = Add Details.",
+  "rca_of_issue": "quote.tsx useEffect(() => load(), [load]) runs once. Navigating to /business-settings pushes a screen and router.back() returns to the same mounted /quote screen, so bizMissing is never recomputed. Fix: refresh the business settings in useFocusEffect, or at Save time."
+}

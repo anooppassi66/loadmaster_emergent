@@ -771,6 +771,7 @@ class Quote(BaseModel):
     adminId: Optional[str] = None
     number: str  # QT-000001 or INV-000001
     documentType: str = "quote"  # "quote" | "invoice"
+    billOfSupply: Optional[bool] = False  # invoice from a non-GST-registered business
     status: str = "draft"  # "draft" | "sent" | "paid"
     date: str  # YYYY-MM-DD
     customerId: Optional[str] = None
@@ -808,6 +809,7 @@ class BootstrapIn(BaseModel):
 class BusinessSettings(BaseModel):
     businessName: Optional[str] = "LoadMaster"
     pdfBrandMode: Optional[str] = "name"  # PDF header: logo | name | both
+    gstRegistered: Optional[bool] = True  # False → invoices become Bill of Supply
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
     address: Optional[str] = "KPHB Colony Kukatpally Hyderabad Telangana 500072 India"
@@ -827,6 +829,7 @@ class BusinessSettings(BaseModel):
 class BusinessPatch(BaseModel):
     businessName: Optional[str] = None
     pdfBrandMode: Optional[Literal["logo", "name", "both"]] = None
+    gstRegistered: Optional[bool] = None
     tagline: Optional[str] = None
     logo: Optional[str] = None
     address: Optional[str] = None
@@ -1183,20 +1186,22 @@ async def next_quote_number(adminId: Optional[str] = None):
 
 
 @api.post("/business-settings/next-invoice")
-async def next_invoice_number(adminId: Optional[str] = None):
-    """Atomically increments the invoice counter and returns the new value."""
+async def next_invoice_number(adminId: Optional[str] = None, kind: Optional[str] = None):
+    """Atomically increments the invoice counter and returns the new value.
+    `kind=bos` uses the separate Bill of Supply series (BOS-001…)."""
+    field = "bosCounter" if kind == "bos" else "invoiceCounter"
     key = adminId or "singleton"
     seed = (
         BusinessSettings().model_dump()
         if key == "singleton"
         else _empty_business_settings()
     )
-    seed.pop("invoiceCounter", None)  # let $inc own this field
+    seed.pop(field, None)  # let $inc own this field
     seed.pop("updatedAt", None)       # $set owns this
     doc = await db.business_settings.find_one_and_update(
         {"_id": key},
         {
-            "$inc": {"invoiceCounter": 1},
+            "$inc": {field: 1},
             "$set": {"updatedAt": now_iso()},
             "$setOnInsert": seed,
         },
@@ -1205,7 +1210,7 @@ async def next_invoice_number(adminId: Optional[str] = None):
     )
     if not doc:
         doc = await db.business_settings.find_one({"_id": key})
-    return {"invoiceCounter": int(doc.get("invoiceCounter") or 1)}
+    return {"invoiceCounter": int(doc.get(field) or 1)}
 
 
 @api.get("/business-settings/peek-counters")
@@ -1218,6 +1223,7 @@ async def peek_doc_counters(adminId: Optional[str] = None):
     return {
         "quoteCounter": int(doc.get("quoteCounter") or 0),
         "invoiceCounter": int(doc.get("invoiceCounter") or 0),
+        "bosCounter": int(doc.get("bosCounter") or 0),
     }
 
 
@@ -1229,15 +1235,15 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
     counter, so without this the next auto-assigned number could collide
     with it."""
     kind = str((body or {}).get("kind") or "")
-    if kind not in ("invoice", "quote"):
-        raise HTTPException(400, "kind must be invoice|quote")
+    if kind not in ("invoice", "quote", "bos"):
+        raise HTTPException(400, "kind must be invoice|quote|bos")
     try:
         value = int((body or {}).get("value"))
     except (TypeError, ValueError):
         raise HTTPException(400, "value must be an integer")
     if value < 0:
         raise HTTPException(400, "value must be >= 0")
-    field = "invoiceCounter" if kind == "invoice" else "quoteCounter"
+    field = {"invoice": "invoiceCounter", "quote": "quoteCounter", "bos": "bosCounter"}[kind]
     key = adminId or "singleton"
     seed = (
         BusinessSettings().model_dump()
@@ -1246,6 +1252,7 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
     )
     seed.pop("invoiceCounter", None)
     seed.pop("quoteCounter", None)
+    seed.pop("bosCounter", None)
     seed.pop("updatedAt", None)
     await db.business_settings.update_one(
         {"_id": key},
@@ -1258,7 +1265,8 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
     )
     doc = await db.business_settings.find_one({"_id": key}) or {}
     return {"invoiceCounter": int(doc.get("invoiceCounter") or 0),
-            "quoteCounter": int(doc.get("quoteCounter") or 0)}
+            "quoteCounter": int(doc.get("quoteCounter") or 0),
+            "bosCounter": int(doc.get("bosCounter") or 0)}
 
 
 @api.get("/payments/next-serial")

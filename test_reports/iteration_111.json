@@ -1,0 +1,45 @@
+{
+  "summary": "Retested the Bill of Supply fixes from iteration 110 on a 390x844 mobile viewport, plus backend pytest. Backend: 15/15 passed when run serially (-n 0); ensure-counter now returns bosCounter. With the parallel xdist default, the iter110 and iter111 modules race on the shared gstRegistered toggle, so 3 tests failed; this is a test-isolation issue, not an app bug. Verified fixes: FIX 1 (Invoices list preview of BOS-005 shows BILL OF SUPPLY with no CGST/SGST rows, no seller GSTIN and the declaration; list badge says 'BILL OF SUPPLY'; customer page preview of BOS-007 is also correct). FIX 2 (Get Quote → Convert in a non-GST business made BOS-006 with 0 GST and total 1000 against a quote total of 1050, toast 'Bill of Supply BOS-006 generated'; customer trips convert saved BOS-007 with 0 GST). FIX 3 (totals card shows only Sub Total and Total). FIX 4 (localStorage gsm:gstRegistered='0'; with GET /api/business-settings blocked, the screen still opens as Create Bill of Supply with BOS-007 pre-filled). FIX 7 (no 36CBWPA2030B1Z6 or parent address in the tenant PDF). Regression with gstRegistered=true passed: Create Invoice, INV-066, GST field, CGST/SGST rows; INV preview is a TAX INVOICE with CGST/SGST. NEW BUGS: (1) after Convert to Invoice on the quote screen, the number field still says QT-001, and Save & Update renamed the saved BOS-008 invoice to 'QT-001'; (2) the customer page convert sheet in a non-GST business previews 'INV-066', a 5% GST field, CGST/SGST rows and a ₹1,470 total, but saves BOS-007 at ₹1,400 with no GST; (3) the customer ledger row for a BOS shows the label 'GST Invoice' and the number 'INV 007'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "tests (pytest.ini -n 2 --dist loadscope)", "issue": "test_iteration_110 and test_iteration_111 both toggle Ravi's gstRegistered in different modules. Under xdist they run in parallel and race, so 3 tests failed. Run serially with -n 0 they all pass (15/15)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Get Quote → Convert to Invoice, then Save & Update (app/quote.tsx buildPayload ~446-451)", "issue": "After conversion, editingId, existingNumber and existingDocType are updated but docNumber is not, so the field still shows the quote number (QT-001) while the header says 'Edit Invoice BOS-008'. Tapping Save & Update takes the isReissuingSameDoc branch with number = typedNumber, which renamed the BOS-008 invoice record to 'QT-001'. Reproduced in the UI. The same code path applies to GST INV conversion.", "testID": "quote-convert-invoice, quote-save-update, quote-doc-number", "priority": "HIGH"},
+      {"component": "Customer page Convert Trips sheet in a non-GST business (app/customer/[id].tsx openConvertModal 956-985 and the sheet UI ~2520-2860)", "issue": "The preview shows 'INV No INV-066' (peeks invoiceCounter), the title 'Convert to GST Invoice', a GST 5% input, CGST/SGST rows and 'Invoice Total ₹1,470.00', but the saved record is BOS-007 at ₹1,400 with 0 GST. The sheet does not reflect gstRegistered=false. Reproduced in the UI.", "testID": "convert-inv-no, convert-gst-pct, convert-inv-total", "priority": "HIGH"},
+      {"component": "Customer ledger invoice row (app/customer/[id].tsx:1505, ~1644)", "issue": "typeLabel is always 'GST Invoice', and the number is reformatted from its digits as 'INV 007', so BOS-007 is shown as 'GST INVOICE · INV 007'.", "testID": "ledger-row-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Non-GST business: trips→Bill of Supply from the customer page", "issue": "The convert button is only shown when isGstCust (line 1404). A non-GST business's customers are mostly non_gst (Twins has 44 uninvoiced trips, Avanthika 12), so they can never convert trips into a Bill of Supply.", "affected_testIDs": ["ledger-convert-gst-btn"]},
+      {"flow": "Customer page convert while offline", "issue": "If apiGetBusinessSettings fails, bos stays false (line 1005) and the gsm:gstRegistered cache is not used, so an offline non-GST business would issue an INV tax invoice.", "affected_testIDs": ["convert-confirm"]}
+    ],
+    "design_issues": [
+      {"screen": "Create Bill of Supply / Invoices", "issues": ["The button label is still 'Save Invoice' and the toast says 'Invoice Saved Successfully' in BOS mode.", "The edit header after convert or edit says 'Edit Invoice BOS-xxx'; the preview modal title says 'Invoice BOS-005'.", "The WhatsApp share filename is always 'GST-Invoice' for BOS records (QuotesList.tsx ~173 shareWa; customer/[id].tsx onShareInvoiceFromPreview).", "The Invoices FAB still says 'Create Invoice' in a non-GST business."]},
+      {"screen": "Defaults (quote.tsx:94-100, QuotesList.tsx:47-53, gst-statement.tsx:117-123)", "issues": ["The initial biz state still holds the parent brand (LoadMaster, KPHB address, GSTIN 36CBWPA2030B1Z6, phone, email). FIX 7 only covers a successful fetch; if the settings fetch fails, the tenant PDF falls back to the parent GSTIN. Use blank defaults."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_111_bos_fixes.py", "/app/backend/tests/test_iteration_110_bill_of_supply.py", "/app/tests/pdf_bos_check.js", "/app/test_reports/pytest/pytest_iter111.xml"],
+  "action_items": [
+    "HIGH: in app/quote.tsx buildPayload, after a successful save where !isReissuingSameDoc, also call setDocNumber(number) and reset numberTouchedRef.current=false, so that a later Save & Update after Convert to Invoice does not rename the invoice to the quote number.",
+    "HIGH: app/customer/[id].tsx openConvertModal: load gstRegistered (with the gsm:gstRegistered cache as fallback). When non-GST, preview BOS-(bosCounter+1), hide the GST input and the CGST/SGST rows, show the total without GST and title the sheet 'Convert to Bill of Supply'. Also use the cache in convertTripsToInvoice when the settings fetch fails.",
+    "MEDIUM: customer ledger row: use 'Bill of Supply' as the label when row.billOfSupply, and show the real number (BOS-007), not 'INV 007'.",
+    "MEDIUM: decide whether non-GST businesses can convert trips for non_gst customers (the convert button is gated on isGstCust).",
+    "LOW: blank initial biz defaults in quote.tsx, QuotesList.tsx and gst-statement.tsx; BOS-aware Save button, toast, edit title, preview title and share filenames.",
+    "TEST: give the gstRegistered toggle tests their own module/class, or run them with -n 0, to avoid xdist races."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx starts with gstRegistered:true and reads the cache only in the catch branch. Online, a non-GST user briefly sees GST mode, and the peek effect runs twice (INV then BOS). Both peeks call setDocNumber, so a late INV response could overwrite BOS. In practice I observed BOS-005 correctly. Reading the cache first at mount would remove this race.",
+    "Manual number typed as INV-0xx while in BOS mode calls ensure-counter with kind=invoice (quote.tsx:368), not bos. This is fine only if users type BOS-xxx."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_111_bos_fixes.py"],
+  "success_rate": {"backend": "100% (15/15, serial run)", "frontend": "Fixes 1, 2, 3, 4 and 7 verified (100%); 3 new bugs found (2 HIGH, 1 MEDIUM)"},
+  "seed_data_creation": "Created and then deleted BOS-005, BOS-006, BOS-007, BOS-008 (renamed QT-001) and INV-T111 (TEST_inv_it111), plus the temporary trip TEST_trip_it111 for Raky. Restored Ravi bosCounter=4 and gstRegistered=true via Mongo; invoiceCounter 65 and quoteCounter 0 are unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi uid 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Raky (mvrhkqbz-emnml7k) is the only GST customer and has 0 uninvoiced trips. To test the customer convert sheet, insert a temporary trip by copying a Twins trip doc with customerId set to Raky, then delete it afterwards. API-created quotes appear in the Invoices list only after the next login sync (wait about 8s). Reset bosCounter in Mongo after tests, since ensure-counter cannot decrease it.",
+  "rca_of_issue": "QT-001 rename: buildPayload syncs editingId, existingNumber and existingDocType after a convert but leaves docNumber at the quote value. In edit mode, number = typedNumber || existingNumber, so the stale quote number wins. Customer convert mismatch: openConvertModal hard-codes the INV preview and the sheet always renders GST, while convertTripsToInvoice computes bos only at save time."
+}

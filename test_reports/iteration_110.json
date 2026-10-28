@@ -1,0 +1,48 @@
+{
+  "summary": "Tested Bill of Supply for non-GST businesses on the backend (9/9 pytest passed) and on a 390x844 mobile web viewport. Working: the GST Registered Yes/No setting (hides GSTIN, shows the hint, persists false/true); Create Bill of Supply (title, BOS-002 pre-fill, no GST % field, all 3 tenant customers listed, Add New goes to /add-customer); Save (record BOS-002 with billOfSupply=true, cgst=sgst=0, total=subtotal=3000, lands on /invoices); the GST Report excludes it; buildQuoteHTML(billOfSupply:true) renders correctly (BILL OF SUPPLY, no CGST/SGST rows, no seller GSTIN, declaration present). Regression with Yes: Create Invoice, INV-066, GST % field, only the GST customer (Raky), Add New goes to /add-customer?type=gst. FAILED: the PDF that users actually see from the Invoices list Preview/WhatsApp (and from the customer page) is still a TAX INVOICE with CGST0/SGST0 rows, the seller GSTIN and no declaration, because those callers never pass billOfSupply. Also: the totals card still shows CGST/SGST rows in BOS mode, and Get Quote → Convert to Invoice in a non-GST business creates a GST INV tax invoice.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/business-settings/ensure-counter", "issue": "Response returns only invoiceCounter/quoteCounter; bosCounter is not returned even when kind=bos (the DB update is correct)."},
+      {"endpoint": "POST /api/business-settings/next-invoice, PATCH /api/business-settings, GET /api/customers", "issue": "Already known from iteration 99: no auth and no tenant scoping. An anonymous POST next-invoice?adminId=<other tenant>&kind=bos returned 200 and advanced that tenant's bosCounter (I reset Balaji's afterwards). GET /api/customers with Ravi's token returns 14 customers from 8 tenants."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices list Preview/WhatsApp PDF (src/QuotesList.tsx:121 buildInput)", "issue": "buildInput does not pass billOfSupply: rec.billOfSupply, so a BOS-002 preview renders 'TAX INVOICE', CGST0 (0%)/SGST0 (0%) rows and the seller GSTIN, with no 'Supplier not registered under GST' declaration. Reproduced in the UI. This is the only way to get a PDF after Save Invoice, so users can never get a correct Bill of Supply PDF.", "testID": "qh-preview-<id>, qh-wa-<id>", "priority": "HIGH"},
+      {"component": "Customer detail invoice PDF (app/customer/[id].tsx:1073 buildInvoiceInput)", "issue": "Same missing billOfSupply flag, so BOS invoices preview/share as TAX INVOICE. The quote→invoice conversion on this page (lines 980-1004) always uses the INV series with GST, even when gstRegistered=false.", "testID": "n/a", "priority": "HIGH"},
+      {"component": "Get Quote → Convert to Invoice (app/quote.tsx:112-114, 538, 545)", "issue": "isBos requires startAsInvoice || existingDocType==='invoice', so converting a quote while gstRegistered=false gives bosDoc=false: an INV-### tax invoice with GST and the toast 'Tax Invoice ... generated'. Confirmed in code only; I did not run it, to avoid consuming a real INV number.", "testID": "quote-convert-invoice", "priority": "HIGH"},
+      {"component": "Totals card in BOS mode (app/quote.tsx:756-763)", "issue": "Still shows 'CGST (2.5%) 0.00' and 'SGST (2.5%) 0.00' rows; the labels come from lines[0].gstPct. Hide both rows when isBos.", "testID": "quote-total", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Non-GST setting offline / before settings load", "issue": "biz.gstRegistered defaults to true (quote.tsx:106) and the settings fetch failure is swallowed (line 162). Offline, or before the fetch resolves, a non-GST business sees GST mode, and Save would create an INV tax invoice. The two async peeks (default true, then false) can also race and leave INV-### in the number field. Cache gstRegistered locally.", "affected_testIDs": ["quote-doc-number", "quote-save-invoice-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "Create Bill of Supply", "issues": ["Picker empty text still says 'No GST customers yet...' in BOS mode (quote.tsx:882).", "The Invoices list badge shows 'INVOICE' for BOS records; consider a 'BILL OF SUPPLY' badge.", "Get Quote in a non-GST business still shows the GST % field and the subtitle 'Create a GST quote PDF', and charges GST on quotes."]},
+      {"screen": "Business Settings", "issues": ["The section header 'GST DETAILS (used on Quotes & Invoices)' stays even when No is selected.", "The Yes/No radios set accessibilityState checked, but aria-checked is not rendered on web (minor accessibility)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_110_bill_of_supply.py", "/app/tests/pdf_bos_check.js", "/app/test_reports/pytest/pytest_iter110.xml"],
+  "action_items": [
+    "HIGH: in src/QuotesList.tsx buildInput (line 121) and app/customer/[id].tsx buildInvoiceInput (line 1073), add billOfSupply: !!rec.billOfSupply so the Invoices list and customer-page PDF/WhatsApp render BILL OF SUPPLY.",
+    "HIGH: quote.tsx onConvertToInvoice. When !biz.gstRegistered, treat the converted doc as BOS (bosDoc = docType==='invoice' && (bosRecord ?? !biz.gstRegistered)) and fix the 'Tax Invoice' toast text. Do the same in the customer/[id].tsx convert flow (use kind=bos and the BOS- prefix, zero GST).",
+    "MEDIUM: hide the CGST/SGST rows in the quote.tsx totals card when isBos.",
+    "MEDIUM: persist or cache gstRegistered locally so an offline non-GST business doesn't fall back to GST mode; avoid the default-true prefill race.",
+    "LOW: return bosCounter from ensure-counter; update the empty-state copy in BOS mode; optionally add a 'BILL OF SUPPLY' badge in the Invoices list.",
+    "PRE-EXISTING (noticed): quote.tsx:93-99 and QuotesList biz defaults fall back to the parent brand's address, GSTIN 36CBWPA2030B1Z6, phone and email when a tenant leaves those blank. Ravi's GST tax-invoice preview prints another business's GSTIN. Defaults should be blank for tenants."
+  ],
+  "critical_code_review_comments": [
+    "pdf.ts buildQuoteHTML BOS branch is correct, verified by rendering it in node (BOS: title present, no CGST/SGST, no seller GSTIN, declaration present; TAX: unchanged, total 3,150.00).",
+    "gst-statement.tsx:155 correctly excludes billOfSupply invoices.",
+    "The next-invoice kind=bos $inc only touches bosCounter; verified invoiceCounter and quoteCounter are unchanged.",
+    "quote.tsx is 1107 lines (>700); consider splitting."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_110_bill_of_supply.py", "/app/tests/pdf_bos_check.js"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "~75% (all creation, numbering and regression flows pass; the user-facing BOS PDF fails)"},
+  "seed_data_creation": "Created and deleted (soft delete): TEST_bos_* and TEST_inv_* via pytest, and the UI invoice BOS-002 (id mvrkkaqs-cwmn7nb, customer Twins, 3x1000). Ravi gstRegistered restored to true. Ravi bosCounter is now 2 (invoiceCounter 65, unchanged). Balaji's bosCounter was accidentally bumped by an anonymous-access probe and then $unset back.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac has 3 customers (Twins and Avanthika non-GST, Raky GST). Toggle gstRegistered via PATCH /api/business-settings?adminId=<id>. The Invoices list Preview opens an iframe; read iframe.srcdoc to check the PDF HTML. Run node /app/tests/pdf_bos_check.js to render buildQuoteHTML offline. Expo restarted mid-run once (502 for about a minute); wait and retry.",
+  "rca_of_issue": "The BOS PDF regression happens because billOfSupply is only passed to buildQuoteHTML in quote.tsx's buildPayload. The other HTML builders (QuotesList.buildInput, customer/[id].buildInvoiceInput) build QuoteInput from the saved record without the flag, so pdf.ts falls back to TAX INVOICE."
+}

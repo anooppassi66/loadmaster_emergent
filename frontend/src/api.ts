@@ -233,6 +233,8 @@ export type BusinessSettings = {
   businessName?: string;
   /** PDF header: "logo" | "name" (default) | "both". */
   pdfBrandMode?: "logo" | "name" | "both";
+  /** false → invoices are issued as Bill of Supply (no GST). Default true. */
+  gstRegistered?: boolean;
   tagline?: string;
   logo?: string;
   address?: string;
@@ -272,21 +274,21 @@ export const apiNextQuoteNumber = (adminId?: string | null) =>
     {},
   );
 // Increments invoiceCounter server-side and returns new counter
-export const apiNextInvoiceNumber = (adminId?: string | null) =>
+export const apiNextInvoiceNumber = (adminId?: string | null, kind?: "bos") =>
   api.post<{ invoiceCounter: number }>(
-    `/business-settings/next-invoice${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
+    `/business-settings/next-invoice?${adminId ? `adminId=${encodeURIComponent(adminId)}&` : ""}${kind ? `kind=${kind}` : ""}`,
     {},
   );
 // Read-only peek at the counters (no increment) — used to pre-fill the
 // next Invoice/Quote number on the form before save.
 export const apiPeekDocNumbers = (adminId?: string | null) =>
-  api.get<{ quoteCounter: number; invoiceCounter: number }>(
+  api.get<{ quoteCounter: number; invoiceCounter: number; bosCounter?: number }>(
     `/business-settings/peek-counters${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`,
   );
 // After a MANUALLY-typed doc number is saved, advance the server counter
 // past it (idempotent $max) so the next auto number can't collide.
 export const apiEnsureDocCounter = (
-  kind: "invoice" | "quote",
+  kind: "invoice" | "quote" | "bos",
   value: number,
   adminId?: string | null,
 ) =>

@@ -1,0 +1,15 @@
+{
+  "summary": "RETEST of the iteration_113 bug (stale bizMissing on Create Invoice), frontend only, as Admin Ravi on a 390x844 viewport. Flow tested: /quote?type=invoice with blank Address and GSTIN; filled the form (Raky, TEST_Retest114, 3 x 100, notes). Tapping Save Invoice showed the popup 'Address, GSTIN will be blank'. Tapped 'Add Details', which opened /business-settings; filled address and GSTIN, tapped business-save, and the app returned to /quote?type=invoice. The draft was intact (material, qty, rate, notes, customer Raky, total 315.00). Tapping Save Invoice again showed NO popup and saved directly: toast 'Invoice Saved Successfully', then /invoices showed INV-069 for 315.00 and no qh-biz-banner. The fix works: a useFocusEffect in quote.tsx calls load() on every focus after the first. Bug FIXED.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [], "react_native_issues": []},
+  "test_report_links": ["/app/backend/tests/iter113_biz.py"],
+  "action_items": [],
+  "critical_code_review_comments": ["quote.tsx: the focus effect calls the full load(), which also re-fetches customers and materials on every return. This is acceptable but slightly wasteful. Fetching only the business settings on focus would be lighter."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (1/1 retest passed)"},
+  "seed_data_creation": "Created INV-069 (Raky, TEST_Retest114) and deleted it through the UI, so the next number is INV-070. Ravi's settings were restored via iter113_biz.py final: businessName 'Prasara Aggregates', address '', gstin '', gstRegistered true.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login. Popup buttons: app-popup-btn-0 = Save Anyway, app-popup-btn-1 = Add Details. Use iter113_biz.py get/final to inspect or reset Ravi's business settings.",
+  "rca_of_issue": "Previously load() ran only on mount. Fixed by adding a useFocusEffect with a focusedOnceRef guard that re-runs load() when the screen regains focus. Verified working."
+}

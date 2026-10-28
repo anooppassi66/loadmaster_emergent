@@ -19,6 +19,7 @@ export const colors = {
   successBg: "#DCFCE7",
   onSuccess: "#FFFFFF",
   warning: "#EAB308",
+  warningBg: "#FEF9C3",
   onWarning: "#FFFFFF",
   error: "#DC2626",
   errorBg: "#FEE2E2",

@@ -39,6 +39,7 @@ export default function BusinessSettingsScreen() {
   const [bankAcc, setBankAcc] = useState("");
   const [bankIfsc, setBankIfsc] = useState("");
   const [bankBranch, setBankBranch] = useState("");
+  const [gstRegistered, setGstRegistered] = useState(true);
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Uploading logo...");
   const [saving, setSaving] = useState(false);
@@ -51,6 +52,7 @@ export default function BusinessSettingsScreen() {
       setLogo(s.logo || undefined);
       setAddress(s.address || "");
       setGstin(s.gstin || "");
+      setGstRegistered(s.gstRegistered !== false);
       setPhone(s.phone || "");
       setEmail(s.email || "");
       setBankName(s.bankName || "");
@@ -78,6 +80,7 @@ export default function BusinessSettingsScreen() {
         logo: logo ?? "",
         address: address.trim(),
         gstin: gstin.trim().toUpperCase(),
+        gstRegistered,
         phone: phone.trim(),
         email: email.trim(),
         bankName: bankName.trim(),
@@ -242,6 +245,33 @@ export default function BusinessSettingsScreen() {
             onChangeText={setAddress}
             multiline
           />
+          <Text style={styles.gstRegLabel}>GST Registered?</Text>
+          <View style={styles.gstRegRow}>
+            {[
+              { v: true, label: "Yes" },
+              { v: false, label: "No" },
+            ].map((o) => {
+              const on = gstRegistered === o.v;
+              return (
+                <Pressable
+                  key={o.label}
+                  testID={`business-gst-registered-${o.v ? "yes" : "no"}`}
+                  onPress={() => setGstRegistered(o.v)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.gstRegOpt, on && styles.gstRegOptOn]}
+                >
+                  <Text style={[styles.gstRegText, on && { color: colors.brandPrimary }]}>{o.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.gstRegHint}>
+            {gstRegistered
+              ? "Invoices are issued as GST Tax Invoices."
+              : "Invoices are issued as Bill of Supply (no GST charged)."}
+          </Text>
+          {gstRegistered ? (
           <Field
             testID="business-gstin"
             label="GSTIN"
@@ -254,6 +284,7 @@ export default function BusinessSettingsScreen() {
             maxLength={15}
             mono
           />
+          ) : null}
           <Field
             testID="business-phone"
             label="Phone (shown on quotes)"
@@ -399,4 +430,19 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },
+  gstRegLabel: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: 6 },
+  gstRegRow: { flexDirection: "row", gap: spacing.sm },
+  gstRegOpt: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gstRegOptOn: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
+  gstRegText: { fontSize: 15, fontWeight: "700", color: colors.muted },
+  gstRegHint: { fontSize: 12, color: colors.muted, marginTop: 6, marginBottom: spacing.md },
 });

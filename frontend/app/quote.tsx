@@ -1,6 +1,9 @@
 import { useLoadingPopup } from "../src/globalLoading";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
+import { appAlert } from "../src/ActionPopup";
+import { bizFixRoute, missingBizFields } from "../src/bizDetails";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -93,17 +96,25 @@ export default function QuoteScreen() {
   const [biz, setBiz] = useState({
     name: "LoadMaster",
     address:
-      "KPHB Colony Kukatpally Hyderabad Telangana 500072\nIndia",
-    gstin: "36CBWPA2030B1Z6",
-    phone: "9666888937",
-    email: "gsmsuppliers18@gmail.com",
+      "",
+    gstin: "",
+    phone: "",
+    email: "",
     logo: undefined as string | undefined,
     bankName: "",
     bankAccountHolder: "",
     bankAccountNumber: "",
     bankIfsc: "",
     bankBranch: "",
+    gstRegistered: true,
   });
+  // Saved record's own flag wins when editing (null = new document).
+  const [bosRecord, setBosRecord] = useState<boolean | null>(null);
+  // Non-GST-registered business → invoices become a Bill of Supply
+  // (own BOS-### series, no GST on lines/PDF, any customer allowed).
+  const isBos =
+    (startAsInvoice || existingDocType === "invoice") &&
+    (bosRecord ?? !biz.gstRegistered);
   // Preserve the in-progress quote/invoice across App Lock / process
   // death (client request, Oct 2026). Create mode only — edit/copy paths
   // reload from the saved document.
@@ -129,6 +140,7 @@ export default function QuoteScreen() {
   );
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving...");
+  const [bizMissing, setBizMissing] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     const [cs, ms] = await Promise.all([listCustomers(), listMaterials()]);
@@ -137,27 +149,46 @@ export default function QuoteScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
+      const missing = missingBizFields(s);
+      setBizMissing(missing);
       setBiz((b) => ({
         name: s.businessName || b.name,
-        address: s.address || b.address,
-        gstin: s.gstin || b.gstin,
-        phone: s.phone || b.phone,
-        email: s.email || b.email,
+        address: s.address || "",
+        gstin: s.gstin || "",
+        phone: s.phone || "",
+        email: s.email || "",
         logo: s.logo || undefined,
         bankName: s.bankName || "",
         bankAccountHolder: s.bankAccountHolder || "",
         bankAccountNumber: s.bankAccountNumber || "",
         bankIfsc: s.bankIfsc || "",
         bankBranch: s.bankBranch || "",
+        gstRegistered: s.gstRegistered !== false,
       }));
+      AsyncStorage.setItem("gsm:gstRegistered", s.gstRegistered === false ? "0" : "1").catch(() => {});
+      return missing;
     } catch {
-      /* offline — keep defaults */
+      /* offline — use the last known GST setting so a non-GST business
+         never silently issues a Tax Invoice */
+      const v = await AsyncStorage.getItem("gsm:gstRegistered").catch(() => null);
+      if (v === "0") setBiz((b) => ({ ...b, gstRegistered: false }));
+      return null;
     }
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Coming back from Business Settings / Profile → pick up the new details
+  // (banner reminder + invoice header) without reopening the screen.
+  const focusedOnceRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedOnceRef.current) load();
+      focusedOnceRef.current = true;
+    }, [load]),
+  );
 
   // Back from Bill To → Add New: refresh customers and auto-pick the new
   // one (only if it has a GSTIN — GST invoices need one).
@@ -168,7 +199,7 @@ export default function QuoteScreen() {
       listCustomers().then((cs) => {
         setCustomers(cs);
         const c = cs.find((x) => x.id === newId);
-        if (c && (c.gstin || "").trim()) {
+        if (c && (isBos || (c.gstin || "").trim())) {
           setCustomerId(c.id);
           setBillToName(c.name);
           setBillToGstin(c.gstin || "");
@@ -179,7 +210,7 @@ export default function QuoteScreen() {
           );
         }
       });
-    }, [toast]),
+    }, [toast, isBos]),
   );
 
   // Pre-fill the document number with the NEXT number for a brand-new
@@ -192,10 +223,11 @@ export default function QuoteScreen() {
         const scope = await getMyAdminScope();
         const r = await apiPeekDocNumbers(scope);
         const isInv = params.type === "invoice";
-        const next = (isInv ? r.invoiceCounter : r.quoteCounter) + 1;
-        const label = `${isInv ? "INV" : "QT"}-${String(next).padStart(3, "0")}`;
+        const bos = isInv && !biz.gstRegistered;
+        const next = (bos ? r.bosCounter || 0 : isInv ? r.invoiceCounter : r.quoteCounter) + 1;
+        const label = `${bos ? "BOS" : isInv ? "INV" : "QT"}-${String(next).padStart(3, "0")}`;
         setDocNumber((prev) =>
-          numberTouchedRef.current || prev ? prev : label,
+          numberTouchedRef.current ? prev : label,
         );
       } catch {
         /* offline — derive the next number from the locally cached docs
@@ -204,7 +236,7 @@ export default function QuoteScreen() {
            user sees). */
         try {
           const isInv = params.type === "invoice";
-          const prefix = isInv ? "INV" : "QT";
+          const prefix = isInv ? (biz.gstRegistered ? "INV" : "BOS") : "QT";
           const qs = await listQuotes();
           const re = new RegExp(`^${prefix}-?0*(\\d+)$`, "i");
           const max = qs.reduce((m, q) => {
@@ -213,14 +245,14 @@ export default function QuoteScreen() {
           }, 0);
           const label = `${prefix}-${String(max + 1).padStart(3, "0")}`;
           setDocNumber((prev) =>
-            numberTouchedRef.current || prev ? prev : label,
+            numberTouchedRef.current ? prev : label,
           );
         } catch {
           /* leave blank — assigned on save */
         }
       }
     })();
-  }, [params.editId, params.copyId, params.type]);
+  }, [params.editId, params.copyId, params.type, biz.gstRegistered]);
 
   // Load an existing quote for edit or copy
   useEffect(() => {
@@ -235,6 +267,7 @@ export default function QuoteScreen() {
         setExistingNumber(q.number);
         setExistingDocType(q.documentType);
         setExistingDate(q.date);
+        if (q.documentType === "invoice") setBosRecord(!!q.billOfSupply);
       }
       setCustomerId(q.customerId || null);
       setDocNumber(q.number || "");
@@ -261,13 +294,13 @@ export default function QuoteScreen() {
     let sgst = 0;
     for (const l of lines) {
       const amt = (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
-      const half = (parseFloat(l.gstPct) || 0) / 2;
+      const half = isBos ? 0 : (parseFloat(l.gstPct) || 0) / 2;
       sub += amt;
       cgst += (amt * half) / 100;
       sgst += (amt * half) / 100;
     }
     return { sub, cgst, sgst, total: sub + cgst + sgst };
-  }, [lines]);
+  }, [lines, isBos]);
 
   const updateLine = (idx: number, patch: Partial<LineDraft>) => {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -304,8 +337,10 @@ export default function QuoteScreen() {
       toast.show(err, "error");
       return null;
     }
+    // Converting a quote also follows the business GST setting.
+    const bosDoc = docType === "invoice" && (bosRecord ?? !biz.gstRegistered);
     const items: QuoteItem[] = lines.map((l) => {
-      const gst = parseFloat(l.gstPct) || 0;
+      const gst = bosDoc ? 0 : parseFloat(l.gstPct) || 0;
       return {
         name: l.name.trim(),
         hsn: l.hsn.trim() || DEFAULT_HSN,
@@ -345,13 +380,14 @@ export default function QuoteScreen() {
       // If the typed number follows the counter pattern (INV-057), push
       // the server counter past it (fire-and-forget) so the NEXT auto
       // number can never collide with this manual one.
-      const mNum = typedNumber.match(/^(?:INV|QT)-?0*(\d+)$/i);
+      const mNum = typedNumber.match(/^(INV|QT|BOS)-?0*(\d+)$/i);
       if (mNum) {
+        const kindOf = mNum[1].toUpperCase() === "BOS" ? "bos" : docType === "invoice" ? "invoice" : "quote";
         getMyAdminScope()
           .then((scope2) =>
             apiEnsureDocCounter(
-              docType === "invoice" ? "invoice" : "quote",
-              parseInt(mNum[1], 10),
+              kindOf,
+              parseInt(mNum[2], 10),
               scope2 ?? undefined,
             ),
           )
@@ -363,7 +399,10 @@ export default function QuoteScreen() {
       // New number required (fresh doc OR converting quote → invoice)
       try {
         const scope = await getMyAdminScope();
-        if (docType === "invoice") {
+        if (bosDoc) {
+          const r = await apiNextInvoiceNumber(scope, "bos");
+          number = `BOS-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
+        } else if (docType === "invoice") {
           const r = await apiNextInvoiceNumber(scope);
           number = `INV-${String(r.invoiceCounter || 1).padStart(3, "0")}`;
         } else {
@@ -371,7 +410,7 @@ export default function QuoteScreen() {
           number = `QT-${String(r.quoteCounter || 1).padStart(3, "0")}`;
         }
       } catch {
-        const prefix = docType === "invoice" ? "INV" : "QT";
+        const prefix = bosDoc ? "BOS" : docType === "invoice" ? "INV" : "QT";
         number = `${prefix}-${String(Date.now()).slice(-6)}`;
       }
       date = todayIso();
@@ -394,6 +433,7 @@ export default function QuoteScreen() {
       id: isReissuingSameDoc ? editingId! : undefined,
       number,
       documentType: docType,
+      billOfSupply: bosDoc,
       status: "sent", // generating & sharing = sent
       date,
       customerId,
@@ -425,10 +465,16 @@ export default function QuoteScreen() {
       setExistingNumber(number);
       setExistingDocType(docType);
       setExistingDate(date);
+      if (docType === "invoice") setBosRecord(bosDoc);
+      // Keep the number field in sync so a later "Save & Update" can't
+      // overwrite the new number with the old (e.g. QT-) one.
+      setDocNumber(number);
+      numberTouchedRef.current = false;
     }
 
     const input = {
       documentType: docType,
+      billOfSupply: bosDoc,
       quoteNumber: number,
       quoteDate: date,
       business: biz,
@@ -462,7 +508,7 @@ export default function QuoteScreen() {
         docFileName(
           biz.name,
           custName,
-          existingDocType === "invoice" ? "GST-Invoice" : "Quote",
+          existingDocType === "invoice" ? (isBos ? "Bill-of-Supply" : "GST-Invoice") : "Quote",
           p.number,
         ),
       );
@@ -503,7 +549,7 @@ export default function QuoteScreen() {
         filename: docFileName(
           biz.name,
           cust?.name,
-          existingDocType === "invoice" ? "GST-Invoice" : "Quote",
+          existingDocType === "invoice" ? (isBos ? "Bill-of-Supply" : "GST-Invoice") : "Quote",
           p.number,
         ),
       });
@@ -522,9 +568,11 @@ export default function QuoteScreen() {
       const custName = customers.find((c) => c.id === customerId)?.name;
       await sharePdf(
         p.html,
-        docFileName(biz.name, custName, "GST-Invoice", p.number),
+        docFileName(biz.name, custName, isBos ? "Bill-of-Supply" : "GST-Invoice", p.number),
       );
-      toast.success(`Tax Invoice ${p.number} generated`);
+      toast.success(
+        `${p.number.startsWith("BOS") ? "Bill of Supply" : "Tax Invoice"} ${p.number} generated`,
+      );
       quoteDraft.clear();
     } catch (e: any) {
       toast.show(e?.message || "Failed to generate invoice", "error");
@@ -542,14 +590,18 @@ export default function QuoteScreen() {
               ? `Edit Invoice ${existingNumber || ""}`
               : `Edit Quote ${existingNumber || ""}`
             : startAsInvoice
-              ? "Create Invoice"
+              ? isBos
+                ? "Create Bill of Supply"
+                : "Create Invoice"
               : "Get Quote"
         }
         subtitle={
           editingId
             ? "Update details and re-save"
             : startAsInvoice
-              ? "Create a GST tax invoice PDF"
+              ? isBos
+                ? "Non-GST bill — no tax charged"
+                : "Create a GST tax invoice PDF"
               : "Create a GST quote PDF"
         }
         right={
@@ -692,6 +744,8 @@ export default function QuoteScreen() {
                       mono
                     />
                   </View>
+                  {isBos ? null : (
+                  <>
                   <View style={{ width: spacing.md }} />
                   <View style={{ flex: 1 }}>
                     <Field
@@ -704,6 +758,8 @@ export default function QuoteScreen() {
                       mono
                     />
                   </View>
+                  </>
+                  )}
                 </View>
                 <View style={styles.lineAmount}>
                   <Text style={styles.lineAmountLabel}>Line Amount</Text>
@@ -727,14 +783,18 @@ export default function QuoteScreen() {
           {/* Totals preview */}
           <View style={styles.totalsCard}>
             <Row label="Sub Total" value={totals.sub} />
-            <Row
-              label={`CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
-              value={totals.cgst}
-            />
-            <Row
-              label={`SGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
-              value={totals.sgst}
-            />
+            {isBos ? null : (
+              <>
+                <Row
+                  label={`CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+                  value={totals.cgst}
+                />
+                <Row
+                  label={`SGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}
+                  value={totals.sgst}
+                />
+              </>
+            )}
             <View style={styles.grandRow}>
               <Text style={styles.grandLabel}>Total</Text>
               <Text style={styles.grandVal} testID="quote-total">
@@ -771,21 +831,37 @@ export default function QuoteScreen() {
               <Button
                 testID="quote-save-invoice-pdf"
                 label={"Save Invoice"}
-                onPress={async () => {
-                  setBusy(true);
-                  try {
-                    // Save only — no PDF preview; return to the Invoices list.
-                    const p = await buildPayload("invoice");
-                    if (!p) return;
-                    toast.show("Invoice Saved Successfully", "success");
-                    quoteDraft.clear();
-                    // Pops back to an existing Invoices screen, or opens it.
-                    router.dismissTo("/invoices" as any);
-                  } catch (e: any) {
-                    toast.show(e?.message || "Failed to save invoice", "error");
-                  } finally {
-                    setBusy(false);
-                  }
+                onPress={() => {
+                  const doSave = async () => {
+                    setBusy(true);
+                    try {
+                      // Save only — no PDF preview; return to the Invoices list.
+                      const p = await buildPayload("invoice");
+                      if (!p) return;
+                      toast.show("Invoice Saved Successfully", "success");
+                      quoteDraft.clear();
+                      // Pops back to an existing Invoices screen, or opens it.
+                      router.dismissTo("/invoices" as any);
+                    } catch (e: any) {
+                      toast.show(e?.message || "Failed to save invoice", "error");
+                    } finally {
+                      setBusy(false);
+                    }
+                  };
+                  if (bizMissing.length === 0) return doSave();
+                  // Soft reminder — the invoice draft is kept, so the user
+                  // can fill the details and come back, or save anyway.
+                  appAlert(
+                    "Business details missing",
+                    `${bizMissing.join(", ")} will be blank on this invoice header. Add them first?`,
+                    [
+                      { text: "Save Anyway", onPress: doSave },
+                      {
+                        text: "Add Details",
+                        onPress: () => router.push(bizFixRoute(bizMissing)),
+                      },
+                    ],
+                  );
                 }}
                 fullWidth
               />
@@ -841,19 +917,23 @@ export default function QuoteScreen() {
           icon: <Ionicons name="add" size={18} color={colors.success} />,
           onPress: () => {
             setShowCust(false);
-            router.push("/add-customer?type=gst");
+            router.push(isBos ? "/add-customer" : "/add-customer?type=gst");
           },
         }}
         // Only GST-registered customers can be billed on a GST quote/invoice —
         // their GSTIN auto-fills (locked) once picked.
         options={customers
-          .filter((c) => (c.gstin || "").trim().length > 0)
+          .filter((c) => isBos || (c.gstin || "").trim().length > 0)
           .map((c) => ({
             id: c.id,
             label: c.name,
             hint: c.gstin ? `${c.phone}  ${c.gstin}` : c.phone,
           }))}
-        emptyText="No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
+        emptyText={
+          isBos
+            ? "No customers yet. Tap Add New to create one."
+            : "No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
+        }
         onSelect={(id) => {
           const c = customers.find((cx) => cx.id === id);
           if (c) {
