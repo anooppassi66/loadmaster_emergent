@@ -644,7 +644,12 @@ export default function QuoteScreen() {
                       hitSlop={10}
                       accessibilityRole="button"
                       accessibilityLabel="Select material"
-                      style={{ paddingLeft: spacing.sm, paddingVertical: 6 }}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
                       <Ionicons name="chevron-down" size={20} color={colors.muted} />
                     </Pressable>
@@ -763,41 +768,9 @@ export default function QuoteScreen() {
             />
           ) : startAsInvoice ? (
             <>
-              <View style={styles.footerRow}>
-                <Button
-                  testID="quote-share-wa"
-                  label={"Share Invoice on WhatsApp"}
-                  onPress={async () => {
-                    setBusy(true);
-                    try {
-                      const p = await buildPayload("invoice");
-                      if (!p) return;
-                      const cust = customers.find((c) => c.id === customerId);
-                      await shareToWhatsApp({
-                        html: p.html,
-                        summary: p.summary,
-                        phone: cust?.phone,
-                        filename: docFileName(
-                          biz.name,
-                          cust?.name,
-                          "GST-Invoice",
-                          p.number,
-                        ),
-                      });
-                    } catch (e: any) {
-                      toast.show(e?.message || "Failed", "error");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                  variant="secondary"
-                  fullWidth
-                />
-              </View>
-              <View style={{ height: spacing.sm }} />
               <Button
                 testID="quote-save-invoice-pdf"
-                label={"Save Invoice PDF"}
+                label={"Save Invoice"}
                 onPress={async () => {
                   setBusy(true);
                   try {
