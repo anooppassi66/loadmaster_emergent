@@ -59,6 +59,7 @@ import type {
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
 import { CustomerDetailsCard } from "../../src/CustomerDetailsCard";
+import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { DateField } from "../../src/DateField";
@@ -75,7 +76,6 @@ type Row =
   | ({ kind: "invoice" } & QuoteRecord);
 
 const POD_PDF_KEY = "lm.statementPdf.showPod";
-const DEFAULT_CREDIT_DAYS = 0; // due on the trip's created day
 // Zoho Books status colours (fixed — same in light & dark).
 const STATUS_COLORS = {
   paid: "#22A06B",
@@ -505,78 +505,13 @@ export default function CustomerLedgerScreen() {
   // All payments + advance are applied FIFO — opening balance first, then
   // trips / invoices oldest-first. Unpaid trips past the customer's credit
   // days (default 30) are OVERDUE.
-  const tripStatus = useMemo(() => {
-    const map = new Map<string, { label: string; tone: "paid" | "partial" | "due" | "overdue"; due: number }>();
-    if (!customer) return map;
-    const credit = customer.creditDays ?? DEFAULT_CREDIT_DAYS;
-    // 1) Invoice-wise payments (Jun 2026): a payment recorded against a
-    //    specific GST invoice settles THAT invoice first.
-    const linkedPaid = new Map<string, number>();
-    let general = Number(customer.advancePayment || 0);
-    for (const p of payments) {
-      const inv = p.invoiceId ? invoices.find((q) => q.id === p.invoiceId) : undefined;
-      if (inv) {
-        const left = (Number(inv.total) || 0) - (linkedPaid.get(inv.id) || 0);
-        const take = Math.max(0, Math.min(p.amount, left));
-        linkedPaid.set(inv.id, (linkedPaid.get(inv.id) || 0) + take);
-        general += p.amount - take;
-      } else {
-        general += p.amount;
-      }
-    }
-    // 2) Everything else clears the opening balance, then oldest first.
-    let pool = general - Number(customer.openingBalance || 0);
-    if (pool < 0) pool = 0;
-    const debits = [
-      ...trips
-        .filter((t) => !t.invoicedInInvoiceId)
-        .map((t) => ({ id: t.id, trip: true, date: t.date, at: t.createdAt || "", amt: t.amount })),
-      ...invoices.map((q) => ({
-        id: q.id,
-        trip: false,
-        date: q.date || "",
-        at: q.createdAt || "",
-        amt: Number(q.total) || 0,
-      })),
-    ].sort((a, b) => (a.date === b.date ? a.at.localeCompare(b.at) : a.date.localeCompare(b.date))); // same order as the list
-    // Age is counted from the trip's CREATED date (createdAt) — day of
-    // creation = "Today", then 1, 2, 3… days, rolling over automatically
-    // at midnight (todayKey). Only falls back to the trip date when a
-    // legacy row has no createdAt.
-    const today = new Date(`${todayKey}T00:00:00`);
-    for (const d of debits) {
-      const pre = d.trip ? 0 : linkedPaid.get(d.id) || 0;
-      const fifo = Math.min(pool, Math.max(0, d.amt - pre));
-      pool -= fifo;
-      const paid = pre + fifo;
-      const due = Math.max(0, d.amt - paid);
-      if (due < 0.5) {
-        map.set(d.id, { label: "PAID", tone: "paid", due: 0 });
-        continue;
-      }
-      // Due date = transaction date (local day) + credit days.
-      const c = new Date(d.date || d.at);
-      const created = isNaN(c.getTime())
-        ? today
-        : new Date(c.getFullYear(), c.getMonth(), c.getDate());
-      const age = Math.round((today.getTime() - created.getTime()) / 86400000);
-      // Zoho Books wording: due on the trip's created day (+ credit days
-      // if the customer has terms), then "OVERDUE BY N DAYS" counting up
-      // automatically every day.
-      const over = age - credit;
-      const dayWord = (n: number) => `${n} DAY${n === 1 ? "" : "S"}`;
-      if (over > 0) {
-        map.set(d.id, { label: `${dayWord(over)} OVERDUE`, tone: "overdue", due });
-      } else if (paid > 0) {
-        map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due });
-      } else if (over === 0) {
-        map.set(d.id, { label: "DUE TODAY", tone: "due", due });
-      } else {
-        map.set(d.id, { label: `DUE IN ${dayWord(-over)}`, tone: "due", due });
-      }
-    }
-    return map;
-  }, [customer, trips, payments, invoices, todayKey]);
+  const tripStatus = useMemo(
+    () =>
+      customer
+        ? computeDebitStatus(customer, trips, payments, invoices, todayKey)
+        : new Map<string, DebitStatus>(),
+    [customer, trips, payments, invoices, todayKey],
+  );
 
   const dateRange = useMemo(() => {
     if (filterWindow) return activeRangeText;
@@ -1088,6 +1023,7 @@ export default function CustomerLedgerScreen() {
     billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
+    amountPaid: tripStatus.get(rec.id)?.paid,
     business: biz || {
       name: brandName,
       address: "",

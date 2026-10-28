@@ -1,0 +1,43 @@
+{
+  "summary": "Retest of the iteration_122 HIGH fix. All business-settings endpoints (GET/PATCH, next-quote, next-invoice, peek-counters, ensure-counter) and GET /payments/next-serial now return 401 without a session or with a bad token. The tenant comes from the session: Ravi passing Balaji's adminId still reads and changes only his own settings, and Balaji's settings stay untouched. A supervisor or driver gets the admin's settings and gets 403 on PATCH. The super admin can switch tenants with ?adminId=. New file: 15 tests, all passing. Iteration_122 tenant-isolation tests still pass (49/49 combined). Frontend regression for Ravi (375x667) passed on every requested flow: Business Settings loads and saves (PATCH 200); Invoices banner shows 'Missing: Address, GSTIN'; Create Invoice pre-fills INV-071 from peek-counters; Save Invoice calls next-invoice and POST /quotes (both 200) and the row appears; Profile PDF Display Settings save (both 200, toast shown); Add Payment pre-fills serial #030; the Customer Ledger 'View Invoice Bill' preview shows the 'Prasara Aggregates' header; the driver (Sand) dashboard shows the Prasara branding. On /login after sign-out there were 0 API calls in 25s (no /api/sync 401s) and the session token was removed. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_settings_key (server.py:1142)", "issue": "A supervisor or driver with no createdBy resolves to the shared key '__none__'. GET then inserts and shares one blank '__none__' settings document across all such users. Return 403 instead."},
+      {"endpoint": "PATCH /api/business-settings", "issue": "BusinessPatch still accepts quoteCounter and invoiceCounter, so the admin can lower a counter and later invoice numbers can repeat. This existed before the fix and was used only to restore Ravi's counter in this test."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Business Settings save", "issue": "Opening /business-settings by direct URL and tapping Save shows the toast \"The action 'GO_BACK' was not handled\": router.back() runs with no history. Use router.canGoBack() ? router.back() : router.replace('/').", "testID": "business-save", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Login -> initial sync", "issue": "Right after sign-in, 3 full GET /api/sync calls (no since) run at the same time before the delta poll starts. This repeats a heavy payload and should be de-duplicated.", "affected_testIDs": ["login-submit"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_123_business_settings_auth.py",
+    "/app/backend/tests/test_iteration_122_tenant_isolation.py",
+    "/app/test_reports/pytest/iter123.xml"
+  ],
+  "action_items": [
+    "LOW: _settings_key should return 403 for a non-admin with no createdBy instead of using the shared '__none__' document.",
+    "LOW: sync.ts pullFromServer runs flushOutbox() before the hasApiSession() check, so a signed-out device with a queued outbox may still try pushes. Move the session check above the flush.",
+    "LOW: Frontend still sends ?adminId= on the business-settings and next-serial calls (the server ignores it for non-super-admins). Optional cleanup.",
+    "LOW: Fix the GO_BACK toast on business-settings save with a canGoBack fallback.",
+    "LOW: De-duplicate the concurrent initial full /sync calls after login.",
+    "INFO: Ravi's business settings (Prasara Aggregates) have empty address, GSTIN, logo and bank details, so the invoice banner shows 'Missing: Address, GSTIN'. PRD (line ~111) says a LoadMaster logo had been set for this tenant. It may have been wiped before this fix, when PATCH was unauthenticated. Ask the user to confirm and re-enter. This test did not change these fields."
+  ],
+  "critical_code_review_comments": [
+    "_settings_key correctly pins the tenant from the session: admin uses own id, others use createdBy, and only super_admin may pass adminId.",
+    "pdfBrandMode and other PATCH fields only filter out None, so an empty string clears a field. That is fine for intentional clears, but the Business Settings form sends every field."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_123_business_settings_auth.py"],
+  "success_rate": {"backend": "100% (49/49 incl. iteration_122 suite)", "frontend": "100% of requested regression flows"},
+  "seed_data_creation": "TEST_ supervisor (created and deleted by the fixture). TEST_ invoice INV-071 for customer Raky, created via the UI and then deleted. Ravi's invoiceCounter was restored to 70. Tagline 'King' and pdfBrandMode 'both' were verified restored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac, GST customer Raky mvrhkqbz-emnml7k, Balaji mvpgacy8-d5hi7ao. Ravi counters: invoice=70, quote=1, bos=4. Invoice FAB testID is qh-fab-invoice; qh-new-invoice is hidden on /invoices. Saving an invoice opens a 'Business details missing' modal: tap 'Save Anyway'. To open a ledger row sheet, scroll with the mouse wheel and click real coordinates; force-click at the row centre is blocked by the footer."
+}

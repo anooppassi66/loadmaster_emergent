@@ -89,7 +89,8 @@ export default function BusinessSettingsScreen() {
         bankBranch: bankBranch.trim(),
       }, scope);
       toast.success("Business settings saved");
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/profile");
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
     } finally {

@@ -16,7 +16,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, saveQuote } from "../src/store";
+import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
 import type { Customer, Material, QuoteRecord } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -73,6 +73,21 @@ export default function QuoteScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [customerId, setCustomerId] = useState<string | null>(null);
+  // Count of the selected customer's trips not yet on any GST invoice.
+  const [unbilledTrips, setUnbilledTrips] = useState(0);
+  useEffect(() => {
+    let live = true;
+    if (!customerId) {
+      setUnbilledTrips(0);
+      return;
+    }
+    listTripsForCustomer(customerId)
+      .then((ts) => live && setUnbilledTrips(ts.filter((t) => !t.invoicedInInvoiceId).length))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [customerId]);
   // Document number — pre-filled with the NEXT number (peeked from the
   // server without incrementing; the counter only moves at save time).
   // The user can tap and type a custom number — numberTouchedRef marks
@@ -681,6 +696,24 @@ export default function QuoteScreen() {
               <Text style={styles.gstinRowValue}>{billToGstin}</Text>
             </View>
           ) : null}
+          {/* Unbilled trips → bill them via "Convert to GST Invoice" on the
+              customer page so the same load is never charged twice. */}
+          {startAsInvoice && !params.editId && customerId && unbilledTrips > 0 ? (
+            <View style={styles.unbilledNote} testID="quote-unbilled-note">
+              <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+              <Text style={styles.unbilledText}>
+                This customer has {unbilledTrips} unbilled trip{unbilledTrips === 1 ? "" : "s"}. To bill those loads, use “Convert to GST Invoice” on the customer page — otherwise they are counted twice.
+              </Text>
+              <Pressable
+                testID="quote-unbilled-open"
+                onPress={() => router.push(`/customer/${customerId}`)}
+                hitSlop={6}
+                style={styles.unbilledBtn}
+              >
+                <Text style={styles.unbilledBtnText}>Open</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <Field
             testID="quote-place"
             label="Place of Supply"
@@ -1060,6 +1093,26 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     letterSpacing: 0.4,
   },
+  unbilledNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.warningBg,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  unbilledText: { flex: 1, fontSize: 11.5, color: colors.onSurfaceSecondary, fontWeight: "600", lineHeight: 16 },
+  unbilledBtn: {
+    backgroundColor: colors.brand,
+    borderRadius: radius.pill,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  unbilledBtnText: { color: colors.onBrand, fontWeight: "900", fontSize: 12 },
   gstinRow: {
     flexDirection: "row",
     alignItems: "center",

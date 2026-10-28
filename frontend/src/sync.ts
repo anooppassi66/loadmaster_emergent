@@ -7,6 +7,7 @@ import {
   apiDelete,
   apiDeleteUser,
   apiSync,
+  hasApiSession,
   apiUpdate,
   apiUpdateUser,
 } from "./api";
@@ -432,6 +433,7 @@ export type SyncStats = {
 
 /** Fetch delta since last sync and merge into local cache. */
 export async function pullFromServer(): Promise<SyncStats> {
+  if (!hasApiSession()) throw new Error("Not signed in");
   // Flush any locally-queued creates/updates/deletes first so the
   // backend has a chance to become the true source of truth before we
   // pull the delta. This is critical for draft-trip two-device sync:

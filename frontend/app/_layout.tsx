@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
 import { isFirstLaunch, seedIfEmpty, signOut } from "../src/store";
-import { setOnAccountDisabled, setOnSubscriptionExpired } from "../src/api";
+import { setOnAccountDisabled, setOnSubscriptionExpired, setOnUnauthorized } from "../src/api";
 import { appAlert } from "../src/ActionPopup";
 import {
   localExpired,
@@ -135,9 +135,26 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     };
     setOnAccountDisabled(handleDisabled);
     setSyncOnDisabled(handleDisabled);
+    let asked = false;
+    setOnUnauthorized(() => {
+      if (asked) return;
+      asked = true;
+      (async () => {
+        toast.show("Please sign in again to sync your data.", "info");
+        try {
+          await signOut();
+        } catch {
+          /* noop */
+        }
+        await refresh();
+        router.replace("/login");
+        asked = false;
+      })();
+    });
     return () => {
       setOnAccountDisabled(null);
       setSyncOnDisabled(null);
+      setOnUnauthorized(null);
     };
   }, [router, toast, refresh]);
 

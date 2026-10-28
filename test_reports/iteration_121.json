@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only test at 390x844 as Admin Ravi of the ledger-linked invoice status work. ALL 8 requested features PASS. Setup: a temporary TEST_ trip (₹3,000, 27 Oct) for Raky was created via the API, then a TEST_ GST invoice INV-070 (₹1,050, 28 Oct) was created through /quote?type=invoice. (1) Unbilled note: no note before a customer is picked. After picking Raky, quote-unbilled-note says '1 unbilled trip' and quote-unbilled-open goes to /customer/mvrhkqbz-emnml7k. The note is absent in edit mode (/quote?editId) and in quote mode. (2) Status pill: the computed pill matched the Ledger invoice-status at every step: DUE TODAY → PARTIALLY PAID (after a ₹500 payment against INV-070, POST 200) → PAID (after a ₹3,550 Auto payment, which went FIFO to the older trip first and then the invoice; the trip also became PAID and the ledger net was ₹0). Tapping the computed pill does nothing. (3) Filter chips All/Unpaid/Partly Paid/Paid matched the status every time (1/0/0, then 0/1/0, then 0/0/1). (4) THIS MONTH card: Billed/Received/Due went ₹1,050/0/1,050 → 1,050/500/550 → 1,050/1,050/0, so Billed = Received + Due holds. (5) Cards: no item block on invoices. The 'Due ₹X' footer updates and disappears when PAID. Preview opens and closes. The ⋯ sheet has Share on WhatsApp / Edit / Delete / Cancel; Edit → /quote?editId with Save & Update; Delete shows a confirm popup and DELETE returns 200 with an 'INV-070 deleted' toast. (6) Ledger logic in src/ledgerStatus.ts is identical to the removed inline code (git diff); it only adds a 'paid' field. Twins balance still adds up (1,76,367 + 50,000 opening − 5,000 = 2,21,367) and its OVERDUE labels render. (7) Quotes page: Draft/Sent/Accepted chips and the manual pill cycle SENT→ACCEPTED→DRAFT→SENT, item lines still show, Preview and the ⋯ menu work, and Delete works. All TEST_ data was cleaned up: invoice, quote, 2 payments and the trip; Raky is back to ₹0 with no transactions. No page errors. Problems found: invoice Preview/PDF 'Balance Due' always shows the full total, even for a PAID invoice; a non-#NNN Receipt No gives a server 400 but the payment stays on the device only; and the APIs appear to return other tenants' data. Deprecated packages detected: none.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/quotes, GET /api/customers (generic make_crud list)", "issue": "PRE-EXISTING, not part of this change. Ravi's Bearer token receives records from other admins: quotes with adminId mvrlsc83-iyunfoj / 93c56418-…, and customers spread across 9 different adminIds. Tenant filtering is done only on the client (filterByAdminScope in src/store.ts). This looks like a cross-tenant data leak; please verify and scope the list endpoints on the server.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice Preview / PDF (src/pdf.ts:1741)", "issue": "The 'Balance Due' header always shows the invoice total (fmt(total)). A PAID invoice still shows 'Balance Due ₹1,050.00', which contradicts the new ledger-computed PAID pill. It should use the computed due (payStatus.get(id).due).", "testID": "qh-preview-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Add Payment with a custom Receipt No", "issue": "PRE-EXISTING. If Receipt No is not in '#NNN' form (e.g. 'TEST_121A'), POST /api/payments returns 400 'Receipt No must look like #001'. There is no client-side check, the screen stays on /add-payment, and the payment is still kept in the local store. Invoices and Ledger then show it as received on this device only; it never syncs and vanishes in a new session. Validate /^#\\d+$/ before saving and drop or flag rows the server rejects with 4xx. Reference: app/add-payment.tsx:222-282", "affected_testIDs": ["add-payment-receipt-no", "add-payment-save"]},
+      {"flow": "Invoices status vs Ledger during pending deletes", "issue": "The Ledger filters out isPendingDelete trips and payments (customer/[id].tsx:223-224) but QuotesList load() does not (src/QuotesList.tsx:82-95). While a delete is still queued, the two pages could briefly show different statuses. Apply the same filter.", "affected_testIDs": ["qh-status-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Create Invoice (/quote?type=invoice)", "issues": ["The 'Open' button in quote-unbilled-note is 55x36 px, below the 44 px minimum touch height."]},
+      {"screen": "Invoices/Quotes ⋯ sheet (qh-menu-sheet)", "issues": ["Only the Edit row shows a '✎' glyph; Share on WhatsApp and Delete have no icon. Use consistent Ionicons or none."]},
+      {"screen": "Invoices THIS MONTH card", "issues": ["'Received' is the amount allocated to this month's invoices, not cash received this month; consider the label 'Paid'.", "Due ₹0.00 is still shown in red."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter121_inv_helper.py"],
+  "action_items": [
+    "Invoice preview/PDF: show the ledger-computed due as 'Balance Due' (0 when PAID) instead of the invoice total (src/pdf.ts:1741).",
+    "add-payment: validate Receipt No format (#NNN) on the client, and don't keep local-only rows the server rejected with 400.",
+    "QuotesList load(): filter isPendingDelete trips and payments the same way the Ledger does.",
+    "Increase the quote-unbilled-open button height to 44 px or more.",
+    "(Pre-existing, HIGH) Scope GET list endpoints (quotes, customers, etc.) to the caller's tenant on the server."
+  ],
+  "critical_code_review_comments": [
+    "src/ledgerStatus.ts is a faithful extraction of the old inline tripStatus logic; it only adds a 'paid' field. Ledger behaviour is unchanged.",
+    "Payment filter in QuotesList: invoices with no computed status (no customerId) fall into 'Unpaid' even if their manual status is 'paid'. This is acceptable but should be noted.",
+    "Debit sort compares trip.date (ISO timestamp) with invoice.date ('YYYY-MM-DD') as strings. This is pre-existing and the ordering works for normal data.",
+    "File sizes: customer/[id].tsx is 3942 lines, QuotesList.tsx 1269 and quote.tsx 1250, all over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/iter121_inv_helper.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested features (8/8); 1 medium UI inconsistency + 1 pre-existing integration issue"},
+  "seed_data_creation": "Temporary TEST_ trip (dcNo TEST_121) for Raky, TEST_ invoice INV-070, TEST_ quote QT-001 and payments #024/#025 were all deleted (200). Raky is back to ₹0 with no transactions.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /login 9666505054/2288 with localStorage gsm:device_id=e2e-test-device-1. API signin is POST /api/signin, which returns sessionToken. Quotes/invoices live in localStorage gsm:quotes and are synced; Ravi starts with 0 invoices and 0 quotes. Raky (mvrhkqbz-emnml7k) is the only GST customer visible to Ravi. Helper: python3 /app/backend/tests/iter121_inv_helper.py show|mktrip|cleanraky. Create invoice: quote-cust-picker > picker-option-<cid>, quote-line-0-mat (an INPUT), -qty, -rate, quote-notes, quote-save-invoice-pdf, then the 'Save Anyway' text in the business-missing popup. Delete confirm button: app-popup-btn-1. In add-payment, leave Receipt No auto-filled (#NNN), otherwise the server returns 400. The Chromium launcher crashed twice (SIGSEGV) and Expo restarted once mid-run (502); a retry after about 20-45 s worked.",
+  "rca_of_issue": "Preview Balance Due: pdf.ts builds the bd-head from the invoice total and never receives the payment status. Receipt 400: server rule at backend/server.py:3246-3248 has no client counterpart, and the offline-first store keeps the row locally."
+}

@@ -1125,12 +1125,30 @@ def _empty_business_settings() -> Dict[str, Any]:
     }
 
 
+async def _settings_key(
+    adminId: Optional[str] = None,
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+) -> str:
+    """Business-settings document for the CALLER's business. The `adminId`
+    query is honoured only for the Super Admin (switching tenants); everyone
+    else is pinned to their own business from the session."""
+    if not me:
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    role = me.get("role")
+    if role == "super_admin":
+        return adminId or "singleton"
+    if role == "admin":
+        return me["id"]
+    if not me.get("createdBy"):
+        raise HTTPException(status_code=403, detail="This account is not linked to a business")
+    return me["createdBy"]
+
+
 @api.get("/business-settings")
-async def get_business_settings(adminId: Optional[str] = None):
+async def get_business_settings(key: str = Depends(_settings_key)):
     """Fetch tenant-scoped settings. `adminId` = null → super admin's global
     settings (keeps the parent "LoadMaster" defaults). Every actual Admin
     starts with a blank slate they must fill in themselves."""
-    key = adminId or "singleton"
     doc = await db.business_settings.find_one({"_id": key})
     if not doc:
         if key == "singleton":
@@ -1146,8 +1164,13 @@ async def get_business_settings(adminId: Optional[str] = None):
 
 
 @api.patch("/business-settings")
-async def update_business_settings(body: BusinessPatch, adminId: Optional[str] = None):
-    key = adminId or "singleton"
+async def update_business_settings(
+    body: BusinessPatch,
+    key: str = Depends(_settings_key),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    if (me or {}).get("role") not in ("admin", "super_admin"):
+        raise HTTPException(status_code=403, detail="Only the business owner can change these settings")
     patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     patch["updatedAt"] = now_iso()
     await db.business_settings.update_one(
@@ -1160,9 +1183,8 @@ async def update_business_settings(body: BusinessPatch, adminId: Optional[str] =
 
 
 @api.post("/business-settings/next-quote")
-async def next_quote_number(adminId: Optional[str] = None):
+async def next_quote_number(key: str = Depends(_settings_key)):
     """Atomically increments the quote counter and returns the new value."""
-    key = adminId or "singleton"
     seed = (
         BusinessSettings().model_dump()
         if key == "singleton"
@@ -1186,11 +1208,10 @@ async def next_quote_number(adminId: Optional[str] = None):
 
 
 @api.post("/business-settings/next-invoice")
-async def next_invoice_number(adminId: Optional[str] = None, kind: Optional[str] = None):
+async def next_invoice_number(key: str = Depends(_settings_key), kind: Optional[str] = None):
     """Atomically increments the invoice counter and returns the new value.
     `kind=bos` uses the separate Bill of Supply series (BOS-001…)."""
     field = "bosCounter" if kind == "bos" else "invoiceCounter"
-    key = adminId or "singleton"
     seed = (
         BusinessSettings().model_dump()
         if key == "singleton"
@@ -1214,11 +1235,10 @@ async def next_invoice_number(adminId: Optional[str] = None, kind: Optional[str]
 
 
 @api.get("/business-settings/peek-counters")
-async def peek_doc_counters(adminId: Optional[str] = None):
+async def peek_doc_counters(key: str = Depends(_settings_key)):
     """Read-only view of the current quote/invoice counters — lets the
     Create Invoice page PRE-FILL the next document number without
     incrementing it (the real increment happens atomically at save)."""
-    key = adminId or "singleton"
     doc = await db.business_settings.find_one({"_id": key}) or {}
     return {
         "quoteCounter": int(doc.get("quoteCounter") or 0),
@@ -1228,7 +1248,7 @@ async def peek_doc_counters(adminId: Optional[str] = None):
 
 
 @api.post("/business-settings/ensure-counter")
-async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None):
+async def ensure_doc_counter(body: Dict[str, Any], key: str = Depends(_settings_key)):
     """Advance a document counter to AT LEAST the given value (idempotent
     `$max` — never decreases). Used after a MANUALLY-typed invoice/quote
     number is saved (Oct 2026): the typed number bypasses the atomic
@@ -1244,7 +1264,6 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
     if value < 0:
         raise HTTPException(400, "value must be >= 0")
     field = {"invoice": "invoiceCounter", "quote": "quoteCounter", "bos": "bosCounter"}[kind]
-    key = adminId or "singleton"
     seed = (
         BusinessSettings().model_dump()
         if key == "singleton"
@@ -1271,13 +1290,12 @@ async def ensure_doc_counter(body: Dict[str, Any], adminId: Optional[str] = None
 
 @api.get("/payments/next-serial")
 async def peek_next_payment_serial(
-    customerId: Optional[str] = None, adminId: Optional[str] = None
+    customerId: Optional[str] = None, key: str = Depends(_settings_key)
 ):
     """Read-only PEEK at the next payment serial (no increment). Serials
     are TENANT-WIDE (client request, Jun 2026): one #001, #002… series
     across all customers, tombstoned serials included (never recycled)."""
-    adm = adminId or "singleton"
-    seq = await _payment_serial_seed(adm)
+    seq = await _payment_serial_seed(key)
     return {"next": f"#{str(seq + 1).zfill(3)}"}
 
 
@@ -3122,14 +3140,28 @@ async def _enforce_single_active_trip(
         )
 
 
+def _tenant_query(me: Dict[str, Any]) -> Dict[str, Any]:
+    """Mongo filter limiting business rows to the caller's own business.
+    Super Admin sees every tenant; Admin their own; Supervisor/Driver
+    inherit their creating Admin's tenant."""
+    role = me.get("role")
+    if role == "super_admin":
+        return {}
+    if role == "admin":
+        return {"adminId": me.get("id")}
+    return {"adminId": me.get("createdBy") or "__none__"}
+
+
 def make_crud(name: str, collection: str, ModelCls):
     """Register list/create/update/delete for a collection."""
 
     @api.get(f"/{name}", name=f"list_{name}")
-    async def _list():
+    async def _list(me: Optional[Dict[str, Any]] = Depends(session_user)):
+        if not me:
+            raise HTTPException(status_code=401, detail="Please sign in again")
         rows = (
             await db[collection]
-            .find({"deleted": {"$ne": True}})
+            .find({"deleted": {"$ne": True}, **_tenant_query(me)})
             .sort("createdAt", 1)
             .to_list(5000)
         )
@@ -3245,7 +3277,9 @@ def make_crud(name: str, collection: str, ModelCls):
             adm = payload.get("adminId") or (actor or {}).get("id") or "singleton"
             provided = str(payload.get("receiptNo") or "").strip()
             if provided and not re.fullmatch(r"#\d+", provided):
-                raise HTTPException(400, "Receipt No must look like #001")
+                # Malformed hand-typed serial → assign the next free one
+                # instead of rejecting (a 400 would strand an offline row).
+                provided = ""
             if not (provided and await _claim_payment_serial(adm, provided, payload.get("id"))):
                 payload["receiptNo"] = await _next_payment_serial(adm, payload.get("id"))
                 if provided:
@@ -3656,18 +3690,20 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
     """Return all entities updated since given ISO timestamp (or all if not set).
     Frontend polls this every ~15s to keep devices in sync.
     """
-    q: Dict[str, Any] = {}
+    if not me:
+        # Never hand business data to an anonymous caller; the client keeps
+        # its cache and retries after the session is refreshed.
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    q: Dict[str, Any] = dict(_tenant_query(me))
     if since:
-        q = {"updatedAt": {"$gt": since}}
+        q["updatedAt"] = {"$gt": since}
     async def _fetch(coll: str) -> List[Dict[str, Any]]:
         rows = await db[coll].find(q).to_list(5000)
         return [strip_mongo_id(r) for r in rows]
 
     async def _fetch_users() -> List[Dict[str, Any]]:
-        # Users (and their PIN data) only for a signed-in session.
-        if not me:
-            return []
-        rows = await db.users.find(q).to_list(5000)
+        uq: Dict[str, Any] = {"updatedAt": {"$gt": since}} if since else {}
+        rows = await db.users.find(uq).to_list(5000)
         return _users_visible_to(me, rows)
 
     return {

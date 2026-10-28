@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the backend and the frontend for the tenant-isolation security fix and the iteration-121 follow-ups. ALL 6 requested features PASS. Backend: 34/34 pytest pass. All 14 make_crud GET lists and GET /api/sync return 401 with no token or a bogus token. Ravi's session gets only adminId==Ravi rows (lists and sync). Super Admin sees multiple tenants. A TEST_ supervisor under Ravi gets exactly Ravi's customer set. Driver Sand's sync has 0 foreign rows. A payment with receiptNo 'abc' saves and gets a #NNN number (API and UI: saved as #028). Frontend (375x667, Ravi): Home, Customers (3), Trips (19) and Invoices load. A TEST_ customer created in the UI reaches the server with Ravi's adminId and shows in the list, then was deleted. An invalid token or a removed gsm_session_token + reload shows the toast 'Please sign in again to sync your data.' and goes to /login, with the session cleared. Invoice Preview Balance Due is ₹550.00 for a ₹1,050 invoice with ₹500 paid, and ₹0.00 when PAID, on both the Invoices page and the Customer Ledger preview. The unbilled 'Open' button is 59x44. NEW HIGH security issue found: /api/business-settings GET and PATCH (and the counter endpoints) have no auth and take any adminId from the query string. An anonymous caller can read and overwrite any tenant's branding, bank details and UPI ID, which are printed on invoices. This was confirmed with an unauthenticated no-op PATCH on Ravi's tenant, which returned 200.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET/PATCH /api/business-settings?adminId=<any>", "issue": "No session check (server.py:1128-1159). An anonymous caller can read any tenant's settings (UPI ID, bank account, GSTIN, counters) and PATCH them. An unauthenticated PATCH ?adminId=<Ravi> returned 200. Changing the UPI ID or bank details on invoices enables payment fraud. Same pattern on POST /business-settings/next-quote (and next-invoice/peek-counters).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/sync (driver role)", "issue": "Drivers get the whole tenant's payments, quotes, expenses and supervisor_ledger (all scoped to the correct tenant, but more than a driver needs). This is a least-privilege concern."},
+      {"endpoint": "GET /api/payments/next-serial, /api/setup-status", "issue": "Unauthenticated. They leak little data, but the serial endpoint should be behind a session for consistency."},
+      {"endpoint": "_tenant_query", "issue": "Legacy rows without adminId (9 materials, 4 drivers, 1 trip) are now invisible to every admin. They look like old test data; confirm no real tenant relied on them."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Sync poller while signed out", "issue": "The app keeps calling GET /api/sync with no session at boot and on /login. More than 10 401s were seen in about 20s after sign-out. This is harmless because the handler only fires when ACTOR_ID is set, but it adds noise and wasted requests. Skip pullFromServer when there is no session token.", "affected_testIDs": []}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_122_tenant_isolation.py", "/app/backend/tests/iter122_helper.py", "/app/test_reports/pytest/iteration_122.xml"],
+  "action_items": [
+    "HIGH: Protect /api/business-settings GET/PATCH and the next-quote/next-invoice/peek-counters endpoints with session_user. Derive the tenant key from the session (admin id, or createdBy for supervisor/driver), ignore the client adminId except for super_admin, and return 401 when signed out. The login screen branding may need a separate public read-only subset (name and logo only).",
+    "Minor: Do not run the /api/sync poll when no session token exists, to avoid the 401 spam on /login.",
+    "Optional: Narrow what /sync returns to drivers (payments, quotes, supervisor_ledger)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:1128-1159 business-settings endpoints have no auth (see critical issue).",
+    "_tenant_query maps any non-admin role to createdBy. This is correct while supervisors and drivers are always created by an admin (verified: all have admin creators except 2 orphaned supervisors whose admin no longer exists; they now get empty data, which is safe).",
+    "api.ts calls ON_UNAUTHORIZED only for GET requests with ACTOR_ID set. A 401 on a POST/PATCH outbox replay will not prompt a re-login, so writes would stay queued silently until a GET fails (acceptable, since the sync poll runs a GET each cycle)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_122_tenant_isolation.py", "/app/backend/tests/iter122_helper.py"],
+  "success_rate": {"backend": "100% (34/34) for the requested scope; 1 new HIGH issue outside the scope", "frontend": "100% (6/6 requested features)"},
+  "seed_data_creation": "Temporary data: TEST_Sup122 supervisor, TEST_Cust122, TEST_UI122 customer, invoice test122-inv (INV-T122), payments test122-pay (#027) and #028 (amount 7), trip test122-trip (it consumed DC number 973 and receipt serials #027/#028). All were deleted. Ravi is back to 3 customers, 19 trips, 2 payments, 0 quotes. The Ravi session was restored by signing in again.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Fresh browser at / lands on User Registration; go straight to /login. Ravi 9666505054/2288 needs no OTP. Use page.request with 'Bearer ' + localStorage gsm_session_token for API calls inside Playwright. Invoice preview HTML is in iframe.srcdoc: match 'Balance Due</div><div class=\"val\">' and 'Balance Due</td><td class=\"v\">'. In the ledger, tap ledger-row-<invoiceId>, then row-view-invoice. To simulate a 401, set or remove localStorage gsm_session_token and reload. Changes made out-of-band via the API reach the UI only after the next sync poll (~15s) or a fresh login.",
+  "rca_of_issue": "Business-settings exposure: get_business_settings/update_business_settings take adminId as a plain query param with no Depends(session_user). The tenant-isolation fix covered only make_crud and /sync. Repro: curl -X PATCH '$URL/api/business-settings?adminId=3ae13683-0cc5-44f7-bd6e-45fb36e642ac' -H 'Content-Type: application/json' -d '{\"tagline\":\"King\"}' returns 200 with no Authorization header. Fix: add session auth and derive the tenant from the session."
+}

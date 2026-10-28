@@ -20,6 +20,11 @@ let SESSION: string | null = null;
 export function setApiSession(token: string | null) {
   SESSION = token;
 }
+export function hasApiSession(): boolean {
+  // Signed-out device → nothing to sync. A signed-in user without a token
+  // still calls through so the 401 asks them to sign in again.
+  return !!SESSION || !!ACTOR_ID;
+}
 
 // Called when the backend responds with `403 Account Disabled`. Any
 // screen or store call can hook in — the auth layer wires it up to
@@ -30,6 +35,14 @@ export function setOnAccountDisabled(fn: (() => void) | null) {
   ON_DISABLED = fn;
 }
 const DISABLED_MSG = "Account Disabled. Please contact Super Admin.";
+
+// Called when a data read answers 401 (no valid session — e.g. the user
+// signed in offline and is now back online). The auth layer asks them to
+// sign in once more so the server can issue a session and sync resumes.
+let ON_UNAUTHORIZED: (() => void) | null = null;
+export function setOnUnauthorized(fn: (() => void) | null) {
+  ON_UNAUTHORIZED = fn;
+}
 
 // Called when the backend answers 402 (subscription expired). The
 // subscription gate re-checks status and routes to the Subscribe page.
@@ -90,6 +103,13 @@ async function reqInner<T>(
     if (res.status === 402) {
       try {
         ON_SUB_EXPIRED?.(code || "SUBSCRIPTION_EXPIRED");
+      } catch {
+        /* noop */
+      }
+    }
+    if (res.status === 401 && method === "GET" && ACTOR_ID) {
+      try {
+        ON_UNAUTHORIZED?.();
       } catch {
         /* noop */
       }

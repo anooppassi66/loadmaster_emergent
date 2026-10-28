@@ -13,7 +13,9 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listQuotes, saveQuote } from "./store";
+import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listCustomers, listPayments, listQuotes, listTrips, saveQuote } from "./store";
+import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
+import { ActionSheet } from "./ActionSheet";
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
@@ -30,6 +32,13 @@ import { useToast } from "./Toast";
 import { useSyncedLoader } from "./sync";
 
 type Tab = "all" | "quote" | "invoice";
+/** Invoices page filter — payment status computed from the ledger. */
+type PayFilter = "all" | "unpaid" | "partial" | "paid";
+
+const todayKey = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+};
 
 /**
  * Shared Quotes/Invoices list screen.
@@ -60,10 +69,34 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     bankBranch: "",
   });
   const [bizMissing, setBizMissing] = useState<string[]>([]);
+  // Invoice id → payment status, computed with the same FIFO allocation as
+  // the Customer Ledger so both pages always agree.
+  const [payStatus, setPayStatus] = useState<Map<string, DebitStatus>>(new Map());
+  const [payFilter, setPayFilter] = useState<PayFilter>("all");
+  const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
 
   const load = useCallback(async () => {
     const list = await listQuotes();
     setItems(list);
+    try {
+      const [custs, trips, pays] = await Promise.all([listCustomers(), listTrips(), listPayments()]);
+      const day = todayKey();
+      const all = new Map<string, DebitStatus>();
+      for (const c of custs) {
+        const inv = list.filter((q) => q.documentType === "invoice" && q.customerId === c.id);
+        if (!inv.length) continue;
+        computeDebitStatus(
+          c,
+          trips.filter((t) => t.customerId === c.id),
+          pays.filter((p) => p.customerId === c.id),
+          inv,
+          day,
+        ).forEach((v, k) => all.set(k, v));
+      }
+      setPayStatus(all);
+    } catch {
+      /* keep last known statuses */
+    }
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
@@ -110,8 +143,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     return items.filter((it) => {
       if (effectiveType !== "all" && it.documentType !== effectiveType)
         return false;
-      const st = (it.status as QuoteStatus) || "draft";
-      if (statusFilter !== "all" && st !== statusFilter) return false;
+      if (fixedType === "invoice") {
+        if (payFilter !== "all") {
+          const ps = payStatus.get(it.id);
+          const tone = ps?.tone === "paid" ? "paid" : ps?.tone === "partial" ? "partial" : "unpaid";
+          if (tone !== payFilter) return false;
+        }
+      } else {
+        const st = (it.status as QuoteStatus) || "draft";
+        if (statusFilter !== "all" && st !== statusFilter) return false;
+      }
       if (!q) return true;
       return (
         it.number.toLowerCase().includes(q) ||
@@ -119,13 +160,31 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         (it.billToGstin || "").toLowerCase().includes(q)
       );
     });
-  }, [items, effectiveType, statusFilter, query]);
+  }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus]);
+
+  // This month on the Invoices page: billed / received / due.
+  const monthSummary = useMemo(() => {
+    const ym = todayKey().slice(0, 7);
+    let billed = 0;
+    let received = 0;
+    let due = 0;
+    for (const it of items) {
+      if (it.documentType !== "invoice" || !(it.date || "").startsWith(ym)) continue;
+      const total = Number(it.total) || 0;
+      const ps = payStatus.get(it.id);
+      billed += total;
+      received += ps ? ps.paid : 0;
+      due += ps ? ps.due : total;
+    }
+    return { billed, received, due };
+  }, [items, payStatus]);
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
     billOfSupply: !!rec.billOfSupply,
     quoteNumber: rec.number,
     quoteDate: rec.date,
+    amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
     business: biz,
     billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
     placeOfSupply: rec.placeOfSupply,
@@ -312,6 +371,25 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ))}
           </View>
         )}
+        {fixedType === "invoice" ? (
+          <View style={styles.statusFilterRow}>
+            {(["all", "unpaid", "partial", "paid"] as const).map((s) => (
+              <Pressable
+                key={s}
+                testID={`qh-pay-filter-${s}`}
+                onPress={() => setPayFilter(s)}
+                style={[styles.statusChip, payFilter === s && styles.statusChipActive]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.statusChipText, payFilter === s && styles.statusChipTextActive]}
+                >
+                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partly Paid" : "Paid"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
         <View style={styles.statusFilterRow}>
           {(["all", "draft", "sent", "paid"] as const).map((s) => (
             <Pressable
@@ -340,6 +418,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             </Pressable>
           ))}
         </View>
+        )}
       </View>
 
       <ScrollView
@@ -365,6 +444,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             >
               <Text style={styles.bizBannerBtnText}>Add Now</Text>
             </Pressable>
+          </View>
+        ) : null}
+        {fixedType === "invoice" && monthSummary.billed > 0 ? (
+          <View style={styles.monthCard} testID="qh-month-summary">
+            <Text style={styles.monthTitle}>THIS MONTH</Text>
+            <View style={styles.monthRow}>
+              <MonthCell label="Billed" value={monthSummary.billed} color={colors.onSurface} testID="qh-month-billed" />
+              <MonthCell label="Received" value={monthSummary.received} color={colors.success} testID="qh-month-received" />
+              <MonthCell label="Due" value={monthSummary.due} color={colors.error} testID="qh-month-due" />
+            </View>
           </View>
         ) : null}
         {filtered.length === 0 ? (
@@ -418,12 +507,24 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 : status === "sent"
                   ? "SENT"
                   : "DRAFT";
-            const statusColors =
+            const manualColors =
               status === "paid"
                 ? { bg: "#DCFCE7", fg: "#166534" }
                 : status === "sent"
                   ? { bg: "#FEF3C7", fg: "#92400E" }
                   : { bg: "#E2E8F0", fg: "#475569" };
+            // Invoices linked to a customer show the ledger-computed payment
+            // status (read-only); others keep the manual Draft/Sent/Paid tag.
+            const ps = isInvoice ? payStatus.get(rec.id) : undefined;
+            const statusColors = ps
+              ? ps.tone === "paid"
+                ? { bg: "#DCFCE7", fg: "#166534" }
+                : ps.tone === "partial"
+                  ? { bg: "#FEF3C7", fg: "#92400E" }
+                  : ps.tone === "overdue"
+                    ? { bg: "#FEE2E2", fg: "#991B1B" }
+                    : { bg: "#E2E8F0", fg: "#475569" }
+              : manualColors;
             return (
               <View
                 key={rec.id}
@@ -455,7 +556,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
-                        onPress={() => cycleStatus(rec)}
+                        onPress={ps ? undefined : () => cycleStatus(rec)}
+                        disabled={!!ps}
                         hitSlop={4}
                         style={[
                           styles.statusPill,
@@ -468,7 +570,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             { color: statusColors.fg },
                           ]}
                         >
-                          {statusLabel}
+                          {ps ? ps.label : statusLabel}
                         </Text>
                       </Pressable>
                     </View>
@@ -496,7 +598,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     without opening it. Shows up to 3 items with qty × rate
                     and amount; a "+ N more" summary line appears when the
                     card has more than 3 items. */}
-                {rec.items.length > 0 ? (
+                {!isInvoice && rec.items.length > 0 ? (
                   <View
                     style={styles.itemsBlock}
                     testID={`qh-items-${rec.id}`}
@@ -534,37 +636,32 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 ) : null}
 
-                <View style={styles.actionsRow}>
-                  <Action
+                <View style={styles.cardFoot}>
+                  {ps && ps.tone !== "paid" ? (
+                    <Text style={styles.dueText} testID={`qh-due-${rec.id}`}>
+                      Due {formatCurrency(ps.due)}
+                    </Text>
+                  ) : (
+                    <View style={{ flex: 1 }} />
+                  )}
+                  <Pressable
                     testID={`qh-preview-${rec.id}`}
-                    icon="eye-outline"
-                    label="Preview"
-                    color={colors.brand}
                     onPress={() => openPreview(rec)}
-                  />
-                  <Action
-                    testID={`qh-wa-${rec.id}`}
-                    icon="logo-whatsapp"
-                    label="WhatsApp"
-                    color="#25D366"
-                    onPress={() => shareWa(rec)}
-                  />
-                  <Action
-                    testID={`qh-edit-${rec.id}`}
-                    icon="create-outline"
-                    label="Edit"
-                    color={colors.info}
-                    onPress={() =>
-                      router.push(`/quote?editId=${rec.id}`)
-                    }
-                  />
-                  <Action
-                    testID={`qh-delete-${rec.id}`}
-                    icon="trash-outline"
-                    label="Delete"
-                    color={colors.error}
-                    onPress={() => confirmDelete(rec)}
-                  />
+                    style={styles.previewBtn}
+                    hitSlop={4}
+                  >
+                    <Ionicons name="eye-outline" size={16} color={colors.brand} />
+                    <Text style={styles.previewBtnText}>Preview</Text>
+                  </Pressable>
+                  <Pressable
+                    testID={`qh-more-${rec.id}`}
+                    onPress={() => setMenuRec(rec)}
+                    style={styles.moreBtn}
+                    hitSlop={4}
+                    accessibilityLabel="More actions"
+                  >
+                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.onSurfaceSecondary} />
+                  </Pressable>
                 </View>
               </View>
             );
@@ -608,6 +705,54 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </Pressable>
         ) : null}
       </View>
+
+      <ActionSheet
+        testID="qh-menu-sheet"
+        visible={!!menuRec}
+        onClose={() => setMenuRec(null)}
+        title={menuRec ? formatInvNo(menuRec.number) : ""}
+        subtitle={menuRec?.billToName}
+        actions={
+          menuRec
+            ? [
+                {
+                  key: "wa",
+                  label: "Share on WhatsApp",
+                  tone: "success" as const,
+                  testID: `qh-wa-${menuRec.id}`,
+                  onPress: () => {
+                    const r = menuRec;
+                    setMenuRec(null);
+                    shareWa(r);
+                  },
+                },
+                {
+                  key: "edit",
+                  label: "Edit",
+                  icon: "✎",
+                  tone: "brand" as const,
+                  testID: `qh-edit-${menuRec.id}`,
+                  onPress: () => {
+                    const r = menuRec;
+                    setMenuRec(null);
+                    router.push(`/quote?editId=${r.id}`);
+                  },
+                },
+                {
+                  key: "delete",
+                  label: "Delete",
+                  tone: "danger" as const,
+                  testID: `qh-delete-${menuRec.id}`,
+                  onPress: () => {
+                    const r = menuRec;
+                    setMenuRec(null);
+                    confirmDelete(r);
+                  },
+                },
+              ]
+            : []
+        }
+      />
 
       {/* In-app document preview — opened from the eye "Preview" action.
           Native uses a WebView; web uses a scaled iframe (same pattern as
@@ -706,32 +851,24 @@ function DocWebFrame({ html }: { html: string }) {
   );
 }
 
-function Action({
-  testID,
-  icon,
+function MonthCell({
   label,
+  value,
   color,
-  onPress,
+  testID,
 }: {
-  testID: string;
-  icon: any;
   label: string;
+  value: number;
   color: string;
-  onPress: () => void;
+  testID: string;
 }) {
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.actionBtn,
-        pressed && { opacity: 0.7 },
-      ]}
-      hitSlop={4}
-    >
-      <Ionicons name={icon} size={18} color={color} />
-      <Text style={[styles.actionLabel, { color }]}>{label}</Text>
-    </Pressable>
+    <View style={{ flex: 1 }}>
+      <Text style={styles.monthLabel}>{label}</Text>
+      <Text style={[styles.monthValue, { color }]} numberOfLines={1} adjustsFontSizeToFit testID={testID}>
+        {formatCurrency(value)}
+      </Text>
+    </View>
   );
 }
 
@@ -892,14 +1029,46 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: "700",
   },
-  actionsRow: {
+  cardFoot: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
     paddingTop: spacing.sm,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
+  dueText: { flex: 1, fontSize: 12.5, fontWeight: "800", color: colors.error },
+  previewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+  },
+  previewBtnText: { fontSize: 13, fontWeight: "800", color: colors.brand },
+  moreBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
+  },
+  monthCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginTop: spacing.md,
+  },
+  monthTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
+  monthRow: { flexDirection: "row", gap: spacing.sm, marginTop: 6 },
+  monthLabel: { fontSize: 11, color: colors.muted, fontWeight: "700" },
+  monthValue: { fontSize: 15, fontWeight: "900", marginTop: 2 },
   itemsBlock: {
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
@@ -960,18 +1129,6 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.onSurface,
     letterSpacing: -0.2,
-  },
-  actionBtn: {
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    minWidth: 48,
-  },
-  actionLabel: {
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.4,
   },
   bizBanner: {
     flexDirection: "row",
