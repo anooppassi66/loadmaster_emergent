@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 128 tested the alignment of the customer-name link and its chevron on Invoices list cards (QuotesList.tsx custLink styles). Logged in as Super Admin Sandeep with a trusted deviceId, opened /invoices (6 records) and measured the DOM at widths 320, 360, 390 and 412. All checks PASSED. Name and chevron share the same vertical centre (0.0px difference), the gap is 4.0px, the chevron is 13x14px and the row is 18px tall. The page never scrolls sideways and card elements do not overlap. At 320/360 the PARTIALLY PAID badge wraps onto its own line cleanly. A long name injected at 320px is cut off with an ellipsis, the chevron stays visible and nothing collides with the TOTAL column. Tapping the name opens /customer/<id>?highlight=<invoiceId> and the ledger loads.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list", "issues": [
+        "Pre-existing: at 320px the 'Partly Paid' filter chip is cut off to 'Partly P...'.",
+        "Pre-existing: the floating 'Create Invoice' button covers part of the last card until the user scrolls. Check the list's bottom padding.",
+        "The customer link is 18px tall; hitSlop of 12 above and below brings the tap area to about 42px, just under the 44px minimum. Acceptable."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": ["None required. Optional: fix the cut-off 'Partly Paid' chip at 320px and confirm the bottom padding clears the Create Invoice button."],
+  "critical_code_review_comments": ["QuotesList.tsx:1218 custLinkText sets marginTop:0 to override rowCust marginTop:3. It works but is fragile; a separate name style would be cleaner."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Public URL from EXPO_PUBLIC_BACKEND_URL. Set localStorage gsm:device_id=e2e-test-device-1 before /login so 2FA is skipped. Customer links use testID qh-cust-link-<invoiceId>; the link's children are [Text, Icon], so compare their bounding-rect centres to check alignment."
+}

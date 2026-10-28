@@ -124,7 +124,7 @@ export default function GstStatementScreen() {
   });
 
   const load = useCallback(async () => {
-    setItems(await listQuotes());
+    setItems(await listQuotes({ includeVoid: true }));
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
@@ -164,7 +164,22 @@ export default function GstStatementScreen() {
           it.billToName.toLowerCase().includes(q) ||
           (it.billToGstin || "").toLowerCase().includes(q),
       )
-      .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
+      .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number))
+      // VOID invoices stay in the register (no gap in the number series)
+      // but carry zero value so they never add to taxable / GST totals.
+      .map((it) =>
+        it.voided
+          ? {
+              ...it,
+              billToName: `[VOID] ${it.billToName}`,
+              subTotal: 0,
+              cgstAmount: 0,
+              sgstAmount: 0,
+              total: 0,
+              items: it.items.map((x) => ({ ...x, qty: 0 })),
+            }
+          : it,
+      );
   }, [items, range, query]);
 
   const summary = useMemo(() => {
@@ -174,13 +189,14 @@ export default function GstStatementScreen() {
     let grand = 0;
     const customers = new Set<string>();
     for (const it of invoices) {
+      if (it.voided) continue;
       taxable += it.subTotal || 0;
       cgst += it.cgstAmount || 0;
       sgst += it.sgstAmount || 0;
       grand += it.total || 0;
       customers.add(it.customerId || it.billToName);
     }
-    return { taxable, cgst, sgst, grand, count: invoices.length, customers: customers.size };
+    return { taxable, cgst, sgst, grand, count: invoices.filter((x) => !x.voided).length, customers: customers.size };
   }, [invoices]);
 
   const effCgstPct = summary.taxable > 0 ? (summary.cgst / summary.taxable) * 100 : 0;

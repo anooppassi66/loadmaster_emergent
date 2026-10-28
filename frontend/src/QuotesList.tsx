@@ -13,9 +13,11 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listCustomers, listPayments, listQuotes, listTrips, saveQuote } from "./store";
+import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
+import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
+import { useAuth } from "./auth";
 import type { QuoteRecord, QuoteStatus } from "./types";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
@@ -33,7 +35,7 @@ import { useSyncedLoader } from "./sync";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
-type PayFilter = "all" | "unpaid" | "partial" | "paid";
+type PayFilter = "all" | "unpaid" | "partial" | "paid" | "void";
 
 const todayKey = () => {
   const n = new Date();
@@ -74,16 +76,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [payStatus, setPayStatus] = useState<Map<string, DebitStatus>>(new Map());
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
+  const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
+  const { user: me } = useAuth();
 
   const load = useCallback(async () => {
-    const list = await listQuotes();
+    const list = await listQuotes({ includeVoid: true });
     setItems(list);
     try {
       const [custs, trips, pays] = await Promise.all([listCustomers(), listTrips(), listPayments()]);
       const day = todayKey();
       const all = new Map<string, DebitStatus>();
       for (const c of custs) {
-        const inv = list.filter((q) => q.documentType === "invoice" && q.customerId === c.id);
+        const inv = list.filter((q) => q.documentType === "invoice" && !q.voided && q.customerId === c.id);
         if (!inv.length) continue;
         computeDebitStatus(
           c,
@@ -144,7 +148,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       if (effectiveType !== "all" && it.documentType !== effectiveType)
         return false;
       if (fixedType === "invoice") {
+        if (payFilter === "void") return !!it.voided;
         if (payFilter !== "all") {
+          if (it.voided) return false;
           const ps = payStatus.get(it.id);
           const tone = ps?.tone === "paid" ? "paid" : ps?.tone === "partial" ? "partial" : "unpaid";
           if (tone !== payFilter) return false;
@@ -169,7 +175,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     let received = 0;
     let due = 0;
     for (const it of items) {
-      if (it.documentType !== "invoice" || !(it.date || "").startsWith(ym)) continue;
+      if (it.documentType !== "invoice" || it.voided || !(it.date || "").startsWith(ym)) continue;
       const total = Number(it.total) || 0;
       const ps = payStatus.get(it.id);
       billed += total;
@@ -185,6 +191,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     quoteNumber: rec.number,
     quoteDate: rec.date,
     amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
+    voided: !!rec.voided,
     business: biz,
     billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
     placeOfSupply: rec.placeOfSupply,
@@ -373,7 +380,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         )}
         {fixedType === "invoice" ? (
           <View style={styles.statusFilterRow}>
-            {(["all", "unpaid", "partial", "paid"] as const).map((s) => (
+            {(["all", "unpaid", "partial", "paid", "void"] as const).map((s) => (
               <Pressable
                 key={s}
                 testID={`qh-pay-filter-${s}`}
@@ -384,7 +391,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   numberOfLines={1}
                   style={[styles.statusChipText, payFilter === s && styles.statusChipTextActive]}
                 >
-                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partly Paid" : "Paid"}
+                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partly Paid" : s === "paid" ? "Paid" : "Void"}
                 </Text>
               </Pressable>
             ))}
@@ -515,8 +522,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   : { bg: "#E2E8F0", fg: "#475569" };
             // Invoices linked to a customer show the ledger-computed payment
             // status (read-only); others keep the manual Draft/Sent/Paid tag.
-            const ps = isInvoice ? payStatus.get(rec.id) : undefined;
-            const statusColors = ps
+            const ps = isInvoice && !rec.voided ? payStatus.get(rec.id) : undefined;
+            const statusColors = rec.voided
+              ? { bg: "#FEE2E2", fg: "#991B1B" }
+              : ps
               ? ps.tone === "paid"
                 ? { bg: "#DCFCE7", fg: "#166534" }
                 : ps.tone === "partial"
@@ -556,8 +565,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
-                        onPress={ps ? undefined : () => cycleStatus(rec)}
-                        disabled={!!ps}
+                        onPress={ps || rec.voided ? undefined : () => cycleStatus(rec)}
+                        disabled={!!ps || !!rec.voided}
                         hitSlop={4}
                         style={[
                           styles.statusPill,
@@ -570,7 +579,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             { color: statusColors.fg },
                           ]}
                         >
-                          {ps ? ps.label : statusLabel}
+                          {rec.voided ? "VOID" : ps ? ps.label : statusLabel}
                         </Text>
                       </Pressable>
                     </View>
@@ -585,7 +594,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         <Text style={[styles.rowCust, styles.custLinkText]} numberOfLines={1}>
                           {rec.billToName}
                         </Text>
-                        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} />
+                        <Ionicons name="chevron-forward" size={13} color={colors.brandPrimary} style={styles.custLinkIcon} />
                       </Pressable>
                     ) : (
                       <Text style={styles.rowCust} numberOfLines={1}>
@@ -599,7 +608,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                   <View style={{ alignItems: "flex-end" }}>
                     <Text style={styles.rowTotalLabel}>TOTAL</Text>
-                    <Text style={styles.rowTotal}>
+                    <Text
+                      style={[
+                        styles.rowTotal,
+                        rec.voided && { textDecorationLine: "line-through", color: colors.muted },
+                      ]}
+                    >
                       {formatCurrency(rec.total)}
                     </Text>
                     <Text style={styles.rowItems}>
@@ -651,6 +665,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 ) : null}
 
+                {rec.voided ? (
+                  <Text style={styles.voidReason} numberOfLines={2} testID={`qh-void-reason-${rec.id}`}>
+                    VOID{rec.voidedAt ? ` on ${formatDate(rec.voidedAt)}` : ""}: {rec.voidReason || "—"}
+                  </Text>
+                ) : null}
                 <View style={styles.cardFoot}>
                   {ps && ps.tone !== "paid" ? (
                     <Text style={styles.dueText} testID={`qh-due-${rec.id}`}>
@@ -756,18 +775,37 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     shareWa(r);
                   },
                 },
-                {
-                  key: "edit",
-                  label: "Edit",
-                  icon: "✎",
-                  tone: "brand" as const,
-                  testID: `qh-edit-${menuRec.id}`,
-                  onPress: () => {
-                    const r = menuRec;
-                    setMenuRec(null);
-                    router.push(`/quote?editId=${r.id}`);
-                  },
-                },
+                ...(menuRec.voided
+                  ? []
+                  : [
+                      {
+                        key: "edit",
+                        label: "Edit",
+                        icon: "✎",
+                        tone: "brand" as const,
+                        testID: `qh-edit-${menuRec.id}`,
+                        onPress: () => {
+                          const r = menuRec;
+                          setMenuRec(null);
+                          router.push(`/quote?editId=${r.id}`);
+                        },
+                      },
+                    ]),
+                ...(menuRec.documentType === "invoice" && !menuRec.voided && me?.role !== "supervisor"
+                  ? [
+                      {
+                        key: "void",
+                        label: "Void Invoice",
+                        tone: "danger" as const,
+                        testID: `qh-void-${menuRec.id}`,
+                        onPress: () => {
+                          const r = menuRec;
+                          setMenuRec(null);
+                          setVoidRec(r);
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   key: "delete",
                   label: "Delete",
@@ -782,6 +820,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
               ]
             : []
         }
+      />
+
+      <VoidInvoiceSheet
+        rec={voidRec}
+        onClose={() => setVoidRec(null)}
+        onConfirm={async (r, reason) => {
+          setVoidRec(null);
+          try {
+            await voidInvoice(r.id, reason, me?.id);
+            toast.success(`${formatInvNo(r.number)} voided`);
+          } catch (e: any) {
+            toast.show(e?.message || "Couldn't void the invoice", "error");
+          }
+          load();
+        }}
       />
 
       {/* In-app document preview — opened from the eye "Preview" action.
@@ -1160,8 +1213,10 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
-  custLink: { flexDirection: "row", alignItems: "center", gap: 2, alignSelf: "flex-start", maxWidth: "100%" },
-  custLinkText: { color: colors.brandPrimary, flexShrink: 1 },
+  custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 3 },
+  voidReason: { fontSize: 11.5, fontWeight: "700", color: colors.error, marginTop: spacing.sm },
+  custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
+  custLinkIcon: { alignSelf: "center" },
   bizBanner: {
     flexDirection: "row",
     alignItems: "center",

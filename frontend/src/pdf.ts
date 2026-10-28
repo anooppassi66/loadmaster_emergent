@@ -1505,6 +1505,8 @@ export type QuoteInput = {
   quoteDate: string; // "YYYY-MM-DD"
   /** Already settled against this invoice (from the ledger) → Balance Due = total − paid. */
   amountPaid?: number;
+  /** VOID invoice → big diagonal "VOID" watermark on the document. */
+  voided?: boolean;
   business: {
     name: string;
     address: string;
@@ -1723,6 +1725,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
+  ${input.voided ? `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:120px;font-weight:900;color:rgba(220,38,38,0.18);transform:rotate(-30deg);pointer-events:none;z-index:999;letter-spacing:12px">VOID</div>` : ""}
   <div class="container">
     <div class="head">
       <div>
@@ -1742,7 +1745,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div class="doc-right">
         <h1 class="doc-title">${esc(docTitle)}</h1>
         <div class="doc-no"># ${esc(formatInvNo(quoteNumber))}</div>
-        ${isInvoice ? `<div class="bd-head"><div class="lbl">Balance Due</div><div class="val">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</div></div>` : ""}
+        ${isInvoice && !input.voided ? `<div class="bd-head"><div class="lbl">Balance Due</div><div class="val">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</div></div>` : ""}
       </div>
     </div>
 
@@ -1782,7 +1785,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         ${isBos ? "" : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">Total</td><td class="v">₹${fmt(total)}</td></tr>
-        ${isInvoice ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
+        ${isInvoice && !input.voided ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
       </table>
     </div>
 
@@ -1833,6 +1836,7 @@ export function buildQuoteSummary(input: QuoteInput): string {
     `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return [
     `*${input.business.name} — Quote*`,
+    input.voided ? "*** VOID — this invoice is cancelled ***" : "",
     `Quote #: ${formatInvNo(input.quoteNumber)}`,
     `Date: ${formatDate(input.quoteDate + "T00:00:00")}`,
     "-------------------",

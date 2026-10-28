@@ -3311,11 +3311,21 @@ def make_crud(name: str, collection: str, ModelCls):
         oid: str,
         body: Dict[str, Any],
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+        me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
         target = await db[collection].find_one({"id": oid})
         if not target:
             raise HTTPException(404, f"{name[:-1]} not found")
+        # A VOID GST invoice is a frozen record — no further edits.
+        if collection == "quotes" and target.get("voided") and (
+            set(body.keys()) - {"voided", "voidReason", "voidedAt", "voidedBy", "updatedAt"}
+            or body.get("voided") is False
+        ):
+            raise HTTPException(409, "This invoice is VOID and can't be changed")
+        who = me or actor or {}
+        if collection == "quotes" and "voided" in body and who.get("role") not in ("admin", "super_admin"):
+            raise HTTPException(403, "Only the business owner can void an invoice")
         body.pop("id", None)
         # No driver assignment for businesses without the Drivers module.
         if collection == "trips" and body.get("driverId") and \

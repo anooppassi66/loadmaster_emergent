@@ -278,7 +278,7 @@ export default function QuoteScreen() {
         try {
           const isInv = params.type === "invoice";
           const prefix = isInv ? (biz.gstRegistered ? "INV" : "BOS") : "QT";
-          const qs = await listQuotes();
+          const qs = await listQuotes({ includeVoid: true });
           const re = new RegExp(`^${prefix}-?0*(\\d+)$`, "i");
           const max = qs.reduce((m, q) => {
             const mt = (q.number || "").match(re);
@@ -303,6 +303,13 @@ export default function QuoteScreen() {
       const q = await getQuote(id);
       if (!q) return;
       const isEdit = !!params.editId;
+      if (isEdit && q.voided) {
+        // A VOID invoice is a frozen record — never editable.
+        toast.show("This invoice is VOID and can't be edited", "error");
+        if (router.canGoBack()) router.back();
+        else router.replace("/invoices" as any);
+        return;
+      }
       if (isEdit) {
         setEditingId(q.id);
         setExistingNumber(q.number);
@@ -440,7 +447,7 @@ export default function QuoteScreen() {
       // Duplicate guard (client rule, Oct 2026): never reuse an existing
       // invoice/quote number — checked against the local cache (offline-
       // first) before saving.
-      const clash = (await listQuotes()).find(
+      const clash = (await listQuotes({ includeVoid: true })).find(
         (q) =>
           q.id !== params.editId &&
           (q.number || "").trim().toUpperCase() === typedNumber.toUpperCase(),

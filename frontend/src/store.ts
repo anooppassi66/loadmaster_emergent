@@ -837,11 +837,14 @@ export async function getBhattaSummary(
 }
 
 // ------------------ Quotes / Invoices ------------------
-export async function listQuotes(): Promise<QuoteRecord[]> {
+/** Quotes/invoices of my business. VOID invoices are excluded unless asked
+ *  for — they never count in balances, totals, loads or allocations. */
+export async function listQuotes(opts?: { includeVoid?: boolean }): Promise<QuoteRecord[]> {
   const list = await readList<QuoteRecord>(K.quotes);
   const scope = await getMyAdminScope();
+  const scoped = filterByAdminScope(list, scope).filter((q) => opts?.includeVoid || !q.voided);
   // Newest-created quote first so freshly generated docs land at the top.
-  return filterByAdminScope(list, scope).sort((a, b) => {
+  return scoped.sort((a, b) => {
     const ca = a.createdAt || "";
     const cb = b.createdAt || "";
     if (ca !== cb) return ca < cb ? 1 : -1;
@@ -887,11 +890,49 @@ export async function saveQuote(
   pushEntity("quotes", rec);
   return rec;
 }
+/**
+ * VOID a GST invoice (never delete it): the record keeps its number, date,
+ * customer and GST details and is marked voided with reason/time/user.
+ * Trips billed on it return to "unbilled"; payments linked to it are kept
+ * but unlinked, so they stay on the customer's account as credit.
+ */
+export async function voidInvoice(id: string, reason: string, byUserId?: string | null): Promise<void> {
+  const list = await readList<QuoteRecord>(K.quotes);
+  const patch = {
+    voided: true,
+    voidReason: reason.trim(),
+    voidedAt: new Date().toISOString(),
+    voidedBy: byUserId || null,
+  };
+  await writeList(
+    K.quotes,
+    list.map((q) => (q.id === id ? { ...q, ...patch, updatedAt: patch.voidedAt } : q)),
+  );
+  pushUpdate("quotes", id, patch);
+  const pays = await listAllPaymentsRaw();
+  const linkedPays = pays.filter((p) => p.invoiceId === id);
+  if (linkedPays.length > 0) {
+    await writeList(K.payments, pays.map((p) => (p.invoiceId === id ? { ...p, invoiceId: null } : p)));
+    for (const p of linkedPays) pushUpdate("payments", p.id, { invoiceId: null });
+  }
+  await releaseInvoicedTrips(id);
+}
+
+/** Amount already settled on an invoice through payments linked to it. */
+export async function linkedPaymentsTotal(invoiceId: string): Promise<number> {
+  const pays = await listAllPaymentsRaw();
+  return pays.filter((p) => p.invoiceId === invoiceId).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+}
+
 export async function deleteQuote(id: string): Promise<void> {
   const list = await readList<QuoteRecord>(K.quotes);
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);
+  await releaseInvoicedTrips(id);
+}
+
+async function releaseInvoicedTrips(id: string): Promise<void> {
   // Release trips billed on this invoice back to "uninvoiced" — otherwise
   // their debit stays hidden from the GST ledger forever after the
   // invoice is gone, silently understating the customer's balance.

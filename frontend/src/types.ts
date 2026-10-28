@@ -644,6 +644,11 @@ export type QuoteRecord = {
   sgstAmount: number;
   total: number;
   notes?: string;
+  /** VOID GST invoice — kept for the record, excluded from all totals. */
+  voided?: boolean;
+  voidReason?: string;
+  voidedAt?: string;
+  voidedBy?: string | null;
   createdAt?: string;
   updatedAt?: string;
 };

@@ -1,0 +1,44 @@
+{
+  "summary": "Tested Void GST Invoice end-to-end as Ravi (9666505054/2288) at 390x844, plus backend tests. Setup was done through the API: TEST_ GST invoice INV-001 for Raky (2 lines, Rs 2,625) and a Rs 1,000 partial payment linked to it. FRONTEND, all requested flows passed: (1) The ⋯ menu shows View Customer Ledger, Share on WhatsApp, Edit, Void Invoice and Delete. (2) The void sheet shows the reason chips, the void-reason field and the paid note 'Rs 1,000.00 already received...'. void-confirm stays disabled when the reason is empty or 'ab', and Cancel closes the sheet. (3) After voiding, the card shows a VOID pill, a struck-through total and 'VOID on 28/10/2026: <reason>', with no Due. The status pill is disabled and tapping it changes nothing. The menu no longer has Edit or Void; WhatsApp and Delete are still there. (4) Filters: Void shows only the void invoice; Unpaid, Paid and Partly Paid exclude it. THIS MONTH is hidden when only the void invoice exists. With a second active invoice of Rs 1,050 it shows Billed 1,050, Received 1,000, Due 50. (5) Home TOTAL DEBIT went from 3,09,067.80 to 3,11,692.80 after the invoice was created and back to 3,09,067.80 after the void. TOTAL TRIPS went 19 → 21 → 19. Credit stayed at 6,000 because the payment is kept. (6) Raky's ledger shows debit 0, credit 1,000, net Rs 1,000 'Raky gets refund', and payment #031 is still in history. In the backend the payment's invoiceId was set to null and the payment was not deleted. A later invoice picked up that credit automatically (FIFO). (7) The GST Report lists INV-001 as '[VOID] Raky' at Rs 0.00, and the summary shows 0 invoices / Rs 0. (8) Preview shows the diagonal VOID watermark. (9) /quote?editId=<voidId> shows the toast 'This invoice is VOID and can't be edited'. (10) The next auto number is INV-073 from the server counter, so the void number is not reused. (11) Deleting the void invoice still works. BACKEND (9/11 passed): an admin void keeps number, date, customer, GST and items. PATCH of notes, status:paid, total, or items on a VOID invoice returns 409. A supervisor sending Bearer + X-User-Id (the normal frontend headers) gets 403 when voiding. FAILED: (a) a supervisor sending only the Bearer token, without X-User-Id, can void (200); (b) PATCH {voided:false} un-voids an invoice (200). All TEST_ data was cleaned up.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/quotes/{id}", "issue": "The supervisor 403 guard uses `actor` from require_active_user. That function reads only the X-User-Id header and ignores the Bearer session. A supervisor who sends only their Bearer token, or leaves the header out or spoofs it, gets 200 when voiding. Derive the actor from session_user (Bearer) for this guard. Reference: server.py:3313-3325, 227-257", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/quotes/{id}", "issue": "The allowed keys on a VOID invoice (voided, voidReason, voidedAt, voidedBy, updatedAt) include `voided`, so PATCH {voided:false} un-voids it (200). Decide whether un-void is allowed. If not, return 409 when target.voided is set and body.voided is falsy. Reference: server.py:3320-3323"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "VOID invoice PDF/Preview", "issue": "The preview of a voided invoice still shows 'Balance Due Rs 2,625.00' twice, in the header box and the totals table. The void unlinks payments, so amountPaid is 0. A VOID document should show Balance Due 0 or 'VOID' instead. Reference: src/pdf.ts:1748,1788", "testID": "qh-preview-<id>", "priority": "MEDIUM"},
+      {"component": "quote.tsx void-edit guard", "issue": "When /quote?editId=<voidId> is opened with no navigation history (deep link or refresh), router.back() does nothing. The console logs \"The action 'GO_BACK' was not handled\" and the user stays on a blank new-invoice form. Fall back to router.replace('/invoices') when !router.canGoBack(). Reference: app/quote.tsx:306-310", "testID": "", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Share VOID invoice on WhatsApp", "issue": "buildQuoteSummary has no VOID marker. The WhatsApp text for a voided invoice reads like a normal bill ('Quote' header, full total). Add a 'VOID' line or hide Share for void invoices. Reference: src/pdf.ts:1829", "affected_testIDs": ["qh-wa-<id>"]},
+      {"flow": "Void confirm", "issue": "onConfirm calls `await voidInvoice(...)` without try/catch. A failure would be an unhandled rejection with no error toast. Reference: src/QuotesList.tsx:828-833", "affected_testIDs": ["void-confirm"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_127_void_invoice.py", "/app/backend/tests/iter127_helper.py", "/app/test_reports/pytest/iter127.xml"],
+  "action_items": [
+    "HIGH: In PATCH /api/quotes, check the supervisor-void role with the Bearer session user (session_user), not with the X-User-Id-only require_active_user actor.",
+    "Decide whether un-void is allowed. If not, reject PATCH {voided:false} on a voided quote with 409.",
+    "pdf.ts: for input.voided, show Balance Due as Rs 0 or VOID, not the full total.",
+    "quote.tsx void guard: use router.canGoBack() ? router.back() : router.replace('/invoices').",
+    "WhatsApp share of a VOID invoice: mark it VOID in the summary text, or hide the option.",
+    "Wrap the VoidInvoiceSheet onConfirm call in try/catch and show an error toast."
+  ],
+  "critical_code_review_comments": [
+    "voidInvoice sets payment invoiceId to null, so a VOID invoice no longer records how much was paid on it. If the history matters for audit, consider storing voidedPaidAmount on the quote.",
+    "voidInvoice releases the trips that were billed on the invoice back to unbilled, so their debit comes back in the ledger. This is intended, but worth confirming with the user.",
+    "Files above 700 lines: QuotesList.tsx (1353), store.ts (4060), server.py (4518), quote.tsx (1365). Consider splitting them."
+  ],
+  "updated_files": ["/app/frontend/src/VoidInvoiceSheet.tsx (added testID void-chip-<index> to the reason chips)"],
+  "success_rate": {"backend": "82% (9/11)", "frontend": "100% of requested flows (2 minor UI issues found)"},
+  "seed_data_creation": "Through the API: quote test127-ui-inv (INV-001), test127-ui-inv2 (TEST-INV-2) and payment test127-ui-pay for Raky. All deleted afterwards. The pytest creates and deletes its own TEST_Sup127 supervisor and test127-* quote.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter127_helper.py setup|show|cleanup. It deletes only TEST_127 / test127* data and does not touch Raky's other payments. The invoice counter (server) is at about 72, so the next auto number is INV-073. The void sheet's reason chips have testIDs void-chip-0..3. Pytest needs -n0 if xdist args clash. require_active_user identity comes only from X-User-Id.",
+  "rca_of_issue": "Supervisor void bypass: _update takes actor = Depends(require_active_user). That dependency resolves the user only from the X-User-Id header (server.py:227) and never from the Bearer token, so without the header actor=None and the role check is skipped."
+}
