@@ -1,0 +1,33 @@
+{
+  "summary": "Iteration 129 tested the redesigned Invoices list cards in QuotesList.tsx (frontend only), logged in as Super Admin Sandeep with a trusted deviceId. Checked 7 real invoices plus two temporary TEST_ records (a bill-of-supply invoice for ₹1,25,400 and one quote, both deleted afterwards) at widths 320, 360, 390, 412 and 430. PASSED: Row 1 keeps the number and status pill (DUE TODAY, PARTIALLY PAID, PAID, VOID, SENT) on one line at every width (pill text height 11px, no wrapping). The INVOICE badge is hidden and the BILL OF SUPPLY badge appears when applicable. The customer link with chevron ellipsizes long names and the chevron stays inside the card. Row 3 shows date · N items · GSTIN on one line. The footer shows TOTAL, a divider and DUE in red for unpaid or partial invoices. The voided invoice shows a struck-through total and 'VOID on 28/10/2026: Order cancelled'. Preview is icon-only (40x40) below 400px and shows the 'Preview' label from 412px. The page never scrolls sideways. The 'Partial' chip is not truncated at 320px. All 5 filters return the correct rows. Preview opens the invoice preview and the more button opens the action sheet (Ledger, WhatsApp, Edit, Void, Delete). Tapping the customer name opens /customer/<id>?highlight=<invoiceId>. The quote card shows the QUOTE badge, item lines and status cycling (DRAFT to SENT). FAILED: footer amounts are cut off with '…' on narrow cards because adjustsFontSizeToFit does nothing on react-native-web.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice card footer TOTAL/DUE amounts", "issue": "At 320px the real invoice INV-005 shows '₹21,00…' and '₹16,00…' (text needs 84px and 81px, only 72px and 69px are available). With lakh-size amounts injected (TOTAL ₹1,25,400.00, DUE ₹98,750.50) the amounts are also cut off at 360px (needs 98px, has 96px) and at 412px (needs 98px, has 90px; the 'Preview' label returns at 400px and above and takes the space). The ₹1,25,400.00 total fits only when it is alone with no DUE column. The cause is that adjustsFontSizeToFit is ignored on web, so numberOfLines=1 just truncates. Reference: QuotesList.tsx:655-678, styles amtRow/amtCol/rowTotal/dueText around lines 1101-1126, compactFoot at line 56.", "testID": "qh-due-<id>", "priority": "HIGH"},
+      {"component": "THIS MONTH summary", "issue": "At 320px Billed shows '₹1,46,72…' and Due shows '₹1,41,722…' (cut off; this happened while the ₹1,25,400 TEST_ invoice was seeded). MonthCell uses adjustsFontSizeToFit, which does nothing on web. Reference: QuotesList.tsx:954.", "testID": "qh-month-billed", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices filter chips", "issues": ["The chips are 26px tall, below the 44px minimum touch target (no hitSlop is set)."]},
+      {"screen": "Invoice action sheet", "issues": ["The Edit row label is '✎ Edit' with an inline unicode glyph, while no other row has an icon. This is inconsistent."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_invoice_card_test.py"],
+  "action_items": [
+    "Fix footer amount truncation on narrow cards. Options: drop adjustsFontSizeToFit and pick the font size from width or text length (for example 13px when the width is under 380 or the text is longer than 9 characters); cut the amtRow gap from spacing.md (16) to 8-10; and/or raise the compactFoot breakpoint to around 440 so Preview stays icon-only at 412 and 430. Re-check with ₹1,25,400.00 / ₹98,750.50 at widths 320-430.",
+    "Apply the same fix to the MonthCell values in the THIS MONTH card at 320px.",
+    "Optional: add hitSlop to the filter chips (qh-pay-filter-*) so the touch target reaches 44px."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is 1361 lines, well over the 700-line guideline. Extract the invoice card (InvoiceCard.tsx) and the action sheet into their own files.",
+    "adjustsFontSizeToFit is native-only; on web numberOfLines=1 ends in an ellipsis, so it cannot be relied on to keep amounts readable."
+  ],
+  "updated_files": ["/app/backend/tests/seed_invoice_card_test.py (new helper that seeds and cleans up TEST_ records; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "90%"},
+  "seed_data_creation": "Created TEST_ quote QT-TEST01 and TEST_ bill-of-supply invoice INV-TEST99 (₹1,25,400) through POST /api/quotes and deleted both afterwards (python3 tests/seed_invoice_card_test.py seed|cleanup).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL from EXPO_PUBLIC_BACKEND_URL. Set localStorage gsm:device_id=e2e-test-device-1 before /login. Real data has 7 invoices; INV-005 (id inv-mvryswap) is PARTIALLY PAID with total ₹21,000 and due ₹16,007.35, and is the one that truncates at 320px. The voided invoice is mvroyssc-8cj8019. /quotes has no quotes unless you seed them. To find truncation, compare scrollWidth with clientWidth on the amount Text nodes (div[dir=auto]) inside the card footer.",
+  "rca_of_issue": "The footer amtRow has flex:1 and shares the row with Preview (40px when compact, 104px with label) and More (40px), plus 8px gaps. The two amount columns are also separated by 16px gaps and a 1px divider. At 320 the card content is about 264px, leaving about 135px for two monospace 15px amounts that need about 165px. adjustsFontSizeToFit has no effect on react-native-web, so the text gets an ellipsis instead of shrinking."
+}

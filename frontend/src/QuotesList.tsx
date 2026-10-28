@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
@@ -51,6 +52,10 @@ const todayKey = () => {
 export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Narrow phones: Preview button collapses to an icon so amounts never squeeze.
+  const winW = useWindowDimensions().width;
+  const compactFoot = winW < 440;
+  const amtSize = { fontSize: winW < 360 ? 13 : winW < 400 ? 14 : 15 };
   const toast = useToast();
   const [items, setItems] = useState<QuoteRecord[]>([]);
   const [tab, setTab] = useState<Tab>("all");
@@ -391,7 +396,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   numberOfLines={1}
                   style={[styles.statusChipText, payFilter === s && styles.statusChipTextActive]}
                 >
-                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partly Paid" : s === "paid" ? "Paid" : "Void"}
+                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partial" : s === "paid" ? "Paid" : "Void"}
                 </Text>
               </Pressable>
             ))}
@@ -540,29 +545,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 style={styles.card}
                 testID={`qh-row-${rec.id}`}
               >
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.rowNoWrap}>
-                      <Text style={styles.rowNumber}>{formatInvNo(rec.number)}</Text>
-                      <View
-                        style={[
-                          styles.badge,
-                          isInvoice
-                            ? { backgroundColor: "#DBEAFE" }
-                            : { backgroundColor: "#DBEAFE" },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.badgeText,
-                            {
-                              color: isInvoice ? "#1E40AF" : "#1E40AF",
-                            },
-                          ]}
-                        >
-                          {isInvoice ? (rec.billOfSupply ? "BILL OF SUPPLY" : "INVOICE") : "QUOTE"}
+                {/* Row 1: number (+ doc type when useful) on the left, status on the right */}
+                <View style={styles.cardTop}>
+                  <View style={styles.numRow}>
+                    <Text style={styles.rowNumber} numberOfLines={1}>{formatInvNo(rec.number)}</Text>
+                    {fixedType !== "invoice" || rec.billOfSupply ? (
+                      <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
+                        <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
+                          {isInvoice ? (rec.billOfSupply ? (winW < 400 ? "BOS" : "BILL OF SUPPLY") : "INVOICE") : "QUOTE"}
                         </Text>
                       </View>
+                    ) : null}
+                  </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
                         onPress={ps || rec.voided ? undefined : () => cycleStatus(rec)}
@@ -582,7 +576,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           {rec.voided ? "VOID" : ps ? ps.label : statusLabel}
                         </Text>
                       </Pressable>
-                    </View>
+                  <Pressable
+                    testID={`qh-more-${rec.id}`}
+                    onPress={() => setMenuRec(rec)}
+                    style={styles.moreBtn}
+                    hitSlop={8}
+                    accessibilityLabel="More actions"
+                  >
+                    <Ionicons name="ellipsis-vertical" size={16} color={colors.onSurfaceSecondary} />
+                  </Pressable>
+                </View>
+                {/* Row 2: customer (full width) + date · GSTIN · items */}
                     {rec.customerId ? (
                       <Pressable
                         testID={`qh-cust-link-${rec.id}`}
@@ -601,27 +605,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         {rec.billToName}
                       </Text>
                     )}
-                    <Text style={styles.rowMeta}>
+                    <Text style={styles.rowMeta} numberOfLines={1}>
                       {formatDate(rec.date + "T00:00:00")}
-                      {rec.billToGstin ? `  ${rec.billToGstin}` : ""}
+                      {`  ·  ${rec.items.length} item${rec.items.length === 1 ? "" : "s"}`}
+                      {rec.billToGstin ? `  ·  ${rec.billToGstin}` : ""}
                     </Text>
-                  </View>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={styles.rowTotalLabel}>TOTAL</Text>
-                    <Text
-                      style={[
-                        styles.rowTotal,
-                        rec.voided && { textDecorationLine: "line-through", color: colors.muted },
-                      ]}
-                    >
-                      {formatCurrency(rec.total)}
-                    </Text>
-                    <Text style={styles.rowItems}>
-                      {rec.items.length} item
-                      {rec.items.length === 1 ? "" : "s"}
-                    </Text>
-                  </View>
-                </View>
 
                 {/* Line items — quick glance at what's on this invoice/quote
                     without opening it. Shows up to 3 items with qty × rate
@@ -670,31 +658,49 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     VOID{rec.voidedAt ? ` on ${formatDate(rec.voidedAt)}` : ""}: {rec.voidReason || "—"}
                   </Text>
                 ) : null}
+                {/* Footer: Total | Due on the left, actions on the right */}
                 <View style={styles.cardFoot}>
-                  {ps && ps.tone !== "paid" ? (
-                    <Text style={styles.dueText} testID={`qh-due-${rec.id}`}>
-                      Due {formatCurrency(ps.due)}
-                    </Text>
-                  ) : (
-                    <View style={{ flex: 1 }} />
-                  )}
+                  <View style={styles.amtRow}>
+                    <View style={styles.amtCol}>
+                      <Text style={styles.rowTotalLabel}>TOTAL</Text>
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[
+                          styles.rowTotal,
+                          amtSize,
+                          rec.voided && { textDecorationLine: "line-through", color: colors.muted },
+                        ]}
+                      >
+                        {formatCurrency(rec.total)}
+                      </Text>
+                    </View>
+                    {ps && ps.tone !== "paid" ? (
+                      <>
+                        <View style={styles.amtDivider} />
+                        <View style={styles.amtCol}>
+                          <Text style={styles.rowTotalLabel}>DUE</Text>
+                          <Text
+                            style={[styles.dueText, amtSize]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                            testID={`qh-due-${rec.id}`}
+                          >
+                            {formatCurrency(ps.due)}
+                          </Text>
+                        </View>
+                      </>
+                    ) : null}
+                  </View>
                   <Pressable
                     testID={`qh-preview-${rec.id}`}
                     onPress={() => openPreview(rec)}
-                    style={styles.previewBtn}
+                    style={[styles.previewBtn, compactFoot && styles.previewBtnCompact]}
                     hitSlop={4}
+                    accessibilityLabel="Preview"
                   >
-                    <Ionicons name="eye-outline" size={16} color={colors.brand} />
-                    <Text style={styles.previewBtnText}>Preview</Text>
-                  </Pressable>
-                  <Pressable
-                    testID={`qh-more-${rec.id}`}
-                    onPress={() => setMenuRec(rec)}
-                    style={styles.moreBtn}
-                    hitSlop={4}
-                    accessibilityLabel="More actions"
-                  >
-                    <Ionicons name="ellipsis-horizontal" size={18} color={colors.onSurfaceSecondary} />
+                    <Ionicons name="eye-outline" size={18} color={colors.brand} />
+                    {compactFoot ? null : <Text style={styles.previewBtnText}>Preview</Text>}
                   </Pressable>
                 </View>
               </View>
@@ -945,10 +951,16 @@ function MonthCell({
   color: string;
   testID: string;
 }) {
+  const w = useWindowDimensions().width;
   return (
     <View style={{ flex: 1 }}>
       <Text style={styles.monthLabel}>{label}</Text>
-      <Text style={[styles.monthValue, { color }]} numberOfLines={1} adjustsFontSizeToFit testID={testID}>
+      <Text
+        style={[styles.monthValue, { color }, w < 360 ? { fontSize: 12 } : w < 400 ? { fontSize: 13 } : null]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        testID={testID}
+      >
         {formatCurrency(value)}
       </Text>
     </View>
@@ -1043,16 +1055,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     padding: spacing.md,
   },
-  cardHeader: {
+  cardTop: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: spacing.sm,
+    gap: spacing.sm,
   },
-  rowNoWrap: {
+  numRow: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    flexWrap: "wrap",
+    minWidth: 0,
   },
   rowNumber: {
     fontSize: 14,
@@ -1085,14 +1099,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     color: colors.onSurface,
-    marginTop: 3,
+    marginTop: 8,
   },
   rowMeta: {
     fontSize: 11,
     color: colors.muted,
-    marginTop: 2,
+    marginTop: 4,
     fontWeight: "600",
   },
+  amtRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
+  amtCol: { flexShrink: 1, minWidth: 0 },
+  amtDivider: { width: 1, alignSelf: "stretch", backgroundColor: colors.divider },
   rowTotalLabel: {
     fontSize: 9,
     color: colors.muted,
@@ -1106,22 +1123,17 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     marginTop: 2,
   },
-  rowItems: {
-    fontSize: 10,
-    color: colors.muted,
-    marginTop: 2,
-    fontWeight: "700",
-  },
   cardFoot: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    paddingTop: spacing.sm,
-    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+    marginTop: spacing.md,
   },
-  dueText: { flex: 1, fontSize: 12.5, fontWeight: "800", color: colors.error },
+  dueText: { fontSize: 15, fontWeight: "900", color: colors.error, fontFamily: monoFont, marginTop: 2 },
+  previewBtnCompact: { width: 40, paddingHorizontal: 0, justifyContent: "center" },
   previewBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1133,9 +1145,9 @@ const styles = StyleSheet.create({
   },
   previewBtnText: { fontSize: 13, fontWeight: "800", color: colors.brand },
   moreBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
@@ -1213,7 +1225,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: -0.2,
   },
-  custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 3 },
+  custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
   voidReason: { fontSize: 11.5, fontWeight: "700", color: colors.error, marginTop: spacing.sm },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },

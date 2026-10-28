@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the iteration_129 footer truncation fix in QuotesList.tsx, logged in as Sandeep with a trusted deviceId. PASSED: At widths 320, 360, 390, 412 and 430, none of the 8 invoice cards had a truncated ₹ amount (scrollWidth <= clientWidth). This held for the real INV-005 (₹21,000.00 / ₹16,007.35), for the seeded TEST_ INV-TEST99 (₹1,25,400.00), and when INV-005's amounts were replaced in the DOM with ₹1,25,400.00 TOTAL and ₹98,750.50 DUE. Amount font size follows the width as intended: 13px at 320, 14px at 360 and 390, 15px at 412 and 430. The top row keeps number, status pill and more button (32x32, hitSlop 8) on one line at every width, with no overlap and the button inside the card. Preview is icon-only (40x40) at all tested widths, since all are under 440. No sideways scrolling. The more button opens the action sheet (Ledger, WhatsApp, Edit, Void, Delete, Cancel). Preview opens the invoice preview and closes again. The customer link goes to /customer/mvrmeseh-d01c9a3?highlight=inv-mvryswap. /quotes regression passed: the QUOTE badge, item line and footer show without truncation at 320 and 390, status cycles DRAFT to SENT, and the more sheet opens. REMAINING: at 320px the invoice number of a bill-of-supply invoice is cut off ('INV-TES…') because of the BILL OF SUPPLY badge, and the THIS MONTH Billed/Due values are still cut off at 320px (carried over from iteration_129, not fixed).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice card top row (bill of supply)", "issue": "At 320px the number of the bill-of-supply invoice 'INV-TEST99' shows as 'INV-TES…' because the BILL OF SUPPLY badge, status pill and more button leave too little room. Regular invoices are fine. Options: shorten the badge to 'BoS' below 360px, move the badge to row 2, or give the number flexShrink 0 and let the badge shrink. Reference: QuotesList.tsx:550-558.", "testID": "qh-row-<id>", "priority": "MEDIUM"},
+      {"component": "THIS MONTH summary", "issue": "Still cut off at 320px: Billed '₹1,46,72…' and Due '₹1,41,722…' (with the ₹1,25,400 TEST_ invoice seeded). MonthCell still relies on adjustsFontSizeToFit, which does nothing on web. Reference: QuotesList.tsx:957.", "testID": "qh-month-billed / qh-month-due", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice action sheet", "issues": ["The Edit row still has a '✎' glyph while no other row has an icon (carried over)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_invoice_card_test.py"],
+  "action_items": [
+    "Stop the invoice number truncating at 320px when the BILL OF SUPPLY badge is shown: shorten the badge or move it to row 2 on narrow widths.",
+    "Apply width-based font sizing (like amtSize) to the MonthCell values so they fit at 320px.",
+    "Optional: remove the '✎' glyph from the Edit row in the action sheet for consistency."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is still 1364 lines; extract InvoiceCard and the action sheet into their own files.",
+    "adjustsFontSizeToFit is still set on the footer and MonthCell Text; it is ignored on web and can be removed now that amtSize handles sizing."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95%"},
+  "seed_data_creation": "Seeded TEST_ QT-TEST01 and INV-TEST99 (₹1,25,400) with seed_invoice_card_test.py seed; both deleted afterwards with cleanup (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the seed helper with EXPO_PUBLIC_BACKEND_URL exported. INV-005 (inv-mvryswap) is the partial invoice with a DUE column; to test large amounts, set the text of qh-due-<id> and of the element after the 'TOTAL' label, then compare scrollWidth with clientWidth.",
+  "rca_of_issue": "The footer fix works: the more button moved to the top row, the amtRow gap is now 10, and the width-based amtSize gives enough room for amounts like ₹1,25,400.00 / ₹98,750.50 even at 320px."
+}
