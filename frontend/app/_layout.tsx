@@ -19,6 +19,7 @@ import {
 } from "../src/subscriptionStatus";
 import { setSyncOnDisabled } from "../src/sync";
 import { ToastProvider, useToast } from "../src/Toast";
+import { GlobalLoadingOverlay } from "../src/GlobalLoadingOverlay";
 import { OfflineBanner } from "../src/OfflineBanner";
 import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
@@ -466,6 +467,7 @@ export default function RootLayout() {
           {/* Base overlay layer — toasts / alerts land here when no
               Modal is open; otherwise in the top-most Modal's outlet. */}
           <OverlayOutlet />
+          <GlobalLoadingOverlay />
         </ToastProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
