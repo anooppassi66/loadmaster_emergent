@@ -792,6 +792,8 @@ class Quote(BaseModel):
     sgstAmount: float = 0
     total: float = 0
     notes: Optional[str] = ""
+    # Convert-from-trips invoice: trips to bill when it stops being a draft.
+    pendingTripIds: Optional[List[str]] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 

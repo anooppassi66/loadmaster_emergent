@@ -1,0 +1,22 @@
+{
+  "summary": "Retest of the iteration_143 pendingTripIds race fix. VERIFIED FIXED. Tested in the UI at 375x667, logged in as Task 6363636363 with device e2e-test-device-1, using 5 TEST_Conv customers (2 trips each: ₹2,000 + ₹3,000, 5% GST, invoice total ₹5,250). (1) Convert → Save Draft → /invoices ⋮ Mark as Sent → confirm, repeated 3 times (INV-010, 011, 012). Each time the server (Mongo quotes doc) had status=sent and pendingTripIds=[], and both trips had invoicedInInvoiceId set to the invoice id. backend.out.log shows exactly ONE PATCH /api/quotes/<id> per Mark as Sent (before the fix there were two racing PATCHes). After a fresh re-login and sync, the device copy (localStorage gsm:quotes) also has status sent and pendingTripIds []. (2) Create & Send (convert-confirm, INV-013): the server copy has status sent, pendingTripIds [] and both trips linked. Only the create request was sent, no PATCH. (3) Draft → /quote?editId → Save as Sent (quote-save-invoice-pdf, INV-014): status sent, pendingTripIds [], trips linked, a single PATCH. (4) Ledger for customer E shows Net Balance ₹5,250 (the trip amounts were replaced by the invoice total). Code review: saveQuote now runs linkPendingTrips (which calls updateTrip for each trip) before writeList and pushUpdate, and sends one record with pendingTripIds: []. Correct.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter143_convert_draft_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Still open from iteration_143 (not retested, optional): QuotesList cycleStatus paid→draft, and editing a reserved trip while its draft exists."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (5/5 sent transitions clean: 3x Mark as Sent, 1x Create & Send, 1x edit → Save as Sent; device sync clean; ledger correct)"},
+  "seed_data_creation": "Created TEST_Conv RA–RE (Task tenant) with 2 trips each, and invoices INV-010 to INV-014. All removed: quotes, trips and customers deleted via API, and customer tombstones hard-deleted in Mongo. Restored invoiceCounter to 9 and counters dc:mvrlsc83-iyunfoj to 7. The TEST_ customer count is back to 56, the same as before the run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helper: python /app/backend/tests/iter143_convert_draft_helper.py create|state|cleanup|settings|setcounter. Server quote state can be read in the browser with fetch('/api/quotes') and the Bearer token from localStorage gsm_session_token. Device quotes are in localStorage 'gsm:quotes'. Restore counters dc:mvrlsc83-iyunfoj to 7 afterwards.",
+  "rca_of_issue": "The race from iteration_143 is resolved. linkPendingTrips now returns the record with pendingTripIds cleared, and saveQuote pushes that one record, so each status change sends a single PATCH."
+}

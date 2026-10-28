@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Convert-to-GST-Invoice Draft / Create & Send flows in the UI (375x667, Task 6363636363) using 3 TEST_ GST customers, each with 2 published trips (₹2,000 + ₹3,000, 5% GST, invoice total ₹5,250). Passed: (1) Save Draft showed the toast 'Draft INV-010 saved — loads stay in the balance until you Mark as Sent'. The invoice was stored as draft with pendingTripIds=[2 ids] on the device and the server. The ledger balance stayed at ₹5,000 with the 2 trip rows. The trips were not linked. The reserved trips left the convert picker (the Convert button hides because no unreserved trips remain). (2) On /invoices the row showed DRAFT and 'Not added to balance'. ⋮ → Mark as Sent → confirm showed the toast 'INV-010 marked as Sent — added to customer balance'. Both trips got invoicedInInvoiceId=inv id on the server. The ledger now shows only the invoice row, and the balance is 5000 − 5000 + 5250 = ₹5,250. (3) Create & Send (INV-011) billed and linked the trips straight away, and the balance became ₹5,250 (old behaviour still works). (4) Deleting a draft (INV-012) put both trips back in the convert picker, and the balance was unchanged. (5) Extra check: opening the draft in the editor and tapping 'Save as Sent' (INV-013) also linked the trips and cleared pendingTripIds. Only P&L was checked by reading the code, not in the UI: drafts are left out by listQuotes, and a sent invoice whose trips are linked is not a 'direct invoice', so nothing is counted twice. One bug: a race between two un-awaited PATCH requests left stale pendingTripIds on the server in 1 of the 3 sent transitions.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/customers, POST /api/trips", "issue": "The server does not fill in adminId from the logged-in admin's session. Records created through the API without adminId get adminId=null and are missing from GET /api/trips for the admin. The app client always sends adminId, so only API/helper callers hit this."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Draft → Mark as Sent (server copy of pendingTripIds)", "issue": "Race condition. saveQuote calls pushUpdate('quotes', id, updated) without await (store.ts:883). linkPendingTrips then sends a second un-awaited pushUpdate('quotes', id, {pendingTripIds: []}) (store.ts:923). The backend log shows two PATCH /api/quotes/inv-mvsc36t2 requests from different ingress IPs at the same moment, and the older payload landed last. Result: the server kept status=sent with pendingTripIds=[2 trip ids], and after re-login the sync pull put the stale ids back on the device. Reproduced 1 of 3 times (Mark as Sent on INV-010); the Create & Send and edit → Save as Sent attempts happened to resolve correctly. Trips were still linked correctly, so the balance was right this time. Hidden risk: stale pendingTripIds on a sent invoice will be picked up again if the invoice ever goes back to draft (e.g. QuotesList cycleStatus paid→draft, or editing it and choosing Save Draft).", "affected_testIDs": ["qh-mark-sent-<id>", "convert-confirm", "quote-save-invoice-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer ledger after Save Draft", "issues": ["Once all loads are reserved by a draft, the 'Convert Trips to GST Invoice' button disappears and nothing in the ledger says the loads are held by draft INV-0xx. Suggest a small chip/banner such as '2 loads in Draft INV-010 · Mark as Sent' or a badge on the reserved trip rows."]},
+      {"screen": "Invoice numbering", "issues": ["Save Draft takes a real number from the INV counter. Deleting a draft leaves a gap in the GST invoice series (INV-012 was skipped in this test). GST invoices should use consecutive serial numbers, so consider assigning the number at send time or reusing the number of a deleted draft."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter143_convert_draft_helper.py"],
+  "action_items": [
+    "Fix the pendingTripIds race in store.ts: when the record is not a draft and has pendingTripIds, link the trips first and push ONE record that already has pendingTripIds: [] (or await the first pushUpdate before linkPendingTrips sends its own). That way two concurrent PATCHes to the same quote can never land out of order.",
+    "Optional: make it robust by having linkPendingTrips clear pendingTripIds on any non-draft invoice whose trips are already linked to it (self-healing on the next sync).",
+    "Optional UX: show the reserved draft (e.g. '2 loads in Draft INV-xxx') in the customer ledger.",
+    "Optional: avoid gaps in the GST series caused by deleted drafts."
+  ],
+  "critical_code_review_comments": [
+    "store.ts:883 and :923: un-awaited pushUpdate calls on the same quote race each other (see integration_issues).",
+    "QuotesList.tsx cycleStatus (draft→sent→paid→draft) can move a linked, sent invoice back to draft without releasing its trips. The trips stay hidden (invoicedInInvoiceId) and the draft is left out of the ledger, so the balance is under-reported by the invoice amount. Check whether this path is reachable in the UI.",
+    "linkPendingTrips: a reserved trip can still be edited (rate/qty) or deleted while the draft exists. The draft's items do not follow the change, and Mark as Sent links whatever trip ids still exist. Consider warning when a reserved trip is edited.",
+    "app/quote.tsx (editing the same draft) merges with the stored record, so pendingTripIds survive an edit. Confirmed working."
+  ],
+  "updated_files": ["/app/backend/tests/iter143_convert_draft_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows passed in the UI (5/5); 1 data-consistency race (stale server pendingTripIds) seen in 1 of 3 sent transitions"},
+  "seed_data_creation": "Created TEST_Conv Cust A/B/C (Task tenant), each with 2 published trips, plus invoices INV-010 to INV-013. All removed: quotes, trips and customers deleted via API, and customer tombstones hard-deleted in Mongo. Restored Task's invoiceCounter to 9 and the DC counter (counters dc:mvrlsc83-iyunfoj) to 7, because the server's clash rule had reassigned the test trips' DC numbers to 8–11.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Helper: python /app/backend/tests/iter143_convert_draft_helper.py create 'TEST_Conv X' | state <custId> | cleanup | settings | setcounter N. Pass adminId when creating via the API, otherwise the records are invisible. Creating trips with a DC that clashes bumps the tenant DC counter, so restore counters dc:mvrlsc83-iyunfoj afterwards. The convert sheet's Save Draft/Create & Send buttons (convert-save-draft / convert-confirm) sit at y≈607 at 375x667. The Mark as Sent confirm button is get_by_text('Mark as Sent', exact=True).last. The Playwright launcher sometimes crashes with SIGSEGV; a trivial script run first brings it back. Expo was restarted mid-test (502 for about 1 minute).",
+  "rca_of_issue": "Stale pendingTripIds: saveQuote() writes the quote and fires pushUpdate (not awaited) with the full record, which still holds pendingTripIds. linkPendingTrips() then fires a second pushUpdate (not awaited) with pendingTripIds: []. The two HTTP PATCHes are sent at the same moment and served by different backend replicas (different client IPs in backend.out.log), so which one is written last is random. Repro: Save Draft from the ledger → Invoices ⋮ Mark as Sent → GET /api/quotes and check pendingTripIds (it stayed filled for INV-010 in this run). Fix: send one PATCH that already has pendingTripIds: [], or send the two in order."
+}

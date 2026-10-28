@@ -639,6 +639,9 @@ export type QuoteRecord = {
   /** Invoice issued by a non-GST-registered business (no tax). */
   billOfSupply?: boolean;
   status?: QuoteStatus;
+  /** Convert-from-trips invoices: trips to bill once the invoice is sent
+   *  (a DRAFT reserves them; saveQuote links them on send, then clears). */
+  pendingTripIds?: string[];
   date: string; // YYYY-MM-DD
   customerId?: string | null;
   billToName: string;

@@ -38,6 +38,7 @@ import {
   listMaterials,
   listPaymentsForCustomer,
   listQuotes,
+  isDraftInvoice,
   listTripsForCustomer,
   listVehicles,
   pushSystemNotification,
@@ -45,7 +46,6 @@ import {
   settleInvoicesForCustomer,
   getCustomerAllocations,
   updateCustomer,
-  updateTrip,
 } from "../../src/store";
 import type { AllocationResult } from "../../src/store";
 import type {
@@ -105,6 +105,9 @@ export default function CustomerLedgerScreen() {
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
+  // Trips reserved by a DRAFT convert invoice — hidden from the convert
+  // picker until the draft is sent (then they're billed) or deleted.
+  const [reservedTripIds, setReservedTripIds] = useState<Set<string>>(new Set());
   // FIFO payment→invoice allocation table (computed, always consistent).
   const [alloc, setAlloc] = useState<AllocationResult | null>(null);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -218,7 +221,7 @@ export default function CustomerLedgerScreen() {
       listMaterials(),
       listVehicles(),
       listDrivers(),
-      listQuotes(),
+      listQuotes({ includeDraft: true }),
     ]);
     setCustomer(c ?? null);
     setTrips(t.filter((x) => !isPendingDelete(x.id)));
@@ -226,8 +229,11 @@ export default function CustomerLedgerScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    setReservedTripIds(
+      new Set(q.filter(isDraftInvoice).flatMap((x) => x.pendingTripIds || [])),
+    );
     setInvoices(
-      q.filter((x) => x.documentType === "invoice" && x.customerId === id),
+      q.filter((x) => x.documentType === "invoice" && x.customerId === id && !isDraftInvoice(x)),
     );
     try {
       setAlloc(await getCustomerAllocations(id));
@@ -870,6 +876,7 @@ export default function CustomerLedgerScreen() {
       trips
         .filter((t) => {
           if (t.invoicedInInvoiceId) return false;
+          if (reservedTripIds.has(t.id)) return false;
           // Same Trip-End rule as the ledger: only finished trips can be
           // billed — never drafts/loading placeholders or cancelled ones.
           const st = t.status || "published";
@@ -883,7 +890,7 @@ export default function CustomerLedgerScreen() {
           if (va !== vb) return vb - va; // highest DC first
           return (b.date || "").localeCompare(a.date || ""); // newest date tiebreak
         }),
-    [trips],
+    [trips, reservedTripIds],
   );
 
   /** GST customers see the invoice-centric columns; non-GST customers see
@@ -934,7 +941,7 @@ export default function CustomerLedgerScreen() {
   };
 
   /** Create a GST invoice from the selected trips and mark them as invoiced. */
-  const onConvertTripsToInvoice = async () => {
+  const onConvertTripsToInvoice = async (mode: "draft" | "sent" = "sent") => {
     if (!customer || !id || convertSaving) return;
     const picked = uninvoicedTrips.filter((t) => convertSelected[t.id]);
     if (picked.length === 0) return;
@@ -1000,22 +1007,21 @@ export default function CustomerLedgerScreen() {
         sgstAmount: +sgst.toFixed(2),
         total,
         notes: "Converted from delivery trips.",
-        status: "sent",
+        // Draft: trips stay as loads (reserved) until Mark as Sent; Sent:
+        // saveQuote bills them right away. Either way the link happens in
+        // one place (store.saveQuote → pendingTripIds).
+        status: mode,
+        pendingTripIds: picked.map((t) => t.id),
         createdAt: new Date().toISOString(),
       } as any;
       await saveQuote(rec);
-      // Mark each trip as invoiced so its debit is no longer double-counted.
-      const invoicedAt = new Date().toISOString();
-      for (const t of picked) {
-        await updateTrip(t.id, {
-          invoicedInInvoiceId: invoiceId,
-          invoicedInInvoiceNumber: number,
-          invoicedAt,
-        } as any);
-      }
       setConvertOpen(false);
       await load();
-      toast.success(`${number}  ${picked.length} trip${picked.length === 1 ? "" : "s"} billed`);
+      toast.success(
+        mode === "draft"
+          ? `Draft ${number} saved — loads stay in the balance until you Mark as Sent`
+          : `${number}  ${picked.length} trip${picked.length === 1 ? "" : "s"} billed`,
+      );
     } catch (e: any) {
       toast.error(e?.message || "Failed to convert trips");
     } finally {
@@ -2817,8 +2823,24 @@ export default function CustomerLedgerScreen() {
                 <Text style={styles.modalBtnGhostText}>Cancel</Text>
               </Pressable>
               <Pressable
+                testID="convert-save-draft"
+                onPress={() => onConvertTripsToInvoice("draft")}
+                disabled={convertSaving || Object.values(convertSelected).every((v) => !v)}
+                style={[
+                  styles.modalBtn,
+                  styles.modalBtnGhost,
+                  {
+                    height: 48,
+                    borderColor: colors.info,
+                    opacity: convertSaving || Object.values(convertSelected).every((v) => !v) ? 0.5 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.modalBtnGhostText, { color: colors.info }]}>Save Draft</Text>
+              </Pressable>
+              <Pressable
                 testID="convert-confirm"
-                onPress={onConvertTripsToInvoice}
+                onPress={() => onConvertTripsToInvoice("sent")}
                 disabled={convertSaving || Object.values(convertSelected).every((v) => !v)}
                 style={[
                   styles.modalBtn,
@@ -2834,7 +2856,7 @@ export default function CustomerLedgerScreen() {
                 ]}
               >
                 <Text style={{ fontSize: 14, fontWeight: "800", color: "#fff" }}>
-                  {"Create Invoice"}
+                  {"Create & Send"}
                 </Text>
               </Pressable>
             </View>

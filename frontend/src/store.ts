@@ -872,29 +872,50 @@ export async function saveQuote(
   if (input.id) {
     const idx = list.findIndex((q) => q.id === input.id);
     if (idx >= 0) {
-      const updated: QuoteRecord = {
+      const updated: QuoteRecord = await linkPendingTrips({
         ...list[idx],
         ...input,
         id: input.id,
         updatedAt: nowIso,
-      };
+      });
       list[idx] = updated;
       await writeList(K.quotes, list);
       pushUpdate("quotes", input.id, updated);
       return updated;
     }
   }
-  const rec: QuoteRecord = {
+  const rec: QuoteRecord = await linkPendingTrips({
     ...input,
     id: input.id || uid(),
     adminId: scope,
     createdAt: nowIso,
     updatedAt: nowIso,
-  };
+  } as QuoteRecord);
   list.push(rec);
   await writeList(K.quotes, list);
   pushEntity("quotes", rec);
   return rec;
+}
+
+/** Once a convert-from-trips invoice is no longer a DRAFT, bill its
+ *  reserved trips (so the invoice replaces them in the ledger) and return
+ *  the record with the pending list cleared — saved in ONE update by the
+ *  caller (no racing second push). Trips billed elsewhere are skipped. */
+async function linkPendingTrips(rec: QuoteRecord): Promise<QuoteRecord> {
+  const ids = rec.pendingTripIds || [];
+  if (rec.documentType !== "invoice" || isDraftInvoice(rec) || rec.voided || !ids.length) return rec;
+  const trips = await readList<Trip>(K.trips);
+  const invoicedAt = new Date().toISOString();
+  for (const tid of ids) {
+    const t = trips.find((x) => x.id === tid);
+    if (!t || (t.invoicedInInvoiceId && t.invoicedInInvoiceId !== rec.id)) continue;
+    await updateTrip(tid, {
+      invoicedInInvoiceId: rec.id,
+      invoicedInInvoiceNumber: rec.number,
+      invoicedAt,
+    } as any);
+  }
+  return { ...rec, pendingTripIds: [] };
 }
 /**
  * VOID a GST invoice (never delete it): the record keeps its number, date,
