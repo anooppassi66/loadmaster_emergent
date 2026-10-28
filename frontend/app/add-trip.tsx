@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { markNewTrip } from "../src/newTripFlash";
 import { MultiPhotoField } from "../src/MultiPhotoField";
@@ -278,6 +279,7 @@ export default function AddTripScreen() {
   const [saveModal, setSaveModal] = useState<
     "hidden" | "saving" | "success" | "error"
   >("hidden");
+  useLoadingPopup(saveModal === "saving", "Saving trip...");
   // null = not applicable, true = backend confirmed, false = still in the
   // offline outbox (honestly reported as "will sync when online").
   const [saveSynced, setSaveSynced] = useState<boolean | null>(null);
@@ -1907,7 +1909,7 @@ export default function AddTripScreen() {
                     : "Save Trip"
             }
             onPress={onSave}
-            disabled={saving || saveModal !== "hidden"}
+            disabled={saving || saveModal === "saving"}
             fullWidth
           />
         </View>
@@ -1919,7 +1921,7 @@ export default function AddTripScreen() {
           success → green check ONLY after the save completed, with an
           honest sync line; error → red card with a guarded Retry. */}
       <ActionPopup
-        visible={saveModal !== "hidden"}
+        visible={saveModal === "success" || saveModal === "error"}
         testID="trip-save-popup"
         variant={
           saveModal === "saving"

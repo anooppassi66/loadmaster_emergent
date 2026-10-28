@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -724,6 +725,7 @@ function AdvanceModal({
   const [date, setDate] = useState(today);
   const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>("Cash");
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   // Simplified Give Advance popup (client rule, Oct 2026) — exactly 4
   // inputs: Amount, Date, Given By (free-text, NOT a dropdown) and
   // Payment Method. No note / UPI-reference fields.
@@ -737,6 +739,7 @@ function AdvanceModal({
   const [driverUpiId, setDriverUpiId] = useState<string | null>(null);
   const [upiSent, setUpiSent] = useState(false);
   const [upiBusy, setUpiBusy] = useState(false);
+  useLoadingPopup(upiBusy, "Opening UPI app...");
   const [showQr, setShowQr] = useState(false);
   // ── Smart payment-confirm flow (client request, Oct 2026) ──
   // Direct UPI gives NO success callback, so true auto-detection is
@@ -1127,15 +1130,13 @@ function AdvanceModal({
                     disabled={upiBusy || !(amtNum > 0)}
                     style={({ pressed }) => [
                       modalStyles.upiPayBtn,
-                      (pressed || upiBusy) && { opacity: 0.85 },
+                      pressed && { opacity: 0.85 },
                       !(amtNum > 0) && { opacity: 0.45 },
                     ]}
                   >
                     <Ionicons name="arrow-up-circle" size={16} color="#FFFFFF" />
                     <Text style={modalStyles.upiPayText}>
-                      {upiBusy
-                        ? "Opening…"
-                        : upiSent
+                      {upiSent
                           ? "Re-open UPI app"
                           : `Pay via ${method}`}
                     </Text>
@@ -1179,7 +1180,7 @@ function AdvanceModal({
                           style={({ pressed }) => [
                             modalStyles.payBannerBtn,
                             { backgroundColor: colors.success },
-                            (pressed || saving) && { opacity: 0.85 },
+                            pressed && { opacity: 0.85 },
                           ]}
                         >
                           <Text style={modalStyles.payBannerBtnText}>
@@ -1224,7 +1225,7 @@ function AdvanceModal({
                           style={({ pressed }) => [
                             modalStyles.payBannerBtn,
                             { backgroundColor: colors.success },
-                            (pressed || saving) && { opacity: 0.85 },
+                            pressed && { opacity: 0.85 },
                           ]}
                         >
                           <Text style={modalStyles.payBannerBtnText}>
@@ -1318,11 +1319,10 @@ function AdvanceModal({
                 style={[
                   modalStyles.btn,
                   modalStyles.btnPrimary,
-                  saving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={modalStyles.btnText}>
-                  {saving ? "Saving…" : "Give Advance"}
+                  {"Give Advance"}
                 </Text>
               </Pressable>
             </View>
@@ -1553,11 +1553,10 @@ function SettleModal({
                 style={[
                   modalStyles.btn,
                   modalStyles.btnPrimary,
-                  saving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={modalStyles.btnText}>
-                  {saving ? "Saving…" : "Paid"}
+                  {"Paid"}
                 </Text>
               </Pressable>
             </View>

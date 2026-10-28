@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only retest at 390x844 using Playwright route delays of about 2s on non-GET /api calls. All retest items from iteration_105 pass. Code check: quote.tsx footer labels are static, BillPhotoField has no '…' or busy opacity, ra-submit only uses pressed opacity, and the login arrow icon renders while busy. Runtime: login-submit keeps 'Login' plus the arrow, opacity 1, popup 'Signing in...'; customer statement Download/Share have no busy opacity. Add Trip (Ravi) end-to-end: the global popup shows 'Saving trip...', the button stays 'Save Trip', then the 'Trip Added Successfully!' popup shows 'Trip synced successfully', OK goes back to the customer page, nothing gets stuck, and the trip persisted (published, qty 10, rate 500, site Hyderabad). Popup messages: Business settings shows 'Saving...', Subscription auto-toggle shows 'Updating plan...' (x2, reverted), Forgot PIN Send OTP shows 'Sending OTP...'. But Forgot PIN Continue shows the generic 'Saving...'. Customer redesign: visually matches register-admin (white fields, 14px radius, ~52px height, icons, short placeholders 'Customer name' / 'Mobile number' / 'Address' / 'GSTIN' / 'Opening balance' / 'Advance payment' / 'Credit days'). Non-GST and GST are 2 equal 175x50 tiles with 14px radius. Validation works for empty name and bad phone. The contacts button shows a web info toast. GST Fetch validates. Toggling Non-GST clears and hides GSTIN in create mode. Save shows a toast, goes back and lists the customer. Edit prefills and shows the 'Update Customer' label. 3 data bugs found (pre-existing, not caused by the redesign): on CREATE, Advance payment and Credit Days are lost; in EDIT, switching to Non-GST does not clear the GSTIN on the server. All TEST_ data deleted. Deprecated packages: none detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/customers", "issue": "The Customer pydantic model (server.py:461) has no advancePayment field and extra='ignore', so advancePayment is silently dropped on create. PATCH stores it, so create and edit behave differently. Verified: created with advance 500, server had advancePayment=None."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Customer – create", "issue": "Credit Days is never saved on create. store.addCustomer's input type and object (src/store.ts:183-219) do not include creditDays, so payload.creditDays is dropped. Verified: entered 30, server creditDays=None, the edit screen shows it empty.", "testID": "add-customer-credit-days", "priority": "HIGH"},
+      {"component": "Add Customer – create", "issue": "Advance payment is lost on create: the backend model drops advancePayment (see backend minor). After re-login the edit screen shows Advance empty and the customer list shows ₹0.00.", "testID": "add-customer-advance", "priority": "HIGH"},
+      {"component": "Add Customer – edit Non-GST", "issue": "In edit mode, switching to Non-GST sends gstin: undefined. JSON.stringify drops it, so the server keeps the old GSTIN (verified: customerType=non_gst but gstin='36AABCU9603R1ZM'). The customer list still shows the 'GST' badge and the '1 GST Pending' chip. Clearing Opening, Advance or GSTIN in edit has the same problem. Send null or '' explicitly in updateCustomer (app/add-customer.tsx:193-202).", "testID": "customer-type-non-gst", "priority": "MEDIUM"},
+      {"component": "Add Trip Save button", "issue": "While the success or error ActionPopup is open, the button uses disabled={saving || saveModal !== 'hidden'} but no global loading is active, so it switches to the grey disabled palette behind the popup (visible colour change). Reference: app/add-trip.tsx:1912", "testID": "add-trip-save", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Popup message priority", "issues": ["useActiveLoading shows list[0], the FIRST registered token. When a handler calls setBusy(true) then calls api.* synchronously, req() registers first and the screen-level hook message loses. Example: Forgot PIN Continue (POST /forgot-pin/lookup) shows 'Saving...' instead of 'Please wait...' or 'Checking...'. The comment in globalLoading.ts:53 ('Screen-level message wins: it registers before the generic API one') is only true when there is an await before the API call (Business settings and Subscription happen to work for this reason). Fix: give screen hooks priority (e.g. a priority flag), or make loadingMessage map /forgot-pin/lookup to 'Please wait...'."]},
+      {"screen": "Global popup", "issues": ["If the message itself is 'Please wait...', the card shows 'Please wait...' twice (title plus the fixed subtitle in GlobalLoadingOverlay.tsx:54). Hide the subtitle when it equals the message."]},
+      {"screen": "Business settings (deep link)", "issues": ["After a save opened directly by URL, router.back() has no history, so a dev 'The action GO_BACK was not handled' error toast appears. Use router.canGoBack() ? back() : replace('/'). Minor and web or deep-link only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/cust_check.py", ".screenshots/add_cust_top.png", ".screenshots/add_cust_gst.png", ".screenshots/reg_admin.png", ".screenshots/cust_edit_prefill.png", ".screenshots/trip_saving.png", ".screenshots/trip_success.png"],
+  "action_items": [
+    "src/store.ts addCustomer: accept creditDays (and any other new fields) and include them in the created object so they sync.",
+    "backend server.py Customer model: add advancePayment: Optional[float] = None, otherwise it is dropped on POST.",
+    "add-customer.tsx edit payload: send null or '' (not undefined) for cleared gstin, openingBalance and advancePayment so the server clears them, especially when switching to Non-GST.",
+    "globalLoading: let screen-level useLoadingPopup messages take priority over req() generic messages (Forgot PIN Continue currently shows 'Saving...').",
+    "add-trip.tsx:1912: keep the Save button palette unchanged while the success or error popup is open (e.g. guard in onSave via saveBusyRef instead of the disabled prop, or pass a 'keepPalette' flag).",
+    "GlobalLoadingOverlay: hide the 'Please wait...' subtitle when it duplicates the title."
+  ],
+  "critical_code_review_comments": [
+    "add-customer.tsx onSave has try/finally with no catch. If addCustomer or updateCustomer throws (e.g. StorageQuotaError), it becomes an unhandled rejection with no error toast.",
+    "add-customer.tsx styles keep dead styles (phoneRow, contactBtnText display:none). These are safe to remove.",
+    "Redesign matches register-admin: field radius 14, white background, border #E2E8F0, icon-left. The Save button radius is 12 vs 14 on the fields (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/cust_check.py (new helper: list or --clean TEST_ customers and their trips)"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (all retest items and the Add Trip flow pass; the customer redesign is visually correct; 3 customer data persistence bugs; 1 popup message priority gap)"},
+  "seed_data_creation": "Created TEST_Redesign Cust (9123400771) plus 1 trip, and TEST_Redesign Two (9123400772) under Ravi. All deleted via cust_check.py --clean. Subscription auto-toggle for Ravi toggled twice (reverted to ON).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Add Trip picker selection: tap the trigger, wait 1.2s for the bottom-sheet animation, then locator.evaluate('e=>e.click()') on picker-option-<id> (normal click fails with 'outside of viewport'). Ravi has material M.Sand = picker-option-mtwjs5lg-bfzvv52, driver Sand = picker-option-mv25g46y-dbcc6lx, site = picker-option-Hyderabad. Open add-customer from /customers -> customers-add-btn so router.back works. Use a valid GSTIN like 27AABCU9603R1ZM (36AABCU9603R1ZM fails the checksum).",
+  "rca_of_issue": "Credit Days lost: add-customer passes creditDays but store.addCustomer whitelists fields and omits it. Advance lost: make_crud('customers', Customer) validates POST bodies with a model that has no advancePayment and extra='ignore'. GSTIN not cleared: the edit patch uses `gstin: x || undefined`; undefined keys are dropped by JSON.stringify in pushUpdate, so the PATCH never clears the field. Locally the spread clears it, but the server copy re-syncs it back."
+}

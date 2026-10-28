@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -99,6 +100,7 @@ export default function AddDriverScreen() {
   const [elPhone, setElPhone] = useState("");
   const [elError, setElError] = useState<string | null>(null);
   const [elBusy, setElBusy] = useState(false);
+  useLoadingPopup(elBusy, "Enabling login...");
   // PIN reveal popup — shown ONCE after enabling so the admin can note
   // or copy the PIN and share it with the driver.
   const [pinReveal, setPinReveal] = useState<{
@@ -1040,11 +1042,11 @@ export default function AddDriverScreen() {
               disabled={elBusy}
               style={({ pressed }) => [
                 styles.infoCloseBtn,
-                (pressed || elBusy) && { opacity: 0.85 },
+                pressed && { opacity: 0.85 },
               ]}
             >
               <Text style={styles.infoCloseText}>
-                {elBusy ? "Enabling…" : "Enable Login"}
+                {"Enable Login"}
               </Text>
             </Pressable>
           </Pressable>

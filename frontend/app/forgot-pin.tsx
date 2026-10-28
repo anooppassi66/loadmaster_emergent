@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -38,6 +39,7 @@ export default function ForgotPinScreen() {
   const [newPin, setNewPin] = useState("");
   const [newPin2, setNewPin2] = useState("");
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Please wait...");
   const [error, setError] = useState<string | undefined>();
 
   // Resend cooldown ticker — one-shot timeout per tick, lint-clean.
@@ -196,7 +198,7 @@ export default function ForgotPinScreen() {
               ) : null}
               <Button
                 testID="forgot-continue"
-                label={busy ? "Checking…" : "Continue"}
+                label={"Continue"}
                 onPress={onIdentify}
                 disabled={busy}
                 fullWidth
@@ -250,7 +252,7 @@ export default function ForgotPinScreen() {
               {!otpSent ? (
                 <Button
                   testID="forgot-send-otp"
-                  label={busy ? "Sending…" : "Send OTP"}
+                  label={"Send OTP"}
                   onPress={onSendOtp}
                   disabled={busy}
                   fullWidth
@@ -275,7 +277,7 @@ export default function ForgotPinScreen() {
                   {error ? <Text style={styles.errText}>{error}</Text> : null}
                   <Button
                     testID="forgot-verify-otp"
-                    label={busy ? "Verifying…" : "Verify OTP"}
+                    label={"Verify OTP"}
                     onPress={onVerifyOtp}
                     disabled={busy}
                     fullWidth
@@ -358,7 +360,7 @@ export default function ForgotPinScreen() {
               {error ? <Text style={styles.errText}>{error}</Text> : null}
               <Button
                 testID="forgot-reset"
-                label={busy ? "Saving…" : "Reset PIN"}
+                label={"Reset PIN"}
                 onPress={onReset}
                 disabled={busy}
                 fullWidth

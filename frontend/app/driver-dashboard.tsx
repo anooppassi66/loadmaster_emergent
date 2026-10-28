@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 /**
  * Driver Dashboard — the ONE screen a signed-in driver ever sees.
  *
@@ -171,6 +172,7 @@ export default function DriverDashboardScreen() {
   const [bhattaAmount, setBhattaAmount] = useState("");
   const [bhattaNote, setBhattaNote] = useState("");
   const [bhattaBusy, setBhattaBusy] = useState(false);
+  useLoadingPopup(bhattaBusy, "Saving...");
   const [sheet, setSheet] = useState<FinTab | null>(null);
   // MY WALLET hero card (supervisor-style) — live driver advance
   // wallet snapshot: total advance received vs remaining balance.
@@ -1026,12 +1028,12 @@ export default function DriverDashboardScreen() {
                 disabled={bhattaBusy}
                 style={({ pressed }) => [
                   styles.bhattaSaveBtn,
-                  (pressed || bhattaBusy) && { opacity: 0.85 },
+                  pressed && { opacity: 0.85 },
                 ]}
               >
                 <Ionicons name="add-circle" size={16} color="#FFFFFF" />
                 <Text style={styles.bhattaSaveText}>
-                  {bhattaBusy ? "Saving…" : "Save Expenses"}
+                  {"Save Expenses"}
                 </Text>
               </Pressable>
 

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 import { BillPhotoPreview } from "./BillPhotoPreview";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -111,6 +112,7 @@ export function BillPhotoField({
   const [preview, setPreview] = useState(false);
   const [permBlocked, setPermBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Uploading photo...");
   const [imgFailed, setImgFailed] = useState(false);
   // Camera / Gallery chooser — every entry point (empty-state tap on
   // web, Replace on all platforms) offers BOTH so a photo input is
@@ -328,11 +330,10 @@ export function BillPhotoField({
                   s.miniBtn,
                   compact && s.miniBtnCompact,
                   { backgroundColor: colors.brandTertiary },
-                  busy && { opacity: 0.6 },
                 ]}
               >
                 <Text style={[s.miniBtnText, { color: colors.brand }]}>
-                  {busy ? "…" : "Replace"}
+                  Replace
                 </Text>
               </Pressable>
               <Pressable
@@ -364,7 +365,6 @@ export function BillPhotoField({
               s.cameraPrimary,
               compact && s.cameraPrimaryCompact,
               pressed && { opacity: 0.85 },
-              busy && { opacity: 0.6 },
             ]}
           >
             <Text style={s.btnIcon}>📷</Text>
@@ -375,7 +375,7 @@ export function BillPhotoField({
               ]}
               numberOfLines={1}
             >
-              {busy ? "…" : emptyText}
+              {emptyText}
             </Text>
           </Pressable>
         </View>

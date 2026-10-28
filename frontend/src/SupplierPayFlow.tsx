@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 /**
  * SupplierPayFlow — the Pay Now flow for OUTGOING supplier/vendor
  * payments only. This is never a collection / "Receive Money" flow.
@@ -276,6 +277,7 @@ export function SupplierPayFlow({
   const [scanError, setScanError] = useState("");
   const [manual, setManual] = useState("");
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Processing payment...");
   const [camError, setCamError] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
@@ -644,12 +646,10 @@ export function SupplierPayFlow({
                     disabled={busy}
                     style={({ pressed }) => [
                       st.primaryBtn,
-                      (pressed || busy) && { opacity: 0.85 },
+                      pressed && { opacity: 0.85 },
                     ]}
                   >
-                    {busy ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
+                    {(
                       <>
                         <Ionicons
                           name="arrow-up-circle"
@@ -756,7 +756,7 @@ export function SupplierPayFlow({
                     disabled={busy}
                     style={({ pressed }) => [
                       st.primaryBtn,
-                      (pressed || busy) && { opacity: 0.85 },
+                      pressed && { opacity: 0.85 },
                     ]}
                   >
                     <Ionicons

@@ -1,6 +1,8 @@
 // Thin HTTP client wrapping the /api backend. Frontend screens keep
 // their existing shape by using this in the store layer (see store.ts).
 
+import { startLoading } from "./globalLoading";
+
 const BASE = process.env.EXPO_PUBLIC_BACKEND_URL || "";
 
 // Identity header — set from the auth layer after sign-in so the backend
@@ -35,7 +37,34 @@ export function setOnSubscriptionExpired(fn: ((code: string) => void) | null) {
   ON_SUB_EXPIRED = fn;
 }
 
+/** Popup text for a user-initiated (non-GET) request. */
+function loadingMessage(method: string, path: string): string {
+  if (path.startsWith("/signin") || path.startsWith("/2fa/verify")) return "Signing in...";
+  if (path.includes("otp") || path.startsWith("/2fa/send")) return "Sending OTP...";
+  if (path.startsWith("/gst")) return "Fetching GST details...";
+  if (path.startsWith("/billing")) return "Processing payment...";
+  if (method === "DELETE") return "Deleting...";
+  if (method === "PATCH") return "Updating...";
+  return "Saving...";
+}
+
 async function req<T>(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: any,
+  silent?: boolean,
+): Promise<T> {
+  // Background sync (offline-first entity writes, polling) stays silent;
+  // every other mutation shows the global Loading Popup until it settles.
+  const stop = method !== "GET" && !silent ? startLoading(loadingMessage(method, path)) : null;
+  try {
+    return await reqInner<T>(method, path, body);
+  } finally {
+    stop?.();
+  }
+}
+
+async function reqInner<T>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: any,
@@ -82,6 +111,12 @@ export const api = {
   post: <T>(path: string, body: any) => req<T>("POST", path, body),
   patch: <T>(path: string, body: any) => req<T>("PATCH", path, body),
   del: <T>(path: string) => req<T>("DELETE", path),
+};
+/** Same calls without the Loading Popup — background sync only. */
+const silentApi = {
+  post: <T>(path: string, body: any) => req<T>("POST", path, body, true),
+  patch: <T>(path: string, body: any) => req<T>("PATCH", path, body, true),
+  del: <T>(path: string) => req<T>("DELETE", path, undefined, true),
 };
 
 // Auth / bootstrap
@@ -254,7 +289,7 @@ export const apiEnsureDocCounter = (
 // Idempotent: every payment gets a REAL stored per-customer serial
 // (#001…) — fills records saved before serials existed (Oct 2026).
 export const apiBackfillPaymentSerials = () =>
-  api.post<{ updated: number }>(`/payments/backfill-serials`, {});
+  silentApi.post<{ updated: number }>(`/payments/backfill-serials`, {});
 
 // Read-only peek at the next per-customer payment serial (what the
 // backend will assign — tombstones included, never recycled).
@@ -268,10 +303,10 @@ export const apiPeekPaymentSerial = (
 
 // Users
 export const apiListUsers = () => api.get<any[]>("/users");
-export const apiCreateUser = (u: any) => api.post<any>("/users", u);
+export const apiCreateUser = (u: any) => silentApi.post<any>("/users", u);
 export const apiUpdateUser = (id: string, patch: any) =>
-  api.patch<any>(`/users/${id}`, patch);
-export const apiDeleteUser = (id: string) => api.del<any>(`/users/${id}`);
+  silentApi.patch<any>(`/users/${id}`, patch);
+export const apiDeleteUser = (id: string) => silentApi.del<any>(`/users/${id}`);
 
 // Subscription management (Super Admin only). Actions: assign / change /
 // extend / renew / toggle_auto. `plan` = monthly | six_months | yearly.
@@ -354,17 +389,17 @@ export const apiSubscriptionRevenue = (months = 6) =>
 // Generic entity CRUD
 export const apiList = <T>(entity: string) => api.get<T[]>(`/${entity}`);
 export const apiCreate = <T>(entity: string, body: any) =>
-  api.post<T>(`/${entity}`, body);
+  silentApi.post<T>(`/${entity}`, body);
 export const apiUpdate = <T>(entity: string, id: string, body: any) =>
-  api.patch<T>(`/${entity}/${id}`, body);
+  silentApi.patch<T>(`/${entity}/${id}`, body);
 export const apiDelete = (entity: string, id: string) =>
-  api.del<any>(`/${entity}/${id}`);
+  silentApi.del<any>(`/${entity}/${id}`);
 
 /** Fetch the DC number the backend assigned at Trip End (idempotent).
  *  Throws 409 when the trip hasn't completed yet — callers treat that
  *  as "no DC yet" and stay quiet. */
 export async function apiAssignTripDc(tripId: string): Promise<string> {
-  const r = await api.post<{ dcNo?: string }>(`/trips/${tripId}/assign-dc`, {});
+  const r = await silentApi.post<{ dcNo?: string }>(`/trips/${tripId}/assign-dc`, {});
   return (r?.dcNo || "").trim();
 }
 

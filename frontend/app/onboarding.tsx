@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -32,6 +33,7 @@ export default function OnboardingScreen() {
     pin2?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Creating account...");
 
   const onSubmit = async () => {
     const errs: typeof errors = {};
@@ -144,7 +146,7 @@ export default function OnboardingScreen() {
 
             <Button
               testID="onboard-submit"
-              label={busy ? "Creating…" : "Create Super Admin"}
+              label={"Create Super Admin"}
               onPress={onSubmit}
               disabled={busy}
               fullWidth

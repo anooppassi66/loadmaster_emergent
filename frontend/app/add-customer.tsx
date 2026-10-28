@@ -1,8 +1,8 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -42,7 +42,7 @@ export default function AddCustomerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const params = useLocalSearchParams<{ editId?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; type?: string }>();
   const editing = !!params.editId;
 
   const [name, setName] = useState("");
@@ -52,12 +52,15 @@ export default function AddCustomerScreen() {
   const [opening, setOpening] = useState("");
   const [advance, setAdvance] = useState("");
   // Customer Type — GST / Non-GST. Trips inherit this as their Bill Type.
+  // `?type=gst` (from Create Invoice → Add New) pre-selects GST.
   const [customerType, setCustomerType] = useState<"gst" | "non_gst">(
-    "non_gst",
+    params.type === "gst" ? "gst" : "non_gst",
   );
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   const [gstBusy, setGstBusy] = useState(false);
+  useLoadingPopup(gstBusy, "Fetching GST details...");
   const [gstError, setGstError] = useState("");
   const [gstInfo, setGstInfo] = useState<GstLookup | null>(null);
   const gstActive = (gstInfo?.status || "").toLowerCase() === "active";
@@ -180,6 +183,11 @@ export default function AddCustomerScreen() {
       e.phone = "Phone must be exactly 10 digits";
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    // Opened from Create Invoice → Add New: a GST invoice needs a GSTIN.
+    if (params.type === "gst" && customerType === "gst" && !gstin.trim()) {
+      setGstError("GSTIN is required to bill this customer on a GST invoice.");
+      return;
+    }
     setSaving(true);
     try {
       const openingBalance = opening ? parseFloat(opening) : undefined;
@@ -188,16 +196,18 @@ export default function AddCustomerScreen() {
         name,
         phone,
         address,
-        gstin: gstin.trim().toUpperCase() || undefined,
+        // When editing, a cleared value must reach the server ("" / 0),
+        // otherwise the old GSTIN / balances stay saved.
+        gstin: gstin.trim().toUpperCase() || (editing ? "" : undefined),
         customerType,
         openingBalance:
           openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
             ? openingBalance
-            : undefined,
+            : editing ? 0 : undefined,
         advancePayment:
           advancePayment != null && !isNaN(advancePayment) && advancePayment !== 0
             ? advancePayment
-            : undefined,
+            : editing ? 0 : undefined,
         creditDays: /^\d+$/.test(creditDays.trim()) ? parseInt(creditDays.trim(), 10) : null,
       };
       if (editing && params.editId) {
@@ -219,14 +229,17 @@ export default function AddCustomerScreen() {
         toast.success("Customer added successfully");
       }
       customerDraft.clear();
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/customers");
+    } catch (err: any) {
+      toast.show(err?.message || "Couldn't save customer. Please try again.", "error");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
       <ScreenHeader
         title={editing ? "Edit Customer" : "New Customer"}
         subtitle={editing ? "Update customer details" : "Add a new client"}
@@ -243,6 +256,7 @@ export default function AddCustomerScreen() {
             <SelectRow
               testID="add-customer-owner"
               label="Owner Admin"
+              icon="business-outline"
               placeholder="All Tenants (unassigned)"
               value={
                 ownerAdminId
@@ -256,7 +270,8 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-name"
             label="Customer Name"
-            placeholder="Enter customer name"
+            icon="person-outline"
+            placeholder="Customer name"
             value={name}
             onChangeText={(t) => {
               setName(t);
@@ -268,7 +283,8 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-phone"
             label="Phone Number"
-            placeholder="10-digit mobile number"
+            icon="call-outline"
+            placeholder="Mobile number"
             value={phone}
             onChangeText={(t) => {
               setPhone(t.replace(/\D/g, "").slice(0, 10));
@@ -297,12 +313,13 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-address"
             label="Address (optional)"
-            placeholder="Street, area, city, pincode"
+            icon="location-outline"
+            placeholder="Address"
             value={address}
             onChangeText={setAddress}
             multiline
-            numberOfLines={3}
-            style={{ minHeight: 76, textAlignVertical: "top" }}
+            numberOfLines={1}
+            style={{ textAlignVertical: "center", maxHeight: 96 }}
           />
           <View style={styles.typeWrap} testID="customer-type">
             <Text style={styles.typeLabel}>Customer Type</Text>
@@ -360,7 +377,8 @@ export default function AddCustomerScreen() {
               <Field
                 testID="add-customer-gstin"
                 label="GSTIN (optional)"
-                placeholder="Enter GSTIN"
+                icon="document-text-outline"
+                placeholder="GSTIN"
                 value={gstin}
                 onChangeText={(t) => {
                   setGstin(t.toUpperCase().replace(/\s/g, ""));
@@ -376,19 +394,12 @@ export default function AddCustomerScreen() {
                     testID="add-customer-gst-fetch"
                     onPress={onFetchGst}
                     disabled={gstBusy}
-                    style={({ pressed }) => [
-                      styles.fetchBtn,
-                      (pressed || gstBusy) && { opacity: 0.7 },
-                    ]}
+                    style={({ pressed }) => [styles.fetchBtn, pressed && { opacity: 0.85 }]}
                     accessibilityRole="button"
                     accessibilityLabel="Fetch GST details"
                     hitSlop={8}
                   >
-                    {gstBusy ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.fetchText}>Fetch</Text>
-                    )}
+                    <Text style={styles.fetchText}>Fetch</Text>
                   </Pressable>
                 }
               />
@@ -411,7 +422,8 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-opening"
             label="Opening Balance (optional)"
-            placeholder="Amount customer already owes"
+            icon="cash-outline"
+            placeholder="Opening balance"
             value={opening}
             onChangeText={setOpening}
             keyboardType="decimal-pad"
@@ -420,7 +432,8 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-advance"
             label="Advance Payment (optional)"
-            placeholder="Amount customer already paid"
+            icon="wallet-outline"
+            placeholder="Advance payment"
             value={advance}
             onChangeText={setAdvance}
             keyboardType="decimal-pad"
@@ -429,7 +442,8 @@ export default function AddCustomerScreen() {
           <Field
             testID="add-customer-credit-days"
             label="Credit Days (optional)"
-            placeholder="Days before a trip is Overdue (default 0)"
+            icon="calendar-outline"
+            placeholder="Credit days"
             value={creditDays}
             onChangeText={(v) => setCreditDays(v.replace(/[^0-9]/g, "").slice(0, 3))}
             keyboardType="number-pad"
@@ -439,7 +453,7 @@ export default function AddCustomerScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-customer-save"
-            label={saving ? "Saving..." : editing ? "Update Customer" : "Save Customer"}
+            label={editing ? "Update Customer" : "Save Customer"}
             onPress={onSave}
             disabled={saving}
             fullWidth
@@ -468,12 +482,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     gap: 8,
   },
+  // Matches the registration-style Field label (13 / 800 / onSurface).
   typeLabel: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.muted,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
   },
   typeRow: {
     flexDirection: "row",
@@ -481,9 +494,9 @@ const styles = StyleSheet.create({
   },
   typeBtn: {
     flex: 1,
-    paddingVertical: 12,
+    minHeight: 50,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -495,8 +508,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
   },
   typeText: {
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 15,
+    fontWeight: "700",
     color: colors.muted,
   },
   typeTextActive: {

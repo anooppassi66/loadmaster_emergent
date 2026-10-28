@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -74,6 +75,7 @@ export function SuperAdminCenter({
     reason: string;
     busy: boolean;
   } | null>(null);
+  useLoadingPopup(reject?.busy, "Rejecting...");
 
   // Trips per tenant for the current calendar month.
   const tripsThisMonth = useMemo(() => {
@@ -612,7 +614,7 @@ export function SuperAdminCenter({
               <View style={{ flex: 1 }}>
                 <Button
                   testID="sa-reject-confirm"
-                  label={reject?.busy ? "Rejecting…" : "Reject"}
+                  label={"Reject"}
                   variant="danger"
                   disabled={reject?.busy}
                   onPress={confirmReject}

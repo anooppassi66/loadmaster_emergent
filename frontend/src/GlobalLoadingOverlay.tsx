@@ -51,7 +51,7 @@ export function GlobalLoadingOverlay() {
           <Text style={styles.title} testID="global-loading-message">
             {message}
           </Text>
-          <Text style={styles.sub}>Please wait...</Text>
+          {message !== "Please wait..." ? <Text style={styles.sub}>Please wait...</Text> : null}
         </View>
       </Animated.View>
     </Modal>

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -70,10 +71,12 @@ export default function ProfileScreen() {
   const [originalTagline, setOriginalTagline] = useState("");
   const [originalLogo, setOriginalLogo] = useState("");
   const [logoBusy, setLogoBusy] = useState(false);
+  useLoadingPopup(logoBusy, "Uploading logo...");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [currentPin, setCurrentPin] = useState("");
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving...");
   const [showNewPin, setShowNewPin] = useState(false);
   // Super-Admin only — the list of trusted devices for the "Trusted
   // Devices" section. `currentDeviceId` lets the UI badge the current
@@ -594,7 +597,6 @@ export default function ProfileScreen() {
                       styles.bizLogoBtn,
                       { backgroundColor: colors.brandTertiary },
                       pressed && { opacity: 0.85 },
-                      logoBusy && { opacity: 0.6 },
                     ]}
                   >
                     <Ionicons
@@ -608,7 +610,7 @@ export default function ProfileScreen() {
                         { color: colors.brandPrimary },
                       ]}
                     >
-                      {logoBusy ? "Working…" : logo ? "Change" : "Upload"}
+                      {logo ? "Change" : "Upload"}
                     </Text>
                   </Pressable>
                   {Platform.OS !== "web" ? (
@@ -620,7 +622,6 @@ export default function ProfileScreen() {
                         styles.bizLogoBtn,
                         { backgroundColor: colors.brandTertiary },
                         pressed && { opacity: 0.85 },
-                        logoBusy && { opacity: 0.6 },
                       ]}
                     >
                       <Ionicons
@@ -842,7 +843,7 @@ export default function ProfileScreen() {
 
           <Button
             testID="profile-save"
-            label={busy ? "Saving…" : "Save Changes"}
+            label={"Save Changes"}
             onPress={onSave}
             disabled={busy || !dirty}
             fullWidth

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -123,6 +124,7 @@ export default function RegisterAdminScreen() {
     plan?: string;
   }>({});
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Creating account...");
 
   // Subscription plans (prices managed by the Super Admin on the backend).
   const [plans, setPlans] = useState<SubPlanInfo[]>([]);
@@ -155,7 +157,9 @@ export default function RegisterAdminScreen() {
   const [otp, setOtp] = useState("");
   const [otpErr, setOtpErr] = useState<string | undefined>(undefined);
   const [otpSending, setOtpSending] = useState(false);
+  useLoadingPopup(otpSending, "Sending OTP...");
   const [otpVerifying, setOtpVerifying] = useState(false);
+  useLoadingPopup(otpVerifying, "Verifying OTP...");
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   // "Pending activation" success dialog shown after the admin is created.
   const [pendingOpen, setPendingOpen] = useState(false);
@@ -527,16 +531,11 @@ export default function RegisterAdminScreen() {
               disabled={busy || otpSending}
               style={({ pressed }) => [
                 styles.primaryBtn,
-                (busy || otpSending) && { opacity: 0.6 },
                 pressed && { opacity: 0.9 },
               ]}
             >
               <Text style={styles.primaryBtnText}>
-                {busy
-                  ? "Creating…"
-                  : otpSending
-                    ? "Sending OTP…"
-                    : "Send OTP & Register"}
+                Send OTP & Register
               </Text>
             </Pressable>
 
@@ -650,7 +649,7 @@ export default function RegisterAdminScreen() {
                 ]}
               >
                 <Text style={styles.otpGhostBtnText}>
-                  {otpSending ? "Sending…" : "Resend OTP"}
+                  {"Resend OTP"}
                 </Text>
               </Pressable>
               <Pressable
@@ -664,7 +663,7 @@ export default function RegisterAdminScreen() {
                 ]}
               >
                 <Text style={styles.otpPrimaryBtnText}>
-                  {otpVerifying ? "Verifying…" : "Verify & Create"}
+                  {"Verify & Create"}
                 </Text>
               </Pressable>
             </View>

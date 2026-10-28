@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -39,7 +40,9 @@ export default function BusinessSettingsScreen() {
   const [bankIfsc, setBankIfsc] = useState("");
   const [bankBranch, setBankBranch] = useState("");
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Uploading logo...");
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
 
   const load = useCallback(async () => {
     try {
@@ -168,7 +171,6 @@ export default function BusinessSettingsScreen() {
                   styles.logoBtn,
                   { backgroundColor: colors.brandTertiary },
                   pressed && { opacity: 0.85 },
-                  busy && { opacity: 0.6 },
                 ]}
               >
                 <Ionicons
@@ -177,7 +179,7 @@ export default function BusinessSettingsScreen() {
                   color={colors.brandPrimary}
                 />
                 <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>
-                  {busy ? "Working…" : logo ? "Change" : "Upload"}
+                  {logo ? "Change" : "Upload"}
                 </Text>
               </Pressable>
               {Platform.OS !== "web" ? (
@@ -189,7 +191,6 @@ export default function BusinessSettingsScreen() {
                     styles.logoBtn,
                     { backgroundColor: colors.brandTertiary },
                     pressed && { opacity: 0.85 },
-                    busy && { opacity: 0.6 },
                   ]}
                 >
                   <Ionicons
@@ -321,7 +322,7 @@ export default function BusinessSettingsScreen() {
 
           <Button
             testID="business-save"
-            label={saving ? "Saving…" : "Save Changes"}
+            label={"Save Changes"}
             onPress={onSave}
             disabled={saving}
             fullWidth

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../../src/globalLoading";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -81,10 +82,12 @@ export default function SupervisorTransactionHistoryScreen() {
   const [editDate, setEditDate] = useState<string>("");
   const [editNote, setEditNote] = useState("");
   const [editSaving, setEditSaving] = useState(false);
+  useLoadingPopup(editSaving, "Saving...");
   const [editErr, setEditErr] = useState<string | null>(null);
   const [editDatePickerOpen, setEditDatePickerOpen] = useState(false);
   const [clearDay, setClearDay] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
+  useLoadingPopup(clearing, "Clearing...");
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -657,11 +660,10 @@ export default function SupervisorTransactionHistoryScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnPrimary,
-                  editSaving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {editSaving ? "Saving…" : "Save"}
+                  {"Save"}
                 </Text>
               </Pressable>
             </View>
@@ -714,11 +716,10 @@ export default function SupervisorTransactionHistoryScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnDanger,
-                  clearing && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {clearing ? "Clearing…" : "Clear day"}
+                  {"Clear day"}
                 </Text>
               </Pressable>
             </View>

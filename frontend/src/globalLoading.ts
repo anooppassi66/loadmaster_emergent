@@ -5,15 +5,15 @@ import { useEffect, useSyncExternalStore } from "react";
  * Every running process holds its own token, so one process finishing
  * never hides the popup of another still-running one.
  */
-type Entry = { id: number; message: string };
+type Entry = { id: number; message: string; screen: boolean };
 let entries: Entry[] = [];
 let seq = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function startLoading(message = "Please wait..."): () => void {
+export function startLoading(message = "Please wait...", screen = false): () => void {
   const id = ++seq;
-  entries = [...entries, { id, message }];
+  entries = [...entries, { id, message, screen }];
   emit();
   let done = false;
   return () => {
@@ -26,7 +26,7 @@ export function startLoading(message = "Please wait..."): () => void {
 
 /** Run an async action with the popup shown; always resets (finally). */
 export async function withLoading<T>(message: string, fn: () => Promise<T>): Promise<T> {
-  const stop = startLoading(message);
+  const stop = startLoading(message, true);
   try {
     return await fn();
   } finally {
@@ -38,7 +38,7 @@ export async function withLoading<T>(message: string, fn: () => Promise<T>): Pro
 export function useLoadingPopup(active: boolean | null | undefined | string, message = "Please wait...") {
   useEffect(() => {
     if (!active) return;
-    return startLoading(message);
+    return startLoading(message, true);
   }, [active, message]);
 }
 
@@ -50,8 +50,9 @@ const subscribe = (l: () => void) => {
 };
 const snapshot = () => entries;
 
-/** Latest running process (or null) — consumed by the overlay. */
+/** Screen-level message wins: it registers before the generic API one. */
 export function useActiveLoading(): Entry | null {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return list.length ? list[list.length - 1] : null;
+  // Screen-specific messages beat the generic API ones; oldest first.
+  return list.find((e) => e.screen) || list[0] || null;
 }

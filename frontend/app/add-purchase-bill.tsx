@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { appAlert } from "../src/ActionPopup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -99,6 +100,7 @@ export default function AddPurchaseBillScreen() {
   const [billPhoto, setBillPhoto] = useState<string | undefined>();
   const [showGstrPicker, setShowGstrPicker] = useState(false);
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   // Preserve the in-progress bill across App Lock / process death
   // (client request, Oct 2026). Create mode only; billPhoto NOT drafted.
@@ -476,7 +478,7 @@ export default function AddPurchaseBillScreen() {
         >
           <Button
             testID="pb-save"
-            label={saving ? "Saving..." : editing ? "Update Bill" : "Save Bill"}
+            label={editing ? "Update Bill" : "Save Bill"}
             onPress={onSave}
             disabled={saving}
             fullWidth

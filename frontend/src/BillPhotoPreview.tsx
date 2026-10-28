@@ -1,6 +1,6 @@
+import { useLoadingPopup } from "./globalLoading";
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   Linking,
   Platform,
@@ -193,6 +193,7 @@ export function BillPhotoPreview({
   const win = useWindowDimensions();
   const [ratio, setRatio] = useState(0.75);
   const [busy, setBusy] = useState<"" | "share" | "download">("");
+  useLoadingPopup(busy, busy === "share" ? "Preparing to share..." : "Downloading...");
   const [notice, setNotice] = useState<Notice>(null);
   const [rotation, setRotation] = useState(0);
 
@@ -507,9 +508,7 @@ function CircleBtn({
         disabled && { opacity: 0.4 },
       ]}
     >
-      {busy ? (
-        <ActivityIndicator color="#FFFFFF" size="small" />
-      ) : (
+      {(
         <Ionicons name={icon as any} size={24} color="#FFFFFF" />
       )}
     </Pressable>

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -40,6 +41,7 @@ export function RecoveryGate({ children }: { children: React.ReactNode }) {
   const [a, setA] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving...");
   const [err, setErr] = useState<string | undefined>(undefined);
 
   const needsSetup =
@@ -142,12 +144,11 @@ export function RecoveryGate({ children }: { children: React.ReactNode }) {
                 disabled={busy}
                 style={({ pressed }) => [
                   styles.primaryBtn,
-                  busy && { opacity: 0.6 },
                   pressed && { opacity: 0.9 },
                 ]}
               >
                 <Text style={styles.primaryBtnText}>
-                  {busy ? "Saving…" : "Save & Continue"}
+                  {"Save & Continue"}
                 </Text>
               </Pressable>
 

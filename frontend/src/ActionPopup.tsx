@@ -1,3 +1,4 @@
+import { startLoading } from "./globalLoading";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -185,18 +186,22 @@ export function ConfirmPopup({
 
   const run = async (a: ConfirmAction) => {
     setPhase("busy");
+    const stop = startLoading("Please wait...");
     try {
       await a.onPress();
       onClose();
     } catch (e: any) {
       setErr(e?.message || "Something went wrong. Please try again.");
       setPhase("error");
+    } finally {
+      stop();
     }
   };
 
   const danger = actions.some((a) => a.tone === "danger");
   if (phase === "busy") {
-    return <ActionPopup visible={visible} variant="loading" title="Please wait…" testID={testID} />;
+    // Global Loading Popup (see run) is shown instead.
+    return null;
   }
   if (phase === "error") {
     return (
@@ -286,22 +291,19 @@ export function ActionPopupHost() {
   const press = async (b: AlertButton) => {
     const current = state;
     setBusy(true);
+    const stop = startLoading("Please wait...");
     try {
       await b.onPress?.();
     } finally {
+      stop();
       // Only close if the callback didn't open a new popup.
       setState((s) => (s === current ? null : s));
       setBusy(false);
     }
   };
 
-  if (busy) {
-    return (
-      <PortalNode name="popup">
-        <ActionPopup visible variant="loading" title="Please wait…" />
-      </PortalNode>
-    );
-  }
+  // While a button's action runs the Global Loading Popup is shown.
+  if (busy) return null;
   // Portal: rendered inside the top-most open Modal so the alert is never
   // hidden behind an active bottom sheet / popup.
   return (

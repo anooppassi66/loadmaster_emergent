@@ -1,4 +1,6 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLoadingPopup } from "../src/globalLoading";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { consumeLastAdded } from "../src/pickerHints";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -126,6 +128,7 @@ export default function QuoteScreen() {
     { enabled: quoteDraftEnabled },
   );
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving...");
 
   const load = useCallback(async () => {
     const [cs, ms] = await Promise.all([listCustomers(), listMaterials()]);
@@ -155,6 +158,29 @@ export default function QuoteScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Back from Bill To → Add New: refresh customers and auto-pick the new
+  // one (only if it has a GSTIN — GST invoices need one).
+  useFocusEffect(
+    useCallback(() => {
+      const newId = consumeLastAdded("customer");
+      if (!newId) return;
+      listCustomers().then((cs) => {
+        setCustomers(cs);
+        const c = cs.find((x) => x.id === newId);
+        if (c && (c.gstin || "").trim()) {
+          setCustomerId(c.id);
+          setBillToName(c.name);
+          setBillToGstin(c.gstin || "");
+        } else if (c) {
+          toast.show(
+            `${c.name} has no GSTIN, so it can't be billed on a GST invoice. Edit the customer to add one.`,
+            "error",
+          );
+        }
+      });
+    }, [toast]),
+  );
 
   // Pre-fill the document number with the NEXT number for a brand-new
   // doc (peeked — never increments the counter; the authoritative
@@ -603,22 +629,27 @@ export default function QuoteScreen() {
                     </Pressable>
                   ) : null}
                 </View>
-                <SelectRow
+                <Field
                   testID={`quote-line-${idx}-mat`}
-                  label="Item / Material"
-                  value={l.name || undefined}
-                  placeholder="Select material"
-                  onPress={() => setPickerLineIdx(idx)}
+                  label="Item / Material *"
+                  placeholder="Select or type material"
+                  value={l.name}
+                  // Typing makes it a custom item; picking from the list
+                  // fills name + HSN (existing material logic).
+                  onChangeText={(t) => updateLine(idx, { name: t, custom: true })}
+                  right={
+                    <Pressable
+                      testID={`quote-line-${idx}-mat-pick`}
+                      onPress={() => setPickerLineIdx(idx)}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel="Select material"
+                      style={{ paddingLeft: spacing.sm, paddingVertical: 6 }}
+                    >
+                      <Ionicons name="chevron-down" size={20} color={colors.muted} />
+                    </Pressable>
+                  }
                 />
-                {l.custom ? (
-                  <Field
-                    testID={`quote-line-${idx}-name`}
-                    label="Item Name *"
-                    placeholder="Enter Item Name"
-                    value={l.name}
-                    onChangeText={(t) => updateLine(idx, { name: t })}
-                  />
-                ) : null}
                 <View style={styles.row2}>
                   <View style={{ flex: 1 }}>
                     <Field
@@ -726,7 +757,7 @@ export default function QuoteScreen() {
             // Editing an existing quote/invoice — offer a single Save & Update button.
             <Button
               testID="quote-save-update"
-              label={busy ? "Saving…" : "Save & Update"}
+              label={"Save & Update"}
               onPress={onSaveOnly}
               fullWidth
             />
@@ -735,7 +766,7 @@ export default function QuoteScreen() {
               <View style={styles.footerRow}>
                 <Button
                   testID="quote-share-wa"
-                  label={busy ? "…" : "Share Invoice on WhatsApp"}
+                  label={"Share Invoice on WhatsApp"}
                   onPress={async () => {
                     setBusy(true);
                     try {
@@ -766,7 +797,7 @@ export default function QuoteScreen() {
               <View style={{ height: spacing.sm }} />
               <Button
                 testID="quote-save-invoice-pdf"
-                label={busy ? "…" : "Save Invoice PDF"}
+                label={"Save Invoice PDF"}
                 onPress={async () => {
                   setBusy(true);
                   try {
@@ -795,7 +826,7 @@ export default function QuoteScreen() {
               <View style={styles.footerRow}>
                 <Button
                   testID="quote-share-wa"
-                  label={busy ? "…" : "Share on WhatsApp"}
+                  label={"Share on WhatsApp"}
                   onPress={onShareWa}
                   variant="secondary"
                   fullWidth
@@ -806,7 +837,7 @@ export default function QuoteScreen() {
                 <View style={{ flex: 1 }}>
                   <Button
                     testID="quote-share-pdf"
-                    label={busy ? "…" : "Save Quote PDF"}
+                    label={"Save Quote PDF"}
                     onPress={onSharePdf}
                     fullWidth
                   />
@@ -819,7 +850,6 @@ export default function QuoteScreen() {
                   style={({ pressed }) => [
                     styles.invoiceBtn,
                     pressed && { opacity: 0.85 },
-                    busy && { opacity: 0.6 },
                   ]}
                 >
                   <Ionicons name="receipt-outline" size={16} color="#fff" />
@@ -836,6 +866,15 @@ export default function QuoteScreen() {
         visible={showCust}
         onClose={() => setShowCust(false)}
         title="Select Customer"
+        headerAction={{
+          label: "Add New",
+          testID: "quote-cust-add-new",
+          icon: <Ionicons name="add" size={18} color={colors.success} />,
+          onPress: () => {
+            setShowCust(false);
+            router.push("/add-customer?type=gst");
+          },
+        }}
         // Only GST-registered customers can be billed on a GST quote/invoice —
         // their GSTIN auto-fills (locked) once picked.
         options={customers
@@ -868,19 +907,15 @@ export default function QuoteScreen() {
         visible={pickerLineIdx !== null}
         onClose={() => setPickerLineIdx(null)}
         title="Select Material"
-        options={[
-          { id: "__custom", label: "✏️ Custom Item (type name)" },
-          ...materials.map((m) => ({
-            id: m.id,
-            label: m.name,
-            ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
-          })),
-        ]}
+        options={materials.map((m) => ({
+          id: m.id,
+          label: m.name,
+          ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
+        }))}
+        emptyText="No materials yet. Type the item name directly in the field."
         onSelect={(id) => {
           if (pickerLineIdx !== null) {
-            if (id === "__custom") {
-              updateLine(pickerLineIdx, { custom: true, name: "" });
-            } else {
+            {
               const m = materials.find((mx) => mx.id === id);
               if (m) {
                 updateLine(pickerLineIdx, {

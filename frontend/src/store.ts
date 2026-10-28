@@ -188,6 +188,7 @@ export async function addCustomer(input: {
   customerType?: "gst" | "non_gst";
   openingBalance?: number;
   advancePayment?: number;
+  creditDays?: number | null;
   /**
    * Super admin only: explicitly place this customer under the given Admin's
    * tenant. Ignored for admin/supervisor callers (they always write into
@@ -212,6 +213,7 @@ export async function addCustomer(input: {
     customerType: input.customerType ?? "non_gst",
     openingBalance: input.openingBalance || undefined,
     advancePayment: input.advancePayment || undefined,
+    ...(input.creditDays != null ? { creditDays: input.creditDays } : {}),
     createdAt: new Date().toISOString(),
   };
   list.push(c);

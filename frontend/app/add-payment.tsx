@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -68,6 +69,7 @@ export default function AddPaymentScreen() {
   const [showCust, setShowCust] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   // Invoice-wise payment (client request, Jun 2026): null = Auto (oldest
   // pending invoice first); an id = settle THAT invoice first.
   const [invoiceId, setInvoiceId] = useState<string | null>(params.invoiceId || null);
@@ -446,7 +448,7 @@ export default function AddPaymentScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-payment-save"
-            label={saving ? "Saving..." : editing ? "Update Payment" : "Save Payment"}
+            label={editing ? "Update Payment" : "Save Payment"}
             onPress={onSave}
             disabled={saving}
             variant="success"

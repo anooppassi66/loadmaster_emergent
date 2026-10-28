@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -86,6 +87,7 @@ export default function LoginScreen() {
   const [showPin, setShowPin] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Signing in...");
   const [anyUser, setAnyUser] = useState(true);
   // --- Super Admin two-factor (email OTP) state ---
   // The user object is captured after phone+PIN pass but before we set
@@ -100,6 +102,8 @@ export default function LoginScreen() {
     deliveredTo?: string;
     secondsLeft: number;
   }>({ open: false, code: "", sending: false, verifying: false, secondsLeft: 0 });
+  useLoadingPopup(twoFa.verifying, "Verifying...");
+  useLoadingPopup(twoFa.sending, "Sending code...");
 
   // Tick the 5-minute expiry countdown on the 2FA modal.
   useEffect(() => {
@@ -529,7 +533,6 @@ export default function LoginScreen() {
               styles.loginBtn,
               { marginTop: layout.gap + 4, height: layout.buttonH },
               pressed && { opacity: 0.9 },
-              busy && { opacity: 0.7 },
             ]}
           >
             <Text
@@ -541,16 +544,14 @@ export default function LoginScreen() {
               maxFontSizeMultiplier={1.2}
               style={[styles.loginBtnText, { fontSize: Math.round(17 * layout.s) }]}
             >
-              {busy ? "Signing in…" : "Login"}
+              {"Login"}
             </Text>
-            {!busy ? (
-              <Ionicons
+            <Ionicons
                 name="arrow-forward"
                 size={Math.round(20 * layout.s)}
                 color="#FFFFFF"
                 style={{ marginLeft: 10 }}
               />
-            ) : null}
           </Pressable>
 
           <Pressable
@@ -718,7 +719,7 @@ export default function LoginScreen() {
                 ]}
               >
                 <Text style={styles.tfaGhostBtnText}>
-                  {twoFa.sending ? "Sending…" : "Resend code"}
+                  {"Resend code"}
                 </Text>
               </Pressable>
               <Pressable
@@ -734,7 +735,7 @@ export default function LoginScreen() {
                 ]}
               >
                 <Text style={styles.tfaPrimaryBtnText}>
-                  {twoFa.verifying ? "Verifying…" : "Verify & Sign in"}
+                  {"Verify & Sign in"}
                 </Text>
               </Pressable>
             </View>

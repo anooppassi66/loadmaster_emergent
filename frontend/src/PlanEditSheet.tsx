@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -73,6 +74,7 @@ function PlanEditForm({
   const [f, setF] = useState<Form>(() => toForm(plan));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   const set = (v: Partial<Form>) => {
     setF((x) => ({ ...x, ...v }));
     // Clear the error of any field the user just edited.
@@ -243,7 +245,7 @@ function PlanEditForm({
         <View style={{ marginTop: spacing.sm }}>
           <Button
             testID="plan-f-save"
-            label={saving ? "Saving…" : plan ? "Update Plan" : "Add Plan"}
+            label={plan ? "Update Plan" : "Add Plan"}
             onPress={save}
             disabled={saving}
             fullWidth

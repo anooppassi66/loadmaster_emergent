@@ -406,7 +406,7 @@ export default function GstStatementScreen() {
 
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
-      <ScreenHeader title="GST Statement" subtitle="Sales GST summary & invoices" />
+      <ScreenHeader title="GST Report" subtitle="Sales GST summary & invoices" />
 
       {/* Period picker */}
       <View style={styles.periodRow}>

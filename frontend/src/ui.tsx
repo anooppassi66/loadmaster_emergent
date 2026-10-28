@@ -1,3 +1,4 @@
+import { useActiveLoading } from "./globalLoading";
 import React, { useState } from "react";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -29,7 +30,10 @@ export function Button({
   fullWidth,
   icon,
 }: ButtonProps) {
-  const palette = getButtonPalette(variant, !!disabled);
+  // While the Global Loading Popup runs, a button disabled only for the
+  // busy state keeps its normal look (taps are blocked by the popup).
+  const loadingNow = !!useActiveLoading();
+  const palette = getButtonPalette(variant, !!disabled && !loadingNow);
   return (
     <Pressable
       testID={testID}

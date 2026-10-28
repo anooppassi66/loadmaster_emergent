@@ -1,3 +1,4 @@
+import { startLoading } from "./globalLoading";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
@@ -73,6 +74,17 @@ export async function writeNamedPdf(
   html: string,
   filename: string,
 ): Promise<string> {
+  // Global Loading Popup only while the file is generated — it closes
+  // before the share sheet / print dialog opens.
+  const stop = startLoading("Generating PDF...");
+  try {
+    return await writeNamedPdfInner(html, filename);
+  } finally {
+    stop();
+  }
+}
+
+async function writeNamedPdfInner(html: string, filename: string): Promise<string> {
   const { uri } = await Print.printToFileAsync({ html, base64: false });
   try {
     const dir = FileSystem.cacheDirectory;

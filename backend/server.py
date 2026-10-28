@@ -49,6 +49,10 @@ async def _health_api() -> Dict[str, str]:
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("gsm")
 
+# Brand shown in every email (subject, sender name, body). Fixed in code so
+# an old EMAIL_FROM_NAME env value can never show a previous brand.
+BRAND_NAME = "Load Master"
+
 
 # ---------- Helpers ----------
 
@@ -467,6 +471,7 @@ class Customer(BaseModel):
     customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
+    advancePayment: Optional[float] = None  # advance already paid (set from Add Customer)
     creditDays: Optional[int] = None  # trip due after N days (default 30) — overdue badges
     followUp: Optional[bool] = False
     followUpAt: Optional[str] = None
@@ -1646,7 +1651,7 @@ async def _send_pin_reset_email(to_email: str, code: str, user_name: str) -> Non
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
+    from_name = BRAND_NAME
     subject = f"[{from_name}] PIN reset verification code"
     safe_name = user_name or "there"
     html = (
@@ -3730,22 +3735,24 @@ async def _send_otp_email(to_email: str, code: str) -> None:
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
-    subject = f"Your {from_name} verification code"
+    from_name = BRAND_NAME
+    subject = f"{from_name} – Verify your email address"
     # Server-side template only — never uses caller-supplied HTML (G4).
     html = (
         f"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">"
         f"<tr><td style=\"padding:24px;font-family:Arial,sans-serif;font-size:15px;color:#111\">"
+        f"<p style=\"font-size:20px;font-weight:800;color:#1E3A5F;margin:0 0 16px\">{from_name}</p>"
         f"<p>Hi,</p>"
-        f"<p>Your one-time verification code for {from_name} is:</p>"
+        f"<p>Thank you for registering with <strong>{from_name}</strong>. "
+        f"Please use the code below to verify your email address:</p>"
         f"<p style=\"font-size:28px;font-weight:800;letter-spacing:8px;margin:16px 0\">{code}</p>"
-        f"<p>This code will expire in 60 seconds.</p>"
+        f"<p>This code will expire in 60 seconds. Do not share it with anyone.</p>"
         f"<p style=\"font-size:12px;color:#666;margin-top:24px\">"
-        f"You are receiving this because someone entered this address while registering "
-        f"as an Admin on {from_name}. If this wasn&apos;t you, please ignore this email — "
+        f"You are receiving this because this email address was entered while registering "
+        f"on {from_name}. If this wasn&apos;t you, please ignore this email — "
         f"we never ask for passwords or codes by reply."
         f"</p>"
-        f"<p style=\"font-size:12px;color:#888\">— {from_name}</p>"
+        f"<p style=\"font-size:12px;color:#888\">Regards,<br/>Team {from_name}</p>"
         f"</td></tr></table>"
     )
     try:
@@ -3828,9 +3835,7 @@ async def _notify_super_admin_new_admin(new_admin_doc: Dict[str, Any]) -> None:
         if not key:
             logging.warning("EMERGENT_EMAIL_KEY missing; skipping notif")
             return
-        from_name = (
-            os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
-        )
+        from_name = BRAND_NAME
         name = str(new_admin_doc.get("name") or "New Admin")
         phone = str(new_admin_doc.get("phone") or "")
         gmail = str(new_admin_doc.get("gmail") or "")
@@ -3986,7 +3991,7 @@ async def _send_2fa_email(to_email: str, code: str, user_name: str) -> None:
     key = os.getenv("EMERGENT_EMAIL_KEY", "").strip()
     if not key:
         raise HTTPException(status_code=500, detail="Email service not configured")
-    from_name = os.getenv("EMAIL_FROM_NAME", "LoadMaster").strip() or "LoadMaster"
+    from_name = BRAND_NAME
     subject = f"[{from_name}] Sign-in verification code"
     safe_name = user_name or "there"
     html = (

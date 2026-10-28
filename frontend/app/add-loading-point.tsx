@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -35,6 +36,7 @@ export default function AddLoadingPointScreen() {
   const [items, setItems] = useState<LoadingPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Reading GPS...");
 
   const load = useCallback(async () => {
     const list = await listLoadingPoints();
@@ -132,7 +134,6 @@ export default function AddLoadingPointScreen() {
                 styles.captureBtn,
                 coords && styles.captureBtnActive,
                 pressed && { opacity: 0.85 },
-                busy && { opacity: 0.6 },
               ]}
             >
               <Ionicons
@@ -147,9 +148,7 @@ export default function AddLoadingPointScreen() {
                     coords && { color: colors.success },
                   ]}
                 >
-                  {busy
-                    ? "Reading GPS…"
-                    : coords
+                  {coords
                       ? "Location captured"
                       : "Use current location"}
                 </Text>

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useCallback, useEffect, useState } from "react";
 import {
   Platform,
@@ -55,6 +56,7 @@ export default function BackupScreen() {
   const toast = useToast();
   const [counts, setCounts] = useState<Counts | null>(null);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Preparing backup...");
   const [lastFile, setLastFile] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -172,12 +174,11 @@ export default function BackupScreen() {
           style={({ pressed }) => [
             styles.exportBtn,
             pressed && { opacity: 0.85 },
-            busy && { opacity: 0.6 },
           ]}
         >
           <Ionicons name="save-outline" size={18} color="#fff" />
           <Text style={styles.exportText}>
-            {busy ? "Preparing…" : "Export Backup Now"}
+            {"Export Backup Now"}
           </Text>
         </Pressable>
 

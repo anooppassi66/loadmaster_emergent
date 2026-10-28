@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import DateTimePicker, {
@@ -64,6 +65,7 @@ export default function CreateBillScreen() {
   const [bill3, setBill3] = useState<Bill3Data>(() => emptyBill3());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   // Set when opening an existing bill via `/create-bill?id=xxx`. Save
   // then updates in place instead of creating a new record.
   const [existingId, setExistingId] = useState<string | undefined>(undefined);
@@ -480,11 +482,11 @@ export default function CreateBillScreen() {
             onPress={onSave}
             style={({ pressed }) => [
               styles.saveBtn,
-              (pressed || saving) && { opacity: 0.88 },
+              pressed && { opacity: 0.88 },
             ]}
           >
             <Text style={styles.saveBtnText}>
-              {saving ? "Saving…" : "Save Bill"}
+              {"Save Bill"}
             </Text>
           </Pressable>
         </View>

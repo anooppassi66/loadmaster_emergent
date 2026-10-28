@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 /**
  * Trip flow bottom sheets — the Loading → End Trip workflow shared by
  * Trip Overview (admin / supervisor) and the Driver Dashboard.
@@ -27,7 +28,6 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   AppState,
   Platform,
   Pressable,
@@ -207,6 +207,7 @@ export function StartTripSheet({
   // is converted with the page's own math before saving.
   const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving trip...");
   // Inline red errors for required fields — set on Start Trip press,
   // cleared one-by-one as the user fixes each field.
   const [errors, setErrors] = useState<{
@@ -228,6 +229,7 @@ export function StartTripSheet({
   const [showMap, setShowMap] = useState(false);
   // GPS capture in progress for the "Use current location" action.
   const [capturingGps, setCapturingGps] = useState(false);
+  useLoadingPopup(capturingGps, "Reading GPS...");
 
   // ── Payment Type — the Advance Payment vs Company Payment picker
   // follows the SELECTED driver's advance wallet (all roles, Oct 2026).
@@ -782,16 +784,14 @@ export function StartTripSheet({
           hitSlop={6}
           style={({ pressed }) => [
             styles.useLocRow,
-            (pressed || capturingGps) && { opacity: 0.7 },
+            pressed && { opacity: 0.7 },
           ]}
         >
-          {capturingGps ? (
-            <ActivityIndicator size={12} color={colors.success} />
-          ) : (
+          {(
             <Ionicons name="locate" size={14} color={colors.success} />
           )}
           <Text style={styles.useLocText}>
-            {capturingGps ? "Reading GPS…" : "Use current location"}
+            {"Use current location"}
           </Text>
         </Pressable>
         {errors.loadingPoint ? (
@@ -908,12 +908,10 @@ export function StartTripSheet({
         disabled={busy}
         style={({ pressed }) => [
           styles.primaryBtn,
-          (pressed || busy) && { opacity: 0.85 },
+          pressed && { opacity: 0.85 },
         ]}
       >
-        {busy ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
+        {(
           <>
             <Ionicons
               name={mode === "edit" ? "checkmark" : "arrow-forward"}
@@ -995,6 +993,7 @@ export function EndTripSheet({
   const [address, setAddress] = useState("");
   const [showMap, setShowMap] = useState(false);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving trip...");
   const [locError, setLocError] = useState<string | null>(null);
   // POD (Proof of Delivery) photo — optional, restored when re-opening
   // the sheet for a trip that already has one.
@@ -1177,16 +1176,14 @@ export function EndTripSheet({
           hitSlop={6}
           style={({ pressed }) => [
             styles.useLocRow,
-            (pressed || capturingGps) && { opacity: 0.7 },
+            pressed && { opacity: 0.7 },
           ]}
         >
-          {capturingGps ? (
-            <ActivityIndicator size={12} color={colors.success} />
-          ) : (
+          {(
             <Ionicons name="locate" size={14} color={colors.success} />
           )}
           <Text style={styles.useLocText}>
-            {capturingGps ? "Reading GPS…" : "Use current location"}
+            {"Use current location"}
           </Text>
         </Pressable>
         {locError ? (
@@ -1248,12 +1245,10 @@ export function EndTripSheet({
         disabled={busy}
         style={({ pressed }) => [
           styles.primaryBtn,
-          (pressed || busy) && { opacity: 0.85 },
+          pressed && { opacity: 0.85 },
         ]}
       >
-        {busy ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
+        {(
           <>
             <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
             <Text style={styles.primaryBtnText}>

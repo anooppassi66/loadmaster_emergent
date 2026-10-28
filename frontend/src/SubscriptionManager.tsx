@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 /**
  * Subscription manager modal — Super-Admin-only surface for viewing and
  * changing a user's plan (Monthly / 6 Months / Yearly). Exposes:
@@ -113,6 +114,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
     "assign" | "change" | "extend" | "renew" | null
   >(null);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Updating plan...");
   const [permEditorOpen, setPermEditorOpen] = useState(false);
   const [permsReviewed, setPermsReviewed] = useState(false);
   // Live plan catalogue (Super Admin's own names/prices) for the picker.
@@ -521,7 +523,6 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   style={({ pressed }) => [
                     styles.addPermBtn,
                     pressed && { opacity: 0.9 },
-                    busy && { opacity: 0.5 },
                   ]}
                 >
                   <Ionicons
@@ -616,7 +617,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
               >
                 <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
                 <Text style={styles.activateBtnText}>
-                  {busy ? "Working…" : "Activate Now"}
+                  {"Activate Now"}
                 </Text>
               </Pressable>
             </View>
@@ -691,7 +692,6 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                       styles.planOption,
                       user.requestedPlan === p.key && styles.planOptionRequested,
                       pressed && { opacity: 0.9 },
-                      busy && { opacity: 0.5 },
                     ]}
                   >
                     <View>

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../../src/globalLoading";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -98,6 +99,7 @@ export default function SupervisorBalanceDetailScreen() {
     new Date().toISOString().slice(0, 10),
   );
   const [fuelSaving, setFuelSaving] = useState(false);
+  useLoadingPopup(fuelSaving, "Saving...");
   // Diesel bill photo (REQUIRED per client, Oct 2026) + the ledger's
   // tappable-thumbnail preview state.
   const [fuelPhoto, setFuelPhoto] = useState("");
@@ -127,6 +129,7 @@ export default function SupervisorBalanceDetailScreen() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   // Payment mode for the new Advance (Cash / UPI / Bank / Cheque). We
   // default to Cash because it's the most common walk-up scenario.
   const [advanceMethod, setAdvanceMethod] = useState("Cash");
@@ -141,6 +144,7 @@ export default function SupervisorBalanceDetailScreen() {
   const [editDate, setEditDate] = useState("");
   const [editNote, setEditNote] = useState("");
   const [editSaving, setEditSaving] = useState(false);
+  useLoadingPopup(editSaving, "Saving...");
   const [editErr, setEditErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -1321,11 +1325,10 @@ export default function SupervisorBalanceDetailScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnPrimary,
-                  saving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {saving ? "Saving…" : "Save Advance"}
+                  {"Save Advance"}
                 </Text>
               </Pressable>
             </View>
@@ -1421,11 +1424,10 @@ export default function SupervisorBalanceDetailScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnPrimary,
-                  fuelSaving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {fuelSaving ? "Saving…" : "Save Fuel"}
+                  {"Save Fuel"}
                 </Text>
               </Pressable>
             </View>
@@ -1518,13 +1520,10 @@ export default function SupervisorBalanceDetailScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnPrimary,
-                  saving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {saving
-                    ? "Saving…"
-                    : settleMode === "pay"
+                  {settleMode === "pay"
                       ? "Record Payment"
                       : "Record Collection"}
                 </Text>
@@ -1665,11 +1664,10 @@ export default function SupervisorBalanceDetailScreen() {
                 style={[
                   styles.modalBtn,
                   styles.modalBtnPrimary,
-                  editSaving && { opacity: 0.6 },
                 ]}
               >
                 <Text style={styles.modalBtnText}>
-                  {editSaving ? "Saving…" : "Save"}
+                  {"Save"}
                 </Text>
               </Pressable>
             </View>

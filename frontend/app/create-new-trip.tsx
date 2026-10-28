@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -73,6 +74,7 @@ export default function CreateNewTripScreen() {
   const [materialPickerRow, setMaterialPickerRow] = useState<string | null>(null);
   const materialReturnRow = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Creating trip...");
   // Site Location picker state — same dropdown-with-remove behaviour as
   // the Add Trip page: previously-used sites, newest first, ✕ per row
   // to drop stale entries, "Type new location…" for free text.
@@ -469,14 +471,12 @@ export default function CreateNewTripScreen() {
             disabled={saving}
             style={({ pressed }) => [
               styles.cta,
-              (pressed || saving) && { opacity: 0.85 },
+              pressed && { opacity: 0.85 },
             ]}
           >
             <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
             <Text style={styles.ctaText}>
-              {saving
-                ? "Creating…"
-                : totalTrips === 1
+              {totalTrips === 1
                   ? "Create New Trip"
                   : `Create ${totalTrips} Trips`}
             </Text>

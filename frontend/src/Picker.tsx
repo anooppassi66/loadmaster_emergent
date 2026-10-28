@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "./globalLoading";
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
@@ -61,6 +62,7 @@ export function PickerModal({
   selectedId?: string | null;
 }) {
   const insets = useSafeAreaInsets();
+  useLoadingPopup(headerAction?.loading, "Getting location...");
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -133,7 +135,7 @@ export function PickerModal({
             ) : null}
             <View style={{ flex: 1 }}>
               <Text style={styles.headerActionLabel}>
-                {headerAction.loading ? "Getting location…" : headerAction.label}
+                {headerAction.label}
               </Text>
               {headerAction.hint ? (
                 <Text style={styles.headerActionHint}>{headerAction.hint}</Text>

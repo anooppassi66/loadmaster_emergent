@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -148,6 +149,7 @@ export default function UsersScreen() {
     }
   };
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Saving...");
   const [rowSheet, setRowSheet] = useState<{ open: boolean; user?: User }>({
     open: false,
   });
@@ -169,6 +171,7 @@ export default function UsersScreen() {
     reason: string;
     busy: boolean;
   }>({ open: false, reason: "", busy: false });
+  useLoadingPopup(rejectModal.busy, "Rejecting...");
 
   // True only after the FIRST data fetch completes — keeps skeletons
   // up and empty states hidden while the backend/local load runs.
@@ -1030,7 +1033,7 @@ export default function UsersScreen() {
               <View style={{ flex: 1 }}>
                 <Button
                   testID="user-submit"
-                  label={busy ? "Saving…" : editId ? "Update" : me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
+                  label={editId ? "Update" : me?.role === "super_admin" ? "Add User" : "Add Supervisor"}
                   onPress={onSubmit}
                   disabled={busy}
                   fullWidth
@@ -1567,7 +1570,7 @@ export default function UsersScreen() {
                 <View style={{ flex: 1 }}>
                   <Button
                     testID="reject-reason-confirm"
-                    label={rejectModal.busy ? "Rejecting…" : "Reject"}
+                    label={"Reject"}
                     variant="danger"
                     onPress={confirmRejectAdmin}
                     disabled={rejectModal.busy || !rejectModal.reason.trim()}

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../../src/globalLoading";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -114,6 +115,7 @@ export default function DriverDetailsScreen() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   });
   const [bhattaBusy, setBhattaBusy] = useState(false);
+  useLoadingPopup(bhattaBusy, "Saving...");
   const [menuOpen, setMenuOpen] = useState(false);
   /** Which detail section is open in the bottom sheet (null = none). */
   const [sectionOpen, setSectionOpen] = useState<
@@ -126,6 +128,7 @@ export default function DriverDetailsScreen() {
   const [newPin, setNewPin] = useState("");
   const [pinErr, setPinErr] = useState("");
   const [pinBusy, setPinBusy] = useState(false);
+  useLoadingPopup(pinBusy, "Saving...");
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -1240,12 +1243,12 @@ export default function DriverDetailsScreen() {
             disabled={bhattaBusy}
             style={({ pressed }) => [
               styles.bhattaSaveBtn,
-              (pressed || bhattaBusy) && { opacity: 0.85 },
+              pressed && { opacity: 0.85 },
             ]}
           >
             <Ionicons name="add-circle" size={16} color="#FFFFFF" />
             <Text style={styles.bhattaSaveText}>
-              {bhattaBusy ? "Saving…" : "Save Expenses"}
+              {"Save Expenses"}
             </Text>
           </Pressable>
 
@@ -1665,7 +1668,7 @@ export default function DriverDetailsScreen() {
             />
             <Button
               testID="driver-pin-save"
-              label={pinBusy ? "Saving…" : "Save PIN"}
+              label={"Save PIN"}
               onPress={onSavePin}
               disabled={pinBusy}
               fullWidth

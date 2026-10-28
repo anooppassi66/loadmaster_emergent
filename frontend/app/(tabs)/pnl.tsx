@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../../src/globalLoading";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -86,6 +87,7 @@ export default function PnLScreen() {
   const [days, setDays] = useState<DayPnL[]>([]);
   const [range, setRange] = useState<Range>("mtd");
   const [busyReport, setBusyReport] = useState(false);
+  useLoadingPopup(busyReport, "Generating PDF...");
   // Raw source data for on-the-fly Filter By re-aggregation.
   const [rawTrips, setRawTrips] = useState<Trip[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -495,7 +497,6 @@ export default function PnLScreen() {
                   borderColor: colors.border,
                 },
                 pressed && { opacity: 0.85 },
-                busyReport && { opacity: 0.6 },
               ]}
             >
               <Ionicons name="document-text" size={16} color={colors.onSurface} />
@@ -591,12 +592,12 @@ export default function PnLScreen() {
               disabled={busyReport}
               style={({ pressed }) => [
                 styles.filteredPdfBtn,
-                (pressed || busyReport) && { opacity: 0.85 },
+                pressed && { opacity: 0.85 },
               ]}
             >
               <Ionicons name="document-text" size={12} color="#FFFFFF" />
               <Text style={styles.filteredPdfText}>
-                {busyReport ? "Preparing…" : "Filtered PDF"}
+                {"Filtered PDF"}
               </Text>
             </Pressable>
             <Text style={styles.appliedNote}>

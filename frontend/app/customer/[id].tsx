@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../../src/globalLoading";
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
@@ -7,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NewTripHighlight, NEW_TRIP_FLASH_MS } from "../../src/NewTripHighlight";
 import { takeNewTrip } from "../../src/newTripFlash";
 import {
-  ActivityIndicator,
   Linking,
   Platform,
   Pressable,
@@ -133,6 +133,7 @@ export default function CustomerLedgerScreen() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [convertSelected, setConvertSelected] = useState<Record<string, boolean>>({});
   const [convertSaving, setConvertSaving] = useState(false);
+  useLoadingPopup(convertSaving, "Creating invoice...");
   // Editable GST rate (total %, split equally into CGST + SGST). The last
   // used rate is remembered on-device so repeat invoicing needs no retyping.
   const [convertGstPct, setConvertGstPct] = useState("5");
@@ -192,6 +193,8 @@ export default function CustomerLedgerScreen() {
   // — the PDF preview opens only when the user taps Preview there.
   const [stmtListOpen, setStmtListOpen] = useState(false);
   const [stmtActBusy, setStmtActBusy] = useState<"" | "share" | "download">("");
+  useLoadingPopup(stmtActBusy === "share", "Generating PDF...");
+  useLoadingPopup(stmtActBusy === "download", "Generating PDF...");
   // Busy flag for the one-tap "share full statement" icon next to
   // View Statements (client request, Oct 2026).
   const [quickShareBusy, setQuickShareBusy] = useState(false);
@@ -2101,7 +2104,7 @@ export default function CustomerLedgerScreen() {
               style={({ pressed }) => [
                 styles.stmtActBtn,
                 styles.stmtActOutline,
-                (pressed || stmtActBusy !== "") && { opacity: 0.85 },
+                pressed && { opacity: 0.85 },
               ]}
             >
               <Ionicons
@@ -2110,7 +2113,7 @@ export default function CustomerLedgerScreen() {
                 color={colors.brand}
               />
               <Text style={styles.stmtActOutlineText}>
-                {stmtActBusy === "download" ? "Preparing…" : "Download"}
+                {"Download"}
               </Text>
             </Pressable>
             <Pressable
@@ -2120,12 +2123,12 @@ export default function CustomerLedgerScreen() {
               style={({ pressed }) => [
                 styles.stmtActBtn,
                 styles.stmtActShare,
-                (pressed || stmtActBusy !== "") && { opacity: 0.85 },
+                pressed && { opacity: 0.85 },
               ]}
             >
               <Ionicons name="share-social-outline" size={17} color="#FFFFFF" />
               <Text style={styles.stmtActShareText}>
-                {stmtActBusy === "share" ? "Preparing…" : "Share"}
+                {"Share"}
               </Text>
             </Pressable>
           </View>
@@ -2860,7 +2863,7 @@ export default function CustomerLedgerScreen() {
                 ]}
               >
                 <Text style={{ fontSize: 14, fontWeight: "800", color: "#fff" }}>
-                  {convertSaving ? "Creating…" : "Create Invoice"}
+                  {"Create Invoice"}
                 </Text>
               </Pressable>
             </View>
@@ -2934,6 +2937,7 @@ function PdfPreviewModal({
 }) {
   const insets = useSafeAreaInsets();
   const [sharing, setSharing] = useState(false);
+  useLoadingPopup(sharing, "Generating PDF...");
   const handleShare = async () => {
     if (sharing) return;
     setSharing(true);
@@ -3015,12 +3019,12 @@ function PdfPreviewModal({
             style={({ pressed }) => [
               styles.pdfShareBtn,
               { flex: 1 },
-              (pressed || sharing) && { opacity: 0.85 },
+              pressed && { opacity: 0.85 },
             ]}
           >
             <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
             <Text style={styles.pdfShareBtnText}>
-              {sharing ? "Preparing…" : "Share to Customer"}
+              {"Share to Customer"}
             </Text>
           </Pressable>
         </View>

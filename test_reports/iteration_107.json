@@ -1,0 +1,34 @@
+{
+  "summary": "Tested all iteration-107 requests as Ravi (9666505054) at 390x844, plus backend pytest. (A) Invoices header shows only the 'GST Report' button (qh-gst-statement). qh-new-invoice and qh-new-quote are absent. Tapping it opens /gst-statement: PASS. (B) Create Invoice has ONE line field, quote-line-0-mat ('Item / Material *'), with a chevron picker. There is no 'Item Name' field. Picking 10MM filled name=10MM and HSN=25171020. Typing a custom name works. The invoice saved as INV-060 with the right total of 2100 and the right items/billTo/GSTIN in the backend: PASS. (C) Bill To picker has 'Add New' (quote-cust-add-new). It opens /add-customer?type=gst with GST preselected. After saving TEST_ customer GSTIN 27AAPFU0939F1ZV, the invoice auto-selected it as Bill To with GSTIN, and line data was kept: PASS. One bug fixed: the '+' icon was white on a white circle, so it was invisible. (D) The OTP email uses BRAND_NAME 'Load Master' for subject, sender and body. Checked by code review only; no email was sent: PASS. Iteration 106 fixes: a customer created in the UI with credit 30 / advance 500 / opening 1500 kept all 3 on the server. Editing it to Non-GST and clearing balances gave gstin '' and openingBalance/advancePayment 0 on the server: PASS. Forgot PIN Continue shows one 'Please wait...' (no 'Saving...', no repeated subtitle): PASS. The Add Trip Save button stays navy rgb(26,54,93) behind the success popup: PASS. All TEST_ data was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Bill To picker 'Add New' header action", "issue": "The add icon was color #FFFFFF on the white (colors.surface) headerActionIcon circle, so it was invisible. FIXED by tester: changed it to colors.success. Reference: app/quote.tsx:867", "testID": "quote-cust-add-new", "priority": "low"},
+      {"component": "Add Customer save (deep link / no history)", "issue": "router.back() runs inside the try block. When there is no history (web refresh or deep link to /add-customer?editId=...), the save succeeds but a red error toast follows: 'The action GO_BACK was not handled'. Reference: app/add-customer.tsx:227", "testID": "add-customer-save", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Invoice → Bill To → Add New", "issue": "Add Customer opens in GST mode, but GSTIN is still labelled '(optional)'. If the user saves a GST customer without a GSTIN, the invoice silently does NOT auto-select it (quote.tsx:171 requires a gstin) and gives no feedback. Suggest making GSTIN required when type=gst came from the invoice flow, or showing a toast.", "affected_testIDs": ["quote-cust-add-new", "add-customer-gstin"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoices / GST Statement", "issues": ["The button says 'GST Report' but the screen it opens is titled 'GST Statement'. Consider matching the names.", "The GST Report header button is 31px tall. hitSlop 8 brings it to about 47px, which is acceptable."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_107_invoice_customer_fixes.py", "/app/backend/tests/inv107_check.py", "/app/backend/tests/cust_check.py", "/app/test_reports/pytest/pytest_iter107.xml"],
+  "action_items": [
+    "add-customer.tsx:227: use `router.canGoBack() ? router.back() : router.replace('/customers')`, or move navigation out of the try/catch, so a successful save never shows an error toast.",
+    "Invoice Add New flow: require GSTIN (or warn) when the customer is opened with type=gst from the invoice, otherwise it is not auto-selected.",
+    "Optional: match naming between the 'GST Report' button and the 'GST Statement' screen title."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx (1107 lines), QuotesList.tsx (1068) and add-trip.tsx (2598) are over 700 lines. Consider splitting them.",
+    "No deprecated expo packages found (expo-av / expo-barcode-scanner / expo-background-fetch)."
+  ],
+  "updated_files": ["/app/frontend/app/quote.tsx (Add New icon color)", "/app/backend/tests/test_iteration_107_invoice_customer_fixes.py", "/app/backend/tests/inv107_check.py"],
+  "success_rate": {"backend": "100% (3/3)", "frontend": "100% of requested flows; 2 minor issues"},
+  "seed_data_creation": "Created and then deleted: TEST_Cust107 (API), TEST_BillTo107 (UI), invoice INV-060, and trip with TEST_Site107. Invoice counter number INV-060 was consumed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Invoices list is at /invoices. Its FAB 'Create Invoice' opens /quote?type=invoice. Customer/material pickers: wait 1.2s, then click '[data-testid=\"picker-option-<id>\"]:visible' with evaluate('e=>e.click()'). Add Trip also needs add-trip-purchase-qty and add-trip-purchase-rate. For site, pick picker-option-__type_new__ then fill input[data-testid=add-trip-site]. Cleanup: python backend/tests/inv107_check.py --clean && python backend/tests/cust_check.py --clean (export EXPO_PUBLIC_BACKEND_URL first).",
+  "rca_of_issue": "Add New icon invisible: Picker.tsx headerActionIcon has backgroundColor colors.surface (white) and quote.tsx passed a white icon. add-trip.tsx passes colors.success, which is the correct pattern."
+}

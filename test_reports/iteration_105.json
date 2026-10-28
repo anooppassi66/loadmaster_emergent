@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend-only test of the Global Loading Popup at 390x844. I used Playwright route delays of 1.8-2.5s on non-GET /api calls and mocked 429 OTP failures. Working: Login ('Signing in...', button text stays 'Login', popup closes and Home shows); wrong PIN (popup closes, error toast and inline error show); GST Fetch ('Fetching GST details...', then the 'GST lookup is not set up yet' toast); Forgot PIN Continue/Send OTP (popup closes, error shows); Register 'Send OTP & Register' ('Sending OTP...', text unchanged, error shows); Profile Save Changes ('Saving...', 'Profile updated'); Business settings save; Users > Add Supervisor ('Saving...', 'Add Supervisor' text unchanged); ConfirmPopup delete user ('Deleting...'); Super Admin Subscription Manager auto-toggle ('Saving...'); Super Admin Reject ('Rejecting...', modal closes). Customer statement Download/Share and P&L PDF on web open new tabs with no stuck popup. Add Payment, Add Expense and Add Customer save locally at once (no popup, text unchanged, no stuck blocker). A scan of 37 screens found no stuck global-loading-blocker/popup, no 'Saving...' text and no red screen. Found and fixed 1 real bug: silentApi.del passed `true` as the request body instead of the silent flag, so every background sync DELETE showed a 'Deleting...' popup that stayed on screen after the success toast. Retested and fixed. Not exercised at runtime: Quote PDF/save (needs a GST customer and none exist), Create New Trip and Add Trip (site picker selectors failed 3 times, stopped per loop rule) and the 'Generating PDF...' popup on native. These were reviewed in code only. Deprecated packages: none detected (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Quote footer buttons", "issue": "Labels switch to '…' while busy: label={busy ? '…' : 'Share Invoice on WhatsApp' / 'Save Invoice PDF' / 'Share on WhatsApp' / 'Save Quote PDF'}. This breaks the 'button text must not change' rule. Reference: app/quote.tsx:740,771,800,811", "testID": "quote-share-wa, quote-save-invoice-pdf, quote-share-pdf", "priority": "MEDIUM"},
+      {"component": "BillPhotoField", "issue": "The 'Replace' and empty-state label change to '…' and opacity drops to 0.6 while busy (picker or web compression). There is no global popup here. Reference: src/BillPhotoField.tsx:331,335,367,378", "testID": "add-expense-bill-photo", "priority": "LOW"},
+      {"component": "Register 'Send OTP & Register'", "issue": "Button opacity drops to 0.6 while busy or otpSending, so its colour visibly washes out under the popup. Reference: app/register-admin.tsx:534", "testID": "ra-submit", "priority": "LOW"},
+      {"component": "Login button", "issue": "The arrow-forward icon is hidden while busy ({!busy ? <Ionicons/> : null}), so the button content changes during sign-in. Reference: app/login.tsx:549", "testID": "login-submit", "priority": "LOW"},
+      {"component": "Customer statement Download/Share", "issue": "Opacity drops to 0.85 while stmtActBusy (small colour change). Reference: app/customer/[id].tsx:2107,2124", "testID": "stmt-act-download, stmt-act-share", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Background sync DELETE (apiDelete / apiDeleteUser)", "issue": "FIXED by testing agent: silentApi.del called req('DELETE', path, true), so silent=undefined and body=true. Every background delete showed a 'Deleting...' popup that lingered after the success toast, and sent a JSON body 'true'. Changed to req('DELETE', path, undefined, true). Verified: customer delete with a 1.8s delayed DELETE now shows no popup.", "affected_testIDs": ["user-confirm-delete-btn", "confirm-delete-customer-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Add Trip", "issues": ["Add Trip still uses its own ActionPopup variant='loading' ('Saving Trip…' plus a custom message) instead of the one Global Loading Popup, so there are 2 different loader designs (app/add-trip.tsx:1921-1945).", "When editing a trip (Update Trip / Approve), `saving` has no useLoadingPopup, so there is no popup or blocker during the save."]},
+      {"screen": "Popup message consistency", "issues": ["Forgot PIN Send OTP shows 'Please wait...' instead of 'Sending OTP...'. The screen-level useLoadingPopup(busy, 'Please wait...') is registered after req()'s token, and the latest token wins (app/forgot-pin.tsx:42).", "Business settings shows 'Updating...' (from req) although the hook says 'Saving...'.", "The SubscriptionManager auto-toggle shows 'Saving...' although the hook message is 'Updating plan...'. Consider letting the screen-level message take priority, or passing the message through."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/glp_helper.py", ".screenshots/login_popup.png", ".screenshots/gst_popup.png", ".screenshots/reg_popup.png", ".screenshots/confirm_busy.png", ".screenshots/reject_popup.png", ".screenshots/sub_popup.png"],
+  "action_items": [
+    "quote.tsx: remove the busy ? '…' : label ternaries on the 4 footer buttons and keep the static labels (the popup already shows Saving/Generating).",
+    "BillPhotoField.tsx: remove the '…' label swap and busy opacity. Optionally add useLoadingPopup(busy, 'Processing photo...') for web compression.",
+    "register-admin.tsx:534: remove (busy || otpSending) && { opacity: 0.6 } so the button colour stays the same. login.tsx:549: keep the arrow icon visible while busy.",
+    "add-trip.tsx: replace the custom 'Saving Trip…' loading variant with the global popup (useLoadingPopup(saving, 'Saving trip...')) and keep the success/error ActionPopup. This also covers edit/approve saves, which currently show no popup.",
+    "Fix message priority: forgot-pin uses the generic 'Please wait...' hook message, which overrides 'Sending OTP...'. Use step-specific messages, or let req() skip its token when a screen-level popup is already active.",
+    "Keep the silentApi.del fix in src/api.ts:119."
+  ],
+  "critical_code_review_comments": [
+    "globalLoading.ts uses tokens correctly: each startLoading returns an idempotent stop and the latest entry is shown, so concurrent processes cannot hide each other.",
+    "GlobalLoadingOverlay: for the first 300ms the tap blocker is a plain absoluteFill View in the root layout, not a Modal. It does not block taps inside open RN Modals or bottom sheets, so a fast double tap in a sheet can fire twice within 300ms unless the handler has its own guard. Consider rendering the blocker inside a transparent Modal or Portal as well.",
+    "ui.tsx Button: while any global loading is active, genuinely disabled buttons (e.g. invalid forms) elsewhere on the screen also show the enabled palette. This is acceptable because taps are blocked, but worth noting."
+  ],
+  "updated_files": ["/app/frontend/src/api.ts (silentApi.del argument fix)", "/app/backend/tests/glp_helper.py (new cleanup helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (popup flows tested pass; 5 minor button text/opacity changes, plus a separate Add Trip loader)"},
+  "seed_data_creation": "Created and deleted: TEST_GLP Customer, a TEST payment/expense on it, the TEST_GLP Super supervisor (Ravi) and the TEST_GLP Pending admin (Super Admin). Ravi's tagline was changed and reverted to 'King'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use page.route with asyncio.sleep on non-GET /api/** to observe global-loading-popup / global-loading-message. Entity CRUD (customers/payments/expenses/trips/users) is local-first with silent sync, so no popup is expected there. Quote needs a GST customer to test. On Create New Trip the site field switches between picker and textarea depending on the customer's recent sites.",
+  "rca_of_issue": "Lingering 'Deleting...' popup: in src/api.ts silentApi.del used req('DELETE', path, true). The 3rd positional argument is body, so silent stayed undefined and every background delete started a visible loading token. Fixed by passing undefined as the body."
+}

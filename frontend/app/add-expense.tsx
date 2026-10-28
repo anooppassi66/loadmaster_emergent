@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -107,6 +108,7 @@ export default function AddExpenseScreen() {
   const [showDriver, setShowDriver] = useState(false);
   const [error, setError] = useState<{ amount?: string; date?: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  useLoadingPopup(saving, "Saving...");
   // Full recent-expense list — every category is shown here, including
   // Driver Advance / Driver Salary (the admin asked to see those
   // amounts on this screen too). The main Expenses ledger page applies
@@ -482,7 +484,7 @@ export default function AddExpenseScreen() {
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-expense-save"
-            label={saving ? "Saving..." : editing ? "Update Expense" : "Save Expense"}
+            label={editing ? "Update Expense" : "Save Expense"}
             onPress={onSave}
             disabled={saving}
             variant="danger"

@@ -1,3 +1,4 @@
+import { useLoadingPopup } from "../src/globalLoading";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -46,6 +47,8 @@ export default function SubscribeScreen() {
   const [payEnabled, setPayEnabled] = useState<boolean | null>(null);
   const [sel, setSel] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
+  useLoadingPopup(busy === "check", "Checking payment...");
+  useLoadingPopup(busy === "pay", "Opening payment...");
   const [pendingOrder, setPendingOrder] = useState<string | null>(null);
   const isAdmin = user?.role === "admin";
 
@@ -174,7 +177,7 @@ export default function SubscribeScreen() {
             ) : null}
             <Button
               testID="subscribe-pay"
-              label={busy === "pay" ? "Opening payment…" : "Pay & Activate"}
+              label={"Pay & Activate"}
               onPress={pay}
               disabled={!sel || !payEnabled || !!busy}
               fullWidth
@@ -195,7 +198,7 @@ export default function SubscribeScreen() {
                 style={styles.linkBtn}
               >
                 <Text style={styles.linkText}>
-                  {busy === "check" ? "Checking…" : "Check payment status"}
+                  {"Check payment status"}
                 </Text>
               </Pressable>
             ) : null}
