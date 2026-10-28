@@ -631,6 +631,7 @@ export default function LoginScreen() {
           device isn't yet in the trustedDevices list. Verifying the
           6-digit code is what actually commits the session. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         transparent

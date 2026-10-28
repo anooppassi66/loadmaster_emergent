@@ -1,10 +1,9 @@
 import { useLoadingPopup } from "./globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import React, { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -87,10 +86,11 @@ export function RecoveryGate({ children }: { children: React.ReactNode }) {
       {children}
       <View style={styles.root}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1 }}
         >
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={24}
             contentContainerStyle={styles.center}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -157,7 +157,7 @@ export function RecoveryGate({ children }: { children: React.ReactNode }) {
                 Nobody else can see the answer.
               </Text>
             </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </KeyboardAvoidingView>
       </View>
 

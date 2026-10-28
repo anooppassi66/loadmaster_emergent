@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
 import { appAlert } from "../src/ActionPopup";
@@ -6,10 +7,8 @@ import { bizFixRoute, missingBizFields } from "../src/bizDetails";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -642,9 +641,10 @@ export default function QuoteScreen() {
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={160}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -835,7 +835,7 @@ export default function QuoteScreen() {
             value={notes}
             onChangeText={setNotes}
           />
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         <View
           style={[

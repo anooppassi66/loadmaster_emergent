@@ -259,6 +259,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
 
   return (
     <Modal
+      avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
       transparent

@@ -1,8 +1,8 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -533,7 +533,7 @@ export default function SupervisorTransactionHistoryScreen() {
         onRequestClose={() => setEditRow(null)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.modalBg}
         >
           <View style={styles.editCard}>

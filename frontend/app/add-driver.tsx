@@ -1,12 +1,11 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { appAlert } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   View,
@@ -452,9 +451,10 @@ export default function AddDriverScreen() {
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={120}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -871,7 +871,7 @@ export default function AddDriverScreen() {
               )}
             </>
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
         <View
           style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}
         >
@@ -958,6 +958,7 @@ export default function AddDriverScreen() {
           login-enabled one without re-adding them. Phone comes from the
           driver row (editable when missing); PIN can be generated. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={enableLoginFor !== null}

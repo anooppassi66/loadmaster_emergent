@@ -1,8 +1,8 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -304,9 +304,10 @@ export default function AddPaymentScreen() {
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={120}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -444,7 +445,7 @@ export default function AddPaymentScreen() {
               );
             })}
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-payment-save"

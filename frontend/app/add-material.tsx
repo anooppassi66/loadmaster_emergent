@@ -1,10 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useCallback, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -122,9 +121,10 @@ export default function AddMaterialScreen() {
       <ScreenHeader title="Materials" subtitle="Manage material types" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={120}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120 }}
           keyboardShouldPersistTaps="handled"
         >
@@ -201,7 +201,7 @@ export default function AddMaterialScreen() {
               </View>
             ))
           )}
-        </ScrollView>
+        </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-material-done"

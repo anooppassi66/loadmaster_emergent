@@ -1,9 +1,9 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   RefreshControl,
@@ -939,9 +939,10 @@ function AdvanceModal({
           onPress={onClose}
         />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={24}
             keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0 }}
           >
@@ -1327,7 +1328,7 @@ function AdvanceModal({
               </Pressable>
             </View>
           </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -1448,9 +1449,10 @@ function SettleModal({
     >
       <KeyboardAvoidingView
         style={modalStyles.wrap}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView
+          bottomOffset={24} keyboardShouldPersistTaps="handled">
           <View style={modalStyles.card}>
             <Text style={modalStyles.title}>Settle Paid</Text>
             {state ? (
@@ -1561,7 +1563,7 @@ function SettleModal({
               </Pressable>
             </View>
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
     </Modal>
   );

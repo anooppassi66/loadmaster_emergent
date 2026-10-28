@@ -2018,6 +2018,8 @@ async def create_user(
         except Exception as e:
             logging.warning("Could not schedule Super Admin notif: %s", e)
     out = serialize_user_public(doc)
+    out.pop("pinHash", None)
+    out.pop("securityAnswerHash", None)
     if not (actor and actor.get("role") == "super_admin"):
         out.pop("pin", None)
     return out

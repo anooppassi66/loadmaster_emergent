@@ -1722,6 +1722,7 @@ export default function CustomerLedgerScreen() {
 
       {/* Follow-up modal (custom date + optional note) */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={followUpModal.open}
@@ -1806,6 +1807,7 @@ export default function CustomerLedgerScreen() {
           (read-only transactions + window summary) → Preview / Share /
           Download. The PDF preview opens only from the Preview button. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={stmtListOpen}
@@ -2514,6 +2516,7 @@ export default function CustomerLedgerScreen() {
 
       {/* Convert Trips → GST Invoice bottom sheet (checkbox list of uninvoiced trips) */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={convertOpen}

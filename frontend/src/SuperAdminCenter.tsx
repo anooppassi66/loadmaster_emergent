@@ -578,6 +578,7 @@ export function SuperAdminCenter({
 
       {/* Reject with reason — mirrors Manage → Users exactly. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         transparent

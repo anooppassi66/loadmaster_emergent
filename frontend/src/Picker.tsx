@@ -85,6 +85,7 @@ export function PickerModal({
 
   return (
     <Modal
+      avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
       visible={visible}

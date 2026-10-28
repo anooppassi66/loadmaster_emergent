@@ -454,6 +454,7 @@ export function SupplierPayFlow({
 
   return (
     <Modal
+      avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
       visible={visible}

@@ -1,4 +1,5 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { markNewTrip } from "../src/newTripFlash";
 import { MultiPhotoField } from "../src/MultiPhotoField";
@@ -7,7 +8,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -347,7 +347,7 @@ export default function AddTripScreen() {
   const [existingCreatedBy, setExistingCreatedBy] = useState<string | null>(
     null,
   );
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
   // Remove a stale site from the recent-locations picker (shared with
   // the Create New Trip page via the "hidden_site_locations" key).
@@ -1259,9 +1259,10 @@ export default function AddTripScreen() {
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={120}
           ref={scrollRef}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
@@ -1890,7 +1891,7 @@ export default function AddTripScreen() {
           {/* Driver Advance box (Give/Use advance inside the trip form)
               removed per client request (Oct 2026) — advances are given
               from the Advances page only. */}
-        </ScrollView>
+        </KeyboardAwareScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
           <Button
             testID="add-trip-save"

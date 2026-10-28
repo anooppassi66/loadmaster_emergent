@@ -595,6 +595,7 @@ export default function RegisterAdminScreen() {
         }}
       />
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         transparent

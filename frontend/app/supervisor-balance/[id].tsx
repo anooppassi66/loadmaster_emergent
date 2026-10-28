@@ -1,10 +1,10 @@
 import { useLoadingPopup } from "../../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { BillPhotoPreview } from "../../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -1263,7 +1263,7 @@ export default function SupervisorBalanceDetailScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalWrap}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Add Advance</Text>
@@ -1349,11 +1349,12 @@ export default function SupervisorBalanceDetailScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalWrap}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           {/* Scrollable card — the photo field makes the sheet taller
               than small phones can fit (Oct 2026). */}
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={24}
             keyboardShouldPersistTaps="handled"
             style={{ flexGrow: 0, maxHeight: win.height * 0.85 }}
           >
@@ -1432,7 +1433,7 @@ export default function SupervisorBalanceDetailScreen() {
               </Pressable>
             </View>
           </View>
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </KeyboardAvoidingView>
       </Modal>
 
@@ -1463,7 +1464,7 @@ export default function SupervisorBalanceDetailScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalWrap}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>
@@ -1543,7 +1544,7 @@ export default function SupervisorBalanceDetailScreen() {
         onRequestClose={() => setEditRow(null)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={styles.modalWrap}
         >
           <View style={styles.editCard}>

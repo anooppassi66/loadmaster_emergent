@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only regression smoke test of the keyboard handling change (react-native-keyboard-controller KeyboardAvoidingView + KeyboardAwareScrollView, AppModal avoidKeyboard). Run on web at 390x844, logged in as Admin Ravi. ALL PASS. All 13 screens loaded with no red screen and no console or page errors. The scroll container scrolls to the bottom, the first editable input accepts typing, and the Save button is visible (48px tall). Screens: business-settings, add-customer, add-vehicle, add-driver, add-trip, quote?type=invoice, add-payment, add-expense, profile, users, add-material, create-bill, add-purchase-bill. Tapping Save on an empty form shows the field validation messages. Business Settings Save shows the 'Business settings saved' toast. A real Add Customer save (TEST_KbCust) went to /customers and the new customer appeared. Popups: the Create Invoice 'Select Customer' and 'Select Material' pickers open, their search inputs filter the list (ra -> Raky, san -> M.Sand and River Sand), and the X button closes them. The customer detail Set Follow-up modal (opened from the menu) accepts a note, and Cancel closes it. The Manage Users 'Add Supervisor' sheet accepts name and phone, the Submit button is reachable, and tapping the backdrop closes it. Edit User opens the form at the top. On add-trip, an invalid save scrolls the KeyboardAwareScrollView from scrollTop 900 to 0 (the scrollRef works). Real Android keyboard behaviour cannot be checked on web. No deprecated expo packages were found. All test data was deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/users", "issue": "The response body includes the bcrypt pinHash of the new supervisor. Existing behaviour, not caused by this change. The response should not expose the hash."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Modal sheets with an inner plain ScrollView", "issue": "These sheets get avoidKeyboard (the KeyboardAvoidingView shrinks the modal), but the scroller inside is still a plain RN ScrollView, not KeyboardAwareScrollView. On Android a focused input low in a tall sheet may sit at the bottom edge instead of being scrolled into view with an offset. Reference: /app/frontend/app/users.tsx:685 (user form sheet ScrollView), /app/frontend/src/TripFlowSheets.tsx:130, /app/frontend/src/Picker.tsx (search input is at the top, so low risk)."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: in tall input sheets (users.tsx user-form sheet, TripFlowSheets.tsx) swap the inner ScrollView for KeyboardAwareScrollView with a bottomOffset, so the focused field auto-scrolls on Android too.",
+    "Optional: remove pinHash from the POST /api/users response.",
+    "Check real keyboard behaviour on an Android device or Expo Go, especially Business Settings, Bank Branch and the Save button."
+  ],
+  "critical_code_review_comments": [
+    "KeyboardProvider wraps the app in app/_layout.tsx. Every form screen imports KeyboardAvoidingView and KeyboardAwareScrollView from react-native-keyboard-controller with behavior ios=padding / android=height. No form screen still imports KeyboardAvoidingView from 'react-native'.",
+    "Modals with inputs that do not use avoidKeyboard (supervisor-advances, supervisor-balance/[id], supervisor-transaction-history/[id], PlanEditSheet) already wrap their content in their own KeyboardAvoidingView or KeyboardAwareScrollView, so nothing is missing.",
+    "The scrollRef type change to KeyboardAwareScrollViewRef works: add-trip scrolls to the top on a validation error, and the users edit form opens at the top.",
+    "The 'GO_BACK was not handled' dev warning after Business Settings save only happens because the test navigated straight to the URL with no history. It is not a regression."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_KbCust customer and TEST_SupKb supervisor (9000099881) created and deleted (DELETE returned 200, GET confirms 0 TEST_ records).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login (phone 9666505054, PIN 2288). Get an API token with POST /api/signin {phone, pin}; the response contains 'token'. Users list rows are user-row-{id}, then user-row-edit. Customer follow-up modal: ledger-menu-btn, then menu-toggle-followup, then followup-note, followup-cancel or followup-mark. Picker modals share picker-search and picker-close. The Playwright tool sometimes crashes on launch with SIGSEGV; just retry."
+}

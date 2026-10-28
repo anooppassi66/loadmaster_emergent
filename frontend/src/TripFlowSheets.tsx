@@ -31,10 +31,10 @@ import {
   AppState,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -87,6 +87,7 @@ function SheetShell({
   const insets = useSafeAreaInsets();
   return (
     <Modal
+      avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
       visible={visible}
@@ -126,12 +127,13 @@ function SheetShell({
               />
             </Pressable>
           </View>
-          <ScrollView
+          <KeyboardAwareScrollView
+            bottomOffset={24}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: spacing.md, paddingTop: 2 }}
           >
             {children}
-          </ScrollView>
+          </KeyboardAwareScrollView>
         </View>
       </View>
     </Modal>

@@ -1,12 +1,11 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ConfirmPopup } from "../src/ActionPopup";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -233,7 +232,7 @@ export default function UsersScreen() {
   // whenever the user (Admin or Super Admin) taps "Edit" on a row. The
   // edit form is rendered above the list — without this, the tap looks
   // like it did nothing because the form is scrolled out of view.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useEffect(() => {
     if (!editId) return;
     // Retry a few times because the form takes a moment to lay out —
@@ -557,10 +556,11 @@ export default function UsersScreen() {
         subtitle="Each user signs in with their phone number and PIN"
       />
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={24}
           ref={scrollRef}
           contentContainerStyle={{
             padding: spacing.lg,
@@ -660,6 +660,7 @@ export default function UsersScreen() {
 
 
           <Modal
+            avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
             visible={formOpen}
@@ -675,7 +676,8 @@ export default function UsersScreen() {
                 onPress={reset}
               />
               <View style={styles.formSheet}>
-                <ScrollView
+                <KeyboardAwareScrollView
+                  bottomOffset={24}
                   keyboardShouldPersistTaps="handled"
                   contentContainerStyle={{ paddingBottom: spacing.lg }}
                 >
@@ -1050,7 +1052,7 @@ export default function UsersScreen() {
               </View>
             </View>
           </View>
-                </ScrollView>
+                </KeyboardAwareScrollView>
               </View>
             </View>
           </Modal>
@@ -1317,7 +1319,7 @@ export default function UsersScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
 
       {/* Business type picker — same sheet as the Registration page. */}
@@ -1507,6 +1509,7 @@ export default function UsersScreen() {
           back to the admin on their next sign-in so they know what
           to fix. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={rejectModal.open}

@@ -871,6 +871,7 @@ export default function NotificationsScreen() {
 
       {/* Edit follow-up modal (for supervisor use) */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={editModal.open}

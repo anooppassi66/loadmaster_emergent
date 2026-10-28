@@ -28,6 +28,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useRouter } from "expo-router";
@@ -721,7 +722,7 @@ export default function DriverDashboardScreen() {
         </View>
       </LinearGradient>
 
-      <ScrollView
+      <KeyboardAwareScrollView bottomOffset={24}
         contentContainerStyle={{
           padding: spacing.lg,
           paddingBottom: insets.bottom + spacing["2xl"],
@@ -1617,7 +1618,7 @@ export default function DriverDashboardScreen() {
             );
           })
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* Loading → Start Trip / End Trip bottom sheets — the exact
           same workflow Trip Overview offers admin & supervisor. The

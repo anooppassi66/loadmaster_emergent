@@ -928,6 +928,7 @@ export default function CustomerReportScreen() {
           labels/names printed under the signature lines at the
           bottom of the PDF (e.g. "Driver / John", "Accountant / MS"). */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={showSigModal}

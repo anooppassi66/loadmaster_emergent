@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Modal } from "../../src/AppModal";
 import { AppText as Text } from "../../src/AppText";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -570,7 +571,7 @@ export default function DriverDetailsScreen() {
           </Pressable>
         }
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={styles.card}>
           <View style={styles.headerRow}>
             <View style={[styles.avatar, { backgroundColor: avatar.bg }]}>
@@ -1532,7 +1533,7 @@ export default function DriverDetailsScreen() {
               ))
             )}
         </SectionSheet>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <ActionSheet
         testID="driver-menu-sheet"
@@ -1630,6 +1631,7 @@ export default function DriverDetailsScreen() {
       />
       {/* Change Login PIN — quick reset without opening Edit Driver. */}
       <Modal
+        avoidKeyboard
         statusBarTranslucent
         navigationBarTranslucent
         visible={pinModalOpen}

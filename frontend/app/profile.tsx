@@ -1,12 +1,11 @@
 import { useLoadingPopup } from "../src/globalLoading";
+import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   View,
 } from "react-native";
@@ -512,10 +511,11 @@ export default function ProfileScreen() {
         }
       />
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{ flex: 1 }}
       >
-        <ScrollView
+        <KeyboardAwareScrollView
+          bottomOffset={24}
           // No Android overscroll "glow" arc at the list end (it looked like
           // a stray grey bubble above the nav bar on Samsung phones).
           overScrollMode="never"
@@ -1025,7 +1025,7 @@ export default function ProfileScreen() {
               )}
             </View>
           ) : null}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </KeyboardAvoidingView>
 
       {/* Suggested-PIN dialog — shows the regenerated code once so the user
