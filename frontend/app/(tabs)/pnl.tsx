@@ -12,8 +12,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
+  directInvoices,
   formatCurrency,
   getDailyPnL,
+  invoiceAsPnlRow,
+  invoiceRevenue,
   listCustomers,
   listDrivers,
   listBhattas,
@@ -21,6 +24,7 @@ import {
   listMaterials,
   listPayments,
   listPublishedTrips,
+  listQuotes,
   listVehicles,
 } from "../../src/store";
 import type { DayPnL } from "../../src/store";
@@ -30,6 +34,7 @@ import type {
   DriverBhatta,
   Expense,
   Material,
+  QuoteRecord,
   Trip,
   Vehicle,
 } from "../../src/types";
@@ -101,6 +106,8 @@ export default function PnLScreen() {
   const [filterVehicleId, setFilterVehicleId] = useState<string | null>(null);
   const [filterDriverId, setFilterDriverId] = useState<string | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  // Direct GST invoices (Create Bill) — counted as revenue in P&L.
+  const [directInv, setDirectInv] = useState<QuoteRecord[]>([]);
   const [filterPicker, setFilterPicker] = useState<
     "customer" | "material" | "vehicle" | "driver" | null
   >(null);
@@ -110,7 +117,7 @@ export default function PnLScreen() {
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
-    const [d, t, _e, cs, ms, vs, ds, bs] = await Promise.all([
+    const [d, t, _e, cs, ms, vs, ds, bs, qs] = await Promise.all([
       getDailyPnL(),
       listPublishedTrips(),
       listExpenses(),
@@ -119,9 +126,11 @@ export default function PnLScreen() {
       listVehicles(),
       listDrivers(),
       listBhattas(),
+      listQuotes(),
     ]);
     setDays(d);
     setRawTrips(t);
+    setDirectInv(directInvoices(qs, t));
     setCustomers(cs);
     setMaterials(ms);
     setVehicles(vs);
@@ -153,7 +162,7 @@ export default function PnLScreen() {
   }, []);
 
   const buildReportInputs = useCallback(async () => {
-    const [trips, payments, expenses, customers, materials, vehicles, drivers, bhattas] =
+    const [trips, payments, expenses, customers, materials, vehicles, drivers, bhattas, quotes] =
       await Promise.all([
         listPublishedTrips(),
         listPayments(),
@@ -163,6 +172,7 @@ export default function PnLScreen() {
         listVehicles(),
         listDrivers(),
         listBhattas(),
+        listQuotes(),
       ]);
     // Fold bhatta into the report's expense table as pseudo expense rows so
     // the PDF total matches the on-screen P&L (which counts driver_bhattas).
@@ -188,7 +198,8 @@ export default function PnLScreen() {
     });
     return {
       monthKey: currentMonthKey,
-      trips,
+      // Direct GST invoices ride along as rows so the PDF matches the screen.
+      trips: [...trips, ...directInvoices(quotes, trips).map(invoiceAsPnlRow)],
       payments,
       expenses: [...expenses, ...bhattaExpenses],
       customers,
@@ -236,6 +247,16 @@ export default function PnLScreen() {
         }
         return true;
       });
+      // Direct GST invoices: customer-only filter, same as the screen.
+      if (!filterMaterialId && !filterVehicleId && !filterDriverId) {
+        for (const q of directInv) {
+          if (filterCustomerId && q.customerId !== filterCustomerId) continue;
+          const row = invoiceAsPnlRow(q);
+          const td = new Date(row.date);
+          if (start && end && (td < start || td >= end)) continue;
+          scoped.push(row);
+        }
+      }
       const html = buildFilteredPnLHTML({
         rangeLabel: rangeLabel(range),
         filters: {
@@ -281,6 +302,7 @@ export default function PnLScreen() {
   }, [
     range,
     rawTrips,
+    directInv,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
@@ -346,6 +368,16 @@ export default function PnLScreen() {
       }
       day.tripCount += 1;
     }
+    // Direct GST invoices carry a customer but no material/vehicle/driver
+    // ids — they follow a customer-only filter, and drop out otherwise.
+    if (!filterMaterialId && !filterVehicleId && !filterDriverId) {
+      for (const q of directInv) {
+        if (filterCustomerId && q.customerId !== filterCustomerId) continue;
+        const day = ensure(q.date.slice(0, 10));
+        day.revenue += invoiceRevenue(q);
+        day.tripCount += q.items?.length || 0;
+      }
+    }
     // Bhatta is driver-linked: when the ONLY active filter is a driver, keep
     // that driver's bhatta in the expense column. With customer/material/
     // vehicle filters it stays suppressed (it is not attributable to those).
@@ -368,6 +400,7 @@ export default function PnLScreen() {
     days,
     rawTrips,
     rawBhattas,
+    directInv,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
@@ -849,7 +882,7 @@ function DayCard({ day, maxAbs }: { day: DayPnL; maxAbs: number }) {
         <View>
           <Text style={styles.dayDate}>{formatDayLabel(day.date)}</Text>
           <Text style={styles.dayHint}>
-            {day.tripCount} {day.tripCount === 1 ? "trip" : "trips"}
+            {day.tripCount} {day.tripCount === 1 ? "load" : "loads"}
           </Text>
         </View>
         <View style={{ alignItems: "flex-end" }}>

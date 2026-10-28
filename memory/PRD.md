@@ -4472,3 +4472,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-10-28: Pay Now removed from Add Trip (kept on Loading sheet). GST customer trips (customerType gst) get gstTrip flag → no DC number; Non-GST serial unchanged. Old trips untouched. Tested iteration_136/137.
 - 2026-10-28: DC serial sync (GET /api/trips/next-dc peek; untouched preview sent blank so server counter assigns; clash on create uses counter). Purchase section: multiple photos (purchasePhotos[], billPhoto/royaltyPhoto mirror first two).
 - 2026-10-28: All Trips cards show 'Created by · time' line again (moved to sheet in compact redesign); trips stamp createdByName.
+- 2026-10-28: P&L now counts direct GST invoices (Create Bill, not converted from trips) as revenue at taxable value (subTotal); void/draft excluded; customer filter includes them.

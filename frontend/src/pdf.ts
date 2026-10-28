@@ -1146,8 +1146,8 @@ export function buildBusinessReportHTML(input: BusinessReportInput): string {
           .map(
             (t) => `<tr>
               <td>${esc(formatDate(t.date))}</td>
-              <td>${esc(custName(t.customerId))}</td>
-              <td>${esc(matName(t.materialId))}</td>
+              <td>${esc(t.customerId ? custName(t.customerId) : t.customerName || "—")}</td>
+              <td>${esc(t.materialId ? matName(t.materialId) : t.materialName || "—")}</td>
               <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? "  " + drvName(t.driverId) : ""))}</td>
               <td class="num">${t.quantity}</td>
               <td class="num">${esc(formatCurrency(t.amount))}</td>
@@ -1401,8 +1401,8 @@ export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
             return `<tr>
               <td>${esc(formatDate(t.date))}</td>
               <td>${esc(formatDcNo(t.dcNo))}</td>
-              <td>${esc(custName(t.customerId))}</td>
-              <td>${esc(matName(t.materialId))}</td>
+              <td>${esc(t.customerId ? custName(t.customerId) : t.customerName || "—")}</td>
+              <td>${esc(t.materialId ? matName(t.materialId) : t.materialName || "—")}</td>
               <td>${esc(vehNum(t.vehicleId) + (drvName(t.driverId) ? "  " + drvName(t.driverId) : ""))}</td>
               <td class="num">${t.quantity}</td>
               <td class="num">${esc(formatCurrency(Number(t.amount) || 0))}</td>

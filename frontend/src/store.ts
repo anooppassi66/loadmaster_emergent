@@ -1878,11 +1878,46 @@ function toISTDayKey(iso: string): string {
   return `${y}-${m}-${d}`;
 }
 
+/** GST invoices raised directly (Create Bill — not converted from a counted
+ *  trip). Real sales with no trip behind them, so P&L must count them.
+ *  Pass PUBLISHED trips: an invoice whose trip was cancelled/drafted is
+ *  counted here instead of nowhere. listQuotes() already drops VOID/DRAFT. */
+export function directInvoices(invoices: QuoteRecord[], publishedTrips: Trip[]): QuoteRecord[] {
+  const linked = new Set(publishedTrips.map((t) => t.invoicedInInvoiceId).filter(Boolean));
+  return invoices.filter((q) => q.documentType === "invoice" && !!q.date && !linked.has(q.id));
+}
+
+/** A direct invoice as a trip-shaped row for the P&L PDFs (revenue =
+ *  taxable value, no purchase cost). */
+export function invoiceAsPnlRow(q: QuoteRecord): Trip {
+  const qty = (q.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
+  return {
+    id: `inv:${q.id}`,
+    adminId: q.adminId ?? null,
+    customerId: q.customerId || "",
+    customerName: q.billToName,
+    materialId: "",
+    materialName: `GST Invoice ${q.number}`,
+    date: `${q.date.slice(0, 10)}T12:00:00`,
+    dcNo: q.number,
+    quantity: qty,
+    rate: 0,
+    amount: invoiceRevenue(q),
+    status: "published",
+    createdAt: q.createdAt || q.date,
+  } as unknown as Trip;
+}
+
+/** P&L revenue of a direct invoice = taxable value (GST is a liability, not income). */
+export const invoiceRevenue = (q: QuoteRecord) =>
+  Number(q.subTotal) || Math.max(0, (Number(q.total) || 0) - (Number(q.cgstAmount) || 0) - (Number(q.sgstAmount) || 0));
+
 export async function getDailyPnL(): Promise<DayPnL[]> {
-  const [trips, expenses, bhattas] = await Promise.all([
+  const [trips, expenses, bhattas, quotes] = await Promise.all([
     listPublishedTrips(),
     listExpenses(),
     listBhattas(),
+    listQuotes(),
   ]);
   const map = new Map<string, DayPnL>();
   const ensure = (key: string) => {
@@ -1909,6 +1944,12 @@ export async function getDailyPnL(): Promise<DayPnL[]> {
       day.cogs += Number(t.costPerUnit) * Number(t.quantity);
     }
     day.tripCount += 1;
+  }
+  for (const q of directInvoices(quotes, trips)) {
+    // Invoice dates are plain calendar days — no time-zone shift.
+    const day = ensure(q.date.slice(0, 10));
+    day.revenue += invoiceRevenue(q);
+    day.tripCount += q.items?.length || 0;
   }
   for (const e of expenses) {
     const day = ensure(toDayKey(e.date));

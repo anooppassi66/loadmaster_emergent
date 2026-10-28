@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of P&L direct GST invoice revenue fix (Expo web, 375x667, browser TZ Asia/Kolkata). Verified numerically against MongoDB for tenant adminId mvrlsc83-iyunfoj. NOTE: that tenant is user 'Task' (phone 6363636363, PIN 2288), NOT Ravi 9666505054 (Ravi = id 3ae13683..., all 37 of his quotes are soft-deleted, so his P&L correctly shows no invoice revenue). Today/MTD/All for 28-10-2026: Revenue Rs1,27,225.75 (= trips 1,25,808.75 + direct invoice subTotals 1,417 [INV-001 1, 003 5, 004 6, 006 300, 007 5, 008 1100]), COGS 86,896.90, Expenses 2,200, Net 38,128.85, 16 loads (7 trips + 9 invoice items) - all exact. VOID INV-002 excluded, trip-linked INV-005/INV-009 not double counted, a TEST draft invoice (77,777) excluded, a TEST quotation (55,555) excluded. Filters: Ramya 71,718.75 / 8 loads (includes INV-003/007/008); Priyanka 20,307 (INV-001/004/006 + INV-005 trip); Gopi 35,200 (no invoices); Material 55,400, Vehicle 1,25,808.75, Driver 1,25,808.75 + bhatta 200, Ramya+Material 52,908.75 - no invoice revenue in any material/vehicle/driver combo. Gross=Rev-COGS and Net=Gross-Exp hold everywhere; Yesterday/Last Month = 0; reset restores totals; no page errors. All Trips GST tile = 14 loads Rs92,096.60 (5 GST trips 90,608.75 + 9 invoice items at total 1,487.85), Non-GST 2 / Rs35,200 - consistent, unchanged logic.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "P&L day card", "issue": "Day card label reads '16 trips' but the count includes GST invoice line items (9) - label should say 'loads' to avoid confusion.", "testID": "pnl-day-2026-10-28", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "P&L PDFs", "issue": "Business Report PDF (buildReportInputs) and Filtered P&L PDF (openFilteredPdf) still use trips only - direct invoice revenue is missing, so PDF revenue is lower than the screen (Task today: Rs1,417 less; Ramya filter: Rs1,110 less). Verified by code review only, PDFs not opened.", "affected_testIDs": ["pnl-report-pdf", "pnl-filtered-pdf"]},
+      {"flow": "P&L vs All Trips consistency", "issue": "store.directInvoices() does not require q.customerId, but the All Trips GST tile (trips.tsx:486-489) requires !!q.customerId. A walk-in invoice with no customer counts in P&L revenue/loads but not in All Trips. Choose one rule.", "affected_testIDs": ["pnl-revenue", "trips-tab-gst"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/pnl_direct_invoice_expected.py"],
+  "action_items": [
+    "Add direct invoices (subTotal, customer-only filter rule) to buildReportInputs/buildBusinessReportHTML and openFilteredPdf so the PDFs match the screen.",
+    "Make the customerId rule the same in store.directInvoices and trips.tsx tiles.",
+    "Edge case: if a trip that was converted to an invoice (invoicedInInvoiceId set) is later cancelled or set back to draft, the invoice stays excluded (linked uses listTrips of all statuses) and the trip is not published, so that revenue is counted nowhere. Build the linked set from published trips only, or handle it on cancel.",
+    "Timezone: P&L day keys use device-local time (toDayKey and pnl.tsx toKey) while invoices are date-only. In a UTC browser the trips dated 2026-10-27T18:30Z (IST midnight 28th) show on 27-10 and the invoices on 28-10. Use toISTDayKey (already in store.ts) for trips in P&L.",
+    "Rename the 'N trips' label on the P&L day card to 'loads'.",
+    "Update /app/memory/test_credentials.md: the Prasara/INV-00x test data is under 'Task' 6363636363 / PIN 2288 (adminId mvrlsc83-iyunfoj), not Ravi 9666505054."
+  ],
+  "critical_code_review_comments": [
+    "Aggregation logic is duplicated between store.getDailyPnL and pnl.tsx daysScoped (~40 lines: trip revenue/COGS + invoice loop). Extract a shared aggregator to stop the screen and filtered paths drifting apart.",
+    "pnl.tsx is ~1400 lines (>700) - split into components.",
+    "Observation (not confirmed as a bug): the TEST draft invoice I inserted was PATCHed to status 'sent' by another client at 14:58:32 UTC (PATCH /api/quotes/TEST_draft_inv_pnl). It did not come from my test browser, which made no /api/quotes calls. When reset to draft it stayed draft and the UI excluded it correctly. Probably another open session (share -> markSent). Worth checking if unexpected."
+  ],
+  "updated_files": ["/app/backend/tests/pnl_direct_invoice_expected.py (new DB ground-truth calculator)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested P&L scenarios (10/10); 2 non-blocking integration gaps (PDFs, customerId rule)"},
+  "seed_data_creation": "Temporarily inserted quotes TEST_draft_inv_pnl (draft invoice, 77,777) and TEST_quote_pnl (quotation, 55,555) for tenant mvrlsc83-iyunfoj. Removed afterwards and replaced with deleted:true tombstones so synced devices drop them.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login with Task 6363636363/2288 (deviceId e2e-test-device-1) for the INV-001..009 data. Use a Playwright context with timezone_id='Asia/Kolkata' (browser.new_context) - default UTC splits trips onto 27-10. Run backend/tests/pnl_direct_invoice_expected.py for expected numbers (its per-day keys are UTC; add the 27th trip values to the 28th for IST).",
+  "rca_of_issue": "Fix verified: P&L now adds non-linked, non-void, non-draft invoices at subTotal with COGS 0. On first try, revenue came out 77,777 too high because another client had flipped my TEST draft to 'sent'. After resetting it to draft, it was excluded correctly."
+}

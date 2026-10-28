@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only retest of the P&L direct-GST-invoice follow-up fixes (Expo web, 375x667, logged in as Task 6363636363/2288 with deviceId e2e-test-device-1, tenant mvrlsc83-iyunfoj). Data has not changed since iteration_141. (1) PDFs: I captured the HTML by wrapping the Blob constructor. Business Report PDF (pnl-report-pdf) shows Revenue 1,27,225.75 / COGS 86,896.90 / Exp 2,200 / Net 38,128.85, the same as the screen, with 6 direct-invoice rows at subTotal (1,100, 5, 300, 6, 5, 1). Filtered PDF Ramya (Today and All) shows 71,718.75 / 43,916.90 / 27,801.85, and Priyanka shows 20,307 / 15,000 / 5,307. All match the screen, and invoice rows have cost 0. One gap: the rows do NOT show the label 'GST Invoice INV-00x'. The material column shows '—' (details under ui_bugs). (2) Linked rule, tested with a TEST_ trip (3,333, COGS 1,000) linked to a TEST_ invoice (subTotal 4,444). Trip published: revenue 1,30,558.75, invoice excluded. Trip cancelled: 1,31,669.75, invoice counted as direct and present in the report PDF. Trip draft: 1,31,669.75. All correct. Cleaned up with tombstones and the baseline 1,27,225.75 came back. INV-005/INV-009 are not double counted. (3) Timezone: in UTC and America/Los_Angeles browsers the invoices stay on 28-10 (1,417, 9 loads), so the invoice fix works. But the 7 trips (1,25,808.75) still move to 27-10, because trip day keys still use device-local time. In Los Angeles the 28-10 bhatta (200) also moves to 27-10. MTD and All totals are the same in every timezone. (4) The day card reads '16 loads'. Regression: Today/MTD/All = 1,27,225.75, Yesterday = 0, the Ramya and Priyanka filters match iteration_141, reset restores the totals, and there were no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "P&L PDFs - invoice row label", "issue": "invoiceAsPnlRow sets materialName='GST Invoice INV-00x', but buildBusinessReportHTML (pdf.ts:1134-1135,1150) and buildFilteredPnLHTML (pdf.ts:1364-1365,1405) render matName(t.materialId) and ignore t.materialName. Since materialId is '', invoice rows show '—' and the text 'GST Invoice' appears 0 times in either PDF. The Business Report also has no INV number at all, because it has no DC column. Fix: matName(t.materialId, t.materialName) fallback, or use t.materialName when the id is not found.", "testID": "pnl-report-pdf / pnl-filtered-pdf", "priority": "MEDIUM"},
+      {"component": "Business Report PDF count", "issue": "The PDF header says 'Trips (13)' (7 trips + 6 invoice docs), while the screen day card says '16 loads' (7 trips + 9 invoice line items). The counts are inconsistent and the label still says Trips.", "testID": "pnl-report-pdf", "priority": "LOW"},
+      {"component": "PDF customer for walk-in invoice", "issue": "custName(t.customerId) ignores the customerName that invoiceAsPnlRow fills with billToName. A direct invoice with no customerId would print '—'.", "testID": "pnl-report-pdf", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "P&L day grouping in a non-IST timezone", "issue": "The invoices are now correct, but trips still use device-local toDayKey (store.ts getDailyPnL line 1938) and pnl.tsx toKey (line 354). In a UTC or Los Angeles browser the 7 trips dated 2026-10-27T18:30Z show on 27-10, while their invoices show on 28-10. So Today is 1,417 and Yesterday is 1,25,808.75. Bhatta dates are plain 'YYYY-MM-DD', but toDayKey(b.date) parses them as UTC midnight, so in Los Angeles the 200 bhatta moves to 27-10 (store.ts:1962, pnl.tsx:389 has the same issue with 'T00:00:00' local, which is fine). Use toISTDayKey for trips and dayKeyOf for plain-date bhattas and expenses.", "affected_testIDs": ["pnl-range-today", "pnl-range-yesterday", "pnl-day-2026-10-28"]},
+      {"flow": "Business Report month boundary", "issue": "buildBusinessReportHTML filters trips with t.date.startsWith(monthKey) on the raw UTC ISO value (pdf.ts:1109). A trip on IST 1st of a month 00:00-05:29 is stored on the previous day in UTC, so it lands in the previous month's PDF while the screen MTD counts it in the current month. This is a pre-existing edge case and did not happen with the current data.", "affected_testIDs": ["pnl-report-pdf"]}
+    ],
+    "design_issues": [
+      {"screen": "P&L", "issues": ["The pnl-report-pdf button is 108x35, below the 44pt touch-target minimum."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/pnl_direct_invoice_expected.py"],
+  "action_items": [
+    "pdf.ts: render t.materialName when materialId does not resolve (both PDFs), so invoice rows read 'GST Invoice INV-00x'. Optionally use t.customerName as a fallback for the customer.",
+    "Business Report PDF: rename 'Trips (N)' to 'Loads' and count invoice line items the same way as the screen, or accept the difference.",
+    "P&L timezone: group trips by toISTDayKey (store.getDailyPnL and pnl.tsx daysScoped toKey), and group plain-date bhattas and expenses with dayKeyOf, so a UTC or US browser matches IST.",
+    "Optional: filter Business Report trips by the IST month, not the raw ISO prefix."
+  ],
+  "critical_code_review_comments": [
+    "Trip-scope filtering (customer/material/vehicle/driver + invoice customer-only rule) is still duplicated between openFilteredPdf and daysScoped in pnl.tsx, and the aggregation is duplicated again in store.getDailyPnL. Extract one helper.",
+    "pnl.tsx is about 1,410 lines and store.ts about 4,100 lines (both over 700). Split them.",
+    "directInvoices correctly uses published trips: verified for cancelled and draft. listQuotes drops VOID and DRAFT."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "Totals and logic: 100% (PDF totals = screen, linked rule published/cancelled/draft, invoice TZ, 'loads' label, regression). 1 MEDIUM cosmetic PDF label gap, trip/bhatta TZ shift still open."},
+  "seed_data_creation": "Temporarily inserted trips TEST_trip_link (amount 3,333, COGS 1,000, invoicedInInvoiceId TEST_inv_link) and quotes TEST_inv_link (subTotal 4,444, status sent) for tenant mvrlsc83-iyunfoj. Replaced both with deleted:true tombstones afterwards and confirmed the baseline 1,27,225.75 returned.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use browser.new_context(timezone_id='Asia/Kolkata') with an init script that sets localStorage gsm:device_id=e2e-test-device-1. To capture PDF HTML on web, wrap window.Blob to push text/html parts into window.__htmls and stub window.open. Picker options are picker-option-<id> (Ramya mvrmisuh-s4hskzg, Priyanka mvrmeseh-d01c9a3); open them via pnl-filter-btn -> filter-open-customer. Direct DB edits to trips and quotes (with updatedAt=now) sync to the UI after a reload.",
+  "rca_of_issue": "PDF label: invoiceAsPnlRow puts the label in materialName, but both PDF builders look up the material name by materialId only. Trip TZ shift: getDailyPnL and daysScoped still key trips by device-local date, while invoices are now keyed by their plain calendar date."
+}
