@@ -307,6 +307,18 @@ export default function RegisterAdminScreen() {
             backgroundColor: "#FFFFFF",
           }}
         />
+        {/* Back arrow floats on the hero image's top-left corner so it
+            takes no space above the form. */}
+        <Pressable
+          testID="register-admin-back"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/login"))}
+          hitSlop={12}
+          style={[styles.backChip, { top: insets.top + spacing.sm }]}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <Ionicons name="chevron-back" size={Math.round(18 * layout.s)} color={colors.onSurface} />
+        </Pressable>
 
         {/* Card holding the register form. Overlaps the hero image
             with a small negative margin so it curls under the truck
@@ -334,15 +346,6 @@ export default function RegisterAdminScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Pressable
-              testID="register-admin-back"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/login"))}
-              hitSlop={12}
-              style={styles.backChip}
-            >
-              <Ionicons name="chevron-back" size={Math.round(18 * layout.s)} color={colors.onSurface} />
-            </Pressable>
-
             <Text style={[styles.title, { fontSize: layout.titleSize }]}>User Registration</Text>
             <Text style={[styles.subtitle, { fontSize: layout.subtitleSize, marginBottom: layout.gap + 4 }]}>
               Create your account to get started
@@ -854,7 +857,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   backChip: {
-    alignSelf: "flex-start",
+    position: "absolute",
+    left: spacing.md,
+    zIndex: 10,
     width: 36,
     height: 36,
     borderRadius: 18,
@@ -863,7 +868,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: spacing.sm,
   },
   card: {
     // Now the OUTER wrapper — full width, rounded top corners, with a
