@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScroll
 import { ActionPopup, appAlert } from "../src/ActionPopup";
 import { markNewTrip } from "../src/newTripFlash";
 import { MultiPhotoField } from "../src/MultiPhotoField";
-import { podItemsPatch, tripPodItems, type PodItem } from "../src/BillPhotoPreview";
+import { podItemsPatch, purchasePhotosPatch, tripPodItems, tripPurchasePhotos, type PodItem } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -51,7 +51,7 @@ import { DateField } from "../src/DateField";
 import { PurchaseQuantityCard } from "../src/PurchaseQuantityCard";
 import { useIsSupplier } from "../src/useIsSupplier";
 import { BillPhotoField } from "../src/BillPhotoField";
-import { apiAssignTripDc } from "../src/api";
+import { apiAssignTripDc, apiPeekNextDc } from "../src/api";
 import { isEntityPending } from "../src/sync";
 import type { SupplierPaymentInfo } from "../src/SupplierPayFlow";
 import { RouteMapModal } from "../src/RouteMapModal";
@@ -143,14 +143,12 @@ export default function AddTripScreen() {
   // Set once the admin types/clears the DC field by hand — stops the
   // next-serial prefill from overwriting their choice (or their blank).
   const dcTouchedRef = useRef(false);
-  const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
+  // Purchase photos (any number) — weigh slip, royalty, e-way bill …
+  const [purchasePhotos, setPurchasePhotos] = useState<string[]>([]);
   // Optional proof-of-delivery photo on the SALE card (client request,
   // Oct 2026) — same podPhoto field the End Trip sheet writes.
   // Multiple POD photos (Jun 2026) — front, back and any others.
   const [podItems, setPodItems] = useState<PodItem[]>([]);
-  const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
-    undefined,
-  );
   // Site location text — auto-filled from the GPS Site Location pin's
   // address (first segment) or restored when editing a trip.
   const [siteLandmark, setSiteLandmark] = useState("");
@@ -408,11 +406,12 @@ export default function AddTripScreen() {
     // old "Auto" text. Editing keeps the trip's own DC; a manually
     // typed/cleared value is never overwritten.
     if (!params.editId && !dcTouchedRef.current) {
-      const maxDc = allTrips.reduce((m, t) => {
-        const n = parseInt(String(t.dcNo || "").replace(/[^\d]/g, ""), 10);
-        return isNaN(n) ? m : Math.max(m, n);
-      }, 0);
-      setDcNo((cur) => (cur.trim() ? cur : String(maxDc + 1)));
+      // Only the server's exact next serial is shown (no local "max + 1"
+      // guess that could jump). Offline / Super Admin → blank "Auto":
+      // the server assigns the serial when the trip is saved.
+      apiPeekNextDc().then((dc) => {
+        if (dc && !dcTouchedRef.current) setDcNo(dc);
+      });
     }
     // Distinct previously-used site locations, most recent first, minus
     // the ones the user removed via the picker's ✕.
@@ -550,8 +549,7 @@ export default function AddTripScreen() {
       setDriverId(t.driverId ?? null);
       setDcNo(t.dcNo || "");
       setExistingGstTrip(!!t.gstTrip);
-      setBillPhoto(t.billPhoto);
-      setRoyaltyPhoto(t.royaltyPhoto);
+      setPurchasePhotos(tripPurchasePhotos(t));
       setPodItems(tripPodItems(t));
       setSiteLandmark(t.siteLandmark || t.siteLocation || "");
       setLoadingPointId(t.loadingPointId ?? null);
@@ -983,7 +981,11 @@ export default function AddTripScreen() {
       const s = dcNo.trim();
       return /^\d+$/.test(s) ? String(parseInt(s, 10)) : s;
     })();
-    const dcToSave = gstTrip ? "" : dcWorthy ? dcNorm : editing ? dcNorm : "";
+    // An untouched preview on a NEW trip is sent blank: the server's atomic
+    // counter assigns that same serial (or the next free one if another
+    // device took it meanwhile) — never a jumped number.
+    const untouchedPreview = !editing && !dcTouchedRef.current;
+    const dcToSave = gstTrip || untouchedPreview ? "" : dcWorthy ? dcNorm : editing ? dcNorm : "";
     const payload: any = {
       customerId: customerId!,
       materialId: materialId!,
@@ -991,8 +993,7 @@ export default function AddTripScreen() {
       driverId: driverId || null,
       dcNo: dcToSave,
       ...(editing ? {} : { gstTrip }),
-      billPhoto,
-      royaltyPhoto,
+      ...purchasePhotosPatch(purchasePhotos),
       ...podItemsPatch(podItems),
       siteLandmark,
       loadingPointId: loadingPointId || null,
@@ -1327,6 +1328,7 @@ export default function AddTripScreen() {
                 testID="add-trip-dcno"
                 icon="document-text-outline"
                 label="DC / No"
+                placeholder="Auto"
                 value={dcNo}
                 onChangeText={(v) => {
                   dcTouchedRef.current = true;
@@ -1670,10 +1672,8 @@ export default function AddTripScreen() {
             }}
             weightUnit={weightUnit}
             onSwitchUnit={switchUnit}
-            billPhoto={billPhoto}
-            royaltyPhoto={royaltyPhoto}
-            onChangeBillPhoto={setBillPhoto}
-            onChangeRoyaltyPhoto={setRoyaltyPhoto}
+            purchasePhotos={purchasePhotos}
+            onChangePurchasePhotos={setPurchasePhotos}
             qtyError={errors.purchaseQuantity}
             rateError={errors.purchaseRate}
             tripId={editing && params.editId ? String(params.editId) : undefined}

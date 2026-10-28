@@ -563,6 +563,8 @@ class Trip(BaseModel):
     # invoice, so NO DC number is ever assigned. Old trips lack the flag
     # and keep their existing behaviour.
     gstTrip: Optional[bool] = False
+    # Purchase photos (any number); billPhoto/royaltyPhoto mirror the first two.
+    purchasePhotos: Optional[List[str]] = None
     billPhoto: Optional[str] = None
     royaltyPhoto: Optional[str] = None
     podPhoto: Optional[str] = None  # proof-of-delivery photo from the End Trip sheet
@@ -3254,16 +3256,9 @@ def make_crud(name: str, collection: str, ModelCls):
                     {"adminId": adm, "dcNo": dc, "id": {"$ne": payload["id"]}}
                 )
                 if clash:
-                    nums: List[int] = []
-                    async for t in db[collection].find(
-                        {"adminId": adm}, {"dcNo": 1}
-                    ):
-                        digits = "".join(
-                            ch for ch in str(t.get("dcNo") or "") if ch.isdigit()
-                        )
-                        if digits:
-                            nums.append(int(digits))
-                    payload["dcNo"] = str((max(nums) if nums else 0) + 1)
+                    # Next serial from the shared counter — never "max + 1"
+                    # (a hand-typed 9788 must not make the serial jump).
+                    payload["dcNo"] = await _next_dc_no(str(adm))
         if collection == "trips":
             await _enforce_single_active_trip(None, payload, actor)
             # DC at Trip End ("completed") — plus rule A (client, Oct
@@ -3558,7 +3553,8 @@ async def _next_payment_serial(adm: str, payment_id: Optional[str] = None) -> st
             return cand
 
 
-async def _next_dc_no(adm: str) -> str:
+async def _ensure_dc_counter(adm: str) -> str:
+    """Create the per-tenant DC counter (seeded from existing trips) once."""
     key = f"dc:{adm}"
     counter = await db.counters.find_one({"_id": key})
     if not counter:
@@ -3570,6 +3566,11 @@ async def _next_dc_no(adm: str) -> str:
         await db.counters.update_one(
             {"_id": key}, {"$max": {"seq": max(nums) if nums else 0}}, upsert=True
         )
+    return key
+
+
+async def _next_dc_no(adm: str) -> str:
+    key = await _ensure_dc_counter(adm)
     # Self-healing: devices on an older build can still write a DC
     # locally at create time, bypassing this counter — so never hand out
     # a number that is already on a live trip. Keep incrementing past
@@ -3618,6 +3619,28 @@ async def _assign_dc_on_completion(
     if not adm:
         return
     doc["dcNo"] = await _next_dc_no(str(adm))
+
+
+@api.get("/trips/next-dc", name="peek_next_dc")
+async def _peek_next_dc(
+    me: Optional[Dict[str, Any]] = Depends(session_user)
+):
+    """Read-only preview of the DC number the server will hand out next
+    (same counter + collision skip as _next_dc_no, nothing consumed), so
+    the Add Trip form shows exactly the serial the trip will get."""
+    if not me:
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    adm = _tenant_query(me).get("adminId")
+    if not adm or adm == "__none__":
+        return {"dcNo": ""}
+    key = await _ensure_dc_counter(str(adm))
+    doc = await db.counters.find_one({"_id": key}) or {}
+    cand = int(doc.get("seq") or 0) + 1
+    while await db.trips.find_one(
+        {"adminId": adm, "dcNo": str(cand), "deleted": {"$ne": True}}
+    ):
+        cand += 1
+    return {"dcNo": str(cand)}
 
 
 @api.post("/trips/{oid}/assign-dc", name="assign_trip_dc")

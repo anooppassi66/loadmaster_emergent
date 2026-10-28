@@ -135,6 +135,7 @@ export const api = {
 };
 /** Same calls without the Loading Popup — background sync only. */
 const silentApi = {
+  get: <T>(path: string) => req<T>("GET", path, undefined, true),
   post: <T>(path: string, body: any) => req<T>("POST", path, body, true),
   patch: <T>(path: string, body: any) => req<T>("PATCH", path, body, true),
   del: <T>(path: string) => req<T>("DELETE", path, undefined, true),
@@ -432,6 +433,16 @@ export const apiDelete = (entity: string, id: string) =>
 export async function apiAssignTripDc(tripId: string): Promise<string> {
   const r = await silentApi.post<{ dcNo?: string }>(`/trips/${tripId}/assign-dc`, {});
   return (r?.dcNo || "").trim();
+}
+
+/** Server's next DC serial (read-only peek) — "" when unavailable. */
+export async function apiPeekNextDc(): Promise<string> {
+  try {
+    const r = await silentApi.get<{ dcNo?: string }>(`/trips/next-dc`);
+    return (r?.dcNo || "").trim();
+  } catch {
+    return "";
+  }
 }
 
 // Delta sync — returns everything updated since given ISO timestamp

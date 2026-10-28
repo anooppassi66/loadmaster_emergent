@@ -27,6 +27,7 @@ export function MultiPhotoField({
   max = 10,
   titlePrefix = "Photo",
   testID,
+  showTags = true,
 }: {
   label: string;
   items: PodItem[];
@@ -34,12 +35,14 @@ export function MultiPhotoField({
   max?: number;
   titlePrefix?: string;
   testID?: string;
+  /** Front / Back / Other tag pill on each tile (POD only). */
+  showTags?: boolean;
 }) {
   const [viewAt, setViewAt] = useState<number | null>(null);
   const values = items.map((x) => x.uri);
   const photos = items.map((x, i) => ({
     uri: x.uri,
-    title: `${titlePrefix} ${x.label} (${i + 1})`,
+    title: showTags ? `${titlePrefix} ${x.label} (${i + 1})` : `${titlePrefix} (${i + 1})`,
   }));
   const addMany = (uris: string[]) => {
     const next = [...items];
@@ -84,6 +87,7 @@ export function MultiPhotoField({
                   <Text style={s.badgeText}>{i + 1}</Text>
                 </View>
               </Pressable>
+              {showTags ? (
               <Pressable
                 testID={testID ? `${testID}-tag-${i}` : undefined}
                 onPress={() => cycle(i)}
@@ -94,6 +98,7 @@ export function MultiPhotoField({
                 <Text style={s.tagText}>{tag}</Text>
                 <Ionicons name="swap-horizontal" size={10} color="#FFFFFF" />
               </Pressable>
+              ) : null}
               <Pressable
                 testID={testID ? `${testID}-remove-${i}` : undefined}
                 onPress={() => onChange(items.filter((_, j) => j !== i))}

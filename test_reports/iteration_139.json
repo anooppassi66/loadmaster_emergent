@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 139: tested Purchase multi-photo (A1-A3) and retested the iteration-138 DC serial fixes (B1-B3), on the backend and in the Expo web UI at 375x667. Backend pytest with -n0: 24/24 passed (iter138 13, iter137 regression 7, new iter139 purchasePhotos 4). UI A1: the /add-trip Purchase card shows a 'Purchase Photos (Optional)' MultiPhotoField with a '0 / 10' count. There are no tag pills, and the Weight Slip / Royalty inputs are gone. The Camera/Gallery chooser works and the gallery input is multi-select. Added 3 photos, giving 3 thumbs. Preview titles are 'Purchase Photo (1)', then '(2)' after next, with counter 1/3. Deleted one, count went to 2/10. Saved the trip: DB has purchasePhotos with 2 items, billPhoto equal to item 0 and royaltyPhoto equal to item 1. A2: on the /trip-overview Pending tab, the Loading sheet has the same field (no tags) and Pay Now is still visible. Added 2 photos, submitted: status became loading and purchasePhotos=2 persisted. Reopening Edit Loading shows 2 thumbs. A3: a legacy trip with only billPhoto/royaltyPhoto shows 2 thumbs in edit. The trip-card preview from /trips lists 3 purchase photos plus POD (counter 1/4). B1: no session or X-User-Id only gives 401; Bearer gives the serial; super admin gets ''. B2: a create clash is reassigned to the peeked serial, with no jump to max+1. B3: for Ravi the DC field went from '' (placeholder 'Auto') straight to 1042, with no 9789 flash. An untouched save stored 1042 and the next peek was 1043. A manually typed 77139 was stored and the peek stayed 1043. Super admin sees blank 'Auto' only. Regression: POD multi-photo still has Front/Back tags. All TEST_ data cleaned up. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "openTripPhotos (BillPhotoPreview.tsx ~L110-111)", "issue": "Tapping the trip-card Royalty chip (trip-royalty-<id>) opens the preview at Purchase Photo (1), same as the Weigh Slip chip. It should open at index photos.length+1 (Purchase Photo (2)) when field === 'royaltyPhoto'.", "testID": "trip-royalty-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_139_purchase_photos.py",
+    "/app/backend/tests/test_iteration_138_dc_peek_sync.py",
+    "/app/backend/tests/test_iteration_137_gst_trip_dc.py",
+    "/app/backend/tests/iter139_ui_helper.py",
+    "/app/test_reports/pytest/pytest_iter139.xml"
+  ],
+  "action_items": [
+    "Optional (LOW): in openTripPhotos, when field === 'royaltyPhoto' set index = photos.length + 1 if the list has 2 or more photos, so the Royalty chip opens Purchase Photo (2).",
+    "Optional: backend accepts any number of purchasePhotos (12 tested), while the UI caps at 10. Add a server-side cap or size limit if base64 payload growth is a concern."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx is 2650 lines and TripFlowSheets.tsx is 1484 lines, both well over the 700-line guideline. Consider splitting them.",
+    "purchasePhotosPatch sends billPhoto/royaltyPhoto as null when the list is shorter than 2. That is fine because PATCH clears them, and the 'no weigh slip' flag still works."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_139_purchase_photos.py", "/app/backend/tests/iter139_ui_helper.py"],
+  "success_rate": {"backend": "100% (24/24)", "frontend": "100% of requested flows (1 low-priority UX nit)"},
+  "seed_data_creation": "TEST_i139_UI customer plus 4 trips under Ravi, created via iter139_ui_helper.py and the UI. All deleted. Ravi's DC counter advanced to the next peek of 1043.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n0. Trips dated in the past (e.g. 2026-01-15) appear under the Pending tab of /trip-overview, not New. The Loading sheet needs vehicle, driver and loading coords; seed them via PATCH (vehicleId, driverId, loadingLat, loadingLng). Web photo add: click <testID>-add-camera, then <testID>-add-choose-gallery inside page.expect_file_chooser().",
+  "rca_of_issue": ""
+}

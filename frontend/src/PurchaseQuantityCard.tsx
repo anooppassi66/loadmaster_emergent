@@ -23,7 +23,7 @@ import { AppText as Text } from "./AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field } from "./ui";
-import { BillPhotoField } from "./BillPhotoField";
+import { MultiPhotoField } from "./MultiPhotoField";
 import { formatCurrency } from "./store";
 import { useToast } from "./Toast";
 import { useIsSupplier } from "./useIsSupplier";
@@ -54,10 +54,8 @@ export function PurchaseQuantityCard({purchaseQty,
   onChangePurchaseRate,
   weightUnit,
   onSwitchUnit,
-  billPhoto,
-  royaltyPhoto,
-  onChangeBillPhoto,
-  onChangeRoyaltyPhoto,
+  purchasePhotos,
+  onChangePurchasePhotos,
   qtyError,
   rateError,
   tripId,
@@ -76,10 +74,8 @@ export function PurchaseQuantityCard({purchaseQty,
   onChangePurchaseRate: (v: string) => void;
   weightUnit: "ton" | "kg";
   onSwitchUnit: (next: "ton" | "kg") => void;
-  billPhoto?: string;
-  royaltyPhoto?: string;
-  onChangeBillPhoto: (uri?: string) => void;
-  onChangeRoyaltyPhoto: (uri?: string) => void;
+  purchasePhotos: string[];
+  onChangePurchasePhotos: (next: string[]) => void;
   qtyError?: string;
   rateError?: string;
   /** Trip being started/edited — a successful supplier payment is saved
@@ -197,27 +193,18 @@ export function PurchaseQuantityCard({purchaseQty,
           Required — what you paid the seller. Used to track profit per trip.
         </Text>
       ) : null}
-      {/* Two OPTIONAL photos, side by side: the weigh slip and the
-          royalty / e-way bill. A missing weigh slip is flagged on the
-          Trip Card instead of blocking the save. */}
+      {/* OPTIONAL purchase photos (weigh slip, royalty / e-way bill,
+          anything else) — same multi-photo picker as the Sales POD:
+          Camera / Gallery, thumbnails, preview and delete. */}
       <View style={styles.photoRow}>
         <View style={{ flex: 1 }}>
-          <BillPhotoField
-            testID="add-trip-bill-photo"
-            label="Weight Slip"
-            value={billPhoto}
-            compact
-            onChange={onChangeBillPhoto}
-          />
-        </View>
-        <View style={{ width: spacing.md }} />
-        <View style={{ flex: 1 }}>
-          <BillPhotoField
-            testID="add-trip-royalty-photo"
-            label="Royalty / E-Way Bill"
-            value={royaltyPhoto}
-            compact
-            onChange={onChangeRoyaltyPhoto}
+          <MultiPhotoField
+            testID="add-trip-purchase-photos"
+            label="Purchase Photos (Optional)"
+            titlePrefix="Purchase Photo"
+            showTags={false}
+            items={purchasePhotos.map((uri) => ({ uri, label: "Other" as const }))}
+            onChange={(next) => onChangePurchasePhotos(next.map((x) => x.uri))}
           />
         </View>
       </View>

@@ -97,12 +97,22 @@ export function openTripPhotos(
     podPhoto?: string | null;
     podPhotos?: string[] | null;
     podPhotoLabels?: string[] | null;
+    purchasePhotos?: string[] | null;
   },
   field: (typeof TRIP_PHOTO_FIELDS)[number][0],
 ): { photos: PreviewPhoto[]; index: number } {
   const photos: PreviewPhoto[] = [];
   let index = 0;
   for (const [k, title] of TRIP_PHOTO_FIELDS) {
+    // Purchase photos (any number) replace the old Bill + Royalty pair.
+    if (k === "royaltyPhoto") continue;
+    if (k === "billPhoto") {
+      const list = tripPurchasePhotos(trip);
+      if (field === "billPhoto") index = photos.length;
+      if (field === "royaltyPhoto") index = photos.length + (list.length > 1 ? 1 : 0);
+      list.forEach((uri, i) => photos.push({ uri, title: `Purchase Photo (${i + 1})` }));
+      continue;
+    }
     if (k === "podPhoto") {
       const pods = tripPodItems(trip);
       if (field === k && pods.length) index = photos.length;
@@ -139,6 +149,29 @@ export function tripPodItems(trip: {
   if (trip.podPhoto && !list.includes(trip.podPhoto))
     items.unshift({ uri: trip.podPhoto, label: "Front" });
   return items;
+}
+
+/** Every purchase photo of a trip — the multi-photo list, or the legacy
+ *  Weight Slip + Royalty pair on older trips. */
+export function tripPurchasePhotos(trip: {
+  billPhoto?: string | null;
+  royaltyPhoto?: string | null;
+  purchasePhotos?: string[] | null;
+}): string[] {
+  const list = (trip.purchasePhotos || []).filter(Boolean);
+  if (list.length) return list;
+  return [trip.billPhoto, trip.royaltyPhoto].filter(Boolean) as string[];
+}
+
+/** Trip fields to save for the purchase photo list. billPhoto/royaltyPhoto
+ *  mirror the first two so older screens and the "no weigh slip" flag
+ *  keep working. */
+export function purchasePhotosPatch(list: string[]) {
+  return {
+    purchasePhotos: list,
+    billPhoto: (list[0] ?? null) as any,
+    royaltyPhoto: (list[1] ?? null) as any,
+  };
 }
 
 /** Trip fields to save for a POD list (podPhoto mirrors the first). */

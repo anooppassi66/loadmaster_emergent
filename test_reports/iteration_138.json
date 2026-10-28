@@ -1,0 +1,39 @@
+{
+  "summary": "DC Serial Sync tested (backend pytest + Expo web UI at 375x667). GET /api/trips/next-dc is read-only and matches the DC the server hands out next: published save, Trip End + assign-dc, and typed-preview save all got the peeked number, and the next peek was +1 each time. GST trips don't use a serial and hide the DC field. Duplicate DC on PATCH still returns 409. Iteration-137 regression passed 7/7. Logged in as Ravi in the UI, add-trip-dcno settled on 1023, which equals the peek (not 9789). A full UI save stored DC 1023 and the next peek was 1024. Manual typing still overrides. Open issues: (1) the peek endpoint uses the X-User-Id header, not the Bearer session, so a Bearer-only call gets '' and a spoofed X-User-Id leaks a tenant's serial with no auth; (2) the form briefly shows the local guess 9789 before switching to 1023, so the number still visibly jumps; (3) when a DC typed at create time is already taken, the server moves it to highest DC+1 (9790), not the next serial; (4) for super admin, peek returns '' and the form falls back to 9789.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/trips/next-dc", "issue": "Uses Depends(require_active_user), which reads only the X-User-Id header and ignores the Bearer session. With no auth it returns 200 {dcNo:''} instead of 401. With a Bearer token only it returns '' (no number). With a spoofed X-User-Id and no session it returns that tenant's real next DC (cross-tenant info leak). The frontend works today only because req() also sends X-User-Id. Fix: use session_user (Bearer) and raise 401 when there is no session.", "priority": "HIGH"},
+      {"endpoint": "POST /api/trips (create DC safety net, server.py ~3249-3266)", "issue": "When the dcNo sent at create time already exists, the server sets it to max(all DCs incl. deleted)+1, which is 9790 here, instead of _next_dc_no(adm), which is 1013 here. The Add Trip form always sends the previewed number as dcNo on a published save. So if another device takes that number between peek and save, the trip jumps to about 9790, which is the exact bug the user reported. Reproduced by test_create_clash_no_jump: got 9790, expected 1013.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "db.counters", "issue": "A stray counter doc with _id 'dc:' (empty adminId, seq 3) exists from an earlier code path. Harmless but untidy."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Add Trip DC / No prefill", "issue": "Polling the field after the page opens gives the values '' → '9789' → '1023'. The local max+1 guess (from a hand-typed 9788) shows first and is then replaced by the server peek, so the number still visibly jumps. If the user taps Save before the peek returns, or is offline, 9789 is saved as the DC. Reference: /app/frontend/app/add-trip.tsx:411-421", "testID": "add-trip-dcno", "priority": "HIGH"},
+      {"component": "Add Trip DC / No prefill (super admin)", "issue": "For Sandeep (super_admin), peek returns '' by design, so the form keeps the local max+1 across all tenants (9789). This is the original bug, still present for super admin.", "testID": "add-trip-dcno", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_138_dc_peek_sync.py", "/app/backend/tests/test_iteration_137_gst_trip_dc.py", "/app/test_reports/pytest/pytest_iter138.xml"],
+  "action_items": [
+    "Switch GET /api/trips/next-dc to session_user (Bearer) and return 401 when there is no session. Keep '' for super_admin.",
+    "In the create-time DC clash net (server.py ~3256-3266), use `payload['dcNo'] = await _next_dc_no(adm)` instead of max(all)+1, so a stale preview moves to the next serial and does not jump to about 9790.",
+    "add-trip.tsx: don't show or save the local max+1 guess while the peek is pending. Show a placeholder (blank or '…') until apiPeekNextDc resolves. Better still, send dcNo '' on a published save when the user hasn't touched the field (dcTouchedRef false), so the server's atomic counter assigns it and races can't happen.",
+    "Decide the super-admin behaviour: peek with the selected tenant's adminId (e.g. ?adminId=) or leave DC blank. Don't fall back to max+1."
+  ],
+  "critical_code_review_comments": [
+    "Peek is read-only and duplicates the skip loop in _next_dc_no. Acceptable, but the clash check matches exact strings only: a stored DC like '0985' would not be skipped.",
+    "The frontend clash validation (add-trip.tsx ~904-915) checks only the local allTripsList, which can be stale. The server PATCH returns 409, but at create time it silently reassigns (see the backend issue above)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_138_dc_peek_sync.py (new)"],
+  "success_rate": {"backend": "75% (12/16 incl. iter137 7/7; iter138 file 9/13 - failures: bearer_only, spoofed_header, no_auth, create_clash_no_jump)", "frontend": "80% (Ravi prefill matches peek, override works, GST hides DC, UI save gets the peeked DC; failures: transient 9789 flash, super admin 9789)"},
+  "seed_data_creation": "TEST_i138_* customers and trips were created and deleted. Side effect: Ravi's DC counter moved from 984 to 1023 (serials are never recycled by design). Next peek for Ravi is now 1024.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with -n0. With xdist, the iter137 and iter138 files share Ravi's counter and break each other's sequence assertions. The iter138 helper sends Bearer + X-User-Id like the frontend. In the UI, set localStorage gsm:device_id=e2e-test-device-1 on /login. The full Add Trip save needs: customer/material/driver pickers, site via the 'Tap to pick a recent location' text then picker-option-__type_new__, add-trip-site, add-trip-purchase-qty, add-trip-purchase-rate, add-trip-qty, add-trip-rate.",
+  "rca_of_issue": "The remaining jumps have two sources. (a) The client briefly prefills the local max+1 (9789) before the async peek returns, and saves that value if submitted early or offline. (b) The server's create-time clash net uses max(all DCs)+1 instead of the counter. Separately, the peek's auth relies on the legacy X-User-Id header instead of the Bearer session."
+}

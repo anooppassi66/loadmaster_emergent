@@ -44,7 +44,7 @@ import { colors, monoFont, radius, spacing } from "./theme";
 import { Field, SelectRow } from "./ui";
 import { PurchaseQuantityCard } from "./PurchaseQuantityCard";
 import { MultiPhotoField } from "./MultiPhotoField";
-import { podItemsPatch, tripPodItems, type PodItem } from "./BillPhotoPreview";
+import { podItemsPatch, purchasePhotosPatch, tripPodItems, tripPurchasePhotos, type PodItem } from "./BillPhotoPreview";
 import { DateField } from "./DateField";
 import { PickerModal } from "./Picker";
 import {
@@ -200,10 +200,7 @@ export function StartTripSheet({
   const [lpLng, setLpLng] = useState<number | null>(null);
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
-  const [billPhoto, setBillPhoto] = useState<string | undefined>(undefined);
-  const [royaltyPhoto, setRoyaltyPhoto] = useState<string | undefined>(
-    undefined,
-  );
+  const [purchasePhotos, setPurchasePhotos] = useState<string[]>([]);
   // Weight unit toggle — the same control the Add Trip page renders on
   // its PURCHASE QUANTITY card. Storage stays ton-based, so a kg entry
   // is converted with the page's own math before saving.
@@ -259,8 +256,7 @@ export function StartTripSheet({
     setPurchaseRate(
       trip.purchaseRate != null ? String(trip.purchaseRate) : "",
     );
-    setBillPhoto(trip.billPhoto);
-    setRoyaltyPhoto(trip.royaltyPhoto);
+    setPurchasePhotos(tripPurchasePhotos(trip));
     // Restore the trip's saved payment source (same as Add Trip edit).
     setPaymentSource(
       trip.paymentSource === "admin_paid" ? "admin_paid" : "advance",
@@ -361,8 +357,7 @@ export function StartTripSheet({
         purchaseQty,
         purchaseRate,
         weightUnit,
-        billPhoto,
-        royaltyPhoto,
+        purchasePhotos,
         paymentSource,
       };
       AsyncStorage.setItem(draftKey, JSON.stringify(draft)).catch(() => {});
@@ -382,8 +377,7 @@ export function StartTripSheet({
     purchaseQty,
     purchaseRate,
     weightUnit,
-    billPhoto,
-    royaltyPhoto,
+    purchasePhotos,
     paymentSource,
   ]);
 
@@ -410,8 +404,8 @@ export function StartTripSheet({
         if (d.purchaseQty != null) setPurchaseQty(d.purchaseQty);
         if (d.purchaseRate != null) setPurchaseRate(d.purchaseRate);
         if (d.weightUnit) setWeightUnit(d.weightUnit);
-        if (d.billPhoto) setBillPhoto(d.billPhoto);
-        if (d.royaltyPhoto) setRoyaltyPhoto(d.royaltyPhoto);
+        if (Array.isArray(d.purchasePhotos) && d.purchasePhotos.length)
+          setPurchasePhotos(d.purchasePhotos);
         if (d.paymentSource) setPaymentSource(d.paymentSource);
       } catch {
         /* corrupted draft — ignore */
@@ -594,8 +588,7 @@ export function StartTripSheet({
         loadingLng: lpLng,
         purchaseQuantity: purchaseTonsQty ? Number(purchaseTonsQty) : undefined,
         purchaseRate: purchaseTonsRate ? Number(purchaseTonsRate) : undefined,
-        billPhoto,
-        royaltyPhoto,
+        ...purchasePhotosPatch(purchasePhotos),
         // Payment Type — EVERY role saves whose cash paid the seller
         // (client rule, Oct 2026): the picker follows the SELECTED
         // driver's advance wallet, and advanceWalletDriverId pins the
@@ -657,8 +650,7 @@ export function StartTripSheet({
     purchaseQty,
     purchaseRate,
     weightUnit,
-    billPhoto,
-    royaltyPhoto,
+    purchasePhotos,
     paymentSource,
     startedBy,
     bhattaAmt,
@@ -822,10 +814,8 @@ export function StartTripSheet({
         }}
         weightUnit={weightUnit}
         onSwitchUnit={switchPurchaseUnit}
-        billPhoto={billPhoto}
-        royaltyPhoto={royaltyPhoto}
-        onChangeBillPhoto={setBillPhoto}
-        onChangeRoyaltyPhoto={setRoyaltyPhoto}
+        purchasePhotos={purchasePhotos}
+        onChangePurchasePhotos={setPurchasePhotos}
         qtyError={errors.purchaseQty}
         rateError={errors.purchaseRate}
         tripId={trip?.id}

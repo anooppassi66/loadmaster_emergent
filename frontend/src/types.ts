@@ -108,6 +108,9 @@ export type Trip = {
   dcNo: string;
   /** GST customer trip (set at create): billed via GST invoice, never gets a DC. */
   gstTrip?: boolean;
+  /** Purchase-side photos (weigh slip, royalty, e-way bill, …). billPhoto /
+   *  royaltyPhoto mirror the first two for older screens. */
+  purchasePhotos?: string[];
   billPhoto?: string; // weigh slip photo — data URL or file URI
   royaltyPhoto?: string; // royalty / e-way bill photo — data URL or file URI
   /** Proof-of-Delivery photo captured on the End Trip sheet — data URL
