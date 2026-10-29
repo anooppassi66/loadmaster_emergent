@@ -273,13 +273,16 @@ export function buildLedgerHTML(input: {
   // Every trip row: line 1 = material (qty × rate), line 2 = 🏢 site +
   // "View Bill". In the app preview the bill opens in a centre popup (JS
   // below); in the saved PDF the link opens the online bill page instead.
-  const bills: (string | null)[] = [];
+  const bills: string[] = [];
   const detCell = (r: DRow) => {
     const tick = r.bill ? ' <span class="billicon">✓</span>' : "";
     if (!r.main) return `${esc(r.details)}${tick}`;
+    const hasBill = !!(r.pod && /^(data:image\/|https?:\/\/)/.test(r.pod));
     const idx = bills.length;
-    bills.push(r.pod && /^(data:image\/|https?:\/\/)/.test(r.pod) ? r.pod : null);
-    return `${esc(r.main)}${tick}<div class="sub-line"><span class="site">🏢 ${esc(r.site || "—")}</span><a class="viewbill" data-bill="${idx}" href="${esc(r.link || "#")}">View Bill</a></div>`;
+    if (hasBill) bills.push(r.pod!);
+    return `${esc(r.main)}${tick}<div class="sub-line"><span class="site">🏢 ${esc(r.site || "—")}</span>${
+      hasBill ? `<a class="viewbill" data-bill="${idx}" href="${esc(r.link || "#")}">View Bill</a>` : ""
+    }</div>`;
   };
 
   const groupsHtml = groupKeys
@@ -393,7 +396,7 @@ export function buildLedgerHTML(input: {
   .bm .close { background: #1A365D; color: #fff; border: 0; border-radius: 8px; padding: 9px 22px; font-weight: 700; font-size: 13px; cursor: pointer; }
   @media print { .bm { display: none !important; } }
   .footer { margin-top: 18px; color: #64748B; font-size: 10.5px; display: flex; justify-content: space-between; align-items: center; }
-  .footer .wm { color: #CBD5E1; font-weight: 700; letter-spacing: 0.6px; font-size: 10px; }
+  .footer .wm { color: #64748B; font-weight: 500; letter-spacing: 0.3px; font-size: 10px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 3px 10px; white-space: nowrap; }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   @media print { .save-btn { display: none; } }
 </style>
@@ -477,10 +480,10 @@ export function buildLedgerHTML(input: {
         if (!a) return;
         e.preventDefault();
         var src = BILLS[Number(a.getAttribute("data-bill"))];
+        if (!src) return;
         var body = document.getElementById("bmBody");
         body.innerHTML = "";
-        if (src) { var img = document.createElement("img"); img.src = src; img.alt = "Bill"; body.appendChild(img); }
-        else { var d = document.createElement("div"); d.className = "na"; d.textContent = "Bill image not available"; body.appendChild(d); }
+        var img = document.createElement("img"); img.src = src; img.alt = "Bill"; body.appendChild(img);
         document.getElementById("bm").classList.add("open");
       });
     })();
