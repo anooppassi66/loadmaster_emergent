@@ -17,7 +17,9 @@ const OPTIONS: { key: PdfBrandMode; label: string; hint: string; icon: string }[
 /** My Profile → PDF Display Settings (saved to Business Settings). */
 export function PdfDisplaySettings() {
   const toast = useToast();
-  const [mode, setMode] = useState<PdfBrandMode>("name");
+  // null until the saved value loads → no option looks selected (and taps
+  // are ignored) during that first moment.
+  const [mode, setMode] = useState<PdfBrandMode | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -26,13 +28,14 @@ export function PdfDisplaySettings() {
         const m = s?.pdfBrandMode;
         setMode(m === "logo" || m === "both" ? m : "name");
       } catch {
-        /* offline — keep default */
+        /* offline — fall back to the default */
+        setMode("name");
       }
     })();
   }, []);
 
   const choose = async (m: PdfBrandMode) => {
-    if (m === mode) return;
+    if (mode === null || m === mode) return;
     const prev = mode;
     setMode(m);
     try {

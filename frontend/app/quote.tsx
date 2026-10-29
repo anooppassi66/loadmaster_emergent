@@ -22,6 +22,7 @@ import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, li
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus } from "../src/types";
 import { ScreenHeader } from "../src/ScreenHeader";
+import { InvoicePdfSettingsSheet } from "../src/InvoicePdfSettingsSheet";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { PickerModal } from "../src/Picker";
@@ -202,6 +203,7 @@ export default function QuoteScreen() {
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving...");
   const [bizMissing, setBizMissing] = useState<string[]>([]);
+  const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [cs, ms] = await Promise.all([listCustomers(), listMaterials()]);
@@ -1127,7 +1129,23 @@ export default function QuoteScreen() {
             value={notes}
             onChangeText={setNotes}
           />
+          <Pressable
+            testID="quote-pdf-settings"
+            onPress={() => setPdfSettingsOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.pdfSettingsRow, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="settings-outline" size={16} color={colors.onSurfaceSecondary} />
+            <Text style={styles.pdfSettingsText}>{isInvoiceDoc ? "Invoice PDF Settings" : "Quote PDF Settings"}</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+          </Pressable>
         </KeyboardAwareScrollView>
+        <InvoicePdfSettingsSheet
+          visible={pdfSettingsOpen}
+          onClose={() => setPdfSettingsOpen(false)}
+          biz={biz}
+          isQuote={!isInvoiceDoc}
+        />
 
         <View
           style={[
@@ -1467,6 +1485,17 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     color: colors.brandPrimary,
   },
+  pdfSettingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  pdfSettingsText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   footer: {
     padding: spacing.lg,
     backgroundColor: colors.surface,

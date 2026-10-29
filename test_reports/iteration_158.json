@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the Invoice PDF Settings quick sheet on Create Invoice and Quote, frontend only, logged in as Admin Task (6363636363/2288), at 390x844 and 320x640. All 6 requested checks pass. (1) The row quote-pdf-settings 'Invoice PDF Settings' sits just below Notes, with a gear icon and a chevron. Its touch target is 193x44. The sheet is not mounted until the row is tapped. (2) The sheet inv-pdf-settings-sheet opens with its title. The close button inv-pdf-settings-close (40x40) closes it, and tapping the backdrop also closes it. The PDF Display Settings card shows the saved value 'both', which matches My Profile and the API. The Business Details row shows 'Kota  GSTIN 36CBWPA20301ZB  KPHB Colony Kukatpally Hyderabad'. The Bank row shows 'ICICIBANK A/C ••••4984 IFSC ICIC0007JSB'. (3) Changing the setting to 'name' showed the toast 'PDF display setting saved'. The new value was still there after reopening the sheet, and /profile also showed 'name'. I restored it to 'both' from Profile and confirmed via GET /api/business-settings that pdfBrandMode is 'both'. (4) I filled the form: customer Priyanka, item TEST_Sand, qty 3, rate 1000, notes TEST_note keep, total ₹3,150.00. I then opened the sheet and tapped Business Details Edit, which went to /business-settings. Coming back with browser back kept every entry and the total, and the sheet stayed closed. The Bank row Edit, and coming back with the in-app header back button at 320, also kept the entries. Nothing was saved. (5) At 320x640 the sheet is 544px tall, the close button stays fixed at the top, the content scrolls (scrollHeight 476 vs clientHeight 460) and the bottom note can be reached. The footer is unchanged: 'Save as Draft' and 'Save as Sent' buttons, each 48px tall. (6) /quote also shows the row and opens the sheet. Only minor issues were found. No deprecated Expo packages were seen in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Quote (/quote) PDF settings row and sheet", "issues": ["On the Get Quote screen, the row label, the sheet title and the note all still say 'Invoice' ('Invoice PDF Settings', 'Your invoice entries stay safe'). Consider wording based on the document type, e.g. 'Quote PDF Settings' or just 'PDF Settings'."]},
+      {"screen": "InvoicePdfSettingsSheet at 320px", "issues": ["The Bank row is limited to 1 line, so the IFSC is cut off with '…' ('ICICIBANK A/C ••••4984 I…'). The Business Details row is limited to 2 lines and cuts off the address. Consider numberOfLines={2} for the bank row."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: use document-type-aware wording on /quote (row label, sheet title, note).",
+    "Optional: allow 2 lines for the bank summary so the IFSC is visible on 320px screens.",
+    "Optional, existing behaviour: PdfDisplaySettings starts with mode 'name' until GET business-settings returns. For about 1s every time the sheet opens, the wrong radio can show as selected. If the user taps 'Business Name Only' during that time, choose() returns early (m === mode) and nothing is saved. Consider a loading or null state."
+  ],
+  "critical_code_review_comments": [
+    "InvoicePdfSettingsSheet adds no settings of its own: it reuses PdfDisplaySettings and links to /business-settings, so there is one source of truth as agreed.",
+    "quote.tsx useFocusEffect reloads only the biz settings when the screen regains focus, not the form state. This is why the form entries survive the trip to Business Settings.",
+    "PdfDisplaySettings: the initial state is 'name' rather than null, which causes the selection flash and the early-return issue described in action_items."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No invoice or draft was saved. The PDF brand setting was changed temporarily and restored to 'both'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task's pdfBrandMode is 'both'. The quote screen keeps the previous screen mounted, so there are 2 header-back-btn elements; use '[data-testid=\"header-back-btn\"]:visible'. Customer picker options: [data-testid^='picker-option-']. The next invoice number shown in the form was INV-014. Latest report is iteration_158."
+}
