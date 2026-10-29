@@ -1,0 +1,28 @@
+{
+  "summary": "Invoices Preview fit and close fix, frontend only, tested as Admin Task (6363636363/2288). Close button: at 390x844 and 320x640 the qh-preview-close button is 44x44 at x=12, y=8. It sits fully inside the header, clear of the top edge. A normal click (not force) closed the preview on the first tap 6 out of 6 times: INV-012, INV-006 and INV-004 at 390, and INV-012, INV-005 and INV-002 (void) at 320. Web preview: the DocWebFrame iframe is scaled 0.5417 at 390 and 0.4444 at 320, so the invoice shows its full width in the screenshots. However, the container still scrolls (scrollWidth 720 vs clientWidth 390, and scrollHeight 1450 vs 783), so the user can drag into blank white space. This issue already existed before this change. Unit check of fitHtmlToScreen: 6 out of 6 pass. Width 820 on a 360 screen gives 'initial-scale=0.439, minimum-scale=0.439, maximum-scale=5, user-scalable=yes'. HTML with no meta tag and width=device-width HTML are returned unchanged. The 760 ' />' form also works, a wide screen caps at 1, and the body is untouched. Data unchanged: INV-012 TOTAL ₹20,223.00 (DUE ₹20,223.00), and the preview shows CGST/SGST 481.50 each, Total ₹20,223.00. INV-012's ⋮ menu has View Customer Ledger, Print, Share on WhatsApp, Edit, Void, Delete and Cancel. Preview and Mark as Sent appear only for draft invoices, and Task has no draft invoices, so Preview was opened with the card's eye button (qh-preview-<id>) instead. No destructive actions were run. The native WebView fit cannot be seen on web; I checked it in code only: the WebView uses fitHtmlToScreen(preview.html, winW) with scalesPageToFit. No deprecated Expo packages detected (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DocWebFrame (web preview)", "issue": "The scroll container has overflow:auto, and the 720px iframe keeps its layout box even after transform:scale. Result: the user can scroll 330px sideways and about 667px down into blank white space, and the invoice slides off screen (scrollLeft=300 shows an empty white page). This issue already existed before this change and only affects web. Reference: /app/frontend/src/QuotesList.tsx:1040-1060", "testID": "qh-preview-close", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/fit_html_unit_test.js"],
+  "action_items": [
+    "(LOW, web only) DocWebFrame: stop the scroll into blank space. Either put the iframe in a wrapper sized to the scaled box (width 720*scale, height 100%) with overflow hidden, or set overflowX:'hidden' on the container and fix the extra vertical scroll height.",
+    "(Info) The review asked to open Preview from the ⋮ menu on INV-012, but INV-012 is sent/overdue, so its menu has no Preview item; Preview there is only the eye button on the card. If the client expects Preview in the ⋮ menu for every invoice, add it. Otherwise nothing to do."
+  ],
+  "critical_code_review_comments": [
+    "fitHtmlToScreen regex only matches meta tags written exactly as name=\"viewport\" content=\"width=NNN...\". That is enough for the current pdf.ts and bills.ts templates. Width is clamped to the 0.2–1 range, so it is safe.",
+    "Native WebView scale uses the window width (winW), not the WebView's measured width. That is fine for a full-screen modal; on rotation, a winW change rebuilds the source and reloads the page.",
+    "Close button: Pressable with hitSlop 12, inside a header with zIndex/elevation 2 that sits above the WebView in a column layout. The outer View pads by insets.top, so the button should not end up under the status bar."
+  ],
+  "updated_files": ["/app/tests/fit_html_unit_test.js (new test only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 low-priority, pre-existing web scroll issue)"},
+  "seed_data_creation": "None. No data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Invoices list: /invoices. INV-012 row id is inv-mvscmhvf. Eye button: qh-preview-<id>. Menu: qh-more-<id>; qh-menu-preview-<id> appears only for draft/void invoices. Unit test: node /app/tests/fit_html_unit_test.js. Test report numbering: the latest report is iteration_157, so sort numerically, not lexically."
+}

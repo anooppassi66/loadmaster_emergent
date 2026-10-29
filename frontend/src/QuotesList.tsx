@@ -986,8 +986,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             <Pressable
               testID="qh-preview-close"
               onPress={() => setPreview({ open: false, html: "" })}
-              hitSlop={8}
+              hitSlop={12}
               style={styles.previewClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close preview"
             >
               <Ionicons name="close" size={22} color={colors.onSurface} />
             </Pressable>
@@ -996,14 +998,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 ? `${preview.rec.documentType === "invoice" ? "Invoice" : "Quote"} ${formatInvNo(preview.rec.number)}`
                 : "Preview"}
             </Text>
-            <View style={{ width: 36 }} />
+            <View style={{ width: 44 }} />
           </View>
           {Platform.OS === "web" ? (
             (<DocWebFrame html={preview.html} />) as any
           ) : (
             <WebView
               originWhitelist={["*"]}
-              source={{ html: preview.html }}
+              source={{ html: fitHtmlToScreen(preview.html, winW) }}
               // Full-page fit view (client request, Oct 2026) — see
               // PdfPreviewModal in customer/[id].tsx for details.
               scalesPageToFit
@@ -1041,7 +1043,7 @@ function DocWebFrame({ html }: { html: string }) {
         flex: 1,
         width: "100%",
         height: "100%",
-        overflow: "auto",
+        overflow: "hidden",
         background: "#ffffff",
       }}
     >
@@ -1058,6 +1060,22 @@ function DocWebFrame({ html }: { html: string }) {
         }}
       />
     </div>
+  );
+}
+
+/** Native preview: the invoice HTML is laid out at a fixed desktop width
+ *  (viewport width=820 / 760 / 720, initial-scale=1). On a phone that
+ *  "1×" start looks zoomed-in. Rewrite the viewport so the page OPENS
+ *  scaled to the phone width (whole page visible), while pinch-zoom stays
+ *  enabled. Display-only — the PDF / print HTML is untouched. */
+function fitHtmlToScreen(html: string, screenW: number): string {
+  const m = html.match(/<meta name="viewport" content="width=(\d+)[^"]*"\s*\/?>/);
+  if (!m) return html;
+  const docW = Number(m[1]) || 820;
+  const scale = Math.min(1, Math.max(0.2, +(screenW / docW).toFixed(3)));
+  return html.replace(
+    m[0],
+    `<meta name="viewport" content="width=${docW}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=5, user-scalable=yes"/>`,
   );
 }
 
@@ -1347,16 +1365,20 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 56,
+    zIndex: 2,
+    elevation: 2,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
     backgroundColor: colors.surface,
   },
   previewClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.surfaceTertiary,
   },
   previewTitle: {
     fontSize: 15,
