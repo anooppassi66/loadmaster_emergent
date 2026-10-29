@@ -66,7 +66,7 @@ import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
-import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, sharePdf, shareToWhatsApp } from "../../src/pdf";
+import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, downloadPdf, sharePdf, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 
@@ -807,14 +807,16 @@ export default function CustomerLedgerScreen() {
     if (!customer || stmtActBusy) return;
     setStmtActBusy("download");
     try {
-      // Native: generates the PDF and opens the OS share sheet (Save to
-      // Files/Drive). Web: opens the document tab for Save-as-PDF.
-      await sharePdf(
+      // Android: saves the PDF file into the folder picked once (e.g.
+      // Download). iOS: share sheet → Save to Files. Web: document tab.
+      const res = await downloadPdf(
         buildCurrentLedgerHtml(),
         docFileName(brandName, customer.name, "Statement", dateRange),
       );
-    } catch (e) {
+      if (res === "saved") toast.show("Statement PDF saved", "success");
+    } catch (e: any) {
       console.log("Download PDF error", e);
+      toast.show(e?.message ? `Download failed: ${e.message}` : "Download failed. Please try Share.", "error");
     } finally {
       setStmtActBusy("");
     }
@@ -2081,7 +2083,8 @@ export default function CustomerLedgerScreen() {
           </View>
 
           {/* Actions — Preview opens the PDF preview; Share → WhatsApp;
-              Download → PDF via the OS share sheet (web: Save-as-PDF tab). */}
+              Download → Android saves the PDF into the chosen folder; iOS
+              share sheet (Save to Files); web Save-as-PDF tab. */}
           <View
             style={[
               styles.stmtActBar,

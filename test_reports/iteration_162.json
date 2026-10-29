@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the A4 15/14/15mm invoice margin change in buildQuoteHTML as admin Task (6363636363/2288) at 375x667. PREVIEW (Invoices -> qh-preview-inv-mvscmhvf, INV-012, iframe 720px): .container padding computes to 56.69px 52.91px 56.69px 52.91px (exactly 15mm / 14mm). Logo top 56.69, left 52.91, 120.94x71.58px = 32.0mm wide. In 'both' mode the logo, 'Kota' and the address follow each other with no overlap. TAX INVOICE # INV-012. Totals: Sub 19,260.00 + CGST 481.50 + SGST 481.50 = Total ₹20,223.00, Balance Due ₹20,223.00. PRINT (qh-more -> qh-print, Blob and window.open stubbed): printPdf opened a blob: URL and called w.print(). The captured HTML contains '@page { size: A4; margin: 15mm 14mm 15mm; }'. Under print media .container padding is 0, max-width none, and .save-btn display none. page.pdf(prefer_css_page_size=True) output was measured with PyMuPDF. INV-012 gives 2 pages, both 209.9x297mm. On both pages content starts at top 15.08mm, left 14.02mm, right 13.83mm, bottom 14.96mm. The page-1 logo sits at x 14.02, y 15.08mm and is 32.01x19.05mm. 'Save as PDF' text does not appear in the PDF. A synthesized 40-item invoice gives 4 pages, all with the same 15/14/15mm margins. The item table header repeats on pages 2-3 at y 17.4mm (15mm + 9px th padding). The footer is at 15mm on page 4. Page 2 margins are confirmed. Statements and other PDFs: git diff shows only the buildQuoteHTML <style> block changed. The statement and ledger builders (pdf.ts lines ~326, 562, 983, 1198, 1425) are untouched, and @page is scoped to the invoice/quote document only. QUOTE: verified by code only. Quotes use the same buildQuoteHTML with a static style block that does not depend on docType. Task has 0 quote records (all 8 are invoices) and creating one would modify data, so the quote preview was not checked in the UI. FINDING (pre-existing, not a regression): the one-item invoice INV-012 does not fit on one A4 page. Print-media content height is 317.6mm against the 267mm available, so page 2 holds only 'Authorized Signature' and the POWERED BY footer. The old CSS (40px 48px padding, with no margin or a 10mm margin) also gave 2 pages.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Response returns the full user document, including pinHash (bcrypt), trustedDevices and trustedDeviceMeta. pinHash should be stripped from the response. Pre-existing and unrelated to this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice/Quote printed PDF (buildQuoteHTML)", "issues": [
+        "A one-item invoice (INV-012) runs to 2 A4 pages. Page 2 holds only the 56px signature space, 'Authorized Signature' and the POWERED BY footer (an orphaned footer page). Print content is 317.6mm against 267mm usable. Pre-existing, since the old CSS also gave 2 pages, but users will notice it now that margins are fixed. Suggested fix: inside @media print, tighten .notes/.terms margin-top (48px), .sig margin-top (90px), .sig-space (56px) and .powered margin-top (56px), and/or add break-inside: avoid to the .sig + .powered block."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/pdf_margin_check_iter162.py", "/tmp/inv012.pdf", "/tmp/inv012_many.pdf", "/tmp/inv012_print.html"],
+  "action_items": [
+    "Optional: make a short invoice fit on one A4 page by compressing vertical spacing in @media print, or keep the signature and footer together with break-inside: avoid.",
+    "Optional/security: strip pinHash and other sensitive fields from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "@page margin 15mm 14mm 15mm combined with print .container padding 0 is correct and gives exact margins on every page in Chromium.",
+    "iOS Safari's support for @page margin is limited, so real-device printing from iPhone may differ (not testable here).",
+    "The @media (max-width:640px) rule sets .container padding to 18px 14px. Because of meta viewport width=820 it only applies in narrow desktop windows, not on phones, and does not affect print (print content width 688px > 640)."
+  ],
+  "updated_files": ["/app/tests/pdf_margin_check_iter162.py"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks (quote checked by code only)"},
+  "seed_data_creation": "None. No data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in with localStorage gsm:device_id=e2e-test-device-1 and go to /login directly (the root shows Registration). The /api/signin token field is 'sessionToken'. A new signin invalidates the previous session token. INV-012 id is inv-mvscmhvf. To capture the print HTML, wrap window.Blob and stub window.open before tapping qh-print-<id>. The browser_automation tool shares /tmp with the container. Measure PDFs locally with PyMuPDF (pip install pymupdf); local python has no playwright. Task has no quotes. Task's pdfBrandMode is 'both'."
+}

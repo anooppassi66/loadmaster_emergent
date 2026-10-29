@@ -134,7 +134,7 @@ export default function GstStatementScreen() {
         gstin: s.gstin || "",
         phone: s.phone || "",
         email: s.email || "",
-        logo: s.logo || b.logo,
+        logo: s.pdfLogo || s.logo || b.logo,
       }));
     } catch {
       /* offline — defaults stay */

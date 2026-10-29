@@ -4492,3 +4492,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-06: listAllNotificationsRaw self-heals: removes driver_expense_added pings whose bhatta no longer exists locally (2-min grace) + pushDelete. DB orphan bhatta-mvt0cezk-0i99rhx (₹110 Paramesh) soft-deleted.
 - 2026-06: orphan prune restricted to admin role, bhatta- ids, non-empty bhatta cache.
 - 2026-06: Invoice/Quote PDF header compact: logo max 150x64 block, biz-info margin 6/line-height 1.4, container padding 32/44, mid-row margin 24.
+- 2026-06: Invoice PDF logo: CSS width 32mm (auto height, max 24mm, contain). Backend GET /business-settings adds pdfLogo = white-margin-trimmed PNG (PIL, cached by hash); QuotesList/quote/gst-statement PDFs use pdfLogo||logo. logoPicker keeps aspect, up to 800px, JPEG 0.85-0.9 (was forced 256x256 square). Top padding 40/48 & mid-row 36 restored; logo→address gap 6px.
+- 2026-06: Invoice/Quote PDF margins: @page A4 15mm 14mm 15mm (all pages); screen .container padding same; print .container padding 0.
+- 2026-06: Statement Download: new downloadPdf() in pdf.ts — Android saves real PDF via StorageAccessFramework (folder picked once, remembered in AsyncStorage gsm:pdfSaveDirUri; cancel → share sheet), iOS share sheet, web tab. Errors now shown as toast (was silent console.log).

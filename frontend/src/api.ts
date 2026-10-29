@@ -258,6 +258,8 @@ export type BusinessSettings = {
   gstRegistered?: boolean;
   tagline?: string;
   logo?: string;
+  /** Server-trimmed logo (white margins cropped) used on PDFs. */
+  pdfLogo?: string | null;
   address?: string;
   gstin?: string;
   phone?: string;

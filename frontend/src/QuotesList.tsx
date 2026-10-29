@@ -120,7 +120,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         gstin: s.gstin || "",
         phone: s.phone || "",
         email: s.email || "",
-        logo: s.logo || undefined,
+        logo: s.pdfLogo || s.logo || undefined,
         bankName: s.bankName || "",
         bankAccountHolder: s.bankAccountHolder || "",
         bankAccountNumber: s.bankAccountNumber || "",

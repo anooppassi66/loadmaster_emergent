@@ -1,0 +1,32 @@
+{
+  "summary": "Statement Download fix tested (frontend only). Web regression PASS: Admin Task -> Customers -> Ramya -> View Statements -> Download (testID stmt-act-download) calls window.open once with blob URL; new tab loads 'Statement of Accounts — Ramya' HTML (16.9KB), no page errors, no error toast, busy state clears (second Download click works again). Share (stmt-act-share) still opens wa.me with Ramya's phone. Code review of Android SAF branch: API usage matches expo-file-system 57 legacy (requestDirectoryPermissionsAsync, createFileAsync(dirUri, name, mime), writeAsStringAsync base64); errors propagate to the toast. All other sharePdf callers (quote, QuotesList, driver, pnl, customer-report, gst-statement, monthly-expense-report) untouched and still import an exported sharePdf. Native SAF not runnable on web — reviewed in code only.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "downloadPdf Android SAF folder picker", "issue": "On Android 11+ the SAF tree picker will not let users pick the root 'Download' folder ('Can't use this folder'); the user has to make a subfolder. No initialFileUrl is passed, so the picker opens at a random place with no explanation. Reference: /app/frontend/src/pdf.ts:875"}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Recommended, LOW) pdf.ts:875: call SAF.requestDirectoryPermissionsAsync(SAF.getUriForDirectoryInRoot('Download')) so the picker opens in Download. Before the first pick, show a short note like 'Pick or create a folder (e.g. Download/LoadMaster) to save PDFs', because Android 11+ blocks the Download root.",
+    "(LOW) pdf.ts:868-873: the saved-folder retry catches every error. If createFileAsync works but writeAsStringAsync fails, an empty PDF stays in the folder and the user is asked to pick a folder again. Try SAF.deleteAsync(fileUri) on write failure, or only clear the remembered folder when createFileAsync fails.",
+    "(LOW) On iOS/web, sharePdf does nothing if Sharing.isAvailableAsync() is false, but downloadPdf still returns 'shared'. Throw instead so the error toast shows.",
+    "(Cosmetic) customer/[id].tsx:2086: the JSX comment still says Download goes through the OS share sheet. Update it."
+  ],
+  "critical_code_review_comments": [
+    "downloadPdf matches the expo-file-system@57.0.6 legacy typings (createFileAsync(parentUri, fileName, mimeType), requestDirectoryPermissionsAsync(initialFileUrl?), EncodingType.Base64). The .pdf extension is stripped correctly because SAF adds the extension from the MIME type.",
+    "Error propagation: onStmtDownload's try/catch shows 'Download failed: <msg>', and stmtActBusy is reset in finally. The 'Statement PDF saved' toast shows only when the file is saved; the share fallback shows no toast, which is fine.",
+    "writeNamedPdf stops the global loading popup before the folder picker or share sheet opens. Good.",
+    "Reading the whole PDF as base64 can use a lot of memory for statements with many POD photos, but this is fine for normal sizes."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (web regression); Android SAF reviewed in code only"},
+  "seed_data_creation": "None. No data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On web the app opens on Registration; go to /login directly. Statement list: customer page -> testID ledger-view-pdf-btn -> stmt-act-download / stmt-act-share. Download on web = blob tab with the statement HTML (Ramya is GST, so it shows the 'Statement of Accounts' layout).",
+  "rca_of_issue": "Before the fix, Download only opened the share sheet and errors were swallowed, so on some phones it looked like nothing happened. The fix saves through SAF on Android and shows errors in a toast."
+}

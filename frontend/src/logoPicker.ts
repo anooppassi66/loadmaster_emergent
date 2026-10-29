@@ -49,19 +49,18 @@ export async function pickAndCompressLogo(
         const url = URL.createObjectURL(file);
         const img = new (window as any).Image();
         img.onload = () => {
-          const size = 256;
+          // Keep the logo's own shape (no square letterbox → no white
+          // bands) at up to 800px on the long side so PDFs stay sharp.
+          const MAX = 800;
+          const ratio = Math.min(1, MAX / Math.max(img.width, img.height));
           const canvas = document.createElement("canvas");
-          canvas.width = size;
-          canvas.height = size;
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
           const ctx = canvas.getContext("2d")!;
-          // Fit-contain, letterbox on white
           ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, size, size);
-          const ratio = Math.min(size / img.width, size / img.height);
-          const w = img.width * ratio;
-          const h = img.height * ratio;
-          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-          let quality = 0.7;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          let quality = 0.9;
           let dataUri = canvas.toDataURL("image/jpeg", quality);
           // Progressively lower quality until under threshold
           while (dataUri.length / 1024 > WEB_MAX_KB && quality > 0.35) {
@@ -95,12 +94,14 @@ export async function pickAndCompressLogo(
     if (res.canceled) return undefined;
     const asset = res.assets?.[0];
     if (!asset?.uri) return undefined;
-    // Resize to 256×256 and compress as JPEG (much smaller than PNG for photos)
+    // Keep the logo's shape (was forced to a 256×256 square → stretched /
+    // white bands) and resolution up to 800px wide so the PDF stays sharp.
+    const w = asset.width || 800;
     const out = await ImageManipulator.manipulateAsync(
       asset.uri,
-      [{ resize: { width: 256, height: 256 } }],
+      w > 800 ? [{ resize: { width: 800 } }] : [],
       {
-        compress: 0.6,
+        compress: 0.85,
         format: ImageManipulator.SaveFormat.JPEG,
         base64: true,
       },

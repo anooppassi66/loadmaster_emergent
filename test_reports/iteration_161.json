@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the invoice PDF header (top spacing restored, logo trimmed on the server) as admin Task (6363636363/2288) at 375x667. BACKEND (4/4 pytest pass): GET /api/business-settings returns pdfLogo as data:image/png, trimmed from the 256x256 JPEG to 223x132. The original logo is unchanged and the result is the same on every call. Unauth requests get 401. The _trimmed_logo helper handles None, non-data URLs, all-white images and garbage base64 by returning the input, and it crops a letterboxed square correctly. PREVIEW (Invoices -> eye on INV-014 and INV-012, iframe 720px wide): .container padding is 40px 48px and .mid-row margin-top is 36px. .brand-logo uses the png pdfLogo source, natural size 223x132, rendered at 120.94x71.58 CSS px (32.0mm x 18.9mm). The ratio is 1.690, so it is proportional and not stretched. Logo mode: logo bottom 111.6 -> first address line 117.6, a 6px gap with no white band. Both mode: logo -> 4px -> 'Kota' -> 6px -> address. Name mode: no img, the name top equals the TAX INVOICE title top (40), and the address is 6px below. PRINT (menu -> Print on INV-014 and INV-012): printPdf builds a Blob with the same HTML (brand-logo src data:image/png, padding 40px 48px, mid-row 36px), then calls window.open(blob:) and w.print(). The same HTML rendered at A4 width (794px) with print media gives a logo of 32.0mm x 18.9mm, top padding 40px, and the Save button hidden. page.pdf(A4) generated without error. Totals are unchanged: INV-014 11,800 + 295 + 295 = Rs 12,390.00; INV-012 19,260 + 481.50 + 481.50 = Rs 20,223.00. The Business Settings logo preview still renders (126x126, original jpeg). pdfBrandMode was 'both' at the start of testing (not 'logo' as the request said). It was switched logo -> name for testing and restored to 'both', confirmed on the server.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/2fa/trusted-devices/{user_id}/{device_id}/touch", "issue": "PRE-EXISTING and unrelated to this task, found in backend.err.log: returns 500 \"TypeError: 'Depends' object is not subscriptable\". touch_trusted_device calls list_trusted_devices(user_id) directly, so `me` is still the Depends default (server.py ~4335 and the final return). The endpoint also has no session_user dependency of its own."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Business Settings", "issues": ["The hint text 'Recommended: square PNG at least 256×256' (app/business-settings.tsx:233) is out of date. The picker now keeps the image's aspect ratio up to 800px, and the PDF prints the logo 32mm wide, so a wide logo of 800px or more is what should be recommended."]},
+      {"screen": "Invoice PDF logo sharpness", "issues": ["The stored logo is only 256x256, so the trimmed 223px over 32mm is about 177 DPI in print. That is acceptable but not 300-DPI crisp. Re-uploading the logo with the new picker (up to 800px) would give about 600+ DPI. This is a data limitation, not a code bug."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-image-picker MediaTypeOptions", "issue": "ImagePicker.MediaTypeOptions.Images is deprecated in expo-image-picker ~57 (use mediaTypes: ['images']). Reference: /app/frontend/src/logoPicker.ts:91, src/BillPhotoField.tsx:225, app/add-purchase-bill.tsx:253"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_161_pdf_logo_trim.py", "/app/test_reports/pytest/iteration_161.xml", "/tmp/inv161.py (read/patch pdfBrandMode helper)"],
+  "action_items": [
+    "Optional: replace ImagePicker.MediaTypeOptions.Images with mediaTypes: ['images'] in logoPicker.ts, BillPhotoField.tsx and add-purchase-bill.tsx.",
+    "Optional: update the Business Settings logo hint text to match the new aspect-preserving picker.",
+    "Optional (pre-existing): fix touch_trusted_device, which calls list_trusted_devices without `me` -> 500. Pass `me` from a session_user dependency."
+  ],
+  "critical_code_review_comments": [
+    "_trimmed_logo runs PIL decode/crop synchronously inside an async route. It only runs on a cache miss (sha1 cache), so the impact is small, but asyncio.to_thread would avoid blocking the event loop for large logos.",
+    "_PDF_LOGO_CACHE has no size limit (one entry per distinct logo content, and old entries remain after a logo changes). This is a minor slow memory growth over a long uptime; consider an LRU (e.g. maxsize 256).",
+    "PATCH /business-settings returns the doc without pdfLogo. Callers fall back with s.pdfLogo || s.logo, so this is safe, but a PDF built straight from a PATCH response would use the untrimmed logo.",
+    "logoPicker.ts docstring still says 'square 256×256 JPEG' although the code now keeps the aspect ratio up to 800px. The native path resizes only by width (>800), so a very tall portrait image is not capped by height. This is a minor edge case.",
+    "pdf.ts is 2263 lines, over the 700-line guideline (pre-existing)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_161_pdf_logo_trim.py (new)"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "100%"},
+  "seed_data_creation": "None. pdfBrandMode was temporarily set to logo, then name, and restored to the original 'both'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login via /api/signin with deviceId e2e-test-device-1 (/api/auth/login does not exist). Run pytest with -n0 (xdist is on by default in pytest.ini and hides the prints). INV-014 id=mvtg0r94-xbkdxqk, INV-012 id=inv-mvscmhvf; preview eye = qh-preview-<id>, print = qh-more-<id> then qh-print-<id>. The preview is iframe[title='Document Preview']. To capture the print HTML, wrap window.Blob and stub window.open before tapping Print. Task's current pdfBrandMode = 'both'."
+}

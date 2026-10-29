@@ -1157,6 +1157,43 @@ async def _settings_key(
     return me["createdBy"]
 
 
+_PDF_LOGO_CACHE: Dict[str, str] = {}
+
+
+def _trimmed_logo(logo: Optional[str]) -> Optional[str]:
+    """Crop the white/transparent margins around a data-URL logo so the PDF
+    can size the actual artwork (stored logos were letterboxed into a white
+    256×256 square → big gap under the logo). Original is never modified;
+    result cached by content hash. Returns None when not applicable."""
+    if not logo or not logo.startswith("data:image") or "," not in logo:
+        return None
+    h = hashlib.sha1(logo.encode()).hexdigest()
+    if h in _PDF_LOGO_CACHE:
+        return _PDF_LOGO_CACHE[h]
+    try:
+        import base64, io
+        from PIL import Image, ImageChops
+        raw = base64.b64decode(logo.split(",", 1)[1])
+        im = Image.open(io.BytesIO(raw)).convert("RGBA")
+        flat = Image.new("RGBA", im.size, (255, 255, 255, 255))
+        flat.alpha_composite(im)
+        diff = ImageChops.difference(flat.convert("RGB"), Image.new("RGB", im.size, (255, 255, 255)))
+        bbox = diff.convert("L").point(lambda p: 255 if p > 18 else 0).getbbox()
+        if not bbox:
+            _PDF_LOGO_CACHE[h] = logo
+            return logo
+        pad = 2
+        bbox = (max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(im.width, bbox[2] + pad), min(im.height, bbox[3] + pad))
+        out = io.BytesIO()
+        flat.crop(bbox).convert("RGB").save(out, format="PNG", optimize=True)
+        res = "data:image/png;base64," + base64.b64encode(out.getvalue()).decode()
+    except Exception as e:  # never break settings fetch over a logo
+        logger.warning("logo trim failed: %s", e)
+        res = logo
+    _PDF_LOGO_CACHE[h] = res
+    return res
+
+
 @api.get("/business-settings")
 async def get_business_settings(key: str = Depends(_settings_key)):
     """Fetch tenant-scoped settings. `adminId` = null → super admin's global
@@ -1173,7 +1210,9 @@ async def get_business_settings(key: str = Depends(_settings_key)):
         seed["_id"] = key
         await db.business_settings.insert_one(seed)
         return strip_mongo_id(seed)
-    return strip_mongo_id(doc)
+    out = strip_mongo_id(doc)
+    out["pdfLogo"] = _trimmed_logo(out.get("logo"))
+    return out
 
 
 @api.patch("/business-settings")

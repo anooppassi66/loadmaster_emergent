@@ -4,6 +4,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import { Linking, Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   Attendance,
   Customer,
@@ -838,6 +839,83 @@ export async function printPdf(html: string, filename: string): Promise<void> {
   await Print.printAsync({ html });
 }
 
+/**
+ * DOWNLOAD path — a real file save, not just the share sheet.
+ *  • Android: saves into a folder the user picks ONCE (e.g. Download) via
+ *    the Storage Access Framework; the folder is remembered. If the user
+ *    cancels the folder picker we fall back to the share sheet.
+ *  • iOS: share sheet ("Save to Files").  • Web: same tab as sharePdf.
+ * Returns "saved" | "shared" so the caller can show the right toast.
+ * Throws on real failures (caller shows an error instead of failing
+ * silently — some phones previously did "nothing").
+ */
+const SAVE_DIR_KEY = "gsm:pdfSaveDirUri";
+export async function downloadPdf(html: string, filename: string): Promise<"saved" | "shared"> {
+  if (Platform.OS !== "android") {
+    if (Platform.OS !== "web" && !(await Sharing.isAvailableAsync())) {
+      throw new Error("Saving is not available on this phone");
+    }
+    await sharePdf(html, filename);
+    return "shared";
+  }
+  const uri = await writeNamedPdf(html, filename);
+  try {
+    return await saveViaSAF(uri, filename);
+  } catch (e) {
+    // Some phones reject the native folder/file calls (e.g. "Call to function
+    // 'ExponentFileSystem…' has been rejected"). Never dead-end: hand the
+    // file to the share sheet so the user can still save it.
+    console.warn("SAF save failed, falling back to share sheet", e);
+    await AsyncStorage.removeItem(SAVE_DIR_KEY).catch(() => {});
+    if (!(await Sharing.isAvailableAsync())) throw e;
+    await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" });
+    return "shared";
+  }
+}
+
+async function saveViaSAF(uri: string, filename: string): Promise<"saved" | "shared"> {
+  const b64 = await FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.Base64 });
+  const SAF = FileSystem.StorageAccessFramework;
+  const name = filename.replace(/\.pdf$/i, "");
+  const tryWrite = async (dir: string) => {
+    const fileUri = await SAF.createFileAsync(dir, name, "application/pdf");
+    try {
+      await FileSystem.writeAsStringAsync(fileUri, b64, { encoding: FileSystem.EncodingType.Base64 });
+    } catch (e) {
+      // Don't leave an empty PDF behind.
+      await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => {});
+      throw e;
+    }
+  };
+  const saved = await AsyncStorage.getItem(SAVE_DIR_KEY);
+  if (saved) {
+    try {
+      await tryWrite(saved);
+      return "saved";
+    } catch {
+      await AsyncStorage.removeItem(SAVE_DIR_KEY); // permission revoked / folder gone
+    }
+  }
+  // Open the picker inside Download (Android 11+ needs a sub-folder there,
+  // e.g. Download/LoadMaster — the picker offers "Create folder").
+  let perm: Awaited<ReturnType<typeof SAF.requestDirectoryPermissionsAsync>>;
+  try {
+    perm = await SAF.requestDirectoryPermissionsAsync(SAF.getUriForDirectoryInRoot("Download"));
+  } catch {
+    // Some OEM pickers reject the initial-folder hint — open the plain picker.
+    perm = await SAF.requestDirectoryPermissionsAsync();
+  }
+  if (perm.granted) {
+    await AsyncStorage.setItem(SAVE_DIR_KEY, perm.directoryUri);
+    await tryWrite(perm.directoryUri);
+    return "saved";
+  }
+  // Folder picker cancelled → still let them keep the file via share sheet.
+  if (!(await Sharing.isAvailableAsync())) throw new Error("Saving is not available on this phone");
+  await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: filename, UTI: "com.adobe.pdf" });
+  return "shared";
+}
+
 export async function sharePdf(html: string, filename: string): Promise<void> {
   // On web, open the statement in a new tab as a viewable page.
   // User can Save-as-PDF from the browser toolbar. No auto-print dialog.
@@ -1639,16 +1717,20 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
   body { margin: 0; color: #333333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .container { padding: 32px 44px; max-width: 820px; margin: 0 auto; }
+  /* A4 with fixed 15 / 14 / 15 mm margins on EVERY printed page (so the
+     phone / browser can't add its own). On screen the same margins come
+     from .container padding; in print that padding is removed. */
+  @page { size: A4; margin: 15mm 14mm 15mm; }
+  .container { padding: 15mm 14mm 15mm; max-width: 820px; margin: 0 auto; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   /* Height-capped so square / padded logos don't push the address down. */
-  .brand-logo { display: block; max-width: 150px; max-height: 64px; width: auto; height: auto; object-fit: contain; }
+  .brand-logo { display: block; width: 32mm; height: auto; max-height: 24mm; object-fit: contain; object-position: left center; }
   .brand-fallback { line-height: 1; }
   .brand-fallback .lm { font-weight: 900; font-size: 30px; letter-spacing: 0.4px; }
   .brand-fallback .lm1 { color: #1A365D; }
   .brand-fallback .lm2 { color: #F59E0B; }
-  .biz-info { font-size: 12.5px; line-height: 1.4; margin-top: 6px; word-break: break-word; }
+  .biz-info { font-size: 12.5px; line-height: 1.55; margin-top: 6px; word-break: break-word; }
   .biz-info > div { margin: 0; }
   .doc-right { text-align: right; flex-shrink: 0; }
   .doc-title { color: #4A90C2; font-size: 26px; font-weight: 400; letter-spacing: 0.5px; margin: 0; }
@@ -1657,7 +1739,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .bd-head .lbl { font-size: 12px; font-weight: 700; color: #333; }
   .bd-head .val { font-size: 17px; font-weight: 800; color: #1A1A1A; margin-top: 2px; }
 
-  .mid-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 24px; gap: 16px; }
+  .mid-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 36px; gap: 16px; }
   .bill-to-label { color: #555; font-size: 12.5px; }
   .bill-to-name { font-weight: 800; font-size: 13px; margin-top: 2px; color: #1A1A1A; }
   .bill-to-gstin, .bill-to-addr { font-size: 12.5px; color: #333; margin-top: 2px; word-break: break-word; }
@@ -1725,6 +1807,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
   @media print {
     .save-btn { display: none; }
     body { font-size: 11.5px; }
+    .container { padding: 0; max-width: none; }
   }
 </style>
 </head>
