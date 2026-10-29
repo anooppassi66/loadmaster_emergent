@@ -1632,7 +1632,7 @@ export default function CustomerLedgerScreen() {
                                 <Text style={styles.cardSub} numberOfLines={1}>
                                   {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
                                 </Text>
-                                {(row.items || []).length >= 3 ? (
+                                {(row.items || []).length >= 1 ? (
                                   <Pressable
                                     testID={`invoice-items-toggle-${row.id}`}
                                     onPress={() =>
@@ -1704,6 +1704,35 @@ export default function CustomerLedgerScreen() {
                               </Text>
                             </View>
                           ))}
+                          {(row.items || []).length >= 2
+                            ? (() => {
+                                const its = row.items || [];
+                                const sub = its.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
+                                const gst = (row as any).billOfSupply
+                                  ? 0
+                                  : its.reduce(
+                                      (s, it) =>
+                                        s +
+                                        ((Number(it.qty) || 0) * (Number(it.rate) || 0) *
+                                          ((Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0))) / 100,
+                                      0,
+                                    );
+                                return (
+                                  <View testID={`invoice-items-summary-${row.id}`} style={styles.itemsSummary}>
+                                    <View style={styles.itemsSumLine}>
+                                      <Text style={styles.itemsSumLabel}>Items Total (excl. GST)</Text>
+                                      <Text style={styles.itemsSumValue}>{formatCurrency(sub)}</Text>
+                                    </View>
+                                    {gst > 0 ? (
+                                      <View style={styles.itemsSumLine}>
+                                        <Text style={styles.itemsSumLabel}>GST</Text>
+                                        <Text style={styles.itemsSumValue}>{formatCurrency(gst)}</Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                );
+                              })()
+                            : null}
                         </Pressable>
                       ) : null}
                     </Pressable>
@@ -3542,6 +3571,16 @@ const styles = StyleSheet.create({
   itemName: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
   itemQty: { fontSize: 11, color: colors.onSurfaceSecondary, marginTop: 1 },
   itemAmt: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
+  itemsSummary: {
+    marginTop: 2,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+    gap: 2,
+  },
+  itemsSumLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
+  itemsSumLabel: { flex: 1, fontSize: 11, fontWeight: "600", color: colors.onSurfaceSecondary },
+  itemsSumValue: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   cardMeta: {
     fontSize: 10,
     color: colors.muted,

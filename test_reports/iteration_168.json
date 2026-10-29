@@ -1,0 +1,25 @@
+{
+  "summary": "Tested the 'View Items' toggle and items summary on Customer Details invoice cards in the Expo web preview (375px and 320px) as admin Task. Seeded 4 sent invoices: 1, 2 and 3 items with 5% GST (cgst 2.5 + sgst 2.5), plus a 2-item bill of supply. ALL PASS. The toggle shows on all four cards, including the 1-item card. The 1-item card expands to show its item (4 x ₹750 = ₹3,000) with no invoice-items-summary. The 2-item card shows Items Total (excl. GST) ₹2,200 and GST ₹110, which add up to the card amount of ₹2,310. The 3-item card shows ₹15,400 and ₹770, which add up to ₹16,170. The 2-item bill of supply shows only Items Total ₹3,500, with the GST line hidden. The card amount is not repeated inside the summary. Tapping inside the list or summary (list, summary, labels; 10 taps) never opened ledger-row-sheet. Tapping the card body opened the sheet (Invoice INV-91681 ₹2,310.00 with View/Record Payment/Edit/Delete). At 320px scrollWidth is 320 and the summary stays inside the card. Seed data was cleaned up (all DELETEs returned 200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "customer/[id]", "issues": ["The visible toggle box is 72x22. hitSlop=12 brings the touch area to about 46px, which is acceptable.", "Minor, existing before this change: at 320px the header customer name wraps mid-word ('TEST_ItemsS / ummaryCust') instead of truncating."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter168_items_summary_seed.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The summary GST is worked out from item cgstPct+sgstPct. Legacy or imported items that store only 'gstRate' (as in the iter166 seed) would show GST 0, so the line is hidden. Consider falling back to it.gstRate, or to rec.cgstAmount+rec.sgstAmount.",
+    "The summary values are recalculated from the items rather than taken from the stored subTotal/cgstAmount/sgstAmount. If an invoice has discounts or rounding, Items Total + GST may not equal the card total. This is not an issue for the current data.",
+    "customer/[id].tsx is about 4100 lines and should be split into smaller modules."
+  ],
+  "updated_files": ["/app/backend/tests/iter168_items_summary_seed.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_ItemsSummaryCust + INV-91680..91682, BOS-91683 created via iter168_items_summary_seed.py and deleted afterwards",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Seed/cleanup: cd /app/backend/tests && EXPO_PUBLIC_BACKEND_URL=<url> python iter168_items_summary_seed.py seed|cleanup. UI login: open /login, set localStorage gsm:device_id=e2e-test-device-1, fill login-phone 6363636363 and login-pin 2288, tap login-submit, then go to /customer/<cid>. testIDs: invoice-items-toggle-<id>, invoice-items-list-<id>, invoice-items-summary-<id>, ledger-row-sheet."
+}
