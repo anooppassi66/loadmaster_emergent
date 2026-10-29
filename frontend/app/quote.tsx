@@ -18,9 +18,11 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
+import { formatInvNo, getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
-import type { Customer, Material, QuoteRecord, QuoteStatus } from "../src/types";
+import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
+import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../src/InvoiceAttachmentsSheet";
+import { hasRoleAtLeast, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { InvoicePdfSettingsSheet } from "../src/InvoicePdfSettingsSheet";
 import { colors, monoFont, radius, spacing } from "../src/theme";
@@ -91,14 +93,21 @@ export default function QuoteScreen() {
   const [customerId, setCustomerId] = useState<string | null>(null);
   // Count of the selected customer's trips not yet on any GST invoice.
   const [unbilledTrips, setUnbilledTrips] = useState(0);
+  const [custTrips, setCustTrips] = useState<Trip[]>([]);
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [editPending, setEditPending] = useState<string[]>([]);
+  const [attOpen, setAttOpen] = useState(false);
+  const { user: me } = useAuth();
   useEffect(() => {
     let live = true;
     if (!customerId) {
       setUnbilledTrips(0);
+      setCustTrips([]);
       return;
     }
     listTripsForCustomer(customerId)
       .then(async (ts) => {
+        if (live) setCustTrips(ts);
         // Trips held by a draft convert invoice aren't "unbilled" either.
         const reserved = new Set(
           (await listQuotes({ includeDraft: true }))
@@ -364,6 +373,8 @@ export default function QuoteScreen() {
         setExistingDate(q.date);
         setExistingStatus((q.status as QuoteStatus) || null);
         if (q.documentType === "invoice") setBosRecord(!!q.billOfSupply);
+        setAttachments(q.attachments || []);
+        setEditPending(q.pendingTripIds || []);
       }
       setCustomerId(q.customerId || null);
       setDocNumber(q.number || "");
@@ -601,6 +612,7 @@ export default function QuoteScreen() {
       sgstAmount: +sgstAmount.toFixed(2),
       total,
       notes: notes.trim() || undefined,
+      ...(docType === "invoice" ? { attachments } : {}),
     });
 
     // Sync in-memory edit state with newly saved record
@@ -1129,6 +1141,24 @@ export default function QuoteScreen() {
             value={notes}
             onChangeText={setNotes}
           />
+          {isInvoiceDoc ? (
+            <Pressable
+              testID="quote-attachments"
+              onPress={() => setAttOpen(true)}
+              hitSlop={6}
+              style={({ pressed }) => [styles.pdfSettingsRow, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="attach-outline" size={16} color={colors.onSurfaceSecondary} />
+              <Text style={styles.pdfSettingsText}>
+                POD / Bill Attachments
+                {(() => {
+                  const n = invoiceLoadPhotos({ id: editingId || "", pendingTripIds: editPending }, custTrips).length + attachments.length;
+                  return n ? ` (${n})` : "";
+                })()}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+            </Pressable>
+          ) : null}
           <Pressable
             testID="quote-pdf-settings"
             onPress={() => setPdfSettingsOpen(true)}
@@ -1140,6 +1170,15 @@ export default function QuoteScreen() {
             <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
         </KeyboardAwareScrollView>
+        <InvoiceAttachmentsSheet
+          visible={attOpen}
+          onClose={() => setAttOpen(false)}
+          title={[docNumber ? formatInvNo(docNumber) : "", billToName.trim()].filter(Boolean).join(" · ") || "New invoice"}
+          loadPhotos={invoiceLoadPhotos({ id: editingId || "", pendingTripIds: editPending }, custTrips)}
+          manual={attachments}
+          canEdit={hasRoleAtLeast(me?.role, "admin")}
+          onChange={setAttachments}
+        />
         <InvoicePdfSettingsSheet
           visible={pdfSettingsOpen}
           onClose={() => setPdfSettingsOpen(false)}

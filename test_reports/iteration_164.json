@@ -1,0 +1,50 @@
+{
+  "summary": "Tested POD / Bill Attachments on invoices (backend + frontend web, 375x667, admin Task 6363636363). Backend: 7/8 pass — quotes accept/persist 'attachments' on create, PATCH (draft/sent/paid add+remove), /sync returns them, ~1.5MB data URL accepted. FAIL: VOID invoice -> PATCH 409 'This invoice is VOID and can't be changed' (both full-record and attachments-only body). Frontend: ⋮ menu shows 'POD / Bill Attachments' (qh-attach-<id>) for draft/sent/paid/void; centre popup inv-att-sheet shows FROM LOADS (2 trip POD photos, view-only, no ✕) + ADDED MANUALLY; add via inv-att-add-camera -> inv-att-add-choose-gallery -> file chooser works; thumbnail -> full preview (1/1) + close works; remove inv-att-remove-0 works and chip disappears; inv-att-close and inv-att-close-x close; chip qh-attach-chip-<id> only when count>0 with correct counts (sent=3 = 2 loads + 1 manual), tapping opens popup; persisted after reload and on a fresh device (server). /quote?type=invoice shows 'POD / Bill Attachments' row above Invoice PDF Settings, count updates to (1) after add; /quote?editId=<sent> shows (2) from loads, add -> (3), Save & Update persisted to server; draft edit + Save as Draft persisted. Invoice preview HTML has only the logo image — no attachment photos. BUG: on a VOID invoice the photo appears locally (and after reload on the same device) but server rejects it with 409; pushUpdate treats the 409 as 'offline' and queues it to the outbox forever, so it is silently lost on other devices.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/quotes/{id} (voided invoice)", "issue": "Void guard (server.py:3402-3406) only allows voided/voidReason/voidedAt/voidedBy/updatedAt keys, so adding/removing attachments on a VOID invoice returns 409. Frontend exposes 'POD / Bill Attachments' with add/remove for VOID invoices (QuotesList.tsx:411) and user choice was 'add anytime'. Either whitelist 'attachments' in the guard (and have saveAttachments send only {attachments}) or hide add/remove for voided invoices.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/quotes/{id}", "issue": "Admin-only add/remove is enforced only in the UI (hasRoleAtLeast admin); backend accepts 'attachments' from any role that can PATCH quotes."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "QuotesList saveAttachments / sync.pushUpdate", "issue": "On VOID invoice the 409 is not in pushUpdate's isSemantic list -> swallowed and queued to outbox (console: '[sync] pushUpdate offline, queuing quotes This invoice is VOID and can't be changed'); no error toast, photo shows locally but never reaches server; outbox retries forever.", "testID": "inv-att-add", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Void invoice attachments", "issue": "Photo added on VOID invoice visible on same device only; fresh device shows no chip; server attachments=0.", "affected_testIDs": ["qh-attach-chip-<voidId>", "inv-att-add-camera"]}
+    ],
+    "design_issues": [
+      {"screen": "InvoiceAttachmentsSheet", "issues": ["Remove ✕ button is 22x22 with hitSlop 8 (~38px effective) — below 44px touch target", "On Create/Edit Invoice page the popup subtitle shows only the customer name (no invoice number) unlike the list popup ('INV · Customer')"]},
+      {"screen": "Edit Invoice (deep-linked /quote?editId=)", "issues": ["After Save & Update when opened via direct URL (no history) a toast 'The action GO_BACK was not handled' appears; data saved fine. Edge case for deep links only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_164_invoice_attachments.py",
+    "/app/backend/tests/iter164_seed.py",
+    "/app/backend/tests/iter164_inspect.py",
+    "/app/backend/tests/iter164_sup.py",
+    "/app/test_reports/pytest/iteration_164.xml"
+  ],
+  "action_items": [
+    "Fix VOID invoice attachments: whitelist 'attachments' in the void guard in server.py _update (line ~3403) and make QuotesList.saveAttachments PATCH only {attachments} for voided invoices (or hide add/remove for voided invoices if they should stay frozen)",
+    "Surface 409 conflicts in sync.pushUpdate (add /VOID|can't be changed/ to isSemantic) so the toast in saveAttachments shows and local state can roll back instead of queuing forever",
+    "Optional: enlarge inv-att-remove-<i> touch target to 44px; include invoice number in quote.tsx popup title"
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.saveAttachments sends the whole (possibly stale) local record via PATCH — can overwrite concurrent edits from another device; prefer a minimal {attachments} patch",
+    "Attachments are base64 data URLs stored inline on quote docs and returned by /quotes and /sync — every sync carries all invoice photos (same pattern as trip PODs, but sync payload grows quickly; consider size cap/count cap server-side)",
+    "No server-side role check for attachments (admin-only is UI-only)",
+    "Invoice PDF builder does not reference attachments — confirmed via preview HTML (only logo img)",
+    "QuotesList.tsx (1574 lines) and quote.tsx (1565 lines) exceed 700-line guideline"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "87.5% (7/8)", "frontend": "~93% (all flows pass except VOID invoice persistence)"},
+  "seed_data_creation": "Created and then deleted TEST_AttCust customer, one trip with 2 POD photos (got dcNo 10 in Task's tenant), TEST164SENT/DRAFT/PAID/VOID invoices, and TEST_Sup164 supervisor under Task. All cleaned up.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter164_seed.py seed|show|cleanup (Task admin) to create invoices + a billed trip with POD photos; state in /tmp/iter164_seed.json. Add photo on web: tap inv-att-add-camera -> inv-att-add-choose-gallery inside page.expect_file_chooser, set_files a local jpg. Supervisors are redirected away from /invoices, so admin-only edit can't be exercised via UI as supervisor. Login via /login with localStorage gsm:device_id=e2e-test-device-1.",
+  "rca_of_issue": "VOID attachments: server.py _update rejects any key other than void fields on voided quotes (409). Frontend QuotesList.tsx:411 adds the 'att' action to voided invoices and InvoiceAttachmentsSheet canEdit=admin, so add/remove is offered. saveQuote -> pushUpdate catches the 409, message doesn't match isSemantic regexes, so it's queued to the outbox as if offline; the UI shows success. Repro: void an invoice, ⋮ -> POD / Bill Attachments -> + Add Photo -> pick image -> close; GET /api/quotes shows attachments empty."
+}

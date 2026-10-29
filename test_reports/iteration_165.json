@@ -1,0 +1,36 @@
+{
+  "summary": "Retest of the iteration_164 fixes for POD / Bill Attachments on invoices. All fixes pass. Backend: 18/18 pytest pass (11 new in iteration_165 plus 7 regression tests from iteration_164). Note: the update endpoint is PATCH /api/quotes/{id}; there is no PUT. On a VOID invoice, sending the full record with attachments added now returns 200, the photos persist and voided/total stay unchanged. Attachments-only add and remove on VOID also return 200. On VOID, changing total, billToName or status in the full record still returns 409, nothing is saved (attachments included), and voided:false still returns 409. A supervisor changing attachments gets 403 and nothing is saved. A supervisor sending the full record with unchanged attachments, or a body without the attachments key, gets 200 and the attachments are kept. A supervisor changing attachments on a VOID invoice is refused. Frontend (375x667, admin Task): on a VOID invoice, ⋮ > POD / Bill Attachments > + Add Photo works; the server shows 1 attachment, the outbox is empty and no sync errors appear. A fresh device shows the VOID chip count 1. Removing the photo on VOID gives server 0 and the chip disappears. Regression: draft/sent/paid add works (sent chip=3, i.e. 2 load photos + 1 manual) and paid remove works, all saved to the server. Edit Invoice popup subtitle reads 'TEST164SENT · TEST_AttCust' and the row reads (3). The Create Invoice popup subtitle shows the auto number 'INV-015' before a customer is chosen. pushUpdate check (a 409 'can't be changed' injected with a Playwright route): logs '[sync] pushUpdate rejected by server', gsm:sync_outbox stays null, so the update is no longer queued forever. However the user gets no toast and the photo stays visible locally (no rollback).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "sync.pushUpdate / QuotesList.saveAttachments", "issue": "Permanent refusals ('can't be changed' / 'Only the business owner') are now silently dropped (sync.ts:658-661 returns without throwing). saveAttachments never reaches its catch, so the user gets no error toast and the optimistic local state (photo shown) is not rolled back. Local and server data stay out of sync until the next sync. This is rare now that VOID attachments are allowed, but can still happen e.g. with a stale local record.", "testID": "inv-att-add", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_165_void_attachments.py",
+    "/app/backend/tests/test_iteration_164_invoice_attachments.py",
+    "/app/backend/tests/iter164_seed.py",
+    "/app/test_reports/pytest/iteration_165.xml"
+  ],
+  "action_items": [
+    "Optional (LOW): in sync.pushUpdate, throw the permanent-refusal error (or return a flag) instead of returning silently, so saveAttachments and other callers can show the toast and roll back local state"
+  ],
+  "critical_code_review_comments": [
+    "The void guard compares body values with the stored record. This is correct, but a stale local copy of a VOID invoice (e.g. voided on another device) that is sent as a full record will 409, and it is now dropped silently",
+    "Attachments are still stored inline as base64 on quote documents and returned on every /sync, with no server-side size or count cap",
+    "QuotesList.tsx and quote.tsx are still over 1500 lines each"
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_165_void_attachments.py (new)"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% of requested flows; 1 low-priority UX note"},
+  "seed_data_creation": "Created with iter164_seed.py and then removed with its cleanup command: TEST_AttCust customer, a trip with 2 POD photos, and TEST164SENT/DRAFT/PAID/VOID invoices. Pytest created TEST_Sup165 (supervisor under Ravi) and test165-* quotes; its fixtures deleted them.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run 'python iter164_seed.py seed|show|cleanup' from /app/backend/tests (admin Task; state is saved in /tmp/iter164_seed.json). In the UI, search for the invoice number in qh-search, then qh-more-<id> -> qh-attach-<id> -> inv-att-add-camera -> inv-att-add-choose-gallery inside expect_file_chooser. The outbox key is localStorage gsm:sync_outbox.",
+  "rca_of_issue": "The iteration_164 bugs are fixed. The void guard now only rejects keys whose values actually changed, outside an allowlist that includes attachments. There is a backend admin-only check for attachment changes. pushUpdate no longer queues permanent refusals to the outbox."
+}

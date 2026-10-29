@@ -4496,3 +4496,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-06: Invoice/Quote PDF margins: @page A4 15mm 14mm 15mm (all pages); screen .container padding same; print .container padding 0.
 - 2026-06: Statement Download: new downloadPdf() in pdf.ts — Android saves real PDF via StorageAccessFramework (folder picked once, remembered in AsyncStorage gsm:pdfSaveDirUri; cancel → share sheet), iOS share sheet, web tab. Errors now shown as toast (was silent console.log).
 - Jun 2026: Statement PDF — logo+name header, 2-line material rows (🏢 site + View Bill), centre popup in preview, /api/public/bill/{id}?k=createdAt page for saved PDFs, footer 'Install LoadMaster App'.
+- Jun 2026: Invoice POD/Bill Attachments — QuoteRecord.attachments (data URLs, admin-only edit, allowed on VOID), From Loads (trip PODs) view-only, card chip + ⋮ menu + Create/Edit row; not printed on PDF.

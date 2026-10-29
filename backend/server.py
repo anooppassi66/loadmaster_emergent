@@ -799,6 +799,8 @@ class Quote(BaseModel):
     pendingTripIds: Optional[List[str]] = None
     poNumber: Optional[str] = ""
     dueDate: Optional[str] = None  # YYYY-MM-DD
+    # POD / Bill photos attached by hand (data URLs) — app-only, never printed.
+    attachments: Optional[List[str]] = None
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -3396,15 +3398,22 @@ def make_crud(name: str, collection: str, ModelCls):
         target = await db[collection].find_one({"id": oid})
         if not target:
             raise HTTPException(404, f"{name[:-1]} not found")
-        # A VOID GST invoice is a frozen record — no further edits.
+        # A VOID GST invoice is a frozen record — no further edits (POD /
+        # Bill attachments may still be added or removed).
         if collection == "quotes" and target.get("voided") and (
-            set(body.keys()) - {"voided", "voidReason", "voidedAt", "voidedBy", "updatedAt"}
+            {k for k, v in body.items() if target.get(k) != v}
+            - {"voided", "voidReason", "voidedAt", "voidedBy", "updatedAt", "attachments", "id", "createdAt"}
             or body.get("voided") is False
         ):
             raise HTTPException(409, "This invoice is VOID and can't be changed")
         who = me or actor or {}
-        if collection == "quotes" and "voided" in body and who.get("role") not in ("admin", "super_admin"):
+        if collection == "quotes" and "voided" in body and body.get("voided") != target.get("voided") \
+                and who.get("role") not in ("admin", "super_admin"):
             raise HTTPException(403, "Only the business owner can void an invoice")
+        if collection == "quotes" and "attachments" in body and \
+                (body.get("attachments") or []) != (target.get("attachments") or []) and \
+                who.get("role") not in ("admin", "super_admin"):
+            raise HTTPException(403, "Only the business owner can change invoice attachments")
         body.pop("id", None)
         # No driver assignment for businesses without the Drivers module.
         if collection == "trips" and body.get("driverId") and \

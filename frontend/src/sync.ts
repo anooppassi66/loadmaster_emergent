@@ -653,6 +653,12 @@ export async function pushUpdate(entity: string, id: string, patch: any) {
     if (isSemantic) {
       throw e;
     }
+    // Permanent server refusals (VOID invoice frozen, role not allowed):
+    // retrying can never succeed, so don't queue them forever.
+    if (/can't be changed|Only the business owner/i.test(msg)) {
+      console.log("[sync] pushUpdate rejected by server", entity, msg);
+      return;
+    }
     // "not found" for updates means the create hasn't reached the server
     // yet (offline race). Queue as an update — flushOutbox will retry
     // and the earlier create should have already been re-flushed.

@@ -19,8 +19,9 @@ import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
 import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
-import { useAuth } from "./auth";
-import type { QuoteRecord, QuoteStatus } from "./types";
+import { hasRoleAtLeast, useAuth } from "./auth";
+import type { QuoteRecord, QuoteStatus, Trip } from "./types";
+import { InvoiceAttachmentsSheet, invoiceAttachmentCount, invoiceLoadPhotos } from "./InvoiceAttachmentsSheet";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
 import { bizFixRoute, missingBizFields } from "./bizDetails";
@@ -85,13 +86,28 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
+  const [allTrips, setAllTrips] = useState<Trip[]>([]);
+  const [attRec, setAttRec] = useState<QuoteRecord | null>(null);
   const { user: me } = useAuth();
+  const canAttach = hasRoleAtLeast(me?.role, "admin");
+
+  const saveAttachments = async (rec: QuoteRecord, next: string[]) => {
+    const updated = { ...rec, attachments: next };
+    setAttRec(updated);
+    setItems((list) => list.map((q) => (q.id === rec.id ? updated : q)));
+    try {
+      await saveQuote(updated);
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't save the photo", "error");
+    }
+  };
 
   const load = useCallback(async () => {
     const list = await listQuotes({ includeVoid: true, includeDraft: true });
     setItems(list);
     try {
       const [custs, trips, pays] = await Promise.all([listCustomers(), listTrips(), listPayments()]);
+      setAllTrips(trips);
       const day = todayKey();
       const all = new Map<string, DebitStatus>();
       for (const c of custs) {
@@ -387,11 +403,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const edit = { key: "edit", label: isInv ? "Edit Invoice" : "Edit Quote", ionicon: "create-outline", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
       onPress: run((r) => router.push(`/quote?editId=${r.id}`)) };
     const del = { key: "delete", label: "Delete", ionicon: "trash-outline", tone: "danger" as const, testID: `qh-delete-${rec.id}`, onPress: run(confirmDelete) };
+    const att = { key: "attach", label: "POD / Bill Attachments", ionicon: "attach-outline", tone: "brand" as const, testID: `qh-attach-${rec.id}`, onPress: run(setAttRec) };
     const voidA = me?.role !== "supervisor"
       ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
       : [];
     if (!isInv) return [print, wa, edit, del];
-    if (rec.voided) return [...ledger, preview, print];
+    if (rec.voided) return [...ledger, preview, print, att];
     if (draft) {
       const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
         onPress: run((r) =>
@@ -406,7 +423,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ),
           ),
         ) };
-      return [markSentA, preview, print, wa, edit, del];
+      return [markSentA, preview, print, wa, att, edit, del];
     }
     // No customer → no ledger payments; allow marking paid/unpaid by hand.
     const manual = !rec.customerId && !ps
@@ -424,8 +441,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           ),
         }]
       : [];
-    if (paid) return [...ledger, ...manual, print, wa, ...voidA, del];
-    return [...ledger, ...manual, print, wa, edit, ...voidA, del];
+    if (paid) return [...ledger, ...manual, print, wa, att, ...voidA, del];
+    return [...ledger, ...manual, print, wa, att, edit, ...voidA, del];
   };
 
   const title =
@@ -882,6 +899,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </>
                     ) : null}
                   </View>
+                  {(() => {
+                    const n = rec.documentType === "invoice" ? invoiceAttachmentCount(rec, allTrips) : 0;
+                    return n > 0 ? (
+                      <Pressable
+                        testID={`qh-attach-chip-${rec.id}`}
+                        onPress={() => setAttRec(rec)}
+                        hitSlop={6}
+                        style={styles.attChip}
+                        accessibilityLabel={`${n} attachments`}
+                      >
+                        <Ionicons name="attach" size={15} color={colors.brand} />
+                        <Text style={styles.attChipText}>{n}</Text>
+                      </Pressable>
+                    ) : null;
+                  })()}
                   <Pressable
                     testID={`qh-preview-${rec.id}`}
                     onPress={() => openPreview(rec)}
@@ -947,6 +979,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ? menuActions(menuRec)
             : []
         }
+      />
+
+      <InvoiceAttachmentsSheet
+        visible={!!attRec}
+        onClose={() => setAttRec(null)}
+        title={attRec ? `${formatInvNo(attRec.number)} · ${attRec.billToName}` : ""}
+        loadPhotos={attRec ? invoiceLoadPhotos(attRec, allTrips) : []}
+        manual={attRec?.attachments || []}
+        canEdit={canAttach}
+        onChange={(next) => attRec && saveAttachments(attRec, next)}
       />
 
       <VoidInvoiceSheet
@@ -1107,6 +1149,8 @@ function MonthCell({
 }
 
 const styles = StyleSheet.create({
+  attChip: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 10, minHeight: 36, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary, marginRight: spacing.sm },
+  attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   filters: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
