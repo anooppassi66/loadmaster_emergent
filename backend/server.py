@@ -1,4 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Header, Depends
+from html import escape as html_escape
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from fastapi import Request
@@ -3057,6 +3058,39 @@ async def billing_return():
         "<h2>Payment received</h2><p>You can close this page and return to the LoadMaster app."
         " Your plan activates as soon as the payment is confirmed.</p></body></html>"
     )
+
+
+@api.get("/public/bill/{trip_id}", response_class=HTMLResponse)
+async def public_trip_bill(trip_id: str, k: str = ""):
+    """Bill photo page opened from a statement PDF's "View Bill" link.
+    `k` must match the trip's createdAt so ids alone can't be enumerated."""
+    t = await db.trips.find_one({"id": trip_id}, {"_id": 0, "createdAt": 1, "podPhotos": 1,
+                                                   "podPhotoLabels": 1, "podPhoto": 1, "billPhoto": 1})
+    src = None
+    if t and k and str(t.get("createdAt") or "") == k:
+        photos = [p for p in (t.get("podPhotos") or []) if p]
+        labels = t.get("podPhotoLabels") or []
+        fi = labels.index("Front") if "Front" in labels else -1
+        src = (photos[fi] if 0 <= fi < len(photos) else None) or (photos[0] if photos else None) \
+            or t.get("podPhoto") or t.get("billPhoto")
+    if src and not (src.startswith("data:image/") or src.startswith("http")):
+        src = None
+    body = (f'<img src="{html_escape(src)}" alt="Bill"/>' if src
+            else '<div class="na">Bill image not available</div>')
+    return HTMLResponse(
+        "<!doctype html><html><head><meta charset='utf-8'/>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'/><title>Bill</title><style>"
+        "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+        "background:rgba(15,23,42,0.85);font-family:-apple-system,Arial,sans-serif;padding:16px;box-sizing:border-box}"
+        ".card{background:#fff;border-radius:12px;padding:12px;max-width:94vw;display:flex;flex-direction:column;align-items:center;gap:10px}"
+        "img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:6px}"
+        ".na{padding:28px 24px;color:#64748B;font-size:14px;font-weight:600}"
+        "button{background:#1A365D;color:#fff;border:0;border-radius:8px;padding:10px 24px;font-weight:700;font-size:14px}"
+        "</style></head><body><div class='card'>" + body +
+        "<button onclick=\"if(history.length>1){history.back()}else{window.close()}\">Close</button>"
+        "</div></body></html>"
+    )
+
 
 
 @api.post("/billing/webhook")

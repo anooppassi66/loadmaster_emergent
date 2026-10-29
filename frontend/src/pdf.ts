@@ -173,6 +173,8 @@ export function buildLedgerHTML(input: {
     /** Trip rows only — material + qty×rate, and site, for the 2-line layout. */
     main?: string;
     site?: string;
+    /** Online bill page — used by the saved PDF where popups can't run. */
+    link?: string;
     debit: number;
     credit: number;
     balAfter: number;
@@ -198,7 +200,10 @@ export function buildLedgerHTML(input: {
         dateLabel: dayMon(r.date),
         details: `${materialName(r.materialId, r.materialName)}${qtyRate}${site ? ` ${site}` : ""}`,
         bill: !!r.billPhoto,
-        pod: input.showPod === false ? undefined : podFront(r),
+        pod: podFront(r) || r.billPhoto || undefined,
+        link: BILL_BASE
+          ? `${BILL_BASE}/api/public/bill/${encodeURIComponent(r.id)}?k=${encodeURIComponent((r as any).createdAt || "")}`
+          : undefined,
         main: `${materialName(r.materialId, r.materialName)}${r.quantity != null ? ` (${r.quantity} × ${Number(r.rate) || 0})` : ""}`,
         site,
         debit: r.amount,
@@ -265,19 +270,16 @@ export function buildLedgerHTML(input: {
   });
   const groupKeys = [...groups.keys()].sort();
 
-  // Bill photos go on an appendix page at the end; "View Bill" links jump
-  // there (works offline inside the PDF — Jun 2026).
-  const bills: { id: string; label: string; src: string }[] = [];
+  // Every trip row: line 1 = material (qty × rate), line 2 = 🏢 site +
+  // "View Bill". In the app preview the bill opens in a centre popup (JS
+  // below); in the saved PDF the link opens the online bill page instead.
+  const bills: (string | null)[] = [];
   const detCell = (r: DRow) => {
     const tick = r.bill ? ' <span class="billicon">✓</span>' : "";
-    if (!(r.pod && /^(data:image\/|https?:\/\/)/.test(r.pod))) {
-      return `${esc(r.details)}${tick}`;
-    }
-    const id = `bill-${bills.length + 1}`;
-    bills.push({ id, label: `${r.dateLabel} · ${r.main || r.details}${r.site ? ` · ${r.site}` : ""}`, src: r.pod });
-    return `${esc(r.main || r.details)}${tick}<div class="sub-line">${
-      r.site ? `<span class="site">🏢 ${esc(r.site)}</span>` : ""
-    }<a class="viewbill" href="#${id}">🖼️ View Bill</a></div>`;
+    if (!r.main) return `${esc(r.details)}${tick}`;
+    const idx = bills.length;
+    bills.push(r.pod && /^(data:image\/|https?:\/\/)/.test(r.pod) ? r.pod : null);
+    return `${esc(r.main)}${tick}<div class="sub-line"><span class="site">🏢 ${esc(r.site || "—")}</span><a class="viewbill" data-bill="${idx}" href="${esc(r.link || "#")}">View Bill</a></div>`;
   };
 
   const groupsHtml = groupKeys
@@ -336,7 +338,7 @@ export function buildLedgerHTML(input: {
   * { box-sizing: border-box; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
-  .brand-bar.center { justify-content: center; }
+  .brand-bar .left { display: flex; align-items: center; gap: 12px; }
   .brand-bar .brand-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; }
   .brand-bar .brand-name { font-weight: 800; letter-spacing: 0.3px; font-size: 17px; }
   .brand-bar .app-name { font-weight: 800; font-size: 14px; letter-spacing: 0.3px; opacity: 0.95; }
@@ -383,11 +385,13 @@ export function buildLedgerHTML(input: {
   .sub-line { display: flex; align-items: center; gap: 12px; margin-top: 3px; font-size: 9.5px; color: #64748B; }
   .sub-line .site { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .viewbill { color: #1A365D; font-weight: 700; text-decoration: none; border: 1px solid #CBD5E1; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
-  .bills { page-break-before: always; padding: 18px 24px 24px; }
-  .bills h2 { font-size: 15px; margin: 0 0 12px; color: #1A365D; }
-  .bill-item { page-break-inside: avoid; margin-bottom: 18px; }
-  .bill-item .cap { font-size: 11px; font-weight: 700; color: #334155; margin-bottom: 6px; }
-  .bill-item img { max-width: 100%; max-height: 900px; border: 1px solid #E2E8F0; border-radius: 6px; }
+  .bm { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
+  .bm.open { display: flex; }
+  .bm .card { background: #fff; border-radius: 12px; padding: 12px; max-width: 92vw; max-height: 86vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .bm img { max-width: 100%; max-height: 72vh; object-fit: contain; border-radius: 6px; }
+  .bm .na { padding: 28px 24px; color: #64748B; font-size: 13px; font-weight: 600; }
+  .bm .close { background: #1A365D; color: #fff; border: 0; border-radius: 8px; padding: 9px 22px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  @media print { .bm { display: none !important; } }
   .footer { margin-top: 18px; color: #64748B; font-size: 10.5px; display: flex; justify-content: space-between; align-items: center; }
   .footer .wm { color: #CBD5E1; font-weight: 700; letter-spacing: 0.6px; font-size: 10px; }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
@@ -396,8 +400,11 @@ export function buildLedgerHTML(input: {
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
-  <div class="brand-bar center">
-    ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : `<div class="brand-name">${esc(brand)}</div>`}
+  <div class="brand-bar">
+    <div class="left">
+      ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
+      ${bp.showName || !logo ? `<div class="brand-name">${esc(brand)}</div>` : ""}
+    </div>
   </div>
   <div class="container">
     <h1>${esc(customer.name)} Statement</h1>
@@ -457,17 +464,27 @@ export function buildLedgerHTML(input: {
       </tbody>
     </table>
 
-    <div class="footer"><span>Report Generated : ${esc(genTime)} | ${esc(genDate)}</span><span class="wm">LoadMaster</span></div>
+    <div class="footer"><span>Report Generated : ${esc(genTime)} | ${esc(genDate)}</span><span class="wm">Install LoadMaster App</span></div>
   </div>
-  ${
-    bills.length
-      ? `<div class="bills"><h2>Bill Photos</h2>${bills
-          .map(
-            (b) => `<div class="bill-item" id="${b.id}"><a name="${b.id}"></a><div class="cap">${esc(b.label)}</div><img src="${esc(b.src)}" alt="Bill"/></div>`,
-          )
-          .join("")}</div>`
-      : ""
-  }
+  <div class="bm" id="bm" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="card"><div id="bmBody"></div><button class="close" onclick="document.getElementById('bm').classList.remove('open')">Close</button></div>
+  </div>
+  <script>
+    (function(){
+      var BILLS = ${JSON.stringify(bills).replace(/</g, "\\u003c")};
+      document.addEventListener("click", function(e){
+        var a = e.target && e.target.closest ? e.target.closest("a.viewbill") : null;
+        if (!a) return;
+        e.preventDefault();
+        var src = BILLS[Number(a.getAttribute("data-bill"))];
+        var body = document.getElementById("bmBody");
+        body.innerHTML = "";
+        if (src) { var img = document.createElement("img"); img.src = src; img.alt = "Bill"; body.appendChild(img); }
+        else { var d = document.createElement("div"); d.className = "na"; d.textContent = "Bill image not available"; body.appendChild(d); }
+        document.getElementById("bm").classList.add("open");
+      });
+    })();
+  </script>
 </body>
 </html>`;
 }
@@ -877,6 +894,7 @@ export async function printPdf(html: string, filename: string): Promise<void> {
  * silently — some phones previously did "nothing").
  */
 const SAVE_DIR_KEY = "gsm:pdfSaveDirUri";
+const BILL_BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || "").replace(/\/$/, "");
 export async function downloadPdf(html: string, filename: string): Promise<"saved" | "shared"> {
   if (Platform.OS !== "android") {
     if (Platform.OS !== "web" && !(await Sharing.isAvailableAsync())) {
