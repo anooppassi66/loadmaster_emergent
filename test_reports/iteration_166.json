@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the 'View Items' toggle on GST invoice cards on the Customer Details timeline (/customer/<id>) in the Expo web preview, logged in as admin Task. Seeded through the API one TEST_ customer with 3 sent invoices (2, 3 and 5 items). PASS: the toggle shows only when there are 3 or more items (it is present on the 3- and 5-item cards and missing on the 2-item card). Tapping it changes the label from 'View Items' to 'Hide Items' and the list appears. Tapping again collapses it and removes the list. Tapping the toggle does NOT open the row sheet. Item values are correct: name, 'qty × ₹rate', and amount = qty×rate without GST (e.g. 12 × ₹1,500 = ₹18,000; 2.5 × ₹800 = ₹2,000). The card total (incl. GST) and Bal pill are unchanged and not repeated. Layout is good at 320px and 390px: long names wrap to 3 lines, nothing overflows (list stays inside the card, document scrollWidth = 320), and amounts stay right-aligned. Tapping the card body still opens ledger-row-sheet. FAIL: tapping anywhere INSIDE the expanded list (item name, qty line, amount or empty area) OPENS the card's row sheet (View Invoice Bill / Record Payment / Edit Invoice / Delete Invoice) on web, which goes against the requirement. Seeded data was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoice items list (customer ledger card)", "issue": "Tapping inside the expanded item list opens the parent card's row action sheet (ledger-row-sheet). Reproduced 4 out of 4 times on web (item name, qty text, amount text, empty area of the list). RCA: the list is a plain <View onStartShouldSetResponder={() => true}>. On react-native-web, the parent <Pressable> handles presses through its own DOM pointer/click events (PressResponder), not the RN responder system, so the child's responder claim never stops the parent's onPress. On native this may work, but it fails on web. The nested toggle Pressable does NOT have the problem, because a nested Pressable claims the press itself. Reference: /app/frontend/app/customer/[id].tsx:1688-1692", "testID": "invoice-items-list-<invoiceId>", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details timeline", "issues": ["The 'View Items' toggle is 74x18px. With hitSlop 10 the tap area is about 38px tall, a little under the 44pt minimum. Minor: consider paddingVertical 6 or hitSlop 14."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter166_items_toggle_seed.py"],
+  "action_items": [
+    "Change the expanded list wrapper at customer/[id].tsx:1688 from <View onStartShouldSetResponder> to a <Pressable testID={`invoice-items-list-${row.id}`} onPress={() => {}} style={styles.itemsList}> (no pressed opacity / cursor 'default'), so the nested Pressable takes the tap on web and native, the same way the toggle already does. Alternatively, add an onClick={(e) => e.stopPropagation()} on web. Then re-check that tapping an item does not open ledger-row-sheet and that tapping the card body still does.",
+    "Optional: make the toggle's tap area bigger (at least 44pt)."
+  ],
+  "critical_code_review_comments": [
+    "The item list uses the array index as the React key (key={i}). This is acceptable for a static list, but an item id should be used if one exists.",
+    "The file is 4066 lines, well over the 700-line guideline. The timeline card rendering should be split out into its own component (pre-existing problem)."
+  ],
+  "updated_files": ["/app/backend/tests/iter166_items_toggle_seed.py (new test helper only; no app code modified)"],
+  "success_rate": {"backend": "N/A", "frontend": "86% (6/7 checks passed; tap-inside-list isolation failed)"},
+  "seed_data_creation": "TEST_ItemsToggleCust + 3 sent invoices INV-91660/1/2 (2/3/5 items), created and then deleted (all DELETE calls returned 200).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run 'EXPO_PUBLIC_BACKEND_URL=<url> python iter166_items_toggle_seed.py seed|cleanup' from /app/backend/tests (admin Task; state is in /tmp/iter166_seed.json). For UI login: open /login (root '/' shows registration), set localStorage gsm:device_id=e2e-test-device-1, phone 6363636363, PIN 2288, then go to /customer/<cid>. Row sheet testID is ledger-row-sheet; card testID is ledger-row-<invoiceId>.",
+  "rca_of_issue": "Repro: expand the items on a 3+ item invoice card, then tap an item row and the row action sheet opens. Cause: react-native-web Pressable ignores a child View's onStartShouldSetResponder. Fix: make the list wrapper a no-op Pressable (or stop click propagation)."
+}

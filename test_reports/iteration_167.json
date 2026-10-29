@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the iteration_166 failure on the Customer Details invoice card 'View Items' list, done in the Expo web preview as admin Task. Seeded 3 sent invoices with 2, 3 and 5 items. PASS: tapping inside the expanded invoice-items-list-<id> no longer opens ledger-row-sheet. Tested on the 3-item and 5-item cards by tapping the item name, the qty line, the amount, empty space at the top of the list and empty space in the middle (10/10 taps, sheet stayed closed). A touch-type pointer tap on an amount at 320px also kept the sheet closed. Tapping the card body still opens ledger-row-sheet (View Invoice Bill / Record Payment / Edit / Delete). The toggle still works: 'View Items' changes to 'Hide Items', the list appears, and tapping again collapses it. The toggle is missing on the 2-item card, as expected. Item values are correct (e.g. 10 × ₹1,200 = ₹12,000; 2.5 × ₹800 = ₹2,000; 1000 × ₹8 = ₹8,000). 320px layout is fine: scrollWidth is 320, the list stays inside the card, the long name wraps and amounts stay right-aligned. Seed data was cleaned up (all DELETE calls returned 200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Details timeline", "issues": [
+        "Cosmetic (web only): the no-op Pressable list wrapper shows cursor:pointer on web, which suggests the list is clickable. Consider style cursor:'default' on web.",
+        "The toggle is now 74x22px. With hitSlop 10 the tap area is about 42px tall, just under the 44pt minimum. Very minor."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter166_items_toggle_seed.py"],
+  "action_items": [
+    "Optional: set cursor 'default' on the invoice-items-list Pressable for web.",
+    "Optional: raise the toggle hitSlop to 12 or more so the tap area reaches 44pt."
+  ],
+  "critical_code_review_comments": [
+    "The item list still uses the index as the key (key={i}). Acceptable for a static list.",
+    "customer/[id].tsx is still over 4000 lines; extracting the timeline card is recommended (pre-existing problem)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all requested checks passed)"},
+  "seed_data_creation": "TEST_ItemsToggleCust (test166c-9a816e) and invoices INV-91660/1/2 were created through the seed script and then deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Seed/cleanup: cd /app/backend/tests && EXPO_PUBLIC_BACKEND_URL=<url> python iter166_items_toggle_seed.py seed|cleanup. UI login: open /login, set localStorage gsm:device_id=e2e-test-device-1, fill login-phone 6363636363 and login-pin 2288, tap login-submit, then go to /customer/<cid>.",
+  "rca_of_issue": "The iteration_166 bug is fixed. The list wrapper is now a Pressable with a no-op onPress, so it takes the press on react-native-web and the parent card's onPress no longer fires."
+}

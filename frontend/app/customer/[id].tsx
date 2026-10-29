@@ -105,6 +105,7 @@ export default function CustomerLedgerScreen() {
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
+  const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   // Trips reserved by a DRAFT convert invoice — hidden from the convert
   // picker until the draft is sent (then they're billed) or deleted.
   const [reservedTripIds, setReservedTripIds] = useState<Set<string>>(new Set());
@@ -1627,9 +1628,35 @@ export default function CustomerLedgerScreen() {
                                   return num || "Tax Invoice";
                                 })()}
                               </Text>
-                              <Text style={styles.cardSub} numberOfLines={1}>
-                                {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
-                              </Text>
+                              <View style={styles.itemsRow}>
+                                <Text style={styles.cardSub} numberOfLines={1}>
+                                  {`${(row.items || []).length} item${(row.items || []).length === 1 ? "" : "s"}`}
+                                </Text>
+                                {(row.items || []).length >= 3 ? (
+                                  <Pressable
+                                    testID={`invoice-items-toggle-${row.id}`}
+                                    onPress={() =>
+                                      setOpenItems((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(row.id)) next.delete(row.id);
+                                        else next.add(row.id);
+                                        return next;
+                                      })
+                                    }
+                                    hitSlop={12}
+                                    style={styles.itemsToggle}
+                                  >
+                                    <Text style={styles.itemsToggleText}>
+                                      {openItems.has(row.id) ? "Hide Items" : "View Items"}
+                                    </Text>
+                                    <Ionicons
+                                      name={openItems.has(row.id) ? "chevron-up" : "chevron-down"}
+                                      size={12}
+                                      color={colors.brand}
+                                    />
+                                  </Pressable>
+                                ) : null}
+                              </View>
                               {(() => {
                                 // Same Zoho-style status for GST invoices.
                                 const st = tripStatus.get(row.id);
@@ -1656,6 +1683,29 @@ export default function CustomerLedgerScreen() {
                           </View>
                         </View>
                       </View>
+                      {row.kind === "invoice" && openItems.has(row.id) ? (
+                        // Swallow taps so the list doesn't open the card.
+                        <Pressable
+                          testID={`invoice-items-list-${row.id}`}
+                          style={styles.itemsList}
+                          onPress={() => {}}
+                          accessible={false}
+                        >
+                          {(row.items || []).map((it, i) => (
+                            <View key={i} style={[styles.itemLine, i > 0 && styles.itemLineSep]}>
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text style={styles.itemName}>{it.name || "Item"}</Text>
+                                <Text style={styles.itemQty}>
+                                  {`${Number(it.qty) || 0} × ${formatCurrency(Number(it.rate) || 0)}`}
+                                </Text>
+                              </View>
+                              <Text style={styles.itemAmt}>
+                                {formatCurrency((Number(it.qty) || 0) * (Number(it.rate) || 0))}
+                              </Text>
+                            </View>
+                          ))}
+                        </Pressable>
+                      ) : null}
                     </Pressable>
                     </NewTripHighlight>
                   </View>
@@ -3477,6 +3527,21 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     marginTop: 2,
   },
+  itemsRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap" },
+  itemsToggle: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 2, paddingVertical: 4 },
+  itemsToggleText: { fontSize: 11, fontWeight: "700", color: colors.brand },
+  itemsList: {
+    ...(Platform.OS === "web" ? ({ cursor: "default" } as object) : null),
+    marginTop: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  itemLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 6 },
+  itemLineSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  itemName: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
+  itemQty: { fontSize: 11, color: colors.onSurfaceSecondary, marginTop: 1 },
+  itemAmt: { fontSize: 12, fontWeight: "700", color: colors.onSurface },
   cardMeta: {
     fontSize: 10,
     color: colors.muted,
