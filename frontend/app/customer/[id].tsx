@@ -1548,14 +1548,24 @@ export default function CustomerLedgerScreen() {
                                   row.siteLocation ||
                                   row.deliveryAddress ||
                                   "";
-                                const bits: string[] = [];
-                                if (vnum) bits.push(vnum);
-                                if (site) bits.push(site);
-                                return bits.length ? (
-                                  <Text style={styles.cardMeta} numberOfLines={2}>
-                                    {bits.join("    ")}
-                                  </Text>
-                                ) : null;
+                                if (!vnum && !site) return null;
+                                return (
+                                  <View style={styles.cardMetaRow}>
+                                    {vnum ? (
+                                      <Text style={styles.cardMetaText} numberOfLines={1}>
+                                        {vnum}
+                                      </Text>
+                                    ) : null}
+                                    {site ? (
+                                      <View style={styles.cardMetaSite}>
+                                        <Ionicons name="business-outline" size={11} color={colors.muted} />
+                                        <Text style={[styles.cardMetaText, { flexShrink: 1 }]} numberOfLines={1}>
+                                          {site}
+                                        </Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                );
                               })()}
                               {(() => {
                                 const st = tripStatus.get(row.id);
@@ -3469,6 +3479,16 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
+  cardMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 8,
+    rowGap: 2,
+    marginTop: 2,
+  },
+  cardMetaText: { fontSize: 10, color: colors.muted },
+  cardMetaSite: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: "100%" },
   cardAmount: {
     fontFamily: monoFont,
     fontSize: 15,
