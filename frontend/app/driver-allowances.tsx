@@ -238,13 +238,20 @@ export default function DriverAllowancesScreen() {
               >
                 {driverName(r.driverId)}
               </Text>
-              <Text
-                style={[styles.gLoad, styles.cLoad]}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
-                {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
-              </Text>
+              <View style={styles.cLoad}>
+                <Text
+                  style={styles.gLoad}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
+                </Text>
+                {r.vehicleNumber ? (
+                  <Text style={styles.vehLine} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {r.vehicleNumber}
+                  </Text>
+                ) : null}
+              </View>
               <Text
                 style={[styles.gAmount, styles.cAmount]}
                 numberOfLines={1}
@@ -409,6 +416,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.onSurfaceSecondary,
     textAlign: "center",
+  },
+  vehLine: {
+    fontSize: 8.5,
+    fontWeight: "700",
+    color: colors.muted,
+    textAlign: "center",
+    marginTop: 1,
   },
   gAmount: {
     fontFamily: monoFont,

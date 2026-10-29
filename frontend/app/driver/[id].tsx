@@ -52,7 +52,7 @@ import { DateField } from "../../src/DateField";
 import { Button, Card, Field } from "../../src/ui";
 import { useAuth } from "../../src/auth";
 import { useToast } from "../../src/Toast";
-import { useSyncedLoader } from "../../src/sync";
+import { usePoll, useSyncedLoader } from "../../src/sync";
 import {
   buildSalarySlipHTML,
   buildSalarySlipSummary,
@@ -86,7 +86,8 @@ function groupBhattasByDate(list: DriverBhatta[]) {
 }
 
 function bhattaLoadLabel(b: DriverBhatta): string {
-  return b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
+  const base = b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
+  return b.vehicleNumber ? `${base}  ${b.vehicleNumber}` : base;
 }
 
 export default function DriverDetailsScreen() {
@@ -183,6 +184,8 @@ export default function DriverDetailsScreen() {
   );
   // Multi-device live sync: refetch when any device pushes a change.
   useSyncedLoader(load);
+  // Outside the tabs → own background pull so other-device changes land.
+  usePoll(10000);
 
   const stats = useMemo(() => {
     const revenue = trips.reduce((s, t) => s + (Number(t.amount) || 0), 0);

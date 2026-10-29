@@ -821,6 +821,15 @@ export async function deleteBhatta(id: string): Promise<boolean> {
   list.splice(idx, 1);
   await writeList(K.driverBhattas, list);
   pushDelete("driver_bhattas", id);
+  // The expense is gone → remove ONLY its own admin ping (stable id
+  // `bhatta-<id>`). Server delete is idempotent, so always send it even
+  // if this device's cache hasn't received the ping yet.
+  const nid = `bhatta-${id}`;
+  const notifs = await listAllNotificationsRaw();
+  if (notifs.some((n) => n.id === nid)) {
+    await writeList(K.systemNotifications, notifs.filter((n) => n.id !== nid));
+  }
+  pushDelete("system_notifications", nid);
   return true;
 }
 

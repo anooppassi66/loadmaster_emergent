@@ -63,6 +63,7 @@ import { TripStatusTimeline } from "../src/TripStatusTimeline";
 import { TripPaidBadge } from "../src/TripPaidBadge";
 import { TripDistanceRow } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
+import { ActionSheet } from "../src/ActionSheet";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
@@ -123,7 +124,8 @@ function groupBhattasByDate(list: DriverBhatta[]) {
 }
 
 function bhattaLoadLabel(b: DriverBhatta): string {
-  return b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
+  const base = b.tripLabel || (b.tripId ? "Trip load" : "Expenses entry");
+  return b.vehicleNumber ? `${base}  ${b.vehicleNumber}` : base;
 }
 
 
@@ -177,6 +179,7 @@ export default function DriverDashboardScreen() {
   // Vehicle picked on the Save Expenses form (shown in the admin ping).
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [bhattaVehicleId, setBhattaVehicleId] = useState<string>("");
+  const [vehPickerOpen, setVehPickerOpen] = useState(false);
   const [bhattaBusy, setBhattaBusy] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [sheet, setSheet] = useState<FinTab | null>(null);
@@ -1074,27 +1077,35 @@ export default function DriverDashboardScreen() {
               />
               {vehicles.length > 0 ? (
                 <>
-                  <Text style={styles.bhattaVehLabel}>Vehicle</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.bhattaVehRow}
+                  <Text style={styles.bhattaVehLabel}>Vehicle *</Text>
+                  <Pressable
+                    testID="driver-bhatta-vehicle-select"
+                    onPress={() => setVehPickerOpen(true)}
+                    style={({ pressed }) => [styles.bhattaVehSelect, pressed && { opacity: 0.85 }]}
                   >
-                    {vehicles.map((v) => {
-                      const on = v.id === bhattaVehicleId;
-                      return (
-                        <Pressable
-                          key={v.id}
-                          testID={`driver-bhatta-vehicle-${v.id}`}
-                          onPress={() => setBhattaVehicleId(v.id)}
-                          style={[styles.bhattaVehChip, on && styles.bhattaVehChipOn]}
-                        >
-                          <Ionicons name="bus-outline" size={14} color={on ? colors.onBrand : colors.onSurfaceSecondary} />
-                          <Text style={[styles.bhattaVehText, on && { color: colors.onBrand }]}>{v.number}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                    <Ionicons name="bus-outline" size={18} color={colors.onSurfaceSecondary} />
+                    <Text
+                      style={[styles.bhattaVehSelectText, !bhattaVehicleId && { color: colors.muted, fontWeight: "500" }]}
+                      numberOfLines={1}
+                    >
+                      {vehicles.find((v) => v.id === bhattaVehicleId)?.number || "Select Vehicle"}
+                    </Text>
+                    <Ionicons name="chevron-down" size={18} color={colors.muted} />
+                  </Pressable>
+                  <ActionSheet
+                    testID="driver-bhatta-vehicle-sheet"
+                    visible={vehPickerOpen}
+                    onClose={() => setVehPickerOpen(false)}
+                    title="Select Vehicle"
+                    actions={vehicles.map((v) => ({
+                      key: v.id,
+                      label: v.number,
+                      ionicon: v.id === bhattaVehicleId ? "checkmark-circle" : "bus-outline",
+                      tone: v.id === bhattaVehicleId ? ("brand" as const) : ("default" as const),
+                      testID: `driver-bhatta-vehicle-${v.id}`,
+                      onPress: () => setBhattaVehicleId(v.id),
+                    }))}
+                  />
                 </>
               ) : null}
               <Pressable
@@ -2316,20 +2327,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
-  bhattaVehRow: { gap: spacing.sm, paddingBottom: 2 },
-  bhattaVehChip: {
+  bhattaVehSelect: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    minHeight: 40,
+    gap: spacing.sm,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  bhattaVehChipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  bhattaVehText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  bhattaVehSelectText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },
   bhattaEntryRow: {
     flexDirection: "row",
     marginTop: spacing.sm,

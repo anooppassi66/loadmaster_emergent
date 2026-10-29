@@ -1,0 +1,31 @@
+{
+  "summary": "Retested the bhatta-delete notification fixes on mobile at 375x667. Backend: 5/5 tests pass in test_iteration_150_bhatta_delete_notif.py. (1) Admin Ravi had /notifications open. A TEST_ bhatta and its 'bhatta-<id>' notification were created through the API as Sand. The card appeared after 5s without a reload. After both were deleted through the API, the card disappeared after 10s without a reload. The card count went from 9 to 8 and no other cards changed. (2) Admin had /driver/<sandId>?section=bhatta open. The new row appeared after 7s and Pending Expenses changed from ₹0 to ₹7 (Total Due ₹402 to ₹409). After the API delete, the row disappeared after 10s and the totals went back to ₹0 / ₹402. (3) Driver UI delete, tested in two cases: notification in the local cache, and notification removed from the gsm:system_notifications cache before deleting. In both cases the server notification was soft-deleted (deleted:true in /sync, gone from GET /system_notifications) and all other admin notifications stayed. (4) Regression: the driver 'Select Vehicle' sheet lists 4 company vehicles. Picking TS08UJ7419 and saving stores vehicleId and vehicleNumber. The driver row shows 'Expenses entry TS08UJ7419'. Exactly one new admin notification is created ('Driver expense: ₹2.00', body 'Sand  TS08UJ7419  29/10/2026\\nTEST_regr') and none are removed. (5) /driver-allowances: the vehicle number is now on its own line under 'Manual', but it is STILL cut off at 375px. It renders 'TS08UJ7…' (scrollWidth 56 > clientWidth 54). All TEST_ data was cleaned up. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "driver-allowances vehicle line", "issue": "At 375px the vehicle number is still cut off with an ellipsis: 'TS08UJ7…' (scrollWidth 56px vs clientWidth 54px). The TRIP/LOAD column (COL.load) is too narrow for a 10-character plate in monoFont at 9px with numberOfLines={1}. Reference: /app/frontend/app/driver-allowances.tsx:249-252, styles.vehLine:420, cLoad:389", "testID": "allowance-row-<id>", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "driver/[id] Allowances / Bhatta Details", "issues": ["The TOTAL DUE subtitle 'Trips ₹402.00 + Expenses ₹7…' is cut off at 375px (minor)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_150_bhatta_delete_notif.py", "/app/backend/tests/iter151_cleanup.py", "/app/test_reports/pytest/pytest_iter151.xml"],
+  "action_items": [
+    "Fix the vehicle-number cut-off in driver-allowances.tsx. Options: widen COL.load by about 6px (take it from COL.driver or COL.amount), drop the vehLine font to 8px or use a non-mono font, or use adjustsFontSizeToFit with minimumFontScale on the vehLine Text.",
+    "Optional: let the TOTAL DUE subtitle in driver/[id].tsx (and the same card in driver-dashboard.tsx) wrap to 2 lines so 'Expenses ₹X' is not cut off."
+  ],
+  "critical_code_review_comments": [
+    "deleteBhatta (store.ts:817) now always calls pushDelete('system_notifications', 'bhatta-<id>'). Verified working when the notification is not in the local cache.",
+    "The driver's synced cache already contains the admin-targeted 'bhatta-<id>' notification (localStorage gsm:system_notifications). The 'not cached' case only happens before the next sync.",
+    "notifications.tsx (1608 lines), driver/[id].tsx (2605 lines) and store.ts (4170 lines) are well over 700 lines and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/iter151_cleanup.py"],
+  "success_rate": {"backend": "100%", "frontend": "80% (4 of 5 flows pass; the driver-allowances vehicle line is still cut off)"},
+  "seed_data_creation": "None. Every TEST_ bhatta and its bhatta-<id> notification was soft-deleted, including the UI-created bhatta mvt173ai-7qcsnno (note TEST_regr).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sand driverId=mv25g46y-dbcc6lx, Ravi id=3ae13683-0cc5-44f7-bd6e-45fb36e642ac. The container clock is 29 Oct 2026. Testing the open screens: inapp-notif-bhatta-<id> on /notifications and bhatta-del-<id> on /driver/<id>?section=bhatta both update within about 10s through usePoll(10000). Driver delete flow: driver-open-bhatta → bhatta-del-<id> → expense-del-confirm. Vehicle picker: driver-bhatta-vehicle-select → driver-bhatta-vehicle-<vehId>. To clean up, run python /app/backend/tests/iter151_cleanup.py [extra bhatta ids]. It removes live bhattas whose id or note starts with TEST_ (UI-created ids have no TEST_ prefix, so pass those as arguments).",
+  "rca_of_issue": "Vehicle cut-off: the vehLine Text has numberOfLines={1} inside cLoad (width COL.load, flexShrink 1). That leaves about 54px of content width, and a 10-character plate in monoFont at 9px needs about 56px, so it still gets an ellipsis."
+}

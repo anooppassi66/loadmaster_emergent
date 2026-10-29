@@ -33,7 +33,7 @@ import { ActionSheet } from "../src/ActionSheet";
 import { useAuth } from "../src/auth";
 import { useToast } from "../src/Toast";
 import { colors, monoFont, radius, spacing } from "../src/theme";
-import { useSyncedLoader } from "../src/sync";
+import { usePoll, useSyncedLoader } from "../src/sync";
 import { isPlanEndingSoon, summarizeSubscription } from "../src/SubscriptionManager";
 import { ListSkeleton } from "../src/ListSkeleton";
 import {
@@ -143,6 +143,10 @@ export default function NotificationsScreen() {
   );
   // Multi-device live sync: refetch when any device pushes a change.
   useSyncedLoader(load);
+  // This screen lives outside the tabs → run its own background pull so
+  // deletes/edits from other devices (e.g. a driver deleting an expense)
+  // reach an already-open screen.
+  usePoll(10000);
 
   const flagged = useMemo(() => {
     const list = all.filter((cb) => cb.customer.followUp);
