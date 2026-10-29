@@ -1,0 +1,14 @@
+{
+  "summary": "Verified the Customer Details GST invoice card summary fix: invoice-items-summary-<id> now shows for 1-item invoices (condition changed to items.length>=1, customer/[id].tsx:1706). I seeded a TEST_ customer with 1, 2 and 3 items at 5% GST plus a 2-item bill of supply. 1-item card: Items Total Rs3,000 (4x750) + GST Rs150 = card Rs3,150. 2-item card: Rs2,200 + Rs110 = Rs2,310. 3-item card: Rs15,400 + Rs770 = Rs16,170. Bill of supply: Items Total Rs3,500 with no GST line, card Rs3,500. Tapping the toggle did not open ledger-row-sheet. Seed data cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [], "react_native_issues": []},
+  "test_report_links": ["/app/backend/tests/iter168_items_summary_seed.py"],
+  "action_items": [],
+  "critical_code_review_comments": ["The summary computes GST from the item percentages (cgstPct+sgstPct) instead of the stored cgstAmount/sgstAmount. This is fine while the two agree. If an invoice has amounts that were edited by hand or rounded, the summary may not add up to the card amount."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Seeded with iter168_items_summary_seed.py and then removed with its cleanup command (all 4 invoices and the customer deleted).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same seed and UI flow as iteration_168. The summary now appears for invoices with 1 or more items."
+}

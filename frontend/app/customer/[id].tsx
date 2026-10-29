@@ -1704,7 +1704,7 @@ export default function CustomerLedgerScreen() {
                               </Text>
                             </View>
                           ))}
-                          {(row.items || []).length >= 2
+                          {(row.items || []).length >= 1
                             ? (() => {
                                 const its = row.items || [];
                                 const sub = its.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
