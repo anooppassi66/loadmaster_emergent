@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import { addMaterial, deleteMaterial, listMaterials, updateMaterial } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Material } from "../src/types";

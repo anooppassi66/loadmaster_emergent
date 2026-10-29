@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Modal } from "./AppModal";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ZoomableImage } from "./ZoomableImage";
 import Ionicons from "@react-native-vector-icons/ionicons";

@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import { addVehicle, deleteVehicle, listVehicles } from "../src/store";
 import { setLastAdded } from "../src/pickerHints";
 import type { Vehicle } from "../src/types";

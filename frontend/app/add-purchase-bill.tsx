@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";

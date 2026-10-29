@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, radius, spacing } from "./theme";
 import { ADMIN_PERMISSION_MODULES, type UserPermissions } from "./types";

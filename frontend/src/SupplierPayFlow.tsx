@@ -38,7 +38,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Clipboard from "expo-clipboard";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { formatCurrency, updateTrip } from "./store";
 import { useToast } from "./Toast";

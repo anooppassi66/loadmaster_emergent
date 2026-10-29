@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
 
 export type PickerOption = {

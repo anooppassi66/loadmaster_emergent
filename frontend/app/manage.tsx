@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import { clearAllBillPhotos, getStorageUsage, signOut } from "../src/store";
 import { hasAccess, useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";

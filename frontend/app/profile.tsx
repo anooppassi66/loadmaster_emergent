@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import * as Clipboard from "expo-clipboard";
 import { getMyAdminScope, signOut, updateUser } from "../src/store";

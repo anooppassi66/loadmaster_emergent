@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
 import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, isDraftInvoice, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";

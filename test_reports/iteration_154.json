@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only regression check of the app-wide safe-area fix in src/safeArea.ts, which adds Android fallbacks when an inset is 0. Code check: all 66 changed files only swap the import line to the new local wrapper. No file still imports useSafeAreaInsets straight from react-native-safe-area-context; only safeArea.ts itself does, and _layout.tsx still uses SafeAreaProvider. Every relative import path resolves. tsc shows no safeArea errors. The web bundle builds, and an Android bundle request to Metro returned 200 (15.7 MB) with the fallback included. Web UI as Admin Task at 390x844 and 320x640: Home, Customers, Trips, P&L and Manage all render. In Gopi's Statement screen the header and close button sit at the top. The Show POD toggle and the Download and Share buttons are fully in view at both sizes and nothing covers them (checked with elementFromPoint). At 320 the list scrolls so the last entry ends above the footer. The Invoices ⋮ sheet Cancel (578-628 at 320) and the ledger-row sheet Cancel are visible and close the sheet. The Add Trip Save Trip footer is pinned and visible (584-632 at 320). As Ravi, on driver Sand: the Attendance, Trip Details and Bhatta sheets show their header and close button. At 320, Save Expenses starts below the fold but the sheet scrolls it into view. The Trip Details sheet scrolls, and the driver ⋮ menu Cancel is visible. A sweep of 39 routes at 320x640 found no page wider than the screen, no bottom Save/Create button off-screen, and no heading overlapping other text. Only a few minor truncations exist, and they were not caused by this change. The Android fallback cannot be tested on web. No data was changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (320x640)", "issues": ["The TOTAL DEBIT / TOTAL CREDIT tile values are cut off with an ellipsis ('₹1,31,2…', '₹5,000.…'). Cause: three tiles share a 320px row. This existed before the fix."]},
+      {"screen": "Quotes & Invoices /quotes-history (320x640)", "issues": ["The header title is cut to 'Quot…' because the Quote and Invoice header buttons take the width.", "The floating Create Invoice / Create Quote buttons sit over the lower part of the list cards (the GSTIN / Total row). It was not checked whether the last card can scroll fully clear of them."]},
+      {"screen": "Driver Allowances /driver-allowances (320x640)", "issues": ["The table columns are cramped: driver and trip names are cut off ('Para…', 'Load R…', 'DC 07 …'). This existed before the fix."]},
+      {"screen": "All stack headers (web)", "issues": ["On web insets.top is 0, so the back button and title sit about 3px from the top edge, with about 14px below. Real devices are unaffected. This existed before the fix."]}
+    ],
+    "react_native_issues": [
+      {"component": "safeArea fallback vs letterboxed shells", "issue": "useSafeAreaInsets() now always returns top=StatusBar.currentHeight and bottom=48 on Android when the library reports 0. src/useBottomGuard.ts documents Expo Go shells that letterbox the app, where the system bars sit outside the app view and a 0 inset is correct. On those shells every non-modal screen that pads insets.top/bottom directly will get extra space: about 24-32px at the top of headers and 48px at the bottom of footers such as Add Trip Save and the customer +Trip/+Payment bar. That is the 'white strip' the client complained about before. Translucent Modals are fine either way. Reference: /app/frontend/src/safeArea.ts:22-23, /app/frontend/src/useBottomGuard.ts:6-23"}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_154.json"],
+  "action_items": [
+    "Optional hardening: in safeArea.ts, apply the 0-inset fallback only when the app really draws edge-to-edge (reuse useIsEdgeToEdge from useBottomGuard), or only inside translucent Modals. Otherwise a letterboxed Expo Go shell gets extra padding at top and bottom. Confirm on a 3-button-nav phone and a gesture-nav phone.",
+    "ActionSheet.tsx still has its own Android 56px floor on top of the new wrapper, which floors bottom at 48. They do not conflict (56 wins), but there are now two places for this logic, so consider merging them.",
+    "Minor items from before this change, at 320 width: Home debit/credit tile values cut off, quotes-history header title cut off and floating buttons over the list, Driver Allowances names cut off."
+  ],
+  "critical_code_review_comments": [
+    "The change is 66 identical import swaps plus the new safeArea.ts. Nothing else changed, so web and iOS behave exactly as before (the hook returns the library value unchanged when not on Android).",
+    "The wrapper returns a new object on every render on Android. A search found no useEffect/useMemo/useCallback that depends on the whole insets object, so this cannot cause render loops.",
+    "Left and right insets are not floored on Android (landscape or a foldable cut-out on the side). This is acceptable for a portrait app."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested web checks passed (Android fallback not testable on web)"},
+  "seed_data_creation": "None. Only opened and cancelled sheets; nothing was saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open /login directly. Task: 6363636363/2288; Gopi = /customer/mvrxc8ul-06t2toh; the View Statements button has testID ledger-view-pdf-btn; the statement footer testIDs are stmt-pod-toggle, stmt-act-download and stmt-act-share. Ravi: 9666505054/2288; Sand = /driver/mv25g46y-dbcc6lx; section sheets open from driver-sec-{salary,attendance,bhatta,trips,expenses} and close with section-sheet-close; Save Expenses = driver-bhatta-save. Ledger rows partly under the +Trip/+Payment footer cannot be clicked: scroll first. An occasional Cloudflare 502 on the first /trips load is temporary; retry.",
+  "rca_of_issue": "Not reproducible on web (insets are always correct there). The fix assumes the Galaxy Flip / Expo Go reports 0 insets while drawing edge-to-edge. The new fallback covers that case, but it should be checked on the device."
+}

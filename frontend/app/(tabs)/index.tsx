@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { Modal } from "../../src/AppModal";
 import { AppText as Text } from "../../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../../src/safeArea";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";

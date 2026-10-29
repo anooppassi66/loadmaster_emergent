@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { AppText as Text } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import { addUser, signIn } from "../src/store";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";

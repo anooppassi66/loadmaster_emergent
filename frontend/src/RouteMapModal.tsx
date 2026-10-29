@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { GOOGLE_MAPS_KEY, WebFrame } from "./LocationPickerModal";
 import { colors, radius, spacing } from "./theme";

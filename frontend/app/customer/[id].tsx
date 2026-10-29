@@ -21,7 +21,7 @@ import { Modal } from "../../src/AppModal";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { WebView } from "react-native-webview";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
   formatDcNo,

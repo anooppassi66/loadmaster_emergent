@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";

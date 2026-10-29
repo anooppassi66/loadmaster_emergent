@@ -1,5 +1,5 @@
 import { Dimensions, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 
 /**
  * Permanent bottom-navigation guard (client report, Oct 2026).

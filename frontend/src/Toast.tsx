@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "./AppText";
 import { PortalNode } from "./OverlayPortal";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { colors, monoFont, radius, spacing } from "./theme";
 
 export type ToastKind = "success" | "error" | "info";

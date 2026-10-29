@@ -38,7 +38,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { colors, monoFont, radius, spacing } from "./theme";
 import { Field, SelectRow } from "./ui";

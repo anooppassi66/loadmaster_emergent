@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { WebView } from "react-native-webview";
 import { getCurrentCoords } from "./geo";
 import { suspendAppLockRelock, resumeAppLockRelock } from "./AppLock";

@@ -6,6 +6,7 @@ import {
   OverlayOutlet,
   useOverlayLayer,
 } from "./OverlayPortal";
+import { useIsEdgeToEdge } from "./useBottomGuard";
 
 /**
  * Drop-in replacement for react-native's <Modal>. Adds an overlay outlet
@@ -21,8 +22,17 @@ export function Modal({
   avoidKeyboard?: boolean;
 }) {
   const layer = useOverlayLayer();
+  // Letterboxed shell (some Expo Go devices: system bars sit OUTSIDE the
+  // app view, insets report 0). A translucent modal would still draw
+  // under the camera cut-out / nav bar there with nothing padding it, so
+  // keep the modal inside the bars instead — 0 insets are then correct.
+  const edge = useIsEdgeToEdge();
+  const fixed =
+    Platform.OS === "android" && !edge
+      ? { ...props, statusBarTranslucent: false, navigationBarTranslucent: false }
+      : props;
   return (
-    <RNModal {...props}>
+    <RNModal {...fixed}>
       <OverlayLayerProvider
         value={{ depth: layer.depth + 1, inside: layer.inside }}
       >

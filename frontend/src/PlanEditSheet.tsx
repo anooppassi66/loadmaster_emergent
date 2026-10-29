@@ -2,7 +2,7 @@ import { useLoadingPopup } from "./globalLoading";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";

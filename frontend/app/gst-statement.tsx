@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Modal } from "../src/AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { colors, radius, spacing } from "../src/theme";

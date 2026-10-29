@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { Modal } from "./AppModal";
 import { AppText as Text } from "./AppText";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "./safeArea";
 import { colors, radius, spacing } from "./theme";
 
 // Permanent fix (Oct 2026): this Modal uses navigationBarTranslucent, so
@@ -73,7 +72,7 @@ export function ActionSheet({
             // Translucent-nav Modal draws under the Android nav bar, yet some
             // shells (non edge-to-edge main window) report insets.bottom = 0.
             // Reserve at least a 3-button nav bar height so Cancel is never covered.
-            paddingBottom: Math.max(insets.bottom, Platform.OS === "android" ? 56 : 0) + spacing.md,
+            paddingBottom: insets.bottom + spacing.md,
           },
         ]}
       >
@@ -92,7 +91,7 @@ export function ActionSheet({
         {/* Scrolls when content is taller than the screen (small phones,
             large system font) — Cancel stays pinned below. */}
         <ScrollView
-          style={{ maxHeight: Math.max(160, Math.min(winH * 0.75, winH - insets.top - Math.max(insets.bottom, Platform.OS === "android" ? 56 : 0) - 160)) }}
+          style={{ maxHeight: Math.max(160, Math.min(winH * 0.75, winH - insets.top - insets.bottom - 160)) }}
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
