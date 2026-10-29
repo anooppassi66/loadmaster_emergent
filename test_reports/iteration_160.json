@@ -1,0 +1,28 @@
+{
+  "summary": "Tested the compact invoice/quote PDF header (CSS change in pdf.ts buildQuoteHTML) at 375x667 through Invoices -> eye Preview (qh-preview-inv-mvscmhvf), as admin Task. The preview iframe is 720px wide, so the desktop layout applies. Measurements were taken in the iframe DOM. LOGO mode: logo renders at 64x64 (source 256x256, max-height 64 and max-width 150 respected). The address block (.biz-info) starts 6px under the logo, line-height is 17.5px (1.4 x 12.5px), and the 4 lines (address, GSTIN, phone, email) are stacked with no gaps. The Bill To row starts 24px below the header. The left column ends at x=246 and the right column (TAX INVOICE / # INV-012 / Balance Due Rs 20,223.00) starts at x=508, so nothing overlaps. BOTH mode: logo, then 4px, then the name 'Kota', then 6px, then the address lines; Bill To is 24px below. NAME mode: no logo, the name is at the top, the address lines are 6px below it, and Bill To is 24px below. Items and totals are unchanged in every mode: 20MM HSN 25051011, qty 25.68 x 750 = 19,260.00, CGST 2.5% 481.50, SGST 2.5% 481.50, Total and Balance Due Rs 20,223.00. A TEST_ quote QT-901 (a copy of INV-012) previewed with the same compact header, QUOTATION # QT-901, and the same totals; it was deleted afterwards. pdfBrandMode was restored to 'logo' (the original value), confirmed on the server.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "PDF brand mode -> preview (flaky, not reproduced)", "issue": "In the first run, after selecting 'Business Name Only' in My Profile (aria-checked=true), the INV-012 preview showed logo AND name, the same as 'both'. In a second, isolated run the server and localStorage both said 'name' and the preview correctly showed no logo. The backend log shows 2 PATCH /business-settings calls from different IPs at the same moment, so another client probably changed the setting at the same time. Low priority.", "affected_testIDs": ["pdf-brand-name", "qh-preview-inv-mvscmhvf"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoice/Quote PDF header (name-only mode)", "issues": ["In name-only mode the business-name div keeps margin-top 4px (pdf.ts:1741), so 'Kota' sits 4px lower than the 'TAX INVOICE' title (top 36 vs 32). Cosmetic. Could use margin-top 0 when there is no logo."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/seedq.py (seed/cleanup TEST_quote_hdr)", "/tmp/biz.py (reads business-settings pdfBrandMode)"],
+  "action_items": [
+    "Optional: drop the 4px top margin on the business name when no logo is shown (name-only mode), so it lines up with 'TAX INVOICE'."
+  ],
+  "critical_code_review_comments": [
+    "The CSS change is limited to the header (.brand-logo max 150x64 with object-fit contain, .biz-info margin-top 6px and line-height 1.4, .bd-head 24px, .mid-row 24px). Data and GST calculations are untouched.",
+    "pdf.ts is 2262 lines, over the 700-line guideline. This was already the case before this change."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_quote_hdr (QT-901, copy of INV-012 as a quote) inserted into db.quotes and deleted after testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fresh browser goes to /register-admin; goto /login directly after setting localStorage gsm:device_id=e2e-test-device-1. INV-012 id=inv-mvscmhvf (status sent, eye button qh-preview-inv-mvscmhvf). Preview is an iframe[title='Document Preview'] (srcDoc, width 720) — use element.content_frame() to measure. Task's original pdfBrandMode = 'logo'. Task has no live quotes; seed one with /tmp/seedq.py pattern."
+}

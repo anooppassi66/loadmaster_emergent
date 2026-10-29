@@ -1639,15 +1639,17 @@ export function buildQuoteHTML(input: QuoteInput): string {
 <style>
   * { box-sizing: border-box; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
   body { margin: 0; color: #333333; background: #fff; font-size: 12.5px; -webkit-text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .container { padding: 40px 48px; max-width: 820px; margin: 0 auto; }
+  .container { padding: 32px 44px; max-width: 820px; margin: 0 auto; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .brand-logo { width: 120px; object-fit: contain; }
+  /* Height-capped so square / padded logos don't push the address down. */
+  .brand-logo { display: block; max-width: 150px; max-height: 64px; width: auto; height: auto; object-fit: contain; }
   .brand-fallback { line-height: 1; }
   .brand-fallback .lm { font-weight: 900; font-size: 30px; letter-spacing: 0.4px; }
   .brand-fallback .lm1 { color: #1A365D; }
   .brand-fallback .lm2 { color: #F59E0B; }
-  .biz-info { font-size: 12.5px; line-height: 1.55; margin-top: 14px; word-break: break-word; }
+  .biz-info { font-size: 12.5px; line-height: 1.4; margin-top: 6px; word-break: break-word; }
+  .biz-info > div { margin: 0; }
   .doc-right { text-align: right; flex-shrink: 0; }
   .doc-title { color: #4A90C2; font-size: 26px; font-weight: 400; letter-spacing: 0.5px; margin: 0; }
   .doc-no { font-weight: 800; font-size: 13px; margin-top: 6px; color: #1A1A1A; }
@@ -1655,7 +1657,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .bd-head .lbl { font-size: 12px; font-weight: 700; color: #333; }
   .bd-head .val { font-size: 17px; font-weight: 800; color: #1A1A1A; margin-top: 2px; }
 
-  .mid-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 36px; gap: 16px; }
+  .mid-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 24px; gap: 16px; }
   .bill-to-label { color: #555; font-size: 12.5px; }
   .bill-to-name { font-weight: 800; font-size: 13px; margin-top: 2px; color: #1A1A1A; }
   .bill-to-gstin, .bill-to-addr { font-size: 12.5px; color: #333; margin-top: 2px; word-break: break-word; }
@@ -1736,10 +1738,10 @@ export function buildQuoteHTML(input: QuoteInput): string {
           ? `<img class="brand-logo" src="${esc(business.logo || "")}" />`
           : ""}
         ${pdfBrandParts(!!business.logo).showName
-          ? `<div style="font-weight:800;font-size:18px;color:#0F172A;margin:4px 0 2px;">${esc(business.name)}</div>`
+          ? `<div style="font-weight:800;font-size:18px;color:#0F172A;margin:${pdfBrandParts(!!business.logo).showLogo ? "4px" : "0"} 0 0;">${esc(business.name)}</div>`
           : ""}
         <div class="biz-info">
-          ${business.address ? esc(business.address).replace(/\n/g, "<br/>") : ""}
+          ${business.address ? `<div>${esc(business.address).replace(/\n/g, "<br/>")}</div>` : ""}
           ${business.gstin && !isBos ? `<div>GSTIN ${esc(business.gstin)}</div>` : ""}
           ${business.phone ? `<div>${esc(business.phone)}</div>` : ""}
           ${business.email ? `<div>${esc(business.email)}</div>` : ""}

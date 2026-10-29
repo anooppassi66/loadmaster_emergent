@@ -4491,3 +4491,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-06: Create Invoice/Quote: 'Invoice PDF Settings' link under Notes opens src/InvoicePdfSettingsSheet.tsx (reuses PdfDisplaySettings logo/name/both + Business/Bank summary rows linking to /business-settings). No new settings stored.
 - 2026-06: listAllNotificationsRaw self-heals: removes driver_expense_added pings whose bhatta no longer exists locally (2-min grace) + pushDelete. DB orphan bhatta-mvt0cezk-0i99rhx (₹110 Paramesh) soft-deleted.
 - 2026-06: orphan prune restricted to admin role, bhatta- ids, non-empty bhatta cache.
+- 2026-06: Invoice/Quote PDF header compact: logo max 150x64 block, biz-info margin 6/line-height 1.4, container padding 32/44, mid-row margin 24.
