@@ -10,6 +10,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Modal } from "../../src/AppModal";
@@ -1328,6 +1329,7 @@ function MetricCell({
 }) {
   const valueColor =
     tone === "danger" ? "#FCA5A5" : tone === "success" ? "#86EFAC" : "#FFFFFF";
+  const narrow = useWindowDimensions().width < 360;
   const iconBg =
     tone === "danger"
       ? "rgba(252,165,165,0.18)"
@@ -1351,9 +1353,16 @@ function MetricCell({
       </Text>
       <Text
         testID={testID}
-        style={[styles.metricValue, { color: valueColor }]}
+        style={[
+          styles.metricValue,
+          { color: valueColor },
+          // Web ignores adjustsFontSizeToFit → step the size down for long
+          // amounts (e.g. ₹1,31,250.00) so small phones never cut them.
+          narrow && value.length >= 13 ? { fontSize: 10 } : narrow && value.length >= 12 ? { fontSize: 11 } : narrow && value.length >= 9 ? { fontSize: 12 } : null,
+        ]}
         numberOfLines={1}
         adjustsFontSizeToFit
+        minimumFontScale={0.6}
       >
         {value}
       </Text>

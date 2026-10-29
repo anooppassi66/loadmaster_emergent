@@ -4485,3 +4485,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-06: Customer ledger trip card meta: vehicle + building icon (business-outline) before site.
 - 2026-06: App-wide safe-area fix: src/safeArea.ts wraps useSafeAreaInsets with Android floor (top=StatusBar.currentHeight, bottom=48 when reported 0). All 66 imports switched to it. Root cause: full-screen translucent Modals on foldables/Expo Go report 0 insets -> header under camera, bottom buttons under nav bar.
 - 2026-06 (refined): safeArea floor applies only when edge-to-edge (screen==window). AppModal drops statusBar/navigationBarTranslucent on Android when letterboxed so modals stay inside system bars (insets 0 correct). ActionSheet 56px hack removed.
+- 2026-06: Small-screen fixes: Home metric values step font down by length; ScreenHeader title shrinks for long titles (right slot no-shrink); Driver Allowances driver/load columns grow + 2 lines, narrower fixed columns.
+- 2026-06: small-screen tweaks gated to width<360 (ScreenHeader long title 15px/2 lines; Home metric font steps). Driver Allowances COL date50 driver50 load58 amount52.

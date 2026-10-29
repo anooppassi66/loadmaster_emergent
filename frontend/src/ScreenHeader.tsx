@@ -3,6 +3,7 @@ import React from "react";
 import {
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
@@ -24,6 +25,8 @@ export function ScreenHeader({
   fallbackHref?: string;
 }) {
   const insets = useSafeAreaInsets();
+  // Small phones (<360px): long titles drop to 15px and may wrap to 2 lines.
+  const narrow = useWindowDimensions().width < 360;
   const router = useRouter();
   const onBack = () => {
     if (router.canGoBack()) {
@@ -42,8 +45,13 @@ export function ScreenHeader({
         >
           <Text style={styles.backText}>‹</Text>
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title} numberOfLines={1}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            style={[styles.title, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
+            numberOfLines={narrow && title.length > 14 ? 2 : 1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {title}
           </Text>
           {subtitle ? (
@@ -52,7 +60,7 @@ export function ScreenHeader({
             </Text>
           ) : null}
         </View>
-        {right ? <View style={{ marginLeft: spacing.sm }}>{right}</View> : null}
+        {right ? <View style={{ marginLeft: spacing.sm, flexShrink: 0 }}>{right}</View> : null}
       </View>
     </View>
   );

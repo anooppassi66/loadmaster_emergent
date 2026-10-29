@@ -33,7 +33,7 @@ import { useSyncedLoader } from "../src/sync";
  * All records live in driver_bhattas and sync across devices.
  */
 
-const COL = { date: 50, driver: 50, load: 54, amount: 60, status: 50, del: 40 } as const;
+const COL = { date: 50, driver: 50, load: 58, amount: 52, status: 46, del: 36 } as const;
 function pad2(n: number) {
   return String(n).padStart(2, "0");
 }
@@ -233,7 +233,7 @@ export default function DriverAllowancesScreen() {
               </View>
               <Text
                 style={[styles.gDriver, styles.cDriver]}
-                numberOfLines={1}
+                numberOfLines={2}
                 ellipsizeMode="tail"
               >
                 {driverName(r.driverId)}
@@ -241,7 +241,7 @@ export default function DriverAllowancesScreen() {
               <View style={styles.cLoad}>
                 <Text
                   style={styles.gLoad}
-                  numberOfLines={1}
+                  numberOfLines={3}
                   ellipsizeMode="tail"
                 >
                   {r.tripLabel || (r.tripId ? "Trip load" : "Manual")}
@@ -385,8 +385,8 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   cDate: { width: COL.date, flexShrink: 0, minWidth: 0, alignItems: "center" },
-  cDriver: { width: COL.driver, flexShrink: 1, minWidth: 0 },
-  cLoad: { width: COL.load, flexShrink: 1, minWidth: 0 },
+  cDriver: { width: COL.driver, flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  cLoad: { width: COL.load, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   cAmount: { width: COL.amount, flexShrink: 1, minWidth: 0 },
   cStatus: { width: COL.status, flexShrink: 0 },
   cDelete: { width: COL.del, flexShrink: 0 },

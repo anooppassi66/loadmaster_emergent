@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the iteration_155 cut-off fixes at 320 and 390px. Result: mostly PASS, with one new minor regression. 1) Home 320x640 (Task): PASS. home-total-debit '₹1,31,235.10' renders at 11px and needs 65px of a 69px box. home-total-credit '₹5,000.00' renders at 12px and needs 61px of 69px. scrollWidth equals clientWidth for both, and both fit at 390 too. 2) /quotes-history: PASS. At 320 'Quotes & Invoices' wraps to 2 lines at 15px/18px line height, 36px tall with no overflow. At 390 it fits on 1 line (141px). Header buttons are visible and not covered. qh-new-quote opens /quote and qh-new-invoice opens /quote?type=invoice. /invoices title is 18px and fits at both widths. 3) /driver-allowances (Ravi): mostly PASS. The date '26-10-26' is in full at both widths (47/47). Trip/Load labels wrap to 2 lines with no ellipsis ('DC 9776 / Avanthika'). No horizontal overflow (docW = viewport). Delete is visible (30x30); the confirm dialog opens and Keep cancels it (4 rows before and after). Clear was NOT tapped. NEW minor issue at 320: the driver column shrank to 41px, so 'Ramesh' (needs 43px) breaks mid-word into 'Rames' / 'h' on two lines. On the Paid tab, 'Gachibowli' breaks mid-word into 'Gachibowl' / 'i'. No text is ellipsized, but words are split. 4) Other ScreenHeader pages at 320 and 390 (/drivers, /vehicle-roi, /supervisor-advances, /gst-statement, /invoices, /monthly-expense-report) show no title overflow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "driver-allowances grid, driver column at 320px", "issue": "Driver column is 41px wide, but 'Ramesh' at 11px/800 needs 43px. Because numberOfLines=2, RN-web breaks it mid-word into 'Rames' / 'h'. Last iteration the column was 45px and it fit. Reference: app/driver-allowances.tsx:36,388", "testID": "allowance-row-*", "priority": "LOW"},
+      {"component": "driver-allowances grid, Trip/Load column at 320px (Paid tab)", "issue": "'DC 96 · Gachibowli' wraps with 'Gachibowli' split mid-word into 'Gachibowl' / 'i'. The load column is 51px. Reference: app/driver-allowances.tsx:389", "testID": "allowance-row-*", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ScreenHeader (all pages)", "issues": ["Any title longer than 14 characters is now 15px at every width, including 390+ where 18px used to fit (e.g. 'Driver Allowances', 'Monthly Expense Report'). This is a small visual change; consider applying it only when the window width is under 360.", "At 320 on /quotes-history the 2-line title starts at y=0 (no top breathing room), and the subtitle is ellipsized to '6 saved re...'."]},
+      {"screen": "Home metrics", "issues": ["The font step-down is based on text length only, so at 390 the debit shows at 11px even though there is room (92px box). This is minor and does not cause a cut-off."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/home_320.png", ".screenshots/qh_320.png", ".screenshots/da_320.png", ".screenshots/da_paid_320.png"],
+  "action_items": [
+    "driver-allowances at 320: stop the mid-word splits. Give the driver column 2-3px more, e.g. take them from cAmount (50px box for a 43px value): set COL.amount to 52 and/or give cDriver flexBasis 44. Or reduce gDriver/gLoad fontSize by 0.5-1px on narrow screens. Then 'Ramesh' fits on one line, and 'Gachibowli' (and 'Avanthika') fit on a line of their own.",
+    "Optional: in ScreenHeader, apply the 15px/2-line title rule only when useWindowDimensions().width < 360, so 390+ keeps the original 18px titles (no design change on normal phones)."
+  ],
+  "critical_code_review_comments": [
+    "MetricCell thresholds (index.tsx ~1359) now work at 320. Length-based sizing still ignores the real width; onLayout-based sizing would be more robust for crore values on 320px phones.",
+    "Clear (Mark Paid) in driver-allowances still has no confirm dialog, which risks accidental taps."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92%"},
+  "seed_data_creation": "None. Delete was cancelled with Keep, and Clear was not tapped.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measure with scrollWidth vs clientWidth plus a nowrap clone for natural width. Box sizes at 320: Home metric 69px; driver-allowances columns: date 47, driver 41, load 51, amount 50, del 30. Quotes-history title box at 320 is 71px (2 lines OK). Clear in Driver Allowances has NO confirm, so do not tap it.",
+  "rca_of_issue": "Raising COL.load to 58 and COL.date back to 50 took width from the flex-shrinking driver column (46 -> 41px at 320). 'Ramesh' no longer fits on one line, and RN-web wraps by breaking the word because the box is narrower than the word."
+}

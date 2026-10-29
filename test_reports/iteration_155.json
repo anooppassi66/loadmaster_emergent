@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only check of the 320px cut-off fixes (MetricCell, ScreenHeader, driver-allowances). Result: PARTIAL. 1) Home 320x640 (Admin Task): the fix does NOT work. home-total-debit '₹1,31,235.10' renders at 12.5px and needs 71px but the box is 69px, so it shows '₹1,31,235...'. home-total-credit '₹5,000.00' stays at 14px and needs 70px of 69px, so it shows '₹5,000....'. The length thresholds are off by one: a 12-character value only gets 12.5px, and a 9-character value gets no step-down. At 390 all three values fit. 2) /invoices: 'Invoices' fits at 320 and 390, and the GST Report button works. /quotes-history: 'Quotes & Invoices' is STILL cut off at 320 (16px font, needs 143px, gets 71px, shows 'Quote...'). At 390 it is also short by 2px (143 vs 141). The header buttons qh-new-quote and qh-new-invoice are visible, not covered, and open /quote and /quote?type=invoice. 3) /driver-allowances (Ravi), 320 and 390: no horizontal overflow (row is 302 at 320 and 372 at 390). Delete is visible and tappable, and the confirm dialog's Keep cancels it (row count stays 4). Clear (Mark Paid) is visible and tappable. Driver names in the data are short (Sand, Ramesh, '—') and are not cut off. REGRESSION: narrowing COL.date from 50 to 46 cuts the date '26-10-26' (needs 47px, gets 46px) to '26-10-...' on EVERY row at both 320 and 390. At 320 the load labels still end in an ellipsis on line 2 ('DC 9776 Avanthi...', 'DC 4 · Avanthi...', 'Gachib...'), because the load column is only 49px. At 390 load labels show in full. 4) Other ScreenHeader pages at 320 (/drivers, /vehicle-roi, /supervisor-advances, /gst-statement, /customer/:id) show full titles at 18px with no overflow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home MetricCell (debit/credit)", "issue": "At 320, both values are still cut off. Debit '₹1,31,235.10' (12 chars) is set to 12.5px, needs 71px, has 69px. Credit '₹5,000.00' (9 chars) gets no step-down (14px), needs 70px, has 69px. Measured: about 5.9px per char at 12.5px, so 69px fits at most about 12px for 12 chars and about 13.8px for 9 chars.", "testID": "home-total-debit, home-total-credit", "priority": "HIGH"},
+      {"component": "ScreenHeader on /quotes-history", "issue": "The title 'Quotes & Invoices' at 16px needs 143px. At 320 the two header buttons (Quote 78px + Invoice 85px) leave only 71px, so it shows 'Quote...'. At 390 it is also cut off by 2px. adjustsFontSizeToFit does nothing on web.", "testID": "header-back-btn sibling title", "priority": "MEDIUM"},
+      {"component": "driver-allowances date column", "issue": "REGRESSION from this change: COL.date went from 50 to 46. The date '26-10-26' (10px Inter-Bold) needs 47px, so every row shows '26-10-...' at BOTH 320 and 390. Reference: /app/frontend/app/driver-allowances.tsx:36", "testID": "allowance-row-*", "priority": "HIGH"},
+      {"component": "driver-allowances Trip/Load column", "issue": "At 320 the load column is only 49px wide. Labels with one long word still get an ellipsis on line 2: 'DC 9776 Avanthi...', 'DC 4 · Avanthi...', 'DC 96 · Gachib...'. At 390 (81px) they fit.", "testID": "allowance-row-*", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Driver Allowances", "issues": ["The Clear (Mark Paid) button marks the row paid immediately with no confirm. One accidental tap changes money status (existing behaviour, not caused by this change)."]},
+      {"screen": "Quotes & Invoices (320)", "issues": ["The invoice number in the card title is cut off to 'INV...' on the combined page because of the type/overdue pills (existing, minor)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "MetricCell (app/(tabs)/index.tsx ~line 1359): tighten the thresholds, e.g. `value.length >= 12 ? 11 : value.length >= 9 ? 12.5 : null`. Add `>= 13 → 10` for crores like ₹12,31,235.10. Or shrink metricCard horizontal padding, or size the font from onLayout width. Re-check at 320: debit and credit scrollWidth must be <= clientWidth (box is 69px).",
+    "ScreenHeader / QuotesList: 'Quotes & Invoices' needs a different approach on narrow screens. Options: allow numberOfLines={2} at about 14px for long titles; or make the Quote/Invoice header buttons icon-only below 360px via useWindowDimensions; or step the font down further (needs <=8px to fit 71px, not acceptable). Also fix the 2px cut-off at 390.",
+    "driver-allowances.tsx:36: set COL.date back to 50 (or shrink gDate fontSize to 9.5). The date is now cut off at every width.",
+    "driver-allowances at 320: give the Trip/Load column more room. Lower the driver column basis (e.g. 40) and give load a larger flexGrow, take a few px from amount (52px box for a 43px value), or allow numberOfLines={3}. Then 'Avanthika' and 'Gachibowli' are not cut off."
+  ],
+  "critical_code_review_comments": [
+    "adjustsFontSizeToFit and minimumFontScale have no effect on react-native-web, so the length-based fallbacks are the only thing that works on web. Their thresholds were not measured against the real 69px box.",
+    "The date-column change (50 to 46) traded a visible date for space without checking that '26-10-26' still fits."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "50% (3 of 6 checks fully pass: /invoices header, header buttons working, driver-allowances overflow/buttons; plus regression headers OK)"},
+  "seed_data_creation": "None. Tapped one Clear button by mistake while looking for a confirm. The server driver_bhattas collection was checked afterwards: no record updated after 04:35 UTC, and Pending is still 4. Delete was cancelled with Keep. No data changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measure with scrollWidth > clientWidth, plus a nowrap clone for natural width (RN-web ellipsis). Home box at 320 is 69px. Quotes-history title box at 320 is 71px. Driver-allowances columns at 320: date 46, driver 45, load 49, amount 52. Clear in Driver Allowances has NO confirm, so do not tap it in tests.",
+  "rca_of_issue": "Web ignores adjustsFontSizeToFit. Home: length thresholds (>12, >9) leave 12-char and 9-char amounts too big by 1-2px. Quotes header: two right-side buttons take 169px of the 320 width. Driver allowances: the date column was cut by 4px, below the 47px the date text needs."
+}
