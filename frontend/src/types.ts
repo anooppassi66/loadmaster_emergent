@@ -696,6 +696,9 @@ export type DriverBhatta = {
   tripLabel?: string;
   /** Optional note entered on the manual bhatta form. */
   note?: string;
+  /** Vehicle the driver picked on the manual Save Expenses form. */
+  vehicleId?: string | null;
+  vehicleNumber?: string;
   paidAt?: string | null; // ISO timestamp when status flips to "paid"
   createdAt?: string;
   updatedAt?: string;

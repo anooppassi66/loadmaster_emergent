@@ -53,6 +53,8 @@ import {
   listExpenses,
   listLoadingPoints,
   listTripsForDriver,
+  listVehicles,
+  pushSystemNotification,
   signOut,
   updateTrip,
 } from "../src/store";
@@ -66,7 +68,7 @@ import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
 import { useAuth } from "../src/auth";
-import type { Attendance, Driver, DriverBhatta, Expense, LoadingPoint, Trip } from "../src/types";
+import type { Attendance, Driver, DriverBhatta, Expense, LoadingPoint, Trip, Vehicle } from "../src/types";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 
@@ -172,6 +174,9 @@ export default function DriverDashboardScreen() {
   const [bhattaDate, setBhattaDate] = useState(todayKey());
   const [bhattaAmount, setBhattaAmount] = useState("");
   const [bhattaNote, setBhattaNote] = useState("");
+  // Vehicle picked on the Save Expenses form (shown in the admin ping).
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [bhattaVehicleId, setBhattaVehicleId] = useState<string>("");
   const [bhattaBusy, setBhattaBusy] = useState(false);
   useLoadingPopup(bhattaBusy, "Saving...");
   const [sheet, setSheet] = useState<FinTab | null>(null);
@@ -212,6 +217,7 @@ export default function DriverDashboardScreen() {
     setDriverExpenses(exps.filter((e) => e.driverId === user.driverId));
     setBhattas(bhs);
     setLoadingPoints(lp);
+    setVehicles(await listVehicles());
     setFirstLoadDone(true);
     // MY WALLET hero card numbers — same aggregator the admin's
     // Advances page uses, so the driver sees the exact same balance
@@ -409,7 +415,7 @@ export default function DriverDashboardScreen() {
   };
 
   // ---------- Aggregations (today + this month) ----------
-  const { todayTrips, monthTrips, totalEarnedPerDay } =
+  const { todayTrips, monthTrips } =
     useMemo(() => {
       const now = new Date();
       const y = now.getFullYear();
@@ -603,6 +609,15 @@ export default function DriverDashboardScreen() {
   // ---------- Bhatta handlers — driver can ADD his own bhatta entry
   // (same flow as the admin screen); clearing / deleting stays
   // admin-only, so no other mutation handlers live here. ----------
+  // Pre-select the vehicle of the driver's latest trip (still changeable).
+  useEffect(() => {
+    if (bhattaVehicleId || vehicles.length === 0) return;
+    const latest = [...trips]
+      .filter((t) => t.vehicleId && vehicles.some((v) => v.id === t.vehicleId))
+      .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    if (latest?.vehicleId) setBhattaVehicleId(latest.vehicleId);
+  }, [trips, vehicles, bhattaVehicleId]);
+
   const onAddBhatta = async () => {
     if (!user?.driverId || bhattaBusy) return;
     const amt = Number(bhattaAmount) || 0;
@@ -615,14 +630,37 @@ export default function DriverDashboardScreen() {
       toast.show("Note is required", "error");
       return;
     }
+    const veh = vehicles.find((v) => v.id === bhattaVehicleId);
+    if (vehicles.length > 0 && !veh) {
+      toast.show("Select vehicle", "error");
+      return;
+    }
     setBhattaBusy(true);
     try {
-      await addBhatta({
+      const rec = await addBhatta({
         driverId: user.driverId,
         amount: amt,
         date: bhattaDate,
         note: bhattaNote,
+        vehicleId: veh?.id ?? null,
+        vehicleNumber: veh?.number,
       });
+      // Admin ping — only after the expense is saved; stable id = one
+      // notification per expense entry (never duplicated).
+      try {
+        const who = driver?.name || user.name || "Driver";
+        await pushSystemNotification({
+          id: `bhatta-${rec.id}`,
+          kind: "driver_expense_added",
+          title: `Driver expense: ${formatCurrency(amt)}`,
+          body: `${who}  ${veh?.number || "No vehicle"}  ${formatDate(bhattaDate + "T00:00:00")}${bhattaNote.trim() ? `\n${bhattaNote.trim()}` : ""}`,
+          href: `/driver/${user.driverId}?section=bhatta`,
+          targetRole: "admin",
+          excludeUserIds: [user.id],
+        });
+      } catch {
+        /* best-effort — the expense itself is already saved */
+      }
       setBhattaAmount("");
       setBhattaNote("");
       toast.show("Bhatta saved", "success");
@@ -799,15 +837,26 @@ export default function DriverDashboardScreen() {
                     : "—"}
               </Text>
             </View>
-            <View style={styles.profileMetaDivider} />
-            <View style={styles.profileMetaCell}>
-              <Text style={styles.profileMetaLabel}>PER PRESENT DAY</Text>
-              <Text style={styles.profileMetaValue} numberOfLines={1}>
-                {totalEarnedPerDay > 0
-                  ? formatCurrency(totalEarnedPerDay)
-                  : "—"}
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.monthSalaryRow} testID="driver-month-salary">
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.monthSalaryLabel}>
+                {driver?.driverType === "rent" ? "This Month Rent" : "This Month Salary"}
+              </Text>
+              <Text style={styles.monthSalaryHint} numberOfLines={1}>
+                {finance.monthLabel}  {Number.isInteger(finance.payableDays) ? finance.payableDays : finance.payableDays.toFixed(1)} Present Day{finance.payableDays === 1 ? "" : "s"}
               </Text>
             </View>
+            <Text
+              testID="driver-month-salary-amt"
+              style={styles.monthSalaryAmt}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {finance.rate > 0 ? formatCurrency(finance.earned) : "—"}
+            </Text>
           </View>
         </View>
 
@@ -1023,6 +1072,31 @@ export default function DriverDashboardScreen() {
                 value={bhattaNote}
                 onChangeText={setBhattaNote}
               />
+              {vehicles.length > 0 ? (
+                <>
+                  <Text style={styles.bhattaVehLabel}>Vehicle</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.bhattaVehRow}
+                  >
+                    {vehicles.map((v) => {
+                      const on = v.id === bhattaVehicleId;
+                      return (
+                        <Pressable
+                          key={v.id}
+                          testID={`driver-bhatta-vehicle-${v.id}`}
+                          onPress={() => setBhattaVehicleId(v.id)}
+                          style={[styles.bhattaVehChip, on && styles.bhattaVehChipOn]}
+                        >
+                          <Ionicons name="bus-outline" size={14} color={on ? colors.onBrand : colors.onSurfaceSecondary} />
+                          <Text style={[styles.bhattaVehText, on && { color: colors.onBrand }]}>{v.number}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </>
+              ) : null}
               <Pressable
                 testID="driver-bhatta-save"
                 onPress={onAddBhatta}
@@ -2213,6 +2287,49 @@ const styles = StyleSheet.create({
     maxWidth: 180,
     textAlign: "right",
   },
+  monthSalaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
+  monthSalaryLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  monthSalaryHint: {
+    fontSize: 11,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  monthSalaryAmt: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    fontFamily: monoFont,
+    maxWidth: "55%",
+  },
+  bhattaVehLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.onSurfaceSecondary,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  bhattaVehRow: { gap: spacing.sm, paddingBottom: 2 },
+  bhattaVehChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  bhattaVehChipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  bhattaVehText: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
   bhattaEntryRow: {
     flexDirection: "row",
     marginTop: spacing.sm,

@@ -17,7 +17,7 @@ import {
   getAllCustomerBalances,
   getMyAdminScope,
   listAdmins,
-  listMyUnreadNotifications,
+  listMyNotifications,
   listPendingAdmins,
   listPendingPurchaseBills,
   markAllNotificationsRead,
@@ -76,8 +76,9 @@ export default function NotificationsScreen() {
   const [pendingAdmins, setPendingAdmins] = useState<User[]>([]);
   const [expiringAdmins, setExpiringAdmins] = useState<User[]>([]);
   const [inAppNotifications, setInAppNotifications] = useState<
-    SystemNotification[]
+    (SystemNotification & { isRead: boolean })[]
   >([]);
+  const unreadInApp = inAppNotifications.filter((n) => !n.isRead).length;
   const [editModal, setEditModal] = useState<{
     open: boolean;
     row?: CustomerBalance;
@@ -130,7 +131,8 @@ export default function NotificationsScreen() {
     }
     // System notifications (draft trip pings for admins, follow-up
     // cleared alerts for supervisors, etc.)
-    setInAppNotifications(await listMyUnreadNotifications());
+    // Read + unread (read ones stay in a light style for 30 days).
+    setInAppNotifications(await listMyNotifications());
     setFirstLoadDone(true);
   }, [isSupervisor, me?.role]);
 
@@ -323,19 +325,23 @@ export default function NotificationsScreen() {
           <View style={styles.inAppSection} testID="notif-inapp-section">
             <View style={styles.inAppHeader}>
               <Text style={styles.inAppHeaderText}>
-                {inAppNotifications.length === 1
-                  ? "1 new update"
-                  : `${inAppNotifications.length} new updates`}
+                {unreadInApp === 0
+                  ? "Updates  all read"
+                  : unreadInApp === 1
+                    ? "1 new update"
+                    : `${unreadInApp} new updates`}
               </Text>
-              <Pressable
-                testID="inapp-clear-all"
-                onPress={onClearAllInApp}
-                hitSlop={6}
-              >
-                <Text style={styles.inAppClearAll}>Clear all</Text>
-              </Pressable>
+              {unreadInApp > 0 ? (
+                <Pressable
+                  testID="inapp-clear-all"
+                  onPress={onClearAllInApp}
+                  hitSlop={6}
+                >
+                  <Text style={styles.inAppClearAll}>Mark all read</Text>
+                </Pressable>
+              ) : null}
             </View>
-            {inAppNotifications.slice(0, 6).map((n) => {
+            {inAppNotifications.slice(0, 20).map((n) => {
               const emoji =
                 n.kind === "draft_trip_created"
                   ? "📄"
@@ -343,42 +349,53 @@ export default function NotificationsScreen() {
                     ? "📦"
                     : n.kind === "new_trip_created"
                       ? "🚚"
-                      : "✅";
+                      : n.kind === "driver_expense_added"
+                        ? "💸"
+                        : "✅";
               return (
                 <View
                   key={n.id}
                   style={[
                     styles.inAppCard,
-                    n.kind === "draft_trip_created" && styles.inAppCardDraft,
-                    n.kind === "new_order_created" && styles.inAppCardDraft,
-                    n.kind === "new_trip_created" && styles.inAppCardDraft,
-                    n.kind === "followup_cleared" && styles.inAppCardResolved,
+                    !n.isRead && n.kind === "draft_trip_created" && styles.inAppCardDraft,
+                    !n.isRead && n.kind === "new_order_created" && styles.inAppCardDraft,
+                    !n.isRead && n.kind === "new_trip_created" && styles.inAppCardDraft,
+                    !n.isRead && n.kind === "followup_cleared" && styles.inAppCardResolved,
+                    !n.isRead && n.kind === "driver_expense_added" && styles.inAppCardExpense,
+                    n.isRead && styles.inAppCardRead,
                   ]}
                   testID={`inapp-notif-${n.id}`}
                 >
                   <Pressable
                     onPress={async () => {
+                      if (!n.isRead) await markNotificationRead(n.id);
                       if (n.href) router.push(n.href as any);
-                      await onDismissInAppNotification(n.id);
+                      else await load();
                     }}
                     style={({ pressed }) => [
                       styles.inAppCardBody,
                       pressed && { opacity: 0.85 },
                     ]}
                   >
-                    <Text style={styles.inAppTitle}>
+                    <Text style={[styles.inAppTitle, n.isRead && styles.inAppTitleRead]}>
                       {emoji} {n.title}
                     </Text>
-                    <Text style={styles.inAppBody}>{n.body}</Text>
+                    <Text style={[styles.inAppBody, n.isRead && { color: colors.muted }]}>{n.body}</Text>
+                    <Text style={styles.inAppTime}>
+                      {formatDate(n.createdAt)}  {new Date(n.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                    </Text>
                   </Pressable>
-                  <Pressable
-                    onPress={() => onDismissInAppNotification(n.id)}
-                    hitSlop={10}
-                    testID={`inapp-dismiss-${n.id}`}
-                    style={styles.inAppDismiss}
-                  >
-                    <Text style={styles.inAppDismissText}>✕</Text>
-                  </Pressable>
+                  {n.isRead ? null : (
+                    <Pressable
+                      onPress={() => onDismissInAppNotification(n.id)}
+                      hitSlop={10}
+                      testID={`inapp-dismiss-${n.id}`}
+                      accessibilityLabel="Mark as read"
+                      style={styles.inAppDismiss}
+                    >
+                      <View style={styles.inAppUnreadDot} />
+                    </Pressable>
+                  )}
                 </View>
               );
             })}
@@ -1048,6 +1065,23 @@ const styles = StyleSheet.create({
     borderColor: "#86EFAC",
     backgroundColor: "#F0FDF4",
   },
+  inAppCardExpense: {
+    borderColor: colors.brandSecondary,
+    backgroundColor: colors.brandTertiary,
+  },
+  inAppCardRead: {
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    opacity: 0.75,
+  },
+  inAppTitleRead: { fontWeight: "600", color: colors.onSurfaceSecondary },
+  inAppTime: { fontSize: 10.5, color: colors.muted, marginTop: 4 },
+  inAppUnreadDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.brand,
+  },
   inAppIcon: {
     // Kept for backwards-compatibility with old references. The flat
     // layout no longer renders an icon container.
@@ -1074,13 +1108,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surfaceSecondary,
-  },
-  inAppDismissText: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.muted,
-    lineHeight: 14,
+    backgroundColor: "transparent",
   },
   pendingAdminIcon: {
     width: 40,

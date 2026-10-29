@@ -92,7 +92,7 @@ function bhattaLoadLabel(b: DriverBhatta): string {
 export default function DriverDetailsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, section } = useLocalSearchParams<{ id: string; section?: string }>();
   const { user: me } = useAuth();
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
@@ -121,7 +121,7 @@ export default function DriverDetailsScreen() {
   /** Which detail section is open in the bottom sheet (null = none). */
   const [sectionOpen, setSectionOpen] = useState<
     null | "salary" | "attendance" | "bhatta" | "trips" | "expenses"
-  >(null);
+  >(() => (section === "bhatta" && !isSupervisor ? "bhatta" : null));
   const [confirmDel, setConfirmDel] = useState(false);
   // Disable/enable driver + change login PIN (from the ⋯ menu).
   const [confirmDisable, setConfirmDisable] = useState(false);

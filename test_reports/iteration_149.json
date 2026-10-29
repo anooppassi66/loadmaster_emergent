@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the driver profile card change and the driver-expense to admin bell notification, both backend and frontend (mobile 375x667). Backend: 5/5 pytest pass. Driver bhatta saves vehicleId/vehicleNumber. A second POST with the same id 'bhatta-<id>' does not create a duplicate notification. readBy is saved through PATCH. Frontend: everything requested works. Sand's profile card shows only PHONE + MONTHLY SALARY, with no 'Per Present Day'. Below it, 'This Month Salary / October 2026 12 Present Days / ₹8,903.00' matches the admin Salary Details 'Earned ₹8,903.00'. Vehicle chips appear, and the latest trip's vehicle is preselected. A missing note shows the 'Note is required' error and creates no notification. A valid save shows 'Bhatta saved', and the totals update correctly (Pending Expenses ₹0 to ₹1, Total Due ₹402 to ₹403). Admin Ravi got one card '💸 Driver expense: ₹1.00' with body 'Sand  TS08UJ7417  29/10/2026\\nTEST_notif', a blue dot, and the header '1 NEW UPDATE'. The Home bell badge went up by 1. Tapping the card opens /driver/<id>?section=bhatta with the Allowances / Bhatta Details sheet open automatically. Going back, the card is still listed but now in the light read style (opacity 0.75, grey background, no dot), and the read state is saved on the server. After a reload there is still only one card per expense. 'Mark all read' cleared every dot, changed the header to 'Updates all read' and lowered the bell badge by 1. TEST_ data was deleted afterwards (soft delete). No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "driver/[id] Bhatta sheet + driver-dashboard bhatta rows", "issues": ["vehicleNumber is saved on every driver bhatta but is never shown on the bhatta rows (admin or driver), so the vehicle can only be seen in the notification body."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_149_driver_expense_notif.py",
+    "/app/backend/tests/iter149_inspect.py",
+    "/app/backend/tests/iter149_make_notif.py",
+    "/app/test_reports/pytest/pytest_iter149.xml"
+  ],
+  "action_items": [
+    "Optional: show b.vehicleNumber on bhatta rows in app/driver/[id].tsx and app/driver-dashboard.tsx.",
+    "Optional: when the page opens with ?section=bhatta, highlight or scroll to the specific bhatta entry (pass the bhattaId in href)."
+  ],
+  "critical_code_review_comments": [
+    "driver-dashboard.tsx:633-637 'Select vehicle' check runs before addBhatta, so no notification is sent. It could not be triggered in the UI because Sand's latest-trip vehicle is always preselected and chips cannot be deselected. Verified by code review only.",
+    "The notification fires after addBhatta resolves. addBhatta is local-first (pushEntity is fire-and-forget and queues offline). If the server rejects the bhatta with a semantic error, the row is dropped silently but the notification still goes out. Unlikely edge case.",
+    "store.ts pushSystemNotification dedupes by id locally, and backend create is idempotent by id, so duplicates are prevented on both sides.",
+    "driver-dashboard.tsx (2829 lines), notifications.tsx (1604), driver/[id].tsx (2602) and store.ts (4161) are all over 700 lines and should be split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ bhattas/notifications (UI amount 1 note TEST_notif; API amount 2 note 'TEST_notif api'; pytest TEST_ ids) for driver Sand under Ravi. All were soft-deleted afterwards through the DELETE API.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The container clock is Oct 2026, so the month label is 'October 2026'. Sand driverId=mv25g46y-dbcc6lx, admin Ravi id=3ae13683-0cc5-44f7-bd6e-45fb36e642ac. Bell badge testID is 'bell-badge-other'; it carries 1 non-in-app count as a baseline. DELETE is a soft delete (deleted:true). Use iter149_inspect.py [cleanup] to list or remove TEST_notif rows. Backend update is PATCH, not PUT."
+}

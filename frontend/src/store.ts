@@ -701,6 +701,8 @@ export async function addBhatta(input: {
   tripId?: string | null;
   tripLabel?: string;
   note?: string;
+  vehicleId?: string | null;
+  vehicleNumber?: string;
 }): Promise<DriverBhatta> {
   const list = await readList<DriverBhatta>(K.driverBhattas);
   const scope = await getMyAdminScope();
@@ -748,6 +750,8 @@ export async function addBhatta(input: {
     tripId: input.tripId ?? null,
     tripLabel: input.tripLabel || undefined,
     note: input.note?.trim() || undefined,
+    vehicleId: input.vehicleId ?? null,
+    vehicleNumber: input.vehicleNumber || undefined,
     paidAt: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -3686,7 +3690,7 @@ export async function addDriverAdvanceUsage(
 // tidy without needing a background job.
 // ============================================================
 
-export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created" | "new_trip_created" | "trip_assigned";
+export type SystemNotificationKind = "draft_trip_created" | "followup_cleared" | "new_order_created" | "new_trip_created" | "trip_assigned" | "driver_expense_added";
 
 export type SystemNotification = {
   id: string;
@@ -3723,6 +3727,9 @@ async function listAllNotificationsRaw(): Promise<SystemNotification[]> {
  * Simultaneously prunes anything older than the TTL.
  */
 export async function pushSystemNotification(input: {
+  /** Stable id — when given, a second push with the same id is ignored
+   *  (prevents duplicate pings for the same source record). */
+  id?: string;
   kind: SystemNotificationKind;
   title: string;
   body: string;
@@ -3734,13 +3741,14 @@ export async function pushSystemNotification(input: {
   const scope = await getMyAdminScope();
   if (!scope) return;
   const list = await listAllNotificationsRaw();
+  if (input.id && list.some((n) => n.id === input.id)) return;
   const cutoff = Date.now() - NOTIF_TTL_MS;
   const pruned = list.filter((n) => {
     const t = new Date(n.createdAt).getTime();
     return isNaN(t) ? true : t >= cutoff;
   });
   const rec: SystemNotification = {
-    id: uid(),
+    id: input.id || uid(),
     adminId: scope,
     kind: input.kind,
     title: input.title,
@@ -3779,6 +3787,27 @@ export async function listMyUnreadNotifications(): Promise<SystemNotification[]>
     .filter((n) => !n.targetUserId || n.targetUserId === me.id)
     .filter((n) => !(n.excludeUserIds || []).includes(me.id))
     .filter((n) => !(n.readBy || []).includes(me.id))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+/** All notifications visible to the current user (read + unread),
+ *  newest first, each flagged with `isRead` for this user. */
+export async function listMyNotifications(): Promise<(SystemNotification & { isRead: boolean })[]> {
+  const me = await getCurrentUser();
+  if (!me) return [];
+  const scope = await getMyAdminScope();
+  const cutoff = Date.now() - NOTIF_TTL_MS;
+  const list = await listAllNotificationsRaw();
+  return list
+    .filter((n) => (n.adminId || null) === (scope || null))
+    .filter((n) => !n.targetRole || n.targetRole === me.role)
+    .filter((n) => !n.targetUserId || n.targetUserId === me.id)
+    .filter((n) => !(n.excludeUserIds || []).includes(me.id))
+    .filter((n) => {
+      const t = new Date(n.createdAt).getTime();
+      return isNaN(t) || t >= cutoff;
+    })
+    .map((n) => ({ ...n, isRead: (n.readBy || []).includes(me.id) }))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
