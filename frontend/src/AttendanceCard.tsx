@@ -142,11 +142,12 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
 
   return (
     <View style={[styles.attCard, plain && styles.attCardPlain]}>
+      {/* The sheet title ("Attendance Details") is the only heading —
+          here just the how-to hint + Mark Today. */}
       <View style={styles.salaryHeader}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.salaryTitle}>Attendance</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.salarySubtitle}>
-            Tap a date: Present → Half → Absent
+            {readOnly ? "Your monthly attendance" : "Tap a date: Present → Half → Absent"}
           </Text>
         </View>
         {readOnly ? null : (
@@ -165,6 +166,7 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.monthScroll}
         contentContainerStyle={styles.monthChipsRow}
       >
         {monthOptions.map((m) => {
@@ -173,7 +175,10 @@ export function AttendanceCard({ driverId, attendance, onChange, plain, readOnly
             <Pressable
               key={m.key}
               testID={`driver-att-month-${m.key}`}
-              onPress={() => setAttMonth(m.key)}
+              onPress={() => {
+                setAttMonth(m.key);
+                setNotice(null);
+              }}
               style={[
                 styles.monthChip,
                 active && {
@@ -362,26 +367,20 @@ const styles = StyleSheet.create({
   salaryHeader: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: spacing.md,
-  },
-  salaryTitle: {
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-    letterSpacing: -0.2,
+    gap: spacing.md,
+    marginBottom: spacing.lg,
   },
   salarySubtitle: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.muted,
-    marginTop: 2,
     fontWeight: "600",
   },
   markTodayBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    minHeight: 44,
     borderRadius: radius.pill,
     backgroundColor: colors.brand,
   },
@@ -391,12 +390,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   monthChipsRow: {
-    gap: 6,
-    paddingBottom: spacing.md,
+    gap: spacing.sm,
+    paddingRight: spacing.xs,
   },
+  monthScroll: { flexGrow: 0, marginBottom: spacing.lg },
   monthChip: {
+    minWidth: 84,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
     paddingHorizontal: 12,
-    paddingVertical: 6,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
@@ -410,8 +413,8 @@ const styles = StyleSheet.create({
   attStatsRow: {
     flexDirection: "row",
     alignItems: "stretch",
-    gap: spacing.xs,
-    marginBottom: spacing.md,
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
   attStatCell: {
     // Soft grey cell inside the bordered container card.
@@ -420,9 +423,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
     paddingVertical: spacing.sm,
+    minHeight: 56,
+    justifyContent: "center",
   },
   attStatLabel: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "800",
     color: colors.muted,
     letterSpacing: 0.5,

@@ -64,6 +64,7 @@ import { TripPaidBadge } from "../src/TripPaidBadge";
 import { TripDistanceRow } from "../src/TripDistanceRow";
 import { Field } from "../src/ui";
 import { ActionSheet } from "../src/ActionSheet";
+import { BhattaDueSummary } from "../src/BhattaDueSummary";
 import { DateField } from "../src/DateField";
 import { apiGetBusinessSettings } from "../src/api";
 import { fullResync, usePoll, useSyncedLoader } from "../src/sync";
@@ -985,53 +986,14 @@ export default function DriverDashboardScreen() {
                 add his own bhatta; clearing / deleting stays with the
                 admin. */}
             <View>
-              {/* Due summary cards — ONLY what is still payable right
-                  now (pending trips + pending expense entries = total
-                  due). Paid amounts are never mixed in. Same cards as
-                  the admin screen (Oct 2026 client request). */}
-              <View style={styles.dueCardsRow}>
-                <View style={styles.dueCard} testID="bhatta-due-trips">
-                  <Text style={styles.dueCardLabel}>PENDING TRIPS</Text>
-                  <Text style={styles.dueCardBig}>
-                    {bhattaSummary.tripCount}{" "}
-                    {bhattaSummary.tripCount === 1 ? "Trip" : "Trips"}
-                  </Text>
-                  <Text style={styles.dueCardDue}>
-                    {formatCurrency(bhattaSummary.tripAmount)} Due
-                  </Text>
-                </View>
-                <View style={styles.dueCard} testID="bhatta-due-expenses">
-                  <Text style={styles.dueCardLabel}>PENDING EXPENSES</Text>
-                  <Text style={styles.dueCardBig}>
-                    {formatCurrency(bhattaSummary.expenseAmount)}
-                  </Text>
-                  <Text style={styles.dueCardDue}>Due</Text>
-                </View>
-              </View>
-              <View style={styles.dueTotalCard} testID="bhatta-due-total">
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.dueTotalLabel}>TOTAL DUE</Text>
-                  <Text style={styles.dueTotalSub} numberOfLines={1}>
-                    Trips {formatCurrency(bhattaSummary.tripAmount)} +
-                    Expenses {formatCurrency(bhattaSummary.expenseAmount)}
-                  </Text>
-                </View>
-                <Text
-                  style={styles.dueTotalAmt}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.6}
-                >
-                  {formatCurrency(bhattaSummary.totalDue)} Due
-                </Text>
-              </View>
-              <Text style={styles.sectionSub}>
-                Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
-                {formatCurrency(bhattaDayStats.total)}  Pending{" "}
-                {formatCurrency(bhattaDayStats.pending)}  Paid{" "}
-                {formatCurrency(bhattaDayStats.paid)}
-                {bhattaDayStats.count > 0 ? `  Loads ${bhattaDayStats.count}` : ""}
-              </Text>
+              <BhattaDueSummary
+                tripCount={bhattaSummary.tripCount}
+                tripAmount={bhattaSummary.tripAmount}
+                expenseAmount={bhattaSummary.expenseAmount}
+                totalDue={bhattaSummary.totalDue}
+                dayLabel={formatDate(bhattaDate + "T00:00:00")}
+                day={bhattaDayStats}
+              />
 
               {/* Entry row — amount + date + save. Same inputs as the
                   admin screen so the driver logs an allowance himself. */}
@@ -2225,79 +2187,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
   },
-  // ── Bhatta sheet — styles copied verbatim from the admin Allowances /
-  // Bhatta Details screen (driver/[id].tsx) so both look identical. ──
-  sectionSub: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.muted,
-    marginTop: 2,
-  },
-  // ---- Due summary cards (Oct 2026) — pending trips / pending
-  // expenses / total due. Amber = pending, red = total due. ----
-  dueCardsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  dueCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-    backgroundColor: "#FFFBEB",
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
-  },
-  dueCardLabel: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: "#92400E",
-    letterSpacing: 0.5,
-  },
-  dueCardBig: {
-    fontFamily: monoFont,
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  dueCardDue: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#B45309",
-  },
-  dueTotalCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    backgroundColor: "#FEF2F2",
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  dueTotalLabel: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.error,
-    letterSpacing: 0.5,
-  },
-  dueTotalSub: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.muted,
-    marginTop: 2,
-  },
-  dueTotalAmt: {
-    fontFamily: monoFont,
-    fontSize: 20,
-    fontWeight: "900",
-    color: colors.error,
-    maxWidth: 180,
-    textAlign: "right",
-  },
+  // ── Bhatta sheet — summary cards live in src/BhattaDueSummary.tsx. ──
   monthSalaryRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2341,7 +2231,6 @@ const styles = StyleSheet.create({
   bhattaVehSelectText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },
   bhattaEntryRow: {
     flexDirection: "row",
-    marginTop: spacing.sm,
   },
   bhattaSaveBtn: {
     flexDirection: "row",
@@ -2350,9 +2239,10 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.md,
+    minHeight: 48,
     paddingVertical: 12,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   bhattaSaveText: {
     color: "#FFFFFF",

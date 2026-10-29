@@ -53,6 +53,7 @@ import { Button, Card, Field } from "../../src/ui";
 import { useAuth } from "../../src/auth";
 import { useToast } from "../../src/Toast";
 import { usePoll, useSyncedLoader } from "../../src/sync";
+import { BhattaDueSummary } from "../../src/BhattaDueSummary";
 import {
   buildSalarySlipHTML,
   buildSalarySlipSummary,
@@ -1150,54 +1151,14 @@ export default function DriverDetailsScreen() {
           onClose={() => setSectionOpen(null)}
         >
         <Card style={styles.plainSheetCard}>
-          <Text style={styles.sectionTitle}>Daily Bhatta</Text>
-          {/* Due summary cards — ONLY what is still payable to the
-              driver right now: pending trip loads, pending expense
-              entries, and their automatic total. Paid amounts are
-              never mixed in (Oct 2026 client request). */}
-          <View style={styles.dueCardsRow}>
-            <View style={styles.dueCard} testID="bhatta-due-trips">
-              <Text style={styles.dueCardLabel}>PENDING TRIPS</Text>
-              <Text style={styles.dueCardBig}>
-                {bhattaSummary.tripCount}{" "}
-                {bhattaSummary.tripCount === 1 ? "Trip" : "Trips"}
-              </Text>
-              <Text style={styles.dueCardDue}>
-                {formatCurrency(bhattaSummary.tripAmount)} Due
-              </Text>
-            </View>
-            <View style={styles.dueCard} testID="bhatta-due-expenses">
-              <Text style={styles.dueCardLabel}>PENDING EXPENSES</Text>
-              <Text style={styles.dueCardBig}>
-                {formatCurrency(bhattaSummary.expenseAmount)}
-              </Text>
-              <Text style={styles.dueCardDue}>Due</Text>
-            </View>
-          </View>
-          <View style={styles.dueTotalCard} testID="bhatta-due-total">
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.dueTotalLabel}>TOTAL DUE</Text>
-              <Text style={styles.dueTotalSub} numberOfLines={1}>
-                Trips {formatCurrency(bhattaSummary.tripAmount)} + Expenses{" "}
-                {formatCurrency(bhattaSummary.expenseAmount)}
-              </Text>
-            </View>
-            <Text
-              style={styles.dueTotalAmt}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {formatCurrency(bhattaSummary.totalDue)} Due
-            </Text>
-          </View>
-          <Text style={styles.sectionSub}>
-            Selected day ({formatDate(bhattaDate + "T00:00:00")}): Total{" "}
-            {formatCurrency(bhattaDayStats.total)}  Pending{" "}
-            {formatCurrency(bhattaDayStats.pending)}  Paid{" "}
-            {formatCurrency(bhattaDayStats.paid)}
-            {bhattaDayStats.count > 0 ? `  Loads ${bhattaDayStats.count}` : ""}
-          </Text>
+          <BhattaDueSummary
+            tripCount={bhattaSummary.tripCount}
+            tripAmount={bhattaSummary.tripAmount}
+            expenseAmount={bhattaSummary.expenseAmount}
+            totalDue={bhattaSummary.totalDue}
+            dayLabel={formatDate(bhattaDate + "T00:00:00")}
+            day={bhattaDayStats}
+          />
 
           {/* Entry row — amount + date + save. Amount is prefilled from
               the last entry so daily logging is one tap. */}
@@ -1451,12 +1412,9 @@ export default function DriverDetailsScreen() {
         {/* Trips list — inside the Trip Details bottom sheet. */}
         <SectionSheet
           visible={sectionOpen === "trips"}
-          title="Trip Details"
+          title={`Trip Details (${trips.length} ${trips.length === 1 ? "Trip" : "Trips"})`}
           onClose={() => setSectionOpen(null)}
         >
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Trips ({trips.length})</Text>
-            </View>
             {trips.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>
@@ -1480,13 +1438,27 @@ export default function DriverDetailsScreen() {
                   ]}
                 >
                   <View style={styles.tripTop}>
-                    <Text style={styles.tripCust}>{custName(t.customerId)}</Text>
-                    <Text style={styles.tripAmt}>{formatCurrency(t.amount)}</Text>
+                    <Text style={styles.tripCust} numberOfLines={2}>{custName(t.customerId)}</Text>
+                    <Text style={styles.tripAmt} numberOfLines={1}>{formatCurrency(t.amount)}</Text>
                   </View>
-                  <Text style={styles.tripMeta}>
-                    {formatDate(t.date)}  {matName(t.materialId)}
-                    {vehNum(t.vehicleId) ? `  ${vehNum(t.vehicleId)}` : ""}
-                  </Text>
+                  <View style={styles.tripMetaRow}>
+                    <View style={styles.tripMetaItem}>
+                      <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+                      <Text style={styles.tripMeta}>{formatDate(t.date)}</Text>
+                    </View>
+                    {matName(t.materialId) ? (
+                      <View style={styles.tripMetaItem}>
+                        <Ionicons name="cube-outline" size={12} color={colors.muted} />
+                        <Text style={styles.tripMeta} numberOfLines={1}>{matName(t.materialId)}</Text>
+                      </View>
+                    ) : null}
+                    {vehNum(t.vehicleId) ? (
+                      <View style={styles.tripMetaItem}>
+                        <Ionicons name="bus-outline" size={12} color={colors.muted} />
+                        <Text style={styles.tripMeta} numberOfLines={1}>{vehNum(t.vehicleId)}</Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </Pressable>
               ))
             )}
@@ -1990,7 +1962,6 @@ const styles = StyleSheet.create({
   // ── Daily Bhatta ──────────────────────────────────────────────────
   bhattaEntryRow: {
     flexDirection: "row",
-    marginTop: spacing.sm,
   },
   bhattaSaveBtn: {
     flexDirection: "row",
@@ -1999,9 +1970,10 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: colors.brandPrimary,
     borderRadius: radius.md,
+    minHeight: 48,
     paddingVertical: 12,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   bhattaSaveText: {
     color: "#FFFFFF",
@@ -2195,90 +2167,35 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 2,
   },
-  // ---- Due summary cards (Oct 2026) — pending trips / pending
-  // expenses / total due. Amber = pending, red = total due. ----
-  dueCardsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  dueCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-    backgroundColor: "#FFFBEB",
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
-  },
-  dueCardLabel: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: "#92400E",
-    letterSpacing: 0.5,
-  },
-  dueCardBig: {
-    fontFamily: monoFont,
-    fontSize: 16,
-    fontWeight: "900",
-    color: colors.onSurface,
-    marginTop: 2,
-  },
-  dueCardDue: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#B45309",
-  },
-  dueTotalCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: "#FECACA",
-    backgroundColor: "#FEF2F2",
-    borderRadius: radius.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  dueTotalLabel: {
-    fontSize: 11,
-    fontWeight: "900",
-    color: colors.error,
-    letterSpacing: 0.5,
-  },
-  dueTotalSub: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.muted,
-    marginTop: 2,
-  },
-  dueTotalAmt: {
-    fontFamily: monoFont,
-    fontSize: 20,
-    fontWeight: "900",
-    color: colors.error,
-    maxWidth: 180,
-    textAlign: "right",
-  },
   tripCard: {
     // Plain row inside the white bottom sheet — divider instead of card.
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
   tripTop: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: spacing.md,
   },
-  tripCust: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  tripCust: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "800", color: colors.onSurface },
   tripAmt: {
     fontFamily: monoFont,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
     color: colors.error,
+    flexShrink: 0,
+    textAlign: "right",
   },
-  tripMeta: { marginTop: 4, fontSize: 12, color: colors.muted },
+  tripMeta: { fontSize: 12, color: colors.muted, flexShrink: 1 },
+  tripMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: spacing.md,
+    rowGap: 4,
+    marginTop: 6,
+  },
+  tripMetaItem: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
   emptyCard: {
     paddingVertical: spacing.lg,
     alignItems: "center",

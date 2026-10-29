@@ -1,0 +1,31 @@
+{
+  "summary": "I tested the UI polish of the Attendance, Trip Details and Bhatta sheets on the frontend only, at 375x667 and 320x640, as admin Ravi and as driver Sand. All the requested behaviour works, and the calculations are the same as before (Sand: 3 Trips, ₹402 Due, Expenses ₹0). Attendance: there is no inner 'Attendance' title. The hint text and the Mark Today button share one row. All 6 month chips are at least 84px wide and their text is not cut off. The 4 counters are equal (75x56). Tapping 01-Oct four times cycled 12/0/0/12 → 13/0/0/13 → 12/1/0/12.5 → 12/0/1/12 → 12/0/0/12, so the date is back to its original state. A future-date tap shows a notice, and switching months works. Trip Details: the title reads 'Trip Details (8 Trips)' and there is no inner 'Trips (N)'. The amount is right-aligned, and the meta row has the calendar, cube and bus icons. I injected a long customer name at 320px. It is clamped to 2 lines with an ellipsis and does not overlap the amount (customer right edge 203 < amount left edge 215). Bhatta: the 'DAILY BHATTA' label is shown. bhatta-due-trips and bhatta-due-expenses are the same size (admin 159x84 at 375 and 131x84 at 320; driver 172x84 at 375 and 144x84 at 320). The Total Due amount and the 'Trips ₹402.00 + Expenses ₹0.00' line are not cut off at either width; at 320 the line wraps to 2 lines. The selected-day box shows Total/Pending/Paid. As the driver I saved ₹1 with note TEST_ui and vehicle TS31TA0524. Pending Expenses went ₹0→₹1 and Total Due ₹402→₹403. Deleting it returned the totals to ₹402. The driver Attendance sheet is read-only: it shows 'Your monthly attendance', has no Mark Today button, and tapping a date does nothing. One minor issue: at 320px the ADMIN Bhatta sheet still cuts off 'PENDING EXPENSES' (shown as 'PENDING EXPE…') and the Date field ('29/10/2…'). The cause is the extra bordered sheetCard padding that wraps the admin SectionSheet. The driver sheet is fine at 320. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BhattaDueSummary (admin Allowances / Bhatta Details sheet @320px)", "issue": "The card label 'PENDING EXPENSES' (numberOfLines=1, letterSpacing 0.5) is cut off as 'PENDING EXPE…' because the admin card is only 131px wide. Cause: SectionSheet in driver/[id].tsx:1707 wraps the children in styles.sheetCard (border + padding), inside the ScrollView's own padding. The driver dashboard has no wrapper, so its card is 144px wide and the label fits. Reference: /app/frontend/src/BhattaDueSummary.tsx:38", "testID": "bhatta-due-expenses", "priority": "low"},
+      {"component": "Admin Bhatta Date field @320px", "issue": "The DateField value is cut off as '29/10/2…' next to the calendar icon. The admin sheet content area is about 26px narrower than the driver sheet. Reference: /app/frontend/app/driver/[id].tsx:1179", "testID": "driver-bhatta-date", "priority": "low"},
+      {"component": "AttendanceCard notice", "issue": "The future-date notice ('31 Oct is in the future…') stays visible after switching to another month chip (for example May 2026). It is only cleared by a successful mark. Reference: /app/frontend/src/AttendanceCard.tsx:178", "testID": "att-notice", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin vs driver sheets", "issues": ["The admin SectionSheet puts its content inside an extra bordered card. The driver DashSheet shows the same content without one, so the same component looks different and gets less width on the admin side.", "Mark Today (115x36) and the month chips (36px high) are shorter than the 44pt touch target. Mark Today has hitSlop 6; the chips have none.", "The attendance hint arrows render as '->' in the app font, not as clean arrows (cosmetic)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the admin Bhatta sheet at 320px. For example, let the card labels in BhattaDueSummary use adjustsFontSizeToFit/minimumFontScale (or numberOfLines={2}), or reduce the sheetCard padding for the bhatta sheet, so that 'PENDING EXPENSES' and the Date value are not cut off.",
+    "(Optional) Clear the AttendanceCard notice when a month chip changes: setNotice(null) inside the onPress of the month chip."
+  ],
+  "critical_code_review_comments": [
+    "driver/[id].tsx (2522 lines) and driver-dashboard.tsx (2728 lines) are well over the 700-line limit. The bhatta entry form (amount/date/note/save) is duplicated in both files and could be pulled out like BhattaDueSummary.",
+    "BhattaDueSummary is display-only and the testIDs are kept. The values match the earlier iterations (₹402 trips, ₹0 expenses)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "95% (all 5 requested flows pass; 2 minor cut-offs at 320px on the admin Bhatta sheet)"},
+  "seed_data_creation": "Created 1 bhatta through the driver UI (₹1, note TEST_ui, id mvt1vg56-ivsneg1) and deleted it through the UI; the totals went back to ₹402. Attendance 2026-10-01 for Sand was cycled back to unmarked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sand driverId=mv25g46y-dbcc6lx. Admin sections: driver-sec-attendance, driver-sec-trips, driver-sec-bhatta on /driver/<id>. Driver dashboard: driver-open-attendance and driver-open-bhatta, close with dash-sheet-close; delete with bhatta-del-<id> → expense-del-confirm. To test long names without changing data, overwrite the customer text in the first driver-trip-* row's first child in the DOM and measure it. The container date is 29 Oct 2026."
+}
