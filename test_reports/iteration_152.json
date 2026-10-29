@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only UI test of the compact All Trips cards and the change of the site icon to a building (business-outline). Tested as admin Task and admin Ravi at 375x667 and 320x640, and as driver Sand. Icon names were checked by mapping the rendered Ionicons glyph codepoints back to the glyph map. ALL TRIPS CARDS: Line 1 shows the customer (flex:1, numberOfLines=2) and the amount on the right. There is no overlap at 375 (customer right edge 253 < amount left edge 265) or at 320 (198 < 210). An injected long name ('Sri Venkateswara Constructions...') is clamped to 2 lines with an ellipsis, and the injected amount '₹12,34,567.89' is not cut off (customer right edge 175 < amount left edge 187 at 320). Line 2 shows the DC / INV pills, a calendar-outline icon with the date, and a business-outline icon with the site. The site text truncates with an ellipsis when long. There is no 📍 emoji anywhere on the trips page. Line 3 shows the bold material name plus '(qty)  ×  ₹rate', e.g. '20MM (25) × ₹700' and 'River Sand (23.6) × ₹700'. The created-by line is present. Tapping a card opens trip-row-sheet. Tapping the slip, royalty and POD icons on Ravi's trip tmvnzsyx7ggsveb opens the trips-bill-preview photo viewer (1/4) without also opening the row sheet, and the viewer closes cleanly. TOTALS: Task's Non-GST tile shows 3 loads / ₹53,952.25, which equals the sum of the 3 cards. The 27/10 section shows ₹35,200 (17,500 + 17,700). GST shows 9 / ₹75,319.85 and Total shows 12 / ₹1,29,272.10. Git diff confirms only styling/JSX changed, with no calculation code touched. ADD TRIP: the 'Site Location *' field (add-trip-site) shows business-outline + chevron-down. The Loading Point and Site Location GPS pickers still show 'map' and the swap button still shows swap-horizontal. CREATE NEW TRIP: new-trip-site shows business-outline. DRIVER DASHBOARD / TRIP OVERVIEW: the icon is business-outline in code (driver-dashboard.tsx:1551, trip-overview.tsx:711), but I could not check it in the UI. Sand has 0 assigned loads in the New/Loading/In Review tabs, and Trip Overview is empty (0/0/0) for both Task and Ravi. No trips were created because of the no-data-changes constraint. One low-priority issue: at 320px, when a trip has all 3 doc icons, a material name of about 20 or more characters hides the whole '(qty) × ₹rate' part. The material text is a single line with an ellipsis and about 152px wide. Current real material names (max 'Test Material A1') fit. No deprecated Expo packages were found in the reviewed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "All Trips card line 3 (compactMat)", "issue": "At 320px with all 3 doc icons, a material name of about 20 or more characters (e.g. 'Plastering M-Sand Fine') makes the single-line Text ellipsize, so the whole '(qty) × ₹rate' is hidden (scrollWidth 232 vs width 152). Suggestions: let the material line wrap to 2 lines, or put qty × rate in its own non-shrinking Text after the name, which gets numberOfLines=1 and flexShrink. Reference: app/(tabs)/trips.tsx:1373-1378", "testID": "trip-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips", "issues": [
+        "The doc icon buttons were reduced from 34 to 30px. With hitSlop 6 the touch area is about 42px, just under the 44pt minimum. Reference: app/(tabs)/trips.tsx:2316",
+        "At 320px the 'TOTAL LOADS' tile label truncates to 'TOTAL LO…'. This was not caused by this change."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/ui_trips_cards_check.js", "/app/tests/ui_icon_names.py"],
+  "action_items": [
+    "(LOW) Make the All Trips line 3 material + '(qty) × ₹rate' resilient to long material names at 320px when 3 doc icons are shown: allow 2 lines, or keep qty × rate visible and truncate only the name.",
+    "(OPTIONAL) Bump the doc icons back to 32-34px, or use hitSlop 8, so the touch target reaches 44pt."
+  ],
+  "critical_code_review_comments": [
+    "Diff is pure presentation: numberOfLines, Ionicons calendar-outline/business-outline, compactQty style, padding tweaks. No change to amount or totals logic.",
+    "The remaining 📍 is in manage.tsx:180 on the 'Loading Points' row. This is correct, because loading point icons are kept as-is."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all verifiable checks pass; driver-dashboard and trip-overview site icon verified by code only for lack of data; 1 low-priority layout edge case)"},
+  "seed_data_creation": "None. No trips were created or modified; long-text checks used DOM text injection only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (root goes to registration). Ravi (9666505054/2288) has trip tmvnzsyx7ggsveb (Oct 2026, Twins, ₹16,520) with slip, royalty and POD photos: use trip-weigh-slip-/trip-royalty-/trip-pod-<id> → trips-bill-preview (close: trips-bill-preview-close). Task (6363636363/2288) has no photo trips in Oct. Sand has 0 assigned loads and Trip Overview is empty for Task and Ravi. Icon names can be checked with /app/tests/ui_icon_names.py: exec it into a namespace dict, then map the glyph codepoints."
+}

@@ -1573,7 +1573,7 @@ export default function AddTripScreen() {
             <View>
               <Field
                 testID="add-trip-site"
-                icon="location-outline"
+                icon="business-outline"
                 label="Site Location *"
                 placeholder="Enter Site Location"
                 value={siteLandmark}
@@ -1604,7 +1604,7 @@ export default function AddTripScreen() {
           ) : (
             <SelectRow
               testID="add-trip-site"
-              icon="location-outline"
+              icon="business-outline"
               label="Site Location *"
               value={siteLandmark}
               placeholder="Tap to pick a recent location"

@@ -708,7 +708,7 @@ function TripCard({
         <Text style={styles.rowText}>{trip.materialName || "-"}</Text>
       </View>
       <View style={styles.rowLine}>
-        <Ionicons name="location-outline" size={14} color={colors.muted} />
+        <Ionicons name="business-outline" size={14} color={colors.muted} />
         <Text style={styles.rowText} numberOfLines={2}>
           {trip.siteLocation || trip.siteLandmark || trip.deliveryAddress || "—"}
         </Text>

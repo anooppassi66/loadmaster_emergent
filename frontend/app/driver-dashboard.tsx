@@ -1548,7 +1548,7 @@ export default function DriverDashboardScreen() {
                   </Text>
                 </View>
                 <View style={styles.tripRow}>
-                  <Ionicons name="location-outline" size={14} color={colors.muted} />
+                  <Ionicons name="business-outline" size={14} color={colors.muted} />
                   <Text style={styles.tripText} numberOfLines={2}>
                     {t.siteLocation ||
                       t.siteLandmark ||

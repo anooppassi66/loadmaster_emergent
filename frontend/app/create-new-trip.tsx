@@ -314,7 +314,7 @@ export default function CreateNewTripScreen() {
               <View>
                 <Field
                   testID="new-trip-site"
-                  icon="location-outline"
+                  icon="business-outline"
                   label="Site Location *"
                   placeholder="Enter Site Location"
                   value={siteLocation}
@@ -342,7 +342,7 @@ export default function CreateNewTripScreen() {
             ) : (
               <SelectRow
                 testID="new-trip-site"
-                icon="location-outline"
+                icon="business-outline"
                 label="Site Location *"
                 value={siteLocation}
                 placeholder="Tap to pick a recent location"

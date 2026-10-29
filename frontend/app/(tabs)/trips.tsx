@@ -1312,10 +1312,11 @@ export default function TripsScreen() {
                 </View>
               ) : null}
               <View style={styles.rowTop}>
-                <Text style={styles.custName}>
+                <Text style={styles.custName} numberOfLines={2}>
                   {cust?.name || item.customerName || "Unknown"}
                 </Text>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.amount,
                     isDraft && { color: "#92400E" },
@@ -1355,26 +1356,32 @@ export default function TripsScreen() {
                 {isDraft ? (
                   <Text style={[styles.metaPill, styles.metaPillMuted]}>Purchase</Text>
                 ) : null}
-                <Text style={styles.meta}>{formatDate(item.date)}</Text>
+                <View style={styles.metaItem}>
+                  <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+                  <Text style={styles.meta}>{formatDate(item.date)}</Text>
+                </View>
                 {item.siteLandmark ? (
-                  <Text style={[styles.meta, { flex: 1, minWidth: 0 }]} numberOfLines={1}>
-                    📍 {item.siteLandmark}
-                  </Text>
+                  <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
+                    <Ionicons name="business-outline" size={12} color={colors.muted} />
+                    <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
+                      {item.siteLandmark}
+                    </Text>
+                  </View>
                 ) : null}
               </View>
               <View style={styles.compactLine}>
-                <Text style={styles.compactMat} numberOfLines={1}>
+                <Text style={styles.compactMat} numberOfLines={2}>
                   <Text style={styles.compactMatName}>
                     {mat?.name || item.materialName || "⚠ Fix material"}
                   </Text>
-                  {`   ${displayQty} × ₹${displayRate}`}
+                  <Text style={styles.compactQty}>{`   (${displayQty})  ×  ₹${displayRate}`}</Text>
                 </Text>
                 <View style={styles.docIcons}>
                   {item.billPhoto ? (
                     <Pressable
                       testID={`trip-weigh-slip-${item.id}`}
                       onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
-                      hitSlop={6}
+                      hitSlop={8}
                       style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
                       accessibilityLabel="View Slip"
                     >
@@ -1389,7 +1396,7 @@ export default function TripsScreen() {
                     <Pressable
                       testID={`trip-royalty-${item.id}`}
                       onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
-                      hitSlop={6}
+                      hitSlop={8}
                       style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
                       accessibilityLabel="View Royalty"
                     >
@@ -1400,7 +1407,7 @@ export default function TripsScreen() {
                     <Pressable
                       testID={`trip-pod-${item.id}`}
                       onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
-                      hitSlop={6}
+                      hitSlop={8}
                       style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
                       accessibilityLabel="View POD"
                     >
@@ -2272,7 +2279,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.md,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
     marginBottom: spacing.sm,
   },
   cardDraft: {
@@ -2280,7 +2288,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFBEB",
   },
   draftPillRow: {
-    marginBottom: spacing.sm,
+    marginBottom: 6,
     flexDirection: "row",
   },
   draftPill: {
@@ -2299,15 +2307,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: 6,
+    marginTop: 4,
   },
   compactMat: { flex: 1, minWidth: 0, fontSize: 13, color: colors.onSurfaceSecondary, fontWeight: "600" },
   compactMatName: { fontWeight: "800", color: colors.brandPrimary },
+  compactQty: { fontFamily: monoFont, fontSize: 12, fontWeight: "600", color: colors.muted },
   docIcons: { flexDirection: "row", gap: 6 },
   docIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
@@ -2538,15 +2547,17 @@ const styles = StyleSheet.create({
   },
   rowTop: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: spacing.md,
   },
-  custName: { fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  custName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: "800", color: colors.onSurface },
   amount: {
     fontFamily: monoFont,
-    fontSize: 13,
-    fontWeight: "800",
+    fontSize: 15,
+    fontWeight: "900",
     color: colors.error,
+    flexShrink: 0,
+    textAlign: "right",
   },
   rowMid: {
     flexDirection: "row",
@@ -2554,6 +2565,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: 4,
   },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   meta: { fontSize: 11, color: colors.muted },
   metaPill: {
     fontSize: 10,
