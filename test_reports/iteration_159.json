@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the self-heal for orphan driver_expense_added notifications (listAllNotificationsRaw). Admin Task (mvrlsc83-iyunfoj) on the Notifications page: no ₹110 Paramesh card. The Paramesh ₹110 row (bhatta-mvt0cezk-0i99rhx) is deleted=true in the DB. Orphan test: a TEST_ notification created 10 minutes ago with no matching bhatta was hidden in the UI as soon as the admin opened Notifications, and the server soft-deleted it (deleted=true, about 15s later). Grace test: a fresh pair (bhatta and notification created now) was visible. The bhatta was then deleted through the API, as if from another device. The notification stayed visible inside the 2-minute grace window. After the grace window it disappeared on reload and was soft-deleted on the server. A normal pair (bhatta exists, notification 10 minutes old) stayed visible throughout. The red bell badge showed 2 = GST reminder + 1 in-app notification, which matches the page. All TEST_ data was cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response includes pinHash (a bcrypt hash) and the full trustedDevices list. Strip pinHash from the signin response."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_159_orphan_expense_notifs.py", "/app/test_reports/pytest/pytest_iter159.xml"],
+  "action_items": [
+    "Optional hardening: the self-heal relies on the local driver_bhattas cache being complete. sync.ts catches a failed merge for a single collection (for example QuotaExceeded on driver_bhattas) and continues, and /api/sync caps each collection at to_list(5000). Either could leave the bhatta cache stale or truncated while notifications are current, and valid expense notifications would then be deleted from the server for every device. Consider skipping the self-heal when the driver_bhattas merge failed, or checking orphans on the server.",
+    "Minor: remove pinHash from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "listAllNotificationsRaw is called inside pushSystemNotification, so the self-heal (including server deletes) also runs on driver and supervisor devices. This works today because the tenant scope gives drivers the full tenant driver_bhattas set, but it is a hidden coupling.",
+    "The orphan check strips the 'bhatta-' prefix to find the bhatta id. Expense notifications pushed with any other id format would be treated as orphans after 2 minutes."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_159_orphan_expense_notifs.py"],
+  "success_rate": {"backend": "100% (2/2)", "frontend": "100% (orphan removal, grace, cross-device delete, normal stays, badge)"},
+  "seed_data_creation": "TEST_ bhattas and bhatta-TEST_* notifications for tenant mvrlsc83-iyunfoj; all deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `python test_iteration_159_orphan_expense_notifs.py seed|verify|cleanup` to seed orphan/fresh/normal pairs; state is kept in /tmp/iter159_state.json. Card testIDs are inapp-notif-<id>. Container clock is 2026-10-29.",
+  "rca_of_issue": "The ₹110 notification was left behind because its expense was deleted before delete-cleanup existed. It is now soft-deleted in the DB, and the client self-heal removes any such leftovers."
+}

@@ -4489,3 +4489,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - 2026-06: small-screen tweaks gated to width<360 (ScreenHeader long title 15px/2 lines; Home metric font steps). Driver Allowances COL date50 driver50 load58 amount52.
 - 2026-06: Invoice Preview (QuotesList native WebView): fitHtmlToScreen rewrites viewport initial-scale=screenW/docW (opens fitted, pinch-zoom up to 5x). Close ✕ 44px + hitSlop 12, header zIndex. Root cause of dead ✕: modal drew under status bar on letterboxed device (fixed by AppModal non-translucent).
 - 2026-06: Create Invoice/Quote: 'Invoice PDF Settings' link under Notes opens src/InvoicePdfSettingsSheet.tsx (reuses PdfDisplaySettings logo/name/both + Business/Bank summary rows linking to /business-settings). No new settings stored.
+- 2026-06: listAllNotificationsRaw self-heals: removes driver_expense_added pings whose bhatta no longer exists locally (2-min grace) + pushDelete. DB orphan bhatta-mvt0cezk-0i99rhx (₹110 Paramesh) soft-deleted.
+- 2026-06: orphan prune restricted to admin role, bhatta- ids, non-empty bhatta cache.

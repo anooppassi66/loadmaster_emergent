@@ -3727,7 +3727,34 @@ export type SystemNotification = {
 const NOTIF_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 async function listAllNotificationsRaw(): Promise<SystemNotification[]> {
-  return readList<SystemNotification>(K.systemNotifications);
+  const list = await readList<SystemNotification>(K.systemNotifications);
+  // Self-heal: a driver-expense ping whose expense no longer exists (deleted
+  // on any device, or before delete-cleanup existed) is removed here and on
+  // the server. 2-minute grace so a brand-new ping isn't dropped before its
+  // expense row has synced in.
+  const exp = list.filter((n) => n.kind === "driver_expense_added" && n.id.startsWith("bhatta-"));
+  if (exp.length === 0) return list;
+  // Only the admin's device prunes (it holds the full expense list), and
+  // never on an empty / not-yet-synced expense cache.
+  const me = await getCurrentUser();
+  if (!me || me.role !== "admin") return list;
+  const bhattas = await readList<DriverBhatta>(K.driverBhattas);
+  if (bhattas.length === 0) return list;
+  const bhattaIds = new Set(bhattas.map((b) => b.id));
+  const graceCutoff = Date.now() - 2 * 60 * 1000;
+  const orphanIds = new Set(
+    exp
+      .filter((n) => {
+        const t = new Date(n.createdAt).getTime();
+        return !bhattaIds.has(n.id.replace(/^bhatta-/, "")) && !isNaN(t) && t < graceCutoff;
+      })
+      .map((n) => n.id),
+  );
+  if (orphanIds.size === 0) return list;
+  const kept = list.filter((n) => !orphanIds.has(n.id));
+  await writeList(K.systemNotifications, kept);
+  orphanIds.forEach((id) => pushDelete("system_notifications", id));
+  return kept;
 }
 
 /**
