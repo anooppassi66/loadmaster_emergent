@@ -86,6 +86,29 @@ export async function writeNamedPdf(
   }
 }
 
+/**
+ * Ask PDF viewers to open on the WHOLE first page (OpenAction /Fit,
+ * single-page layout) instead of a zoomed-in fit-width view. Users can
+ * still pinch-zoom. Best effort — the file stays untouched on any error.
+ */
+async function fitWholePage(fileUri: string): Promise<void> {
+  try {
+    const { PDFDocument, PDFName } = await import("pdf-lib");
+    const b64 = await FileSystem.readAsStringAsync(fileUri, { encoding: FileSystem.EncodingType.Base64 });
+    const doc = await PDFDocument.load(b64, { updateMetadata: false });
+    const first = doc.getPage(0);
+    const ctx = doc.context;
+    doc.catalog.set(PDFName.of("OpenAction"), ctx.obj([first.ref, PDFName.of("Fit")]));
+    doc.catalog.set(PDFName.of("PageLayout"), PDFName.of("SinglePage"));
+    doc.catalog.set(PDFName.of("PageMode"), PDFName.of("UseNone"));
+    const out = await doc.saveAsBase64();
+    await FileSystem.writeAsStringAsync(fileUri, out, { encoding: FileSystem.EncodingType.Base64 });
+  } catch (e) {
+    console.warn("fitWholePage skipped", e);
+  }
+}
+
+
 async function writeNamedPdfInner(html: string, filename: string): Promise<string> {
   const { uri } = await Print.printToFileAsync({ html, base64: false, width: 595, height: 842 });
   try {
@@ -96,6 +119,7 @@ async function writeNamedPdfInner(html: string, filename: string): Promise<strin
       () => {},
     );
     await FileSystem.copyAsync({ from: uri, to: target });
+    await fitWholePage(target);
     return target;
   } catch {
     return uri;
