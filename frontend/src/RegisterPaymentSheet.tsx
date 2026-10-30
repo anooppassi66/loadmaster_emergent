@@ -121,7 +121,7 @@ export function RegisterPaymentSheet({
                 ? "Opening secure Razorpay checkout…"
                 : "Pay with UPI, card or net banking in the Razorpay page. Your plan activates automatically once the payment is confirmed."}
           </Text>
-          {state === "waiting" || state === "starting" ? (
+          {state === "waiting" ? (
             <View style={styles.row}>
               <ActivityIndicator color={colors.brandPrimary} />
               <Text style={styles.wait}>Waiting for payment confirmation…</Text>

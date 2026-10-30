@@ -47,8 +47,8 @@ export default function SubscribeScreen() {
   const [payEnabled, setPayEnabled] = useState<boolean | null>(null);
   const [sel, setSel] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
-  useLoadingPopup(busy === "check", "Checking payment...");
-  useLoadingPopup(busy === "pay", "Opening payment...");
+  // One popup for the whole payment (create link → checkout → confirm).
+  useLoadingPopup(busy, busy === "check" ? "Checking payment..." : "Processing payment...");
   const [pendingOrder, setPendingOrder] = useState<string | null>(null);
   const isAdmin = user?.role === "admin";
 
@@ -102,6 +102,9 @@ export default function SubscribeScreen() {
       const { orderId, url } = await apiBillingCreateLink(sel);
       await AsyncStorage.setItem(PENDING_KEY, orderId);
       setPendingOrder(orderId);
+      // Popup only while opening checkout — confirmation polls quietly
+      // so the screen (and "Check payment status") stays usable.
+      setBusy(null);
       await WebBrowser.openBrowserAsync(url);
       // Poll — the browser may close before Razorpay confirms.
       for (let i = 0; i < 8; i++) {

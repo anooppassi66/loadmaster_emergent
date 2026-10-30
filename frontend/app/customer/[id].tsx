@@ -972,8 +972,8 @@ export default function CustomerLedgerScreen() {
       const items = picked.map((t) => ({
         id: `${t.id}-item`,
         name: materialName(t.materialId, t.materialName) || "Material",
-        description: "",
-        hsn: "25051011",
+        description: materials.find((m) => m.id === t.materialId)?.description || "",
+        hsn: (materials.find((m) => m.id === t.materialId)?.hsn || "").trim() || "25051011",
         qty: Number(t.quantity) || 0,
         rate: Number(t.rate) || 0,
         cgstPct: gstHalf,
@@ -1695,6 +1695,9 @@ export default function CustomerLedgerScreen() {
                             <View key={i} style={[styles.itemLine, i > 0 && styles.itemLineSep]}>
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text style={styles.itemName}>{it.name || "Item"}</Text>
+                                {it.description ? (
+                                  <Text style={styles.itemQty} numberOfLines={2}>{it.description}</Text>
+                                ) : null}
                                 <Text style={styles.itemQty}>
                                   {`${Number(it.qty) || 0} × ${formatCurrency(Number(it.rate) || 0)}`}
                                 </Text>

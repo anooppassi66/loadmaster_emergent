@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -9,6 +9,7 @@ import { colors, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
 import { useAuth } from "./auth";
 import { fullResync } from "./sync";
+import { useLoadingPopup } from "./globalLoading";
 import { apiBillingOrderStatus, apiUpgradeLink, apiUpgradeQuote, type UpgradeQuote } from "./api";
 import { fmtRupees } from "./PlanPickerSheet";
 import { BIZ_LABEL } from "./SubscriptionDetailsCard";
@@ -36,6 +37,7 @@ export function UpgradeBusinessCard() {
   const [q, setQ] = useState<UpgradeQuote | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  useLoadingPopup(busy, "Processing payment...");
   const [orderId, setOrderId] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -67,6 +69,7 @@ export function UpgradeBusinessCard() {
     try {
       const l = await apiUpgradeLink();
       setOrderId(l.orderId);
+      setBusy(false); // popup only while opening checkout; poll quietly
       await WebBrowser.openBrowserAsync(l.url);
       for (let i = 0; i < 8; i++) {
         if (await check(l.orderId, true)) return;
@@ -144,7 +147,7 @@ export function UpgradeBusinessCard() {
 
             {q.eligible ? (
               <Pressable testID="upgrade-pay" onPress={pay} disabled={busy} style={({ pressed }) => [s.btn, (busy || pressed) && { opacity: 0.85 }]}>
-                {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.btnText}>{`PAY ${fmtRupees(q.amount || 0)} & UPGRADE`}</Text>}
+                <Text style={s.btnText}>{`PAY ${fmtRupees(q.amount || 0)} & UPGRADE`}</Text>
               </Pressable>
             ) : q.reason === "expired" ? (
               <Pressable testID="upgrade-renew" onPress={() => { setOpen(false); router.push("/subscribe" as any); }} style={s.btn}>
@@ -152,7 +155,20 @@ export function UpgradeBusinessCard() {
               </Pressable>
             ) : null}
             {orderId ? (
-              <Pressable testID="upgrade-check" onPress={() => check(orderId)} style={s.ghost}>
+              <Pressable
+                testID="upgrade-check"
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    await check(orderId);
+                  } catch (e: any) {
+                    toast.show(e?.message || "Couldn't check the payment. Try again.", "error");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                style={s.ghost}
+              >
                 <Text style={s.ghostText}>Check payment status</Text>
               </Pressable>
             ) : null}

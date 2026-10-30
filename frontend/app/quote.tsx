@@ -44,6 +44,8 @@ type LineDraft = {
   name: string;
   /** true when the user picked "Custom Item" and types a free-text name */
   custom?: boolean;
+  /** Optional line description — auto-filled from the material. */
+  description: string;
   hsn: string;
   qty: string;
   rate: string;
@@ -58,6 +60,7 @@ function newLine(): LineDraft {
   return {
     name: "",
     custom: false,
+    description: "",
     hsn: DEFAULT_HSN,
     qty: "1",
     rate: "",
@@ -301,7 +304,7 @@ export default function QuoteScreen() {
           setLines((prev) =>
             prev.map((l, i) =>
               i === idx
-                ? { ...l, name: m.name, custom: false, hsn: (m.hsn || "").trim() || DEFAULT_HSN }
+                ? { ...l, name: m.name, custom: false, description: m.description || "", hsn: (m.hsn || "").trim() || DEFAULT_HSN }
                 : l,
             ),
           );
@@ -392,6 +395,7 @@ export default function QuoteScreen() {
         (q.items || []).map((it) => ({
           name: it.name || "",
           custom: false,
+          description: it.description || "",
           hsn: it.hsn || DEFAULT_HSN,
           qty: String(it.qty ?? ""),
           rate: String(it.rate ?? ""),
@@ -491,6 +495,7 @@ export default function QuoteScreen() {
       const gst = bosDoc ? 0 : parseFloat(l.gstPct) || 0;
       return {
         name: l.name.trim(),
+        description: l.description.trim() || undefined,
         hsn: l.hsn.trim() || DEFAULT_HSN,
         qty: parseFloat(l.qty),
         rate: parseFloat(l.rate),
@@ -1016,6 +1021,13 @@ export default function QuoteScreen() {
                     </Pressable>
                   }
                 />
+                <Field
+                  testID={`quote-line-${idx}-desc`}
+                  label="Description (Optional)"
+                  placeholder="e.g. 20mm Blue Metal – Washed"
+                  value={l.description}
+                  onChangeText={(t) => updateLine(idx, { description: t.slice(0, 120) })}
+                />
                 <View style={styles.row2}>
                   <View style={{ flex: 1 }}>
                     <Field
@@ -1344,6 +1356,7 @@ export default function QuoteScreen() {
                 updateLine(pickerLineIdx, {
                   name: m.name,
                   custom: false,
+                  description: m.description || "",
                   // Per-material HSN auto-fills the line; falls back to
                   // the sand default when the material has no HSN saved.
                   hsn: (m.hsn || "").trim() || DEFAULT_HSN,

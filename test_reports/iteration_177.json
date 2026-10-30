@@ -1,0 +1,37 @@
+{
+  "summary": "Tested (1) payment loading UX and (2) material Description on materials/invoices. Backend pytest 7/7 passed: Material.description CRUD (create/patch/clear) + /api/sync, quote item description round-trip, billing config/upgrade-quote. Frontend (375x667 web preview) checks: Add Material Description field (add-material-desc) saves, shows in the list, pre-fills on Edit, and Update persists to Mongo. Quote/Invoice line description (quote-line-0-desc) auto-fills when a material is picked, can be edited, is saved in quote items, and loads again on editId. The invoice preview (buildQuoteHTML) shows the description under the item name. Customer 'View Items' shows the description too (only for non-draft invoices, by design). Payment loaders were measured with a 30ms DOM monitor. Register-subscription → 6 Months → Proceed to Pay showed only the RegisterPaymentSheet with its single inline spinner. The global popup never stacked on it (it was 0 the whole time), and Pay later closed everything. Subscribe screen → Pay & Activate showed exactly ONE 'Processing payment...' popup and no other spinners. It closed by itself with the 'Payment is still pending' toast after the checkout window closed and polling ended. No payment was completed. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "subscribe.tsx / UpgradeBusinessCard", "issues": ["After the Razorpay window closes without payment, the blocking 'Processing payment...' popup stays up for about 20s more (8 polls × 2.5s) before closing. The user cannot cancel or tap 'Check payment status' during this time. On web the popup also stays up for as long as the checkout tab is open, because openBrowserAsync resolves only when that window closes. Consider a shorter poll, or a cancel/close option on the popup."]},
+      {"screen": "customer/[id].tsx", "issues": ["invoice-items-toggle ('View Items') touch target is 74x22px, below the 44px minimum (pre-existing)."]},
+      {"screen": "RegisterPaymentSheet", "issues": ["In the 'starting' state the sheet shows two texts at once: 'Opening secure Razorpay checkout…' and 'Waiting for payment confirmation…'. Minor copy redundancy."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_177_material_description.py", "/app/test_reports/pytest/iter177.xml"],
+  "action_items": [
+    "Optional UX: in subscribe.tsx pay() and UpgradeBusinessCard pay(), stop the 20s blocking poll sooner after the browser closes, or let the user dismiss the popup.",
+    "Optional: UpgradeBusinessCard 'upgrade-check' (check(orderId)) has no try/catch and no loader. A network error becomes an unhandled promise rejection and the user gets no feedback.",
+    "Optional: customer/[id].tsx convert-trips-to-invoice still hardcodes hsn '25051011' while description now comes from the material. Consider using material.hsn as quote.tsx does.",
+    "Optional: buildQuoteSummary (WhatsApp text) and the QuotesList item preview do not show the line description.",
+    "Cosmetic: add-material.tsx edit branch has a duplicated, mis-indented `setDesc(\"\")` line."
+  ],
+  "critical_code_review_comments": [
+    "api.ts: /billing/* POSTs are correctly excluded from the automatic popup. register-select and register-link no longer stack a 'Processing payment...' popup over RegisterPaymentSheet.",
+    "register-subscription.tsx useLoadingPopup(busy && !payOpen && !success) is correct. The edit-business save finishes in under SHOW_DELAY (300ms), so usually only the invisible blocker shows. continueToApp relies on the /signin global 'Signing in...' popup; fullResync afterwards runs without a loader (button disabled).",
+    "UpgradeBusinessCard: check() calls setOpen(false) on the sheet Modal while the global popup Modal is still presented on top. Possible iOS stacked-modal dismissal glitch; verify on a native build. The pay UI could not be exercised because neither Ravi (unknown_type) nor Task (pricing) is eligible.",
+    "quote.tsx, pdf.ts, QuotesList, gst-statement and customer buildInvoiceInput all pass item.description through. Backend Quote.items is Dict so description persists without schema change."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_177_material_description.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of tested flows (UpgradeBusinessCard pay and convert-trips-to-invoice checked by code review only)"},
+  "seed_data_creation": "Created and then deleted: TEST_ materials/quotes (API + UI, soft-deleted), UI material TEST_UIMat_67973, draft invoice INV-073 for Ravi's customer Raky (temporarily marked sent to check View Items, then deleted; Ravi's invoice counter may now skip 073), and 3 test admins registered with delivered+t17768286*@resend.dev (phones 7818393479, 7697522614, 7141916367). One got a Free Trial whose expiry was backdated to test /subscribe. All 3 were hard-deleted with their billing_orders, subscription_history, trial_registry and signin_events. 3 unpaid Razorpay links were created and not paid.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Pending registration is held in memory (not localStorage), so register→subscription must run in ONE Playwright script. The /subscribe screen shows a 'Plan ended' appAlert (app-popup-btn-0) that must be dismissed before tapping subscribe-pay; force clicks pass through it silently. require_active_user needs the X-User-Id header in API tests, along with the Bearer token. Run pytest with -n 0, because xdist parallel sign-ins invalidate earlier sessions. The Razorpay link URL opened was razorpay.com/payment-link/.../test."
+}

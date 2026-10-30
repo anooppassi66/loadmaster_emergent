@@ -15,6 +15,7 @@ import type { User } from "../src/types";
 import { api, apiGetSubscriptionPlans, apiSignIn, plansForBiz, setApiSession, type SubPlanInfo } from "../src/api";
 import { fmtRupees, planValidity } from "../src/PlanPickerSheet";
 import { RegisterPaymentSheet } from "../src/RegisterPaymentSheet";
+import { useLoadingPopup } from "../src/globalLoading";
 import { getPendingRegistration, setPendingRegistration } from "../src/pendingRegistration";
 
 // LoadMaster brand literals — identical in every theme.
@@ -71,6 +72,9 @@ export default function RegisterSubscriptionScreen() {
   const [payOpen, setPayOpen] = useState(false);
   const [success, setSuccess] = useState<Success | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  // Single popup while saving / preparing checkout. The payment sheet
+  // shows its own status, and the final sign-in has its own popup.
+  useLoadingPopup(busy && !payOpen && !success, editOpen ? "Saving..." : "Processing payment...");
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState<BizType | "">("");
 
@@ -248,7 +252,7 @@ export default function RegisterSubscriptionScreen() {
         <View style={[s.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={s.wrapBar}>
             <Pressable testID="rs-continue" onPress={continueToApp} disabled={busy} style={({ pressed }) => [s.payBtn, pressed && { opacity: 0.9 }]}>
-              {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.payText}>Continue to LoadMaster</Text>}
+              <Text style={s.payText}>Continue to LoadMaster</Text>
             </Pressable>
           </View>
         </View>

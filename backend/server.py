@@ -490,6 +490,7 @@ class Material(BaseModel):
     adminId: Optional[str] = None
     name: str
     hsn: Optional[str] = None  # GST HSN/SAC code — auto-fills invoice line items
+    description: Optional[str] = None  # auto-fills invoice line description
     unit: Optional[str] = "unit"
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)

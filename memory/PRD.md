@@ -4511,3 +4511,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Manage Users + Home + Notifications pending lists use server data (cache fallback offline). Activate only for "Needs Approval"; others get "Activate manually" link.
 - Manual assign on a pending admin cancels open Razorpay links first; a link is only marked cancelled if Razorpay confirms (prevents double payment).
 - Razorpay webhook secret NOT configured → activation happens on status poll / login / Manage Users open.
+
+## Payment loader + Material Description (iteration 177)
+- /billing requests skip the auto global popup; each payment screen shows ONE loader (only while creating checkout); confirmation polling is quiet.
+- Material.description: Add Material field → auto-fills quote/invoice line (editable) → PDF under item name + customer "View Items". Trip→invoice uses material description & HSN.

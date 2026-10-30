@@ -28,6 +28,7 @@ export default function AddMaterialScreen() {
   const pickerReturn = params.pickerReturn === "1";
   const [name, setName] = useState("");
   const [hsn, setHsn] = useState("");
+  const [desc, setDesc] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [items, setItems] = useState<Material[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +62,16 @@ export default function AddMaterialScreen() {
     if (editingId) {
       // Edit mode — update name + HSN in place so existing trip links
       // (which reference the material id) stay intact.
-      await updateMaterial(editingId, { name, hsn });
+      await updateMaterial(editingId, { name, hsn, description: desc });
       toast.success("Material updated");
       setEditingId(null);
       setName("");
       setHsn("");
+      setDesc("");
       load();
       return;
     }
-    const created = await addMaterial(name, hsn);
+    const created = await addMaterial(name, hsn, desc);
     toast.success("Material added successfully");
     if (pickerReturn) {
       // Called from a picker (e.g., Add Trip → "+ Add New"). Return the fresh
@@ -80,6 +82,7 @@ export default function AddMaterialScreen() {
     }
     setName("");
     setHsn("");
+    setDesc("");
     load();
   };
 
@@ -87,6 +90,7 @@ export default function AddMaterialScreen() {
     setEditingId(m.id);
     setName(m.name);
     setHsn(m.hsn || "");
+    setDesc(m.description || "");
     setError(null);
   };
 
@@ -94,6 +98,7 @@ export default function AddMaterialScreen() {
     setEditingId(null);
     setName("");
     setHsn("");
+    setDesc("");
     setError(null);
   };
 
@@ -148,6 +153,13 @@ export default function AddMaterialScreen() {
             onChangeText={setHsn}
             keyboardType="numeric"
           />
+          <Field
+            testID="add-material-desc"
+            label="Description (Optional)"
+            placeholder="e.g. 20mm Blue Metal – Washed"
+            value={desc}
+            onChangeText={(t) => setDesc(t.slice(0, 120))}
+          />
           <Button
             testID="add-material-save"
             label={editingId ? "Update Material" : "+ Add Material"}
@@ -182,6 +194,9 @@ export default function AddMaterialScreen() {
                   <Text style={styles.rowText}>{m.name}</Text>
                   {m.hsn ? (
                     <Text style={styles.rowHsn}>HSN {m.hsn}</Text>
+                  ) : null}
+                  {m.description ? (
+                    <Text style={styles.rowHsn} numberOfLines={2}>{m.description}</Text>
                   ) : null}
                 </View>
                 <Pressable

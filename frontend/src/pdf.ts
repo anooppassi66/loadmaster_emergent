@@ -1805,7 +1805,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         <td>${i + 1}</td>
         <td>
           <div>${esc(it.name)}</div>
-          ${it.description ? `<div>${esc(it.description)}</div>` : ""}
+          ${it.description ? `<div style="font-size:9px;color:#555;margin-top:1px">${esc(it.description)}</div>` : ""}
         </td>
         <td>${esc(it.hsn)}</td>
         <td>${it.qty.toFixed(2)}</td>

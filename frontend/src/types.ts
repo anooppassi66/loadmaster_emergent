@@ -41,6 +41,8 @@ export type Material = {
   name: string;
   /** GST HSN/SAC code — auto-fills quote/invoice line items. */
   hsn?: string;
+  /** Default line description on quotes / invoices (editable per bill). */
+  description?: string;
 };
 
 export type Vehicle = {

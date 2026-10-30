@@ -56,7 +56,6 @@ function loadingMessage(method: string, path: string): string {
   if (path.startsWith("/signin") || path.startsWith("/2fa/verify")) return "Signing in...";
   if (path.includes("otp") || path.startsWith("/2fa/send")) return "Sending OTP...";
   if (path.startsWith("/gst")) return "Fetching GST details...";
-  if (path.startsWith("/billing")) return "Processing payment...";
   if (method === "DELETE") return "Deleting...";
   if (method === "PATCH") return "Updating...";
   return "Saving...";
@@ -70,7 +69,10 @@ async function req<T>(
 ): Promise<T> {
   // Background sync (offline-first entity writes, polling) stays silent;
   // every other mutation shows the global Loading Popup until it settles.
-  const stop = method !== "GET" && !silent ? startLoading(loadingMessage(method, path)) : null;
+  // Payment screens (/billing) drive their own single popup instead.
+  const stop = method !== "GET" && !silent && !path.startsWith("/billing")
+    ? startLoading(loadingMessage(method, path))
+    : null;
   try {
     return await reqInner<T>(method, path, body);
   } finally {
