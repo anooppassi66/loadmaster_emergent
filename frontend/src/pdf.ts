@@ -844,6 +844,47 @@ export async function shareToWhatsApp(input: {
   }
 }
 
+/** One photo per A4 page, captioned with invoice no. + customer. */
+export function buildPodPhotosHTML(input: {
+  heading: string;
+  photos: { uri: string; title?: string }[];
+}): string {
+  const pages = input.photos
+    .map(
+      (p, i) => `<section class="pg">
+  <div class="cap"><b>${esc(input.heading)}</b><span>${esc(p.title || `Photo ${i + 1}`)} · ${i + 1}/${input.photos.length}</span></div>
+  <div class="ph"><img src="${esc(p.uri)}" alt="POD"/></div>
+</section>`,
+    )
+    .join("");
+  return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { margin: 0; font-family: -apple-system, Roboto, Arial, sans-serif; color: #0F172A; }
+  .pg { page-break-after: always; display: flex; flex-direction: column; height: 260mm; }
+  .pg:last-child { page-break-after: auto; }
+  .cap { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding-bottom: 8px; border-bottom: 1px solid #E2E8F0; margin-bottom: 10px; }
+  .cap span { color: #64748B; }
+  .ph { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .ph img { max-width: 100%; max-height: 240mm; object-fit: contain; }
+</style></head><body>${pages}</body></html>`;
+}
+
+/** Share all POD / Bill photos of an invoice as ONE PDF (WhatsApp etc.). */
+export async function sharePodPhotos(input: {
+  heading: string;
+  photos: { uri: string; title?: string }[];
+  filename: string;
+}): Promise<void> {
+  const html = buildPodPhotosHTML(input);
+  if (Platform.OS === "web") return sharePdf(html, input.filename);
+  await shareToWhatsApp({
+    html,
+    summary: `${input.heading} — POD / Bill photos (${input.photos.length})`,
+    filename: input.filename,
+  });
+}
+
 /**
  * PRINT path — opens the system printer picker instead of the share
  * sheet. Native: expo-print's printAsync shows the Android print

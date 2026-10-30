@@ -38,7 +38,7 @@ import {
   apiEnsureDocCounter,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
-import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, shareToWhatsApp } from "../src/pdf";
+import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
 
 type LineDraft = {
   name: string;
@@ -1178,6 +1178,13 @@ export default function QuoteScreen() {
           manual={attachments}
           canEdit={hasRoleAtLeast(me?.role, "admin")}
           onChange={setAttachments}
+          onShare={(photos) =>
+            sharePodPhotos({
+              heading: [docNumber ? formatInvNo(docNumber) : "", billToName.trim()].filter(Boolean).join(" · ") || "Invoice",
+              photos,
+              filename: docFileName(biz.name, billToName.trim(), "POD", docNumber ? formatInvNo(docNumber) : ""),
+            }).catch((e: any) => toast.show(e?.message || "Failed to share", "error"))
+          }
         />
         <InvoicePdfSettingsSheet
           visible={pdfSettingsOpen}

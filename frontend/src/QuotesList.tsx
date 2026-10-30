@@ -31,6 +31,7 @@ import {
   docFileName,
   printPdf,
   sharePdf,
+  sharePodPhotos,
   shareToWhatsApp,
 } from "./pdf";
 import { colors, monoFont, radius, spacing } from "./theme";
@@ -989,6 +990,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         manual={attRec?.attachments || []}
         canEdit={canAttach}
         onChange={(next) => attRec && saveAttachments(attRec, next)}
+        onShare={(photos) => {
+          if (!attRec) return;
+          sharePodPhotos({
+            heading: `${formatInvNo(attRec.number)} · ${attRec.billToName}`,
+            photos,
+            filename: docFileName(biz.name, attRec.billToName, "POD", formatInvNo(attRec.number)),
+          }).catch((e: any) => toast.show(e?.message || "Failed to share", "error"));
+        }}
       />
 
       <VoidInvoiceSheet

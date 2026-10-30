@@ -4499,3 +4499,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Invoice POD/Bill Attachments — QuoteRecord.attachments (data URLs, admin-only edit, allowed on VOID), From Loads (trip PODs) view-only, card chip + ⋮ menu + Create/Edit row; not printed on PDF.
 - Jun 2026: Customer ledger GST invoice cards (3+ items) — View/Hide Items expandable list (name, qty × rate, qty×rate amount, no GST).
 - Jun 2026: View Items now for 1+ items; 2+ items show 'Items Total (excl. GST)' + 'GST' summary.
+- Jun 2026: Invoice attachments popup — 'Share on WhatsApp (n)' shares all POD/Bill photos as ONE PDF (one photo per A4 page, captioned).

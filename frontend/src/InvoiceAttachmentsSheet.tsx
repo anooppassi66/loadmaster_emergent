@@ -42,6 +42,7 @@ export function InvoiceAttachmentsSheet({
   manual,
   canEdit,
   onChange,
+  onShare,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -50,6 +51,8 @@ export function InvoiceAttachmentsSheet({
   manual: string[];
   canEdit: boolean;
   onChange: (next: string[]) => void;
+  /** Share every photo as one PDF; hidden when not provided. */
+  onShare?: (photos: PreviewPhoto[]) => void;
 }) {
   const [viewer, setViewer] = useState<{ open: boolean; index: number }>({ open: false, index: 0 });
   const all: PreviewPhoto[] = [
@@ -118,6 +121,12 @@ export function InvoiceAttachmentsSheet({
               </View>
             ) : null}
           </ScrollView>
+          {onShare && all.length ? (
+            <Pressable testID="inv-att-share-wa" onPress={() => onShare(all)} style={s.waBtn}>
+              <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+              <Text style={s.waText}>{`Share on WhatsApp (${all.length})`}</Text>
+            </Pressable>
+          ) : null}
           <Pressable testID="inv-att-close" onPress={onClose} style={s.closeBtn}>
             <Text style={s.closeText}>Close</Text>
           </Pressable>
@@ -148,6 +157,8 @@ const s = StyleSheet.create({
   thumbImg: { width: "100%", height: "100%" },
   removeBtn: { position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.error, alignItems: "center", justifyContent: "center" },
   empty: { color: colors.muted, fontSize: 13 },
+  waBtn: { marginTop: spacing.md, backgroundColor: "#128C7E", borderRadius: radius.md, minHeight: 46, flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" },
+  waText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
   closeBtn: { marginTop: spacing.md, backgroundColor: colors.brand, borderRadius: radius.md, minHeight: 46, alignItems: "center", justifyContent: "center" },
   closeText: { color: colors.onBrand, fontWeight: "800", fontSize: 15 },
 });
