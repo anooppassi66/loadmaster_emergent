@@ -4500,3 +4500,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Customer ledger GST invoice cards (3+ items) — View/Hide Items expandable list (name, qty × rate, qty×rate amount, no GST).
 - Jun 2026: View Items now for 1+ items; 2+ items show 'Items Total (excl. GST)' + 'GST' summary.
 - Jun 2026: Invoice attachments popup — 'Share on WhatsApp (n)' shares all POD/Bill photos as ONE PDF (one photo per A4 page, captioned).
+- Jun 2026: Statement PDFs forced A4 portrait (@page + printToFileAsync 595x842); GST statement table uses % widths + print container padding 0 so right columns no longer cut.

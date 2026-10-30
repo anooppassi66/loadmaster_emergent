@@ -87,7 +87,7 @@ export async function writeNamedPdf(
 }
 
 async function writeNamedPdfInner(html: string, filename: string): Promise<string> {
-  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  const { uri } = await Print.printToFileAsync({ html, base64: false, width: 595, height: 842 });
   try {
     const dir = FileSystem.cacheDirectory;
     if (!dir) return uri;
@@ -399,6 +399,7 @@ export function buildLedgerHTML(input: {
   .footer .wm { color: #64748B; font-weight: 500; letter-spacing: 0.3px; font-size: 10px; border: 1px solid #CBD5E1; border-radius: 6px; padding: 3px 10px; white-space: nowrap; }
   .save-btn { position: fixed; bottom: 14px; right: 14px; background: #1A365D; color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
   @media print { .save-btn { display: none; } }
+  @page { size: A4 portrait; margin: 10mm; }
 </style>
 </head>
 <body>
@@ -647,7 +648,15 @@ export function buildGstStatementHTML(input: {
     .summary { margin-left: 0; }
     .stmt th, .stmt td { padding: 6px 5px; font-size: 10.5px; }
   }
-  @media print { .save-btn { display: none; } body { font-size: 11.5px; } }
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  table.stmt { table-layout: fixed; }
+  .stmt td, .stmt th { word-wrap: break-word; overflow-wrap: anywhere; }
+  @media print {
+    .save-btn { display: none; }
+    html, body { width: auto; font-size: 11px; }
+    .container { padding: 0; max-width: none; width: 100%; }
+    .stmt th, .stmt td { padding: 6px 6px; font-size: 10.5px; }
+  }
 </style>
 </head>
 <body>
@@ -691,12 +700,12 @@ export function buildGstStatementHTML(input: {
     <table class="stmt">
       <thead>
         <tr>
-          <th style="width:100px;">Date</th>
-          <th style="width:110px;">Transactions</th>
-          <th>Details</th>
-          <th class="amt" style="width:110px;">Amount</th>
-          <th class="amt" style="width:110px;">Payments</th>
-          <th class="amt" style="width:120px;">Balance</th>
+          <th style="width:14%;">Date</th>
+          <th style="width:15%;">Transactions</th>
+          <th style="width:29%;">Details</th>
+          <th class="amt" style="width:14%;">Amount</th>
+          <th class="amt" style="width:14%;">Payments</th>
+          <th class="amt" style="width:14%;">Balance</th>
         </tr>
       </thead>
       <tbody>${bodyRows.join("")}</tbody>
