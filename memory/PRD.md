@@ -4503,3 +4503,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Statement PDFs forced A4 portrait (@page + printToFileAsync 595x842); GST statement table uses % widths + print container padding 0 so right columns no longer cut.
 - Jun 2026: All generated PDFs get OpenAction /Fit + SinglePage (pdf-lib, fitWholePage in writeNamedPdfInner) so viewers open the whole A4 page.
 - Jun 2026: Registration split into Step1 register (no plan) → /register-subscription (biz card edit, plan cards, summary GST Included, fixed PROCEED TO PAY) → success (txn, plan, start, expiry). Backend /billing/register-select; pending login → 402 → subscription page.
+- Jun 2026: RecoveryGate removed (Forgot PIN = Gmail OTP). New self-registered admins (needsBusinessSetup) get one-time /business-setup → Dashboard. OTP email failures return 503; forgot OTP stored only after send.

@@ -349,6 +349,9 @@ class User(BaseModel):
     # `subscriptionExpiresAt` has passed. Super Admin can toggle this
     # off per-user to grace-period an admin without revoking access.
     subscriptionAutoDisable: Optional[bool] = True
+    # True only for self-registered Admins until they finish the
+    # first-time Business Details setup (never set for older accounts).
+    needsBusinessSetup: Optional[bool] = None
     # Plan the admin picked on the Registration page (trial | six_months |
     # yearly). Only a request — the Super Admin assigns the real plan on
     # activation, so the validity starts on the approval day.
@@ -412,6 +415,7 @@ class UserPatch(BaseModel):
     subscriptionStartAt: Optional[str] = None
     subscriptionExpiresAt: Optional[str] = None
     subscriptionAutoDisable: Optional[bool] = None
+    needsBusinessSetup: Optional[bool] = None
     driverId: Optional[str] = None
 
 
@@ -1775,7 +1779,7 @@ async def _send_pin_reset_email(to_email: str, code: str, user_name: str) -> Non
         )
         if r.status_code >= 400:
             logging.warning("Resend send failed: %s %s", r.status_code, r.text[:400])
-            raise HTTPException(status_code=502, detail="Could not send OTP email")
+            raise HTTPException(status_code=503, detail="Could not send the OTP email right now. Please try again in a minute.")
 
 
 def _forgot_otp_doc_id(gmail: str) -> str:
@@ -1836,6 +1840,8 @@ async def forgot_send_otp(body: ForgotOtpSendIn):
         if wait > 0:
             raise HTTPException(429, f"Please wait {wait}s before resending the OTP.")
     code = _gen_otp()
+    # Send FIRST — a failed email must not start the resend cooldown.
+    await _send_pin_reset_email(gmail, code, user.get("name") or "")
     await db.otp_codes.update_one(
         {"_id": doc_id},
         {
@@ -1851,7 +1857,6 @@ async def forgot_send_otp(body: ForgotOtpSendIn):
         },
         upsert=True,
     )
-    await _send_pin_reset_email(gmail, code, user.get("name") or "")
     return {
         "ok": True,
         "gmailMasked": _mask_email(gmail),
@@ -2024,6 +2029,7 @@ async def create_user(
     # verified Free Trial path below may activate them.
     if body.role == "admin" and not actor:
         payload["status"] = "pending"
+        payload["needsBusinessSetup"] = True
     auto_trial = False
     gmail_verified = False
     if not by_super and body.role == "admin" and body.gmail and not actor:
@@ -2139,7 +2145,12 @@ async def update_user(
         # Admins can't change their own feature access / business type.
         if actor["id"] == uid:
             raw.pop("permissions", None)
-            raw.pop("businessType", None)
+            # Business type is editable once — during first-time setup.
+            if not target.get("needsBusinessSetup"):
+                raw.pop("businessType", None)
+            # The setup flag can only be cleared, never re-armed.
+            if raw.get("needsBusinessSetup"):
+                raw.pop("needsBusinessSetup", None)
         # Only the Super Admin may activate/reject accounts or grant the
         # admin / super_admin roles.
         if "status" in raw and raw.get("status") != target.get("status"):
@@ -4109,7 +4120,7 @@ async def _send_otp_email(to_email: str, code: str) -> None:
                     detail = f"Email service error: {msg[:180]}"
             except Exception:
                 pass
-            raise HTTPException(status_code=502, detail=detail)
+            raise HTTPException(status_code=503, detail=detail)
 
 
 def _norm_email(v: str) -> str:
@@ -4345,7 +4356,7 @@ async def _send_2fa_email(to_email: str, code: str, user_name: str) -> None:
         )
         if r.status_code >= 400:
             logging.warning("2FA send failed: %s %s", r.status_code, r.text[:300])
-            raise HTTPException(status_code=502, detail="Could not send 2FA code")
+            raise HTTPException(status_code=503, detail="Could not send the 2FA code right now. Please try again in a minute.")
 
 
 class TwoFaSendIn(BaseModel):

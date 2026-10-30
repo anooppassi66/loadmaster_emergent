@@ -481,6 +481,8 @@ export type User = {
   subscriptionExpiresAt?: string | null;
   /** Auto-block sign-in on expiry. Defaults to `true` on the server. */
   subscriptionAutoDisable?: boolean;
+  /** Self-registered Admin who hasn't finished first-time Business Setup. */
+  needsBusinessSetup?: boolean | null;
   /** Plan picked on the Registration page — a request only; the Super
    *  Admin assigns the real plan when activating. */
   requestedPlan?: SubscriptionPlan | null;

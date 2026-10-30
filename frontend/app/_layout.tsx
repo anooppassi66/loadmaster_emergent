@@ -25,7 +25,6 @@ import { ActionPopupHost } from "../src/ActionPopup";
 import { OverlayOutlet } from "../src/OverlayPortal";
 import { AuthProvider, useAuth } from "../src/auth";
 import { AppLockGate } from "../src/AppLock";
-import { RecoveryGate } from "../src/RecoveryGate";
 
 LogBox.ignoreAllLogs(true);
 
@@ -261,6 +260,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
         }
         return;
       }
+      // First-time Business Setup — new self-registered Admins only. The
+      // flag lives on the user record, so it survives logout / restart.
+      if (user.role === "admin" && user.needsBusinessSetup) {
+        if (first !== "business-setup") router.replace("/business-setup");
+        return;
+      }
       if (user.role === "supervisor") {
         // Supervisors see Home + Trips + Drivers tabs, plus a few
         // permission-gated side routes. Customers tab and per-customer
@@ -426,7 +431,6 @@ export default function RootLayout() {
             <StatusBar style="light" backgroundColor="transparent" translucent />
             <AuthGate>
               <AppLockGate>
-              <RecoveryGate>
               <OfflineBanner />
               <Stack
                 screenOptions={{
@@ -475,8 +479,8 @@ export default function RootLayout() {
                 <Stack.Screen name="driver-allowances" options={{ presentation: "card" }} />
                 <Stack.Screen name="create-new-trip" options={{ presentation: "card" }} />
                 <Stack.Screen name="subscribe" options={{ presentation: "card", gestureEnabled: false }} />
+                <Stack.Screen name="business-setup" options={{ presentation: "card", gestureEnabled: false }} />
               </Stack>
-              </RecoveryGate>
               </AppLockGate>
             </AuthGate>
             </>
