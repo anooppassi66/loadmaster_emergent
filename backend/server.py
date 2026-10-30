@@ -1513,6 +1513,9 @@ async def signin(body: SignInIn):
         if req and float(req.get("price") or 0) > 0 and _rzp_keys():
             # Self-serve: they just need to finish paying.
             raise HTTPException(402, "PAYMENT_PENDING: Complete the payment for your plan to activate your account.")
+        if not req and match.get("role") == "admin" and match.get("gmailVerified"):
+            # Registered (Step 1) but no plan chosen yet → Subscription step.
+            raise HTTPException(402, "PAYMENT_PENDING: Choose a subscription plan to activate your account.")
         raise HTTPException(
             403,
             "Your account is awaiting Super Admin approval. Please try again once activated.",
@@ -2022,6 +2025,14 @@ async def create_user(
     if body.role == "admin" and not actor:
         payload["status"] = "pending"
     auto_trial = False
+    gmail_verified = False
+    if not by_super and body.role == "admin" and body.gmail and not actor:
+        from datetime import datetime as _dt0, timezone as _tz0
+        _ver = await db.otp_verified.find_one({"_id": _norm_email(body.gmail)})
+        _vat = (_ver or {}).get("at")
+        if isinstance(_vat, _dt0) and _vat.tzinfo is None:
+            _vat = _vat.replace(tzinfo=_tz0.utc)
+        gmail_verified = bool(_vat and _dt0.now(_tz0.utc) - _vat < timedelta(minutes=30))
     if (
         not by_super
         and body.role == "admin"
@@ -2052,6 +2063,10 @@ async def create_user(
     u = User(**payload)
     doc = u.model_dump()
     doc["phoneNorm"] = p
+    if gmail_verified:
+        # Lets the Subscription step (after Registration) start a Free
+        # Trial — the Gmail OTP was proven when the account was created.
+        doc["gmailVerified"] = True
     await db.users.insert_one(doc)
     # The verified-Gmail marker is single-use, whatever plan was chosen.
     if body.role == "admin" and body.gmail and not by_super:
@@ -2980,17 +2995,24 @@ async def billing_register_link(body: RegisterPayIn, request: Request):
         raise HTTPException(400, "Please choose an available paid plan")
     # One open checkout at a time: cancel older unpaid links so the user
     # can never pay twice for the same registration.
+    await _cancel_open_register_orders(user, keys)
+    return await _create_payment_link(user, plan, request, keys)
+
+
+async def _cancel_open_register_orders(user: Dict[str, Any], keys: Any) -> None:
+    """Cancel a pending Admin's unpaid Razorpay links (raises if one of
+    them was in fact paid meanwhile — the account is active then)."""
     async for o in db.billing_orders.find({"userId": user["id"], "status": "created"}, {"_id": 0}):
         o = await _check_order(o)
         if o.get("status") == "activated":
             raise HTTPException(400, "This account is already active. Please sign in.")
-        try:
-            async with httpx.AsyncClient(timeout=15) as c:
-                await c.post(f"{RZP_API}/payment_links/{o['linkId']}/cancel", auth=keys)
-        except Exception:
-            pass
+        if keys:
+            try:
+                async with httpx.AsyncClient(timeout=15) as c:
+                    await c.post(f"{RZP_API}/payment_links/{o['linkId']}/cancel", auth=keys)
+            except Exception:
+                pass
         await db.billing_orders.update_one({"id": o["id"], "status": "created"}, {"$set": {"status": "cancelled"}})
-    return await _create_payment_link(user, plan, request, keys)
 
 
 _REG_PAY_FAILS: Dict[str, tuple] = {}
@@ -3004,7 +3026,122 @@ async def billing_register_status(order_id: str):
     if not order:
         raise HTTPException(404, "Payment not found")
     order = await _check_order(order)
-    return {"status": order.get("status"), "planName": order.get("planName")}
+    out: Dict[str, Any] = {"status": order.get("status"), "planName": order.get("planName")}
+    if order.get("status") == "activated":
+        u = await db.users.find_one({"id": order["userId"]}, {"_id": 0, "subscriptionStartAt": 1, "subscriptionExpiresAt": 1})
+        out.update({
+            "transactionId": order.get("paymentId"),
+            "amount": order.get("price"),
+            "startAt": (u or {}).get("subscriptionStartAt"),
+            "expiresAt": (u or {}).get("subscriptionExpiresAt"),
+        })
+    return out
+
+
+class RegisterSelectIn(BaseModel):
+    phone: str
+    pin: str
+    plan: Optional[str] = None
+    businessName: Optional[str] = None
+    businessType: Optional[str] = None
+
+
+async def _auth_pending_admin(phone: str, pin: str) -> Dict[str, Any]:
+    """Phone + PIN proof for a just-registered (pending) Admin, with the
+    same 5-tries / 15-minute brute-force lock as the payment link."""
+    p = re.sub(r"\D", "", phone or "")[-10:]
+    fails = _REG_PAY_FAILS.get(p)
+    if fails and fails[0] >= 5 and datetime.now(timezone.utc) < fails[1]:
+        raise HTTPException(429, "Too many wrong PINs. Try again in 15 minutes.")
+    user = await db.users.find_one({"phoneNorm": p, "role": "admin"})
+    if not user or not user_matches_pin(user, pin):
+        n = (fails[0] if fails and datetime.now(timezone.utc) < fails[1] else 0) + 1
+        _REG_PAY_FAILS[p] = (n, datetime.now(timezone.utc) + timedelta(minutes=15))
+        raise HTTPException(401, "Invalid phone or PIN")
+    _REG_PAY_FAILS.pop(p, None)
+    return user
+
+
+@api.post("/billing/register-select")
+async def billing_register_select(body: RegisterSelectIn):
+    """Subscription step after Registration. Returns the pending Admin's
+    business details; optionally edits them and/or records the chosen
+    plan. A ₹0 plan (Free Trial) activates here — once per Gmail / phone /
+    business, and only for a Gmail proven by OTP at Registration. Paid
+    plans activate only after Razorpay confirms (see register-link)."""
+    user = await _auth_pending_admin(body.phone, body.pin)
+    if user.get("status") != "pending":
+        raise HTTPException(400, "This account is already active. Please sign in.")
+    upd: Dict[str, Any] = {}
+    if body.businessName is not None and body.businessName.strip():
+        upd["businessName"] = body.businessName.strip()
+    if body.businessType and body.businessType != user.get("businessType"):
+        if body.businessType not in ("vehicle_owner", "material_supplier", "both"):
+            raise HTTPException(400, "Invalid business type")
+        upd["businessType"] = body.businessType
+        upd["permissions"] = biz_default_permissions(body.businessType)
+    biz_name = upd.get("businessName", user.get("businessName"))
+    biz_type = upd.get("businessType", user.get("businessType"))
+    # A plan of another Business Type no longer fits — drop it.
+    if "businessType" in upd and user.get("requestedPlanBusinessType") and user["requestedPlanBusinessType"] != biz_type:
+        upd.update({"requestedPlan": None, "requestedPlanName": None, "requestedPlanPrice": None,
+                    "requestedPlanDays": None, "requestedPlanBusinessType": None})
+    plan = None
+    if body.plan:
+        plan = await _check_requested_plan(body.plan, user.get("gmail"), user.get("phone"), biz_name, biz_type)
+        upd.update({
+            "requestedPlan": plan["key"],
+            "requestedPlanName": plan.get("displayName") or plan.get("name"),
+            "requestedPlanPrice": float(plan.get("price") or 0),
+            "requestedPlanDays": _plan_days(plan),
+            "requestedPlanBusinessType": plan.get("businessType"),
+        })
+        if float(plan.get("price") or 0) == 0:
+            if not user.get("gmailVerified"):
+                raise HTTPException(400, "Free Trial needs a verified Gmail. Please choose a paid plan.")
+            days = _plan_days(plan)
+            start = datetime.now(timezone.utc)
+            upd.update({
+                "status": "active",
+                "subscriptionPlan": plan["key"],
+                "subscriptionStartAt": start.isoformat(),
+                "subscriptionExpiresAt": (start + timedelta(days=days)).isoformat(),
+                "subscriptionPlanName": plan.get("displayName") or plan.get("name"),
+                "subscriptionPrice": 0.0,
+                "subscriptionDays": days,
+                "subscriptionAutoDisable": True,
+            })
+    if upd:
+        # Business type change or Free Trial → old unpaid checkouts must
+        # never activate a plan later.
+        if "businessType" in upd or upd.get("status") == "active":
+            await _cancel_open_register_orders(user, _rzp_keys())
+        upd["updatedAt"] = now_iso()
+        # Atomic on status so two taps can't both activate.
+        res = await db.users.update_one({"id": user["id"], "status": "pending"}, {"$set": upd})
+        if res.matched_count == 0:
+            raise HTTPException(400, "This account is already active. Please sign in.")
+    user = await db.users.find_one({"id": user["id"]}, {"_id": 0})
+    if plan is not None and user.get("status") == "active" and float(plan.get("price") or 0) == 0:
+        await db.subscription_history.insert_one({
+            "id": str(uuid.uuid4()), "userId": user["id"], "action": "assign",
+            "plan": user["subscriptionPlan"], "planName": user.get("subscriptionPlanName"),
+            "price": 0.0, "days": user.get("subscriptionDays"),
+            "startAt": user["subscriptionStartAt"], "expiresAt": user["subscriptionExpiresAt"],
+            "at": now_iso(), "actorId": user["id"], "source": "auto_trial",
+            "reason": "Free Trial activated at the Subscription step",
+        })
+        await _register_trial(user, user["id"])
+    return {
+        "status": user.get("status"),
+        "name": user.get("name"),
+        "businessName": user.get("businessName"),
+        "businessType": user.get("businessType"),
+        "requestedPlan": user.get("requestedPlan"),
+        "subscriptionPlanName": user.get("subscriptionPlanName"),
+        "subscriptionStartAt": user.get("subscriptionStartAt"),
+        "subscriptionExpiresAt": user.get("subscriptionExpiresAt"),
+    }
 
 
 @api.get("/billing/all-orders")

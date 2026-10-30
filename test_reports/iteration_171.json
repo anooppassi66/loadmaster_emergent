@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the redesigned Registration (Step 1, no plan) -> Subscription (Step 2) -> Success (Step 3) flow on backend and frontend. Backend: 14/14 pytest checks pass. Covered: Step 1 creates a pending admin with no plan and gmailVerified=true, and the otp_verified marker is used up. register-select returns the profile, gives 401 for a wrong PIN, locks with 429 after 5 wrong PINs, and gives 400 for an active admin. Editing the business name and type works; a type change resets requestedPlan and the default permissions. A plan of another business type gives 400, and an invalid type gives 400. A Free Trial needs gmailVerified, activates only once (same business name is blocked by the trial registry), and 4 concurrent calls give exactly 1 activation, 1 trial_registry row and 1 history row. Sign-in for a pending verified admin with no plan gives 402 PAYMENT_PENDING; with an unpaid paid plan it gives 402 'Complete the payment'; an unverified admin with no plan gets 403. register-link creates a LIVE checkout (amount 2499) and cancels the older one. register-status returns status 'created' with no transactionId or dates, and 404 for an unknown id. Ravi's active login still works. Frontend at 390px: the register form has no plan or pay fields. Filling the form and entering the OTP lands on /register-subscription showing 'Welcome, Arjun!', the LoadMaster wordmark, the step indicator, the Business Details card, the 3 vehicle_owner plans and the Payment Summary. The button reads 'START FREE TRIAL' for the trial and 'PROCEED TO PAY ₹6,999' for the yearly plan, with GST 'Included'. The Edit sheet saves a new name and type material_supplier and reloads the material_supplier plans. The paid plan opens the RegisterPaymentSheet (register-link was MOCKED in the browser, so no live link was made from the UI), and 'Pay later' closes it. Logging in again as the pending user with an unpaid paid plan routes to /register-subscription. START FREE TRIAL shows the success card (Plan, Start, Expiry, no Txn row). rs-continue goes to the dashboard (session token set; the existing recovery-question prompt appears). A pending account with no plan logging in at 820px is routed to /register-subscription with a 2-column plan grid and no horizontal overflow. Opening /register-subscription directly with no pending state redirects to /login. Active admin Ravi's login goes straight to the dashboard. No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/billing/register-select", "issue": "Changing the businessType, or activating a Free Trial, does not cancel the user's open register checkouts (billing_orders status 'created'). Example: the user opens a vehicle_owner_yearly checkout, taps 'Pay later', then switches to Material Supplier (or starts the trial). The old LIVE Razorpay link stays payable, and _check_order will still activate the old-type plan if it is paid later (at sign-in or register-status). Fix: cancel open register orders (the same loop as register-link) when the businessType changes or a trial activates."},
+      {"endpoint": "POST /api/users (anonymous admin)", "issue": "Anonymous admin creation does not require a verified Gmail OTP. Such accounts get no gmailVerified flag, so login gives 403 'awaiting Super Admin approval' instead of reaching the Subscription step. This is probably pre-existing, but these accounts can still pick a paid plan via register-select, so it is an inconsistent state."},
+      {"endpoint": "Email provider", "issue": "Rapid registrations hit the email provider limit (429 'email rate limit exceeded'). This affects send-otp and the Super Admin notification email; it is not a code bug."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/register-subscription", "issues": [
+        "The 'OTP sent to …' toast from register-admin carries over onto the Subscription header and covers the wordmark for a few seconds.",
+        "The Free Trial plan is still shown and pre-selected as 'Recommended' for users who have already used a trial; they only find out from a 400 toast after tapping START FREE TRIAL.",
+        "When a plan card is scrolled into view, its lower part can sit under the fixed bottom bar, so taps near the card's bottom edge land on the bar area (the 140px padding is fine once scrolled further).",
+        "The Edit button is 63x36 (it has hitSlop 10, so this is acceptable)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter171_register_subscription.py", "/app/backend/tests/iter171_ui_seed.py", "/app/test_reports/pytest/iter171.xml"],
+  "action_items": [
+    "register-select: when businessType changes or a ₹0 trial activates, cancel the user's open register billing_orders/Razorpay links (reuse the cancel loop from register-link).",
+    "Optional UX: hide or disable the Free Trial card (or show 'already used') when the trial is not eligible; dismiss toasts when navigating to /register-subscription.",
+    "One LIVE Razorpay payment link (₹2,499, TEST_ user, material_supplier_six_months) from the first pytest run was left open because its order record was deleted during cleanup. It expires on its own; cancel it from the Razorpay dashboard if you want. The test cleanup now cancels open links before deleting orders."
+  ],
+  "critical_code_review_comments": [
+    "Free Trial activation is atomic on status=pending, and concurrency testing confirmed a single activation.",
+    "The pending registration is held only in memory, so a web refresh on /register-subscription goes to /login. This is by design; logging in routes back via 402.",
+    "Sign-in returns 402 for a pending user with no plan only when gmailVerified is set; older pending admins without the flag get 403."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter171_register_subscription.py", "/app/backend/tests/iter171_ui_seed.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "TEST_ pending admins were created and then cleaned up (users, otp_codes, otp_verified, trial_registry, subscription_history, billing_orders). No TEST_ data is left in the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: set -a; . /app/frontend/.env; . /app/backend/.env; set +a; pytest tests/test_iter171_register_subscription.py. The tests seed otp_codes directly and then call verify-otp, which avoids the email rate limit. Creating files inside /app/backend triggers a uvicorn reload, so expect brief 502s. For UI registration, mock send-otp with page.route and run 'python iter171_ui_seed.py loop <gmail>' in the background to seed code 123456. Mock /api/billing/register-link in the browser so no live links are created. The UI accounts are 7088123401/4321 and 7088123402/5678; remove them with 'python iter171_ui_seed.py cleanup'. Sign-in is POST /api/signin (not /api/auth/signin).",
+  "rca_of_issue": ""
+}

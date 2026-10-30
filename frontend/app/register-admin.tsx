@@ -14,17 +14,11 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { addUser, commitSignIn } from "../src/store";
-import { fullResync } from "../src/sync";
-import { useAuth } from "../src/auth";
-import type { User } from "../src/types";
-import { setSessionToken } from "../src/sessionToken";
-import { RegisterPaymentSheet } from "../src/RegisterPaymentSheet";
+import { addUser } from "../src/store";
+import { setPendingRegistration } from "../src/pendingRegistration";
 import { colors, radius, spacing } from "../src/theme";
 import { ActionSheet } from "../src/ActionSheet";
 import { useToast } from "../src/Toast";
-import { apiGetSubscriptionPlans, apiSignIn, plansForBiz, setApiSession, type SubPlanInfo } from "../src/api";
-import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 
 // LoadMaster brand colours for the registration-success popup (client
 // request, Oct 2026) — navy/amber brand literals, identical everywhere.
@@ -48,25 +42,6 @@ const LM_AMBER = "#F59E0B";
 export default function RegisterAdminScreen() {
   const router = useRouter();
   const toast = useToast();
-  const { refresh, markSessionUnlocked } = useAuth();
-  // Set when a Free Trial was auto-activated (no approval needed).
-  const [trialUser, setTrialUser] = useState<User | null>(null);
-  // Razorpay checkout for paid plans picked at Registration.
-  const [payOpen, setPayOpen] = useState(false);
-  // Server sign-in (issues the session token) once the account is live.
-  const signInLive = async () => {
-    try {
-      const su = await apiSignIn(phone.trim(), pin.trim());
-      if (su?.sessionToken && (su.status || "active") === "active" && su.subscriptionExpiresAt) {
-        await setSessionToken(su.sessionToken);
-        setApiSession(su.sessionToken);
-        delete su.sessionToken;
-        setTrialUser(su as User);
-      }
-    } catch {
-      /* offline / still pending — falls back to the pending message */
-    }
-  };
   const insets = useSafeAreaInsets();
 
   // Responsive geometry mirrors the Login screen so both auth flows
@@ -121,36 +96,9 @@ export default function RegisterAdminScreen() {
     phone?: string;
     pin?: string;
     pin2?: string;
-    plan?: string;
   }>({});
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Creating account...");
-
-  // Subscription plans (prices managed by the Super Admin on the backend).
-  const [plans, setPlans] = useState<SubPlanInfo[]>([]);
-  const [plansLoading, setPlansLoading] = useState(true);
-  const [plansErr, setPlansErr] = useState<string | undefined>(undefined);
-  const [planKey, setPlanKey] = useState("");
-  const [planOpen, setPlanOpen] = useState(false);
-  const chosenPlan = plans.find((p) => p.key === planKey);
-  const loadPlans = async () => {
-    setPlansLoading(true);
-    setPlansErr(undefined);
-    try {
-      const r = await apiGetSubscriptionPlans();
-      setPlans((r.plans || []).filter((p) => p.enabled));
-    } catch {
-      setPlansErr("Couldn't load plans. Check your internet and try again.");
-    } finally {
-      setPlansLoading(false);
-    }
-  };
-  useEffect(() => {
-    apiGetSubscriptionPlans()
-      .then((r) => setPlans((r.plans || []).filter((p) => p.enabled)))
-      .catch(() => setPlansErr("Couldn't load plans. Check your internet and try again."))
-      .finally(() => setPlansLoading(false));
-  }, []);
 
   // OTP modal state
   const [otpOpen, setOtpOpen] = useState(false);
@@ -161,8 +109,6 @@ export default function RegisterAdminScreen() {
   const [otpVerifying, setOtpVerifying] = useState(false);
   useLoadingPopup(otpVerifying, "Verifying OTP...");
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
-  // "Pending activation" success dialog shown after the admin is created.
-  const [pendingOpen, setPendingOpen] = useState(false);
 
   // Countdown for the expiry / resend cooldown.
   useEffect(() => {
@@ -186,7 +132,6 @@ export default function RegisterAdminScreen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           gmail: gmail.trim(),
-          requestedPlan: planKey,
           phone: phone.trim(),
           businessName: businessName.trim(),
           businessType: bizType,
@@ -241,21 +186,11 @@ export default function RegisterAdminScreen() {
         gmail: gmail.trim(),
         businessName: businessName.trim(),
         businessType: bizType,
-        requestedPlan: planKey,
       } as any);
-      // Free Trial goes live instantly on the server — sign in through the
-      // server (issues the session token) so the user can jump straight
-      // into the Dashboard.
-      if (chosenPlan && chosenPlan.price === 0) {
-        await signInLive();
-      }
-      // Paid plan → Razorpay checkout first; the account activates only
-      // after the server verifies the payment.
-      if (chosenPlan && chosenPlan.price > 0) {
-        setPayOpen(true);
-        return;
-      }
-      setPendingOpen(true);
+      // Step 2 — choose a plan on the Subscription page (no plan or
+      // payment on Registration any more).
+      setPendingRegistration({ phone: phone.trim(), pin: pin.trim(), name: name.trim() });
+      router.replace("/register-subscription");
     } catch (e: any) {
       const msg: string = e?.message || "Failed to create account";
       toast.show(msg, "error");
@@ -276,7 +211,6 @@ export default function RegisterAdminScreen() {
       errs.gmail = "Enter a valid Gmail address";
     if (!/^\d{10}$/.test(phone.replace(/\D/g, "")))
       errs.phone = "Enter a 10-digit phone number";
-    if (!chosenPlan) errs.plan = "Please select a subscription plan";
     if (!/^\d{4}$/.test(pin)) errs.pin = "PIN must be 4 digits";
     if (pin !== pin2) errs.pin2 = "PINs do not match";
     setErrors(errs);
@@ -287,7 +221,6 @@ export default function RegisterAdminScreen() {
         errs.name ||
         errs.gmail ||
         errs.phone ||
-        errs.plan ||
         errs.pin ||
         errs.pin2;
       if (first) toast.show(first, "error");
@@ -446,50 +379,6 @@ export default function RegisterAdminScreen() {
               maxLength={10}
               error={errors.phone}
             />
-            {/* Subscription plan — required. Prices come from the backend
-                (Super Admin edits them); the sheet opens from the bottom. */}
-            <View style={{ marginBottom: spacing.md }}>
-              <Text style={styles.fieldLabel}>Subscription Plan *</Text>
-              <Pressable
-                testID="ra-plan"
-                onPress={() => {
-                  if (!bizType) {
-                    setErrors((e) => ({ ...e, businessType: "Select your business type first to see its plans" }));
-                    return;
-                  }
-                  setPlanOpen(true);
-                  if (!plans.length) loadPlans();
-                }}
-                style={[
-                  styles.inputRow,
-                  errors.plan ? { borderColor: colors.error } : null,
-                ]}
-              >
-                <Ionicons
-                  name="ribbon-outline"
-                  size={18}
-                  color={colors.onSurface}
-                  style={{ marginRight: spacing.sm }}
-                />
-                <Text
-                  style={[
-                    styles.input,
-                    chosenPlan
-                      ? { fontWeight: "400" }
-                      : { color: colors.muted, fontWeight: "400" },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {chosenPlan
-                    ? `${chosenPlan.displayName} · ${fmtRupees(chosenPlan.price)}`
-                    : "Select subscription plan"}
-                </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-              </Pressable>
-              {errors.plan ? (
-                <Text style={styles.errorText}>{errors.plan}</Text>
-              ) : null}
-            </View>
             <IconField
               testID="ra-pin"
               label="Set 4 Digit PIN"
@@ -570,30 +459,12 @@ export default function RegisterAdminScreen() {
           testID: `ra-biztype-${b.key}`,
           onPress: () => {
             setBizType(b.key);
-            // Plans differ per Business Type — drop a plan of another type.
-            const cur = plans.find((p) => p.key === planKey);
-            if (cur?.businessType && cur.businessType !== b.key) setPlanKey("");
             setBizPickerOpen(false);
             setErrors((e) => ({ ...e, businessType: undefined }));
           },
         }))}
       />
 
-      {/* OTP verification modal — appears after tapping Send OTP. */}
-      <PlanPickerSheet
-        visible={planOpen}
-        plans={plansForBiz(plans, bizType)}
-        loading={plansLoading}
-        error={plansErr}
-        onRetry={loadPlans}
-        initial={planKey}
-        onClose={() => setPlanOpen(false)}
-        onSelect={(p) => {
-          setPlanKey(p.key);
-          setErrors((e) => ({ ...e, plan: undefined }));
-          setPlanOpen(false);
-        }}
-      />
       <Modal
         avoidKeyboard
         statusBarTranslucent
@@ -671,111 +542,8 @@ export default function RegisterAdminScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-
-      {/* Post-registration confirmation — pending Super Admin activation.
-          Redesigned (client request, Oct 2026): LoadMaster wordmark,
-          simple pending clock icon, navy/amber/white brand colours,
-          prominent Back to Login button. */}
-      <RegisterPaymentSheet
-        visible={payOpen}
-        phone={phone.trim()}
-        pin={pin.trim()}
-        onPaid={async () => {
-          setPayOpen(false);
-          await signInLive();
-          setPendingOpen(true);
-        }}
-        onClose={() => {
-          // Pay later → account stays pending (shown as awaiting).
-          setPayOpen(false);
-          setPendingOpen(true);
-        }}
-      />
-      <Modal
-        statusBarTranslucent
-        navigationBarTranslucent
-        transparent
-        visible={pendingOpen}
-        animationType="fade"
-        onRequestClose={() => setPendingOpen(false)}
-      >
-        <View style={styles.otpBackdrop}>
-          <View style={[styles.otpCard, styles.pendingCard]}>
-            {/* LoadMaster wordmark — text-rendered so it stays crisp at
-                every device density; navy "Load" + amber "Master". */}
-            <Text style={styles.pendingWordmark} maxFontSizeMultiplier={1.2}>
-              <Text style={{ color: LM_NAVY }}>Load</Text>
-              <Text style={{ color: LM_AMBER }}>Master</Text>
-            </Text>
-
-            {/* Simple pending indicator — clock in a soft amber disc,
-                tells the user approval is pending at a glance. */}
-            <View style={styles.pendingIconDisc}>
-              <Ionicons
-                name={trialUser ? "checkmark-circle-outline" : "time-outline"}
-                size={36}
-                color={LM_AMBER}
-              />
-            </View>
-
-            <Text style={styles.pendingTitle} maxFontSizeMultiplier={1.3}>
-              {trialUser
-                ? (trialUser.subscriptionPrice || 0) > 0
-                  ? "Subscription Activated!"
-                  : "Free Trial Activated!"
-                : "Registration Successful!"}
-            </Text>
-            <Text style={styles.pendingSub} testID={trialUser ? "ra-trial-active" : undefined}>
-              {name.trim() ? `Thanks, ${name.trim().split(" ")[0]}! ` : ""}
-              {trialUser
-                ? `Your ${trialUser.subscriptionPlanName || "Free Trial"}${(trialUser.subscriptionPrice || 0) > 0 ? " plan" : ""} is active till ${fmtDay(trialUser.subscriptionExpiresAt)}. Start using LoadMaster right away.`
-                : "Your account is awaiting approval. You'll be able to log in once approved."}
-            </Text>
-
-            <Pressable
-              testID={trialUser ? "ra-trial-go-dashboard" : "ra-pending-go-login"}
-              onPress={async () => {
-                setPendingOpen(false);
-                if (trialUser) {
-                  await commitSignIn(trialUser);
-                  try {
-                    await fullResync();
-                  } catch {
-                    /* offline is ok */
-                  }
-                  await refresh();
-                  markSessionUnlocked();
-                  router.replace("/(tabs)");
-                  return;
-                }
-                router.replace("/login");
-              }}
-              style={({ pressed }) => [
-                styles.pendingBtn,
-                pressed && { opacity: 0.9 },
-              ]}
-            >
-              <Ionicons
-                name={trialUser ? "speedometer-outline" : "log-in-outline"}
-                size={18}
-                color="#FFFFFF"
-              />
-              <Text style={styles.pendingBtnText}>
-                {trialUser ? "Go to Dashboard" : "Back to Login"}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
-}
-
-/** DD/MM/YYYY for the trial-activated message. */
-function fmtDay(iso?: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 
 /**

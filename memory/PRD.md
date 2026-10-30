@@ -4502,3 +4502,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: Invoice attachments popup — 'Share on WhatsApp (n)' shares all POD/Bill photos as ONE PDF (one photo per A4 page, captioned).
 - Jun 2026: Statement PDFs forced A4 portrait (@page + printToFileAsync 595x842); GST statement table uses % widths + print container padding 0 so right columns no longer cut.
 - Jun 2026: All generated PDFs get OpenAction /Fit + SinglePage (pdf-lib, fitWholePage in writeNamedPdfInner) so viewers open the whole A4 page.
+- Jun 2026: Registration split into Step1 register (no plan) → /register-subscription (biz card edit, plan cards, summary GST Included, fixed PROCEED TO PAY) → success (txn, plan, start, expiry). Backend /billing/register-select; pending login → 402 → subscription page.

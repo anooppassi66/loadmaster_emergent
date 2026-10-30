@@ -24,7 +24,7 @@ export function RegisterPaymentSheet({
   visible: boolean;
   phone: string;
   pin: string;
-  onPaid: () => void;
+  onPaid: (orderId: string) => void;
   onClose: () => void;
 }) {
   const [link, setLink] = useState<Link | null>(null);
@@ -47,7 +47,7 @@ export function RegisterPaymentSheet({
       if (r.status === "activated") {
         stopPoll();
         setState((s) => {
-          if (s !== "paid") paidRef.current();
+          if (s !== "paid") paidRef.current(orderId);
           return "paid";
         });
       } else if (r.status === "cancelled" || r.status === "expired") {

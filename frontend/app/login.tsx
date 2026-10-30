@@ -26,7 +26,7 @@ import {
 import { fullResync } from "../src/sync";
 import { apiSend2fa, apiSignIn, apiVerify2fa, setApiSession } from "../src/api";
 import { setSessionToken } from "../src/sessionToken";
-import { RegisterPaymentSheet } from "../src/RegisterPaymentSheet";
+import { setPendingRegistration } from "../src/pendingRegistration";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
 import { colors, radius, spacing } from "../src/theme";
@@ -82,8 +82,6 @@ export default function LoginScreen() {
 
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
-  // Registered with a paid plan but payment not finished → checkout.
-  const [payOpen, setPayOpen] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [errors, setErrors] = useState<{ phone?: string; pin?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -265,7 +263,8 @@ export default function LoginScreen() {
       const raw = e?.message || "Phone number and PIN do not match";
       // Paid plan registered but not yet paid → let them pay right here.
       if (/PAYMENT_PENDING/.test(raw)) {
-        setPayOpen(true);
+        setPendingRegistration({ phone: phone.trim(), pin: pin.trim() });
+        router.push("/register-subscription");
         return;
       }
       const msg = raw;
@@ -364,17 +363,6 @@ export default function LoginScreen() {
           status bar overlays the sky — translucent bar, dark icons (the
           sky is light). */}
       <StatusBar style="dark" backgroundColor="transparent" translucent />
-      <RegisterPaymentSheet
-        visible={payOpen}
-        phone={phone.trim()}
-        pin={pin.trim()}
-        onPaid={() => {
-          setPayOpen(false);
-          // Account is live now — sign in normally.
-          onLogin();
-        }}
-        onClose={() => setPayOpen(false)}
-      />
       <KeyboardAwareScrollView
         // Production-grade keyboard handling (client request, Oct 2026):
         // when the keyboard opens for Phone/PIN the focused input is
