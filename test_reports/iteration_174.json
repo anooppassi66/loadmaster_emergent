@@ -1,0 +1,50 @@
+{
+  "summary": "Business Type lock and paid Business Upgrade. Backend: 13/13 new tests in test_iter174_business_upgrade.py pass. Covered: the quote endpoint returns already_upgraded, trial, expired and pricing correctly, and the pro-rata formula is right for VO 180d and MS 365d. upgrade-link returns 400 for non-eligible users. For eligible users it creates an order with kind=upgrade, toBusinessType=both, price=amount, days=0, and it cancels only older unpaid upgrade orders (renewal orders are untouched). Activation was simulated through server._activate_order_once and works: type becomes both, MS-off permissions turn on, Super-Admin-customised toggles are kept, dates and price are unchanged, and one action=upgrade history row is written. Calling it a second time changes nothing. Self PATCH of businessType is ignored, even with needsBusinessSetup true; Super Admin can still change it. test_iter172_business_setup.py was updated for the type lock and passes. iter171/172/173 regression: 34/35 pass; the only failure is the known APISERVER_KEY 503 on GST lookup. Every Razorpay LIVE link was cancelled (checked against the Razorpay API) and nothing was paid. Frontend at 390x844: the Profile biz-type row with lock, the upgrade card, and the sheet all render correctly in each state: eligible (calc ₹750, PAY button), trial, pricing, already upgraded. Business Setup shows the type read-only with a lock. PDF settings card is unchanged. KEY FINDING: with the current DB plan prices, NO real paid customer can upgrade. Both 6mo is ₹2499, VO 6mo ₹3999 and MS 6mo ₹2499. Both yearly is ₹4499, VO yearly ₹6999 and MS yearly ₹4499. So the quote always returns reason=pricing. No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/billing/upgrade-quote (config)", "issue": "With the current subscription_plans prices, every real VO or MS customer gets eligible=false reason=pricing, so the upgrade can never be bought. The Both plans cost the same as or less than the single-type plans (Both 6mo 2499 vs VO 3999 / MS 2499; Both 1y 4499 vs VO 6999 / MS 4499). The UI then says 'Upgrade price isn't set up yet', which is misleading. The Super Admin must raise the Both prices, or the product rule needs to change.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/billing/upgrade-quote, POST /api/billing/upgrade-link", "issue": "The actor is resolved only from the unauthenticated X-User-Id header (require_active_user); a Bearer token is not required. curl with only X-User-Id:<adminId> returns the quote, and the same works for creating or cancelling a victim's upgrade link. A Bearer-only request gets 403. Use session_user (Bearer) for billing endpoints. The same pattern already exists in /billing/create-link."},
+      {"endpoint": "_activate_order_once (upgrade branch)", "issue": "After an upgrade, subscriptionPlan, subscriptionPrice and subscriptionPlanName stay as the old VO/MS plan (by design, expiry unchanged). Renewal UIs that preselect the current plan could therefore offer a VO/MS plan that /billing/create-link now rejects ('not available for your Business Type'). Not verified end to end."},
+      {"endpoint": "GET /api/billing/upgrade-quote", "issue": "Legacy admins with businessType null (e.g. Ravi) get reason=unknown_type, so the card is hidden and the biz-type row shows '—'. These admins have no upgrade path. Probably acceptable."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "business-setup", "issues": ["The helper text 'Locked to your subscription. Upgrade anytime from Profile.' sits almost directly on top of the 'Owner Name *' label. Add about 8px bottom margin."]},
+      {"screen": "profile upgrade-sheet", "issues": ["The pricing-reason message 'Upgrade price isn't set up yet' is shown when the Both price is not higher than the current plan. Consider clearer copy."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter174_business_upgrade.py",
+    "/app/backend/tests/iter174_ui_seed.py",
+    "/app/backend/tests/test_iter172_business_setup.py",
+    "/app/test_reports/pytest/pytest_iter174.xml"
+  ],
+  "action_items": [
+    "Fix plan pricing so the 'both' plans cost more than the VO/MS plans of the same duration (Super Admin config or seed). Otherwise the upgrade feature can never be bought. Optionally make the copy for reason=pricing clearer.",
+    "Authenticate /billing/upgrade-quote and /billing/upgrade-link (and /billing/create-link) with the Bearer session (session_user) instead of the X-User-Id-only require_active_user.",
+    "Check that the renew/subscribe flow works for upgraded users whose subscriptionPlan is still a VO/MS plan key.",
+    "Minor: add spacing under the Business Type lock note on business-setup."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 4900 lines. It should be split into modules (billing, users, auth).",
+    "_cancel_open_register_orders calls Razorpay check and cancel one order at a time. If Razorpay returns 429, the error is swallowed and the order is still marked cancelled locally. Acceptable.",
+    "The backend maps a Razorpay 429 (rate limit) on link creation to a 502 'Could not start the payment'. This was seen while tests ran in parallel."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter174_business_upgrade.py (new)",
+    "/app/backend/tests/iter174_ui_seed.py (new)",
+    "/app/backend/tests/test_iter172_business_setup.py (updated for businessType lock)"
+  ],
+  "success_rate": {"backend": "100% (13/13 new; 34/35 regression, the failure is the known APISERVER_KEY GST 503)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "TEST_ admins were created directly in Mongo (ids prefixed TEST_ / TEST_ui174_, phones 71xxxxxxxx / 717400000x) and all were cleaned up. Every Razorpay link created was cancelled.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests with backend/.env exported and EXPO_PUBLIC_BACKEND_URL from frontend/.env. Use -n 0: pytest-xdist is enabled by default, and parallel runs hit Razorpay 429. Billing endpoints need the X-User-Id header. UI seed: python tests/iter174_ui_seed.py setup|cleanup (PIN 4321; set localStorage gsm:device_id=e2e-test-device-1 before login). Razorpay is LIVE, so never pay.",
+  "rca_of_issue": "Upgrade is never eligible for real customers because _upgrade_quote charges ceil((Both price − current price) × remaining ÷ total). The current Both prices are ≤ the VO/MS prices, so the amount is ≤ 0 and the reason is pricing."
+}

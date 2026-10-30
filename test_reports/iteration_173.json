@@ -1,0 +1,37 @@
+{
+  "summary": "Tested both features: Hide Used Trial and GSTIN Auto-Fill. Backend: 10/11 tests pass. trialUsed is false for a fresh TEST_ pending user. It is true when the user's gmail, phone or business name is already in trial_registry, and also when another user with the same gmail has a ₹0 plan. A trial-used user who picks the trial gets 400 and stays pending. CRITICAL: GST lookup cannot work because APISERVER_KEY is not in backend/.env or in the backend process env, so POST /api/gst/lookup returns 503 'GST lookup is not set up yet. Enter details manually.' PRD line 4448 still says 'KEY NOT YET PROVIDED'. The fill-from-GSTIN path was NOT verified (no provider calls were made, no quota used). Frontend (390x844): the fresh user sees the FREE Free Trial card, which is selected by default with the 'START FREE TRIAL' button. The trial-used user sees only the 6 Months and 1 Year plans; 6 Months (₹3,999) is selected by default and the button reads 'PROCEED TO PAY ₹3,999' (I did not pay). On /business-setup an invalid GSTIN pattern shows the field error 'Enter a valid 15-character GSTIN'. Typing Reliance 27AAACR5055K1Z7 shows the bs-gst-note 'Couldn't fetch details: GST lookup is not set up yet. Enter details manually.' After filling the address by hand, Save & Continue goes to the dashboard and business_settings is saved (address, gstin). Bug found: renaming the business on /register-subscription to one that already used the trial (same type) does not reload the plans, so Free Trial stays visible and selected.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/gst/lookup", "issue": "APISERVER_KEY is missing from /app/backend/.env and from the running backend process env, so every valid GSTIN gets 503 'GST lookup is not set up yet'. Auto-fill does not work at all.", "priority": "CRITICAL"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "register-subscription saveBusiness", "issue": "After editing only the Business Name (same type), the code calls setProfile(p) but does not re-filter plans with the new p.trialUsed. Renaming to a business that already used the trial keeps Free Trial visible and selected ('START FREE TRIAL'); the backend then rejects it with 400. The reverse case (renaming away from a used business) does not show the trial again either. Reference: /app/frontend/app/register-subscription.tsx:129-132", "testID": "rs-edit-save", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "GSTIN auto-fill", "issue": "Name and address are never filled because the backend returns 503 (missing APISERVER_KEY). The error note appears and manual save works.", "affected_testIDs": ["bs-gstin", "bs-gst-note", "bs-name", "bs-address"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter173_trial_used_gst.py", "/app/backend/tests/iter173_ui_seed.py", "/app/test_reports/pytest/pytest_iter173.xml"],
+  "action_items": [
+    "Add APISERVER_KEY=<real key> to /app/backend/.env and restart the backend. Then re-run TestGstLookup::test_valid_reliance_lookup and the /business-setup auto-fill UI check.",
+    "register-subscription.tsx saveBusiness: always call load() (or re-apply the trialUsed filter and reset sel) after a successful edit, not only when businessType changes.",
+    "Optional: when the backend returns 400 'Invalid GSTIN' (format OK but checksum wrong), set errors.gstin so the user cannot save an invalid GSTIN. Today the save goes through."
+  ],
+  "critical_code_review_comments": [
+    "business-setup onGstin has no stale-response guard. If the user edits the GSTIN while a lookup is in flight, the older response can overwrite the name/address. Consider a request-id ref.",
+    "The frontend GSTIN_RE checks only the format, not the checksum (the backend checks both). Users get a note instead of a field error, and the invalid GSTIN still saves.",
+    "gst_usage is incremented even for failed provider calls (404/400). That is acceptable for quota protection, but note it."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter173_trial_used_gst.py", "/app/backend/tests/iter173_ui_seed.py"],
+  "success_rate": {"backend": "91% (10/11; GST success path fails because the key is missing)", "frontend": "85% (hide trial, default paid selection, invalid GSTIN error, failure note, manual save to dashboard all pass; auto-fill blocked; rename does not re-filter plans)"},
+  "seed_data_creation": "Created TEST_ pending users 7088173501/02/03 (delivered+test_ui73a/b/c@resend.dev) plus a TEST_ui73b trial_registry entry; the pytest suite also created random TEST_Biz users. All were cleaned up (verified 0 left).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use iter173_ui_seed.py setup|show|cleanup (run with backend/.env and frontend/.env exported). In the UI, log in with the pending phone and PIN 4321 to reach /register-subscription (signin 402 sets the pending registration in memory). User 7088173503 is trial-activated and lands on /business-setup. Razorpay is LIVE, so never pay. Until APISERVER_KEY is set, the GST lookup consumes no quota.",
+  "rca_of_issue": "GST 503: server.py:2808 reads os.environ APISERVER_KEY. /app/backend/.env has only MONGO_URL, DB_NAME, EMERGENT_EMAIL_KEY, EMAIL_FROM_NAME, RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, so key is empty and the endpoint raises 503. Rename bug: register-subscription.tsx:129 only calls load() on a type change; trialUsed depends on the business name, so a name-only change never re-filters plans."
+}

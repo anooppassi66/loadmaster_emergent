@@ -2324,9 +2324,17 @@ export async function listAdmins(): Promise<User[]> {
  *  on the Notifications screen. */
 export async function listPendingAdmins(): Promise<User[]> {
   const list = await listUsers();
-  return list.filter(
+  const cached = list.filter(
     (u) => u.role === "admin" && (u.status || "active") === "pending",
   );
+  if (!cached.length) return cached; // only the Super Admin ever has any
+  try {
+    // Server re-checks payments → paid Admins drop out immediately.
+    const { apiPendingAdmins } = await import("./api");
+    return (await apiPendingAdmins()).items as User[];
+  } catch {
+    return cached; // offline
+  }
 }
 
 export async function getUserById(id: string): Promise<User | undefined> {

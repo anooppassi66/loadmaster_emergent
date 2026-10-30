@@ -398,6 +398,9 @@ export const apiUpdatePlan = (key: string, p: Partial<SubPlanInput>) =>
 export const apiPlanAudit = () =>
   api.get<{ items: PlanAuditItem[] }>("/subscription-plans/audit");
 export const apiGetMe = () => api.get<any>("/me");
+export type PendingReason = "payment_pending" | "payment_failed" | "plan_not_chosen" | "approval_pending";
+export const apiPendingAdmins = () =>
+  api.get<{ items: (any & { pendingReason: PendingReason })[] }>("/admin/pending-admins");
 export type GstLookup = {
   gstin: string;
   legalName: string;
@@ -412,6 +415,23 @@ export const apiBillingCreateLink = (plan: string) =>
   api.post<{ orderId: string; url: string }>("/billing/create-link", { plan });
 export const apiBillingOrderStatus = (orderId: string) =>
   api.get<{ status: string; planName?: string }>(`/billing/orders/${encodeURIComponent(orderId)}/status`);
+export type UpgradeQuote = {
+  eligible: boolean;
+  reason?: "already_upgraded" | "trial" | "expired" | "no_plan" | "pricing" | "unknown_type";
+  fromType?: string;
+  toType?: string;
+  currentPlanName?: string;
+  targetPlanName?: string;
+  currentPrice?: number;
+  targetPrice?: number;
+  remainingDays?: number;
+  totalDays?: number;
+  amount?: number;
+  expiresAt?: string;
+};
+export const apiUpgradeQuote = () => api.get<UpgradeQuote>("/billing/upgrade-quote");
+export const apiUpgradeLink = () =>
+  api.post<{ orderId: string; url: string; amount: number; planName: string }>("/billing/upgrade-link", {});
 export const apiBillingOrders = (userId?: string) =>
   api.get<{ items: any[] }>(`/billing/orders${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`);
 export const apiSubscriptionHistory = (userId: string) =>

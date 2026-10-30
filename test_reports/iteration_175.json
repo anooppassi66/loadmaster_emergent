@@ -1,0 +1,39 @@
+{
+  "summary": "Retest of the iteration_174 fixes. Backend: updated test_iter174_business_upgrade.py. TEST_ admins now sign in via /api/signin (PIN 4321) and send Bearer plus X-User-Id. 18/18 pass with -n 0 on the first run. A later rerun had 1 flaky failure because Razorpay LIVE returned 429 on link creation; the backend turns that into a 502. (a) Session required: X-User-Id alone returns 401 on upgrade-quote, upgrade-link and create-link. Another user's Bearer with the victim's X-User-Id returns 401. Bearer alone, a bogus token, or no identity all return 401. No orders are created in any of these cases. Every earlier quote, link, activation and type-lock assertion still passes with the session token. Renewal create-link with a session works: a real plink was created for ₹3999 VO 6mo and then cancelled. An upgraded 'both' user trying a VO plan gets 400 'not available for your Business Type'. (b) The new pricing copy shows in the UI. (c) The business-setup lock note now has a 12px gap above 'Owner Name *'. Frontend at 390x844: for the eligible VO admin, the Profile upgrade card and sheet show ₹750 and the PAY button. upgrade-quote, upgrade-link and order-status requests all carry the Authorization header and return 200, and Razorpay opened. The pricing-reason MS admin sees the new message with no PAY button. The expired MS admin on /subscribe gets create-link 200 and Razorpay opened. Every Razorpay link was cancelled and checked against the Razorpay API (all status=cancelled, amount_paid=0). No deprecated Expo packages were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/billing/upgrade-link (reason=pricing)", "issue": "The backend 400 detail for pricing/no_plan is still 'Upgrade price isn't set up yet. Please contact the Super Admin.' Only the frontend copy was changed. The UI never reaches this path because the PAY button is hidden, so it is cosmetic."},
+      {"endpoint": "POST /api/billing/create-link, /upgrade-link", "issue": "A Razorpay 429 is mapped to a 502, which Cloudflare shows as its HTML 'Bad gateway' page. The app then gets non-JSON. Consider returning a 429/503 JSON error such as 'Payment service busy, try again'. Seen during back-to-back test runs."},
+      {"endpoint": "tests/test_iteration_89_sub_expiry.py", "issue": "Stale test. It expects create-link to return 503 when Razorpay is not configured and sends X-User-Id only. Razorpay is LIVE-configured now and the session is required, so it will fail. Not touched."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter174_business_upgrade.py",
+    "/app/backend/tests/iter174_ui_seed.py",
+    "/app/test_reports/pytest/pytest_iter175.xml"
+  ],
+  "action_items": [
+    "Still open from iteration_174 (data, not code): the Super Admin must set the Both plan prices higher than the VO/MS prices, or no real customer can upgrade.",
+    "Optional: align the backend upgrade-link 400 message for reason=pricing with the new frontend copy.",
+    "Optional: map a Razorpay 429 to a JSON 429/503 instead of a 502.",
+    "Optional: update or retire the stale test_iteration_89_sub_expiry.py billing tests."
+  ],
+  "critical_code_review_comments": [
+    "_require_session_admin correctly ties the Bearer session user to the X-User-Id actor. Bearer-only requests (no X-User-Id) return 401 because actor is None. That is fine for the app, which always sends both headers.",
+    "server.py is still about 4900 lines and should be split into modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter174_business_upgrade.py (session-token helper; new TestSessionRequired class with 5 tests; no-identity now expects 401)"],
+  "success_rate": {"backend": "100% (18/18 on a clean run; 1 flaky failure on rerun caused by Razorpay LIVE 429)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "TEST_ admins were created in Mongo (pytest TEST_<hex>; UI TEST_ui174_717400000x via iter174_ui_seed.py) and all were cleaned up (0 TEST_ users and 0 TEST_ orders left). 3 real Razorpay links were created by pytest and 2 by the UI. All were cancelled and none were paid.",
+  "flaky_tests": ["TestLink::test_eligible_creates_order_and_cancels_only_upgrade: 1 failure in 3 runs, caused by Razorpay 429 → 502 when runs are back to back. Wait about 60s between runs."],
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with backend/.env exported and EXPO_PUBLIC_BACKEND_URL taken from frontend/.env; the seed script also needs EXPO_PUBLIC_BACKEND_URL set (any value). Use -n 0. Billing endpoints need Bearer sessionToken plus a matching X-User-Id. UI: set localStorage gsm:device_id=e2e-test-device-1, go to /login directly (after a localStorage clear, / shows onboarding/registration), PIN 4321. /subscribe only shows for expired admins. In Playwright, abort razorpay/rzp.io routes and cancel the links afterwards. Razorpay is LIVE, so never pay."
+}

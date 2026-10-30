@@ -13,6 +13,11 @@ const fmtDate = (iso?: string | null) => {
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 };
+export const BIZ_LABEL: Record<string, string> = {
+  vehicle_owner: "Vehicle Owner",
+  material_supplier: "Material Supplier",
+  both: "Vehicle Owner + Material Supplier",
+};
 
 /** Profile → Subscription Details: plan, days left, start & expiry, a
  *  warning when the plan ends within 7 days (or has ended) and a Renew
@@ -46,6 +51,14 @@ export function SubscriptionDetailsCard({ user }: { user: User }) {
           <Text style={[styles.pillText, { color: tone }]} testID="profile-sub-days">
             {expired ? "Expired" : `${days} ${days === 1 ? "Day" : "Days"} Left`}
           </Text>
+        </View>
+      </View>
+
+      <View style={styles.typeRow} testID="profile-sub-biztype">
+        <Text style={styles.dateLabel}>BUSINESS TYPE</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
+          <Text style={styles.typeValue}>{BIZ_LABEL[(fresh || user).businessType || ""] || "—"}</Text>
+          <Ionicons name="lock-closed" size={13} color={colors.muted} />
         </View>
       </View>
 
@@ -100,6 +113,8 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
   planRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
   planName: { fontSize: 16, fontWeight: "800", color: colors.onSurface, flex: 1 },
+  typeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, backgroundColor: colors.surfaceTertiary, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
+  typeValue: { fontSize: 13.5, fontWeight: "700", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   pillText: { fontSize: 11, fontWeight: "700" },
   datesRow: { flexDirection: "row", gap: spacing.sm },

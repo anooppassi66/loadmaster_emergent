@@ -31,6 +31,7 @@ const bizLabel = (k?: string | null) => BIZ_TYPES.find((b) => b.key === k)?.labe
 
 type Profile = {
   status: string;
+  trialUsed?: boolean;
   name?: string;
   businessName?: string;
   businessType?: string;
@@ -82,7 +83,8 @@ export default function RegisterSubscriptionScreen() {
         apiGetSubscriptionPlans(),
       ]);
       setProfile(p);
-      const list = plansForBiz((r.plans || []).filter((x) => x.enabled), p.businessType);
+      // Free Trial is once per Gmail / phone / business — hide it when used.
+      const list = plansForBiz((r.plans || []).filter((x) => x.enabled && !(p.trialUsed && x.price === 0)), p.businessType);
       setPlans(list);
       setSel((cur) =>
         list.some((x) => x.key === cur)
@@ -124,10 +126,9 @@ export default function RegisterSubscriptionScreen() {
       });
       setEditOpen(false);
       toast.success("Business details updated");
-      if (p.businessType !== profile?.businessType) {
-        setSel("");
-        await load();
-      } else setProfile(p);
+      // Always reload — a new name/type can change plans and trial eligibility.
+      if (p.businessType !== profile?.businessType) setSel("");
+      await load();
     } catch (e: any) {
       toast.show(e?.message || "Couldn't save", "error");
     } finally {

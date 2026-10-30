@@ -126,12 +126,12 @@ class TestSelfPatch:
         u = make_registered("vehicle_owner")
         tok = signin(u["phone"], u["pin"]).json()["sessionToken"]
         h = auth(tok)
-        # cannot re-arm (already true -> no-op), businessType change allowed while flag true
+        # Business Type is locked (iter174): self change ignored even while flag true
+        perms_ms = db.users.find_one({"id": u["id"]}).get("permissions")
         r = requests.patch(f"{API}/users/{u['id']}", headers=h, json={"businessType": "material_supplier"})
         assert r.status_code == 200, r.text
         d = db.users.find_one({"id": u["id"]})
-        assert d["businessType"] == "material_supplier"
-        perms_ms = d.get("permissions")
+        assert d["businessType"] == "vehicle_owner" and d.get("permissions") == perms_ms
         # business settings save (what Save & Continue does first)
         bs = requests.patch(f"{API}/business-settings", headers=h, json={
             "businessName": "TEST_Setup Done", "address": "12 Test Street, Hyderabad 500001",
@@ -146,8 +146,8 @@ class TestSelfPatch:
         assert r.status_code == 200, r.text
         d = db.users.find_one({"id": u["id"]})
         assert d.get("needsBusinessSetup") is False
-        assert d["businessType"] == "both" and d["name"] == "TEST_Owner Final"
-        assert d.get("permissions") != perms_ms or perms_ms is None
+        assert d["businessType"] == "vehicle_owner" and d["name"] == "TEST_Owner Final"
+        assert d.get("permissions") == perms_ms
         # cannot re-arm flag
         requests.patch(f"{API}/users/{u['id']}", headers=h, json={"needsBusinessSetup": True})
         assert db.users.find_one({"id": u["id"]}).get("needsBusinessSetup") is False
@@ -156,7 +156,7 @@ class TestSelfPatch:
         r = requests.patch(f"{API}/users/{u['id']}", headers=h, json={"businessType": "vehicle_owner"})
         assert r.status_code == 200
         d = db.users.find_one({"id": u["id"]})
-        assert d["businessType"] == "both" and d.get("permissions") == perms_before
+        assert d["businessType"] == "vehicle_owner" and d.get("permissions") == perms_before
         # re-login -> flag false
         s = signin(u["phone"], u["pin"])
         assert s.status_code == 200 and s.json().get("needsBusinessSetup") is False
@@ -167,12 +167,12 @@ class TestSelfPatch:
         # self cannot set permissions directly
         requests.patch(f"{API}/users/{u['id']}", headers=h, json={"permissions": {"__hack": True}})
         assert "__hack" not in (db.users.find_one({"id": u["id"]}).get("permissions") or {})
+        # self businessType change is ignored (type locked) -> perms stay VO defaults
         requests.patch(f"{API}/users/{u['id']}", headers=h, json={"businessType": "material_supplier"})
-        p1 = db.users.find_one({"id": u["id"]}).get("permissions")
-        # compare against a fresh material_supplier registration's defaults
-        u2 = make_registered("material_supplier", activate=False)
-        p2 = db.users.find_one({"id": u2["id"]}).get("permissions")
-        assert p1 == p2
+        d1 = db.users.find_one({"id": u["id"]})
+        assert d1["businessType"] == "vehicle_owner"
+        u2 = make_registered("vehicle_owner", activate=False)
+        assert d1.get("permissions") == db.users.find_one({"id": u2["id"]}).get("permissions")
 
     def test_other_admin_cannot_clear_flag(self, ravi_token):
         u = make_registered(activate=False)

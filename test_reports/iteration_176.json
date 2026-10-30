@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 176: Pending Admins fix verified end-to-end. Backend: GET /api/admin/pending-admins returns 403 for anon/admin and correctly tags pendingReason for all 4 cases (Tub1 real unpaid live link → payment_pending; TEST_ users: no plan+gmailVerified → plan_not_chosen; latest order cancelled/expired → payment_failed; fake open link / paid requestedPlan with no order → payment_pending; no plan+no gmail → approval_pending). Manual assign on a PENDING TEST_ admin cancels its open (fake) register links before assigning; _activate_order_once verified idempotent (2 calls → 1 activation, 1 history row, paymentId unchanged) and auto-activated admin drops out of the pending list. Frontend (/users, 375x667): badges render correctly, Activate only for Needs Approval, Reject + 'Paid by cash/UPI? Activate manually' for the rest; server-activated admin is hidden from Pending and shown under All Users after the sync pull; manual activation (Assign 6 Months → Activate Now) and Reject both work. Tub1's Razorpay order stays 'created' (not touched). All TEST_ data removed (users count back to 33). No deprecated Expo packages involved.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/pending-admins", "issue": "Checks Razorpay one order at a time for every pending admin (httpx timeout 20s each). With many pending admins or a slow Razorpay, the Users screen will load slowly. Consider asyncio.gather with a concurrency limit, or skip orders checked in the last ~60s."},
+      {"endpoint": "POST /api/users/{uid}/subscription (assign on pending)", "issue": "The backend assign does not change status to active. The frontend does that with a separate PATCH (SubscriptionManager 'Activate Now'). If the Super Admin assigns a plan and then closes the modal, the admin stays pending with a plan, and their open links are already cancelled. The list then shows the 'Payment Failed / Link Expired' badge, which is wrong because a plan was assigned."},
+      {"endpoint": "_cancel_open_register_orders", "issue": "Errors from the Razorpay cancel call are swallowed, but the order is still marked 'cancelled' in the DB. If the remote cancel fails, the link can still be paid, and the webhook / _check_order will then add a second set of plan days on top of the manual plan, because activation accepts any status except 'activated'. Also, o['linkId'] raises KeyError (500) here when an order has no linkId; pending_admins catches this, but assign does not."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Home SuperAdminCenter pending stat + Notifications pending-admin cards", "issue": "These still use listPendingAdmins() from the local cache (src/store.ts:2325; app/(tabs)/index.tsx:210, app/notifications.tsx:123), not /api/admin/pending-admins. Until a sync pull runs, a paid, auto-activated admin can still be counted or shown as pending there. Only users.tsx uses the fresh server list.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "users.tsx Pending Admins card", "issues": [
+        "pending-manual-activate-{id} link is 18px tall (hitSlop 6 → about 30px), below the 44px minimum",
+        "pending-reject-{id} / pending-activate-{id} buttons are 28px tall (about 40px with hitSlop), below 44px"
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter176_pending_admins.py",
+    "/app/backend/tests/iter176_activate_once.py",
+    "/app/backend/tests/iter176_ui_seed.py",
+    "/app/backend/tests/iter176_db_inspect.py",
+    "/app/test_reports/pytest/iter176.xml"
+  ],
+  "action_items": [
+    "(Optional) Make Home SuperAdminCenter and Notifications use apiPendingAdmins() (or the same pendingFresh filter) so pending counts match the Users screen",
+    "(Optional) Make backend assign on a pending admin also set status=active (or show 'Plan assigned – activate' instead of 'Payment Failed' when the user already has subscriptionPlan)",
+    "(Optional) In _cancel_open_register_orders, mark the order cancelled only when the Razorpay cancel returns 2xx (or re-check with _check_order), and guard against a missing linkId",
+    "(Optional) Increase touch targets of the pending row Reject/Activate buttons and the manual-activate link to 44px",
+    "(Optional) Run the Razorpay checks in pending-admins in parallel"
+  ],
+  "critical_code_review_comments": [
+    "users.tsx is 2284 lines and server.py is 4963 lines, far over the 700-line guideline",
+    "pending_admins reuses _require_super, whose error message says 'Only the Super Admin can manage subscription plans', which is misleading for this endpoint"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (16/16 pytest + activate-once script)", "frontend": "100% (badges, buttons, stale-hide + sync, manual activate, reject)"},
+  "seed_data_creation": "Temporary TEST_ pending admins and billing_orders (fake plink_TESTFAKE* linkIds) inserted directly in Mongo and fully cleaned up. Tub1 was only read.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Razorpay is LIVE. Tub1 (mvujr5kl-dkcqamb) has a real unpaid link plink_Tu0bafm6gq8PjL with status 'created'; never cancel or pay it. Use tests/iter176_ui_seed.py seed|flip|clean for UI pending-reason fixtures. pytest runs with xdist (each worker seeds its own TAG-suffixed users).",
+  "rca_of_issue": ""
+}

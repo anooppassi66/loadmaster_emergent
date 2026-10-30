@@ -4504,3 +4504,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Jun 2026: All generated PDFs get OpenAction /Fit + SinglePage (pdf-lib, fitWholePage in writeNamedPdfInner) so viewers open the whole A4 page.
 - Jun 2026: Registration split into Step1 register (no plan) → /register-subscription (biz card edit, plan cards, summary GST Included, fixed PROCEED TO PAY) → success (txn, plan, start, expiry). Backend /billing/register-select; pending login → 402 → subscription page.
 - Jun 2026: RecoveryGate removed (Forgot PIN = Gmail OTP). New self-registered admins (needsBusinessSetup) get one-time /business-setup → Dashboard. OTP email failures return 503; forgot OTP stored only after send.
+- Jun 2026: Business Type locked after registration (self PATCH never changes it); Profile Subscription card shows Business Type 🔒; Upgrade Your Business card (VO/MS → Both) with pro-rata price diff, Razorpay upgrade orders (kind=upgrade) activate type+permissions only after verified payment; money endpoints need session token.
+
+## Pending Admins fix (iteration 176)
+- New GET /api/admin/pending-admins (Super Admin): re-checks open Razorpay links (auto-activates paid), tags pendingReason (payment_pending / payment_failed / plan_not_chosen / approval_pending).
+- Manage Users + Home + Notifications pending lists use server data (cache fallback offline). Activate only for "Needs Approval"; others get "Activate manually" link.
+- Manual assign on a pending admin cancels open Razorpay links first; a link is only marked cancelled if Razorpay confirms (prevents double payment).
+- Razorpay webhook secret NOT configured → activation happens on status poll / login / Manage Users open.

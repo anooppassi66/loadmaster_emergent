@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from fastapi import Request
 from fastapi.responses import JSONResponse, HTMLResponse
-import httpx, hmac, hashlib, json, time
+import httpx, hmac, hashlib, json, time, math
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import re
@@ -2145,9 +2145,9 @@ async def update_user(
         # Admins can't change their own feature access / business type.
         if actor["id"] == uid:
             raw.pop("permissions", None)
-            # Business type is editable once — during first-time setup.
-            if not target.get("needsBusinessSetup"):
-                raw.pop("businessType", None)
+            # Business Type is locked once the plan is paid — it changes
+            # only via a paid Upgrade or by the Super Admin.
+            raw.pop("businessType", None)
             # The setup flag can only be cleared, never re-armed.
             if raw.get("needsBusinessSetup"):
                 raw.pop("needsBusinessSetup", None)
@@ -2626,6 +2626,12 @@ async def update_user_subscription(
     patch: Dict[str, Any] = {"updatedAt": now_iso()}
     from datetime import datetime, timezone
 
+    if action in ("assign", "change", "renew") and (target.get("status") or "active") == "pending":
+        # Manual activation of a self-registered admin: close their unpaid
+        # Razorpay links first so they can't also pay online later.
+        # Raises if a link turns out to be paid → already auto-activated.
+        await _cancel_open_register_orders(target, _rzp_keys())
+
     if action == "toggle_auto":
         next_val = body.autoDisable
         if next_val is None:
@@ -2863,6 +2869,28 @@ async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict
     )
     if order:
         user = await db.users.find_one({"id": order["userId"]})
+        if user and order.get("kind") == "upgrade":
+            # Business upgrade: add the new type's modules, keep the plan
+            # dates and every existing permission.
+            old_t = user.get("businessType") or ""
+            new_t = order.get("toBusinessType") or "both"
+            cur = dict(user.get("permissions") or {})
+            newly = set(BIZ_TYPE_PERMISSIONS_OFF.get(old_t, [])) - set(BIZ_TYPE_PERMISSIONS_OFF.get(new_t, []))
+            for k in newly:
+                cur[k] = True
+            await db.users.update_one({"id": user["id"]}, {"$set": {
+                "businessType": new_t, "permissions": cur, "updatedAt": now_iso(),
+            }})
+            await db.subscription_history.insert_one({
+                "id": str(uuid.uuid4()), "userId": user["id"], "action": "upgrade",
+                "plan": user.get("subscriptionPlan"), "planName": order["planName"], "price": order["price"],
+                "days": 0, "startAt": user.get("subscriptionStartAt"), "expiresAt": user.get("subscriptionExpiresAt"),
+                "at": now_iso(), "actorId": user["id"], "source": "razorpay",
+                "paymentId": payment_id, "orderId": order_id,
+                "reason": f"Business upgrade {old_t} → {new_t}",
+            })
+            _sub_cache.clear()
+            user = None
         if user:
             now = datetime.now(timezone.utc)
             anchor = now
@@ -2900,7 +2928,7 @@ async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict
 
 async def _check_order(order: Dict[str, Any]) -> Dict[str, Any]:
     keys = _rzp_keys()
-    if order.get("status") == "activated" or not keys:
+    if order.get("status") == "activated" or not keys or not order.get("linkId"):
         return order
     async with httpx.AsyncClient(timeout=20) as c:
         r = await c.get(f"{RZP_API}/payment_links/{order['linkId']}", auth=keys)
@@ -2925,7 +2953,9 @@ async def billing_create_link(
     body: BillingLinkIn,
     request: Request,
     actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
 ):
+    _require_session_admin(actor, me)
     if not actor or actor.get("role") != "admin":
         raise HTTPException(403, "Only the business Admin can buy a plan")
     keys = _rzp_keys()
@@ -2941,15 +2971,16 @@ async def billing_create_link(
 
 async def _create_payment_link(
     actor: Dict[str, Any], plan: Dict[str, Any], request: Request, keys: tuple,
+    price: Optional[float] = None, extra: Optional[Dict[str, Any]] = None, description: Optional[str] = None,
 ) -> Dict[str, Any]:
-    price = float(plan["price"])
+    price = float(plan["price"]) if price is None else float(price)
     order_id = str(uuid.uuid4())
     host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
     callback = f"https://{host}/api/billing/return" if host else None
     payload = {
         "amount": int(round(price * 100)), "currency": "INR", "accept_partial": False,
         "reference_id": order_id[:40],
-        "description": f"LoadMaster {plan.get('displayName') or plan.get('name')} plan",
+        "description": description or f"LoadMaster {plan.get('displayName') or plan.get('name')} plan",
         "customer": {"name": actor.get("name") or "Admin", "contact": actor.get("phone") or "",
                      **({"email": actor["gmail"]} if actor.get("gmail") else {})},
         "notify": {"sms": False, "email": False}, "reminder_enable": False,
@@ -2962,7 +2993,7 @@ async def _create_payment_link(
         r = await c.post(f"{RZP_API}/payment_links", json=payload, auth=keys)
     if r.status_code not in (200, 201):
         logging.warning("razorpay create link failed %s %s", r.status_code, r.text[:300])
-        raise HTTPException(502, "Could not start the payment. Please try again.")
+        raise HTTPException(503, "Could not start the payment right now. Please try again in a minute.")
     link = r.json()
     await db.billing_orders.insert_one({
         "id": order_id, "userId": actor["id"], "plan": plan["key"],
@@ -2970,9 +3001,101 @@ async def _create_payment_link(
         "days": _plan_days(plan), "amountPaise": payload["amount"],
         "linkId": link["id"], "shortUrl": link.get("short_url"),
         "status": "created", "createdAt": now_iso(),
+        **(extra or {}),
     })
     return {"orderId": order_id, "url": link.get("short_url"), "amount": price,
             "planName": plan.get("displayName") or plan.get("name")}
+
+
+UPGRADE_TO = {"vehicle_owner": "both", "material_supplier": "both"}
+
+
+def _require_session_admin(actor: Optional[Dict[str, Any]], me: Optional[Dict[str, Any]]) -> None:
+    """Money endpoints need the signed-in session token, not just a user id."""
+    if not me or not actor or me.get("id") != actor.get("id"):
+        raise HTTPException(401, "Please sign in again")
+
+
+async def _upgrade_quote(user: Dict[str, Any]) -> Dict[str, Any]:
+    """Pro-rata Business upgrade price:
+    (Both plan price − current plan price) × remaining days ÷ plan days,
+    for the "Both" plan of the same duration. Expiry date doesn't change."""
+    cur_t = user.get("businessType") or ""
+    if cur_t == "both":
+        return {"eligible": False, "reason": "already_upgraded", "fromType": cur_t}
+    to_t = UPGRADE_TO.get(cur_t)
+    if not to_t:
+        return {"eligible": False, "reason": "unknown_type", "fromType": cur_t}
+    price_now = float(user.get("subscriptionPrice") or 0)
+    total = int(user.get("subscriptionDays") or 0)
+    now = datetime.now(timezone.utc)
+    try:
+        exp = datetime.fromisoformat(str(user.get("subscriptionExpiresAt") or "").replace("Z", "+00:00"))
+    except Exception:
+        exp = None
+    base = {"fromType": cur_t, "toType": to_t, "currentPlanName": user.get("subscriptionPlanName"),
+            "expiresAt": user.get("subscriptionExpiresAt")}
+    if price_now <= 0:
+        return {**base, "eligible": False, "reason": "trial"}
+    if not exp or exp <= now or total <= 0:
+        return {**base, "eligible": False, "reason": "expired"}
+    rows = await db.subscription_plans.find({"enabled": True, "businessType": to_t}).to_list(50)
+    paid = [r for r in rows if float(r.get("price") or 0) > 0]
+    if not paid:
+        return {**base, "eligible": False, "reason": "no_plan"}
+    target = min(paid, key=lambda r: abs(_plan_days(r) - total))
+    remaining = min(total, max(1, math.ceil((exp - now).total_seconds() / 86400)))
+    t_price = float(target.get("price") or 0)
+    amount = max(0, math.ceil((t_price - price_now) * remaining / total))
+    out = {**base, "targetPlanName": target.get("displayName") or target.get("name"),
+           "targetPlanKey": target["key"], "currentPrice": price_now, "targetPrice": t_price,
+           "remainingDays": remaining, "totalDays": total, "amount": amount}
+    if amount < 1:
+        return {**out, "eligible": False, "reason": "pricing"}
+    return {**out, "eligible": True}
+
+
+@api.get("/billing/upgrade-quote")
+async def billing_upgrade_quote(
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    _require_session_admin(actor, me)
+    if not actor or actor.get("role") != "admin":
+        raise HTTPException(403, "Only the business Admin can upgrade")
+    return await _upgrade_quote(actor)
+
+
+@api.post("/billing/upgrade-link")
+async def billing_upgrade_link(
+    request: Request,
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    """Checkout for a Business upgrade. Features switch on only after
+    Razorpay confirms the exact amount (see _activate_order_once)."""
+    _require_session_admin(actor, me)
+    if not actor or actor.get("role") != "admin":
+        raise HTTPException(403, "Only the business Admin can upgrade")
+    keys = _rzp_keys()
+    if not keys:
+        raise HTTPException(503, "Online payment is not set up yet. Please contact the Super Admin.")
+    q = await _upgrade_quote(actor)
+    if not q.get("eligible"):
+        raise HTTPException(400, {
+            "already_upgraded": "Your business is already upgraded.",
+            "trial": "Upgrade isn't available on the Free Trial. Buy a Vehicle Owner + Material Supplier plan instead.",
+            "expired": "Your plan has ended. Please renew first.",
+        }.get(q.get("reason"), "Upgrade isn't available yet — the Vehicle Owner + Material Supplier plan price must be higher than your current plan. Please contact the Super Admin."))
+    # One open upgrade checkout at a time — never pay twice.
+    await _cancel_open_register_orders(actor, keys, kind="upgrade")
+    plan = await _get_plan(q["targetPlanKey"])
+    return await _create_payment_link(
+        actor, plan, request, keys, price=q["amount"],
+        extra={"kind": "upgrade", "toBusinessType": q["toType"], "days": 0,
+               "planName": f"Business Upgrade → {q['targetPlanName']}"},
+        description="LoadMaster Business Upgrade",
+    )
 
 
 class RegisterPayIn(BaseModel):
@@ -3010,19 +3133,35 @@ async def billing_register_link(body: RegisterPayIn, request: Request):
     return await _create_payment_link(user, plan, request, keys)
 
 
-async def _cancel_open_register_orders(user: Dict[str, Any], keys: Any) -> None:
-    """Cancel a pending Admin's unpaid Razorpay links (raises if one of
-    them was in fact paid meanwhile — the account is active then)."""
-    async for o in db.billing_orders.find({"userId": user["id"], "status": "created"}, {"_id": 0}):
+async def _cancel_open_register_orders(user: Dict[str, Any], keys: Any, kind: Optional[str] = None) -> None:
+    """Cancel a user's unpaid Razorpay links (raises if one of them was in
+    fact paid meanwhile). `kind="upgrade"` touches only upgrade checkouts."""
+    q: Dict[str, Any] = {"userId": user["id"], "status": "created"}
+    if kind:
+        q["kind"] = kind
+    async for o in db.billing_orders.find(q, {"_id": 0}):
         o = await _check_order(o)
         if o.get("status") == "activated":
-            raise HTTPException(400, "This account is already active. Please sign in.")
-        if keys:
+            raise HTTPException(400, "Your business is already upgraded." if kind == "upgrade"
+                                else "This account is already active. Please sign in.")
+        if o.get("status") != "created":
+            continue  # already expired / cancelled at Razorpay
+        if keys and o.get("linkId"):
+            ok = False
             try:
                 async with httpx.AsyncClient(timeout=15) as c:
-                    await c.post(f"{RZP_API}/payment_links/{o['linkId']}/cancel", auth=keys)
+                    r = await c.post(f"{RZP_API}/payment_links/{o['linkId']}/cancel", auth=keys)
+                ok = r.status_code == 200
             except Exception:
                 pass
+            if not ok:
+                # Never mark it cancelled while the link may still be paid.
+                o = await _check_order(o)
+                if o.get("status") == "activated":
+                    raise HTTPException(400, "This account is already active. Please sign in.")
+                if o.get("status") == "created":
+                    raise HTTPException(502, "Could not close the old payment link. Please try again.")
+                continue
         await db.billing_orders.update_one({"id": o["id"], "status": "created"}, {"$set": {"status": "cancelled"}})
 
 
@@ -3143,8 +3282,15 @@ async def billing_register_select(body: RegisterSelectIn):
             "reason": "Free Trial activated at the Subscription step",
         })
         await _register_trial(user, user["id"])
+    trial_used = False
+    if user.get("status") == "pending":
+        try:
+            await _assert_trial_unused(user.get("gmail") or "", user.get("phone"), user.get("businessName"))
+        except HTTPException:
+            trial_used = True
     return {
         "status": user.get("status"),
+        "trialUsed": trial_used,
         "name": user.get("name"),
         "businessName": user.get("businessName"),
         "businessType": user.get("businessType"),
@@ -3241,6 +3387,53 @@ async def public_trip_bill(trip_id: str, k: str = ""):
         "</div></body></html>"
     )
 
+
+
+@api.get("/admin/pending-admins")
+async def pending_admins(actor: Optional[Dict[str, Any]] = Depends(session_user)):
+    """Super Admin: fresh list of pending Admins. Re-verifies their open
+    Razorpay links first (paid → auto-activated, idempotent), then tags
+    each remaining one with why it is still pending."""
+    _require_super(actor)
+    import asyncio
+    pend = await db.users.find({"role": "admin", "status": "pending"}).to_list(500)
+    rows = await asyncio.gather(*[_pending_admin_row(u) for u in pend])
+    return {"items": [r for r in rows if r]}
+
+
+async def _pending_admin_row(u: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if True:
+        orders = await db.billing_orders.find(
+            {"userId": u["id"], "kind": {"$ne": "upgrade"}}, {"_id": 0}
+        ).sort("createdAt", -1).to_list(20)
+        for o in orders:
+            if o.get("status") == "created":
+                try:
+                    o.update(await _check_order(o))
+                except Exception as e:
+                    logger.warning("pending-admins check failed %s: %s", o.get("id"), e)
+        u = await db.users.find_one({"id": u["id"]}) or u
+        if (u.get("status") or "active") != "pending":
+            return None  # just auto-activated
+        statuses = [o.get("status") for o in orders]
+        req = await _get_plan(u.get("requestedPlan") or "") if u.get("requestedPlan") else None
+        paid_plan = bool(req and float(req.get("price") or 0) > 0 and _rzp_keys())
+        if u.get("subscriptionPlan"):
+            # Super Admin already assigned a plan → only "Activate" is left.
+            reason = "approval_pending"
+        elif "created" in statuses:
+            reason = "payment_pending"
+        elif statuses and statuses[0] in ("cancelled", "expired"):
+            reason = "payment_failed"
+        elif paid_plan:
+            reason = "payment_pending"
+        elif not req and u.get("gmailVerified"):
+            reason = "plan_not_chosen"
+        else:
+            reason = "approval_pending"
+        row = serialize_user_public(u)
+        row["pendingReason"] = reason
+        return row
 
 
 @api.post("/billing/webhook")

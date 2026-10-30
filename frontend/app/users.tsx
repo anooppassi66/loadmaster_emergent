@@ -23,9 +23,9 @@ import {
   updateUser,
   updateUserSubscription,
 } from "../src/store";
-import { fullResync, useSyncedLoader } from "../src/sync";
+import { fullResync, pullFromServer, useSyncedLoader } from "../src/sync";
 import { ListSkeleton } from "../src/ListSkeleton";
-import { apiCleanupUsers, apiGetSubscriptionPlans, plansForBiz, type SubPlanInfo } from "../src/api";
+import { apiCleanupUsers, apiGetSubscriptionPlans, apiPendingAdmins, plansForBiz, type PendingReason, type SubPlanInfo } from "../src/api";
 import { fmtRupees, PlanPickerSheet } from "../src/PlanPickerSheet";
 import type { User, UserPermissions, UserRole } from "../src/types";
 import {
@@ -95,6 +95,8 @@ export default function UsersScreen() {
   const editId = params.editId;
 
   const [items, setItems] = useState<User[]>([]);
+  // Server-verified pending Admins → why each is still pending.
+  const [pendingFresh, setPendingFresh] = useState<Map<string, PendingReason> | null>(null);
   // Super Admin's selected Admin (tenant switcher) — null = all tenants.
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -177,7 +179,26 @@ export default function UsersScreen() {
   const [firstLoadDone, setFirstLoadDone] = useState(false);
 
   const load = useCallback(async () => {
-    const [list, savedTenant] = await Promise.all([listUsers(), getActiveTenantId()]);
+    let list = await listUsers();
+    const savedTenant = await getActiveTenantId();
+    if (me?.role === "super_admin") {
+      // Pending Admins come fresh from the server (it re-checks their
+      // Razorpay payments) — never from the possibly stale local cache.
+      try {
+        const r = await apiPendingAdmins();
+        const fresh = new Map(r.items.map((u) => [u.id, u.pendingReason as PendingReason]));
+        setPendingFresh(fresh);
+        const stale = list.some(
+          (u) => u.role === "admin" && (u.status || "active") === "pending" && !fresh.has(u.id),
+        );
+        if (stale) {
+          await pullFromServer().catch(() => {});
+          list = await listUsers();
+        }
+      } catch {
+        setPendingFresh(null); // offline → fall back to the cached status
+      }
+    }
     // A saved selection pointing to a deleted Admin is cleared so the
     // list never stays filtered to nobody.
     let tenant = savedTenant;
@@ -226,7 +247,7 @@ export default function UsersScreen() {
       }
     }
     setFirstLoadDone(true);
-  }, [editId]);
+  }, [editId, me?.role]);
 
   // Ref on the main list ScrollView so we can jump-scroll to the top
   // whenever the user (Admin or Super Admin) taps "Edit" on a row. The
@@ -467,9 +488,12 @@ export default function UsersScreen() {
   const pendingAdmins = useMemo(
     () =>
       items.filter(
-        (u) => u.role === "admin" && (u.status || "active") === "pending",
+        (u) =>
+          u.role === "admin" &&
+          (u.status || "active") === "pending" &&
+          (!pendingFresh || pendingFresh.has(u.id)),
       ),
-    [items],
+    [items, pendingFresh],
   );
 
   // Activation goes THROUGH the subscription manager: the Super Admin must
@@ -1080,7 +1104,7 @@ export default function UsersScreen() {
                   />
                 </View>
                 <Text style={styles.pendingTitle}>
-                  Pending Admin Approvals
+                  Pending Admins
                 </Text>
                 <View style={styles.pendingCountPill}>
                   <Text style={styles.pendingCountText}>
@@ -1089,11 +1113,14 @@ export default function UsersScreen() {
                 </View>
               </View>
               <Text style={styles.pendingHint}>
-                New Admins who verified email but haven&apos;t been activated
-                yet.
+                Paid Admins activate automatically. Only &quot;Needs Approval&quot;
+                Admins need your action.
               </Text>
               {pendingAdmins.map((u) => {
                 const av = pickAvatarColor(u.name);
+                const reason: PendingReason = pendingFresh?.get(u.id) || "approval_pending";
+                const badge = PENDING_BADGE[reason];
+                const needsApproval = reason === "approval_pending";
                 return (
                   <View
                     key={u.id}
@@ -1127,6 +1154,25 @@ export default function UsersScreen() {
                           Plan: {u.requestedPlanName || SUBSCRIPTION_PLANS.find((p) => p.key === u.requestedPlan)?.label || u.requestedPlan}
                         </Text>
                       ) : null}
+                      <View
+                        testID={`pending-reason-${u.id}`}
+                        style={[styles.reasonBadge, { backgroundColor: badge.bg }]}
+                      >
+                        <Text style={[styles.reasonBadgeText, { color: badge.fg }]}>
+                          {badge.label}
+                        </Text>
+                      </View>
+                      {!needsApproval ? (
+                        <Pressable
+                          testID={`pending-manual-activate-${u.id}`}
+                          onPress={() => activateAdmin(u)}
+                          hitSlop={6}
+                        >
+                          <Text style={styles.manualActivateText}>
+                            Paid by cash/UPI? Activate manually
+                          </Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                     <View style={styles.pendingActions}>
                       <Pressable
@@ -1140,6 +1186,7 @@ export default function UsersScreen() {
                       >
                         <Text style={styles.pendingRejectText}>Reject</Text>
                       </Pressable>
+                      {needsApproval ? (
                       <Pressable
                         testID={`pending-activate-${u.id}`}
                         onPress={() => activateAdmin(u)}
@@ -1153,6 +1200,7 @@ export default function UsersScreen() {
                           Activate
                         </Text>
                       </Pressable>
+                      ) : null}
                     </View>
                   </View>
                 );
@@ -1655,6 +1703,13 @@ function StatCard({
   );
 }
 
+const PENDING_BADGE: Record<PendingReason, { label: string; bg: string; fg: string }> = {
+  payment_pending: { label: "Payment Pending", bg: colors.warningBg, fg: colors.onSurface },
+  payment_failed: { label: "Payment Failed / Link Expired", bg: colors.errorBg, fg: colors.error },
+  plan_not_chosen: { label: "Plan Not Chosen", bg: colors.warningBg, fg: colors.onSurface },
+  approval_pending: { label: "Needs Approval", bg: colors.successBg, fg: colors.onSurface },
+};
+
 const styles = StyleSheet.create({
   statsRow: {
     flexDirection: "row",
@@ -1981,7 +2036,28 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 6,
   },
+  reasonBadge: {
+    alignSelf: "flex-start",
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
+  },
+  reasonBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  manualActivateText: {
+    paddingVertical: 8,
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.brandPrimary,
+    textDecorationLine: "underline",
+  },
   pendingRejectBtn: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.sm,
@@ -1996,6 +2072,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   pendingActivateBtn: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.sm,

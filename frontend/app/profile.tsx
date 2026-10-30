@@ -29,6 +29,7 @@ import { isAppLockEnabled, setAppLockEnabled } from "../src/appLockSetting";
 import { useAuth } from "../src/auth";
 import { ScreenHeader } from "../src/ScreenHeader";
 import { SubscriptionDetailsCard } from "../src/SubscriptionDetailsCard";
+import { UpgradeBusinessCard } from "../src/UpgradeBusinessCard";
 import { PdfDisplaySettings } from "../src/PdfDisplaySettings";
 import { confirmDestructive } from "../src/confirm";
 import { colors, radius, spacing } from "../src/theme";
@@ -560,6 +561,7 @@ export default function ProfileScreen() {
 
           {/* Subscription Details (moved here from Home). Admins only. */}
           {me.role === "admin" ? <SubscriptionDetailsCard user={me} /> : null}
+          {me.role === "admin" ? <UpgradeBusinessCard /> : null}
 
           {me.role === "admin" || me.role === "super_admin" ? <PdfDisplaySettings /> : null}
 
