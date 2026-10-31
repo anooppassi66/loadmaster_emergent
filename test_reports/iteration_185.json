@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend E2E test (375x667) of keeping the Invoices page and Customer Details in sync, logged in through the UI as Admin Task (device e2e-test-device-1). Test customer: the existing GST customer 'Twins Canduer' (mvw3w5u6-lr6v9h2). All requested flows PASS. (1) Create: INV-024 for 10 x 100 + 5% GST = 1,050 was saved as Sent. The customer page shows ledger-row-{id} 'INV 024 -₹1,050', ledger-net went from 0 to ₹1,050, and there is exactly 1 row. (2) Edit: qty 10 -> 12 via qh-edit. The customer page shows -₹1,260 and net ₹1,260. (3) Payment: ₹200 Cash recorded via ledger-add-payment against INV-024. Customer net is ₹1,060 and the invoice shows PARTIALLY PAID; on the Invoices page qh-due is ₹1,060.00 (identical). (4) Credit note: Discount, amount 100 (+GST, total 105). After cn-save the Invoices page, which stayed mounted under the CN screen, updated its due to ₹955 with no navigation. Customer net is ₹955 and the ledger has a 'CREDIT NOTE CN-184 Against INV-024 · Discount +₹105' row. (5) Cancelling the CN restored the due to ₹1,060. Void (void-chip-0, void-confirm): the paid note was shown, and the Invoices card shows the VOID badge with no due. The customer page drops the invoice from the balance (net ₹200 credit, 'gets refund', green) and shows ledger-voided with ledger-voided-{id} 'VOID INV-024 ₹1,260'. (6) Delete of the void invoice: Invoices page shows 0 records; the customer page has no ledger-voided section and no row. (7) No duplicates: always exactly 1 card and 1 ledger row per invoice. (8) Sync bus: on a directly opened customer page, 0 API calls and 0 console lines in 30-45s idle. With (tabs) mounted there are exactly 4 /api/sync polls in 20s (5s interval), with no reload loop or console flood. Cross-device check: a payment of ₹50 created via the API (as if from a second device) appeared on the open customer page within ~9s (net 200 -> 250) and disappeared after an API delete (250 -> 200), with no navigation. No console errors. Deprecated packages: none found (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Cross-device live refresh on deep-linked screens", "issue": "usePoll runs only inside app/(tabs)/_layout.tsx (and a few screens). If /customer/{id} or /invoices is opened directly (web deep link or refresh) with no tabs mounted, no /api/sync poll runs (0 requests in 45s). Changes from another device are not seen until a local mutation or re-navigation. Local same-device sync is unaffected.", "affected_testIDs": ["ledger-net", "qh-due-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoices page summary / Customer Details", "issues": ["'THIS MONTH Received' (Invoices) and 'Total Credit' (Customer) both include credit-note amounts: ₹305 = ₹200 payment + ₹105 CN. The two pages are consistent, but labelling a CN as 'Received' cash may mislead. Confirm this is intended."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/xdev.sh (cross-device payment simulator used in the test)"],
+  "action_items": [
+    "Optional: mount a global usePoll (e.g. in the root _layout after sign-in) so deep-linked stack screens (/customer/{id}, /invoices) also get cross-device updates.",
+    "Optional: confirm whether credit notes should count toward 'Received' on the Invoices summary.",
+    "Optional refactor: store.ts (4.4k lines), app/customer/[id].tsx (4.1k lines) and QuotesList.tsx (1.7k lines) far exceed 700 lines."
+  ],
+  "critical_code_review_comments": [
+    "writeList debounced emitSync (150ms) plus pushEntity/pushDelete emitSync means each local mutation triggers about 2 reloads of every mounted screen. This is harmless (measured, no loop), but redundant.",
+    "listQuotes dedupes by id, keeping the latest updatedAt. Verified: no duplicate cards or ledger rows.",
+    "Customer page load() only reads, with no writes to LIVE_KEYS, so there is no emit loop."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (8/8 requested flows)"},
+  "seed_data_creation": "Created INV-024 (mvwe3i5b-lyb6o2w), payment #010 (mvwe617e-eeva7lz) and CN-184 (mvwe6yxy-f8guf2u) for Twins Canduer. Cleanup: the invoice was deleted via the UI (tombstone deleted:true); the payment was deleted via the API; the CN and its 2 audit rows were removed from Mongo; the x-device payment test186-xdev-pay was deleted via the API. Counters INV-024 and payment serial #010 were consumed. The GST lock was left unlocked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The invoice customer picker lists ONLY GST customers (gstin non-empty). For Task use Twins Canduer mvw3w5u6-lr6v9h2 or Priyanka mvrmeseh-d01c9a3. A material is required (quote-line-0-mat-pick -> picker-option-mvrmgm2n-o9jgr9q 'Robo Sand'), otherwise an error toast is shown and nothing is saved. Polling only runs when (tabs) is mounted, so open the customer via /customers -> customer-row-{id} to test cross-device refresh. A session token for curl comes from POST /api/signin {phone,pin,deviceId}. The delete confirm is an in-app modal: click get_by_text('Delete', exact=True).last."
+}

@@ -4561,3 +4561,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - GST filing lock: POST /api/business-settings/gst-lock (gstLockedUntil YYYY-MM, unlock needs reason, gstLockHistory). Server 409 for invoice create/edit/void/convert & CN create/cancel in locked months. UI lock bar in GST Report; app checks via gstLockedMessage (live fetch, cached fallback).
 - P&L revenue minus CN subTotal on CN date (+ hint); Dashboard "Credit Notes this month".
 - Known gap: server doesn't cap refund at customer credit balance (UI does).
+
+## Invoices ↔ Customer Details sync (iteration 185, Jun 2026)
+- store.writeList emits the sync bus (debounced 150ms) for quotes/payments/credit_notes/refunds → all mounted screens refresh instantly.
+- listQuotes dedupes by id (latest updatedAt wins).
+- Customer page shows voided invoices in a "VOIDED INVOICES · not in balance" section (ledger-voided).
+- Invoices "This month — Received" excludes credit notes.
+- Invoice PDF: "Less: Credit Note CN-x", "Payment Made", "Customer Credit Balance" rows.
+- Known: sync polling only runs while tab screens are mounted (deep links don't poll other devices' changes).

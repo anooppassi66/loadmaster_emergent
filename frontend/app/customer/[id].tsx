@@ -110,6 +110,7 @@ export default function CustomerLedgerScreen() {
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
+  const [voidedInvoices, setVoidedInvoices] = useState<QuoteRecord[]>([]);
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   // Trips reserved by a DRAFT convert invoice — hidden from the convert
   // picker until the draft is sent (then they're billed) or deleted.
@@ -220,15 +221,19 @@ export default function CustomerLedgerScreen() {
 
   const load = useCallback(async () => {
     if (!id) return;
-    const [c, t, p, m, v, dr, q] = await Promise.all([
+    let [c, t, p, m, v, dr, q] = await Promise.all([
       getCustomer(id),
       listTripsForCustomer(id),
       listPaymentsForCustomer(id),
       listMaterials(),
       listVehicles(),
       listDrivers(),
-      listQuotes({ includeDraft: true }),
+      listQuotes({ includeDraft: true, includeVoid: true }),
     ]);
+    // Voided invoices stay visible (greyed, VOID) but never count in the ledger.
+    const allQ = q;
+    q = allQ.filter((x) => !x.voided);
+    setVoidedInvoices(allQ.filter((x) => x.voided && x.documentType === "invoice" && x.customerId === id));
     setCustomer(c ?? null);
     setTrips(t.filter((x) => !isPendingDelete(x.id)));
     // Credit notes join the ledger as credits (like a payment against
@@ -1788,6 +1793,27 @@ export default function CustomerLedgerScreen() {
           )}
           {rows.length > 0 ? (
             <Text style={styles.tapHint}>Tap a card to edit or view details</Text>
+          ) : null}
+          {voidedInvoices.length ? (
+            <View style={styles.voidBox} testID="ledger-voided">
+              <Text style={styles.voidTitle}>VOIDED INVOICES · not in balance</Text>
+              {voidedInvoices.map((v) => (
+                <Pressable
+                  key={v.id}
+                  testID={`ledger-voided-${v.id}`}
+                  onPress={() => router.push("/invoices" as any)}
+                  style={styles.voidRow}
+                >
+                  <View style={styles.voidBadge}>
+                    <Text style={styles.voidBadgeText}>VOID</Text>
+                  </View>
+                  <Text style={styles.voidNo} numberOfLines={1}>
+                    {formatInvNo(v.number)} · {formatDate(v.date + "T00:00:00")}
+                  </Text>
+                  <Text style={styles.voidAmt}>{formatCurrency(v.total)}</Text>
+                </Pressable>
+              ))}
+            </View>
           ) : null}
         </View>
         </View>
@@ -3636,6 +3662,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   emptyText: { color: colors.muted, textAlign: "center" },
+  voidBox: { marginTop: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: spacing.md, gap: 6, backgroundColor: colors.surfaceSecondary },
+  voidTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 },
+  voidRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  voidBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.errorBg },
+  voidBadgeText: { fontSize: 10, fontWeight: "900", color: colors.error },
+  voidNo: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.muted },
+  voidAmt: { fontSize: 13, fontWeight: "800", color: colors.muted, textDecorationLine: "line-through" },
   tapHint: {
     paddingTop: spacing.sm,
     textAlign: "center",

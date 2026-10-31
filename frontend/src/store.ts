@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
-import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
+import { emitSync, purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
 import { apiGetBusinessSettings, setApiSession } from "./api";
 import { setSessionToken } from "./sessionToken";
@@ -139,7 +139,18 @@ async function writeList<T>(key: string, list: T[]): Promise<void> {
     if (isQuotaError(err)) throw new StorageQuotaError(key, err);
     throw err;
   }
+  // Invoice-related local changes refresh every mounted screen (Invoices
+  // page ↔ Customer Details) at once — debounced so bulk saves fire once.
+  if (LIVE_KEYS.has(key)) {
+    if (_liveTimer) clearTimeout(_liveTimer);
+    _liveTimer = setTimeout(() => {
+      _liveTimer = null;
+      emitSync();
+    }, 150);
+  }
 }
+const LIVE_KEYS = new Set(["gsm:quotes", "gsm:payments", "gsm:credit_notes", "gsm:credit_note_refunds"]);
+let _liveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Rough estimate of how much on-device storage the app is currently using
@@ -871,7 +882,14 @@ export const isDraftInvoice = (q: QuoteRecord) => q.documentType === "invoice" &
 export async function listQuotes(opts?: { includeVoid?: boolean; includeDraft?: boolean }): Promise<QuoteRecord[]> {
   const list = await readList<QuoteRecord>(K.quotes);
   const scope = await getMyAdminScope();
-  const scoped = filterByAdminScope(list, scope).filter(
+  // Never show the same invoice twice (e.g. a sync race wrote it twice) —
+  // keep the most recently updated copy.
+  const byId = new Map<string, QuoteRecord>();
+  for (const q of list) {
+    const prev = byId.get(q.id);
+    if (!prev || (q.updatedAt || q.createdAt || "") >= (prev.updatedAt || prev.createdAt || "")) byId.set(q.id, q);
+  }
+  const scoped = filterByAdminScope([...byId.values()], scope).filter(
     (q) => (opts?.includeVoid || !q.voided) && (opts?.includeDraft || !isDraftInvoice(q)),
   );
   // Newest-created quote first so freshly generated docs land at the top.

@@ -262,11 +262,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       const ps = payStatus.get(it.id);
       const manualPaid = !ps && it.status === "paid";
       billed += total;
-      received += ps ? ps.paid : manualPaid ? total : 0;
+      // Credit notes settle the due but aren't money received.
+      const paid = ps ? ps.paid : manualPaid ? total : 0;
+      const cnApplied = Math.min(paid, (creditList.get(it.id) || []).reduce((s, c) => s + c.amount, 0));
+      received += paid - cnApplied;
       due += ps ? ps.due : manualPaid ? 0 : total;
     }
     return { billed, received, due };
-  }, [items, payStatus]);
+  }, [items, payStatus, creditList]);
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
