@@ -4530,3 +4530,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice card: customer name on top + divider, number below; attachment chip always on invoices; labels Items Total Amount / GST Amount / GRAND TOTAL.
 - Invoice card: customer + small INV no. on one line; VOID message moved into ⓘ popup (date, reason, customer, invoice date, original amount).
 - Invoice card: INV number never truncated; VOID badge itself has ⓘ and opens void popup; Void ⋮ menu now has Delete (with confirm).
+- quote.tsx: line item delete now asks confirmation.

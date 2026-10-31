@@ -1165,7 +1165,16 @@ export default function QuoteScreen() {
                       </Pressable>
                       <Pressable
                         testID={`quote-remove-line-${idx}`}
-                        onPress={() => removeLine(idx)}
+                        onPress={() =>
+                          appAlert(
+                            "Delete this item?",
+                            `Item #${idx + 1}: ${l.name.trim() || "Material"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
+                            [
+                              { text: "Cancel", style: "cancel" },
+                              { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
+                            ],
+                          )
+                        }
                         hitSlop={6}
                         style={styles.lineIconBtn}
                       >
