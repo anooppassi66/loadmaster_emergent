@@ -48,6 +48,8 @@ export default function AddCustomerScreen() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [gstin, setGstin] = useState("");
+  const [ledgerName, setLedgerName] = useState("");
+  const [ledgerEditing, setLedgerEditing] = useState(false);
   const [opening, setOpening] = useState("");
   const [advance, setAdvance] = useState("");
   // Customer Type — GST / Non-GST. Trips inherit this as their Bill Type.
@@ -76,8 +78,15 @@ export default function AddCustomerScreen() {
     try {
       const r = await apiGstLookup(g);
       setGstInfo(r);
-      const nm = r.tradeName || r.legalName;
-      if (nm) {
+      // Fetch never touches the Display Name (only fills it when empty);
+      // the GST Legal Name goes into the separate Business / Ledger Name.
+      const legal = (r.legalName || r.tradeName || "").trim();
+      if (legal) {
+        setLedgerName(legal);
+        setLedgerEditing(false);
+      }
+      const nm = (r.tradeName || r.legalName || "").trim();
+      if (nm && !name.trim()) {
         setName(nm);
         setErrors((p) => ({ ...p, name: undefined }));
       }
@@ -105,9 +114,10 @@ export default function AddCustomerScreen() {
   // (client request, Oct 2026). Create mode only.
   const customerDraft = useFormDraft(
     "add-customer",
-    { name, phone, address, gstin, opening, advance, customerType },
+    { name, phone, address, gstin, ledgerName, opening, advance, customerType },
     (d) => {
       if (d.name !== undefined) setName(String(d.name));
+      if (d.ledgerName !== undefined) setLedgerName(String(d.ledgerName));
       if (d.phone !== undefined) setPhone(String(d.phone));
       if (d.address !== undefined) setAddress(String(d.address));
       if (d.gstin !== undefined) setGstin(String(d.gstin));
@@ -141,6 +151,7 @@ export default function AddCustomerScreen() {
       setPhone(c.phone || "");
       setAddress(c.address || "");
       setGstin(c.gstin || "");
+      setLedgerName(c.ledgerName || "");
       setOpening(c.openingBalance != null ? String(c.openingBalance) : "");
       setAdvance(c.advancePayment != null ? String(c.advancePayment) : "");
       setCreditDays(c.creditDays != null ? String(c.creditDays) : "");
@@ -198,6 +209,8 @@ export default function AddCustomerScreen() {
         // When editing, a cleared value must reach the server ("" / 0),
         // otherwise the old GSTIN / balances stay saved.
         gstin: gstin.trim().toUpperCase() || (editing ? "" : undefined),
+        ledgerName:
+          (customerType === "gst" ? ledgerName.trim() : "") || (editing ? "" : undefined),
         customerType,
         openingBalance:
           openingBalance != null && !isNaN(openingBalance) && openingBalance !== 0
@@ -270,7 +283,7 @@ export default function AddCustomerScreen() {
           ) : null}
           <Field
             testID="add-customer-name"
-            label="Customer Name"
+            label={customerType === "gst" ? "Customer Display Name" : "Customer Name"}
             icon="person-outline"
             placeholder="Customer name"
             value={name}
@@ -281,6 +294,9 @@ export default function AddCustomerScreen() {
             autoFocus={!editing}
             error={errors.name}
           />
+          {customerType === "gst" ? (
+            <Text style={styles.nameHint}>Shown in Customers list, Trips & Invoices.</Text>
+          ) : null}
           <Field
             testID="add-customer-phone"
             label="Phone Number"
@@ -332,6 +348,7 @@ export default function AddCustomerScreen() {
                   // GSTIN is only meaningful for GST customers — clear any
                   // in-flight value so it isn't saved while hidden.
                   setGstin("");
+                  setLedgerName("");
                   setGstError("");
                   setGstInfo(null);
                 }}
@@ -404,17 +421,53 @@ export default function AddCustomerScreen() {
                   </Pressable>
                 }
               />
-              {gstInfo ? (
-                <View style={styles.gstInfo} testID="add-customer-gst-info">
-                  <Ionicons
-                    name={gstActive ? "checkmark-circle" : "alert-circle"}
-                    size={15}
-                    color={gstActive ? colors.success : colors.error}
-                  />
-                  <Text style={styles.gstInfoText}>
-                    {gstInfo.legalName ? `Legal Name: ${gstInfo.legalName}` : ""}
-                    {gstInfo.tradeName ? ` · Trade Name: ${gstInfo.tradeName}` : ""}
-                    {gstInfo.status ? ` · ${gstInfo.status}` : ""}
+              {gstInfo || ledgerName ? (
+                <View style={styles.gstCard} testID="add-customer-gst-info">
+                  {gstInfo ? (
+                    <View style={styles.gstHead}>
+                      <Ionicons
+                        name={gstActive ? "checkmark-circle" : "alert-circle"}
+                        size={16}
+                        color={gstActive ? colors.success : colors.error}
+                      />
+                      <Text style={[styles.gstHeadText, { color: gstActive ? colors.success : colors.error }]}>
+                        Verified from GST{gstInfo.status ? ` · ${gstInfo.status}` : ""}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.gstLabel}>Business / Ledger Name</Text>
+                  {ledgerEditing ? (
+                    <Field
+                      testID="add-customer-ledger-name"
+                      label=""
+                      placeholder="Business / Ledger name"
+                      value={ledgerName}
+                      onChangeText={setLedgerName}
+                      autoFocus
+                      onBlur={() => setLedgerEditing(false)}
+                    />
+                  ) : (
+                    <View style={styles.ledgerRow}>
+                      <Text style={styles.ledgerVal} testID="add-customer-ledger-value">
+                        {ledgerName || "—"}
+                      </Text>
+                      <Pressable
+                        testID="add-customer-ledger-edit"
+                        onPress={() => setLedgerEditing(true)}
+                        style={styles.editChip}
+                        hitSlop={8}
+                        accessibilityLabel="Edit ledger name"
+                      >
+                        <Ionicons name="create-outline" size={14} color={colors.brandPrimary} />
+                        <Text style={styles.editText}>Edit</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  <Text style={styles.gstSub}>
+                    {gstInfo?.tradeName && gstInfo.tradeName !== gstInfo.legalName
+                      ? `Trade Name: ${gstInfo.tradeName} · `
+                      : ""}
+                    Printed as Bill To on GST invoices. Display Name is not changed.
                   </Text>
                 </View>
               ) : null}
@@ -559,15 +612,33 @@ const styles = StyleSheet.create({
     marginLeft: spacing.xs,
   },
   fetchText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
-  gstInfo: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 6,
+  gstCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
+    gap: 4,
     marginTop: -4,
-    marginBottom: spacing.sm,
-    paddingHorizontal: 2,
+    marginBottom: spacing.md,
   },
-  gstInfoText: { flex: 1, fontSize: 12, fontWeight: "700", color: colors.muted, lineHeight: 17 },
+  gstHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
+  gstHeadText: { fontSize: 12, fontWeight: "800" },
+  gstLabel: { fontSize: 11, fontWeight: "700", color: colors.muted },
+  ledgerRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  ledgerVal: { flex: 1, fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  editChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandTertiary,
+  },
+  editText: { fontSize: 12, fontWeight: "800", color: colors.brandPrimary },
+  gstSub: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: 2, lineHeight: 15 },
+  nameHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: -8, marginBottom: spacing.md },
   contactBtnText: {
     // No longer rendered — kept so any old imports don't break.
     display: "none",

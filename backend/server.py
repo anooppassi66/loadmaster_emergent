@@ -473,6 +473,7 @@ class Customer(BaseModel):
     phone: Optional[str] = ""
     address: Optional[str] = ""
     gstin: Optional[str] = ""  # customer GST number — auto-fills invoice Bill To
+    ledgerName: Optional[str] = ""  # GST Legal / Business name (separate from display `name`)
     customerType: Optional[str] = None  # "gst" | "non_gst" — trips inherit this as their Bill Type
     openingBalance: Optional[float] = 0
     advanceBalance: Optional[float] = 0
@@ -791,6 +792,7 @@ class Quote(BaseModel):
     date: str  # YYYY-MM-DD
     customerId: Optional[str] = None
     billToName: str
+    billToLegalName: Optional[str] = ""  # customer's GST Legal Name — printed on the PDF Bill To
     billToGstin: Optional[str] = ""
     billToAddress: Optional[str] = ""
     placeOfSupply: Optional[str] = ""

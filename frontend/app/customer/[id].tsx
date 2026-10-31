@@ -1005,7 +1005,9 @@ export default function CustomerLedgerScreen() {
           return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         })(),
         billToName: customer.name,
+        billToLegalName: (customer.ledgerName || "").trim(),
         billToGstin: customer.gstin || "",
+        billToAddress: (customer.address || "").trim(),
         placeOfSupply: "Telangana (36)",
         customerId: id,
         items,
@@ -1052,7 +1054,7 @@ export default function CustomerLedgerScreen() {
       email: "",
     },
     billTo: {
-      name: rec.billToName,
+      name: rec.billToLegalName || rec.billToName,
       gstin: rec.billToGstin || undefined,
       address: rec.billToAddress || undefined,
     },

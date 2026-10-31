@@ -1,0 +1,42 @@
+{
+  "summary": "Tested GST customer Display Name vs Business / Ledger Name end to end, as Task admin on a 390x844 viewport, through the API and the UI. Every requested flow passes: the 'Customer Display Name' label, Fetch filling only the Ledger Name, the Edit chip, a save that keeps name and ledgerName as separate fields, the Edit screen reloading both, the Customer Details rows, the Customers and Invoices lists showing only the Display Name, a quote record saved with billToName as the Display Name and billToLegalName as the Ledger Name, and Non-GST clearing the Ledger Name. Backend: 6 of 7 pytest checks pass; /api/gst/lookup returns 503 because APISERVER_KEY is not set in this preview env. For the UI test I seeded the db.gst_lookups cache and removed it afterwards. One gap found: invoices created from the customer page's 'convert trips to invoice' flow do not save billToLegalName, so their PDF Bill To prints the Display Name.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/gst/lookup", "issue": "503 'GST lookup is not set up yet' - the APISERVER_KEY env var is missing in the preview backend/.env (configuration, not a code bug). The UI shows the right manual-entry toast."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Customer detail -> convert unbilled trips to invoice (onConvertTripsToInvoice)", "issue": "The QuoteRecord built at app/customer/[id].tsx:995-1012 sets billToName: customer.name but not billToLegalName (or billToAddress). The PDF at line 1054 falls back to the Display Name, so these GST invoices print the Display Name instead of the Ledger Name in Bill To.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Customer detail - Customer Details card", "issues": ["Non-GST customers also get the label 'Customer Display Name', while the add/edit form calls the same field 'Customer Name' for Non-GST. Small inconsistency."]},
+      {"screen": "Add Customer - GST info card", "issues": ["Edit chip (add-customer-ledger-edit) is 64x36 px. It has hitSlop 8, so the tap area is fine."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_180_ledger_name.py",
+    "/app/backend/tests/iter180_gst_cache_seed.py",
+    "/app/backend/tests/iter180_cleanup.py",
+    "/app/test_reports/pytest/iter180.xml"
+  ],
+  "action_items": [
+    "In app/customer/[id].tsx onConvertTripsToInvoice (around line 1007), add billToLegalName: (customer.ledgerName || '').trim() (and billToAddress: customer.address || '') to the QuoteRecord, so the PDF Bill To prints the Ledger Name for invoices created from trips.",
+    "Optional: label the Customer Details row 'Customer Name' for Non-GST customers, to match the add/edit form.",
+    "Env: set APISERVER_KEY in backend/.env so GST Fetch works live (currently 503)."
+  ],
+  "critical_code_review_comments": [
+    "Fetch fills the Display Name from tradeName/legalName only when it is empty. This is intended per the code comment and was confirmed in the UI: empty name became 'TEST TWINS TRADE', and a name typed by the user is never overwritten on a re-fetch.",
+    "quote.tsx re-reads ledgerName from the customer on every save, so editing or re-saving an invoice refreshes billToLegalName. Every PDF re-render path (QuotesList, gst-statement, customer/[id]) uses billToLegalName || billToName correctly.",
+    "Files over 700 lines: quote.tsx (1679), QuotesList.tsx (1592), store.ts (4214), server.py (4985), customer/[id].tsx (4080)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "86% (6/7; the only failure is the env-missing GST key)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "A temporary db.gst_lookups cache entry for 36CBWPA2030B1Z6 (testSeed: true) was removed afterwards. TEST_Twins customer and draft invoice INV-019 were created through the UI and deleted. Side effect: Task's invoice counter moved to 19.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "There is no GET-by-id endpoint for the generic CRUD routes: use GET /api/{coll} plus a filter, PATCH /api/{coll}/{id} for updates, and include adminId in POST bodies (Task tenant = mvrlsc83-iyunfoj). The pytest.ini adds xdist; run with -n0 when order matters. To exercise GST Fetch without APISERVER_KEY, run 'python tests/iter180_gst_cache_seed.py' and '--clean' afterwards. Customer Details labels are CSS-uppercased, so compare innerText in uppercase."
+}

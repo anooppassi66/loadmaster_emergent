@@ -355,7 +355,7 @@ export default function GstStatementScreen() {
     poNumber: rec.poNumber || undefined,
     dueDate: rec.dueDate || undefined,
     business: biz,
-    billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
+    billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined },
     placeOfSupply: rec.placeOfSupply,
     items: rec.items.map((it) => ({
       name: it.name,

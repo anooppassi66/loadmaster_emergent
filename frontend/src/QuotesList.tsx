@@ -259,7 +259,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
     voided: !!rec.voided,
     business: biz,
-    billTo: { name: rec.billToName, gstin: rec.billToGstin || undefined },
+    billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined },
     placeOfSupply: rec.placeOfSupply,
     items: rec.items.map((it) => ({
       name: it.name,

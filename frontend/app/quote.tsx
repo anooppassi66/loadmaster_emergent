@@ -602,6 +602,8 @@ export default function QuoteScreen() {
       sgstAmount += (amt * it.sgstPct) / 100;
     }
     const total = +(subTotal + cgstAmount + sgstAmount).toFixed(2);
+    // PDF Bill To prints the GST Legal Name; the app keeps the Display Name.
+    const legalName = (customers.find((c) => c.id === customerId)?.ledgerName || "").trim();
     // Invoices always carry the Invoice Date picked on the form.
     if (docType === "invoice" && invDate) date = invDate;
 
@@ -620,6 +622,7 @@ export default function QuoteScreen() {
       date,
       customerId,
       billToName: billToName.trim(),
+      billToLegalName: legalName,
       billToGstin: billToGstin.trim() || "",
       billToAddress: (
         customers.find((c) => c.id === customerId)?.address || ""
@@ -665,7 +668,7 @@ export default function QuoteScreen() {
         : {}),
       business: biz,
       billTo: {
-        name: billToName.trim(),
+        name: legalName || billToName.trim(),
         gstin: billToGstin.trim() || undefined,
         address:
           (customers.find((c) => c.id === customerId)?.address || "").trim() ||

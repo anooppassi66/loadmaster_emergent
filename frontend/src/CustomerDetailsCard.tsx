@@ -29,6 +29,7 @@ export function CustomerDetailsCard({
   const phone = (customer.phone || "").trim();
   const gstin = (customer.gstin || "").trim();
   const address = (customer.address || "").trim();
+  const ledgerName = (customer.ledgerName || "").trim();
   const hasSite = customer.siteLat != null && customer.siteLng != null;
 
   const copy = async (v: string, what: string) => {
@@ -70,6 +71,7 @@ export function CustomerDetailsCard({
 
       {open ? (
         <View style={styles.body}>
+          <Row icon="person-outline" label={isGst ? "Customer Display Name" : "Customer Name"} value={customer.name} />
           <Row icon="call-outline" label="Phone" value={phone || "—"}>
             {phone ? (
               <IconBtn testID="ledger-details-call" icon="call" onPress={() => Linking.openURL(`tel:${phone}`)} />
@@ -80,6 +82,11 @@ export function CustomerDetailsCard({
               {gstin ? (
                 <IconBtn testID="ledger-details-copy-gstin" icon="copy-outline" onPress={() => copy(gstin, "GSTIN")} />
               ) : null}
+            </Row>
+          ) : null}
+          {ledgerName ? (
+            <Row icon="business-outline" label="Business / Ledger Name" value={ledgerName}>
+              <IconBtn testID="ledger-details-copy-ledger" icon="copy-outline" onPress={() => copy(ledgerName, "Ledger Name")} />
             </Row>
           ) : null}
           <Row icon="location-outline" label="Address" value={address || "—"}>

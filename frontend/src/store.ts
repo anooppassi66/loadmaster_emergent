@@ -185,6 +185,7 @@ export async function addCustomer(input: {
   phone: string;
   address?: string;
   gstin?: string;
+  ledgerName?: string;
   customerType?: "gst" | "non_gst";
   openingBalance?: number;
   advancePayment?: number;
@@ -210,6 +211,7 @@ export async function addCustomer(input: {
     phone: input.phone.trim(),
     address: input.address?.trim() || undefined,
     gstin: input.gstin?.trim().toUpperCase() || undefined,
+    ledgerName: input.ledgerName?.trim() || undefined,
     customerType: input.customerType ?? "non_gst",
     openingBalance: input.openingBalance || undefined,
     advancePayment: input.advancePayment || undefined,

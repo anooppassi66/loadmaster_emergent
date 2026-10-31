@@ -7,6 +7,9 @@ export type Customer = {
   address?: string;
   /** Customer's GST number — auto-fills the Bill To GSTIN on quotes/invoices. */
   gstin?: string;
+  /** Business / Ledger Name — auto-filled from the GST Legal Name on Fetch.
+   *  Kept separate from `name` (the Display Name used across the app). */
+  ledgerName?: string;
   /** Customer Type picked on the New Customer page. Trips inherit this
    *  automatically as their Bill Type (drives the All Trips GST /
    *  Non-GST tabs), and GST customers get the GST-invoice ledger view.
@@ -654,6 +657,8 @@ export type QuoteRecord = {
   date: string; // YYYY-MM-DD
   customerId?: string | null;
   billToName: string;
+  /** Customer's GST Legal / Ledger Name — printed as Bill To on the PDF. */
+  billToLegalName?: string;
   billToGstin?: string;
   billToAddress?: string;
   placeOfSupply?: string;
