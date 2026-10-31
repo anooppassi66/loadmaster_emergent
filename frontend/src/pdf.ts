@@ -249,7 +249,9 @@ export function buildLedgerHTML(input: {
     bal -= r.amount;
     return {
       dateLabel: dayMon(r.date),
-      details: ((r as any).note || r.method || "Payment received").trim(),
+      details: (r as any).isCreditNote
+        ? `Credit Note ${r.receiptNo || ""} · ${((r as any).note || "").trim()}`
+        : ((r as any).note || r.method || "Payment received").trim(),
       bill: false,
       debit: 0,
       credit: r.amount,
@@ -552,8 +554,10 @@ export function buildGstStatementHTML(input: {
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
   const invoiced = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
-  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-  const balanceDue = +(opening + invoiced - advance - paid).toFixed(2);
+  const paidRows = payments.filter((p) => !(p as any).isCreditNote);
+  const credited = payments.filter((p) => (p as any).isCreditNote).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const paid = paidRows.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const balanceDue = +(opening + invoiced - advance - paid - credited).toFixed(2);
   const rangeStart = input.rangeLabel.split(" To ")[0] || "";
 
   // Chronological transaction rows (same ordering as the allocation FIFO).
@@ -605,6 +609,17 @@ export function buildGstStatementHTML(input: {
       </tr>`);
     } else {
       running = +(running - (Number(r.amount) || 0)).toFixed(2);
+      if ((r as any).isCreditNote) {
+        bodyRows.push(`<tr>
+        <td>${esc(fmtDmy(r.date))}</td>
+        <td>Credit Note</td>
+        <td>${esc(r.receiptNo || "")}<br/>${esc(r.note || "")}</td>
+        <td class="amt"></td>
+        <td class="amt">${(Number(r.amount) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+        <td class="amt bal">${running.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      </tr>`);
+        continue;
+      }
       const allocs = allocations[r.id] || [];
       const allocLines = allocs
         .map(
@@ -716,6 +731,7 @@ export function buildGstStatementHTML(input: {
           <tr><td>Opening Balance</td><td class="v">₹ ${opening.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
           <tr><td>Invoiced Amount</td><td class="v">₹ ${invoiced.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
           <tr><td>Amount Paid</td><td class="v">₹ ${(paid + advance).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
+          ${credited ? `<tr><td>Credit Notes</td><td class="v">₹ ${credited.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>` : ""}
           <tr class="due"><td>Balance Due</td><td class="v">₹ ${balanceDue.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>
         </table>
       </div>
@@ -755,8 +771,9 @@ export function buildGstStatementSummary(input: {
   const opening = Number(customer.openingBalance || 0);
   const advance = Number(customer.advancePayment || 0);
   const invoiced = invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);
-  const paid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
-  const due = opening + invoiced - advance - paid;
+  const paid = payments.filter((p) => !(p as any).isCreditNote).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const credited = payments.filter((p) => (p as any).isCreditNote).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const due = opening + invoiced - advance - paid - credited;
   const f = (n: number) =>
     `₹${Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const line = "-------------------";
@@ -769,6 +786,7 @@ export function buildGstStatementSummary(input: {
     `Opening Balance: ${f(opening)}`,
     `Invoiced Amount: ${f(invoiced)}`,
     `Amount Paid: ${f(paid + advance)}`,
+    credited ? `Credit Notes: ${f(credited)}` : "",
     line,
     `*Balance Due: ${f(due)}*`,
     "",

@@ -434,7 +434,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const del = { key: "delete", label: "Delete", ionicon: "trash-outline", tone: "danger" as const, testID: `qh-delete-${rec.id}`, onPress: run(confirmDelete) };
     const att = { key: "attach", label: "POD / Bill Attachments", ionicon: "attach-outline", tone: "brand" as const, testID: `qh-attach-${rec.id}`, onPress: run(setAttRec) };
     const voidA = me?.role !== "supervisor"
-      ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
+      ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`,
+          onPress: run((r) =>
+            credited.get(r.id)
+              ? appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then void the invoice.`, [{ text: "OK" }])
+              : setVoidRec(r),
+          ) }]
       : [];
     // Credit Notes (Admin only) — never on drafts / void invoices.
     const isOwner = me?.role === "admin" || me?.role === "super_admin";

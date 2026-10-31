@@ -485,6 +485,18 @@ export type SyncResponse = {
 export const apiSync = (since?: string) =>
   api.get<SyncResponse>(`/sync${since ? `?since=${encodeURIComponent(since)}` : ""}`);
 
+export type CreditNoteAuditRow = {
+  id: string;
+  action: "created" | "cancelled" | string;
+  byName?: string;
+  role?: string;
+  at: string;
+  details?: Record<string, any>;
+};
+export const apiCreditNoteAudit = (creditNoteId: string) =>
+  api.get<CreditNoteAuditRow[]>(`/credit-notes/audit?creditNoteId=${encodeURIComponent(creditNoteId)}`);
+
+
 
 // Super-Admin only: permanently deletes every soft-deleted row across
 // every business collection. Returns a per-collection count.

@@ -8,7 +8,7 @@ import { WebView } from "react-native-webview";
 import { ActionSheet } from "./ActionSheet";
 import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
-import { apiGetBusinessSettings } from "./api";
+import { apiCreditNoteAudit, apiGetBusinessSettings, type CreditNoteAuditRow } from "./api";
 import { DocPreviewFrame, fitHtmlToScreen, zoomableWebViewProps } from "./DocPreviewFrame";
 import { buildQuoteHTML, docFileName, printPdf, shareToWhatsApp, type QuoteInput } from "./pdf";
 import { useSafeAreaInsets } from "./safeArea";
@@ -107,6 +107,32 @@ export function CreditNotesSheet({
   const [preview, setPreview] = useState<CreditNote | null>(null);
   const [cancelFor, setCancelFor] = useState<CreditNote | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  // Audit History: CN id → rows (server trail; local fields when offline).
+  const [history, setHistory] = useState<Record<string, CreditNoteAuditRow[] | "loading">>({});
+
+  const toggleHistory = async (cn: CreditNote) => {
+    if (history[cn.id]) {
+      setHistory((h) => {
+        const n = { ...h };
+        delete n[cn.id];
+        return n;
+      });
+      return;
+    }
+    setHistory((h) => ({ ...h, [cn.id]: "loading" }));
+    let rows: CreditNoteAuditRow[];
+    try {
+      rows = await apiCreditNoteAudit(cn.id);
+    } catch {
+      rows = [];
+    }
+    if (!rows.length) {
+      rows = [{ id: "c", action: "created", at: cn.createdAt, details: { total: cn.total } }];
+      if (cn.status === "cancelled")
+        rows.push({ id: "x", action: "cancelled", at: cn.cancelledAt || cn.updatedAt || "", details: { cancelReason: cn.cancelReason } });
+    }
+    setHistory((h) => ({ ...h, [cn.id]: rows }));
+  };
 
   const load = useCallback(async () => {
     if (!invoice) return;
@@ -205,10 +231,35 @@ export function CreditNotesSheet({
                   <ActBtn testID={`cn-preview-${cn.id}`} icon="eye-outline" label="Preview" onPress={() => setPreview(cn)} />
                   <ActBtn testID={`cn-share-${cn.id}`} icon="logo-whatsapp" label="Share" tone={colors.success} onPress={() => share(cn)} />
                   <ActBtn testID={`cn-print-${cn.id}`} icon="print-outline" label="Print" onPress={() => print(cn)} />
+                  <ActBtn testID={`cn-history-${cn.id}`} icon="time-outline" label="History" onPress={() => toggleHistory(cn)} />
                   {canManage && !off ? (
                     <ActBtn testID={`cn-cancel-${cn.id}`} icon="close-circle-outline" label="Cancel" tone={colors.error} onPress={() => setCancelFor(cn)} />
                   ) : null}
                 </View>
+                {history[cn.id] ? (
+                  <View style={styles.hist} testID={`cn-history-list-${cn.id}`}>
+                    {history[cn.id] === "loading" ? (
+                      <Text style={styles.sub}>Loading…</Text>
+                    ) : (
+                      (history[cn.id] as CreditNoteAuditRow[]).map((h) => (
+                        <View key={h.id} style={styles.histRow}>
+                          <View style={[styles.histDot, { backgroundColor: h.action === "cancelled" ? colors.error : colors.success }]} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.histTitle}>
+                              {h.action === "cancelled" ? "Cancelled" : "Created"}
+                              {h.byName ? ` by ${h.byName}` : ""}
+                            </Text>
+                            <Text style={styles.sub}>
+                              {h.at ? new Date(h.at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
+                              {h.action === "cancelled" && h.details?.cancelReason ? ` · ${h.details.cancelReason}` : ""}
+                              {h.action === "created" && h.details?.total != null ? ` · ${formatCurrency(Number(h.details.total))}` : ""}
+                            </Text>
+                          </View>
+                        </View>
+                      ))
+                    )}
+                  </View>
+                ) : null}
               </View>
             );
           })}
@@ -292,8 +343,12 @@ const styles = StyleSheet.create({
   strike: { textDecorationLine: "line-through", color: colors.muted },
   cancelled: { fontSize: 10, fontWeight: "900", color: colors.error, marginTop: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  act: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 36, borderRadius: radius.pill, backgroundColor: colors.surfaceSecondary },
+  act: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 44, borderRadius: radius.pill, backgroundColor: colors.surfaceSecondary },
   actText: { fontSize: 12, fontWeight: "800" },
+  hist: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 8, gap: 8 },
+  histRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  histDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5 },
+  histTitle: { fontSize: 12.5, fontWeight: "800", color: colors.onSurface },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, color: colors.onSurface, fontSize: 14, marginBottom: spacing.sm },
   previewHead: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.sm, height: 52, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
   previewClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

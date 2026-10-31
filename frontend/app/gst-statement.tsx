@@ -16,12 +16,16 @@ import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import {
+  CREDIT_REASONS,
   formatCurrency,
   formatDate,
   getMyAdminScope,
+  listCreditNotes,
   listQuotes,
 } from "../src/store";
-import type { QuoteRecord } from "../src/types";
+import type { CreditNote, QuoteRecord } from "../src/types";
+import { CreditNotesSheet } from "../src/CreditNotesSheet";
+import { useAuth } from "../src/auth";
 import { apiGetBusinessSettings } from "../src/api";
 import {
   buildQuoteHTML,
@@ -114,6 +118,9 @@ export default function GstStatementScreen() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<QuoteRecord | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [cns, setCns] = useState<CreditNote[]>([]);
+  const [cnInvoice, setCnInvoice] = useState<QuoteRecord | null>(null);
+  const { user: me } = useAuth();
   const [biz, setBiz] = useState({
     name: "LoadMaster",
     address: "",
@@ -125,6 +132,7 @@ export default function GstStatementScreen() {
 
   const load = useCallback(async () => {
     setItems(await listQuotes({ includeVoid: true }));
+    setCns(await listCreditNotes());
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
@@ -203,6 +211,44 @@ export default function GstStatementScreen() {
   const effSgstPct = summary.taxable > 0 ? (summary.sgst / summary.taxable) * 100 : 0;
   const fmtPct = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
+  /** GST credit notes in the period (by CN date) — GSTR-1 CDNR when the
+   *  customer has a GSTIN, CDNUR otherwise. Cancelled CNs are excluded. */
+  const creditNotes = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const liveInv = new Set(items.filter((it) => !it.voided).map((it) => it.id));
+    return cns
+      .filter((c) => !c.billOfSupply && liveInv.has(c.invoiceId) && c.date >= range.start && c.date <= range.end)
+      .filter(
+        (c) =>
+          !q ||
+          c.number.toLowerCase().includes(q) ||
+          c.invoiceNumber.toLowerCase().includes(q) ||
+          c.billToName.toLowerCase().includes(q) ||
+          (c.billToGstin || "").toLowerCase().includes(q),
+      )
+      .map((c) => ({ ...c, section: c.billToGstin ? "CDNR" : "CDNUR" }))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
+  }, [cns, range, query, items]);
+
+  const cnSum = useMemo(() => {
+    const s = { taxable: 0, cgst: 0, sgst: 0, total: 0, cdnr: 0, cdnur: 0 };
+    for (const c of creditNotes) {
+      s.taxable += c.subTotal || 0;
+      s.cgst += c.cgstAmount || 0;
+      s.sgst += c.sgstAmount || 0;
+      s.total += c.total || 0;
+      if (c.section === "CDNR") s.cdnr++;
+      else s.cdnur++;
+    }
+    return s;
+  }, [creditNotes]);
+  const net = {
+    taxable: summary.taxable - cnSum.taxable,
+    cgst: summary.cgst - cnSum.cgst,
+    sgst: summary.sgst - cnSum.sgst,
+    grand: summary.grand - cnSum.total,
+  };
+
   // ---------- Exports ----------
 
   const buildStatementHTML = () => {
@@ -253,6 +299,14 @@ export default function GstStatementScreen() {
         <tbody>${rows || `<tr><td colspan="8" style="text-align:center;color:#94A3B8">No invoices in this period</td></tr>`}</tbody>
         <tfoot><tr><td colspan="4">Total</td><td class="r">${formatCurrency(summary.taxable)}</td><td class="r">${formatCurrency(summary.cgst)}</td><td class="r">${formatCurrency(summary.sgst)}</td><td class="r">${formatCurrency(summary.grand)}</td></tr></tfoot>
       </table>
+      ${creditNotes.length ? `
+      <h2 style="font-size:14px;margin:22px 0 4px">Credit Notes (CDNR ${cnSum.cdnr} · CDNUR ${cnSum.cdnur})</h2>
+      <table>
+        <thead><tr><th>#</th><th>CN No</th><th>Date</th><th>Type</th><th>Against Invoice</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead>
+        <tbody>${creditNotes.map((c, i) => `<tr><td>${i + 1}</td><td>${c.number}</td><td>${formatDate(c.date)}</td><td>${c.section}</td><td>${c.invoiceNumber}${c.invoiceDate ? `<div class="gstin">${formatDate(c.invoiceDate)}</div>` : ""}</td><td>${c.billToName}${c.billToGstin ? `<div class="gstin">${c.billToGstin}</div>` : ""}<div class="gstin">${CREDIT_REASONS[c.reason]}</div></td><td class="r">−${formatCurrency(c.subTotal)}</td><td class="r">−${formatCurrency(c.cgstAmount)}</td><td class="r">−${formatCurrency(c.sgstAmount)}</td><td class="r strong">−${formatCurrency(c.total)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td colspan="6">Total Credit Notes</td><td class="r">−${formatCurrency(cnSum.taxable)}</td><td class="r">−${formatCurrency(cnSum.cgst)}</td><td class="r">−${formatCurrency(cnSum.sgst)}</td><td class="r">−${formatCurrency(cnSum.total)}</td></tr>
+        <tr><td colspan="6">Net (Invoices − Credit Notes)</td><td class="r">${formatCurrency(net.taxable)}</td><td class="r">${formatCurrency(net.cgst)}</td><td class="r">${formatCurrency(net.sgst)}</td><td class="r">${formatCurrency(net.grand)}</td></tr></tfoot>
+      </table>` : ""}
     </body></html>`;
   };
 
@@ -279,7 +333,10 @@ export default function GstStatementScreen() {
       const text =
         `GST Statement  ${biz.name}  ${range.label}\n` +
         `Taxable ${formatCurrency(summary.taxable)}  CGST ${formatCurrency(summary.cgst)}  SGST ${formatCurrency(summary.sgst)}\n` +
-        `Grand Total ${formatCurrency(summary.grand)} (${summary.count} invoices)`;
+        `Grand Total ${formatCurrency(summary.grand)} (${summary.count} invoices)` +
+        (creditNotes.length
+          ? `\nCredit Notes −${formatCurrency(cnSum.total)} (${creditNotes.length})\nNet ${formatCurrency(net.grand)}`
+          : "");
       await shareToWhatsApp({
         html: buildStatementHTML(),
         summary: text,
@@ -314,6 +371,16 @@ export default function GstStatementScreen() {
           ].join(","),
         ),
         ["TOTAL", "", "", "", summary.taxable.toFixed(2), "", summary.cgst.toFixed(2), "", summary.sgst.toFixed(2), "0.00", summary.grand.toFixed(2)].join(","),
+        ...(creditNotes.length
+          ? [
+              "",
+              ["Credit Note No", "Date", "Customer", "GSTIN", "Taxable", "Type", "CGST", "Against Invoice", "SGST", "IGST", "Total"].join(","),
+              ...creditNotes.map((c) =>
+                [c.number, formatDate(c.date), esc(c.billToName), c.billToGstin || "", (-c.subTotal).toFixed(2), c.section, (-c.cgstAmount).toFixed(2), c.invoiceNumber, (-c.sgstAmount).toFixed(2), "0.00", (-c.total).toFixed(2)].join(","),
+              ),
+              ["NET", "", "", "", net.taxable.toFixed(2), "", net.cgst.toFixed(2), "", net.sgst.toFixed(2), "0.00", net.grand.toFixed(2)].join(","),
+            ]
+          : []),
       ].join("\n");
       const filename = `${statementName()}.csv`;
       if (Platform.OS === "web") {
@@ -572,6 +639,53 @@ export default function GstStatementScreen() {
           </View>
         </View>
 
+        {/* Credit Notes (GSTR-1 CDNR / CDNUR) */}
+        {creditNotes.length ? (
+          <View style={styles.cnBlock} testID="gst-cn-section">
+            <View style={styles.listTitleRow}>
+              <Ionicons name="remove-circle" size={20} color={colors.error} />
+              <Text style={styles.listTitle}>Credit Notes in this Period</Text>
+            </View>
+            <View style={styles.cnSummary}>
+              <Text style={styles.cnSumText}>
+                CDNR {cnSum.cdnr} · CDNUR {cnSum.cdnur} · Taxable −{formatCurrency(cnSum.taxable)} · GST −{formatCurrency(cnSum.cgst + cnSum.sgst)}
+              </Text>
+              <View style={styles.cnNetRow}>
+                <Text style={styles.cnNetLbl}>NET AFTER CREDIT NOTES</Text>
+                <Text style={styles.cnNetVal} testID="gst-cn-net">{formatCurrency(net.grand)}</Text>
+              </View>
+            </View>
+            {creditNotes.map((c) => (
+              <Pressable
+                key={c.id}
+                testID={`gst-cn-${c.number}`}
+                onPress={() => setCnInvoice(items.find((q) => q.id === c.invoiceId) || null)}
+                style={({ pressed }) => [styles.invCard, pressed && { opacity: 0.92 }]}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.invTopRow}>
+                    <Text style={[styles.invNo, { color: colors.error }]}>{c.number}</Text>
+                    <Text style={styles.invDivider}>|</Text>
+                    <Text style={styles.invDate}>{formatDate(c.date)}</Text>
+                    <View style={styles.cnTag}>
+                      <Text style={styles.cnTagText}>{c.section}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.invCustomer} numberOfLines={1}>{c.billToName}</Text>
+                  <Text style={styles.invGstin} numberOfLines={1}>
+                    Against {displayInvNo(c.invoiceNumber)} · {CREDIT_REASONS[c.reason]}
+                  </Text>
+                </View>
+                <View style={styles.invAmountWrap}>
+                  <Text style={[styles.invTotal, { color: colors.error }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+                    −{formatCurrency(c.total)}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         {/* Invoice list */}
         <View style={styles.listTitleRow}>
           <Ionicons
@@ -647,6 +761,13 @@ export default function GstStatementScreen() {
           ))
         )}
       </ScrollView>
+
+      <CreditNotesSheet
+        invoice={cnInvoice}
+        onClose={() => setCnInvoice(null)}
+        onChanged={load}
+        canManage={me?.role === "admin" || me?.role === "super_admin"}
+      />
 
       {/* Invoice GST detail sheet */}
       <Modal
@@ -763,6 +884,15 @@ export default function GstStatementScreen() {
 }
 
 const styles = StyleSheet.create({
+  cnBlock: { marginBottom: spacing.sm },
+  cnSummary: { backgroundColor: colors.errorBg, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm, gap: 6 },
+  cnSumText: { fontSize: 12, fontWeight: "700", color: colors.error },
+  cnNetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  cnNetLbl: { fontSize: 11, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.4 },
+  cnNetVal: { fontSize: 16, fontWeight: "900", color: colors.onSurface },
+  cnTag: { marginLeft: 6, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: colors.errorBg },
+  cnTagText: { fontSize: 10, fontWeight: "900", color: colors.error },
+
   screen: { flex: 1, backgroundColor: colors.surfaceSecondary },
   periodRow: {
     flexDirection: "row",

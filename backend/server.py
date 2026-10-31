@@ -3803,6 +3803,11 @@ def make_crud(name: str, collection: str, ModelCls):
         if res is None or res.upserted_id is None:
             existing = await db[collection].find_one({"id": payload["id"]})
             return strip_mongo_id(existing) if existing else strip_mongo_id(payload)
+        if collection == "credit_notes":
+            await _audit_cn(me or actor, "created", payload, {
+                "total": payload.get("total"), "reason": payload.get("reason"),
+                "invoiceNumber": payload.get("invoiceNumber"),
+            })
         payload.pop("_id", None)
         return strip_mongo_id(payload)
 
@@ -3837,6 +3842,9 @@ def make_crud(name: str, collection: str, ModelCls):
             changed = {k for k, v in body.items() if target.get(k) != v}
             if changed - {"status", "cancelReason", "cancelledAt", "updatedAt", "id", "createdAt"}:
                 raise HTTPException(409, "Credit notes can't be edited — cancel and issue a new one")
+        if collection == "quotes" and body.get("voided") is True and not target.get("voided"):
+            if await _credited_total(oid) > 0:
+                raise HTTPException(409, "Cancel this invoice's credit notes before voiding it")
         if collection == "quotes" and "voided" in body and body.get("voided") != target.get("voided") \
                 and who.get("role") not in ("admin", "super_admin"):
             raise HTTPException(403, "Only the business owner can void an invoice")
@@ -3908,6 +3916,8 @@ def make_crud(name: str, collection: str, ModelCls):
                 ):
                     raise HTTPException(409, f"{new_serial} is already used")
         await db[collection].update_one({"id": oid}, {"$set": body})
+        if collection == "credit_notes":
+            await _audit_cn(me or actor, "cancelled", target, {"cancelReason": body.get("cancelReason") or ""})
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
     @api.delete(f"/{name}/{{oid}}", name=f"delete_{name}")
@@ -4198,6 +4208,37 @@ make_crud("attendances", "attendances", Attendance)
 make_crud("driver_bhattas", "driver_bhattas", DriverBhatta)
 make_crud("quotes", "quotes", Quote)
 make_crud("credit_notes", "credit_notes", CreditNote)
+
+
+async def _audit_cn(who: Optional[Dict[str, Any]], action: str, cn: Dict[str, Any], details: Dict[str, Any]) -> None:
+    """Append-only audit trail for credit notes (who / when / what)."""
+    who = who or {}
+    try:
+        await db.credit_note_audit.insert_one({
+            "id": new_id(),
+            "adminId": cn.get("adminId"),
+            "creditNoteId": cn.get("id"),
+            "number": cn.get("number"),
+            "action": action,
+            "by": who.get("id"),
+            "byName": who.get("name") or "",
+            "role": who.get("role") or "",
+            "at": now_iso(),
+            "details": details,
+        })
+    except Exception as e:  # audit must never block the business write
+        logger.warning("credit note audit failed: %s", e)
+
+
+@api.get("/credit-notes/audit")
+async def credit_note_audit(creditNoteId: str, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    if not me:
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    cn = await db.credit_notes.find_one({"id": creditNoteId, **_tenant_query(me)})
+    if not cn:
+        raise HTTPException(404, "Credit note not found")
+    rows = await db.credit_note_audit.find({"creditNoteId": creditNoteId}, {"_id": 0}).sort("at", 1).to_list(200)
+    return rows
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 

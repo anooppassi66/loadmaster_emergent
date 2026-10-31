@@ -4547,3 +4547,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Screen /credit-note?invoiceId= (Material Return / Rate Difference / Discount / Other). CreditNotesSheet: list, Preview (PDF "CREDIT NOTE"), WhatsApp share, Print, Cancel.
 - Ledger: CNs act as credits linked to invoice (creditNotesAsPayments) in balances, allocations, invoice DUE, customer ledger rows.
 - Plan for Phase 2/3: /app/memory/CREDIT_NOTE_PLAN.md (GST report CDNR/CDNUR, statement section, audit history, refunds, period lock).
+
+## Credit Note Phase 2 (iteration 183, Jun 2026)
+- GST Report: Credit Notes section (CDNR = customer GSTIN, CDNUR = none), Net after CNs; PDF table + Net row, CSV rows, Share text. CNs of voided invoices excluded.
+- Statement of Accounts PDF + Ledger PDF: CN rows labelled "Credit Note", separate Credit Notes summary line.
+- Audit History: backend `credit_note_audit` (created / cancelled, who/role/when/details), GET /api/credit-notes/audit?creditNoteId=; History timeline in CreditNotesSheet (offline fallback from CN fields).
+- Voiding an invoice with active CNs is blocked (server 409 + app alert).
+- Phase 3 backlog: refund entry, advance adjustment, GST period lock, CN on dashboard/P&L.

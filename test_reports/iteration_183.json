@@ -1,0 +1,47 @@
+{
+  "summary": "Tested Credit Note Phase 2 on the backend and the frontend (375x667, Admin Task). Backend: 31/31 pytest cases pass. That is the 9 new audit tests plus the 22 Phase 1 regression tests. The audit trail works. Create writes a 'created' row with byName, role, at and details {total, reason, invoiceNumber}. An idempotent replay of the same create does not add a duplicate row. Cancel writes a 'cancelled' row with details {cancelReason}. A rejected PATCH (409) and a second cancel do not write any row. GET /api/credit-notes/audit returns rows sorted by time, has no _id, and returns 404 for an unknown id, 404 for another tenant (Ravi), 401 with no session and 422 with no param. Frontend: the GST Report section gst-cn-section shows CDNR/CDNUR counts, the taxable and GST reductions, and gst-cn-net equal to the invoices grand total minus the CN totals (checked by hand: 1,19,717.85 − 5,649 = 1,14,068.85). The CN cards show the tag, 'Against INV · reason' and the −amount. Cancelled CNs and Bill of Supply CNs are excluded. The 'Last Month' period hides them. Search filters CNs by customer name and by CN number. Tapping a CN card opens cn-sheet. The PDF export (web popup) contains 'Credit Notes (CDNR 2 · CDNUR 1)' with negative values, a 'Total Credit Notes' row and a 'Net (Invoices − Credit Notes)' row. The CSV contains the CN rows and the NET row. The customer statement PDF for a GSTIN customer (buildGstStatementHTML) shows Transaction 'Credit Note' with 'CN-101 / Against INV-T1830 · Discount', a separate 'Credit Notes ₹210' line in the summary, and Balance Due ₹840. The Khatabook ledger PDF (non-GST customer) shows 'Credit Note CN-102 · Against INV-T1831 · Discount'. History (cn-history-{id}) toggles cn-history-list-{id} on and off. It shows 'Created by Task · date · ₹amount' and 'Cancelled by Task · date · reason'. A cancel done in the UI writes the audit row and it appears in History. Regression: the invoices list (CN chip, DUE) and the customer ledger CN rows are fine. One logic bug was found: voiding an invoice that has active CNs is allowed, and the GST Report then still subtracts those CNs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/quotes/{id} (voided=true)", "issue": "An invoice with ACTIVE credit notes can be voided (200), and the UI VoidInvoiceSheet does not block it either. The CNs stay active as orphans. See the GST Report integration issue below."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "GST Report after voiding an invoice that has credit notes", "issue": "The voided invoice is excluded from the invoice totals, but its active CN is still listed and subtracted (gst-cn-CN-102 still shown, NET dropped by the invoice AND the CN, i.e. a double reduction). The creditNotesAsPayments ledger hides the same CNs because it filters on live invoices, so the GST report and the ledger disagree. The creditNotes useMemo in app/gst-statement.tsx:216 does not check whether the parent invoice is voided or deleted.", "affected_testIDs": ["gst-cn-section", "gst-cn-net", "gst-export-pdf", "gst-export-csv"]}
+    ],
+    "design_issues": [
+      {"screen": "CreditNotesSheet", "issues": ["ActBtn buttons (Preview/Share/Print/History/Cancel) are 36px tall, below the 44px minimum touch target (cn-history-* bbox 86x36)."]},
+      {"screen": "GST Report CSV", "issues": ["The CN block reuses the invoice column positions, so the 'Type' and 'Against Invoice' headers sit where the CGST %/SGST % columns are. This is readable but unusual for a GSTR-1 import. Consider giving the CN block its own column layout."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_183_cn_audit.py",
+    "/app/backend/tests/test_iteration_182_credit_notes.py",
+    "/app/backend/tests/seed_iter183_ui.py",
+    "/app/test_reports/pytest/iteration_183.xml"
+  ],
+  "action_items": [
+    "Choose one of these fixes. (a) Block voiding an invoice while it has active credit notes, in both the server PATCH /quotes (voided=true) and VoidInvoiceSheet. (b) Auto-cancel its CNs on void, with an audit row. (c) Exclude CNs whose invoice is voided or deleted in the gst-statement.tsx creditNotes memo, and in the PDF and CSV.",
+    "Optional: raise the CreditNotesSheet ActBtn height to at least 44px."
+  ],
+  "critical_code_review_comments": [
+    "gst-statement.tsx buildStatementHTML puts c.billToName, c.number and c.invoiceNumber into the HTML without escaping. The invoice rows do the same. pdf.ts has an esc() helper that could be reused.",
+    "gst-statement.tsx (1141 lines) and pdf.ts (2497 lines) are both over 700 lines. Consider splitting them.",
+    "CreditNotesSheet toggleHistory falls back to local fields only when the server returns zero rows. Legacy CNs (for example CN-004, created before auditing) show 'Created' without a name. This is acceptable.",
+    "_audit_cn on PATCH runs only after the cancel-only validation passes, so it is correct. The audit query filters only by creditNoteId, but tenant ownership is checked on the CN first, so this is fine."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_183_cn_audit.py (new)",
+    "/app/backend/tests/seed_iter183_ui.py (new)",
+    "/app/backend/tests/test_iteration_182_credit_notes.py (the renumber assertion no longer depends on existing CN data (next free serial > first), and cleanup now also deletes credit_note_audit rows)"
+  ],
+  "success_rate": {"backend": "100% (31/31)", "frontend": "95% (all requested flows pass; 1 void+CN integration bug)"},
+  "seed_data_creation": "Created TEST183_ customers, invoices and CNs with seed_iter183_ui.py seed, and removed them all with 'clean', including the credit_note_audit rows. The only CN left in the DB is the main agent's CN-004 (Twins Canduer, INV-018). Older TEST_ quotes and customers from earlier iterations (it50, it57, acc178 and others) are still in the DB. They were not created by this run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run python /app/backend/tests/seed_iter183_ui.py seed|clean to create the GST report CN fixtures (CDNR/CDNUR customers dated today, plus a cancelled CN). The GST PDF opens in a popup on web, so use page.context.expect_page. The CSV uses page.expect_download. The customer statement preview is reached through ledger-menu-btn → menu-share-pdf and renders in an iframe, so read it from page.frames. Run pytest files separately or together; they no longer depend on existing data.",
+  "rca_of_issue": "Void + CN: Phase 1 blocked creating a CN on a void invoice, but nothing blocks voiding an invoice that already has CNs. The gst-statement creditNotes filter only checks billOfSupply, the date range and the search query. It never looks up the parent invoice, while invoice totals skip voided invoices. Repro: create a CN on an invoice, PATCH /api/quotes/{id} {voided:true} (200), and open the GST Report. The CN is still listed and NET is reduced twice."
+}
