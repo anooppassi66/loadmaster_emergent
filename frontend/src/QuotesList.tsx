@@ -824,6 +824,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         (Number(it.qty) || 0) * (Number(it.rate) || 0);
                       return (
                         <View style={styles.itemRow} key={i}>
+                          <Text style={styles.itemIdx} testID={`qh-item-${rec.id}-${i}-idx`}>#{i + 1}</Text>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
                               style={styles.itemName}
@@ -1407,6 +1408,13 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   itemsSum: { paddingTop: 8, gap: 2 },
+  itemIdx: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    minWidth: 24,
+    alignSelf: "flex-start",
+  },
   sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sumLabel: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   sumVal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary, fontFamily: monoFont },

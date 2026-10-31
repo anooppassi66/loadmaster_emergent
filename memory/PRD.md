@@ -4526,3 +4526,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice card: Items tile removed (Date + GSTIN side by side); items rows show #N, name, description, amount over qty × rate.
 - Invoice card item rows: #N | name (+desc) | qty × rate | amount; all items listed, totals below.
 - Invoice card items now match customer View Items layout (name/desc/qty×rate left, amount right, dividers, Items Total excl. GST + GST).
+- Invoice card items: #N serial restored before name.
