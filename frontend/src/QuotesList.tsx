@@ -779,7 +779,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         <Text style={[styles.rowCust, styles.custLinkText, styles.custTopText]} numberOfLines={1}>
                           {rec.billToName}
                         </Text>
-                        <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} style={styles.custLinkIcon} />
+                        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} style={styles.custLinkIcon} />
                       </Pressable>
                     ) : (
                       <Text style={[styles.rowCust, styles.custTopText]} numberOfLines={1}>
@@ -1253,13 +1253,13 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 18, fontWeight: "800" },
+  avatarText: { fontSize: 16, fontWeight: "800" },
   headMain: { flex: 1, minWidth: 0, gap: 4 },
   rowNumber: {
     fontSize: 13.5,
@@ -1448,8 +1448,8 @@ const styles = StyleSheet.create({
   },
   custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
   custTop: { marginTop: 0, flexShrink: 1 },
-  rowNumberFull: { flexShrink: 0 },
-  custTopText: { fontSize: 17, fontWeight: "800" },
+  rowNumberFull: { flexShrink: 0, fontSize: 12 },
+  custTopText: { fontSize: 14.5, fontWeight: "800", lineHeight: 18 },
   custRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 12, marginBottom: 8 },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
