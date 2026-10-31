@@ -89,6 +89,7 @@ export default function CustomersScreen() {
       ? rows.filter(
           (r) =>
             r.customer.name.toLowerCase().includes(q) ||
+            (r.customer.ledgerName || "").toLowerCase().includes(q) ||
             (r.customer.phone || "").toLowerCase().includes(q),
         )
       : rows.slice();
