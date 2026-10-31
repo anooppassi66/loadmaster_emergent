@@ -911,16 +911,6 @@ export default function TripsScreen() {
               Home Quick Actions grid — the top-bar is intentionally
               lean now. */}
           <Pressable
-            testID="trips-add-btn"
-            onPress={() => {
-              if (Date.now() - photoClosedAt.current < 600) return;
-              router.push("/add-trip");
-            }}
-            style={styles.addBtn}
-          >
-            <Text style={styles.addBtnText}>+ Add New</Text>
-          </Pressable>
-          <Pressable
             testID="trips-logout-btn"
             onPress={async () => {
               // Sits under the photo preview's ✕ — ignore ghost taps.
@@ -1190,7 +1180,8 @@ export default function TripsScreen() {
         }
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xl,
+          // Room so the last trip can scroll clear of the floating button.
+          paddingBottom: 96,
         }}
         ListEmptyComponent={
           // Skeleton until the first fetch answers — the "No trips yet"
@@ -1436,6 +1427,21 @@ export default function TripsScreen() {
           );
         }}
       />
+
+      {/* Floating "Add New Trip" — replaces the old header button. */}
+      <Pressable
+        testID="trips-add-btn"
+        onPress={() => {
+          if (Date.now() - photoClosedAt.current < 600) return;
+          router.push("/add-trip");
+        }}
+        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
+        accessibilityRole="button"
+        accessibilityLabel="Add New Trip"
+      >
+        <Ionicons name="add-circle" size={17} color="#FFFFFF" />
+        <Text style={styles.fabText}>Add New Trip</Text>
+      </Pressable>
 
       <ActionSheet
         testID="trip-row-sheet"
@@ -1963,15 +1969,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  addBtn: {
-    // White-on-navy pill — matches the P&L header "+ Expense" CTA so it
-    // stays clearly visible on the brand background.
-    backgroundColor: "rgba(255,255,255,0.15)",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: radius.md,
+  fab: {
+    position: "absolute",
+    right: spacing.lg,
+    bottom: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brand,
+    shadowColor: "#000",
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  fabText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
   iconAction: {
     width: 32,
     height: 32,

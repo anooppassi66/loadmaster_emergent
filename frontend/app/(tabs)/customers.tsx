@@ -202,15 +202,6 @@ export default function CustomersScreen() {
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <Text style={styles.title}>Customers</Text>
         <View style={styles.headerActions}>
-          {!isSupervisor ? (
-            <Pressable
-              testID="customers-add-btn"
-              onPress={() => router.push("/add-customer")}
-              style={styles.addBtn}
-            >
-              <Text style={styles.addBtnText}>+ Add New</Text>
-            </Pressable>
-          ) : null}
           <Pressable
             testID="customers-logout-btn"
             onPress={async () => {
@@ -228,6 +219,9 @@ export default function CustomersScreen() {
           </Pressable>
         </View>
       </View>
+      {/* Counts, search and sort/filter scroll with the list (only the
+          header + bottom tabs stay fixed) — more room for customer cards. */}
+      {(() => { const listHeader = (
       <View style={styles.searchWrap}>
         <View style={styles.countsRow}>
           <View style={[styles.countChip, styles.countChipTotal]}>
@@ -387,13 +381,17 @@ export default function CustomersScreen() {
           </View>
         ) : null}
       </View>
-
+      );
+      return (
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.customer.id}
+        ListHeaderComponent={listHeader}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xl,
+          // Room so the last card can scroll clear of the floating button.
+          paddingBottom: isSupervisor ? spacing.xl : 96,
         }}
         ListEmptyComponent={
           // Skeleton until the first fetch answers — the empty copy
@@ -432,6 +430,20 @@ export default function CustomersScreen() {
           />
         )}
       />
+      ); })()}
+
+      {!isSupervisor ? (
+        <Pressable
+          testID="customers-add-btn"
+          onPress={() => router.push("/add-customer")}
+          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
+          accessibilityRole="button"
+          accessibilityLabel="Add New Customer"
+        >
+          <Ionicons name="person-add" size={15} color="#FFFFFF" />
+          <Text style={styles.fabText}>Add New Customer</Text>
+        </Pressable>
+      ) : null}
 
       <ActionSheet
         testID="customer-row-sheet"
@@ -737,19 +749,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandTertiary,
     position: "relative",
   },
-  addBtn: {
-    // White-on-navy pill — matches the P&L header "+ Expense" CTA so it
-    // stays clearly visible on the brand background.
-    backgroundColor: "rgba(255,255,255,0.15)",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: radius.md,
+  fab: {
+    position: "absolute",
+    right: spacing.lg,
+    bottom: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brand,
+    shadowColor: "#000",
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  fabText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
   searchWrap: {
-    paddingHorizontal: spacing.lg,
-    // Top gap added (client request, Oct 2026): the Total/Active/
-    // Follow-up chips were sitting flush against the navy header.
+    // List content already has the side padding.
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
   },

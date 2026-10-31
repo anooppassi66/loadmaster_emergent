@@ -4534,3 +4534,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - ReorderItem: live drag reorder (other rows slide, drop settles, serials renumber) via useReorder shared state.
 - src/DocPreviewFrame.tsx: all PDF previews (invoices/quotes, create-bill, customer statement/invoice) open fit-to-page; pinch zoom (native viewport max 5x + Android builtInZoom; web injected pinch/Ctrl-wheel) and -/Fit/+ buttons on web.
 - Customer page header: GST / NON-GST badge next to name (ScreenHeader titleBadge); shared isGstCustomer() rule (customerType, else GSTIN) used by header + details card.
+- Customers & Trips tabs: header "+ Add New" removed → floating "Add New Customer"/"Add New Trip" pill (bottom-right, above tabs); Customers counts/search/sort now scroll with list (ListHeaderComponent).
