@@ -68,7 +68,7 @@ export function creditNoteInput(cn: CreditNote, business: Biz): QuoteInput {
     business,
     billTo: { name: cn.billToLegalName || cn.billToName, gstin: cn.billToGstin || undefined, address: cn.billToAddress || undefined },
     placeOfSupply: cn.placeOfSupply,
-    items: cn.items.map((it) => ({ name: it.name, description: it.description, hsn: it.hsn, qty: it.qty, rate: it.rate, cgstPct: it.cgstPct, sgstPct: it.sgstPct })),
+    items: cn.items.map((it) => ({ name: it.name, description: it.description, hsn: it.hsn, qty: it.qty, rate: it.rate, cgstPct: it.cgstPct, sgstPct: it.sgstPct, igstPct: it.igstPct })),
     notes: cn.reasonNote || "",
     creditNote: {
       againstNumber: cn.invoiceNumber,

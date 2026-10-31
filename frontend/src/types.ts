@@ -633,6 +633,8 @@ export type QuoteItemDTO = {
   rate: number;
   cgstPct: number;
   sgstPct: number;
+  /** Inter-state supply: full GST rate as IGST (CGST/SGST are 0). */
+  igstPct?: number;
 };
 
 export type QuoteDocType = "quote" | "invoice";
@@ -660,6 +662,7 @@ export type CreditNote = {
   subTotal: number;
   cgstAmount: number;
   sgstAmount: number;
+  igstAmount?: number;
   total: number;
   status: "active" | "cancelled";
   cancelReason?: string;
@@ -718,6 +721,8 @@ export type QuoteRecord = {
   subTotal: number;
   cgstAmount: number;
   sgstAmount: number;
+  /** Inter-state invoice tax (CGST/SGST are 0 then). */
+  igstAmount?: number;
   total: number;
   notes?: string;
   /** POD / Bill photos attached by hand (data URLs) — never printed. */

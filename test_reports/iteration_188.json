@@ -1,0 +1,38 @@
+{
+  "summary": "Auto IGST feature tested end-to-end (backend + Expo web UI at 390x844). Admin was Task 6363636363; the business GSTIN is 36CBWPA20301ZB, so the home state is Telangana. ALL 8 requested checks PASS. (1) Create Invoice uses Telangana (36) by default. The hint reads 'Same state → CGST + SGST will be charged'. For 10 × ₹1000 at 5% the totals are CGST (2.5%) 250 and SGST (2.5%) 250, Total ₹10,500. (2) After changing POS to Karnataka (29), the hint reads 'Other state → IGST will be charged'. Totals show a single row, IGST (5%) 500, and Total stays ₹10,500. (3) Save as Draft sent POST /api/quotes 200 with items cgstPct 0, sgstPct 0, igstPct 5 and igstAmount 500, cgstAmount 0, sgstAmount 0, total 10500. GET confirmed the record was persisted. (4) Invoices list: the card shows GST Amount ₹500. The Preview shows 'Place Of Supply: Karnataka (29)' and the row 'IGST5 (5%) 500.00' with no CGST or SGST rows. (5) Edit (editId): the tax toggle shows GST 5%, POS shows Karnataka and the IGST total appears. After switching to Telangana and saving, PATCH 200 stored cgstPct/sgstPct 2.5, igstAmount 0, cgst/sgst 250 each, with no igstPct key. GET verified this. (6) GST Report for October 2026 shows IGST 5% ₹500.00 (the value is not hardcoded 0). With an added intra-state invoice the summary is Taxable 12,000, CGST 50, SGST 50, IGST 500, Grand 12,600. The invoice detail sheet shows the IGST row, and the intra-state invoice shows CGST/SGST with IGST 0. (7) Credit note on the IGST invoice: Material Return of 2 shows Sub 2000 and IGST 100. Discount of 1000 shows IGST 50 and Credit ₹1,050. Neither shows CGST or SGST rows. The saved CN payload had igstPct 5 and igstAmount 50. The GST Report CN section shows GST −₹50 and Net ₹11,550. (8) All test data was removed. Backend pytest: 5/5 pass.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/quotes (make_crud generic create)", "issue": "adminId is not taken from the session. A POST without adminId is stored with adminId=null, so the record is orphaned and missing from the tenant list. The client can also set any adminId. This is pre-existing and not caused by the IGST change. Reference: /app/backend/server.py:3689-3712"},
+      {"endpoint": "POST /api/signin", "issue": "The response includes pinHash, trustedDevices and securityQuestion. These should be removed from the response. Pre-existing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Customer → Convert delivery trips to invoice", "issue": "placeOfSupply is hardcoded to 'Telangana (36)' and only CGST/SGST is computed. This path never applies IGST. If the business GSTIN is not in state 36, trip invoices get the wrong POS and are always treated as intra-state. Reference: /app/frontend/app/customer/[id].tsx:991-1029", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "GST Report summary", "issues": ["Effective % labels are blended over the total taxable amount. With mixed invoices they read 'CGST 0.4% / SGST 0.4% / IGST 4.2%', which is confusing. Compute each % over its own taxable base: intra-state taxable for CGST/SGST and inter-state taxable for IGST. Reference: /app/frontend/app/gst-statement.tsx:252"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter188_auto_igst.py", "/app/test_reports/pytest/pytest_iter188.xml"],
+  "action_items": [
+    "Optional: in customer/[id].tsx trip→invoice conversion, use the business state for POS and apply isInterState, or at least use the home state instead of hardcoded Telangana (36).",
+    "Optional: pre-fill Place of Supply from the first 2 digits of the selected customer's GSTIN. Selecting customer Twins Canduer (GSTIN 36…) leaves POS as it was. A user who picks a customer from another state must change POS by hand for IGST to apply.",
+    "Optional: show the GST Report effective CGST/SGST/IGST % over each one's own taxable base.",
+    "Optional (pre-existing security): stamp adminId from the session in generic create, and remove pinHash from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx: the totals preview (interState memo) and buildPayload (igstDoc) both use isInterState(biz.gstin, placeOfSupply), so they agree. Edit load sums cgst+sgst+igst, so GST % shows 5 correctly.",
+    "pdf.ts buildQuoteHTML: isIgst = items.some(igstPct>0). For a 0% GST inter-state invoice, igstPct is dropped on save and the PDF shows CGST0/SGST0 rows instead of IGST0. Cosmetic only.",
+    "quote.tsx (1728 lines), pdf.ts (2516) and gst-statement.tsx (1263) are all well over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter188_auto_igst.py (new)"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100% (all 8 requested flows)"},
+  "seed_data_creation": "Created INV-032 (UI, IGST, later sent via API PATCH), INV-TEST901 (intra-state, API) and CN-184 (UI discount CN on INV-032). Pytest created and removed INV-TESTIGST1/2 and CN-TESTIGST1. All were hard-deleted from Mongo afterwards, because credit notes return 409 'cancel it instead' on DELETE. The invoice counter is now 32 and the CN counter moved past CN-184 (number gaps).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login with localStorage gsm:device_id=e2e-test-device-1. Task's business GSTIN is 36… (Telangana home). The customer picker modal 'quote-cust-modal' has no per-option testID, so click the text 'Twins Canduer' (id mvw3w5u6-lr6v9h2). POS options use testID 'picker-option-Karnataka (29)'. The GST % input is hidden until quote-line-0-tax-toggle is expanded; the toggle text shows 'GST 5%'. Credit notes can't be deleted via API (409), so clean them up in the DB. A POST /api/quotes must include adminId, otherwise the record is orphaned. Task currently has 0 quotes and 2 old CNs."
+}

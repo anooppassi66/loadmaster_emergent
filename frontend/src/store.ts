@@ -2174,7 +2174,7 @@ export function invoiceAsPnlRow(q: QuoteRecord): Trip {
 
 /** P&L revenue of a direct invoice = taxable value (GST is a liability, not income). */
 export const invoiceRevenue = (q: QuoteRecord) =>
-  Number(q.subTotal) || Math.max(0, (Number(q.total) || 0) - (Number(q.cgstAmount) || 0) - (Number(q.sgstAmount) || 0));
+  Number(q.subTotal) || Math.max(0, (Number(q.total) || 0) - (Number(q.cgstAmount) || 0) - (Number(q.sgstAmount) || 0) - (Number(q.igstAmount) || 0));
 
 export async function getDailyPnL(): Promise<DayPnL[]> {
   const [trips, expenses, bhattas, quotes] = await Promise.all([

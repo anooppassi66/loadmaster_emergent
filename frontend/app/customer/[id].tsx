@@ -1090,6 +1090,7 @@ export default function CustomerLedgerScreen() {
       rate: it.rate,
       cgstPct: it.cgstPct,
       sgstPct: it.sgstPct,
+      igstPct: it.igstPct,
     })),
     notes: rec.notes,
   });
@@ -1743,7 +1744,7 @@ export default function CustomerLedgerScreen() {
                                       (s, it) =>
                                         s +
                                         ((Number(it.qty) || 0) * (Number(it.rate) || 0) *
-                                          ((Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0))) / 100,
+                                          ((Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0) + (Number(it.igstPct) || 0))) / 100,
                                       0,
                                     );
                                 return (

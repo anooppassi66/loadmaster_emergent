@@ -796,10 +796,11 @@ class Quote(BaseModel):
     billToGstin: Optional[str] = ""
     billToAddress: Optional[str] = ""
     placeOfSupply: Optional[str] = ""
-    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct}]
+    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct, igstPct?}]
     subTotal: float = 0
     cgstAmount: float = 0
     sgstAmount: float = 0
+    igstAmount: float = 0  # inter-state supply (CGST/SGST are 0 then)
     total: float = 0
     notes: Optional[str] = ""
     # Convert-from-trips invoice: trips to bill when it stops being a draft.
@@ -831,10 +832,11 @@ class CreditNote(BaseModel):
     placeOfSupply: Optional[str] = ""
     reason: str = "other"  # material_return | rate_difference | discount | other
     reasonNote: Optional[str] = ""
-    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct, sourceIndex}]
+    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct, igstPct?, sourceIndex}]
     subTotal: float = 0
     cgstAmount: float = 0
     sgstAmount: float = 0
+    igstAmount: float = 0
     total: float = 0
     status: str = "active"  # active | cancelled
     cancelReason: Optional[str] = ""

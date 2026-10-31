@@ -39,3 +39,18 @@ export const GST_STATES: { code: string; name: string }[] = [
 ];
 
 export const gstStateLabel = (s: { code: string; name: string }) => `${s.name} (${s.code})`;
+
+/** State code from a Place of Supply label like "Telangana (36)". */
+export function posStateCode(pos?: string | null): string | null {
+  const m = /\((\d{2})\)\s*$/.exec((pos || "").trim());
+  return m ? m[1] : null;
+}
+
+/** Inter-state supply → IGST. Business state = first 2 digits of its
+ *  GSTIN (Telangana 36 when not set). */
+export function isInterState(bizGstin: string | undefined, pos?: string | null): boolean {
+  const g = (bizGstin || "").trim();
+  const home = /^\d{2}/.test(g) ? g.slice(0, 2) : "36";
+  const code = posStateCode(pos);
+  return !!code && code !== home;
+}

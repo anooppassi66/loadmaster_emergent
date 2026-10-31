@@ -73,7 +73,10 @@ export default function CreateCreditNote() {
     return m;
   }, [existing]);
 
-  const tax = (it: QuoteItemDTO) => (bos ? { cgstPct: 0, sgstPct: 0 } : { cgstPct: Number(it.cgstPct) || 0, sgstPct: Number(it.sgstPct) || 0 });
+  const tax = (it: QuoteItemDTO) =>
+    bos
+      ? { cgstPct: 0, sgstPct: 0 }
+      : { cgstPct: Number(it.cgstPct) || 0, sgstPct: Number(it.sgstPct) || 0, ...(Number(it.igstPct) ? { igstPct: Number(it.igstPct) } : {}) };
 
   const { items, error } = useMemo(() => {
     const out: (QuoteItemDTO & { sourceIndex?: number })[] = [];
@@ -103,14 +106,15 @@ export default function CreateCreditNote() {
   }, [inv, reason, lineText, amountText, note, returned, bos]);
 
   const sums = useMemo(() => {
-    let sub = 0, cg = 0, sg = 0;
+    let sub = 0, cg = 0, sg = 0, ig = 0;
     for (const it of items) {
       const amt = r2(it.qty * it.rate);
       sub += amt;
       cg += r2((amt * it.cgstPct) / 100);
       sg += r2((amt * it.sgstPct) / 100);
+      ig += r2((amt * (it.igstPct || 0)) / 100);
     }
-    return { sub: r2(sub), cg: r2(cg), sg: r2(sg), total: r2(sub + cg + sg) };
+    return { sub: r2(sub), cg: r2(cg), sg: r2(sg), ig: r2(ig), total: r2(sub + cg + sg + ig) };
   }, [items]);
 
   const onSave = async () => {
@@ -144,6 +148,7 @@ export default function CreateCreditNote() {
         subTotal: sums.sub,
         cgstAmount: sums.cg,
         sgstAmount: sums.sg,
+        igstAmount: sums.ig,
         total: sums.total,
         createdBy: me?.id || null,
       });
@@ -264,8 +269,9 @@ export default function CreateCreditNote() {
               {/* 4 · Live total */}
               <View style={styles.totalCard} testID="cn-total-card">
                 <TotalRow label="Sub Total" value={sums.sub} />
-                {bos ? null : <TotalRow label="CGST" value={sums.cg} />}
-                {bos ? null : <TotalRow label="SGST" value={sums.sg} />}
+                {bos || sums.ig ? null : <TotalRow label="CGST" value={sums.cg} />}
+                {bos || sums.ig ? null : <TotalRow label="SGST" value={sums.sg} />}
+                {!bos && sums.ig ? <TotalRow label="IGST" value={sums.ig} /> : null}
                 <View style={styles.totalDivider} />
                 <View style={styles.rowBetween}>
                   <Text style={styles.totalLabel}>Credit Amount</Text>

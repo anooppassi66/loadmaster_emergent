@@ -222,6 +222,7 @@ export default function GstStatementScreen() {
               subTotal: 0,
               cgstAmount: 0,
               sgstAmount: 0,
+              igstAmount: 0,
               total: 0,
               items: it.items.map((x) => ({ ...x, qty: 0 })),
             }
@@ -233,6 +234,8 @@ export default function GstStatementScreen() {
     let taxable = 0;
     let cgst = 0;
     let sgst = 0;
+    let igst = 0;
+    let igstTaxable = 0;
     let grand = 0;
     const customers = new Set<string>();
     for (const it of invoices) {
@@ -240,14 +243,19 @@ export default function GstStatementScreen() {
       taxable += it.subTotal || 0;
       cgst += it.cgstAmount || 0;
       sgst += it.sgstAmount || 0;
+      igst += it.igstAmount || 0;
+      if (it.igstAmount) igstTaxable += it.subTotal || 0;
       grand += it.total || 0;
       customers.add(it.customerId || it.billToName);
     }
-    return { taxable, cgst, sgst, grand, count: invoices.filter((x) => !x.voided).length, customers: customers.size };
+    return { taxable, cgst, sgst, igst, igstTaxable, grand, count: invoices.filter((x) => !x.voided).length, customers: customers.size };
   }, [invoices]);
 
-  const effCgstPct = summary.taxable > 0 ? (summary.cgst / summary.taxable) * 100 : 0;
-  const effSgstPct = summary.taxable > 0 ? (summary.sgst / summary.taxable) * 100 : 0;
+  // Each rate is worked out over its own sales (intra-state vs inter-state).
+  const localTaxable = summary.taxable - summary.igstTaxable;
+  const effIgstPct = summary.igstTaxable > 0 ? (summary.igst / summary.igstTaxable) * 100 : 0;
+  const effCgstPct = localTaxable > 0 ? (summary.cgst / localTaxable) * 100 : 0;
+  const effSgstPct = localTaxable > 0 ? (summary.sgst / localTaxable) * 100 : 0;
   const fmtPct = (n: number) => (Number.isInteger(n) ? `${n}` : n.toFixed(1));
 
   /** GST credit notes in the period (by CN date) — GSTR-1 CDNR when the
@@ -270,11 +278,12 @@ export default function GstStatementScreen() {
   }, [cns, range, query, items]);
 
   const cnSum = useMemo(() => {
-    const s = { taxable: 0, cgst: 0, sgst: 0, total: 0, cdnr: 0, cdnur: 0 };
+    const s = { taxable: 0, cgst: 0, sgst: 0, igst: 0, total: 0, cdnr: 0, cdnur: 0 };
     for (const c of creditNotes) {
       s.taxable += c.subTotal || 0;
       s.cgst += c.cgstAmount || 0;
       s.sgst += c.sgstAmount || 0;
+      s.igst += c.igstAmount || 0;
       s.total += c.total || 0;
       if (c.section === "CDNR") s.cdnr++;
       else s.cdnur++;
@@ -285,6 +294,7 @@ export default function GstStatementScreen() {
     taxable: summary.taxable - cnSum.taxable,
     cgst: summary.cgst - cnSum.cgst,
     sgst: summary.sgst - cnSum.sgst,
+    igst: summary.igst - cnSum.igst,
     grand: summary.grand - cnSum.total,
   };
 
@@ -302,6 +312,7 @@ export default function GstStatementScreen() {
           <td class="r">${formatCurrency(it.subTotal)}</td>
           <td class="r">${formatCurrency(it.cgstAmount)}</td>
           <td class="r">${formatCurrency(it.sgstAmount)}</td>
+          <td class="r">${formatCurrency(it.igstAmount || 0)}</td>
           <td class="r strong">${formatCurrency(it.total)}</td>
         </tr>`,
       )
@@ -329,22 +340,22 @@ export default function GstStatementScreen() {
         <div class="cell"><div class="lbl">Taxable Amount</div><div class="val">${formatCurrency(summary.taxable)}</div></div>
         <div class="cell"><div class="lbl">CGST ${fmtPct(effCgstPct)}%</div><div class="val">${formatCurrency(summary.cgst)}</div></div>
         <div class="cell"><div class="lbl">SGST ${fmtPct(effSgstPct)}%</div><div class="val">${formatCurrency(summary.sgst)}</div></div>
-        <div class="cell"><div class="lbl">IGST 0%</div><div class="val">${formatCurrency(0)}</div></div>
+        <div class="cell"><div class="lbl">IGST ${fmtPct(effIgstPct)}%</div><div class="val">${formatCurrency(summary.igst)}</div></div>
         <div class="cell grand"><div class="lbl">Grand Total</div><div class="val">${formatCurrency(summary.grand)}</div></div>
         <div class="cell"><div class="lbl">Invoices</div><div class="val">${summary.count}  ${summary.customers} customers</div></div>
       </div>
       <table>
-        <thead><tr><th>#</th><th>Invoice No</th><th>Date</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead>
-        <tbody>${rows || `<tr><td colspan="8" style="text-align:center;color:#94A3B8">No invoices in this period</td></tr>`}</tbody>
-        <tfoot><tr><td colspan="4">Total</td><td class="r">${formatCurrency(summary.taxable)}</td><td class="r">${formatCurrency(summary.cgst)}</td><td class="r">${formatCurrency(summary.sgst)}</td><td class="r">${formatCurrency(summary.grand)}</td></tr></tfoot>
+        <thead><tr><th>#</th><th>Invoice No</th><th>Date</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">IGST</th><th class="r">Total</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="9" style="text-align:center;color:#94A3B8">No invoices in this period</td></tr>`}</tbody>
+        <tfoot><tr><td colspan="4">Total</td><td class="r">${formatCurrency(summary.taxable)}</td><td class="r">${formatCurrency(summary.cgst)}</td><td class="r">${formatCurrency(summary.sgst)}</td><td class="r">${formatCurrency(summary.igst)}</td><td class="r">${formatCurrency(summary.grand)}</td></tr></tfoot>
       </table>
       ${creditNotes.length ? `
       <h2 style="font-size:14px;margin:22px 0 4px">Credit Notes (CDNR ${cnSum.cdnr} · CDNUR ${cnSum.cdnur})</h2>
       <table>
-        <thead><tr><th>#</th><th>CN No</th><th>Date</th><th>Type</th><th>Against Invoice</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead>
-        <tbody>${creditNotes.map((c, i) => `<tr><td>${i + 1}</td><td>${c.number}</td><td>${formatDate(c.date)}</td><td>${c.section}</td><td>${c.invoiceNumber}${c.invoiceDate ? `<div class="gstin">${formatDate(c.invoiceDate)}</div>` : ""}</td><td>${c.billToName}${c.billToGstin ? `<div class="gstin">${c.billToGstin}</div>` : ""}<div class="gstin">${CREDIT_REASONS[c.reason]}</div></td><td class="r">−${formatCurrency(c.subTotal)}</td><td class="r">−${formatCurrency(c.cgstAmount)}</td><td class="r">−${formatCurrency(c.sgstAmount)}</td><td class="r strong">−${formatCurrency(c.total)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td colspan="6">Total Credit Notes</td><td class="r">−${formatCurrency(cnSum.taxable)}</td><td class="r">−${formatCurrency(cnSum.cgst)}</td><td class="r">−${formatCurrency(cnSum.sgst)}</td><td class="r">−${formatCurrency(cnSum.total)}</td></tr>
-        <tr><td colspan="6">Net (Invoices − Credit Notes)</td><td class="r">${formatCurrency(net.taxable)}</td><td class="r">${formatCurrency(net.cgst)}</td><td class="r">${formatCurrency(net.sgst)}</td><td class="r">${formatCurrency(net.grand)}</td></tr></tfoot>
+        <thead><tr><th>#</th><th>CN No</th><th>Date</th><th>Type</th><th>Against Invoice</th><th>Customer / GSTIN</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">IGST</th><th class="r">Total</th></tr></thead>
+        <tbody>${creditNotes.map((c, i) => `<tr><td>${i + 1}</td><td>${c.number}</td><td>${formatDate(c.date)}</td><td>${c.section}</td><td>${c.invoiceNumber}${c.invoiceDate ? `<div class="gstin">${formatDate(c.invoiceDate)}</div>` : ""}</td><td>${c.billToName}${c.billToGstin ? `<div class="gstin">${c.billToGstin}</div>` : ""}<div class="gstin">${CREDIT_REASONS[c.reason]}</div></td><td class="r">−${formatCurrency(c.subTotal)}</td><td class="r">−${formatCurrency(c.cgstAmount)}</td><td class="r">−${formatCurrency(c.sgstAmount)}</td><td class="r">−${formatCurrency(c.igstAmount || 0)}</td><td class="r strong">−${formatCurrency(c.total)}</td></tr>`).join("")}</tbody>
+        <tfoot><tr><td colspan="6">Total Credit Notes</td><td class="r">−${formatCurrency(cnSum.taxable)}</td><td class="r">−${formatCurrency(cnSum.cgst)}</td><td class="r">−${formatCurrency(cnSum.sgst)}</td><td class="r">−${formatCurrency(cnSum.igst)}</td><td class="r">−${formatCurrency(cnSum.total)}</td></tr>
+        <tr><td colspan="6">Net (Invoices − Credit Notes)</td><td class="r">${formatCurrency(net.taxable)}</td><td class="r">${formatCurrency(net.cgst)}</td><td class="r">${formatCurrency(net.sgst)}</td><td class="r">${formatCurrency(net.igst)}</td><td class="r">${formatCurrency(net.grand)}</td></tr></tfoot>
       </table>` : ""}
     </body></html>`;
   };
@@ -371,7 +382,7 @@ export default function GstStatementScreen() {
     try {
       const text =
         `GST Statement  ${biz.name}  ${range.label}\n` +
-        `Taxable ${formatCurrency(summary.taxable)}  CGST ${formatCurrency(summary.cgst)}  SGST ${formatCurrency(summary.sgst)}\n` +
+        `Taxable ${formatCurrency(summary.taxable)}  CGST ${formatCurrency(summary.cgst)}  SGST ${formatCurrency(summary.sgst)}${summary.igst ? `  IGST ${formatCurrency(summary.igst)}` : ""}\n` +
         `Grand Total ${formatCurrency(summary.grand)} (${summary.count} invoices)` +
         (creditNotes.length
           ? `\nCredit Notes −${formatCurrency(cnSum.total)} (${creditNotes.length})\nNet ${formatCurrency(net.grand)}`
@@ -405,19 +416,19 @@ export default function GstStatementScreen() {
             (it.cgstAmount || 0).toFixed(2),
             fmtPct(effSgstPct),
             (it.sgstAmount || 0).toFixed(2),
-            "0.00",
+            (it.igstAmount || 0).toFixed(2),
             (it.total || 0).toFixed(2),
           ].join(","),
         ),
-        ["TOTAL", "", "", "", summary.taxable.toFixed(2), "", summary.cgst.toFixed(2), "", summary.sgst.toFixed(2), "0.00", summary.grand.toFixed(2)].join(","),
+        ["TOTAL", "", "", "", summary.taxable.toFixed(2), "", summary.cgst.toFixed(2), "", summary.sgst.toFixed(2), summary.igst.toFixed(2), summary.grand.toFixed(2)].join(","),
         ...(creditNotes.length
           ? [
               "",
               ["Credit Note No", "Date", "Customer", "GSTIN", "Taxable", "Type", "CGST", "Against Invoice", "SGST", "IGST", "Total"].join(","),
               ...creditNotes.map((c) =>
-                [c.number, formatDate(c.date), esc(c.billToName), c.billToGstin || "", (-c.subTotal).toFixed(2), c.section, (-c.cgstAmount).toFixed(2), c.invoiceNumber, (-c.sgstAmount).toFixed(2), "0.00", (-c.total).toFixed(2)].join(","),
+                [c.number, formatDate(c.date), esc(c.billToName), c.billToGstin || "", (-c.subTotal).toFixed(2), c.section, (-c.cgstAmount).toFixed(2), c.invoiceNumber, (-c.sgstAmount).toFixed(2), (-(c.igstAmount || 0)).toFixed(2), (-c.total).toFixed(2)].join(","),
               ),
-              ["NET", "", "", "", net.taxable.toFixed(2), "", net.cgst.toFixed(2), "", net.sgst.toFixed(2), "0.00", net.grand.toFixed(2)].join(","),
+              ["NET", "", "", "", net.taxable.toFixed(2), "", net.cgst.toFixed(2), "", net.sgst.toFixed(2), net.igst.toFixed(2), net.grand.toFixed(2)].join(","),
             ]
           : []),
       ].join("\n");
@@ -471,6 +482,7 @@ export default function GstStatementScreen() {
       rate: it.rate,
       cgstPct: it.cgstPct,
       sgstPct: it.sgstPct,
+      igstPct: it.igstPct,
     })),
     notes: rec.notes,
   });
@@ -628,9 +640,9 @@ export default function GstStatementScreen() {
               </Text>
             </View>
             <View style={styles.summaryCell}>
-              <Text style={styles.summaryLbl}>IGST 0%</Text>
+              <Text style={styles.summaryLbl}>IGST {fmtPct(effIgstPct)}%</Text>
               <Text style={styles.summaryVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                {formatCurrency(0)}
+                {formatCurrency(summary.igst)}
               </Text>
             </View>
           </View>
@@ -705,7 +717,7 @@ export default function GstStatementScreen() {
             </View>
             <View style={styles.cnSummary}>
               <Text style={styles.cnSumText}>
-                CDNR {cnSum.cdnr} · CDNUR {cnSum.cdnur} · Taxable −{formatCurrency(cnSum.taxable)} · GST −{formatCurrency(cnSum.cgst + cnSum.sgst)}
+                CDNR {cnSum.cdnr} · CDNUR {cnSum.cdnur} · Taxable −{formatCurrency(cnSum.taxable)} · GST −{formatCurrency(cnSum.cgst + cnSum.sgst + cnSum.igst)}
               </Text>
               <View style={styles.cnNetRow}>
                 <Text style={styles.cnNetLbl}>NET AFTER CREDIT NOTES</Text>
@@ -913,6 +925,7 @@ export default function GstStatementScreen() {
                     const taxable = it.qty * it.rate;
                     const cg = (taxable * it.cgstPct) / 100;
                     const sg = (taxable * it.sgstPct) / 100;
+                    const ig = (taxable * (it.igstPct || 0)) / 100;
                     return (
                       <View key={i} style={styles.itemRow}>
                         <View style={{ flex: 1, minWidth: 0 }}>
@@ -924,11 +937,13 @@ export default function GstStatementScreen() {
                             {it.qty} × {formatCurrency(it.rate)} = {formatCurrency(taxable)}
                           </Text>
                           <Text style={styles.itemTax}>
-                            CGST {it.cgstPct}% {formatCurrency(cg)}  SGST {it.sgstPct}% {formatCurrency(sg)}
+                            {ig
+                              ? `IGST ${it.igstPct}% ${formatCurrency(ig)}`
+                              : `CGST ${it.cgstPct}% ${formatCurrency(cg)}  SGST ${it.sgstPct}% ${formatCurrency(sg)}`}
                           </Text>
                         </View>
                         <Text style={styles.itemTotal}>
-                          {formatCurrency(taxable + cg + sg)}
+                          {formatCurrency(taxable + cg + sg + ig)}
                         </Text>
                       </View>
                     );
@@ -949,7 +964,7 @@ export default function GstStatementScreen() {
                   </View>
                   <View style={styles.detailTotalRow}>
                     <Text style={styles.detailTotalLbl}>IGST</Text>
-                    <Text style={styles.detailTotalVal}>{formatCurrency(0)}</Text>
+                    <Text style={styles.detailTotalVal}>{formatCurrency(selected.igstAmount || 0)}</Text>
                   </View>
                   <View style={[styles.detailTotalRow, styles.detailGrandRow]}>
                     <Text style={styles.detailGrandLbl}>Grand Total</Text>

@@ -29,7 +29,7 @@ import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { CollapsibleSection } from "../src/CollapsibleSection";
 import { PickerModal } from "../src/Picker";
-import { GST_STATES, gstStateLabel } from "../src/gstStates";
+import { GST_STATES, gstStateLabel, isInterState } from "../src/gstStates";
 
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -411,25 +411,31 @@ export default function QuoteScreen() {
           hsn: it.hsn || DEFAULT_HSN,
           qty: String(it.qty ?? ""),
           rate: String(it.rate ?? ""),
-          gstPct: String((it.cgstPct ?? 2.5) + (it.sgstPct ?? 2.5)),
+          gstPct: String((it.cgstPct ?? 2.5) + (it.sgstPct ?? 2.5) + (it.igstPct || 0)),
         })),
       );
     })();
   }, [params.editId, params.copyId]);
 
+  // Place of Supply outside the business's state → IGST (full rate).
+  const interState = !isBos && isInterState(biz.gstin, placeOfSupply);
   const totals = useMemo(() => {
     let sub = 0;
     let cgst = 0;
     let sgst = 0;
+    let igst = 0;
     for (const l of lines) {
       const amt = (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
-      const half = isBos ? 0 : (parseFloat(l.gstPct) || 0) / 2;
+      const rate = isBos ? 0 : parseFloat(l.gstPct) || 0;
       sub += amt;
-      cgst += (amt * half) / 100;
-      sgst += (amt * half) / 100;
+      if (interState) igst += (amt * rate) / 100;
+      else {
+        cgst += (amt * rate) / 200;
+        sgst += (amt * rate) / 200;
+      }
     }
-    return { sub, cgst, sgst, total: sub + cgst + sgst };
-  }, [lines, isBos]);
+    return { sub, cgst, sgst, igst, total: sub + cgst + sgst + igst };
+  }, [lines, isBos, interState]);
 
   const updateLine = (idx: number, patch: Partial<LineDraft>) => {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -519,6 +525,7 @@ export default function QuoteScreen() {
     }
     // Converting a quote also follows the business GST setting.
     const bosDoc = docType === "invoice" && (bosRecord ?? !biz.gstRegistered);
+    const igstDoc = !bosDoc && isInterState(biz.gstin, placeOfSupply);
     const items: QuoteItem[] = lines.map((l) => {
       const gst = bosDoc ? 0 : parseFloat(l.gstPct) || 0;
       return {
@@ -527,8 +534,9 @@ export default function QuoteScreen() {
         hsn: l.hsn.trim() || DEFAULT_HSN,
         qty: parseFloat(l.qty),
         rate: parseFloat(l.rate),
-        cgstPct: gst / 2,
-        sgstPct: gst / 2,
+        cgstPct: igstDoc ? 0 : gst / 2,
+        sgstPct: igstDoc ? 0 : gst / 2,
+        ...(igstDoc ? { igstPct: gst } : {}),
       };
     });
 
@@ -601,13 +609,15 @@ export default function QuoteScreen() {
     let subTotal = 0;
     let cgstAmount = 0;
     let sgstAmount = 0;
+    let igstAmount = 0;
     for (const it of items) {
       const amt = it.qty * it.rate;
       subTotal += amt;
       cgstAmount += (amt * it.cgstPct) / 100;
       sgstAmount += (amt * it.sgstPct) / 100;
+      igstAmount += (amt * (it.igstPct || 0)) / 100;
     }
-    const total = +(subTotal + cgstAmount + sgstAmount).toFixed(2);
+    const total = +(subTotal + cgstAmount + sgstAmount + igstAmount).toFixed(2);
     // PDF Bill To prints the GST Legal Name; the app keeps the Display Name.
     const legalName = (customers.find((c) => c.id === customerId)?.ledgerName || "").trim();
     // Invoices always carry the Invoice Date picked on the form.
@@ -651,10 +661,12 @@ export default function QuoteScreen() {
         rate: it.rate,
         cgstPct: it.cgstPct,
         sgstPct: it.sgstPct,
+        ...(it.igstPct ? { igstPct: it.igstPct } : {}),
       })),
       subTotal: +subTotal.toFixed(2),
       cgstAmount: +cgstAmount.toFixed(2),
       sgstAmount: +sgstAmount.toFixed(2),
+      igstAmount: +igstAmount.toFixed(2),
       total,
       notes: notes.trim() || undefined,
       ...(docType === "invoice" ? { attachments } : {}),
@@ -986,6 +998,11 @@ export default function QuoteScreen() {
             value={placeOfSupply}
             onPress={() => setShowPos(true)}
           />
+          {!isBos ? (
+            <Text style={styles.dueHint} testID="quote-tax-type">
+              {interState ? "Other state → IGST will be charged" : "Same state → CGST + SGST will be charged"}
+            </Text>
+          ) : null}
           </CollapsibleSection>
 
           <View style={{ height: spacing.xs }} />
@@ -1221,7 +1238,12 @@ export default function QuoteScreen() {
           {/* Totals preview */}
           <View style={styles.totalsCard}>
             <Row label="Sub Total" value={totals.sub} />
-            {isBos ? null : (
+            {isBos ? null : interState ? (
+              <Row
+                label={mixedGst ? "IGST" : `IGST (${parseFloat(lines[0]?.gstPct) || 0}%)`}
+                value={totals.igst}
+              />
+            ) : (
               <>
                 <Row
                   label={mixedGst ? "CGST" : `CGST (${(parseFloat(lines[0]?.gstPct) || 0) / 2}%)`}

@@ -1713,6 +1713,7 @@ export type QuoteItem = {
   rate: number;
   cgstPct: number;
   sgstPct: number;
+  igstPct?: number;
 };
 
 export type QuoteInput = {
@@ -1823,14 +1824,17 @@ export function buildQuoteHTML(input: QuoteInput): string {
   let subTotal = 0;
   let totalCgst = 0;
   let totalSgst = 0;
+  let totalIgst = 0;
   const rows = items
     .map((it, i) => {
       const amount = +(it.qty * it.rate).toFixed(2);
       const cgst = +((amount * it.cgstPct) / 100).toFixed(2);
       const sgst = +((amount * it.sgstPct) / 100).toFixed(2);
+      const igst = +((amount * (it.igstPct || 0)) / 100).toFixed(2);
       subTotal += amount;
       totalCgst += cgst;
       totalSgst += sgst;
+      totalIgst += igst;
       return `<tr>
         <td>${i + 1}</td>
         <td>
@@ -1844,12 +1848,15 @@ export function buildQuoteHTML(input: QuoteInput): string {
       </tr>`;
     })
     .join("");
-  const total = +(subTotal + totalCgst + totalSgst).toFixed(2);
+  const total = +(subTotal + totalCgst + totalSgst + totalIgst).toFixed(2);
   const words = numberToWordsIndian(total);
   const cgstRate = items.length > 0 ? items[0].cgstPct : 2.5;
   const sgstRate = items.length > 0 ? items[0].sgstPct : 2.5;
+  const igstRate = items.length > 0 ? items[0].igstPct || 0 : 0;
+  // Inter-state supply → a single IGST line instead of CGST + SGST.
+  const isIgst = items.some((it) => (it.igstPct || 0) > 0);
   // Mixed GST rates → no single % in the label (item order must not matter).
-  const mixedRates = items.some((it) => it.cgstPct !== cgstRate || it.sgstPct !== sgstRate);
+  const mixedRates = items.some((it) => it.cgstPct !== cgstRate || it.sgstPct !== sgstRate || (it.igstPct || 0) !== igstRate);
   const dateFmt = formatDate(quoteDate + "T00:00:00");
   const notesText =
     (notes || "").trim() || (isInvoice ? "Thanks for your business." : "");
@@ -2031,7 +2038,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
     <div class="totals">
       <table>
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
-        ${isBos ? "" : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
+        ${isBos ? "" : isIgst ? `<tr><td class="k">${mixedRates ? "IGST" : `IGST${igstRate} (${igstRate}%)`}</td><td class="v">${fmt(totalIgst)}</td></tr>` : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">${cn ? "Total Credit" : "Total"}</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice && !input.voided ? (() => {
@@ -2087,7 +2094,7 @@ export function buildQuoteSummary(input: QuoteInput): string {
   let total = 0;
   input.items.forEach((it) => {
     const amt = it.qty * it.rate;
-    total += amt * (1 + (it.cgstPct + it.sgstPct) / 100);
+    total += amt * (1 + (it.cgstPct + it.sgstPct + (it.igstPct || 0)) / 100);
   });
   const money = (n: number) =>
     `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

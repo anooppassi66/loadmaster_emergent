@@ -303,6 +303,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       rate: it.rate,
       cgstPct: it.cgstPct,
       sgstPct: it.sgstPct,
+      igstPct: it.igstPct,
     })),
     notes: rec.notes,
   });
