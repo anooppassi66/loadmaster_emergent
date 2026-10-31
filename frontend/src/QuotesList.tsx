@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { DocPreviewFrame, fitHtmlToScreen, zoomableWebViewProps } from "./DocPreviewFrame";
 import { Modal } from "./AppModal";
 import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
@@ -1092,81 +1093,19 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             <View style={{ width: 44 }} />
           </View>
           {Platform.OS === "web" ? (
-            (<DocWebFrame html={preview.html} />) as any
+            (<DocPreviewFrame html={preview.html} />) as any
           ) : (
             <WebView
               originWhitelist={["*"]}
               source={{ html: fitHtmlToScreen(preview.html, winW) }}
-              // Full-page fit view (client request, Oct 2026) — see
-              // PdfPreviewModal in customer/[id].tsx for details.
-              scalesPageToFit
-              showsHorizontalScrollIndicator={false}
+              // Opens fit-to-page; two-finger pinch zooms (DocPreviewFrame.tsx).
+              {...zoomableWebViewProps}
               style={{ flex: 1, backgroundColor: "#FFFFFF" }}
             />
           )}
         </View>
       </Modal>
     </View>
-  );
-}
-
-/** Web-only document frame: scales the A4 document to fit the viewport. */
-function DocWebFrame({ html }: { html: string }) {
-  const [scale, setScale] = useState(1);
-  const containerRef = (node: any) => {
-    if (!node) return;
-    const applyScale = () => {
-      const w = node.clientWidth || 390;
-      setScale(Math.min(1, w / 720));
-    };
-    applyScale();
-    const RO: any = (globalThis as any).ResizeObserver;
-    if (RO) {
-      const ro = new RO(applyScale);
-      ro.observe(node);
-    }
-  };
-  return (
-    // @ts-ignore -- web div
-    <div
-      ref={containerRef}
-      style={{
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        overflow: "hidden",
-        background: "#ffffff",
-      }}
-    >
-      {/* @ts-ignore -- iframe on web */}
-      <iframe
-        srcDoc={html}
-        title="Document Preview"
-        style={{
-          width: 720,
-          height: `${100 / scale}%`,
-          border: "none",
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-      />
-    </div>
-  );
-}
-
-/** Native preview: the invoice HTML is laid out at a fixed desktop width
- *  (viewport width=820 / 760 / 720, initial-scale=1). On a phone that
- *  "1×" start looks zoomed-in. Rewrite the viewport so the page OPENS
- *  scaled to the phone width (whole page visible), while pinch-zoom stays
- *  enabled. Display-only — the PDF / print HTML is untouched. */
-function fitHtmlToScreen(html: string, screenW: number): string {
-  const m = html.match(/<meta name="viewport" content="width=(\d+)[^"]*"\s*\/?>/);
-  if (!m) return html;
-  const docW = Number(m[1]) || 820;
-  const scale = Math.min(1, Math.max(0.2, +(screenW / docW).toFixed(3)));
-  return html.replace(
-    m[0],
-    `<meta name="viewport" content="width=${docW}, initial-scale=${scale}, minimum-scale=${scale}, maximum-scale=5, user-scalable=yes"/>`,
   );
 }
 

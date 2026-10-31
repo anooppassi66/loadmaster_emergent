@@ -17,6 +17,7 @@ import {
   View,
   Switch,
 } from "react-native";
+import { DocPreviewFrame, fitHtmlToScreen, zoomableWebViewProps } from "../../src/DocPreviewFrame";
 import { Modal } from "../../src/AppModal";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
@@ -3032,6 +3033,7 @@ function PdfPreviewModal({
   onAction?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const winW = useWindowDimensions().width;
   const [sharing, setSharing] = useState(false);
   useLoadingPopup(sharing, "Generating PDF...");
   const handleShare = async () => {
@@ -3074,18 +3076,14 @@ function PdfPreviewModal({
           <View style={{ width: 36 }} />
         </View>
         {Platform.OS === "web" ? (
-          (<LedgerWebFrame html={html} />) as any
+          (<DocPreviewFrame html={html} title="Statement Preview" />) as any
         ) : (
           <WebView
             originWhitelist={["*"]}
-            source={{ html }}
-            // Full-page fit view (client request, Oct 2026): the document
-            // HTML declares a fixed layout width via its viewport meta, and
-            // scalesPageToFit makes Android shrink the whole page to the
-            // screen width — no cut edges, vertical scroll only. iOS
-            // WKWebView does the same via the viewport width natively.
-            scalesPageToFit
-            showsHorizontalScrollIndicator={false}
+            source={{ html: fitHtmlToScreen(html, winW) }}
+            // Full-page fit view on open (viewport rewritten to the phone
+            // width); two-finger pinch zooms up to 5× (DocPreviewFrame.tsx).
+            {...zoomableWebViewProps}
             style={{ flex: 1, backgroundColor: "#FFFFFF" }}
           />
         )}
@@ -3126,53 +3124,6 @@ function PdfPreviewModal({
         </View>
       </View>
     </Modal>
-  );
-}
-
-/** Web-only fallback: renders the ledger HTML inside a scaled <iframe>
- *  so a phone-sized preview keeps the same page layout as the native
- *  WebView. Mirrors the pattern used on the Create Bill screen. */
-function LedgerWebFrame({ html }: { html: string }) {
-  const [scale, setScale] = useState(1);
-  const containerRef = (node: any) => {
-    if (!node) return;
-    const applyScale = () => {
-      const w = node.clientWidth || 390;
-      setScale(Math.min(1, w / 720));
-    };
-    applyScale();
-    const RO: any = (globalThis as any).ResizeObserver;
-    if (RO) {
-      const ro = new RO(applyScale);
-      ro.observe(node);
-    }
-  };
-  return (
-    // @ts-ignore -- web div
-    <div
-      ref={containerRef}
-      style={{
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        overflow: "auto",
-        background: "#ffffff",
-      }}
-    >
-      {/* @ts-ignore -- native <iframe> on web */}
-      <iframe
-        srcDoc={html}
-        title="Statement Preview"
-        style={{
-          border: "none",
-          width: 720,
-          height: 900,
-          background: "#ffffff",
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-      />
-    </div>
   );
 }
 

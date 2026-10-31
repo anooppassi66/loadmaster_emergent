@@ -5,7 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
 import { appAlert } from "../src/ActionPopup";
 import { bizFixRoute, missingBizFields } from "../src/bizDetails";
-import { ReorderItem } from "../src/ReorderItem";
+import { ReorderItem, useReorder } from "../src/ReorderItem";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -440,8 +440,8 @@ export default function QuoteScreen() {
     setLines((prev) => [...prev, newLine()]);
   };
 
-  // Display order only — names, HSN, GST and totals travel with each line.
-  const lineHeights = useRef<number[]>([]);
+  // Drag-to-reorder state; other rows slide live while one is dragged.
+  const lineDrag = useReorder(lines);
   // Mixed GST rates → totals show plain CGST/SGST (order-independent label).
   const mixedGst = lines.some(
     (l) => (parseFloat(l.gstPct) || 0) !== (parseFloat(lines[0]?.gstPct) || 0),
@@ -985,7 +985,7 @@ export default function QuoteScreen() {
                 key={idx}
                 index={idx}
                 count={lines.length}
-                heights={lineHeights}
+                drag={lineDrag}
                 onMove={moveLine}
                 handleTestID={`quote-line-${idx}-drag`}
               >

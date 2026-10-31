@@ -10,7 +10,9 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from "react-native";
+import { DocPreviewFrame, fitHtmlToScreen, zoomableWebViewProps } from "../src/DocPreviewFrame";
 import { Modal } from "../src/AppModal";
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
@@ -1244,6 +1246,7 @@ function PreviewModal({
   onPrint: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const winW = useWindowDimensions().width;
   return (
     <Modal
         statusBarTranslucent
@@ -1279,15 +1282,13 @@ function PreviewModal({
           </Pressable>
         </View>
         {Platform.OS === "web" ? (
-          (<PreviewWebFrame html={html} contentWidth={contentWidth || 720} />) as any
+          (<DocPreviewFrame html={html} docWidth={contentWidth || 720} title="Bill Preview" />) as any
         ) : (
           <WebView
             originWhitelist={["*"]}
-            source={{ html }}
-            // Full-page fit view (client request, Oct 2026) — see
-            // PdfPreviewModal in customer/[id].tsx for details.
-            scalesPageToFit
-            showsHorizontalScrollIndicator={false}
+            source={{ html: fitHtmlToScreen(html, winW) }}
+            // Opens fit-to-page; two-finger pinch zooms (DocPreviewFrame.tsx).
+            {...zoomableWebViewProps}
             style={{ flex: 1, backgroundColor: "#FFFFFF" }}
           />
         )}
@@ -1298,55 +1299,6 @@ function PreviewModal({
 
 // ---------------- Reusable form pieces ----------------
 
-function PreviewWebFrame({
-  html,
-  contentWidth = 720,
-}: {
-  html: string;
-  contentWidth?: number;
-}) {
-  const [scale, setScale] = useState(1);
-  const containerRef = (node: any) => {
-    if (!node) return;
-    const applyScale = () => {
-      const w = node.clientWidth || 390;
-      setScale(Math.min(1, w / contentWidth));
-    };
-    applyScale();
-    const RO: any = (globalThis as any).ResizeObserver;
-    if (RO) {
-      const ro = new RO(applyScale);
-      ro.observe(node);
-    }
-  };
-  return (
-    // @ts-ignore -- web div
-    <div
-      ref={containerRef}
-      style={{
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        overflow: "auto",
-        background: "#ffffff",
-      }}
-    >
-      {/* @ts-ignore -- native <iframe> on web */}
-      <iframe
-        srcDoc={html}
-        title="Bill Preview"
-        style={{
-          border: "none",
-          width: contentWidth,
-          height: 900,
-          background: "#ffffff",
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-      />
-    </div>
-  );
-}
 
 function GroupCard({
   title,

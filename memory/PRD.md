@@ -4531,3 +4531,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice card: customer + small INV no. on one line; VOID message moved into ⓘ popup (date, reason, customer, invoice date, original amount).
 - Invoice card: INV number never truncated; VOID badge itself has ⓘ and opens void popup; Void ⋮ menu now has Delete (with confirm).
 - quote.tsx: line item delete now asks confirmation.
+- ReorderItem: live drag reorder (other rows slide, drop settles, serials renumber) via useReorder shared state.
+- src/DocPreviewFrame.tsx: all PDF previews (invoices/quotes, create-bill, customer statement/invoice) open fit-to-page; pinch zoom (native viewport max 5x + Android builtInZoom; web injected pinch/Ctrl-wheel) and -/Fit/+ buttons on web.
