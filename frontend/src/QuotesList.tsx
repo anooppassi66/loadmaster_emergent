@@ -811,10 +811,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       gstin={rec.billToGstin || undefined}
                     />
 
-                {/* Line items — quick glance at what's on this invoice/quote
-                    without opening it. Shows up to 3 items with qty × rate
-                    and amount; a "+ N more" summary line appears when the
-                    card has more than 3 items. */}
+                {/* Line items — same layout as the customer "View Items" list:
+                    name / description / qty × rate on the left, amount on the
+                    right, a divider under each item, then Items Total + GST. */}
                 {rec.items.length > 0 ? (
                   <View
                     style={styles.itemsBlock}
@@ -825,35 +824,51 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         (Number(it.qty) || 0) * (Number(it.rate) || 0);
                       return (
                         <View style={styles.itemRow} key={i}>
-                          <Text style={styles.itemIdx}>#{i + 1}</Text>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
                               style={styles.itemName}
-                              numberOfLines={2}
                               testID={`qh-item-${rec.id}-${i}-name`}
                             >
                               {it.name || it.description || "Item"}
                             </Text>
                             {it.name && it.description ? (
-                              <Text style={styles.itemDesc} numberOfLines={1} testID={`qh-item-${rec.id}-${i}-desc`}>
+                              <Text style={styles.itemDesc} testID={`qh-item-${rec.id}-${i}-desc`}>
                                 {it.description}
                               </Text>
                             ) : null}
-                          </View>
-                          <View style={styles.itemRight}>
                             <Text style={styles.itemQty}>
                               {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
                             </Text>
-                            <Text
-                              style={styles.itemAmt}
-                              testID={`qh-item-${rec.id}-${i}-amt`}
-                            >
-                              {formatCurrency(gross)}
-                            </Text>
                           </View>
+                          <Text
+                            style={styles.itemAmt}
+                            testID={`qh-item-${rec.id}-${i}-amt`}
+                          >
+                            {formatCurrency(gross)}
+                          </Text>
                         </View>
                       );
                     })}
+                    {(() => {
+                      const sub = Number(rec.subTotal) || rec.items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.rate) || 0), 0);
+                      const gst = Math.max(0, (Number(rec.total) || 0) - sub);
+                      return (
+                        <View style={styles.itemsSum} testID={`qh-items-sum-${rec.id}`}>
+                          <View style={styles.sumRow}>
+                            <Text style={styles.sumLabel}>
+                              {rec.billOfSupply ? "Items Total" : "Items Total (excl. GST)"}
+                            </Text>
+                            <Text style={styles.sumVal}>{formatCurrency(sub)}</Text>
+                          </View>
+                          {rec.billOfSupply ? null : (
+                            <View style={styles.sumRow}>
+                              <Text style={styles.sumLabel}>GST</Text>
+                              <Text style={styles.sumVal}>{formatCurrency(gst)}</Text>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })()}
                   </View>
                 ) : null}
 
@@ -1382,42 +1397,40 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    gap: 8,
   },
   itemRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: spacing.sm,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
-  itemIdx: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    minWidth: 22,
-    marginTop: 1,
-  },
-  itemRight: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, flexShrink: 0 },
+  itemsSum: { paddingTop: 8, gap: 2 },
+  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  sumLabel: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
+  sumVal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary, fontFamily: monoFont },
   itemName: {
     fontSize: 13,
     color: colors.onSurface,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   itemQty: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: colors.onSurfaceSecondary,
     fontFamily: monoFont,
-    fontWeight: "600",
-    marginTop: 1.5,
+    fontWeight: "500",
+    marginTop: 1,
   },
   itemAmt: {
-    fontSize: 12.5,
+    fontSize: 13,
     color: colors.onSurface,
     fontFamily: monoFont,
-    fontWeight: "800",
+    fontWeight: "900",
     textAlign: "right",
-    minWidth: 78,
+    flexShrink: 0,
   },
-  itemDesc: { fontSize: 11, color: colors.muted, fontWeight: "500", marginTop: 1 },
+  itemDesc: { fontSize: 11.5, color: colors.onSurfaceSecondary, fontWeight: "500", marginTop: 1 },
   previewHead: {
     flexDirection: "row",
     alignItems: "center",
