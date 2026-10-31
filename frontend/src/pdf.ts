@@ -1710,6 +1710,13 @@ export type QuoteInput = {
   amountPaid?: number;
   /** VOID invoice → big diagonal "VOID" watermark on the document. */
   voided?: boolean;
+  /** Credit Note mode: same layout, titled CREDIT NOTE, against an invoice. */
+  creditNote?: {
+    againstNumber: string;
+    againstDate?: string;
+    reason: string;
+    cancelled?: boolean;
+  };
   business: {
     name: string;
     address: string;
@@ -1781,9 +1788,10 @@ function numberToWordsIndian(num: number): string {
 
 export function buildQuoteHTML(input: QuoteInput): string {
   const { business, billTo, items, notes, quoteNumber, quoteDate } = input;
-  const isInvoice = input.documentType === "invoice";
-  const isBos = isInvoice && !!input.billOfSupply;
-  const docTitle = isBos ? "BILL OF SUPPLY" : isInvoice ? "TAX INVOICE" : "QUOTATION";
+  const cn = input.creditNote;
+  const isInvoice = input.documentType === "invoice" && !cn;
+  const isBos = (isInvoice || !!cn) && !!input.billOfSupply;
+  const docTitle = cn ? "CREDIT NOTE" : isBos ? "BILL OF SUPPLY" : isInvoice ? "TAX INVOICE" : "QUOTATION";
   // Reference layout uses Western thousand grouping (125,078.47).
   const fmt = (n: number) =>
     n.toLocaleString("en-US", {
@@ -1935,7 +1943,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
 </head>
 <body>
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
-  ${input.voided ? `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:120px;font-weight:900;color:rgba(220,38,38,0.18);transform:rotate(-30deg);pointer-events:none;z-index:999;letter-spacing:12px">VOID</div>` : ""}
+  ${input.voided || cn?.cancelled ? `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:${cn?.cancelled ? 90 : 120}px;font-weight:900;color:rgba(220,38,38,0.18);transform:rotate(-30deg);pointer-events:none;z-index:999;letter-spacing:12px">${cn?.cancelled ? "CANCELLED" : "VOID"}</div>` : ""}
   <div class="container">
     <div class="head">
       <div>
@@ -1954,7 +1962,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
       </div>
       <div class="doc-right">
         <h1 class="doc-title">${esc(docTitle)}</h1>
-        <div class="doc-no"># ${esc(formatInvNo(quoteNumber))}</div>
+        <div class="doc-no"># ${esc(cn ? quoteNumber : formatInvNo(quoteNumber))}</div>
+        ${cn ? `<div class="bd-head"><div class="lbl">Credit Amount</div><div class="val">₹${fmt(total)}</div></div>` : ""}
         ${isInvoice && !input.voided ? `<div class="bd-head"><div class="lbl">Balance Due</div><div class="val">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</div></div>` : ""}
       </div>
     </div>
@@ -1967,7 +1976,10 @@ export function buildQuoteHTML(input: QuoteInput): string {
         ${billTo.address ? `<div class="bill-to-addr">${esc(billTo.address)}</div>` : ""}
       </div>
       <table class="meta-table">
-        <tr><td class="k">${isInvoice ? "Invoice" : "Quote"} Date :</td><td class="v">${esc(dateFmt)}</td></tr>
+        <tr><td class="k">${cn ? "Credit Note" : isInvoice ? "Invoice" : "Quote"} Date :</td><td class="v">${esc(dateFmt)}</td></tr>
+        ${cn ? `<tr><td class="k">Against Invoice :</td><td class="v">${esc(formatInvNo(cn.againstNumber))}</td></tr>
+        ${cn.againstDate ? `<tr><td class="k">Invoice Date :</td><td class="v">${esc(formatDate(cn.againstDate + "T00:00:00"))}</td></tr>` : ""}
+        <tr><td class="k">Reason :</td><td class="v">${esc(cn.reason)}</td></tr>` : ""}
         ${isInvoice && input.poNumber ? `<tr><td class="k">PO Number :</td><td class="v">${esc(input.poNumber)}</td></tr>` : ""}
         ${isInvoice ? (() => {
           const due = input.dueDate && input.dueDate > quoteDate ? input.dueDate : quoteDate;
@@ -1999,7 +2011,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
         ${isBos ? "" : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
-        <tr class="total-row"><td class="k">Total</td><td class="v">₹${fmt(total)}</td></tr>
+        <tr class="total-row"><td class="k">${cn ? "Total Credit" : "Total"}</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice && !input.voided ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
       </table>
     </div>
@@ -2008,7 +2020,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div class="k">Total In Words:</div>
       <div class="v">${esc(words)}</div>
     </div>
-    ${isBos ? `<div class="words"><div class="v" style="font-style:italic;">Supplier not registered under GST — no tax charged on this supply.</div></div>` : ""}
+    ${isBos && !cn ? `<div class="words"><div class="v" style="font-style:italic;">Supplier not registered under GST — no tax charged on this supply.</div></div>` : ""}
 
     ${notesText || (isInvoice && hasBank) ? `<div class="notes">
       ${notesText ? `<div class="notes-label">Notes</div><div class="notes-body">${esc(notesText)}</div>` : ""}

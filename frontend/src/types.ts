@@ -636,6 +636,38 @@ export type QuoteItemDTO = {
 };
 
 export type QuoteDocType = "quote" | "invoice";
+
+/** Credit Note against an issued invoice — own collection, invoice untouched. */
+export type CreditNote = {
+  id: string;
+  adminId?: string | null;
+  number: string; // CN-001
+  date: string; // YYYY-MM-DD
+  invoiceId: string;
+  invoiceNumber: string;
+  invoiceDate?: string;
+  customerId?: string | null;
+  billOfSupply?: boolean;
+  billToName: string;
+  billToLegalName?: string;
+  billToGstin?: string;
+  billToAddress?: string;
+  placeOfSupply?: string;
+  reason: "material_return" | "rate_difference" | "discount" | "other";
+  reasonNote?: string;
+  /** sourceIndex = line of the original invoice (material return / rate diff). */
+  items: (QuoteItemDTO & { sourceIndex?: number })[];
+  subTotal: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  total: number;
+  status: "active" | "cancelled";
+  cancelReason?: string;
+  cancelledAt?: string;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+};
 export type QuoteStatus = "draft" | "sent" | "paid";
 
 export type QuoteRecord = {

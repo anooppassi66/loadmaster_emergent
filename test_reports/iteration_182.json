@@ -1,0 +1,41 @@
+{
+  "summary": "Retest of the Credit Note Phase 1 fixes from iteration 181. Backend: 22/22 pytest cases pass. That is the 16 from iteration 181 plus 6 new ones. Verified: the role gate now uses the Bearer session (a driver token with a spoofed admin X-User-Id gets 403 on POST and PATCH; an admin with only a Bearer token can create and cancel; X-User-Id alone without a token gets 403). adminId is forced to the session admin even when the client sends another tenant's id. Another tenant's invoice gets 409. PATCH with status 'active' or 'foo' gets 409. Frontend at 375x667, all requested items pass: the invoice card chip shows only 'CN' and GRAND TOTAL ₹1,050.00 / DUE ₹829.50 are not cut off. Fully crediting an invoice leaves the stored status 'sent' in Mongo, and the card DUE drops to 0. Ledger 'Total Payments' shows 0 with 2 CNs, the 'Credit Note' label is green rgb(22,163,74), and net balance is correct. Cancelling with an empty reason shows the 'Enter a reason to cancel' toast and the cancel sheet reopens; typing a reason then cancels (CANCELLED badge plus reason, DB status cancelled). The PDF preview shows CREDIT NOTE / Against Invoice / Total Credit. Outbox: a CN the server rejects (409 over-credit) is dropped from gsm:sync_outbox and removed from gsm:credit_notes on the next poll flush. Remaining minor issues are listed below.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/credit_notes", "issue": "Two simultaneous creates can still race on the same CN number: there is no unique index on (adminId, number). This was already noted in iteration 181 and is low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "credit-note.tsx back after save", "issue": "router.back() has no canGoBack() fallback. Opening /credit-note?invoiceId=... directly (deep link or refresh) and saving shows the error toast \"The action 'GO_BACK' was not handled\". The CN is still saved. Reference: app/credit-note.tsx:149", "testID": "cn-save", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Server-rejected CN create (pushEntity)", "issue": "The fix works, but only later. At save time, pushEntity does not treat the CN 409/403/400 as semantic. The CN is queued and the user sees no error. The local CN (and the lower DUE) stays until the next usePoll flush, which only runs on (tabs) screens, driver pages or notifications. It does NOT run on /invoices or /customer/[id]. Verified: DUE showed ₹724.50 against a server remaining of 0 for 40s+ on /invoices, then cleared within 12s on Home. Suggestion: in pushEntity, treat CN errors matching /credit|owner|invoice/ as semantic, remove the local copy straight away and show a toast. Reference: src/sync.ts:619-622, src/store.ts:1165", "affected_testIDs": ["cn-save", "qh-due-{id}"]},
+      {"flow": "CN number clash (local)", "issue": "When the server renumbers a CN (another device took the same number), the local copy keeps its old number until the next pull. Seen once: the local CN-003 and the server CN-003 briefly both existed. This is cosmetic.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Invoices list card", "issues": ["A fully credited invoice shows a computed 'PAID' status pill (the stored status is correctly 'sent'). Consider a 'CREDITED' label when the due comes from credit notes rather than payments. This is a product decision."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_182_credit_notes.py", "/app/backend/tests/iter182_ui_seed.py", "/app/test_reports/pytest/iter182.xml"],
+  "action_items": [
+    "LOW: In pushEntity, treat credit_notes business rejections as semantic at create time: roll back the local CN and show an error toast, instead of waiting for the tabs poll to flush the outbox.",
+    "LOW: credit-note.tsx: use router.canGoBack() ? router.back() : router.replace('/invoices').",
+    "OPTIONAL: Show 'CREDITED' instead of 'PAID' on fully credited invoices, and add a unique index on credit_notes (adminId, number)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:3678-3687 the gate now correctly uses session_user (me). The tenant check is skipped for super_admin, which is acceptable.",
+    "sync.ts:250 regex /credit|owner|invoice/ is broad, but it only applies to credit_notes. A network failure message ('Failed to fetch') does not match, so offline CNs are still retried. OK.",
+    "A 422 response gives detail as an array, so the message becomes '[object Object]' and the item is retried forever. This is an edge case.",
+    "Files over 700 lines remain (existing tech debt): QuotesList.tsx 1640, store.ts, customer/[id].tsx, server.py 5077."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_182_credit_notes.py", "/app/backend/tests/iter182_ui_seed.py"],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "100% of the requested retest items pass; 2 low-priority follow-ups"},
+  "seed_data_creation": "TEST_cnui2_cust / TEST_cnui2_inv (INV-901), CN-001, CN-002 and CN-003 (blocker) were created for the UI tests and all deleted from Mongo afterwards. The pytest fixture cleans up its own TEST_ customer, invoices and CNs, and the cross-tenant test invoice. No TEST_ credit notes remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "CN endpoints now work with a Bearer token only. The outbox flush only runs inside usePoll: (tabs)/_layout every 5s, driver pages and notifications. Navigate to '/' to trigger it. To simulate a server rejection, create a blocker CN with fetch() from the page after the CN screen has loaded, then save in the UI. Each browser_automation call gets a fresh context, so log in every time. Rate Difference uses cn-line-input-{i} (per unit); Discount/Other use cn-amount. Ledger CN rows: scroll them into view and click without force to open the sheet. Run pytest with -n0 (order-dependent).",
+  "rca_of_issue": "The iteration 181 HIGH issue (X-User-Id spoof) is fixed: _create and _update for credit_notes now take the role from session_user. Confirmed on both POST and PATCH."
+}

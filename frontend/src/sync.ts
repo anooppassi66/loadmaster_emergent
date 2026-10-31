@@ -245,8 +245,20 @@ async function _flushOutboxOnce(): Promise<{ sent: number; failed: number }> {
         /not enabled for your business/i.test(msg) ||
         // One-active-trip-per-driver rule: retrying can never help once
         // another load is active, so drop instead of looping forever.
-        /active trip/i.test(msg);
+        /active trip/i.test(msg) ||
+        // Credit note rules (over-credit, void invoice, owner only).
+        (e.entity === "credit_notes" && /credit|owner|invoice/i.test(msg));
       if (isPermanent) {
+        // A rejected credit note must not keep lowering this device's
+        // balances — drop the local copy too.
+        if (e.entity === "credit_notes" && e.op === "create") {
+          try {
+            const rows = await readCache("credit_notes");
+            await writeCache("credit_notes", rows.filter((r: any) => r.id !== e.id));
+          } catch {
+            /* best-effort */
+          }
+        }
         // Drop permanently-failed ops — nothing we can do.
         continue;
       }
@@ -273,6 +285,7 @@ const ENTITY_KEYS: Record<string, string> = {
   attendances: "gsm:attendances",
   driver_bhattas: "gsm:driver_bhattas",
   quotes: "gsm:quotes",
+  credit_notes: "gsm:credit_notes",
   purchase_bills: "gsm:purchase_bills",
   supervisor_ledger: "gsm:supervisor_ledger",
   system_notifications: "gsm:system_notifications",
@@ -460,6 +473,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     "attendances",
     "driver_bhattas",
     "quotes",
+    "credit_notes",
     "purchase_bills",
     "supervisor_ledger",
     "system_notifications",
@@ -521,6 +535,7 @@ export async function pullFromServer(): Promise<SyncStats> {
         cascade("gsm:trips"),
         cascade("gsm:payments"),
         cascade("gsm:quotes"),
+        cascade("gsm:credit_notes"),
         cascade("gsm:purchase_bills"),
       ]);
     }

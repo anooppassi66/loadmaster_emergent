@@ -4537,3 +4537,13 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customers & Trips tabs: header "+ Add New" removed → floating "Add New Customer"/"Add New Trip" pill (bottom-right, above tabs); Customers counts/search/sort now scroll with list (ListHeaderComponent).
 - Customers/Trips headers: small light subtitle under title.
 - Invoice card header redesigned: status-tinted avatar initial, blue name + chevron, INV no. + status pill with icon, round ⋮ button.
+
+## Invoice card polish + GST Display/Ledger Name (iteration 180)
+- Invoice card header fonts reduced; GSTIN + Date always one row, never truncated.
+- Customer.ledgerName (Business / Ledger Name) separate from name (Display Name). GSTIN Fetch fills ledgerName only. Quote.billToLegalName printed as PDF Bill To. Customers search matches ledgerName. APISERVER_KEY (GST lookup) NOT set in this env.
+
+## Credit Note Phase 1 (iterations 181-182, Jun 2026)
+- Collection `credit_notes` (CreditNote model), CN-001 numbering, Admin only (session role), over-credit blocked, no delete/edit — cancel with reason only. Original invoice untouched (stored status ignores CNs).
+- Screen /credit-note?invoiceId= (Material Return / Rate Difference / Discount / Other). CreditNotesSheet: list, Preview (PDF "CREDIT NOTE"), WhatsApp share, Print, Cancel.
+- Ledger: CNs act as credits linked to invoice (creditNotesAsPayments) in balances, allocations, invoice DUE, customer ledger rows.
+- Plan for Phase 2/3: /app/memory/CREDIT_NOTE_PLAN.md (GST report CDNR/CDNUR, statement section, audit history, refunds, period lock).

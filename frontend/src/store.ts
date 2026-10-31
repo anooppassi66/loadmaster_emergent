@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
@@ -17,6 +17,7 @@ const K = {
   attendances: "gsm:attendances",
   driverBhattas: "gsm:driver_bhattas",
   quotes: "gsm:quotes",
+  creditNotes: "gsm:credit_notes",
   purchaseBills: "gsm:purchase_bills",
   orders: "gsm:orders",
   systemNotifications: "gsm:system_notifications",
@@ -1033,11 +1034,14 @@ export type AllocationResult = {
  */
 export async function getCustomerAllocations(
   customerId: string,
+  opts?: { withCredits?: boolean },
 ): Promise<AllocationResult> {
-  const [quotes, payments] = await Promise.all([
-    listQuotes(),
-    listPaymentsForCustomer(customerId),
-  ]);
+  const quotes = await listQuotes();
+  // Credit notes count by default; the stored invoice status ignores them
+  // (an issued invoice is never changed because of a credit note).
+  const payments = opts?.withCredits === false
+    ? await listPaymentsForCustomer(customerId)
+    : await listCreditsForCustomer(customerId, quotes);
   const invoices = quotes
     .filter((q) => q.documentType === "invoice" && q.customerId === customerId)
     .sort((a, b) => {
@@ -1102,7 +1106,7 @@ export async function settleInvoicesForCustomer(
 ): Promise<void> {
   const [quotes, alloc] = await Promise.all([
     listQuotes(),
-    getCustomerAllocations(customerId),
+    getCustomerAllocations(customerId, { withCredits: false }),
   ]);
   const invoices = quotes.filter(
     (q) => q.documentType === "invoice" && q.customerId === customerId,
@@ -1118,6 +1122,105 @@ export async function settleInvoicesForCustomer(
   }
 }
 
+
+// ------------------ Credit Notes ------------------
+
+/** Credit notes of my business (newest first). Cancelled ones only on request. */
+export async function listCreditNotes(opts?: { includeCancelled?: boolean }): Promise<CreditNote[]> {
+  const list = await readList<CreditNote>(K.creditNotes);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope)
+    .filter((c) => opts?.includeCancelled || c.status !== "cancelled")
+    .sort((a, b) => ((a.createdAt || "") < (b.createdAt || "") ? 1 : -1));
+}
+
+/** Next CN-001 style number from every CN on this device (cancelled
+ *  included — a used number is never reused). The server re-numbers on a clash. */
+export async function nextCreditNoteNumber(): Promise<string> {
+  const list = await listCreditNotes({ includeCancelled: true });
+  let mx = 0;
+  for (const c of list) {
+    const n = parseInt(String(c.number || "").replace(/[^0-9]/g, ""), 10);
+    if (!isNaN(n)) mx = Math.max(mx, n);
+  }
+  return `CN-${String(mx + 1).padStart(3, "0")}`;
+}
+
+export async function saveCreditNote(
+  input: Omit<CreditNote, "id" | "createdAt" | "updatedAt" | "adminId" | "number" | "status">,
+): Promise<CreditNote> {
+  const list = await readList<CreditNote>(K.creditNotes);
+  const nowIso = new Date().toISOString();
+  const rec: CreditNote = {
+    ...input,
+    id: uid(),
+    adminId: await getMyAdminScope(),
+    number: await nextCreditNoteNumber(),
+    status: "active",
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  list.push(rec);
+  await writeList(K.creditNotes, list);
+  try {
+    await pushEntitySync("credit_notes", rec);
+  } catch (e: any) {
+    // Server refused (over-credit / void invoice / not owner): undo the
+    // local copy and tell the user. Offline errors are queued instead.
+    if (/credit|owner|invoice/i.test(String(e?.message || ""))) {
+      await writeList(K.creditNotes, list.filter((c) => c.id !== rec.id));
+      throw e;
+    }
+    pushEntity("credit_notes", rec);
+  }
+  return rec;
+}
+
+export async function cancelCreditNote(id: string, reason: string): Promise<void> {
+  const list = await readList<CreditNote>(K.creditNotes);
+  const idx = list.findIndex((c) => c.id === id);
+  if (idx < 0) return;
+  const patch = { status: "cancelled" as const, cancelReason: reason, cancelledAt: new Date().toISOString() };
+  list[idx] = { ...list[idx], ...patch, updatedAt: patch.cancelledAt };
+  await writeList(K.creditNotes, list);
+  pushUpdate("credit_notes", id, patch);
+}
+
+export const CREDIT_REASONS: Record<CreditNote["reason"], string> = {
+  material_return: "Material Return",
+  rate_difference: "Rate Difference",
+  discount: "Discount",
+  other: "Other",
+};
+
+/** A credit note behaves like a payment linked to its invoice in every
+ *  balance / allocation (it settles THAT invoice first). Only CNs whose
+ *  invoice is still live (listed) count. */
+export type CreditPayment = Payment & { isCreditNote: true };
+export function creditNotesAsPayments(cns: CreditNote[], liveInvoices: QuoteRecord[]): CreditPayment[] {
+  const live = new Map(liveInvoices.map((q) => [q.id, q]));
+  return cns
+    .filter((c) => c.status !== "cancelled" && c.customerId && live.has(c.invoiceId))
+    .map((c) => ({
+      id: c.id,
+      adminId: c.adminId,
+      customerId: c.customerId!,
+      date: c.date,
+      amount: Number(c.total) || 0,
+      method: "Credit Note" as any,
+      note: `Against ${formatInvNo(c.invoiceNumber)} · ${CREDIT_REASONS[c.reason] || "Credit"}`,
+      invoiceId: c.invoiceId,
+      receiptNo: c.number,
+      createdAt: c.createdAt,
+      isCreditNote: true as const,
+    }));
+}
+
+/** Customer payments + credit notes (as credits) — for balances only. */
+async function listCreditsForCustomer(customerId: string, quotes: QuoteRecord[]): Promise<Payment[]> {
+  const [pays, cns] = await Promise.all([listPaymentsForCustomer(customerId), listCreditNotes()]);
+  return [...pays, ...creditNotesAsPayments(cns.filter((c) => c.customerId === customerId), quotes)];
+}
 
 // ------------------ Purchase Bills ------------------
 
@@ -1761,12 +1864,12 @@ export type CustomerBalance = {
 export async function getCustomerBalance(
   customerId: string,
 ): Promise<{ totalDebit: number; totalCredit: number; net: number; tripCount: number; openingBalance: number; advancePayment: number }> {
-  const [customer, trips, payments, quotes] = await Promise.all([
+  const [customer, trips, quotes] = await Promise.all([
     getCustomer(customerId),
     listTripsForCustomer(customerId),
-    listPaymentsForCustomer(customerId),
     listQuotes(),
   ]);
+  const payments = await listCreditsForCustomer(customerId, quotes);
   const opening = Number(customer?.openingBalance || 0);
   const advance = Number(customer?.advancePayment || 0);
   // GST invoices count as debit — the billed total is money the customer owes.
@@ -1793,12 +1896,14 @@ export async function getCustomerBalance(
 }
 
 export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
-  const [customers, trips, payments, quotes] = await Promise.all([
+  const [customers, trips, rawPayments, quotes, cns] = await Promise.all([
     listCustomers(),
     listPublishedTrips(),
     listPayments(),
     listQuotes(),
+    listCreditNotes(),
   ]);
+  const payments: Payment[] = [...rawPayments, ...creditNotesAsPayments(cns, quotes)];
   return customers.map((c) => {
     const cTrips = trips.filter((t) => t.customerId === c.id);
     const cPay = payments.filter((p) => p.customerId === c.id);
@@ -1861,12 +1966,14 @@ export async function getDashboardTotals(): Promise<{
   tripCount: number;
   customerCount: number;
 }> {
-  const [customers, trips, payments, quotes] = await Promise.all([
+  const [customers, trips, rawPayments, quotes, cns] = await Promise.all([
     listCustomers(),
     listPublishedTrips(),
     listPayments(),
     listQuotes(),
+    listCreditNotes(),
   ]);
+  const payments: Payment[] = [...rawPayments, ...creditNotesAsPayments(cns, quotes)];
   // Same rules as the customer cards / ledger: a trip already billed on a
   // GST invoice is represented by that invoice (no double count), and a
   // directly-raised invoice counts each of its lines as a load.

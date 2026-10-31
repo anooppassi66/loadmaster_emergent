@@ -1,0 +1,50 @@
+{
+  "summary": "Credit Note Phase 1 tested end-to-end. Backend: 16 pytest cases (13 pass, 3 fail). Every business rule works: admin create, auto-renumber on duplicate, over-credit 409, zero total 400, missing/void invoice 409, driver 403, edit 409, delete 409, cancel then re-cancel 409, a cancelled number is never reused, invoice total/items untouched, and /api/sync returns credit_notes. The 3 failures are all one security/design gap: the admin-only check reads the spoofable X-User-Id header instead of the Bearer session, and adminId is never stamped by the server. Frontend at 375x667 (all flows pass): 'Create Credit Note' in the ⋮ menu, CN screen summary, Material Return over-qty block, Other-needs-note block, over-remaining block, CN-001/002/003 numbering, CN chip and DUE update, Credit Notes sheet, PDF preview (CREDIT NOTE / Against Invoice / Reason / Total Credit), cancel with reason (CANCELLED badge, balance restored), menu item hidden when fully credited, ledger credit rows that open the sheet, customers list balance, and a normal payment still working. Found a few UX/consistency issues, listed below.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/credit_notes", "issue": "The admin-only gate uses `actor` from require_active_user, which comes only from the client X-User-Id header. A driver's Bearer token plus X-User-Id=<admin id> creates a CN (HTTP 200, reproduced). An admin with a valid Bearer token but no X-User-Id gets 403. Use the session user: who = me (session_user) or actor, as _update already does. Reference: server.py:3673-3677", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/credit_notes", "issue": "adminId is not stamped server-side. If it is left out, the CN is saved with adminId=None, so it is invisible in the tenant list/sync and numbered in a global bucket. The invoice lookup (db.quotes.find_one by id) is also not tenant-scoped: an admin could credit another tenant's invoice if they know its id. Stamp adminId from the session and require inv.adminId == adminId. Reference: server.py:3678"},
+      {"endpoint": "PATCH /api/credit_notes/{id}", "issue": "Any status value passes, e.g. {status:'active'} or {status:'foo'}, because only the changed keys are checked. Should require status == 'cancelled'. Reference: server.py:3822-3829"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CreditNotesSheet cancel confirm", "issue": "Tapping 'Cancel Credit Note' with an empty reason closes the cancel sheet and shows a toast. The user has to reopen it to type the reason. Nothing is cancelled, which is correct. Keep the sheet open on validation failure.", "testID": "cn-cancel-confirm", "priority": "LOW"},
+      {"component": "Ledger CN row type label", "issue": "The 'CREDIT NOTE' type pill uses typeTone=colors.error (red text) on a green credit card. This mixes colour meanings. Reference: app/customer/[id].tsx:1485", "testID": "ledger-row-{cnId}", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "saveCreditNote → pushEntity (offline-first)", "issue": "Permanent server rejections of a CN create (409 over-credit or void invoice, 403 role, 400) are not treated as semantic. They are queued in the outbox and retried forever, and the local CN stays, so ledger/due are reduced on this device only. Also, when the server renumbers on a clash, the local copy keeps the old number until the next pull. Handle 'Credit amount|Credit notes need|Only the business owner' as permanent: roll back the local CN and show an error. Reference: src/sync.ts:593-617, src/store.ts:1144-1163", "affected_testIDs": ["cn-save"]},
+      {"flow": "Full credit → invoice status", "issue": "settleInvoicesForCustomer treats CNs like payments. A fully credited invoice is PATCHed to status='paid' on the server (verified in DB: sent→paid; it went back to sent after cancelling). Items and total are untouched, but the invoice record is modified and shows a 'PAID' badge although no money was received. Confirm with the product owner, or show 'CREDITED' instead.", "affected_testIDs": ["qh-status-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoices list card (375px)", "issues": ["With the CN chip present, the GRAND TOTAL ('₹1,0…') and DUE ('₹8…') values are truncated at 375px. Wrap the chip to a new row or shrink it."]},
+      {"screen": "Customer ledger summary", "issues": ["The 'TOTAL PAYMENTS' count includes credit notes (showed 2 with 1 real payment and 1 CN). Exclude CNs or add a separate count.", "The CN PDF tax label reads 'CGST2.5 (2.5%)', which repeats the rate."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_181_credit_notes.py", "/app/backend/tests/iter181_ui_seed.py", "/app/test_reports/pytest/iter181.xml"],
+  "action_items": [
+    "HIGH: In _create for credit_notes, base the role check on the Bearer session user (me) rather than the X-User-Id header (spoofable; also rejects a Bearer-only admin).",
+    "Stamp adminId server-side from the session for credit_notes, and check that the invoice belongs to the same tenant.",
+    "PATCH credit_notes: allow only status == 'cancelled'.",
+    "sync.pushEntity: treat CN 4xx business rejections as permanent (no outbox retry) and roll back the local CN with an error toast.",
+    "Decide whether a CN-settled invoice should become 'paid' (it currently PATCHes the invoice status), or show a 'Credited' state.",
+    "Keep the cancel sheet open when the reason is empty; fix invoice card truncation with the CN chip; exclude CNs from the 'Total Payments' count; use a green or neutral tone for the CN ledger pill."
+  ],
+  "critical_code_review_comments": [
+    "server.py:3673 role gate uses actor (X-User-Id) and not session_user.",
+    "server.py:3678 invoice lookup is not tenant-scoped; adminId is trusted from the client.",
+    "_next_cn_number loads every CN number per tenant and takes the max; acceptable now, but there is a race between two simultaneous creates (no unique index on adminId+number).",
+    "credit-note.tsx wraps KeyboardAwareScrollView inside KeyboardAvoidingView (double keyboard handling, behavior='height' on Android); works on web, verify on device.",
+    "Files over 700 lines (existing tech debt): QuotesList.tsx 1637, store.ts 4308, customer/[id].tsx 4108, pdf.ts 2479."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_181_credit_notes.py", "/app/backend/tests/iter181_ui_seed.py"],
+  "success_rate": {"backend": "81% (13/16; the 3 failures are the auth-header/adminId gap)", "frontend": "100% of the requested flows work; 2 integration and 4 minor UX issues reported"},
+  "seed_data_creation": "TEST_cnui_cust / TEST_cnui_inv (INV-900) plus CNs and one ₹45 payment were created for the UI test, then deleted from Mongo. The pytest file cleans up its own TEST_ customer, invoices and CNs. Pre-existing TEST_inv_it111, TEST_inv_link and TEST_cust_col179 from older iterations were left alone.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "CN endpoints need BOTH Authorization: Bearer and X-User-Id headers (the gate reads X-User-Id). The Quote model drops `voided` on POST: set voided=True directly in Mongo for void-invoice tests. Run pytest with -n0 (tests depend on order). Container clock is Oct 2026, so the CN date defaults to 31/10/2026. The CN screen URL is /credit-note?invoiceId=<id>. Ledger rows are ledger-row-{cnId}; the cancel flow is cn-cancel-{id} → cn-cancel-reason → cn-cancel-confirm.",
+  "rca_of_issue": "Spoofed CN creation: require_active_user (server.py:228) resolves the user from the X-User-Id header only. The CN create gate checks actor.role, so any authenticated (or even unauthenticated) caller who sends an admin's id in X-User-Id passes. Repro: sign in as driver 9000000017, then POST /api/credit_notes with the driver's Bearer and X-User-Id=mvrlsc83-iyunfoj → 200. Fix: inject session_user and use (me or actor), preferring me."
+}

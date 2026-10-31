@@ -15,7 +15,8 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, isDraftInvoice, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { CreditNotesSheet } from "./CreditNotesSheet";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
@@ -90,6 +91,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
   const [attRec, setAttRec] = useState<QuoteRecord | null>(null);
+  // Invoice id → active credit-note total (Credit Note Phase 1).
+  const [credited, setCredited] = useState<Map<string, number>>(new Map());
+  const [cnRec, setCnRec] = useState<QuoteRecord | null>(null);
   const { user: me } = useAuth();
   const canAttach = hasRoleAtLeast(me?.role, "admin");
 
@@ -108,7 +112,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const list = await listQuotes({ includeVoid: true, includeDraft: true });
     setItems(list);
     try {
-      const [custs, trips, pays] = await Promise.all([listCustomers(), listTrips(), listPayments()]);
+      const [custs, trips, rawPays, cns] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes()]);
+      const cMap = new Map<string, number>();
+      for (const c of cns) cMap.set(c.invoiceId, +((cMap.get(c.invoiceId) || 0) + (Number(c.total) || 0)).toFixed(2));
+      setCredited(cMap);
+      // Credit notes settle their invoice like a linked payment.
+      const pays = [...rawPays, ...creditNotesAsPayments(cns, list.filter((q) => !q.voided && !isDraftInvoice(q)))];
       setAllTrips(trips);
       const day = todayKey();
       const all = new Map<string, DebitStatus>();
@@ -427,6 +436,20 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const voidA = me?.role !== "supervisor"
       ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
       : [];
+    // Credit Notes (Admin only) — never on drafts / void invoices.
+    const isOwner = me?.role === "admin" || me?.role === "super_admin";
+    const left = (Number(rec.total) || 0) - (credited.get(rec.id) || 0);
+    const cnA = isInv && !rec.voided && !draft && isOwner
+      ? [
+          ...(left > 0.004
+            ? [{ key: "cn-new", label: "Create Credit Note", ionicon: "remove-circle-outline", tone: "brand" as const, testID: `qh-cn-new-${rec.id}`,
+                onPress: run((r) => router.push(`/credit-note?invoiceId=${r.id}`)) }]
+            : []),
+          ...(credited.has(rec.id)
+            ? [{ key: "cn-list", label: "View Credit Notes", ionicon: "documents-outline", tone: "brand" as const, testID: `qh-cn-list-${rec.id}`, onPress: run(setCnRec) }]
+            : []),
+        ]
+      : [];
     if (!isInv) return [print, wa, edit, del];
     if (rec.voided) return [...ledger, preview, print, att, del];
     if (draft) {
@@ -461,8 +484,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           ),
         }]
       : [];
-    if (paid) return [...ledger, ...manual, print, wa, att, ...voidA, del];
-    return [...ledger, ...manual, print, wa, att, edit, ...voidA, del];
+    if (paid) return [...ledger, ...manual, ...cnA, print, wa, att, ...voidA, del];
+    return [...ledger, ...manual, ...cnA, print, wa, att, edit, ...voidA, del];
   };
 
   const title =
@@ -955,6 +978,20 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </>
                     ) : null}
                   </View>
+                  {rec.documentType === "invoice" && credited.get(rec.id) ? (
+                    <Pressable
+                      testID={`qh-cn-chip-${rec.id}`}
+                      onPress={() => setCnRec(rec)}
+                      hitSlop={6}
+                      style={styles.cnChip}
+                      accessibilityLabel="Credit notes"
+                    >
+                      <Text style={styles.cnChipText}>CN</Text>
+                      {compactFoot ? null : (
+                        <Text style={styles.cnChipAmt} numberOfLines={1}>{formatCurrency(credited.get(rec.id) || 0)}</Text>
+                      )}
+                    </Pressable>
+                  ) : null}
                   {(() => {
                     const n = rec.documentType === "invoice" ? invoiceAttachmentCount(rec, allTrips) : 0;
                     return rec.documentType === "invoice" ? (
@@ -1055,6 +1092,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         }}
       />
 
+      <CreditNotesSheet
+        invoice={cnRec}
+        onClose={() => setCnRec(null)}
+        onChanged={load}
+        canManage={me?.role === "admin" || me?.role === "super_admin"}
+      />
+
       <VoidInvoiceSheet
         rec={voidRec}
         onClose={() => setVoidRec(null)}
@@ -1153,6 +1197,9 @@ function MonthCell({
 const styles = StyleSheet.create({
   attChip: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 10, minHeight: 36, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary, marginRight: spacing.sm },
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
+  cnChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, minHeight: 36, maxWidth: 120, borderRadius: radius.pill ?? 999, backgroundColor: colors.errorBg, marginRight: spacing.sm },
+  cnChipText: { color: colors.error, fontWeight: "900", fontSize: 10.5 },
+  cnChipAmt: { color: colors.error, fontWeight: "800", fontSize: 12, flexShrink: 1 },
   filters: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,

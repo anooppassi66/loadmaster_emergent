@@ -38,6 +38,8 @@ import {
   listDrivers,
   listMaterials,
   listPaymentsForCustomer,
+  listCreditNotes,
+  creditNotesAsPayments,
   listQuotes,
   isDraftInvoice,
   listTripsForCustomer,
@@ -70,6 +72,7 @@ import { useToast } from "../../src/Toast";
 import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, downloadPdf, sharePdf, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
+import { CreditNotesSheet } from "../../src/CreditNotesSheet";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -103,6 +106,7 @@ export default function CustomerLedgerScreen() {
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [cnInvoice, setCnInvoice] = useState<QuoteRecord | null>(null);
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
@@ -227,7 +231,11 @@ export default function CustomerLedgerScreen() {
     ]);
     setCustomer(c ?? null);
     setTrips(t.filter((x) => !isPendingDelete(x.id)));
-    setPayments(p.filter((x) => !isPendingDelete(x.id)));
+    // Credit notes join the ledger as credits (like a payment against
+    // their invoice) — see creditNotesAsPayments in store.ts.
+    const liveInv = q.filter((x) => x.documentType === "invoice" && x.customerId === id && !isDraftInvoice(x));
+    const cns = (await listCreditNotes()).filter((x) => x.customerId === id);
+    setPayments([...p.filter((x) => !isPendingDelete(x.id)), ...creditNotesAsPayments(cns, liveInv)]);
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
@@ -1322,7 +1330,7 @@ export default function CustomerLedgerScreen() {
             <Metric
               icon="wallet"
               label="Total Payments"
-              value={String(filteredPayments.length)}
+              value={String(filteredPayments.filter((p) => !(p as any).isCreditNote).length)}
               tint={colors.success}
               testID="ledger-payment-count"
             />
@@ -1472,7 +1480,14 @@ export default function CustomerLedgerScreen() {
                 let amount = `−${formatCurrency(row.kind === "trip" ? row.amount : row.kind === "invoice" ? row.total : 0)}`;
                 let amtColor: string = colors.error;
 
-                if (row.kind === "payment") {
+                if (row.kind === "payment" && (row as any).isCreditNote) {
+                  cardStyle = styles.cardPayment;
+                  typeTone = colors.success;
+                  typeLabel = "Credit Note";
+                  typeIcon = "remove-circle-outline";
+                  amount = `+${formatCurrency(row.amount)}`;
+                  amtColor = colors.success;
+                } else if (row.kind === "payment") {
                   cardStyle = styles.cardPayment;
                   typeTone = colors.success;
                   typeLabel = "Payment";
@@ -1508,7 +1523,11 @@ export default function CustomerLedgerScreen() {
                     >
                     <Pressable
                       testID={`ledger-row-${row.id}`}
-                      onPress={() => setRowSheet({ open: true, row })}
+                      onPress={() =>
+                        row.kind === "payment" && (row as any).isCreditNote
+                          ? setCnInvoice(invoices.find((q) => q.id === (row as Payment).invoiceId) || null)
+                          : setRowSheet({ open: true, row })
+                      }
                       style={({ pressed }) => [
                         styles.timelineCard,
                         cardStyle,
@@ -2369,6 +2388,14 @@ export default function CustomerLedgerScreen() {
               ]
             : []),
         ]}
+      />
+
+      {/* Credit notes of the tapped invoice (ledger CN row). */}
+      <CreditNotesSheet
+        invoice={cnInvoice}
+        onClose={() => setCnInvoice(null)}
+        onChanged={load}
+        canManage={me?.role === "admin" || me?.role === "super_admin"}
       />
 
       {/* Row edit/delete sheet */}

@@ -812,6 +812,56 @@ class Quote(BaseModel):
     updatedAt: str = Field(default_factory=now_iso)
 
 
+class CreditNote(BaseModel):
+    """Credit Note against an issued invoice (Phase 1, Jun 2026). Stored in
+    its own collection — the original invoice is never modified."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    number: str  # CN-001…
+    date: str  # YYYY-MM-DD
+    invoiceId: str
+    invoiceNumber: str
+    invoiceDate: Optional[str] = ""
+    customerId: Optional[str] = None
+    billOfSupply: Optional[bool] = False
+    billToName: str
+    billToLegalName: Optional[str] = ""
+    billToGstin: Optional[str] = ""
+    billToAddress: Optional[str] = ""
+    placeOfSupply: Optional[str] = ""
+    reason: str = "other"  # material_return | rate_difference | discount | other
+    reasonNote: Optional[str] = ""
+    items: List[Dict[str, Any]] = []  # [{name, description, hsn, qty, rate, cgstPct, sgstPct, sourceIndex}]
+    subTotal: float = 0
+    cgstAmount: float = 0
+    sgstAmount: float = 0
+    total: float = 0
+    status: str = "active"  # active | cancelled
+    cancelReason: Optional[str] = ""
+    cancelledAt: Optional[str] = None
+    createdBy: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
+async def _credited_total(invoice_id: str, exclude_id: Optional[str] = None) -> float:
+    q: Dict[str, Any] = {"invoiceId": invoice_id, "status": {"$ne": "cancelled"}, "deleted": {"$ne": True}}
+    if exclude_id:
+        q["id"] = {"$ne": exclude_id}
+    rows = await db.credit_notes.find(q, {"total": 1}).to_list(1000)
+    return round(sum(float(r.get("total") or 0) for r in rows), 2)
+
+
+async def _next_cn_number(admin_id: Optional[str]) -> str:
+    rows = await db.credit_notes.find({"adminId": admin_id}, {"number": 1}).to_list(10000)
+    mx = 0
+    for r in rows:
+        m = re.search(r"(\d+)", str(r.get("number") or ""))
+        if m:
+            mx = max(mx, int(m.group(1)))
+    return f"CN-{str(mx + 1).zfill(3)}"
+
+
 # ---------- Auth ----------
 
 class SignInIn(BaseModel):
@@ -3603,6 +3653,7 @@ def make_crud(name: str, collection: str, ModelCls):
     async def _create(
         body: Dict[str, Any],
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+        me: Optional[Dict[str, Any]] = Depends(session_user),
     ):
         await _assert_collection_allowed(actor, collection)
         body.setdefault("id", new_id())
@@ -3620,6 +3671,30 @@ def make_crud(name: str, collection: str, ModelCls):
             # errors clearly.
             raise HTTPException(status_code=422, detail=ve.errors())
         payload = obj.model_dump()
+        if collection == "credit_notes" and not await db.credit_notes.find_one({"id": payload["id"]}):
+            # Admin-only; never credit more than the invoice total; CN
+            # numbers stay unique per business (clash → next free number).
+            # Role comes from the signed-in SESSION (never a client header).
+            who = me or {}
+            if who.get("role") not in ("admin", "super_admin"):
+                raise HTTPException(403, "Only the business owner can issue a credit note")
+            if who.get("role") == "admin":
+                payload["adminId"] = who.get("id")
+            inv = await db.quotes.find_one({"id": payload["invoiceId"], "deleted": {"$ne": True}})
+            if not inv or inv.get("voided") or inv.get("documentType") != "invoice" or (
+                inv.get("adminId") and payload.get("adminId") and inv.get("adminId") != payload.get("adminId")
+            ):
+                raise HTTPException(409, "Credit notes need an active invoice")
+            if float(payload.get("total") or 0) <= 0:
+                raise HTTPException(400, "Credit amount must be more than zero")
+            already = await _credited_total(payload["invoiceId"])
+            if already + float(payload.get("total") or 0) > float(inv.get("total") or 0) + 0.01:
+                raise HTTPException(409, "Credit amount is more than the invoice balance left to credit")
+            num = str(payload.get("number") or "").strip()
+            if not num or await db.credit_notes.find_one(
+                {"adminId": payload.get("adminId"), "number": num, "id": {"$ne": payload["id"]}}
+            ):
+                payload["number"] = await _next_cn_number(payload.get("adminId"))
         # IDEMPOTENT: if a client-supplied `id` already exists on the
         # server (e.g. the outbox is replaying a create whose original
         # response was lost to a flaky connection), just return the
@@ -3751,6 +3826,17 @@ def make_crud(name: str, collection: str, ModelCls):
         ):
             raise HTTPException(409, "This invoice is VOID and can't be changed")
         who = me or actor or {}
+        if collection == "credit_notes":
+            # Issued credit notes are frozen: only cancelling is allowed.
+            if (me or {}).get("role") not in ("admin", "super_admin"):
+                raise HTTPException(403, "Only the business owner can change a credit note")
+            if target.get("status") == "cancelled":
+                raise HTTPException(409, "This credit note is already cancelled")
+            if body.get("status") != "cancelled":
+                raise HTTPException(409, "A credit note can only be cancelled")
+            changed = {k for k, v in body.items() if target.get(k) != v}
+            if changed - {"status", "cancelReason", "cancelledAt", "updatedAt", "id", "createdAt"}:
+                raise HTTPException(409, "Credit notes can't be edited — cancel and issue a new one")
         if collection == "quotes" and "voided" in body and body.get("voided") != target.get("voided") \
                 and who.get("role") not in ("admin", "super_admin"):
             raise HTTPException(403, "Only the business owner can void an invoice")
@@ -3830,6 +3916,8 @@ def make_crud(name: str, collection: str, ModelCls):
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
     ):
         await _assert_collection_allowed(actor, collection)
+        if collection == "credit_notes":
+            raise HTTPException(409, "Credit notes can't be deleted — cancel it instead")
         # Soft-delete so the deletion propagates to other devices through
         # the /sync delta (which returns rows updated after `since`).
         await db[collection].update_one(
@@ -3866,6 +3954,7 @@ _CUSTOMER_LINKED_COLLECTIONS: List[tuple] = [
     ("trips", "customerId"),
     ("payments", "customerId"),
     ("quotes", "customerId"),
+    ("credit_notes", "customerId"),
     ("purchase_bills", "customerId"),
 ]
 
@@ -4108,6 +4197,7 @@ make_crud("expenses", "expenses", Expense)
 make_crud("attendances", "attendances", Attendance)
 make_crud("driver_bhattas", "driver_bhattas", DriverBhatta)
 make_crud("quotes", "quotes", Quote)
+make_crud("credit_notes", "credit_notes", CreditNote)
 make_crud("purchase_bills", "purchase_bills", PurchaseBill)
 make_crud("supervisor_ledger", "supervisor_ledger", SupervisorLedger)
 
@@ -4194,6 +4284,7 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
         "attendances": await _fetch("attendances"),
         "driver_bhattas": await _fetch("driver_bhattas"),
         "quotes": await _fetch("quotes"),
+        "credit_notes": await _fetch("credit_notes"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
         "system_notifications": await _fetch("system_notifications"),
