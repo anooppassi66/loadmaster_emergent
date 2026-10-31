@@ -7,7 +7,7 @@ import { appAlert } from "../src/ActionPopup";
 import { bizFixRoute, missingBizFields } from "../src/bizDetails";
 import { ReorderItem } from "../src/ReorderItem";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -18,6 +18,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { formatInvNo, getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
@@ -85,6 +86,21 @@ function addDaysIso(iso: string, days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Icon that fits the material name (sand, metal, bricks…). */
+type McIcon = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+function materialIcon(name: string): McIcon {
+  const n = name.toLowerCase();
+  if (/sand|dust|powder/.test(n)) return "grain";
+  if (/metal|jelly|aggregate|stone|chips|gravel|boulder|ballast/.test(n)) return "dots-hexagon";
+  if (/brick|block/.test(n)) return "wall";
+  if (/cement|concrete|rmc/.test(n)) return "sack";
+  if (/soil|earth|mud|murram/.test(n)) return "terrain";
+  if (/steel|rod|tmt|iron/.test(n)) return "vector-line";
+  if (/water/.test(n)) return "water";
+  if (/rent|transport|freight|trip|hire/.test(n)) return "truck-outline";
+  return "package-variant-closed";
+}
+
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -141,6 +157,8 @@ export default function QuoteScreen() {
   const dueTouchedRef = useRef(false);
   const [notes, setNotes] = useState("Looking forward for your business.");
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
+  // Accordion: only one line item is expanded at a time (null = all closed).
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
   const [showCust, setShowCust] = useState(false);
   const [pickerLineIdx, setPickerLineIdx] = useState<number | null>(null);
   // If editing, keep the existing record id + number so we can persist updates
@@ -391,6 +409,7 @@ export default function QuoteScreen() {
         dueTouchedRef.current = true;
       }
       setNotes(q.notes || "");
+      setOpenIdx((q.items || []).length > 1 ? null : 0);
       setLines(
         (q.items || []).map((it) => ({
           name: it.name || "",
@@ -426,9 +445,13 @@ export default function QuoteScreen() {
   const removeLine = (idx: number) => {
     setLines((prev) => prev.filter((_, i) => i !== idx));
     setTaxOpen((prev) => prev.filter((_, i) => i !== idx));
+    setOpenIdx((o) => (o === null || o === idx ? null : o > idx ? o - 1 : o));
   };
 
-  const addLine = () => setLines((prev) => [...prev, newLine()]);
+  const addLine = () => {
+    setOpenIdx(lines.length); // open the new item, collapse the rest
+    setLines((prev) => [...prev, newLine()]);
+  };
 
   // Display order only — names, HSN, GST and totals travel with each line.
   const lineHeights = useRef<number[]>([]);
@@ -460,6 +483,9 @@ export default function QuoteScreen() {
       return a;
     };
     setLines((prev) => mv(prev));
+    setOpenIdx((o) =>
+      o === null ? null : o === from ? to : from < o && to >= o ? o - 1 : from > o && to <= o ? o + 1 : o,
+    );
     setTaxOpen((prev) => mv(Array.from({ length: lines.length }, (_, i) => !!prev[i])));
   };
 
@@ -468,11 +494,17 @@ export default function QuoteScreen() {
     if (lines.length === 0) return "Add at least one line item";
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
-      if (!l.name.trim()) return `Item #${i + 1}: name is required`;
-      if ((parseFloat(l.qty) || 0) <= 0)
-        return `Item #${i + 1}: quantity must be > 0`;
-      if ((parseFloat(l.rate) || 0) <= 0)
-        return `Item #${i + 1}: rate must be > 0`;
+      const err = !l.name.trim()
+        ? "name is required"
+        : (parseFloat(l.qty) || 0) <= 0
+          ? "quantity must be > 0"
+          : (parseFloat(l.rate) || 0) <= 0
+            ? "rate must be > 0"
+            : null;
+      if (err) {
+        setOpenIdx(i); // open the item that needs fixing
+        return `Item #${i + 1}: ${err}`;
+      }
     }
     return null;
   };
@@ -746,6 +778,11 @@ export default function QuoteScreen() {
         setBusy(false);
       }
     };
+    const lineErr = validate();
+    if (lineErr) {
+      toast.show(lineErr, "error"); // fix items before the business-details reminder
+      return;
+    }
     if (bizMissing.length === 0) return doSave();
     // Soft reminder — the invoice draft is kept, so the user
     // can fill the details and come back, or save anyway.
@@ -939,6 +976,7 @@ export default function QuoteScreen() {
             // data can never be left blank unnoticed.
             const taxBad = !l.hsn.trim() || (!isBos && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
             const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
+            const open = openIdx === idx;
             return (
               <ReorderItem
                 key={idx}
@@ -949,52 +987,37 @@ export default function QuoteScreen() {
                 handleTestID={`quote-line-${idx}-drag`}
               >
                 {(handle) => (
-              <View style={styles.lineCard}>
+              <View style={[styles.lineCard, open && styles.lineCardOpen]}>
                 <View style={styles.lineHeader}>
-                  <View style={styles.lineHeadLeft}>
-                    {handle}
-                    <Text style={styles.lineIdx}>#{idx + 1}</Text>
-                  </View>
-                  <Text style={styles.lineHeadAmt} testID={`quote-line-${idx}-amount`}>
-                    ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Text>
-                  {lines.length > 1 ? (
-                    <View style={styles.lineHeadActions}>
-                      <Pressable
-                        testID={`quote-line-${idx}-up`}
-                        onPress={() => moveLine(idx, idx - 1)}
-                        disabled={idx === 0}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                        accessibilityLabel="Move item up"
-                      >
-                        <Ionicons name="chevron-up" size={18} color={idx === 0 ? colors.border : colors.muted} />
-                      </Pressable>
-                      <Pressable
-                        testID={`quote-line-${idx}-down`}
-                        onPress={() => moveLine(idx, idx + 1)}
-                        disabled={idx === lines.length - 1}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                        accessibilityLabel="Move item down"
-                      >
-                        <Ionicons
-                          name="chevron-down"
-                          size={18}
-                          color={idx === lines.length - 1 ? colors.border : colors.muted}
-                        />
-                      </Pressable>
-                      <Pressable
-                        testID={`quote-remove-line-${idx}`}
-                        onPress={() => removeLine(idx)}
-                        hitSlop={6}
-                        style={styles.lineIconBtn}
-                      >
-                        <Ionicons name="trash-outline" size={18} color={colors.error} />
-                      </Pressable>
+                  {handle}
+                  <Pressable
+                    testID={`quote-line-${idx}-header`}
+                    onPress={() => setOpenIdx(open ? null : idx)}
+                    style={styles.lineHeadMain}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: open }}
+                  >
+                    <View style={styles.lineIconWrap}>
+                      <MaterialCommunityIcons name={materialIcon(l.name)} size={20} color={colors.brandPrimary} />
                     </View>
-                  ) : null}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.lineName} numberOfLines={1}>
+                        {l.name.trim() || "Select material"}
+                      </Text>
+                      <Text style={styles.lineSub} numberOfLines={1}>
+                        Item #{idx + 1}
+                        {l.qty || l.rate ? `  ·  ${l.qty || 0} × ₹${l.rate || 0}` : ""}
+                      </Text>
+                    </View>
+                    {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
+                    <Text style={styles.lineHeadAmt} numberOfLines={1} adjustsFontSizeToFit testID={`quote-line-${idx}-amount`}>
+                      ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </Text>
+                    <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+                  </Pressable>
                 </View>
+                {open ? (
+                <View style={styles.lineBody}>
                 <Field
                   testID={`quote-line-${idx}-mat`}
                   label="Item / Material *"
@@ -1024,7 +1047,7 @@ export default function QuoteScreen() {
                 <Field
                   testID={`quote-line-${idx}-desc`}
                   label="Description (Optional)"
-                  placeholder="e.g. 20mm Blue Metal – Washed"
+                  placeholder="Write description"
                   value={l.description}
                   onChangeText={(t) => updateLine(idx, { description: t.slice(0, 120) })}
                 />
@@ -1106,6 +1129,46 @@ export default function QuoteScreen() {
                   </View>
                   </>
                   )}
+                </View>
+                ) : null}
+                <View style={styles.lineFooter}>
+                  {lines.length > 1 ? (
+                    <View style={styles.lineHeadActions}>
+                      <Pressable
+                        testID={`quote-line-${idx}-up`}
+                        onPress={() => moveLine(idx, idx - 1)}
+                        disabled={idx === 0}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                        accessibilityLabel="Move item up"
+                      >
+                        <Ionicons name="chevron-up" size={18} color={idx === 0 ? colors.border : colors.muted} />
+                      </Pressable>
+                      <Pressable
+                        testID={`quote-line-${idx}-down`}
+                        onPress={() => moveLine(idx, idx + 1)}
+                        disabled={idx === lines.length - 1}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                        accessibilityLabel="Move item down"
+                      >
+                        <Ionicons
+                          name="chevron-down"
+                          size={18}
+                          color={idx === lines.length - 1 ? colors.border : colors.muted}
+                        />
+                      </Pressable>
+                      <Pressable
+                        testID={`quote-remove-line-${idx}`}
+                        onPress={() => removeLine(idx)}
+                        hitSlop={6}
+                        style={styles.lineIconBtn}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={colors.error} />
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
                 </View>
                 ) : null}
               </View>
@@ -1399,18 +1462,35 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
+  lineCardOpen: { borderColor: colors.brandPrimary },
   lineHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
   },
-  lineIdx: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    letterSpacing: 0.4,
+  lineHeadMain: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 48,
   },
+  lineIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lineName: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  lineSub: { fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 1 },
+  lineBody: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  lineFooter: { flexDirection: "row", justifyContent: "flex-end", marginTop: 4 },
   unbilledNote: {
     flexDirection: "row",
     alignItems: "center",
@@ -1458,9 +1538,9 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
   },
   row2: { flexDirection: "row" },
-  lineHeadLeft: { flexDirection: "row", alignItems: "center", gap: 2 },
   lineHeadAmt: {
-    flex: 1,
+    flexShrink: 1,
+    maxWidth: "45%",
     textAlign: "right",
     fontFamily: monoFont,
     fontSize: 14,

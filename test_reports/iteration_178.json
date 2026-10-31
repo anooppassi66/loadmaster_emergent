@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the accordion line items on app/quote.tsx at a 375x667 mobile viewport, logged in as admin Ravi. Every requested behaviour passed. (1) Header: shows the icon for the material type, the name or 'Select material', 'Item #N · qty × ₹rate', a live amount and a chevron. Tapping toggles the item, and only one item is open at a time. (2) New invoice: line 0 starts open. quote-add-line opens the new line and collapses the others. (3) Editing: a quote with 3 items starts fully collapsed; a quote with 1 item starts open and has no footer actions. (4) Expanded body: mat, mat-pick, desc (placeholder 'Write description'), qty, rate and tax-toggle are all present. The picker autofills name, description and HSN 2517 (the iteration 177 regression passes). up/down/remove appear when there is more than one line. (5) Validation: saving with a missing rate or qty on a collapsed item opens that item and shows the toast 'Item #2: rate must be > 0' / 'Item #3: quantity must be > 0'. (6) Reorder: up/down and the drag handle (hold about 150ms) keep the open item open after the move, including when a collapsed item is dragged above the open one. Removing the open item collapses all items. (7) Saving: Save & Update on an edited quote persisted the new order, qty and description. A new invoice draft saved with a total of ₹2,625 (2500 + 5% GST), which the API confirmed. Two minor UX issues found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Validation auto-expand", "issue": "validate() calls setOpenIdx(i), but the item is not scrolled into view. When the user is at the bottom of the form, the item that opens (for example Item #2) is often above the viewport, so only the toast shows. Add a ScrollView ref and scroll to the item's y position (lineHeights or onLayout) after it opens.", "testID": "quote-line-{idx}-header", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "quote.tsx line header", "issues": ["Large amounts such as ₹12,33,99,383.00 squeeze the name to 'Cement…' and the subtitle to 'Item #1 · 1…' at 375px width, because lineHeadAmt has no flexShrink or maxWidth. Consider a smaller font or a shrinkable amount for large values, or put the amount on its own row.", "On new invoices, the 'Business details missing' popup (Save Anyway / Add Details) appears before the line-item validation runs. The user taps Save Anyway and only then sees the 'Item #N' error. Run validate() before the bizMissing alert in onSaveInvoice."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter178_accordion_seed.py", "/app/backend/tests/iter178_verify.py"],
+  "action_items": [
+    "Optional: scroll the auto-expanded invalid item into view when validation fails (quote.tsx validate(), around line 505).",
+    "Optional: run line-item validation before the 'Business details missing' appAlert in onSaveInvoice (around line 781).",
+    "Optional: stop large header amounts from crushing the material name (styles.lineHeadAmt)."
+  ],
+  "critical_code_review_comments": [
+    "The openIdx bookkeeping in moveLine and removeLine is correct. The o>idx branch in removeLine can never run, because the remove button only shows on the open line. It is harmless.",
+    "ReorderItem uses key={idx}. Row state is fully controlled, so this works, but stable ids would be safer for future animations.",
+    "quote.tsx is 1659 lines, well over the 700-line guideline. Consider extracting LineItemCard and the footer into separate components."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 7 requested features pass; 3 minor UX notes)"},
+  "seed_data_creation": "Created TEST_mat_acc178 and quotes TEST_q_acc178_multi / TEST_q_acc178_one through iter178_accordion_seed.py, plus an invoice draft INV-074 (customer Raky) from the UI. All of them have been deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: Ravi 9666505054 / 2288 through the login-phone, login-pin and login-submit testIDs. Invoice saves show the 'Business details missing' popup; dismiss it with app-popup-btn-0 (Save Anyway). The drag handle needs mouse.down, then a wait of at least 500ms, then gradual moves (activateAfterLongPress 150). Run 'python iter178_accordion_seed.py seed|cleanup' for edit-mode data. Open the editor at /quote?editId=<id> or /quote?type=invoice.",
+  "rca_of_issue": ""
+}

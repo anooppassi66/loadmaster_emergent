@@ -4515,3 +4515,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Payment loader + Material Description (iteration 177)
 - /billing requests skip the auto global popup; each payment screen shows ONE loader (only while creating checkout); confirmation polling is quiet.
 - Material.description: Add Material field → auto-fills quote/invoice line (editable) → PDF under item name + customer "View Items". Trip→invoice uses material description & HSN.
+
+## Invoice line items accordion (iteration 178)
+- quote.tsx: compact cards (icon, name, Item #, amount); one expanded at a time; validation opens failing item.
