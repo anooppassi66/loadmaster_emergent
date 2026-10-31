@@ -1726,6 +1726,10 @@ export type QuoteInput = {
   dueDate?: string;
   /** Already settled against this invoice (from the ledger) → Balance Due = total − paid. */
   amountPaid?: number;
+  /** Credit notes applied to this invoice (shown as "Less: Credit Note …"). */
+  credits?: { number: string; amount: number }[];
+  /** Customer's advance / credit balance after this invoice (shown when > 0). */
+  creditBalance?: number;
   /** VOID invoice → big diagonal "VOID" watermark on the document. */
   voided?: boolean;
   /** Credit Note mode: same layout, titled CREDIT NOTE, against an invoice. */
@@ -2030,7 +2034,15 @@ export function buildQuoteHTML(input: QuoteInput): string {
         ${isBos ? "" : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">${cn ? "Total Credit" : "Total"}</td><td class="v">₹${fmt(total)}</td></tr>
+        ${isInvoice && !input.voided ? (() => {
+          const credits = (input.credits || []).filter((c) => c.amount > 0.004);
+          const creditSum = credits.reduce((s, c) => s + c.amount, 0);
+          const payMade = Math.max(0, +((input.amountPaid || 0) - creditSum).toFixed(2));
+          return `${credits.map((c) => `<tr><td class="k">Less: Credit Note ${esc(c.number)}</td><td class="v">(−) ${fmt(c.amount)}</td></tr>`).join("")}
+        ${payMade > 0.004 ? `<tr><td class="k">Payment Made</td><td class="v">(−) ${fmt(payMade)}</td></tr>` : ""}`;
+        })() : ""}
         ${isInvoice && !input.voided ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
+        ${isInvoice && !input.voided && (input.creditBalance || 0) > 0.004 ? `<tr><td class="k">Customer Credit Balance</td><td class="v">₹${fmt(input.creditBalance || 0)}</td></tr>` : ""}
       </table>
     </div>
 

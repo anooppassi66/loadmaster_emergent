@@ -15,7 +15,7 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { cacheGstLock, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { cacheGstLock, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
@@ -93,6 +93,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   // Invoice id → active credit-note total (Credit Note Phase 1).
   const [credited, setCredited] = useState<Map<string, number>>(new Map());
   const [cnRec, setCnRec] = useState<QuoteRecord | null>(null);
+  // For the invoice PDF: CNs per invoice + customer advance balance.
+  const [creditList, setCreditList] = useState<Map<string, { number: string; amount: number }[]>>(new Map());
+  const [custCredit, setCustCredit] = useState<Map<string, number>>(new Map());
   const { user: me } = useAuth();
   const canAttach = hasRoleAtLeast(me?.role, "admin");
 
@@ -111,10 +114,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const list = await listQuotes({ includeVoid: true, includeDraft: true });
     setItems(list);
     try {
-      const [custs, trips, rawPays, cns] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes()]);
+      const [custs, trips, rawPays, cns, bals] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes(), getAllCustomerBalances()]);
       const cMap = new Map<string, number>();
-      for (const c of cns) cMap.set(c.invoiceId, +((cMap.get(c.invoiceId) || 0) + (Number(c.total) || 0)).toFixed(2));
+      const cList = new Map<string, { number: string; amount: number }[]>();
+      for (const c of cns) {
+        cMap.set(c.invoiceId, +((cMap.get(c.invoiceId) || 0) + (Number(c.total) || 0)).toFixed(2));
+        const net = +((Number(c.total) || 0) - (Number(c.refunded) || 0)).toFixed(2);
+        cList.set(c.invoiceId, [...(cList.get(c.invoiceId) || []), { number: c.number, amount: net }]);
+      }
       setCredited(cMap);
+      setCreditList(cList);
+      setCustCredit(new Map(bals.filter((b) => b.net < 0).map((b) => [b.customer.id, +(-b.net).toFixed(2)])));
       // Credit notes settle their invoice like a linked payment.
       const pays = [...rawPays, ...creditNotesAsPayments(cns, list.filter((q) => !q.voided && !isDraftInvoice(q)))];
       setAllTrips(trips);
@@ -266,6 +276,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     poNumber: rec.poNumber || undefined,
     dueDate: rec.dueDate || undefined,
     amountPaid: rec.documentType === "invoice" ? payStatus.get(rec.id)?.paid : undefined,
+    // Credits applied to this invoice never exceed what's been settled on it.
+    credits: rec.documentType === "invoice"
+      ? (() => {
+          let left = payStatus.get(rec.id)?.paid || 0;
+          return (creditList.get(rec.id) || []).map((c) => {
+            const a = Math.min(c.amount, left);
+            left -= a;
+            return { number: c.number, amount: +a.toFixed(2) };
+          });
+        })()
+      : undefined,
+    creditBalance: rec.documentType === "invoice" && rec.customerId ? custCredit.get(rec.customerId) : undefined,
     voided: !!rec.voided,
     business: biz,
     billTo: { name: rec.billToLegalName || rec.billToName, gstin: rec.billToGstin || undefined },

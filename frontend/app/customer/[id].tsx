@@ -1054,6 +1054,16 @@ export default function CustomerLedgerScreen() {
     poNumber: rec.poNumber || undefined,
     dueDate: rec.dueDate || undefined,
     amountPaid: tripStatus.get(rec.id)?.paid,
+    credits: (() => {
+      let left = tripStatus.get(rec.id)?.paid || 0;
+      return payments
+        .filter((p) => (p as any).isCreditNote && p.invoiceId === rec.id)
+        .map((p) => {
+          const a = Math.min(Number(p.amount) || 0, left);
+          left -= a;
+          return { number: p.receiptNo || "CN", amount: +a.toFixed(2) };
+        });
+    })(),
     business: biz || {
       name: brandName,
       address: "",
