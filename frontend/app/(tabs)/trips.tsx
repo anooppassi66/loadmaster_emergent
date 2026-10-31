@@ -897,9 +897,14 @@ export default function TripsScreen() {
               </Text>
             </>
           ) : (
-            <Text style={styles.title} numberOfLines={1}>
-              All Trips
-            </Text>
+            <>
+              <Text style={styles.title} numberOfLines={1}>
+                All Trips
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                Manage your trips, deliveries & vehicle activities.
+              </Text>
+            </>
           )}
         </View>
         <View style={styles.headerActions}>
@@ -1952,6 +1957,7 @@ const styles = StyleSheet.create({
     color: "#fff",
     letterSpacing: -0.3,
   },
+  subtitle: { fontSize: 11.5, fontWeight: "500", color: "#CBD5E1", marginTop: 1 },
   greetText: {
     fontSize: 16,
     fontWeight: "900",

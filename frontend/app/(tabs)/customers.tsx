@@ -200,7 +200,12 @@ export default function CustomersScreen() {
           header (client request, Oct 2026). Title / buttons switch to
           white-on-navy so they stay clearly visible. */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <Text style={styles.title}>Customers</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.title}>Customers</Text>
+          <Text style={styles.subtitle} numberOfLines={2}>
+            Manage your customers, transactions & outstanding balances.
+          </Text>
+        </View>
         <View style={styles.headerActions}>
           <Pressable
             testID="customers-logout-btn"
@@ -735,6 +740,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand,
   },
   title: { fontSize: 20, fontWeight: "900", color: "#fff", letterSpacing: -0.3 },
+  subtitle: { fontSize: 11.5, fontWeight: "500", color: "#CBD5E1", marginTop: 1 },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
