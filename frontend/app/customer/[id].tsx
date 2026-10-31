@@ -1211,31 +1211,11 @@ export default function CustomerLedgerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={customer?.name || "Customer"}
-        titleBadge={
-          customer ? (
-            <View
-              testID="ledger-header-gst-badge"
-              style={[styles.hdrGstBadge, isGstCust ? styles.hdrGstOn : styles.hdrGstOff]}
-            >
-              <Text style={[styles.hdrGstText, { color: isGstCust ? "#BFDBFE" : "#CBD5E1" }]}>
-                {isGstCust ? "GST" : "NON-GST"}
-              </Text>
-            </View>
-          ) : null
-        }
         subtitle={customer?.phone || "Statement"}
         right={
           <View style={styles.headerActions}>
             {customer?.phone ? (
               <>
-                <Pressable
-                  testID="ledger-call-btn"
-                  onPress={() => Linking.openURL(`tel:${customer.phone}`)}
-                  style={styles.menuBtn}
-                  hitSlop={8}
-                >
-                  <Ionicons name="call" size={18} color="#fff" />
-                </Pressable>
                 <Pressable
                   testID="ledger-whatsapp-btn"
                   onPress={() => {
@@ -3250,16 +3230,6 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
-  hdrGstBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  hdrGstOn: { borderColor: "#60A5FA", backgroundColor: "rgba(59,130,246,0.22)" },
-  hdrGstOff: { borderColor: "rgba(203,213,225,0.6)", backgroundColor: "rgba(255,255,255,0.08)" },
-  hdrGstText: { fontSize: 10, fontWeight: "900", letterSpacing: 0.5 },
   summary: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
