@@ -15,7 +15,7 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { cacheGstLock, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { cacheGstLock, countInvoicedTrips, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
@@ -417,15 +417,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     toast.show(`${rec.number} → ${label}`, "success");
   };
 
-  const confirmDelete = (rec: QuoteRecord) => {
+  const confirmDelete = async (rec: QuoteRecord) => {
     const doAction = async () => {
       await deleteQuote(rec.id);
       toast.success(`${rec.number} deleted`);
       load();
     };
+    const n = rec.documentType === "invoice" ? await countInvoicedTrips(rec.id) : 0;
     appAlert(
       "Delete this record?",
-      `${rec.number}  ${rec.billToName}\nThis cannot be undone.`,
+      `${rec.number}  ${rec.billToName}\n${n ? `The ${n} trip${n > 1 ? "s" : ""} converted into this invoice (and their trip expenses) will also be deleted (on the Customer page too).\n` : ""}This cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: doAction },

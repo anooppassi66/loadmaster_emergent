@@ -146,8 +146,8 @@ export function buildLedgerHTML(input: {
   // Trips already billed on a GST invoice are superseded by the invoice row.
   const trips = input.trips.filter((t) => !t.invoicedInInvoiceId);
   const brand = input.brandName || "LoadMaster";
-  const bp = pdfBrandParts(!!input.brandLogo);
-  const logo = bp.showLogo ? input.brandLogo || "" : "";
+  // Statement header always shows Logo (left) + Business Name beside it.
+  const logo = input.brandLogo || "";
 
   // Chronological (oldest → newest) so the running Balance column reads
   // top-down like the reference Khatabook statement.
@@ -368,8 +368,8 @@ export function buildLedgerHTML(input: {
   body { margin: 0; color: #0F172A; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .brand-bar { background: #1A365D; color: #fff; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; }
   .brand-bar .left { display: flex; align-items: center; gap: 12px; }
-  .brand-bar .brand-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; }
-  .brand-bar .brand-name { font-weight: 800; letter-spacing: 0.3px; font-size: 17px; }
+  .brand-bar .brand-logo { width: 44px; height: 44px; flex-shrink: 0; object-fit: contain; border-radius: 8px; background: #fff; padding: 2px; }
+  .brand-bar .brand-name { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-weight: 700; letter-spacing: 0.4px; font-size: 19px; line-height: 1.2; color: #fff; }
   .brand-bar .app-name { font-weight: 800; font-size: 14px; letter-spacing: 0.3px; opacity: 0.95; }
   .container { padding: 18px 24px 24px; }
   h1 { text-align: center; font-size: 19px; margin: 0 0 4px; }
@@ -433,7 +433,7 @@ export function buildLedgerHTML(input: {
   <div class="brand-bar">
     <div class="left">
       ${logo ? `<img class="brand-logo" src="${esc(logo)}" alt="logo"/>` : ""}
-      ${bp.showName || !logo ? `<div class="brand-name">${esc(brand)}</div>` : ""}
+      <div class="brand-name">${esc(brand)}</div>
     </div>
   </div>
   <div class="container">

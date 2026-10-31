@@ -4015,6 +4015,13 @@ def make_crud(name: str, collection: str, ModelCls):
             {"id": oid},
             {"$set": {"deleted": True, "updatedAt": now_iso()}},
         )
+        if collection == "quotes":
+            # Trips converted into a deleted invoice are deleted with it
+            # (never revert to old trips — even if another device linked them).
+            await db.trips.update_many(
+                {"invoicedInInvoiceId": oid, "deleted": {"$ne": True}},
+                {"$set": {"deleted": True, "updatedAt": now_iso()}},
+            )
         return {"ok": True}
 
     return _list, _create, _update, _delete

@@ -2591,7 +2591,12 @@ export default function CustomerLedgerScreen() {
         }
         subtitle={
           confirmDelRow.row?.kind === "invoice"
-            ? "This cannot be undone."
+            ? (() => {
+                const n = trips.filter((t) => t.invoicedInInvoiceId === confirmDelRow.row?.id).length;
+                return n
+                  ? `The ${n} trip${n > 1 ? "s" : ""} converted into this invoice (and their trip expenses) will also be deleted (on the Invoices page too). This cannot be undone.`
+                  : "This cannot be undone.";
+              })()
             : `You can tap Undo within 5 seconds to bring it back.${confirmDelRow.row?.kind === "trip" && rowExpNote ? `\n${rowExpNote}` : ""}`
         }
         actions={[

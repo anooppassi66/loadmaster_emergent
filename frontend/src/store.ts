@@ -996,10 +996,23 @@ export async function linkedPaymentsTotal(invoiceId: string): Promise<number> {
 
 export async function deleteQuote(id: string): Promise<void> {
   const list = await readList<QuoteRecord>(K.quotes);
+  const rec = list.find((q) => q.id === id);
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);
+  if (rec?.documentType === "invoice") {
+    // Trips converted into this invoice ARE the invoice now — deleting the
+    // invoice deletes them too, so they never reappear as old trips.
+    const trips = (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id);
+    for (const t of trips) await deleteTrip(t.id);
+    return;
+  }
   await releaseInvoicedTrips(id);
+}
+
+/** How many trips were converted into this invoice (delete warning). */
+export async function countInvoicedTrips(id: string): Promise<number> {
+  return (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id).length;
 }
 
 async function releaseInvoicedTrips(id: string): Promise<void> {

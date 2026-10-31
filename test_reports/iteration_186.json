@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend E2E (390x844, admin Task 6363636363) for 'delete converted GST invoice must also delete its trips'. All 5 requested scenarios PASS (6/6 flows). (1) TEST trip -> Customer Details 'Convert Trips to GST Invoice' -> INV-026 created, trip billed (backend invoicedInInvoiceId set). Deleted from Invoices page (qh-more -> qh-delete): confirm shows 'The 1 trip converted into this invoice will also be deleted (on the Customer page too).' -> card gone; Customer page shows no invoice and no old trip (empty ledger, balance Rs0), still empty after 20s+reload/sync; backend /api/sync shows both the quote and the trip deleted=true. (2) Second TEST trip converted (INV-028), deleted from Customer page row sheet (ledger-row -> row-delete): subtitle 'The 1 trip converted into this invoice will also be deleted (on the Invoices page too). This cannot be undone.' -> confirm-delete-row-btn -> gone on Customer page and Invoices page; trip soft-deleted on backend, not reverted after resync. (3) Plural: 2 trips converted into INV-029, deleted from Invoices page: 'The 2 trips ...' shown, both trips soft-deleted, ledger empty, balance Rs0. (4) Direct invoice (no trips) deleted on Invoices page: no trip warning in confirm, deleted fine, and an unrelated uninvoiced TEST trip of the same customer was NOT touched. Quotation deleted from /quotes-history: no trip warning, deleted, trip untouched. (5) Balance after all deletes correct: Rs0 with no trips, Rs1,000 with only the remaining Rs1,000 TEST trip (no leftover debit). GST lock not touched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_invoice_trip_delete.py"],
+  "action_items": [
+    "(Low) The invoice-delete confirm (QuotesList.confirmDelete and Customer page subtitle) does not mention that trip-linked expenses (Add Trip '+ Add Expenses', store.deleteTrip -> isTripLinkedExpense) are also deleted when the converted trips are deleted. Consider adding the expense note like the trip-delete popup does (useTripExpenseDeleteNote).",
+    "(Low) deleteQuote/countInvoicedTrips use the local trips cache; if this device has not yet synced the trip's invoicedInInvoiceId (invoice converted on another device seconds ago), those trips would not be deleted and remain on the server pointing to a deleted invoice (hidden from ledger). Optional hardening: let the backend cascade-soft-delete trips with invoicedInInvoiceId == id on DELETE /api/quotes/{id} for documentType invoice."
+  ],
+  "critical_code_review_comments": [
+    "store.deleteQuote: invoice branch deletes trips with invoicedInInvoiceId === id via deleteTrip (pushDelete -> backend soft-delete) and returns; non-invoice still releaseInvoicedTrips. Correct.",
+    "Voided invoices already released their trips in voidInvoice, so deleting a voided invoice does not delete trips - correct behaviour.",
+    "Draft convert invoices only hold pendingTripIds (trips not linked), so deleting a draft leaves the loads intact and shows no trip warning - consistent with draft semantics.",
+    "Customer page subtitle counts from component trips state while Invoices page uses countInvoicedTrips(listAllTripsRaw) - both matched in tests."
+  ],
+  "updated_files": ["/app/backend/tests/helper_invoice_trip_delete.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend task; backend state verified via /api/sync)", "frontend": "100%"},
+  "seed_data_creation": "Created and cleaned up for customer Twins Canduer (mvw3w5u6-lr6v9h2): TEST_trip_1793451673/1793451798/1793451895/1793452040/1793452041, TEST_invoice_1793451896, TEST_quotation_1793451896, converted invoices INV-026, INV-028, INV-029 - all now soft-deleted. Invoice counter advanced to 029 (INV-027 belongs to another customer, not a skip).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "helper_invoice_trip_delete.py: `python helper_invoice_trip_delete.py create|direct|state` (export EXPO_PUBLIC_BACKEND_URL from frontend/.env) creates a GST TEST trip / direct TEST invoice+quotation for Twins Canduer and prints trip/quote deleted state from /api/sync. Convert flow: /customers -> customer-row-{id} -> ledger-convert-gst-btn -> convert-confirm. Invoices page (/invoices) is invoice-only (no qh-tab-*); quotations are on /quotes-history. Customer row delete: ledger-row-{id} -> row-delete -> confirm-delete-row-btn.",
+  "rca_of_issue": "Before fix, deleteQuote called releaseInvoicedTrips for invoices, clearing invoicedInInvoiceId so converted trips reappeared as old uninvoiced loads. Fix deletes those trips instead; verified end-to-end."
+}

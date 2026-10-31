@@ -4569,3 +4569,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices "This month — Received" excludes credit notes.
 - Invoice PDF: "Less: Credit Note CN-x", "Payment Made", "Customer Credit Balance" rows.
 - Known: sync polling only runs while tab screens are mounted (deep links don't poll other devices' changes).
+
+## Converted-trip invoice delete (iteration 186, Jun 2026)
+- Deleting an invoice deletes the trips converted into it (frontend deleteQuote → deleteTrip incl. trip expenses; backend quote DELETE soft-deletes trips with invoicedInInvoiceId). Trips never revert. Confirm popups on both pages warn with trip count. Quotations unaffected.
