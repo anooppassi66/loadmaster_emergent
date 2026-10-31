@@ -4518,3 +4518,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Invoice line items accordion (iteration 178)
 - quote.tsx: compact cards (icon, name, Item #, amount); one expanded at a time; validation opens failing item.
+
+## Invoice page collapsible sections (iteration 179)
+- src/CollapsibleSection.tsx; quote.tsx: Invoice Details + Line Items sections with summaries; validation re-opens sections.

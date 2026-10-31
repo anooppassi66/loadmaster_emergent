@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the collapsible sections on app/quote.tsx (src/CollapsibleSection.tsx). Viewport 375x667, logged in as admin Ravi. Every requested behaviour passed. (1) New invoice (/quote?type=invoice): 'Invoice Details' is open (doc no, Bill To, PO, dates, due hint and Place of Supply all show) and 'Line Items (1)' is open with line 0 expanded. Summary: 'INV-075 · No customer · 31-10-2026'. (2) Editing an invoice (/quote?editId=): details start collapsed with the summary 'TEST-INV-179 · TEST_Col Customer · 15-01-2026', items start open and line 0 is expanded. (3) Toggling unmounts and remounts each section body. The PO value survives a collapse and re-open. The Totals, Notes, attachments and PDF settings stay visible when both sections are collapsed. Summaries update live: the customer name after picking, and 'Total ₹3,150.00' / '₹2,520.00' after qty/rate edits, matching quote-total. (4) Validation: saving with no customer while details were collapsed re-opened details and showed the toast 'Please add a Bill To (customer)'. Items stayed collapsed. Saving with an empty line #2 while items were collapsed re-opened items, expanded line #2, collapsed line #1 and showed the toast 'Item #2: name is required'. Details stayed collapsed. (5) Regression: the customer picker filled the summary, the GSTIN and the due hint ('7 days credit'). The material picker filled name, description and HSN 2517. Save as Draft (new) persisted total 3150 with the correct item, HSN and GSTIN. Save as Draft (edit) persisted PO TEST_PO_179 and qty 3, total 3150. Save & Update on a sent invoice persisted rate 1200, total 2520. All results were verified through the API. One minor UX issue found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CollapsibleSection auto-open on validation", "issue": "validate() calls setDetailsOpen(true) / setItemsOpen(true) but never scrolls. When the user has scrolled to the bottom (Notes) and taps Save, the section re-opens off-screen: quote-cust-picker ended up at y=-824. Only the toast is visible. Consider scrolling the KeyboardAwareScrollView to the section or field.", "testID": "quote-details-toggle", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "quote.tsx (375px)", "issues": [
+        "The details summary is cut off with an ellipsis in edit mode ('TEST-INV-179 · TEST_Col Customer · 15-…'), so the date is lost on long doc numbers or customer names. Consider two lines or dropping the date.",
+        "The summary shows the date as DD-MM-YYYY ('31-10-2026') while the DateField shows DD/MM/YYYY ('31/10/2026'). Small format inconsistency.",
+        "accessibilityState={{expanded}} does not render aria-expanded on web (attribute was null). Cosmetic, for a11y only."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter179_collapsible_seed.py"],
+  "action_items": [
+    "(Optional, LOW) After validate() auto-opens a section, scroll it into view (scrollRef.scrollTo the section's y, measured via onLayout).",
+    "(Optional, LOW) Make the details summary fit on 375px screens, and match its date format to the DateField."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1677 lines, well above the 700-line guideline. Consider extracting the details section and the line-item card into their own components.",
+    "validate() has side effects: it sets the section and openIdx state. That is acceptable, but it runs on every save path, including Share and PDF."
+  ],
+  "updated_files": ["/app/backend/tests/iter179_collapsible_seed.py (new seed/cleanup helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (1 minor UX issue)"},
+  "seed_data_creation": "TEST_cust_col179 (with GSTIN), TEST_mat_col179, TEST_inv_col179 (draft) and TEST_inv_col179_sent (sent) were created. The UI also created INV-075 (draft, TEST_ customer). All of them have been deleted. The server invoice counter moved past INV-075 (next is INV-076), so there is now a number gap.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (not /, which shows registration), using login-phone, login-pin and login-submit. Set localStorage gsm:device_id=e2e-test-device-1 first. The GST invoice customer picker only lists customers that have a GSTIN; set it via PATCH /api/customers/{id}. Draft invoices show quote-save-draft and quote-save-invoice-pdf. Sent invoices show quote-save-update. Dismiss the 'Business details missing' popup with app-popup-btn-0. Run 'python iter179_collapsible_seed.py seed|cleanup'. Section testIDs are quote-details-toggle/-summary and quote-items-toggle/-summary. A 'GO_BACK not handled' toast after Save & Update comes from loading the page directly with goto (no history), not from an app bug."
+}

@@ -27,6 +27,7 @@ import { ScreenHeader } from "../src/ScreenHeader";
 import { InvoicePdfSettingsSheet } from "../src/InvoicePdfSettingsSheet";
 import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
+import { CollapsibleSection } from "../src/CollapsibleSection";
 import { PickerModal } from "../src/Picker";
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -143,6 +144,9 @@ export default function QuoteScreen() {
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   // Accordion: only one line item is expanded at a time (null = all closed).
   const [openIdx, setOpenIdx] = useState<number | null>(0);
+  // Page sections: editing opens on the items; a new doc starts on details.
+  const [detailsOpen, setDetailsOpen] = useState(!params.editId);
+  const [itemsOpen, setItemsOpen] = useState(true);
   const [showCust, setShowCust] = useState(false);
   const [pickerLineIdx, setPickerLineIdx] = useState<number | null>(null);
   // If editing, keep the existing record id + number so we can persist updates
@@ -474,7 +478,10 @@ export default function QuoteScreen() {
   };
 
   const validate = (): string | null => {
-    if (!billToName.trim()) return "Please add a Bill To (customer)";
+    if (!billToName.trim()) {
+      setDetailsOpen(true);
+      return "Please add a Bill To (customer)";
+    }
     if (lines.length === 0) return "Add at least one line item";
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
@@ -486,6 +493,7 @@ export default function QuoteScreen() {
             ? "rate must be > 0"
             : null;
       if (err) {
+        setItemsOpen(true);
         setOpenIdx(i); // open the item that needs fixing
         return `Item #${i + 1}: ${err}`;
       }
@@ -846,6 +854,18 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
+          <CollapsibleSection
+            testID="quote-details"
+            icon="document-text-outline"
+            title={isInvoiceDoc ? "Invoice Details" : "Quote Details"}
+            summary={[
+              docNumber,
+              billToName || "No customer",
+              isInvoiceDoc ? isoToDmy(invDate).replace(/-/g, "/") : "",
+            ].filter(Boolean).join("  ·  ")}
+            open={detailsOpen}
+            onToggle={() => setDetailsOpen((o) => !o)}
+          >
           <Field
             testID="quote-doc-number"
             label={
@@ -950,8 +970,16 @@ export default function QuoteScreen() {
             value={placeOfSupply}
             onChangeText={setPlaceOfSupply}
           />
+          </CollapsibleSection>
 
-          <Text style={styles.sectionHead}>LINE ITEMS ({lines.length})</Text>
+          <CollapsibleSection
+            testID="quote-items"
+            icon="cube-outline"
+            title={`Line Items (${lines.length})`}
+            summary={`Total ₹${totals.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            open={itemsOpen}
+            onToggle={() => setItemsOpen((o) => !o)}
+          >
           {lines.map((l, idx) => {
             const amt =
               (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
@@ -1169,6 +1197,7 @@ export default function QuoteScreen() {
             <Ionicons name="add-circle-outline" size={18} color={colors.brandPrimary} />
             <Text style={styles.addLineText}>Add another item</Text>
           </Pressable>
+          </CollapsibleSection>
 
           {/* Totals preview */}
           <View style={styles.totalsCard}>
@@ -1430,14 +1459,6 @@ function Row({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
-  sectionHead: {
-    color: colors.muted,
-    fontWeight: "800",
-    fontSize: 11,
-    letterSpacing: 0.8,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
   lineCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
