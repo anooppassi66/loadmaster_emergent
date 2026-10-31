@@ -60,8 +60,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const insets = useSafeAreaInsets();
   // Narrow phones: Preview button collapses to an icon so amounts never squeeze.
   const winW = useWindowDimensions().width;
-  const compactFoot = winW < 440;
-  const amtSize = { fontSize: winW < 360 ? 13 : winW < 400 ? 14 : 15 };
+  const amtSize = { fontSize: winW < 360 ? 14 : winW < 400 ? 15 : 16 };
   const toast = useToast();
   const [items, setItems] = useState<QuoteRecord[]>([]);
   const [tab, setTab] = useState<Tab>("all");
@@ -945,9 +944,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 ) : null}
 
-                {/* Footer: Total | Due on the left, actions on the right */}
+                {/* Footer: amounts panel (Total | Due), then a slim action
+                    row — chips on the left, Preview on the right. */}
                 <View style={styles.cardFoot}>
-                  <View style={styles.amtRow}>
+                  <View style={styles.amtPanel} testID={`qh-amt-panel-${rec.id}`}>
                     <View style={styles.amtCol}>
                       <Text style={styles.rowTotalLabel}>GRAND TOTAL</Text>
                       <Text
@@ -965,14 +965,14 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     {isDraft ? (
                       <>
                         <View style={styles.amtDivider} />
-                        <Text style={styles.notAddedText} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>
+                        <Text style={[styles.notAddedText, styles.amtRight]} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>
                           Not added to balance
                         </Text>
                       </>
                     ) : ps && ps.tone !== "paid" ? (
                       <>
                         <View style={styles.amtDivider} />
-                        <View style={styles.amtCol}>
+                        <View style={[styles.amtCol, styles.amtColRight]}>
                           <Text style={styles.rowTotalLabel}>DUE</Text>
                           <Text
                             style={[styles.dueText, amtSize]}
@@ -986,6 +986,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </>
                     ) : null}
                   </View>
+                  <View style={styles.actRow}>
                   {rec.documentType === "invoice" && credited.get(rec.id) ? (
                     <Pressable
                       testID={`qh-cn-chip-${rec.id}`}
@@ -995,9 +996,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       accessibilityLabel="Credit notes"
                     >
                       <Text style={styles.cnChipText}>CN</Text>
-                      {compactFoot ? null : (
-                        <Text style={styles.cnChipAmt} numberOfLines={1}>{formatCurrency(credited.get(rec.id) || 0)}</Text>
-                      )}
+                      <Text style={styles.cnChipAmt} numberOfLines={1}>{formatCurrency(credited.get(rec.id) || 0)}</Text>
                     </Pressable>
                   ) : null}
                   {(() => {
@@ -1015,16 +1014,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </Pressable>
                     ) : null;
                   })()}
+                  <View style={{ flex: 1 }} />
                   <Pressable
                     testID={`qh-preview-${rec.id}`}
                     onPress={() => openPreview(rec)}
-                    style={[styles.previewBtn, compactFoot && styles.previewBtnCompact]}
+                    style={styles.previewBtn}
                     hitSlop={4}
                     accessibilityLabel="Preview"
                   >
-                    <Ionicons name="eye-outline" size={18} color={colors.brand} />
-                    {compactFoot ? null : <Text style={styles.previewBtnText}>Preview</Text>}
+                    <Ionicons name="eye-outline" size={17} color={colors.brand} />
+                    <Text style={styles.previewBtnText}>Preview</Text>
                   </Pressable>
+                  </View>
                 </View>
               </View>
             );
@@ -1203,9 +1204,9 @@ function MonthCell({
 }
 
 const styles = StyleSheet.create({
-  attChip: { flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 10, minHeight: 36, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary, marginRight: spacing.sm },
+  attChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary },
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
-  cnChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, minHeight: 36, maxWidth: 120, borderRadius: radius.pill ?? 999, backgroundColor: colors.errorBg, marginRight: spacing.sm },
+  cnChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 40, maxWidth: 150, borderRadius: radius.pill ?? 999, backgroundColor: colors.errorBg },
   cnChipText: { color: colors.error, fontWeight: "900", fontSize: 10.5 },
   cnChipAmt: { color: colors.error, fontWeight: "800", fontSize: 12, flexShrink: 1 },
   filters: {
@@ -1370,9 +1371,20 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     marginTop: 8,
   },
-  amtRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
-  amtCol: { flexShrink: 1, minWidth: 0 },
-  amtDivider: { width: 1, alignSelf: "stretch", backgroundColor: colors.divider },
+  amtPanel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  amtCol: { flex: 1, minWidth: 0 },
+  amtColRight: { alignItems: "flex-end" },
+  amtRight: { flex: 1, textAlign: "right" },
+  amtDivider: { width: 1, alignSelf: "stretch", backgroundColor: colors.border },
+  actRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 10 },
   rowTotalLabel: {
     fontSize: 9,
     color: colors.muted,
@@ -1387,22 +1399,18 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cardFoot: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
     paddingTop: 12,
     marginTop: 12,
   },
   dueText: { fontSize: 15, fontWeight: "900", color: colors.error, fontFamily: monoFont, marginTop: 2 },
-  previewBtnCompact: { width: 40, paddingHorizontal: 0, justifyContent: "center" },
   previewBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
