@@ -816,7 +816,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     without opening it. Shows up to 3 items with qty × rate
                     and amount; a "+ N more" summary line appears when the
                     card has more than 3 items. */}
-                {!isInvoice && rec.items.length > 0 ? (
+                {rec.items.length > 0 ? (
                   <View
                     style={styles.itemsBlock}
                     testID={`qh-items-${rec.id}`}
@@ -826,13 +826,20 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         (Number(it.qty) || 0) * (Number(it.rate) || 0);
                       return (
                         <View style={styles.itemRow} key={i}>
-                          <Text
-                            style={styles.itemName}
-                            numberOfLines={1}
-                            testID={`qh-item-${rec.id}-${i}-name`}
-                          >
-                            {it.name || it.description || "Item"}
-                          </Text>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text
+                              style={[styles.itemName, { flex: 0 }]}
+                              numberOfLines={1}
+                              testID={`qh-item-${rec.id}-${i}-name`}
+                            >
+                              {it.name || it.description || "Item"}
+                            </Text>
+                            {it.name && it.description ? (
+                              <Text style={styles.itemDesc} numberOfLines={1} testID={`qh-item-${rec.id}-${i}-desc`}>
+                                {it.description}
+                              </Text>
+                            ) : null}
+                          </View>
                           <Text style={styles.itemQty}>
                             {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
                           </Text>
@@ -1412,6 +1419,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: 2,
   },
+  itemDesc: { fontSize: 11, color: colors.muted, fontWeight: "500", marginTop: 1 },
   previewHead: {
     flexDirection: "row",
     alignItems: "center",

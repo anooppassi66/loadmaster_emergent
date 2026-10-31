@@ -4522,3 +4522,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Invoice page collapsible sections (iteration 179)
 - src/CollapsibleSection.tsx; quote.tsx: Invoice Details + Line Items sections with summaries; validation re-opens sections.
 - Line Items section header removed (iteration 180): items always visible; header = drag, #N, cube icon, full name (wraps), qty × rate + blue amount, chevron.
+- Invoices list (QuotesList.tsx): items block now shown for invoices too (up to 3 items: name, description, qty × rate, amount; +N more).
