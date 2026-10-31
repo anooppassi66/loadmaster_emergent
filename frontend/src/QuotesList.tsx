@@ -760,38 +760,43 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 style={[styles.card, { borderLeftColor: stripeColor }]}
                 testID={`qh-row-${rec.id}`}
               >
-                {/* Row 1: customer on the left, status on the right */}
+                {/* Header: avatar · name (link) over number + status · ⋮ */}
                 <View style={styles.cardTop}>
-                  <View style={styles.custRow}>
+                  <View style={[styles.avatar, { backgroundColor: statusColors.bg }]}>
+                    <Text style={[styles.avatarText, { color: statusColors.fg }]}>
+                      {(rec.billToName || "?").trim().charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.headMain}>
                     {rec.customerId ? (
                       <Pressable
                         testID={`qh-cust-link-${rec.id}`}
                         onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}`)}
-                        hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}
+                        hitSlop={{ top: 8, bottom: 4, left: 4, right: 8 }}
                         style={[styles.custLink, styles.custTop]}
                         accessibilityRole="link"
                       >
                         <Text style={[styles.rowCust, styles.custLinkText, styles.custTopText]} numberOfLines={1}>
                           {rec.billToName}
                         </Text>
-                        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} style={styles.custLinkIcon} />
+                        <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} style={styles.custLinkIcon} />
                       </Pressable>
                     ) : (
                       <Text style={[styles.rowCust, styles.custTopText]} numberOfLines={1}>
                         {rec.billToName}
                       </Text>
                     )}
-                    <Text style={[styles.rowNumber, styles.rowNumberFull]} testID={`qh-number-${rec.id}`}>
-                      {formatInvNo(rec.number)}
-                    </Text>
-                    {fixedType !== "invoice" || rec.billOfSupply ? (
-                      <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
-                        <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
-                          {isInvoice ? (rec.billOfSupply ? "BOS" : "INVOICE") : "QUOTE"}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                    <View style={styles.custRow}>
+                      <Text style={[styles.rowNumber, styles.rowNumberFull]} testID={`qh-number-${rec.id}`}>
+                        {formatInvNo(rec.number)}
+                      </Text>
+                      {fixedType !== "invoice" || rec.billOfSupply ? (
+                        <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
+                          <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
+                            {isInvoice ? (rec.billOfSupply ? "BOS" : "INVOICE") : "QUOTE"}
+                          </Text>
+                        </View>
+                      ) : null}
                       <Pressable
                         testID={`qh-status-${rec.id}`}
                         // Only quotes cycle by tap. Invoice status changes go
@@ -804,29 +809,38 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           styles.statusPill,
                           { backgroundColor: statusColors.bg },
                           isDraft && styles.draftPill,
-                          rec.voided && styles.voidPill,
                         ]}
                       >
-                        <Text
-                          style={[
-                            styles.statusText,
-                            { color: statusColors.fg },
-                          ]}
-                        >
+                        <Ionicons
+                          name={
+                            rec.voided
+                              ? "ban-outline"
+                              : isDraft
+                                ? "create-outline"
+                                : ps?.tone === "paid"
+                                  ? "checkmark-circle-outline"
+                                  : "time-outline"
+                          }
+                          size={13}
+                          color={statusColors.fg}
+                        />
+                        <Text style={[styles.statusText, { color: statusColors.fg }]} numberOfLines={1}>
                           {rec.voided ? "VOID" : isDraft ? (winW < 400 ? "DRAFT" : "DRAFT · NOT SENT") : ps ? ps.label : statusLabel}
                         </Text>
                         {rec.voided ? (
-                          <Ionicons name="information-circle-outline" size={14} color={statusColors.fg} testID={`qh-void-info-${rec.id}`} />
+                          <Ionicons name="information-circle-outline" size={13} color={statusColors.fg} testID={`qh-void-info-${rec.id}`} />
                         ) : null}
                       </Pressable>
+                    </View>
+                  </View>
                   <Pressable
                     testID={`qh-more-${rec.id}`}
                     onPress={() => setMenuRec(rec)}
                     style={styles.moreBtn}
-                    hitSlop={8}
+                    hitSlop={6}
                     accessibilityLabel="More actions"
                   >
-                    <Ionicons name="ellipsis-vertical" size={16} color={colors.onSurfaceSecondary} />
+                    <Ionicons name="ellipsis-vertical" size={18} color={colors.onSurface} />
                   </Pressable>
                 </View>
                 {/* Row 2: thin divider, then number (+ doc type when useful) */}
@@ -1236,13 +1250,21 @@ const styles = StyleSheet.create({
   cardTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { fontSize: 18, fontWeight: "800" },
+  headMain: { flex: 1, minWidth: 0, gap: 4 },
   rowNumber: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.muted,
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: colors.onSurfaceSecondary,
     fontFamily: monoFont,
     letterSpacing: 0.4,
   },
@@ -1257,8 +1279,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 999,
   },
   draftPill: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong },
@@ -1279,9 +1305,10 @@ const styles = StyleSheet.create({
   draftBannerText: { flex: 1, fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary },
   draftBannerCta: { fontSize: 12.5, fontWeight: "900", color: colors.brandPrimary },
   statusText: {
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 0.6,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    flexShrink: 1,
   },
   rowCust: {
     fontSize: 13,
@@ -1327,9 +1354,9 @@ const styles = StyleSheet.create({
   },
   previewBtnText: { fontSize: 13, fontWeight: "800", color: colors.brand },
   moreBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceTertiary,
@@ -1422,10 +1449,9 @@ const styles = StyleSheet.create({
   custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
   custTop: { marginTop: 0, flexShrink: 1 },
   rowNumberFull: { flexShrink: 0 },
-  custTopText: { fontSize: 14.5, fontWeight: "900" },
-  custRow: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
-  voidPill: { flexDirection: "row", alignItems: "center", gap: 4 },
-  custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 10, marginBottom: 8 },
+  custTopText: { fontSize: 17, fontWeight: "800" },
+  custRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
+  custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 12, marginBottom: 8 },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },
   bizBanner: {

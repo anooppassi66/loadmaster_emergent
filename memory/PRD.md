@@ -4536,3 +4536,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customer page header: GST / NON-GST badge next to name (ScreenHeader titleBadge); shared isGstCustomer() rule (customerType, else GSTIN) used by header + details card.
 - Customers & Trips tabs: header "+ Add New" removed → floating "Add New Customer"/"Add New Trip" pill (bottom-right, above tabs); Customers counts/search/sort now scroll with list (ListHeaderComponent).
 - Customers/Trips headers: small light subtitle under title.
+- Invoice card header redesigned: status-tinted avatar initial, blue name + chevron, INV no. + status pill with icon, round ⋮ button.
