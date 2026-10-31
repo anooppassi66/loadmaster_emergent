@@ -7,7 +7,7 @@ import { appAlert } from "../src/ActionPopup";
 import { bizFixRoute, missingBizFields } from "../src/bizDetails";
 import { ReorderItem } from "../src/ReorderItem";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -18,7 +18,6 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { formatInvNo, getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
@@ -84,21 +83,6 @@ function addDaysIso(iso: string, days: number): string {
   if (isNaN(d.getTime())) return iso;
   d.setDate(d.getDate() + days);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/** Icon that fits the material name (sand, metal, bricks…). */
-type McIcon = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
-function materialIcon(name: string): McIcon {
-  const n = name.toLowerCase();
-  if (/sand|dust|powder/.test(n)) return "grain";
-  if (/metal|jelly|aggregate|stone|chips|gravel|boulder|ballast/.test(n)) return "dots-hexagon";
-  if (/brick|block/.test(n)) return "wall";
-  if (/cement|concrete|rmc/.test(n)) return "sack";
-  if (/soil|earth|mud|murram/.test(n)) return "terrain";
-  if (/steel|rod|tmt|iron/.test(n)) return "vector-line";
-  if (/water/.test(n)) return "water";
-  if (/rent|transport|freight|trip|hire/.test(n)) return "truck-outline";
-  return "package-variant-closed";
 }
 
 export default function QuoteScreen() {
@@ -990,6 +974,7 @@ export default function QuoteScreen() {
               <View style={[styles.lineCard, open && styles.lineCardOpen]}>
                 <View style={styles.lineHeader}>
                   {handle}
+                  <Text style={styles.lineIdx}>#{idx + 1}</Text>
                   <Pressable
                     testID={`quote-line-${idx}-header`}
                     onPress={() => setOpenIdx(open ? null : idx)}
@@ -998,15 +983,14 @@ export default function QuoteScreen() {
                     accessibilityState={{ expanded: open }}
                   >
                     <View style={styles.lineIconWrap}>
-                      <MaterialCommunityIcons name={materialIcon(l.name)} size={20} color={colors.brandPrimary} />
+                      <Ionicons name="cube-outline" size={18} color={colors.brandPrimary} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.lineName} numberOfLines={1}>
                         {l.name.trim() || "Select material"}
                       </Text>
                       <Text style={styles.lineSub} numberOfLines={1}>
-                        Item #{idx + 1}
-                        {l.qty || l.rate ? `  ·  ${l.qty || 0} × ₹${l.rate || 0}` : ""}
+                        {`${l.qty || 0} × ₹${l.rate || 0}`}
                       </Text>
                     </View>
                     {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
@@ -1482,8 +1466,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  lineName: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
-  lineSub: { fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 1 },
+  lineName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
+  lineSub: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, marginTop: 2, fontFamily: monoFont },
   lineBody: {
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
@@ -1491,6 +1475,12 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   lineFooter: { flexDirection: "row", justifyContent: "flex-end", marginTop: 4 },
+  lineIdx: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    marginRight: spacing.sm,
+  },
   unbilledNote: {
     flexDirection: "row",
     alignItems: "center",
