@@ -402,7 +402,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
    *  Draft: Mark as Sent, Preview, Print, WhatsApp, Edit, Delete
    *  Sent/Unpaid/Partial: Ledger, Print, WhatsApp, Edit, Void, Delete
    *  Paid: Ledger, Print, WhatsApp, Void, Delete (no Edit — totals locked)
-   *  Void: Ledger, Preview, Print.  Quotes: Print, WhatsApp, Edit, Delete. */
+   *  Void: Ledger, Preview, Print, Attachments, Delete.  Quotes: Print, WhatsApp, Edit, Delete. */
   const menuActions = (rec: QuoteRecord) => {
     const run = (fn: (r: QuoteRecord) => void) => () => {
       setMenuRec(null);
@@ -427,7 +427,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`, onPress: run(setVoidRec) }]
       : [];
     if (!isInv) return [print, wa, edit, del];
-    if (rec.voided) return [...ledger, preview, print, att];
+    if (rec.voided) return [...ledger, preview, print, att, del];
     if (draft) {
       const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
         onPress: run((r) =>
@@ -780,7 +780,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         {rec.billToName}
                       </Text>
                     )}
-                    <Text style={styles.rowNumber} numberOfLines={1} testID={`qh-number-${rec.id}`}>
+                    <Text style={[styles.rowNumber, styles.rowNumberFull]} testID={`qh-number-${rec.id}`}>
                       {formatInvNo(rec.number)}
                     </Text>
                     {fixedType !== "invoice" || rec.billOfSupply ? (
@@ -795,13 +795,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         testID={`qh-status-${rec.id}`}
                         // Only quotes cycle by tap. Invoice status changes go
                         // through the ⋮ menu (Mark as Sent / Void) or payments.
-                        onPress={isInvoice ? undefined : () => cycleStatus(rec)}
-                        disabled={isInvoice}
-                        hitSlop={4}
+                        onPress={rec.voided ? () => showVoidInfo(rec) : isInvoice ? undefined : () => cycleStatus(rec)}
+                        disabled={isInvoice && !rec.voided}
+                        hitSlop={8}
+                        accessibilityLabel={rec.voided ? "Void details" : undefined}
                         style={[
                           styles.statusPill,
                           { backgroundColor: statusColors.bg },
                           isDraft && styles.draftPill,
+                          rec.voided && styles.voidPill,
                         ]}
                       >
                         <Text
@@ -812,18 +814,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         >
                           {rec.voided ? "VOID" : isDraft ? (winW < 400 ? "DRAFT" : "DRAFT · NOT SENT") : ps ? ps.label : statusLabel}
                         </Text>
+                        {rec.voided ? (
+                          <Ionicons name="information-circle-outline" size={14} color={statusColors.fg} testID={`qh-void-info-${rec.id}`} />
+                        ) : null}
                       </Pressable>
-                  {rec.voided ? (
-                    <Pressable
-                      testID={`qh-void-info-${rec.id}`}
-                      onPress={() => showVoidInfo(rec)}
-                      hitSlop={10}
-                      style={styles.voidInfoBtn}
-                      accessibilityLabel="Void details"
-                    >
-                      <Ionicons name="information-circle-outline" size={20} color={colors.error} />
-                    </Pressable>
-                  ) : null}
                   <Pressable
                     testID={`qh-more-${rec.id}`}
                     onPress={() => setMenuRec(rec)}
@@ -1488,9 +1482,10 @@ const styles = StyleSheet.create({
   },
   custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
   custTop: { marginTop: 0, flexShrink: 1 },
+  rowNumberFull: { flexShrink: 0 },
   custTopText: { fontSize: 14.5, fontWeight: "900" },
   custRow: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
-  voidInfoBtn: { width: 32, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -4 },
+  voidPill: { flexDirection: "row", alignItems: "center", gap: 4 },
   custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 10, marginBottom: 8 },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },

@@ -21,7 +21,7 @@ export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Dat
     <View testID={testID}>
       <View style={styles.row}>
         {tiles.map((t, i) => (
-          <View key={t.label} style={[styles.tileWrap, i > 0 && styles.sep]}>
+          <View key={t.label} style={[styles.tileWrap, i > 0 && styles.sep, i === 0 && styles.noShrink]}>
             <TileView t={t} />
           </View>
         ))}
@@ -52,6 +52,7 @@ function TileView({ t }: { t: Tile }) {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", marginTop: 12 },
   tileWrap: { flexShrink: 1, minWidth: 0, paddingRight: 10 },
+  noShrink: { flexShrink: 0 },
   sep: { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 10 },
   gstLine: { marginTop: 10 },
   tile: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
