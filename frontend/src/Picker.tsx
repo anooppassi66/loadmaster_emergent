@@ -1,5 +1,5 @@
 import { useLoadingPopup } from "./globalLoading";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -64,6 +64,10 @@ export function PickerModal({
   const insets = useSafeAreaInsets();
   useLoadingPopup(headerAction?.loading, "Getting location...");
   const [q, setQ] = useState("");
+  // Fresh search every time the picker opens.
+  useEffect(() => {
+    if (visible) setQ("");
+  }, [visible]);
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return options;

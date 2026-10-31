@@ -29,6 +29,8 @@ import { colors, monoFont, radius, spacing } from "../src/theme";
 import { Button, Field, SelectRow } from "../src/ui";
 import { CollapsibleSection } from "../src/CollapsibleSection";
 import { PickerModal } from "../src/Picker";
+import { GST_STATES, gstStateLabel } from "../src/gstStates";
+
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
 import {
@@ -40,6 +42,8 @@ import {
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
+
+const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
 type LineDraft = {
   name: string;
@@ -134,6 +138,7 @@ export default function QuoteScreen() {
   const [billToName, setBillToName] = useState("");
   const [billToGstin, setBillToGstin] = useState("");
   const [placeOfSupply, setPlaceOfSupply] = useState("Telangana (36)");
+  const [showPos, setShowPos] = useState(false);
   // Invoice header: customer PO (optional), invoice date, due date.
   const [poNumber, setPoNumber] = useState("");
   const [invDate, setInvDate] = useState(todayIso());
@@ -974,12 +979,12 @@ export default function QuoteScreen() {
               </Text>
             </>
           ) : null}
-          <Field
+          <SelectRow
             testID="quote-place"
             label="Place of Supply"
-            placeholder="Enter Place of Supply"
+            placeholder="Select State"
             value={placeOfSupply}
-            onChangeText={setPlaceOfSupply}
+            onPress={() => setShowPos(true)}
           />
           </CollapsibleSection>
 
@@ -1372,6 +1377,18 @@ export default function QuoteScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      <PickerModal
+        testID="quote-pos-modal"
+        visible={showPos}
+        onClose={() => setShowPos(false)}
+        title="Place of Supply"
+        options={POS_OPTIONS}
+        selectedId={placeOfSupply}
+        onSelect={(id) => {
+          setPlaceOfSupply(id);
+          setShowPos(false);
+        }}
+      />
       <PickerModal
         testID="quote-cust-modal"
         visible={showCust}

@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the Place of Supply picker on Create Invoice (/quote?type=invoice), mobile 390x844, logged in as admin Task 6363636363. All 5 requested checks PASS. (1) quote-place is a SelectRow (a DIV with no <input>) that shows 'Telangana (36)' by default. (2) Tapping it opens quote-pos-modal titled 'Place of Supply' with exactly 36 entries in GST code order (01 to 38; 25 and 28 are left out on purpose, as they are merged or legacy codes), and Telangana (36) shows the selected tick. (3) Search 'andhra' and search '37' each return only 'Andhra Pradesh (37)'. 'pradesh' returns 5 matches. 'xyz' shows the empty state. (4) Selecting a state closes the modal and updates the field. Closing with the X keeps the value. (5) Regression: saving a Draft with POS 'Karnataka (29)' sent POST /api/quotes 200 with placeOfSupply='Karnataka (29)'. The value persisted in GET /api/quotes, and on reopening edit (editId) the field showed Karnataka (29) with the tick. The test invoice was deleted afterwards (DELETE 200, verified gone). No functional bugs found. There are 2 minor UX notes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PickerModal search state", "issue": "The search text is not cleared when the picker is reopened. After searching '37' and selecting, reopening Place of Supply still shows '37' with only 1 row, so the user must clear it to see all states. Reference: /app/frontend/src/Picker.tsx:66 (q state never reset on close/visible change).", "testID": "picker-search", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Place of Supply picker", "issues": ["The default/selected state (Telangana, 34th of 36) is near the bottom of the list. The list does not scroll to the ticked row and the row is not pinned at the top, so users must scroll or search to confirm the current choice. Option: pin the selected row first or use initialScrollIndex."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Low) Reset the PickerModal search query `q` when the modal opens or closes (Picker.tsx:66). For example, useEffect on `visible` -> setQ('').",
+    "(Low, optional) Show the selected state at the top of the Place of Supply list, or scroll to it.",
+    "(Business logic, outside this task's scope, check with the user) Choosing an inter-state Place of Supply (e.g. Karnataka 29 while the seller and customer GSTIN are 36) still applies CGST+SGST, not IGST. POS is also not auto-derived from the customer's GSTIN state code (first 2 digits)."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:46 POS_OPTIONS uses the label 'Name (code)' as the option id, so the stored placeOfSupply string and selectedId match. Older invoices that stored a different string format will not show a tick, but they still display their value correctly.",
+    "gstStates.ts covers 28 States + 8 UTs with correct GST codes (26 = DNH&DD merged, 38 = Ladakh, 97 Other Territory not included, which is acceptable)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created draft invoice mvwk8167-4t8pkqu (INV-031, Twins Canduer, notes TEST_POS_iter187), then deleted it via DELETE /api/quotes/{id}.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via /login (root URL shows registration). Picker option testIDs for POS are picker-option-<Label>, e.g. 'picker-option-Andhra Pradesh (37)'. In edit mode (/quote?editId=<id>&type=invoice) the Invoice Details section is collapsed, so click the 'Invoice Details' text before using quote-place. Session token: POST /api/signin {phone,pin,deviceId:'e2e-test-device-1'} -> token.",
+  "rca_of_issue": ""
+}
