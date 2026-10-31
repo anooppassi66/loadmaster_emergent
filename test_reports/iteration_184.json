@@ -1,0 +1,50 @@
+{
+  "summary": "Tested Credit Note Phase 3 (refunds, advance adjustment, GST month lock, credit notes in P&L and on the dashboard) on the backend and the frontend (375x667, Admin Task). BACKEND: 54 of 55 tests pass. That is 23 of 24 new tests in test_iteration_184_cn_refunds_gst_lock.py plus 31 of 31 Phase 1/2 regression tests. Refunds: driver gets 403; a missing or cancelled CN gets 409; an amount of 0 or less gets 400; going over the CN total gets 409, and an exact fill is allowed; customerId and adminId are copied from the CN (client values are ignored); DELETE gets 409; an edit PATCH gets 409; cancel works only once; after a cancel the refund room is freed; audit rows 'refunded' and 'refund_cancelled' are written with their details; /api/sync returns credit_note_refunds. GST lock: driver gets 403; invalid months get 400; unlocking or moving the lock earlier without a reason gets 400; gstLockedUntil and gstLockHistory {from,to,reason,by,byName,at} are saved; creating an invoice or CN in or before the locked month gets 409 'GST period locked'; quotations are not affected; patches that only change attachments or status are allowed; field edits, void, moving an open invoice into a locked month, and cancelling a locked CN all get 409. One test FAILS: converting a QUOTE dated in a locked month into an invoice (PATCH documentType=invoice) returns 200. FRONTEND: all requested flows work. home-cn-month shows 'Credit Notes this month: 3 · −₹5,649.00'. The CN sheet shows 'Customer advance · ₹210' with a Refund button for the advance customer, and 'Adjusted to INV-T1841 · ₹210' with no Refund button for the customer who has dues. The refund sheet defaults to 210 and has Cash/UPI/Bank chips. 300 gives the 'at most ₹210' toast and the sheet reopens. 100 via UPI is recorded. The row reads 'Refunded ₹100.00 · UPI · 31/10/2026' and the advance drops to ₹110. The ledger net is ₹110 and the CN row note says 'Refunded ₹100.00'. History shows Refunded, then Refund cancelled. The cancel X is 44x44, and after a cancel the advance is back to ₹210. GST Report: the lock bar and status text are correct, the month chips list past months only, locking works, the reason input shows when unlocking, Remove Lock without a reason gives a toast, unlocking with a reason works, and history is listed. Lock enforcement with a fresh cache: the CN create toast, the Void alert 'GST month locked', the edit+save toast and the CN cancel toast all show. An open-month invoice still edits and saves. P&L: the note matches every range (MTD −5,380, Last Month −200 with revenue 800, All −5,580), and the customer filter gives −200 with revenue 800. One integration bug was found with a STALE lock cache: creating a CN shows a false success. The GST lock is removed (gstLockedUntil='' and history cleared), and all TEST184 data is cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/quotes/{id}", "issue": "The GST lock can be bypassed by converting a quote dated in a locked month into an invoice (body {documentType:'invoice'}) → 200. The lock check in _update only runs when target.documentType=='invoice'. It should also run when body.documentType=='invoice' (check both target.date and body.date)."},
+      {"endpoint": "POST /api/credit_note_refunds", "issue": "The server only caps the refund at the CN total. It does not cap it at the customer's credit (advance) balance. A refund of ₹210 on the CN of a customer who still has DUES returned 200. The rule 'only up to the customer's credit balance' is enforced in the UI only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Create Credit Note with a stale or empty gsm:gst_lock cache", "issue": "Reproduced. The server lock was set to 2026-09 and the device cache was empty (the cache is None right after login, and credit-note.tsx never refreshes it). Saving a CN dated 20-09-2026 showed the toast 'CN-184 created · ₹52.50 credited' and the invoice card showed DUE ₹787.50. The server rejected it (409, no CN in the DB). Root cause: saveCreditNote (store.ts ~1235) only rethrows errors matching /credit|owner|invoice/, and the 409 text 'GST period locked up to …' does not match. So the CN falls to the outbox and is silently dropped later. The same stale-cache risk applies to voidInvoice, cancelCreditNote and saveQuote edits: they write locally first, and the sync.ts outbox then drops the 409 as permanent, so the local copy stays VOID/cancelled/edited while the server is unchanged (the devices diverge).", "affected_testIDs": ["cn-save", "qh-void-{id}", "cn-cancel-confirm", "quote-save-update"]}
+    ],
+    "design_issues": [
+      {"screen": "Lock toasts vs lock bar", "issues": ["The toast says 'Sept 2026' (en-IN short month) while the bar says 'September 2026'. Minor inconsistency."]},
+      {"screen": "quote.tsx after save when opened by deep link", "issues": ["A dev toast 'The action GO_BACK was not handled' appears when there is no history (router.back() is called without a canGoBack() fallback)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_184_cn_refunds_gst_lock.py",
+    "/app/backend/tests/seed_iter184_ui.py",
+    "/app/test_reports/pytest/pytest_iter184.xml"
+  ],
+  "action_items": [
+    "store.ts saveCreditNote: add /GST period locked/i to the regex that rethrows and rolls back (and to saveCnRefund for consistency), so a stale cache never gives a false 'created' toast.",
+    "voidInvoice / cancelCreditNote / saveQuote (invoice edit): try pushEntitySync first, or refresh the lock from the server before the local write, and roll back the local change on 'GST period locked'. At minimum refresh cacheGstLock in credit-note.tsx on mount and right after login/sync.",
+    "server.py _update: also call _assert_gst_open when body.documentType=='invoice' and target.documentType!='invoice' (quote→invoice conversion).",
+    "Optional: enforce the customer credit-balance cap for refunds on the server too, or document that it is enforced in the UI only.",
+    "Minor: use the same month label format in the toast and the lock bar; add a canGoBack() fallback in quote.tsx after save."
+  ],
+  "critical_code_review_comments": [
+    "_assert_gst_open runs before the idempotent-replay check only for brand-new ids. Good: an outbox replay of an already-saved invoice is not blocked.",
+    "The GST lock check allows status/paidAt/attachments changes on locked invoices, as the spec requires. Changing documentType from invoice to quote on a locked invoice is correctly blocked.",
+    "tests/test_iteration_182_credit_notes.py teardown does not delete credit_note_audit rows, so orphan audit rows are left (I removed 2: CN-006, CN-185).",
+    "Files over 700 lines: server.py (5230), (tabs)/pnl.tsx (1441), gst-statement.tsx (1253). Consider splitting.",
+    "No deprecated Expo packages were seen in the files reviewed."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_184_cn_refunds_gst_lock.py (new)",
+    "/app/backend/tests/seed_iter184_ui.py (new)"
+  ],
+  "success_rate": {"backend": "98% (54/55)", "frontend": "95% (all requested flows pass; 1 stale-cache integration bug)"},
+  "seed_data_creation": "seed_iter184_ui.py creates TEST184_c1/c2, INV-T1840..T1842 (T1842 dated in the previous month), payment TEST184_pay0 and CN-180..182. All of it was cleaned up with 'clean', including the payment_serials claim mvrlsc83-iyunfoj:8. The GST lock for Task is removed: gstLockedUntil='' and gstLockHistory=[] (it was empty before testing). Note: CN-183 against INV-020 (Ramya Krishnan, cancelled 'Ron') was NOT created by this tester and was left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with '-n 0'. pytest.ini uses xdist loadscope, and class state (st dict) breaks when workers split the files. The CN date field is <input type=date>, so fill it with YYYY-MM-DD. The lock sheet only offers PAST months (the current month is not offered). To reproduce the stale-cache bug: lock via the API, set localStorage gsm:gst_lock='' and open /credit-note?invoiceId=<locked invoice>. Always unlock at the end (/tmp/lock.py-style POST /api/business-settings/gst-lock {lockedUntil:'', reason}).",
+  "rca_of_issue": "False 'CN created' with a stale lock: the frontend checks the lock only against the cached gsm:gst_lock (empty after login; credit-note.tsx never refreshes it). The server 409 message does not match saveCreditNote's rethrow regex /credit|owner|invoice/, so the record is queued in the outbox and dropped there as permanent (/GST period locked/ in sync.ts). Fix: add the GST regex to the rethrow and rollback path, and refresh the lock cache on mount."
+}

@@ -26,9 +26,12 @@ import {
   listPublishedTrips,
   listQuotes,
   listVehicles,
+  listCreditNotes,
+  creditNotesForPnL,
 } from "../../src/store";
 import type { DayPnL } from "../../src/store";
 import type {
+  CreditNote,
   Customer,
   Driver,
   DriverBhatta,
@@ -108,6 +111,7 @@ export default function PnLScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   // Direct GST invoices (Create Bill) — counted as revenue in P&L.
   const [directInv, setDirectInv] = useState<QuoteRecord[]>([]);
+  const [pnlCns, setPnlCns] = useState<CreditNote[]>([]);
   const [filterPicker, setFilterPicker] = useState<
     "customer" | "material" | "vehicle" | "driver" | null
   >(null);
@@ -131,6 +135,7 @@ export default function PnLScreen() {
     setDays(d);
     setRawTrips(t);
     setDirectInv(directInvoices(qs, t));
+    setPnlCns(creditNotesForPnL(await listCreditNotes(), qs));
     setCustomers(cs);
     setMaterials(ms);
     setVehicles(vs);
@@ -377,6 +382,11 @@ export default function PnLScreen() {
         day.revenue += invoiceRevenue(q);
         day.tripCount += q.items?.length || 0;
       }
+      // Credit notes reduce revenue on their own date.
+      for (const c of pnlCns) {
+        if (filterCustomerId && c.customerId !== filterCustomerId) continue;
+        ensure(c.date.slice(0, 10)).revenue -= Number(c.subTotal) || 0;
+      }
     }
     // Bhatta is driver-linked: when the ONLY active filter is a driver, keep
     // that driver's bhatta in the expense column. With customer/material/
@@ -401,6 +411,7 @@ export default function PnLScreen() {
     rawTrips,
     rawBhattas,
     directInv,
+    pnlCns,
     filterCustomerId,
     filterMaterialId,
     filterVehicleId,
@@ -415,6 +426,20 @@ export default function PnLScreen() {
       return t >= start && t < end;
     });
   }, [daysScoped, range]);
+
+  /** Credit notes inside the range (scoped like direct invoices). */
+  const rangeCredit = useMemo(() => {
+    if (filterMaterialId || filterVehicleId || filterDriverId) return 0;
+    const { start, end } = rangeWindow(range);
+    return pnlCns
+      .filter((c) => !filterCustomerId || c.customerId === filterCustomerId)
+      .filter((c) => {
+        if (!start || !end) return true;
+        const t = new Date(c.date.slice(0, 10) + "T00:00:00");
+        return t >= start && t < end;
+      })
+      .reduce((s, c) => s + (Number(c.subTotal) || 0), 0);
+  }, [pnlCns, range, filterCustomerId, filterMaterialId, filterVehicleId, filterDriverId]);
 
   const rangeTotals = useMemo(() => {
     return filtered.reduce(
@@ -487,6 +512,11 @@ export default function PnLScreen() {
           <Text testID="pnl-net-profit" style={styles.heroValue}>
             {formatCurrency(Math.abs(rangeTotals.netProfit))}
           </Text>
+          {rangeCredit > 0 ? (
+            <Text testID="pnl-cn-note" style={styles.cnNote}>
+              Revenue is after credit notes −{formatCurrency(rangeCredit)}
+            </Text>
+          ) : null}
           <View style={styles.heroRow}>
             <HeroCell
               label="Revenue"
@@ -984,6 +1014,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   heroRange: { color: "rgba(255,255,255,0.65)", fontWeight: "600" },
+  cnNote: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, fontWeight: "700", marginTop: 2 },
   heroValue: {
     fontFamily: monoFont,
     color: "#fff",

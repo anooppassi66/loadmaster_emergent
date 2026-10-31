@@ -1,9 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Attendance, AttendanceStatus, CreditNote, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
+import type { Attendance, AttendanceStatus, CreditNote, CreditNoteRefund, Customer, Driver, DriverBhatta, Expense, LoadingPoint, Material, Order, OrderStatus, Payment, PurchaseBill, QuoteRecord, SupervisorLedgerEntry, SupervisorLedgerType, Trip, User, UserPermissions, UserRole, Vehicle } from "./types";
 import { DEFAULT_SUPERVISOR_PERMISSIONS } from "./types";
 import { purgeOutboxForCustomer, pushDelete, pushEntity, pushEntitySync, pushUpdate } from "./sync";
 import { hashPinLocal, verifyPinLocal } from "./pinHash";
-import { setApiSession } from "./api";
+import { apiGetBusinessSettings, setApiSession } from "./api";
 import { setSessionToken } from "./sessionToken";
 
 const K = {
@@ -18,6 +18,8 @@ const K = {
   driverBhattas: "gsm:driver_bhattas",
   quotes: "gsm:quotes",
   creditNotes: "gsm:credit_notes",
+  cnRefunds: "gsm:credit_note_refunds",
+  gstLock: "gsm:gst_lock",
   purchaseBills: "gsm:purchase_bills",
   orders: "gsm:orders",
   systemNotifications: "gsm:system_notifications",
@@ -1127,11 +1129,85 @@ export async function settleInvoicesForCustomer(
 
 /** Credit notes of my business (newest first). Cancelled ones only on request. */
 export async function listCreditNotes(opts?: { includeCancelled?: boolean }): Promise<CreditNote[]> {
-  const list = await readList<CreditNote>(K.creditNotes);
+  const [list, refunds] = await Promise.all([readList<CreditNote>(K.creditNotes), listCnRefunds()]);
   const scope = await getMyAdminScope();
+  const refunded = new Map<string, number>();
+  for (const r of refunds) refunded.set(r.creditNoteId, +((refunded.get(r.creditNoteId) || 0) + (Number(r.amount) || 0)).toFixed(2));
   return filterByAdminScope(list, scope)
     .filter((c) => opts?.includeCancelled || c.status !== "cancelled")
+    .map((c) => ({ ...c, refunded: refunded.get(c.id) || 0 }))
     .sort((a, b) => ((a.createdAt || "") < (b.createdAt || "") ? 1 : -1));
+}
+
+// ---- Credit Note refunds (money paid back out of a CN) ----
+export async function listCnRefunds(opts?: { includeCancelled?: boolean }): Promise<CreditNoteRefund[]> {
+  const list = await readList<CreditNoteRefund>(K.cnRefunds);
+  const scope = await getMyAdminScope();
+  return filterByAdminScope(list, scope)
+    .filter((r) => opts?.includeCancelled || r.status !== "cancelled")
+    .sort((a, b) => ((a.createdAt || "") < (b.createdAt || "") ? -1 : 1));
+}
+
+export async function saveCnRefund(
+  input: Pick<CreditNoteRefund, "creditNoteId" | "customerId" | "amount" | "date" | "method" | "note" | "createdBy">,
+): Promise<CreditNoteRefund> {
+  const list = await readList<CreditNoteRefund>(K.cnRefunds);
+  const nowIso = new Date().toISOString();
+  const rec: CreditNoteRefund = { ...input, id: uid(), adminId: await getMyAdminScope(), status: "active", createdAt: nowIso, updatedAt: nowIso };
+  list.push(rec);
+  await writeList(K.cnRefunds, list);
+  try {
+    await pushEntitySync("credit_note_refunds", rec);
+  } catch (e: any) {
+    if (/refund|owner|credit note|GST period locked/i.test(String(e?.message || ""))) {
+      await writeList(K.cnRefunds, list.filter((r) => r.id !== rec.id));
+      throw e;
+    }
+    pushEntity("credit_note_refunds", rec);
+  }
+  return rec;
+}
+
+export async function cancelCnRefund(id: string, reason: string): Promise<void> {
+  const list = await readList<CreditNoteRefund>(K.cnRefunds);
+  const idx = list.findIndex((r) => r.id === id);
+  if (idx < 0) return;
+  const patch = { status: "cancelled" as const, cancelReason: reason, cancelledAt: new Date().toISOString() };
+  list[idx] = { ...list[idx], ...patch, updatedAt: patch.cancelledAt };
+  await writeList(K.cnRefunds, list);
+  pushUpdate("credit_note_refunds", id, patch);
+}
+
+// ---- GST filing lock ("YYYY-MM", inclusive; "" = nothing locked) ----
+export async function cacheGstLock(v: string | undefined | null): Promise<void> {
+  await AsyncStorage.setItem(K.gstLock, v || "");
+}
+export async function getGstLock(): Promise<string> {
+  // Prefer the live server value (lock may have changed on another device);
+  // fall back to the cached one when offline.
+  try {
+    const s: any = await Promise.race([
+      apiGetBusinessSettings(await getMyAdminScope()),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000)),
+    ]);
+    await cacheGstLock(s?.gstLockedUntil);
+    return s?.gstLockedUntil || "";
+  } catch {
+    return (await AsyncStorage.getItem(K.gstLock)) || "";
+  }
+}
+/** Message when `date` (YYYY-MM-DD) is inside a GST-filed month, else "". */
+export async function gstLockedMessage(...dates: (string | undefined | null)[]): Promise<string> {
+  const lock = await getGstLock();
+  if (!lock) return "";
+  return dates.some((d) => d && d.slice(0, 7) <= lock)
+    ? `GST period locked up to ${monthLabel(lock)}. Unlock it in GST Report to change this.`
+    : "";
+}
+export function monthLabel(ym: string): string {
+  if (!ym) return "";
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 }
 
 /** Next CN-001 style number from every CN on this device (cancelled
@@ -1167,7 +1243,7 @@ export async function saveCreditNote(
   } catch (e: any) {
     // Server refused (over-credit / void invoice / not owner): undo the
     // local copy and tell the user. Offline errors are queued instead.
-    if (/credit|owner|invoice/i.test(String(e?.message || ""))) {
+    if (/credit|owner|invoice|GST period locked/i.test(String(e?.message || ""))) {
       await writeList(K.creditNotes, list.filter((c) => c.id !== rec.id));
       throw e;
     }
@@ -1206,14 +1282,21 @@ export function creditNotesAsPayments(cns: CreditNote[], liveInvoices: QuoteReco
       adminId: c.adminId,
       customerId: c.customerId!,
       date: c.date,
-      amount: Number(c.total) || 0,
+      // Cash refunded out of the CN no longer counts as credit.
+      amount: +((Number(c.total) || 0) - (Number(c.refunded) || 0)).toFixed(2),
       method: "Credit Note" as any,
-      note: `Against ${formatInvNo(c.invoiceNumber)} · ${CREDIT_REASONS[c.reason] || "Credit"}`,
+      note: `Against ${formatInvNo(c.invoiceNumber)} · ${CREDIT_REASONS[c.reason] || "Credit"}${c.refunded ? ` · Refunded ${formatCurrency(c.refunded)}` : ""}`,
       invoiceId: c.invoiceId,
       receiptNo: c.number,
       createdAt: c.createdAt,
       isCreditNote: true as const,
     }));
+}
+
+/** Active credit notes whose invoice is still live (not void / deleted). */
+export function creditNotesForPnL(cns: CreditNote[], quotes: QuoteRecord[]): CreditNote[] {
+  const live = new Set(quotes.filter((q) => q.documentType === "invoice" && !q.voided).map((q) => q.id));
+  return cns.filter((c) => c.status !== "cancelled" && live.has(c.invoiceId));
 }
 
 /** Customer payments + credit notes (as credits) — for balances only. */
@@ -2100,6 +2183,10 @@ export async function getDailyPnL(): Promise<DayPnL[]> {
     const day = ensure(q.date.slice(0, 10));
     day.revenue += invoiceRevenue(q);
     day.tripCount += q.items?.length || 0;
+  }
+  // Credit notes reduce revenue (taxable value) on the credit note date.
+  for (const c of creditNotesForPnL(await listCreditNotes(), quotes)) {
+    ensure(c.date.slice(0, 10)).revenue -= Number(c.subTotal) || 0;
   }
   for (const e of expenses) {
     const day = ensure(toDayKey(e.date));

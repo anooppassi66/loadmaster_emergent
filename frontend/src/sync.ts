@@ -247,7 +247,9 @@ async function _flushOutboxOnce(): Promise<{ sent: number; failed: number }> {
         // another load is active, so drop instead of looping forever.
         /active trip/i.test(msg) ||
         // Credit note rules (over-credit, void invoice, owner only).
-        (e.entity === "credit_notes" && /credit|owner|invoice/i.test(msg));
+        (e.entity === "credit_notes" && /credit|owner|invoice/i.test(msg)) ||
+        (e.entity === "credit_note_refunds" && /refund|owner|credit note/i.test(msg)) ||
+        /GST period locked/i.test(msg);
       if (isPermanent) {
         // A rejected credit note must not keep lowering this device's
         // balances — drop the local copy too.
@@ -286,6 +288,7 @@ const ENTITY_KEYS: Record<string, string> = {
   driver_bhattas: "gsm:driver_bhattas",
   quotes: "gsm:quotes",
   credit_notes: "gsm:credit_notes",
+  credit_note_refunds: "gsm:credit_note_refunds",
   purchase_bills: "gsm:purchase_bills",
   supervisor_ledger: "gsm:supervisor_ledger",
   system_notifications: "gsm:system_notifications",
@@ -474,6 +477,7 @@ export async function pullFromServer(): Promise<SyncStats> {
     "driver_bhattas",
     "quotes",
     "credit_notes",
+    "credit_note_refunds",
     "purchase_bills",
     "supervisor_ledger",
     "system_notifications",
@@ -536,6 +540,7 @@ export async function pullFromServer(): Promise<SyncStats> {
         cascade("gsm:payments"),
         cascade("gsm:quotes"),
         cascade("gsm:credit_notes"),
+        cascade("gsm:credit_note_refunds"),
         cascade("gsm:purchase_bills"),
       ]);
     }

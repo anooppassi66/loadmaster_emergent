@@ -852,6 +852,41 @@ async def _credited_total(invoice_id: str, exclude_id: Optional[str] = None) -> 
     return round(sum(float(r.get("total") or 0) for r in rows), 2)
 
 
+async def _refunded_total(cn_id: str) -> float:
+    rows = await db.credit_note_refunds.find(
+        {"creditNoteId": cn_id, "status": {"$ne": "cancelled"}, "deleted": {"$ne": True}}, {"amount": 1}
+    ).to_list(1000)
+    return round(sum(float(r.get("amount") or 0) for r in rows), 2)
+
+
+async def _assert_gst_open(admin_id: Optional[str], date: Optional[str]) -> None:
+    """409 when `date` falls in a GST-filed (locked) month of this business."""
+    if not date:
+        return
+    doc = await db.business_settings.find_one({"_id": admin_id or "singleton"}, {"gstLockedUntil": 1})
+    lock = (doc or {}).get("gstLockedUntil") or ""
+    if lock and str(date)[:7] <= lock:
+        raise HTTPException(409, f"GST period locked up to {lock} — unlock it in GST Report to change this")
+
+
+class CreditNoteRefund(BaseModel):
+    """Money paid back to the customer out of a credit note (Phase 3)."""
+    id: str = Field(default_factory=new_id)
+    adminId: Optional[str] = None
+    creditNoteId: str
+    customerId: Optional[str] = None
+    amount: float
+    date: str
+    method: Optional[str] = "Cash"
+    note: Optional[str] = ""
+    status: str = "active"  # active | cancelled
+    cancelReason: Optional[str] = ""
+    cancelledAt: Optional[str] = None
+    createdBy: Optional[str] = None
+    createdAt: str = Field(default_factory=now_iso)
+    updatedAt: str = Field(default_factory=now_iso)
+
+
 async def _next_cn_number(admin_id: Optional[str]) -> str:
     rows = await db.credit_notes.find({"adminId": admin_id}, {"number": 1}).to_list(10000)
     mx = 0
@@ -3671,6 +3706,26 @@ def make_crud(name: str, collection: str, ModelCls):
             # errors clearly.
             raise HTTPException(status_code=422, detail=ve.errors())
         payload = obj.model_dump()
+        if collection in ("quotes", "credit_notes") and not await db[collection].find_one({"id": payload["id"]}):
+            if collection == "credit_notes" or payload.get("documentType") == "invoice":
+                await _assert_gst_open(payload.get("adminId") or (me or {}).get("id"), payload.get("date"))
+        if collection == "credit_note_refunds" and not await db.credit_note_refunds.find_one({"id": payload["id"]}):
+            who = me or {}
+            if who.get("role") not in ("admin", "super_admin"):
+                raise HTTPException(403, "Only the business owner can record a refund")
+            if who.get("role") == "admin":
+                payload["adminId"] = who.get("id")
+            cn = await db.credit_notes.find_one({"id": payload["creditNoteId"], "deleted": {"$ne": True}})
+            if not cn or cn.get("status") == "cancelled" or (
+                cn.get("adminId") and payload.get("adminId") and cn.get("adminId") != payload.get("adminId")
+            ):
+                raise HTTPException(409, "Refunds need an active credit note")
+            amt = float(payload.get("amount") or 0)
+            if amt <= 0:
+                raise HTTPException(400, "Refund amount must be more than zero")
+            if await _refunded_total(cn["id"]) + amt > float(cn.get("total") or 0) + 0.01:
+                raise HTTPException(409, "Refund is more than the credit note amount left to refund")
+            payload["customerId"] = cn.get("customerId")
         if collection == "credit_notes" and not await db.credit_notes.find_one({"id": payload["id"]}):
             # Admin-only; never credit more than the invoice total; CN
             # numbers stay unique per business (clash → next free number).
@@ -3808,6 +3863,9 @@ def make_crud(name: str, collection: str, ModelCls):
                 "total": payload.get("total"), "reason": payload.get("reason"),
                 "invoiceNumber": payload.get("invoiceNumber"),
             })
+        if collection == "credit_note_refunds":
+            cn = await db.credit_notes.find_one({"id": payload.get("creditNoteId")}) or {}
+            await _audit_cn(me or actor, "refunded", cn, {"amount": payload.get("amount"), "method": payload.get("method")})
         payload.pop("_id", None)
         return strip_mongo_id(payload)
 
@@ -3831,6 +3889,26 @@ def make_crud(name: str, collection: str, ModelCls):
         ):
             raise HTTPException(409, "This invoice is VOID and can't be changed")
         who = me or actor or {}
+        # GST filing lock: an invoice / credit note dated in a locked month
+        # is frozen (attachments and auto paid-status still update).
+        if (collection == "quotes" and target.get("documentType") != "invoice" and body.get("documentType") == "invoice"):
+            # Converting a quotation into an invoice inside a filed month.
+            await _assert_gst_open(target.get("adminId"), body.get("date") or target.get("date"))
+        if (collection == "credit_notes") or (collection == "quotes" and target.get("documentType") == "invoice"):
+            changed_keys = {k for k, v in body.items() if target.get(k) != v} - {
+                "attachments", "updatedAt", "status", "paidAt", "id", "createdAt",
+            }
+            if collection == "credit_notes" or changed_keys:
+                await _assert_gst_open(target.get("adminId"), target.get("date"))
+                if body.get("date"):
+                    await _assert_gst_open(target.get("adminId"), body.get("date"))
+        if collection == "credit_note_refunds":
+            if (me or {}).get("role") not in ("admin", "super_admin"):
+                raise HTTPException(403, "Only the business owner can change a refund")
+            if target.get("status") == "cancelled" or body.get("status") != "cancelled":
+                raise HTTPException(409, "A refund can only be cancelled once")
+            if {k for k, v in body.items() if target.get(k) != v} - {"status", "cancelReason", "cancelledAt", "updatedAt", "id", "createdAt"}:
+                raise HTTPException(409, "Refunds can't be edited — cancel and record a new one")
         if collection == "credit_notes":
             # Issued credit notes are frozen: only cancelling is allowed.
             if (me or {}).get("role") not in ("admin", "super_admin"):
@@ -3918,6 +3996,9 @@ def make_crud(name: str, collection: str, ModelCls):
         await db[collection].update_one({"id": oid}, {"$set": body})
         if collection == "credit_notes":
             await _audit_cn(me or actor, "cancelled", target, {"cancelReason": body.get("cancelReason") or ""})
+        if collection == "credit_note_refunds":
+            cn = await db.credit_notes.find_one({"id": target.get("creditNoteId")}) or {}
+            await _audit_cn(me or actor, "refund_cancelled", cn, {"amount": target.get("amount"), "cancelReason": body.get("cancelReason") or ""})
         return strip_mongo_id(await db[collection].find_one({"id": oid}))
 
     @api.delete(f"/{name}/{{oid}}", name=f"delete_{name}")
@@ -3926,8 +4007,8 @@ def make_crud(name: str, collection: str, ModelCls):
         actor: Optional[Dict[str, Any]] = Depends(require_active_user),
     ):
         await _assert_collection_allowed(actor, collection)
-        if collection == "credit_notes":
-            raise HTTPException(409, "Credit notes can't be deleted — cancel it instead")
+        if collection in ("credit_notes", "credit_note_refunds"):
+            raise HTTPException(409, "This can't be deleted — cancel it instead")
         # Soft-delete so the deletion propagates to other devices through
         # the /sync delta (which returns rows updated after `since`).
         await db[collection].update_one(
@@ -3965,6 +4046,7 @@ _CUSTOMER_LINKED_COLLECTIONS: List[tuple] = [
     ("payments", "customerId"),
     ("quotes", "customerId"),
     ("credit_notes", "customerId"),
+    ("credit_note_refunds", "customerId"),
     ("purchase_bills", "customerId"),
 ]
 
@@ -4208,6 +4290,39 @@ make_crud("attendances", "attendances", Attendance)
 make_crud("driver_bhattas", "driver_bhattas", DriverBhatta)
 make_crud("quotes", "quotes", Quote)
 make_crud("credit_notes", "credit_notes", CreditNote)
+make_crud("credit_note_refunds", "credit_note_refunds", CreditNoteRefund)
+
+
+class GstLockBody(BaseModel):
+    lockedUntil: str = ""  # "YYYY-MM" (inclusive) or "" = nothing locked
+    reason: Optional[str] = ""
+
+
+@api.post("/business-settings/gst-lock")
+async def set_gst_lock(
+    body: GstLockBody,
+    key: str = Depends(_settings_key),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    """Lock GST-filed months. Moving the lock earlier (unlock) needs a
+    reason; every change is appended to gstLockHistory."""
+    if (me or {}).get("role") not in ("admin", "super_admin"):
+        raise HTTPException(403, "Only the business owner can lock GST months")
+    new = (body.lockedUntil or "").strip()
+    if new and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", new):
+        raise HTTPException(400, "Pick a valid month")
+    doc = await db.business_settings.find_one({"_id": key}) or {}
+    old = doc.get("gstLockedUntil") or ""
+    if old and (not new or new < old) and not (body.reason or "").strip():
+        raise HTTPException(400, "Enter a reason to unlock a filed month")
+    entry = {"from": old, "to": new, "reason": (body.reason or "").strip(),
+             "by": (me or {}).get("id"), "byName": (me or {}).get("name") or "", "at": now_iso()}
+    await db.business_settings.update_one(
+        {"_id": key},
+        {"$set": {"gstLockedUntil": new, "updatedAt": now_iso()}, "$push": {"gstLockHistory": entry}},
+        upsert=True,
+    )
+    return strip_mongo_id(await db.business_settings.find_one({"_id": key}))
 
 
 async def _audit_cn(who: Optional[Dict[str, Any]], action: str, cn: Dict[str, Any], details: Dict[str, Any]) -> None:
@@ -4326,6 +4441,7 @@ async def sync(since: Optional[str] = None, me: Optional[Dict[str, Any]] = Depen
         "driver_bhattas": await _fetch("driver_bhattas"),
         "quotes": await _fetch("quotes"),
         "credit_notes": await _fetch("credit_notes"),
+        "credit_note_refunds": await _fetch("credit_note_refunds"),
         "purchase_bills": await _fetch("purchase_bills"),
         "supervisor_ledger": await _fetch("supervisor_ledger"),
         "system_notifications": await _fetch("system_notifications"),

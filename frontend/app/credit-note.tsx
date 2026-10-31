@@ -10,7 +10,7 @@ import { useAuth } from "../src/auth";
 import { DateField } from "../src/DateField";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { CREDIT_REASONS, formatCurrency, formatDate, formatInvNo, getQuote, listCreditNotes, listCustomers, saveCreditNote } from "../src/store";
+import { CREDIT_REASONS, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, listCreditNotes, listCustomers, saveCreditNote } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { CreditNote, QuoteItemDTO, QuoteRecord } from "../src/types";
@@ -117,6 +117,8 @@ export default function CreateCreditNote() {
     if (!inv || saving) return;
     const iso = dmyToIso(dateText);
     if (!iso) return toast.show("Pick a valid date", "error");
+    const lockMsg = await gstLockedMessage(iso);
+    if (lockMsg) return toast.show(lockMsg, "error");
     if (iso < inv.date) return toast.show("Credit note date can't be before the invoice date", "error");
     if (error) return toast.show(error, "error");
     if (sums.total <= 0) return toast.show("Enter what to credit", "error");

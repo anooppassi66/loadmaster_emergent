@@ -667,6 +667,26 @@ export type CreditNote = {
   createdBy?: string | null;
   createdAt: string;
   updatedAt?: string;
+  /** Local only: active refunds paid out of this CN (attached on read). */
+  refunded?: number;
+};
+
+/** Money paid back to the customer out of a credit note. */
+export type CreditNoteRefund = {
+  id: string;
+  adminId?: string | null;
+  creditNoteId: string;
+  customerId?: string | null;
+  amount: number;
+  date: string;
+  method?: string;
+  note?: string;
+  status: "active" | "cancelled";
+  cancelReason?: string;
+  cancelledAt?: string;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt?: string;
 };
 export type QuoteStatus = "draft" | "sent" | "paid";
 

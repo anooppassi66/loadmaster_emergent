@@ -18,7 +18,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { formatInvNo, getQuote, getMyAdminScope, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
+import { formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
 import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../src/InvoiceAttachmentsSheet";
@@ -229,6 +229,7 @@ export default function QuoteScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
+      cacheGstLock((s as any).gstLockedUntil);
       const missing = missingBizFields(s);
       setBizMissing(missing);
       setBiz((b) => ({
@@ -606,6 +607,15 @@ export default function QuoteScreen() {
     const legalName = (customers.find((c) => c.id === customerId)?.ledgerName || "").trim();
     // Invoices always carry the Invoice Date picked on the form.
     if (docType === "invoice" && invDate) date = invDate;
+    // GST filing lock: a filed month's invoices can't be created / edited.
+    if (docType === "invoice") {
+      const orig = editingId ? (await getQuote(editingId))?.date : undefined;
+      const lockMsg = await gstLockedMessage(date, orig);
+      if (lockMsg) {
+        toast.show(lockMsg, "error");
+        return null;
+      }
+    }
 
     // Persist to store
     const record = await saveQuote({

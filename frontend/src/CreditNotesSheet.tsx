@@ -14,7 +14,14 @@ import { buildQuoteHTML, docFileName, printPdf, shareToWhatsApp, type QuoteInput
 import { useSafeAreaInsets } from "./safeArea";
 import {
   CREDIT_REASONS,
+  cacheGstLock,
+  cancelCnRefund,
   cancelCreditNote,
+  getCustomerAllocations,
+  getCustomerBalance,
+  gstLockedMessage,
+  listCnRefunds,
+  saveCnRefund,
   formatCurrency,
   formatDate,
   formatInvNo,
@@ -23,7 +30,8 @@ import {
 } from "./store";
 import { colors, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
-import type { CreditNote, QuoteRecord } from "./types";
+import type { CreditNote, CreditNoteRefund, QuoteRecord } from "./types";
+import { useAuth } from "./auth";
 
 type Biz = QuoteInput["business"];
 
@@ -34,6 +42,7 @@ export function useBizForPdf(): Biz {
     (async () => {
       try {
         const s = await apiGetBusinessSettings(await getMyAdminScope());
+        cacheGstLock((s as any).gstLockedUntil);
         setBiz({
           name: s.businessName || "LoadMaster",
           address: s.address || "",
@@ -134,10 +143,31 @@ export function CreditNotesSheet({
     setHistory((h) => ({ ...h, [cn.id]: rows }));
   };
 
+  const { user: me } = useAuth();
+  const [refunds, setRefunds] = useState<CreditNoteRefund[]>([]);
+  // CN id → invoices its credit settled (advance adjustment, FIFO).
+  const [adjusted, setAdjusted] = useState<Record<string, { number: string; amount: number }[]>>({});
+  const [custCredit, setCustCredit] = useState(0);
+  const [refundFor, setRefundFor] = useState<CreditNote | null>(null);
+  const [refundAmt, setRefundAmt] = useState("");
+  const [refundMethod, setRefundMethod] = useState("Cash");
+  const [refundNote, setRefundNote] = useState("");
+  const [refundCancel, setRefundCancel] = useState<CreditNoteRefund | null>(null);
+
   const load = useCallback(async () => {
     if (!invoice) return;
     const all = await listCreditNotes({ includeCancelled: true });
-    setList(all.filter((c) => c.invoiceId === invoice.id));
+    const mine = all.filter((c) => c.invoiceId === invoice.id);
+    setList(mine);
+    const ids = new Set(mine.map((c) => c.id));
+    setRefunds((await listCnRefunds()).filter((r) => ids.has(r.creditNoteId)));
+    if (invoice.customerId) {
+      const [alloc, bal] = await Promise.all([getCustomerAllocations(invoice.customerId), getCustomerBalance(invoice.customerId)]);
+      const adj: Record<string, { number: string; amount: number }[]> = {};
+      for (const c of mine) adj[c.id] = (alloc.paymentAllocations[c.id] || []).map((a) => ({ number: a.number, amount: a.amount }));
+      setAdjusted(adj);
+      setCustCredit(Math.max(0, +(-bal.net).toFixed(2)));
+    }
   }, [invoice]);
   useEffect(() => {
     load();
@@ -164,6 +194,12 @@ export function CreditNotesSheet({
   const doCancel = async () => {
     const cn = cancelFor;
     if (!cn) return;
+    const lockMsg = await gstLockedMessage(cn.date);
+    if (lockMsg) {
+      toast.show(lockMsg, "error");
+      setCancelFor(null);
+      return;
+    }
     if (!cancelReason.trim()) {
       toast.show("Enter a reason to cancel", "error");
       // The sheet closes on tap — reopen it so the reason can be typed.
@@ -178,11 +214,63 @@ export function CreditNotesSheet({
     onChanged?.();
   };
 
+  const refundLeft = (cn: CreditNote) => Math.max(0, +((Number(cn.total) || 0) - (Number(cn.refunded) || 0)).toFixed(2));
+  // Only money the customer is actually owed (credit balance) can go back.
+  const maxRefund = (cn: CreditNote) => Math.min(refundLeft(cn), custCredit);
+  const openRefund = (cn: CreditNote) => {
+    setRefundAmt(String(maxRefund(cn)));
+    setRefundMethod("Cash");
+    setRefundNote("");
+    setRefundFor(cn);
+  };
+  const doRefund = async () => {
+    const cn = refundFor;
+    if (!cn) return;
+    const amt = parseFloat(refundAmt) || 0;
+    const reopen = () => setTimeout(() => setRefundFor(cn), 80);
+    if (amt <= 0) {
+      toast.show("Enter the refund amount", "error");
+      return reopen();
+    }
+    if (amt > maxRefund(cn) + 0.01) {
+      toast.show(`You can refund at most ${formatCurrency(maxRefund(cn))} (customer's credit balance)`, "error");
+      return reopen();
+    }
+    try {
+      const d = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      await saveCnRefund({
+        creditNoteId: cn.id,
+        customerId: cn.customerId || null,
+        amount: +amt.toFixed(2),
+        date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        method: refundMethod,
+        note: refundNote.trim(),
+        createdBy: me?.id || null,
+      });
+      toast.success(`Refund ${formatCurrency(amt)} recorded`);
+      setRefundFor(null);
+      await load();
+      onChanged?.();
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't record the refund", "error");
+    }
+  };
+  const doCancelRefund = async () => {
+    const r = refundCancel;
+    if (!r) return;
+    await cancelCnRefund(r.id, "Cancelled by owner");
+    toast.success("Refund cancelled");
+    setRefundCancel(null);
+    await load();
+    onChanged?.();
+  };
+
   return (
     <>
       <ActionSheet
         testID="cn-sheet"
-        visible={!!invoice && !preview && !cancelFor}
+        visible={!!invoice && !preview && !cancelFor && !refundFor && !refundCancel}
         onClose={onClose}
         closeIcon
         title={invoice ? `Credit Notes · ${formatInvNo(invoice.number)}` : ""}
@@ -227,11 +315,38 @@ export function CreditNotesSheet({
                   </View>
                 </View>
                 {off && cn.cancelReason ? <Text style={styles.sub}>Reason: {cn.cancelReason}</Text> : null}
+                {!off ? (
+                  <View style={styles.adjBox} testID={`cn-adjust-${cn.id}`}>
+                    {(adjusted[cn.id] || []).map((a) => (
+                      <Text key={a.number} style={styles.adjText}>Adjusted to {formatInvNo(a.number)} · {formatCurrency(a.amount)}</Text>
+                    ))}
+                    {(() => {
+                      const used = (adjusted[cn.id] || []).reduce((s, a) => s + a.amount, 0);
+                      const adv = +((Number(cn.total) || 0) - (Number(cn.refunded) || 0) - used).toFixed(2);
+                      return adv > 0.004 ? <Text style={[styles.adjText, { color: colors.success }]}>Customer advance · {formatCurrency(adv)}</Text> : null;
+                    })()}
+                    {refunds.filter((r) => r.creditNoteId === cn.id).map((r) => (
+                      <View key={r.id} style={styles.refundRow} testID={`cn-refund-row-${r.id}`}>
+                        <Text style={[styles.adjText, { flex: 1 }]}>
+                          Refunded {formatCurrency(r.amount)} · {r.method} · {formatDate(r.date + "T00:00:00")}
+                        </Text>
+                        {canManage ? (
+                          <Pressable testID={`cn-refund-cancel-${r.id}`} onPress={() => setRefundCancel(r)} hitSlop={10} style={styles.refundX} accessibilityLabel="Cancel refund">
+                            <Ionicons name="close-circle-outline" size={18} color={colors.error} />
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 <View style={styles.actions}>
                   <ActBtn testID={`cn-preview-${cn.id}`} icon="eye-outline" label="Preview" onPress={() => setPreview(cn)} />
                   <ActBtn testID={`cn-share-${cn.id}`} icon="logo-whatsapp" label="Share" tone={colors.success} onPress={() => share(cn)} />
                   <ActBtn testID={`cn-print-${cn.id}`} icon="print-outline" label="Print" onPress={() => print(cn)} />
                   <ActBtn testID={`cn-history-${cn.id}`} icon="time-outline" label="History" onPress={() => toggleHistory(cn)} />
+                  {canManage && !off && maxRefund(cn) > 0.004 ? (
+                    <ActBtn testID={`cn-refund-${cn.id}`} icon="cash-outline" label="Refund" tone={colors.success} onPress={() => openRefund(cn)} />
+                  ) : null}
                   {canManage && !off ? (
                     <ActBtn testID={`cn-cancel-${cn.id}`} icon="close-circle-outline" label="Cancel" tone={colors.error} onPress={() => setCancelFor(cn)} />
                   ) : null}
@@ -243,16 +358,17 @@ export function CreditNotesSheet({
                     ) : (
                       (history[cn.id] as CreditNoteAuditRow[]).map((h) => (
                         <View key={h.id} style={styles.histRow}>
-                          <View style={[styles.histDot, { backgroundColor: h.action === "cancelled" ? colors.error : colors.success }]} />
+                          <View style={[styles.histDot, { backgroundColor: h.action.includes("cancel") ? colors.error : colors.success }]} />
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text style={styles.histTitle}>
-                              {h.action === "cancelled" ? "Cancelled" : "Created"}
+                              {({ cancelled: "Cancelled", created: "Created", refunded: "Refunded", refund_cancelled: "Refund cancelled" } as Record<string, string>)[h.action] || h.action}
                               {h.byName ? ` by ${h.byName}` : ""}
                             </Text>
                             <Text style={styles.sub}>
                               {h.at ? new Date(h.at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
                               {h.action === "cancelled" && h.details?.cancelReason ? ` · ${h.details.cancelReason}` : ""}
                               {h.action === "created" && h.details?.total != null ? ` · ${formatCurrency(Number(h.details.total))}` : ""}
+                              {h.action.startsWith("refund") && h.details?.amount != null ? ` · ${formatCurrency(Number(h.details.amount))}` : ""}
                             </Text>
                           </View>
                         </View>
@@ -283,6 +399,49 @@ export function CreditNotesSheet({
           style={styles.input}
         />
       </ActionSheet>
+
+      <ActionSheet
+        testID="cn-refund-sheet"
+        visible={!!refundFor}
+        onClose={() => setRefundFor(null)}
+        title={refundFor ? `Refund from ${refundFor.number}` : ""}
+        subtitle={refundFor ? `Customer credit ${formatCurrency(custCredit)} · Max ${formatCurrency(maxRefund(refundFor))}` : undefined}
+        actions={[{ key: "ok", label: "Record Refund", ionicon: "cash-outline", tone: "brand", testID: "cn-refund-confirm", onPress: doRefund }]}
+      >
+        <TextInput
+          testID="cn-refund-amount"
+          value={refundAmt}
+          onChangeText={(t) => setRefundAmt(t.replace(/[^0-9.]/g, ""))}
+          keyboardType="decimal-pad"
+          placeholder="Refund amount"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+        />
+        <View style={styles.methodRow}>
+          {["Cash", "UPI", "Bank"].map((m) => (
+            <Pressable key={m} testID={`cn-refund-method-${m}`} onPress={() => setRefundMethod(m)} style={[styles.methodChip, refundMethod === m && styles.methodOn]}>
+              <Text style={[styles.methodText, refundMethod === m && { color: "#FFFFFF" }]}>{m}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput
+          testID="cn-refund-note"
+          value={refundNote}
+          onChangeText={setRefundNote}
+          placeholder="Note (optional)"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+        />
+      </ActionSheet>
+
+      <ActionSheet
+        testID="cn-refund-cancel-sheet"
+        visible={!!refundCancel}
+        onClose={() => setRefundCancel(null)}
+        title="Cancel this refund?"
+        subtitle={refundCancel ? `${formatCurrency(refundCancel.amount)} goes back to the customer's credit.` : undefined}
+        actions={[{ key: "ok", label: "Cancel Refund", ionicon: "close-circle-outline", tone: "danger", testID: "cn-refund-cancel-confirm", onPress: doCancelRefund }]}
+      />
 
       <Modal
         statusBarTranslucent
@@ -345,6 +504,14 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   act: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 44, borderRadius: radius.pill, backgroundColor: colors.surfaceSecondary },
   actText: { fontSize: 12, fontWeight: "800" },
+  adjBox: { gap: 4 },
+  adjText: { fontSize: 11.5, fontWeight: "700", color: colors.muted },
+  refundRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  refundX: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  methodRow: { flexDirection: "row", gap: 8, marginBottom: spacing.sm },
+  methodChip: { flex: 1, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  methodOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  methodText: { fontSize: 13, fontWeight: "800", color: colors.onSurface },
   hist: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 8, gap: 8 },
   histRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   histDot: { width: 8, height: 8, borderRadius: 4, marginTop: 5 },

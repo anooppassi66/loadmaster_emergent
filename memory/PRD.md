@@ -4554,3 +4554,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Audit History: backend `credit_note_audit` (created / cancelled, who/role/when/details), GET /api/credit-notes/audit?creditNoteId=; History timeline in CreditNotesSheet (offline fallback from CN fields).
 - Voiding an invoice with active CNs is blocked (server 409 + app alert).
 - Phase 3 backlog: refund entry, advance adjustment, GST period lock, CN on dashboard/P&L.
+
+## Credit Note Phase 3 (iteration 184, Jun 2026)
+- Refunds: collection `credit_note_refunds` (admin only, ≤ CN total; UI caps at customer credit balance), cancel only; refund reduces CN credit effect (creditNotesAsPayments = total − refunded); audit 'refunded'/'refund_cancelled'.
+- Advance adjustment: CN sheet shows "Adjusted to INV-x ₹" (FIFO allocations) + "Customer advance ₹".
+- GST filing lock: POST /api/business-settings/gst-lock (gstLockedUntil YYYY-MM, unlock needs reason, gstLockHistory). Server 409 for invoice create/edit/void/convert & CN create/cancel in locked months. UI lock bar in GST Report; app checks via gstLockedMessage (live fetch, cached fallback).
+- P&L revenue minus CN subTotal on CN date (+ hint); Dashboard "Credit Notes this month".
+- Known gap: server doesn't cap refund at customer credit balance (UI does).

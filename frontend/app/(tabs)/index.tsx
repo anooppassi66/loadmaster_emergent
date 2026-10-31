@@ -26,6 +26,9 @@ import {
   getAllCustomerBalances,
   getDashboardTotals,
   getMyAdminScope,
+  listCreditNotes,
+  listQuotes,
+  creditNotesForPnL,
   getSupervisorBalance,
   listAdmins,
   listMaterials,
@@ -58,6 +61,7 @@ import { SuperAdminCenter } from "../../src/SuperAdminCenter";
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [monthCn, setMonthCn] = useState({ count: 0, total: 0 });
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -158,6 +162,12 @@ export default function HomeScreen() {
       getActiveTenantId(),
     ]);
     setTotals(t);
+    // Credit notes issued this month (dashboard hint under the hero).
+    {
+      const ym = new Date().toISOString().slice(0, 7);
+      const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.date.startsWith(ym));
+      setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0), 0) });
+    }
     setAllCustomers(c);
     setAllPayments(pays);
     setAdmins(ads);
@@ -593,6 +603,11 @@ export default function HomeScreen() {
                 testID="home-trip-count"
               />
           </View>
+          {monthCn.count ? (
+            <Text style={styles.cnHint} testID="home-cn-month">
+              Credit Notes this month: {monthCn.count} · −{formatCurrency(monthCn.total)} (already in Total Credit)
+            </Text>
+          ) : null}
           </>
           )}
         </LinearGradient>
@@ -1604,6 +1619,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: spacing.xs,
   },
+  cnHint: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, fontWeight: "700", marginTop: 10, textAlign: "center" },
   netHint: {
     color: "#94A3B8",
     fontSize: 12,

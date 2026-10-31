@@ -495,6 +495,9 @@ export type CreditNoteAuditRow = {
 };
 export const apiCreditNoteAudit = (creditNoteId: string) =>
   api.get<CreditNoteAuditRow[]>(`/credit-notes/audit?creditNoteId=${encodeURIComponent(creditNoteId)}`);
+/** Lock GST-filed months up to `lockedUntil` ("YYYY-MM", "" = unlock all). */
+export const apiSetGstLock = (lockedUntil: string, reason: string, adminId?: string | null) =>
+  api.post<any>(`/business-settings/gst-lock${adminId ? `?adminId=${encodeURIComponent(adminId)}` : ""}`, { lockedUntil, reason });
 
 
 

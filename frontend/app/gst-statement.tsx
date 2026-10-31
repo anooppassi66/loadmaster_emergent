@@ -17,6 +17,7 @@ import { useToast } from "../src/Toast";
 import { useSyncedLoader } from "../src/sync";
 import {
   CREDIT_REASONS,
+  cacheGstLock,
   formatCurrency,
   formatDate,
   getMyAdminScope,
@@ -26,7 +27,8 @@ import {
 import type { CreditNote, QuoteRecord } from "../src/types";
 import { CreditNotesSheet } from "../src/CreditNotesSheet";
 import { useAuth } from "../src/auth";
-import { apiGetBusinessSettings } from "../src/api";
+import { apiGetBusinessSettings, apiSetGstLock } from "../src/api";
+import { ActionSheet } from "../src/ActionSheet";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
@@ -121,6 +123,39 @@ export default function GstStatementScreen() {
   const [cns, setCns] = useState<CreditNote[]>([]);
   const [cnInvoice, setCnInvoice] = useState<QuoteRecord | null>(null);
   const { user: me } = useAuth();
+  // GST filing lock ("YYYY-MM" inclusive, "" = open).
+  const [gstLock, setGstLock] = useState("");
+  const [lockHistory, setLockHistory] = useState<{ from: string; to: string; reason?: string; byName?: string; at: string }[]>([]);
+  const [lockSheet, setLockSheet] = useState(false);
+  const [lockPick, setLockPick] = useState("");
+  const [lockReason, setLockReason] = useState("");
+  const isOwner = me?.role === "admin" || me?.role === "super_admin";
+  const lockMonths = useMemo(() => {
+    const out: string[] = [];
+    const d = new Date();
+    for (let i = 1; i <= 12; i++) {
+      const x = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      out.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`);
+    }
+    return out;
+  }, []);
+  const saveLock = async () => {
+    const unlocking = !!gstLock && (!lockPick || lockPick < gstLock);
+    if (unlocking && !lockReason.trim()) {
+      toast.show("Enter a reason to unlock a filed month", "error");
+      setTimeout(() => setLockSheet(true), 80);
+      return;
+    }
+    try {
+      const s = await apiSetGstLock(lockPick, lockReason.trim(), await getMyAdminScope());
+      setGstLock(s.gstLockedUntil || "");
+      cacheGstLock(s.gstLockedUntil || "");
+      setLockHistory((s.gstLockHistory || []).slice().reverse());
+      toast.success(lockPick ? `GST locked up to ${monthLabel(lockPick)}` : "GST lock removed");
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't update the lock (needs internet)", "error");
+    }
+  };
   const [biz, setBiz] = useState({
     name: "LoadMaster",
     address: "",
@@ -136,6 +171,10 @@ export default function GstStatementScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
+      const lock = (s as any).gstLockedUntil || "";
+      cacheGstLock(lock);
+      setGstLock(lock);
+      setLockHistory(((s as any).gstLockHistory || []).slice().reverse());
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || "",
@@ -639,6 +678,24 @@ export default function GstStatementScreen() {
           </View>
         </View>
 
+        {/* GST filing lock */}
+        <Pressable
+          testID="gst-lock-bar"
+          disabled={!isOwner}
+          onPress={() => {
+            setLockPick(gstLock || lockMonths[0]);
+            setLockReason("");
+            setLockSheet(true);
+          }}
+          style={styles.lockBar}
+        >
+          <Ionicons name={gstLock ? "lock-closed" : "lock-open-outline"} size={18} color={gstLock ? colors.error : colors.muted} />
+          <Text style={styles.lockBarText} testID="gst-lock-status">
+            {gstLock ? `GST filed & locked up to ${monthLabel(gstLock)}` : "No GST month locked"}
+          </Text>
+          {isOwner ? <Text style={styles.lockBarBtn}>{gstLock ? "Change" : "Lock"}</Text> : null}
+        </Pressable>
+
         {/* Credit Notes (GSTR-1 CDNR / CDNUR) */}
         {creditNotes.length ? (
           <View style={styles.cnBlock} testID="gst-cn-section">
@@ -769,6 +826,49 @@ export default function GstStatementScreen() {
         canManage={me?.role === "admin" || me?.role === "super_admin"}
       />
 
+      <ActionSheet
+        testID="gst-lock-sheet"
+        visible={lockSheet}
+        onClose={() => setLockSheet(false)}
+        closeIcon
+        title="GST Filing Lock"
+        subtitle="Invoices & credit notes dated up to the picked month can't be created, edited, voided or cancelled."
+        actions={[{ key: "save", label: lockPick ? `Lock up to ${monthLabel(lockPick)}` : "Remove Lock", ionicon: "lock-closed-outline", tone: "brand", testID: "gst-lock-save", onPress: saveLock }]}
+      >
+        <View style={styles.lockChips}>
+          <Pressable testID="gst-lock-none" onPress={() => setLockPick("")} style={[styles.lockChip, !lockPick && styles.lockChipOn]}>
+            <Text style={[styles.lockChipText, !lockPick && { color: "#FFFFFF" }]}>No lock</Text>
+          </Pressable>
+          {lockMonths.map((m) => (
+            <Pressable key={m} testID={`gst-lock-${m}`} onPress={() => setLockPick(m)} style={[styles.lockChip, lockPick === m && styles.lockChipOn]}>
+              <Text style={[styles.lockChipText, lockPick === m && { color: "#FFFFFF" }]}>{monthLabel(m)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {gstLock && (!lockPick || lockPick < gstLock) ? (
+          <TextInput
+            testID="gst-lock-reason"
+            value={lockReason}
+            onChangeText={setLockReason}
+            placeholder="Reason to unlock (required)"
+            placeholderTextColor={colors.muted}
+            style={styles.lockInput}
+          />
+        ) : null}
+        {lockHistory.length ? (
+          <View style={{ gap: 4, marginBottom: spacing.sm }} testID="gst-lock-history">
+            <Text style={styles.lockHistTitle}>HISTORY</Text>
+            {lockHistory.slice(0, 6).map((h, i) => (
+              <Text key={i} style={styles.lockHistText}>
+                {new Date(h.at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · {h.to ? `Locked to ${monthLabel(h.to)}` : "Unlocked"}
+                {h.byName ? ` · ${h.byName}` : ""}
+                {h.reason ? ` · ${h.reason}` : ""}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+      </ActionSheet>
+
       {/* Invoice GST detail sheet */}
       <Modal
         statusBarTranslucent
@@ -885,6 +985,16 @@ export default function GstStatementScreen() {
 
 const styles = StyleSheet.create({
   cnBlock: { marginBottom: spacing.sm },
+  lockBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, minHeight: 52, marginBottom: spacing.md },
+  lockBarText: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurface },
+  lockBarBtn: { fontSize: 13, fontWeight: "800", color: colors.brandPrimary },
+  lockChips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.md },
+  lockChip: { paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, justifyContent: "center" },
+  lockChipOn: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  lockChipText: { fontSize: 12.5, fontWeight: "700", color: colors.onSurface },
+  lockInput: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 14, color: colors.onSurface, marginBottom: spacing.md },
+  lockHistTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
+  lockHistText: { fontSize: 11.5, fontWeight: "600", color: colors.muted },
   cnSummary: { backgroundColor: colors.errorBg, borderRadius: 14, padding: spacing.md, marginBottom: spacing.sm, gap: 6 },
   cnSumText: { fontSize: 12, fontWeight: "700", color: colors.error },
   cnNetRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

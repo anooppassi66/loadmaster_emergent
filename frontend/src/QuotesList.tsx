@@ -15,7 +15,7 @@ import { AppText as Text, AppTextInput as TextInput } from "./AppText";
 import { useSafeAreaInsets } from "./safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
-import { creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
+import { cacheGstLock, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
@@ -139,6 +139,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
+      cacheGstLock((s as any).gstLockedUntil);
       setBizMissing(missingBizFields(s));
       setBizLoaded(true);
       setBiz((b) => ({
@@ -435,11 +436,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const att = { key: "attach", label: "POD / Bill Attachments", ionicon: "attach-outline", tone: "brand" as const, testID: `qh-attach-${rec.id}`, onPress: run(setAttRec) };
     const voidA = me?.role !== "supervisor"
       ? [{ key: "void", label: "Void Invoice", ionicon: "ban-outline", tone: "danger" as const, testID: `qh-void-${rec.id}`,
-          onPress: run((r) =>
-            credited.get(r.id)
-              ? appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then void the invoice.`, [{ text: "OK" }])
-              : setVoidRec(r),
-          ) }]
+          onPress: run(async (r) => {
+            const lockMsg = await gstLockedMessage(r.date);
+            if (lockMsg) return appAlert("GST month locked", lockMsg, [{ text: "OK" }]);
+            if (credited.get(r.id))
+              appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then void the invoice.`, [{ text: "OK" }]);
+            else setVoidRec(r);
+          }) }]
       : [];
     // Credit Notes (Admin only) — never on drafts / void invoices.
     const isOwner = me?.role === "admin" || me?.role === "super_admin";
