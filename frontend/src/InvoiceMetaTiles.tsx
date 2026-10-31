@@ -8,7 +8,9 @@ type Tile = { icon: string; label: string; value: string; bg: string; fg: string
 /** Icon + label + value info tiles for an invoice card (date, GSTIN).
  *  On very narrow phones the GSTIN tile drops to its own full-width line. */
 export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Date" }: { date: string; gstin?: string; testID?: string; dateLabel?: string }) {
-  const narrow = useWindowDimensions().width < 340;
+  // Below ~360dp the date + full GSTIN can't share one line without
+  // truncating, so the GSTIN drops to its own full-width line instead.
+  const narrow = useWindowDimensions().width < 360;
   const tiles: Tile[] = [
     { icon: "calendar-outline", label: dateLabel, value: date, bg: colors.brandTertiary, fg: colors.brandPrimary },
   ];
@@ -21,7 +23,7 @@ export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Dat
     <View testID={testID}>
       <View style={styles.row}>
         {tiles.map((t, i) => (
-          <View key={t.label} style={[styles.tileWrap, i > 0 && styles.sep, i === 0 && styles.noShrink]}>
+          <View key={t.label} style={[styles.tileWrap, i > 0 && styles.sep, i === 0 ? styles.noShrink : styles.grow]}>
             <TileView t={t} />
           </View>
         ))}
@@ -43,7 +45,15 @@ function TileView({ t }: { t: Tile }) {
       </View>
       <View style={styles.textCol}>
         <Text style={styles.label} numberOfLines={1}>{t.label}</Text>
-        <Text style={[styles.value, t.mono && { fontFamily: monoFont }]} numberOfLines={1}>{t.value}</Text>
+        <Text
+          style={[styles.value, t.mono && styles.mono]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
+          {t.value}
+        </Text>
       </View>
     </View>
   );
@@ -51,13 +61,15 @@ function TileView({ t }: { t: Tile }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", marginTop: 12 },
-  tileWrap: { flexShrink: 1, minWidth: 0, paddingRight: 10 },
+  tileWrap: { flexShrink: 1, minWidth: 0, paddingRight: 8 },
   noShrink: { flexShrink: 0 },
-  sep: { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 10 },
+  grow: { flex: 1, paddingRight: 0 },
+  sep: { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 8 },
   gstLine: { marginTop: 10 },
-  tile: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
-  iconBox: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  textCol: { flexShrink: 1, minWidth: 0 },
+  tile: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
+  iconBox: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  textCol: { flex: 1, minWidth: 0 },
   label: { fontSize: 10, color: colors.muted, fontWeight: "600" },
   value: { fontSize: 12, color: colors.onSurface, fontWeight: "700", marginTop: 1 },
+  mono: { fontFamily: monoFont, fontSize: 11.5, letterSpacing: -0.2 },
 });
