@@ -820,7 +820,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     style={styles.itemsBlock}
                     testID={`qh-items-${rec.id}`}
                   >
-                    {rec.items.slice(0, 3).map((it, i) => {
+                    {rec.items.map((it, i) => {
                       const gross =
                         (Number(it.qty) || 0) * (Number(it.rate) || 0);
                       return (
@@ -841,25 +841,19 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             ) : null}
                           </View>
                           <View style={styles.itemRight}>
+                            <Text style={styles.itemQty}>
+                              {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
+                            </Text>
                             <Text
                               style={styles.itemAmt}
                               testID={`qh-item-${rec.id}-${i}-amt`}
                             >
                               {formatCurrency(gross)}
                             </Text>
-                            <Text style={styles.itemQty}>
-                              {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
-                            </Text>
                           </View>
                         </View>
                       );
                     })}
-                    {rec.items.length > 3 ? (
-                      <Text style={styles.itemsMore}>
-                        + {rec.items.length - 3} more item
-                        {rec.items.length - 3 === 1 ? "" : "s"}
-                      </Text>
-                    ) : null}
                   </View>
                 ) : null}
 
@@ -1402,7 +1396,7 @@ const styles = StyleSheet.create({
     minWidth: 22,
     marginTop: 1,
   },
-  itemRight: { alignItems: "flex-end", flexShrink: 0 },
+  itemRight: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, flexShrink: 0 },
   itemName: {
     fontSize: 13,
     color: colors.onSurface,
@@ -1413,7 +1407,7 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     fontFamily: monoFont,
     fontWeight: "600",
-    marginTop: 1,
+    marginTop: 1.5,
   },
   itemAmt: {
     fontSize: 12.5,
@@ -1421,12 +1415,7 @@ const styles = StyleSheet.create({
     fontFamily: monoFont,
     fontWeight: "800",
     textAlign: "right",
-  },
-  itemsMore: {
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "700",
-    marginTop: 2,
+    minWidth: 78,
   },
   itemDesc: { fontSize: 11, color: colors.muted, fontWeight: "500", marginTop: 1 },
   previewHead: {

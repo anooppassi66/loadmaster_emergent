@@ -4524,3 +4524,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Line Items section header removed (iteration 180): items always visible; header = drag, #N, cube icon, full name (wraps), qty × rate + blue amount, chevron.
 - Invoices list (QuotesList.tsx): items block now shown for invoices too (up to 3 items: name, description, qty × rate, amount; +N more).
 - Invoice card: Items tile removed (Date + GSTIN side by side); items rows show #N, name, description, amount over qty × rate.
+- Invoice card item rows: #N | name (+desc) | qty × rate | amount; all items listed, totals below.
