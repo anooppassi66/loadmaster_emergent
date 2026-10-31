@@ -5,13 +5,12 @@ import { colors, monoFont } from "./theme";
 
 type Tile = { icon: string; label: string; value: string; bg: string; fg: string; mono?: boolean; testID?: string };
 
-/** Icon + label + value info tiles for an invoice card (date, items, GSTIN).
- *  On narrow phones the GSTIN tile drops to its own full-width line. */
-export function InvoiceMetaTiles({ date, items, gstin, testID, dateLabel = "Invoice Date" }: { date: string; items: number; gstin?: string; testID?: string; dateLabel?: string }) {
-  const narrow = useWindowDimensions().width < 480;
+/** Icon + label + value info tiles for an invoice card (date, GSTIN).
+ *  On very narrow phones the GSTIN tile drops to its own full-width line. */
+export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Date" }: { date: string; gstin?: string; testID?: string; dateLabel?: string }) {
+  const narrow = useWindowDimensions().width < 340;
   const tiles: Tile[] = [
     { icon: "calendar-outline", label: dateLabel, value: date, bg: colors.brandTertiary, fg: colors.brandPrimary },
-    { icon: "cube-outline", label: "Items", value: `${String(items).padStart(2, "0")} Item${items === 1 ? "" : "s"}`, bg: colors.successBg, fg: colors.success },
   ];
   const gstTile: Tile | null = gstin
     ? { icon: "document-text-outline", label: "GSTIN", value: gstin, bg: "#F3E8FF", fg: "#7C3AED", mono: true, testID: testID && `${testID}-gstin` }

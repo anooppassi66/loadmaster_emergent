@@ -808,7 +808,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       testID={`qh-meta-${rec.id}`}
                       dateLabel={isInvoice ? "Invoice Date" : "Quote Date"}
                       date={formatDate(rec.date + "T00:00:00")}
-                      items={rec.items.length}
                       gstin={rec.billToGstin || undefined}
                     />
 
@@ -826,10 +825,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         (Number(it.qty) || 0) * (Number(it.rate) || 0);
                       return (
                         <View style={styles.itemRow} key={i}>
+                          <Text style={styles.itemIdx}>#{i + 1}</Text>
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Text
-                              style={[styles.itemName, { flex: 0 }]}
-                              numberOfLines={1}
+                              style={styles.itemName}
+                              numberOfLines={2}
                               testID={`qh-item-${rec.id}-${i}-name`}
                             >
                               {it.name || it.description || "Item"}
@@ -840,15 +840,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                               </Text>
                             ) : null}
                           </View>
-                          <Text style={styles.itemQty}>
-                            {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
-                          </Text>
-                          <Text
-                            style={styles.itemAmt}
-                            testID={`qh-item-${rec.id}-${i}-amt`}
-                          >
-                            {formatCurrency(gross)}
-                          </Text>
+                          <View style={styles.itemRight}>
+                            <Text
+                              style={styles.itemAmt}
+                              testID={`qh-item-${rec.id}-${i}-amt`}
+                            >
+                              {formatCurrency(gross)}
+                            </Text>
+                            <Text style={styles.itemQty}>
+                              {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
+                            </Text>
+                          </View>
                         </View>
                       );
                     })}
@@ -1386,16 +1388,23 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    gap: 4,
+    gap: 8,
   },
   itemRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: spacing.sm,
   },
-  itemName: {
-    flex: 1,
+  itemIdx: {
     fontSize: 12,
+    fontWeight: "900",
+    color: colors.brandPrimary,
+    minWidth: 22,
+    marginTop: 1,
+  },
+  itemRight: { alignItems: "flex-end", flexShrink: 0 },
+  itemName: {
+    fontSize: 13,
     color: colors.onSurface,
     fontWeight: "700",
   },
@@ -1404,13 +1413,13 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceSecondary,
     fontFamily: monoFont,
     fontWeight: "600",
+    marginTop: 1,
   },
   itemAmt: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: colors.onSurface,
     fontFamily: monoFont,
     fontWeight: "800",
-    minWidth: 82,
     textAlign: "right",
   },
   itemsMore: {
