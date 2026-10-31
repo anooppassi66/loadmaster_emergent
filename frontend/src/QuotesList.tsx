@@ -292,6 +292,24 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     open: false,
     html: "",
   });
+  const showVoidInfo = (rec: QuoteRecord) => {
+    const when = rec.voidedAt
+      ? new Date(rec.voidedAt).toLocaleString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      : "—";
+    appAlert(
+      `${formatInvNo(rec.number)} is VOID`,
+      [
+        `Void Date: ${when}`,
+        `Reason: ${rec.voidReason || "—"}`,
+        `Customer: ${rec.billToName || "—"}`,
+        `Invoice Date: ${formatDate(rec.date + "T00:00:00")}`,
+        `Original Amount: ${formatCurrency(Number(rec.total) || 0)}`,
+        "This invoice is kept for the record and excluded from all totals.",
+      ].join("\n"),
+      [{ text: "OK" }],
+    );
+  };
+
   const openPreview = (rec: QuoteRecord) => {
     setPreview({ open: true, html: buildQuoteHTML(buildInput(rec)), rec });
   };
@@ -743,7 +761,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
               >
                 {/* Row 1: customer on the left, status on the right */}
                 <View style={styles.cardTop}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.custRow}>
                     {rec.customerId ? (
                       <Pressable
                         testID={`qh-cust-link-${rec.id}`}
@@ -755,13 +773,23 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         <Text style={[styles.rowCust, styles.custLinkText, styles.custTopText]} numberOfLines={1}>
                           {rec.billToName}
                         </Text>
-                        <Ionicons name="chevron-forward" size={15} color={colors.brandPrimary} style={styles.custLinkIcon} />
+                        <Ionicons name="chevron-forward" size={14} color={colors.brandPrimary} style={styles.custLinkIcon} />
                       </Pressable>
                     ) : (
                       <Text style={[styles.rowCust, styles.custTopText]} numberOfLines={1}>
                         {rec.billToName}
                       </Text>
                     )}
+                    <Text style={styles.rowNumber} numberOfLines={1} testID={`qh-number-${rec.id}`}>
+                      {formatInvNo(rec.number)}
+                    </Text>
+                    {fixedType !== "invoice" || rec.billOfSupply ? (
+                      <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
+                        <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
+                          {isInvoice ? (rec.billOfSupply ? "BOS" : "INVOICE") : "QUOTE"}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
@@ -785,6 +813,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           {rec.voided ? "VOID" : isDraft ? (winW < 400 ? "DRAFT" : "DRAFT · NOT SENT") : ps ? ps.label : statusLabel}
                         </Text>
                       </Pressable>
+                  {rec.voided ? (
+                    <Pressable
+                      testID={`qh-void-info-${rec.id}`}
+                      onPress={() => showVoidInfo(rec)}
+                      hitSlop={10}
+                      style={styles.voidInfoBtn}
+                      accessibilityLabel="Void details"
+                    >
+                      <Ionicons name="information-circle-outline" size={20} color={colors.error} />
+                    </Pressable>
+                  ) : null}
                   <Pressable
                     testID={`qh-more-${rec.id}`}
                     onPress={() => setMenuRec(rec)}
@@ -797,16 +836,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 </View>
                 {/* Row 2: thin divider, then number (+ doc type when useful) */}
                 <View style={styles.custDivider} />
-                <View style={styles.numRow}>
-                  <Text style={styles.rowNumber} numberOfLines={1}>{formatInvNo(rec.number)}</Text>
-                  {fixedType !== "invoice" || rec.billOfSupply ? (
-                    <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
-                      <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
-                        {isInvoice ? (rec.billOfSupply ? (winW < 400 ? "BOS" : "BILL OF SUPPLY") : "INVOICE") : "QUOTE"}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
                     <InvoiceMetaTiles
                       testID={`qh-meta-${rec.id}`}
                       dateLabel={isInvoice ? "Invoice Date" : "Quote Date"}
@@ -876,11 +905,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 ) : null}
 
-                {rec.voided ? (
-                  <Text style={styles.voidReason} numberOfLines={2} testID={`qh-void-reason-${rec.id}`}>
-                    VOID{rec.voidedAt ? ` on ${formatDate(rec.voidedAt)}` : ""}: {rec.voidReason || "—"}
-                  </Text>
-                ) : null}
                 {/* Footer: Total | Due on the left, actions on the right */}
                 <View style={styles.cardFoot}>
                   <View style={styles.amtRow}>
@@ -1282,16 +1306,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.sm,
   },
-  numRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minWidth: 0,
-  },
   rowNumber: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.muted,
     fontFamily: monoFont,
     letterSpacing: 0.4,
   },
@@ -1469,10 +1487,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
-  custTop: { marginTop: 0 },
-  custTopText: { fontSize: 16, fontWeight: "900" },
+  custTop: { marginTop: 0, flexShrink: 1 },
+  custTopText: { fontSize: 14.5, fontWeight: "900" },
+  custRow: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
+  voidInfoBtn: { width: 32, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -4 },
   custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 10, marginBottom: 8 },
-  voidReason: { fontSize: 11.5, fontWeight: "700", color: colors.error, marginTop: spacing.sm },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },
   bizBanner: {
