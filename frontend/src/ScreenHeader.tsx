@@ -12,12 +12,15 @@ import { colors, radius, spacing } from "./theme";
 
 export function ScreenHeader({
   title,
+  titleBadge,
   subtitle,
   right,
   testID,
   fallbackHref = "/(tabs)",
 }: {
   title: string;
+  /** Small badge shown right after the title (e.g. GST status). */
+  titleBadge?: React.ReactNode;
   subtitle?: string;
   right?: React.ReactNode;
   testID?: string;
@@ -46,14 +49,17 @@ export function ScreenHeader({
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            style={[styles.title, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
-            numberOfLines={narrow && title.length > 14 ? 2 : 1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text
+              style={[styles.title, { flexShrink: 1 }, narrow && title.length > 14 ? { fontSize: 15, lineHeight: 18 } : null]}
+              numberOfLines={narrow && title.length > 14 ? 2 : 1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
+              {title}
+            </Text>
+            {titleBadge}
+          </View>
           {subtitle ? (
             <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
@@ -88,5 +94,6 @@ const styles = StyleSheet.create({
   },
   backText: { color: "#fff", fontSize: 26, marginTop: -4 },
   title: { color: "#fff", fontSize: 18, fontWeight: "800" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   subtitle: { color: "#CBD5E1", fontSize: 12, marginTop: 2 },
 });

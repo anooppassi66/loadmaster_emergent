@@ -59,7 +59,7 @@ import type {
   Vehicle,
 } from "../../src/types";
 import { ScreenHeader } from "../../src/ScreenHeader";
-import { CustomerDetailsCard } from "../../src/CustomerDetailsCard";
+import { CustomerDetailsCard, isGstCustomer } from "../../src/CustomerDetailsCard";
 import { computeDebitStatus, type DebitStatus } from "../../src/ledgerStatus";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
@@ -901,10 +901,7 @@ export default function CustomerLedgerScreen() {
    *  the detailed trip columns (site, qty, rate) instead of Status.
    *  Driven by the Customer Type field; legacy customers without it fall
    *  back to GSTIN presence. */
-  const isGstCust =
-    customer?.customerType != null
-      ? customer.customerType === "gst"
-      : !!((customer?.gstin || "").trim());
+  const isGstCust = isGstCustomer(customer);
 
   /** Open the convert modal — preselects every uninvoiced trip. */
   const openConvertModal = () => {
@@ -1189,6 +1186,18 @@ export default function CustomerLedgerScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={customer?.name || "Customer"}
+        titleBadge={
+          customer ? (
+            <View
+              testID="ledger-header-gst-badge"
+              style={[styles.hdrGstBadge, isGstCust ? styles.hdrGstOn : styles.hdrGstOff]}
+            >
+              <Text style={[styles.hdrGstText, { color: isGstCust ? "#BFDBFE" : "#CBD5E1" }]}>
+                {isGstCust ? "GST" : "NON-GST"}
+              </Text>
+            </View>
+          ) : null
+        }
         subtitle={customer?.phone || "Statement"}
         right={
           <View style={styles.headerActions}>
@@ -3171,6 +3180,16 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
+  hdrGstBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  hdrGstOn: { borderColor: "#60A5FA", backgroundColor: "rgba(59,130,246,0.22)" },
+  hdrGstOff: { borderColor: "rgba(203,213,225,0.6)", backgroundColor: "rgba(255,255,255,0.08)" },
+  hdrGstText: { fontSize: 10, fontWeight: "900", letterSpacing: 0.5 },
   summary: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
