@@ -146,7 +146,6 @@ export default function QuoteScreen() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   // Page sections: editing opens on the items; a new doc starts on details.
   const [detailsOpen, setDetailsOpen] = useState(!params.editId);
-  const [itemsOpen, setItemsOpen] = useState(true);
   const [showCust, setShowCust] = useState(false);
   const [pickerLineIdx, setPickerLineIdx] = useState<number | null>(null);
   // If editing, keep the existing record id + number so we can persist updates
@@ -493,7 +492,6 @@ export default function QuoteScreen() {
             ? "rate must be > 0"
             : null;
       if (err) {
-        setItemsOpen(true);
         setOpenIdx(i); // open the item that needs fixing
         return `Item #${i + 1}: ${err}`;
       }
@@ -972,14 +970,7 @@ export default function QuoteScreen() {
           />
           </CollapsibleSection>
 
-          <CollapsibleSection
-            testID="quote-items"
-            icon="cube-outline"
-            title={`Line Items (${lines.length})`}
-            summary={`Total ₹${totals.total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-            open={itemsOpen}
-            onToggle={() => setItemsOpen((o) => !o)}
-          >
+          <View style={{ height: spacing.xs }} />
           {lines.map((l, idx) => {
             const amt =
               (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
@@ -1014,17 +1005,19 @@ export default function QuoteScreen() {
                       <Ionicons name="cube-outline" size={18} color={colors.brandPrimary} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.lineName} numberOfLines={1}>
+                      <Text style={styles.lineName}>
                         {l.name.trim() || "Select material"}
                       </Text>
-                      <Text style={styles.lineSub} numberOfLines={1}>
-                        {`${l.qty || 0} × ₹${l.rate || 0}`}
-                      </Text>
+                      <View style={styles.lineSubRow}>
+                        <Text style={styles.lineSub}>
+                          {`${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
+                        </Text>
+                        {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
+                        <Text style={styles.lineHeadAmt} numberOfLines={1} adjustsFontSizeToFit testID={`quote-line-${idx}-amount`}>
+                          ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </Text>
+                      </View>
                     </View>
-                    {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
-                    <Text style={styles.lineHeadAmt} numberOfLines={1} adjustsFontSizeToFit testID={`quote-line-${idx}-amount`}>
-                      ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </Text>
                     <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
                   </Pressable>
                 </View>
@@ -1197,7 +1190,6 @@ export default function QuoteScreen() {
             <Ionicons name="add-circle-outline" size={18} color={colors.brandPrimary} />
             <Text style={styles.addLineText}>Add another item</Text>
           </Pressable>
-          </CollapsibleSection>
 
           {/* Totals preview */}
           <View style={styles.totalsCard}>
@@ -1488,7 +1480,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   lineName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  lineSub: { fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, marginTop: 2, fontFamily: monoFont },
+  lineSubRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
+  lineSub: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, fontFamily: monoFont },
   lineBody: {
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
@@ -1550,14 +1543,12 @@ const styles = StyleSheet.create({
   },
   row2: { flexDirection: "row" },
   lineHeadAmt: {
-    flexShrink: 1,
-    maxWidth: "45%",
+    flexShrink: 0,
     textAlign: "right",
     fontFamily: monoFont,
     fontSize: 14,
     fontWeight: "900",
     color: colors.brandPrimary,
-    marginHorizontal: spacing.sm,
   },
   lineHeadActions: { flexDirection: "row", alignItems: "center" },
   lineIconBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
