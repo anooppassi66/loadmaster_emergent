@@ -741,17 +741,27 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 style={[styles.card, { borderLeftColor: stripeColor }]}
                 testID={`qh-row-${rec.id}`}
               >
-                {/* Row 1: number (+ doc type when useful) on the left, status on the right */}
+                {/* Row 1: customer on the left, status on the right */}
                 <View style={styles.cardTop}>
-                  <View style={styles.numRow}>
-                    <Text style={styles.rowNumber} numberOfLines={1}>{formatInvNo(rec.number)}</Text>
-                    {fixedType !== "invoice" || rec.billOfSupply ? (
-                      <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
-                        <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
-                          {isInvoice ? (rec.billOfSupply ? (winW < 400 ? "BOS" : "BILL OF SUPPLY") : "INVOICE") : "QUOTE"}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    {rec.customerId ? (
+                      <Pressable
+                        testID={`qh-cust-link-${rec.id}`}
+                        onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}`)}
+                        hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}
+                        style={[styles.custLink, styles.custTop]}
+                        accessibilityRole="link"
+                      >
+                        <Text style={[styles.rowCust, styles.custLinkText, styles.custTopText]} numberOfLines={1}>
+                          {rec.billToName}
                         </Text>
-                      </View>
-                    ) : null}
+                        <Ionicons name="chevron-forward" size={15} color={colors.brandPrimary} style={styles.custLinkIcon} />
+                      </Pressable>
+                    ) : (
+                      <Text style={[styles.rowCust, styles.custTopText]} numberOfLines={1}>
+                        {rec.billToName}
+                      </Text>
+                    )}
                   </View>
                       <Pressable
                         testID={`qh-status-${rec.id}`}
@@ -785,25 +795,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     <Ionicons name="ellipsis-vertical" size={16} color={colors.onSurfaceSecondary} />
                   </Pressable>
                 </View>
-                {/* Row 2: customer (full width) + date · GSTIN · items */}
-                    {rec.customerId ? (
-                      <Pressable
-                        testID={`qh-cust-link-${rec.id}`}
-                        onPress={() => router.push(`/customer/${rec.customerId}?highlight=${rec.id}`)}
-                        hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}
-                        style={styles.custLink}
-                        accessibilityRole="link"
-                      >
-                        <Text style={[styles.rowCust, styles.custLinkText]} numberOfLines={1}>
-                          {rec.billToName}
-                        </Text>
-                        <Ionicons name="chevron-forward" size={13} color={colors.brandPrimary} style={styles.custLinkIcon} />
-                      </Pressable>
-                    ) : (
-                      <Text style={styles.rowCust} numberOfLines={1}>
-                        {rec.billToName}
+                {/* Row 2: thin divider, then number (+ doc type when useful) */}
+                <View style={styles.custDivider} />
+                <View style={styles.numRow}>
+                  <Text style={styles.rowNumber} numberOfLines={1}>{formatInvNo(rec.number)}</Text>
+                  {fixedType !== "invoice" || rec.billOfSupply ? (
+                    <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
+                      <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
+                        {isInvoice ? (rec.billOfSupply ? (winW < 400 ? "BOS" : "BILL OF SUPPLY") : "INVOICE") : "QUOTE"}
                       </Text>
-                    )}
+                    </View>
+                  ) : null}
+                </View>
                     <InvoiceMetaTiles
                       testID={`qh-meta-${rec.id}`}
                       dateLabel={isInvoice ? "Invoice Date" : "Quote Date"}
@@ -857,13 +860,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                         <View style={styles.itemsSum} testID={`qh-items-sum-${rec.id}`}>
                           <View style={styles.sumRow}>
                             <Text style={styles.sumLabel}>
-                              {rec.billOfSupply ? "Items Total" : "Items Total (excl. GST)"}
+                              Items Total Amount
                             </Text>
                             <Text style={styles.sumVal}>{formatCurrency(sub)}</Text>
                           </View>
                           {rec.billOfSupply ? null : (
                             <View style={styles.sumRow}>
-                              <Text style={styles.sumLabel}>GST</Text>
+                              <Text style={styles.sumLabel}>GST Amount</Text>
                               <Text style={styles.sumVal}>{formatCurrency(gst)}</Text>
                             </View>
                           )}
@@ -882,7 +885,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 <View style={styles.cardFoot}>
                   <View style={styles.amtRow}>
                     <View style={styles.amtCol}>
-                      <Text style={styles.rowTotalLabel}>TOTAL</Text>
+                      <Text style={styles.rowTotalLabel}>GRAND TOTAL</Text>
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
@@ -921,7 +924,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                   {(() => {
                     const n = rec.documentType === "invoice" ? invoiceAttachmentCount(rec, allTrips) : 0;
-                    return n > 0 ? (
+                    return rec.documentType === "invoice" ? (
                       <Pressable
                         testID={`qh-attach-chip-${rec.id}`}
                         onPress={() => setAttRec(rec)}
@@ -1280,14 +1283,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   numRow: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     minWidth: 0,
   },
   rowNumber: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "900",
     color: colors.onSurface,
     fontFamily: monoFont,
@@ -1467,6 +1469,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   custLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", maxWidth: "100%", marginTop: 8 },
+  custTop: { marginTop: 0 },
+  custTopText: { fontSize: 16, fontWeight: "900" },
+  custDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginTop: 10, marginBottom: 8 },
   voidReason: { fontSize: 11.5, fontWeight: "700", color: colors.error, marginTop: spacing.sm },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },

@@ -4527,3 +4527,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice card item rows: #N | name (+desc) | qty × rate | amount; all items listed, totals below.
 - Invoice card items now match customer View Items layout (name/desc/qty×rate left, amount right, dividers, Items Total excl. GST + GST).
 - Invoice card items: #N serial restored before name.
+- Invoice card: customer name on top + divider, number below; attachment chip always on invoices; labels Items Total Amount / GST Amount / GRAND TOTAL.
