@@ -1,23 +1,20 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { AppText as Text } from "./AppText";
 import { colors, monoFont } from "./theme";
 
 type Tile = { icon: string; label: string; value: string; bg: string; fg: string; mono?: boolean; testID?: string };
 
 /** Icon + label + value info tiles for an invoice card (date, GSTIN).
- *  On very narrow phones the GSTIN tile drops to its own full-width line. */
+ *  Always shown side by side on one row; values shrink to fit, never wrap. */
 export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Date" }: { date: string; gstin?: string; testID?: string; dateLabel?: string }) {
-  // Below ~360dp the date + full GSTIN can't share one line without
-  // truncating, so the GSTIN drops to its own full-width line instead.
-  const narrow = useWindowDimensions().width < 360;
   const tiles: Tile[] = [
     { icon: "calendar-outline", label: dateLabel, value: date, bg: colors.brandTertiary, fg: colors.brandPrimary },
   ];
   const gstTile: Tile | null = gstin
     ? { icon: "document-text-outline", label: "GSTIN", value: gstin, bg: "#F3E8FF", fg: "#7C3AED", mono: true, testID: testID && `${testID}-gstin` }
     : null;
-  if (gstTile && !narrow) tiles.push(gstTile);
+  if (gstTile) tiles.push(gstTile);
 
   return (
     <View testID={testID}>
@@ -28,11 +25,6 @@ export function InvoiceMetaTiles({ date, gstin, testID, dateLabel = "Invoice Dat
           </View>
         ))}
       </View>
-      {gstTile && narrow ? (
-        <View style={styles.gstLine}>
-          <TileView t={gstTile} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -65,7 +57,6 @@ const styles = StyleSheet.create({
   noShrink: { flexShrink: 0 },
   grow: { flex: 1, paddingRight: 0 },
   sep: { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 8 },
-  gstLine: { marginTop: 10 },
   tile: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
   iconBox: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   textCol: { flex: 1, minWidth: 0 },
