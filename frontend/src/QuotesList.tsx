@@ -1012,7 +1012,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </Text>
                     </View>
                     {rec.documentType === "invoice" && credited.get(rec.id) ? (
-                      <Pressable testID={`qh-cn-chip-${rec.id}`} onPress={() => setCnRec(rec)} hitSlop={10} style={[styles.ledRow, styles.ledTapRow]} accessibilityLabel="Credit notes">
+                      <Pressable testID={`qh-cn-chip-${rec.id}`} onPress={() => setCnRec(rec)} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }} style={[styles.ledRow, styles.ledTapRow]} accessibilityLabel="Credit notes">
                         <Text style={styles.ledLabelLink} numberOfLines={2}>{winW < 360 ? "Less: CN ›" : "Less: Credit Note ›"}</Text>
                         <Text style={styles.ledValCn} numberOfLines={1}>
                           − {formatCurrency(creditedNet.get(rec.id) || 0)}
@@ -1435,25 +1435,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 6,
+    paddingVertical: 8,
+    gap: 2,
   },
-  ledRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 22 },
-  ledTapRow: { minHeight: 36 },
+  ledRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 20 },
+  // Compact row; hitSlop on the Pressable keeps the tap target large.
+  ledTapRow: { minHeight: 20 },
   ledLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   ledLabelStrong: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "800", color: colors.onSurface },
   ledLabelLink: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "700", color: colors.error },
   ledValStrong: { flexShrink: 0, fontWeight: "900", color: colors.brandPrimary, fontFamily: monoFont, textAlign: "right" },
   ledValCn: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.error, fontFamily: monoFont, textAlign: "right" },
   ledValPaid: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.successStrong, fontFamily: monoFont, textAlign: "right" },
-  ledDueRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, marginTop: 2 },
+  ledDueRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 6, marginTop: 4 },
   ledDueLabel: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "800", color: colors.error },
   actRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginTop: 10 },
   cardFoot: {
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    paddingTop: 12,
-    marginTop: 12,
+    paddingTop: 8,
+    marginTop: 8,
   },
   dueText: { flexShrink: 0, fontSize: 15, fontWeight: "900", color: colors.error, fontFamily: monoFont, textAlign: "right" },
   previewBtn: {
@@ -1505,9 +1506,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     marginTop: 10,
-    gap: 6,
+    gap: 2,
   },
   itemIdx: {
     fontSize: 13,
@@ -1516,7 +1517,7 @@ const styles = StyleSheet.create({
     minWidth: 24,
     alignSelf: "flex-start",
   },
-  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 22 },
+  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 20 },
   sumLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   sumVal: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.onSurface, fontFamily: monoFont, textAlign: "right" },
   itemName: {

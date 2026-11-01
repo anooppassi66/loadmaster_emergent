@@ -1,0 +1,21 @@
+{
+  "summary": "Visual and computed-style check of the compact invoice-card totals panels on /invoices (Task admin) at 390px and 320px, using 3 seeded TEST193 invoices (2 with CN). Both qh-items-sum-<id> and qh-amt-panel-<id> now have padding 8px 14px, row gap 2px and rows 20px tall. The Balance Due row is 26px at 390 and 24px at 320 (paddingTop 6 + marginTop 4 plus the divider). Pixel heights at 390px: items-sum 58px (2 rows); amt-panel 112px on CN cards (Grand Total / Less: CN / Received / Balance Due) and 68px on the no-CN card (Grand Total / Balance Due). At 320px: items-sum 58px; amt-panel 110px with CN and 66px without. Tapping qh-cn-chip opens cn-sheet with the correct CNs. No overflow at 390 or 320: document scrollWidth equals viewport width and no leaf node has scrollWidth > clientWidth. Amounts are unchanged: 10,500 − 1,100 − 3,000 = 6,400; crore card 11,79,97,640.01 − 12,34,567.89 − 76,54,321.12 = 10,91,08,751.00; plain card 1,050 = 1,050. The label shows 'Less: CN ›' below 360px. Seed data cleaned (0 TEST193 docs remain). Deprecated packages: none checked/changed in this style-only pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/invoices card - Less: CN row", "issues": ["The qh-cn-chip row is only 20px tall. On web preview, react-native-web ignores Pressable hitSlop: a tap 6px below the row did not open the sheet, so the web tap target is 20px, well under 44px. On native, hitSlop top/bottom 12 gives about 44px. Optional: add paddingVertical with a negative margin, or accept this for web."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter193_invoice_card.py"],
+  "action_items": ["(Optional, low) The Less: CN tap target is 20px on web because RNW does not support hitSlop. Only fix this if web taps matter."],
+  "critical_code_review_comments": ["The amtPanel and itemsSum styles (QuotesList.tsx:1434, 1505) are duplicated except for marginTop. These could be shared, but the duplication is minor."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Seeded via seed_iter193_invoice_card.py seed, then cleaned (verified 0 quotes/customers/CNs/payments with the TEST193_ prefix).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login with testIDs login-phone / login-pin / login-submit after setting localStorage gsm:device_id=e2e-test-device-1 (Task 6363636363 / 2288). Seed and clean with: cd /app/backend/tests && python seed_iter193_invoice_card.py seed|clean. Note: hitSlop has no effect on web, so test it on native only."
+}
