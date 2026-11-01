@@ -1727,7 +1727,7 @@ export type QuoteInput = {
   dueDate?: string;
   /** Already settled against this invoice (from the ledger) → Balance Due = total − paid. */
   amountPaid?: number;
-  /** Credit notes applied to this invoice (shown as "Less: Credit Note …"). */
+  /** Credit notes applied to this invoice (summed into one "Credit Balance" line). */
   credits?: { number: string; amount: number }[];
   /** Customer's advance / credit balance after this invoice (shown when > 0). */
   creditBalance?: number;
@@ -2042,11 +2042,9 @@ export function buildQuoteHTML(input: QuoteInput): string {
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">${cn ? "Total Credit" : "Total"}</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice && !input.voided ? (() => {
-          const credits = (input.credits || []).filter((c) => c.amount > 0.004);
-          const creditSum = credits.reduce((s, c) => s + c.amount, 0);
-          const payMade = Math.max(0, +((input.amountPaid || 0) - creditSum).toFixed(2));
-          return `${credits.map((c) => `<tr><td class="k">Less: Credit Note ${esc(c.number)}</td><td class="v">(−) ${fmt(c.amount)}</td></tr>`).join("")}
-        ${payMade > 0.004 ? `<tr><td class="k">Payment Made</td><td class="v">(−) ${fmt(payMade)}</td></tr>` : ""}`;
+          // All credit notes as one "Credit Balance" line; payments are not itemised.
+          const creditSum = (input.credits || []).filter((c) => c.amount > 0.004).reduce((s, c) => s + c.amount, 0);
+          return creditSum > 0.004 ? `<tr><td class="k">Credit Balance</td><td class="v">(−) ${fmt(creditSum)}</td></tr>` : "";
         })() : ""}
         ${isInvoice && !input.voided ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
         ${isInvoice && !input.voided && (input.creditBalance || 0) > 0.004 ? `<tr><td class="k">Customer Credit Balance</td><td class="v">₹${fmt(input.creditBalance || 0)}</td></tr>` : ""}
