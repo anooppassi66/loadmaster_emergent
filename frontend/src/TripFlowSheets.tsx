@@ -201,10 +201,6 @@ export function StartTripSheet({
   const [purchaseQty, setPurchaseQty] = useState("");
   const [purchaseRate, setPurchaseRate] = useState("");
   const [purchasePhotos, setPurchasePhotos] = useState<string[]>([]);
-  // Weight unit toggle — the same control the Add Trip page renders on
-  // its PURCHASE QUANTITY card. Storage stays ton-based, so a kg entry
-  // is converted with the page's own math before saving.
-  const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving trip...");
   // Inline red errors for required fields — set on Start Trip press,
@@ -273,8 +269,6 @@ export function StartTripSheet({
     } else {
       setBhattaAmt("");
     }
-    // Trips are stored in tons, so the sheet always opens on M.Ton.
-    setWeightUnit("ton");
     setErrors({});
     setBusy(false);
     setCapturingGps(false);
@@ -356,7 +350,6 @@ export function StartTripSheet({
         lpLng,
         purchaseQty,
         purchaseRate,
-        weightUnit,
         purchasePhotos,
         paymentSource,
       };
@@ -376,7 +369,6 @@ export function StartTripSheet({
     lpLng,
     purchaseQty,
     purchaseRate,
-    weightUnit,
     purchasePhotos,
     paymentSource,
   ]);
@@ -403,7 +395,6 @@ export function StartTripSheet({
         if (d.lpLng != null) setLpLng(d.lpLng);
         if (d.purchaseQty != null) setPurchaseQty(d.purchaseQty);
         if (d.purchaseRate != null) setPurchaseRate(d.purchaseRate);
-        if (d.weightUnit) setWeightUnit(d.weightUnit);
         if (Array.isArray(d.purchasePhotos) && d.purchasePhotos.length)
           setPurchasePhotos(d.purchasePhotos);
         if (d.paymentSource) setPaymentSource(d.paymentSource);
@@ -516,28 +507,6 @@ export function StartTripSheet({
     }
   }, [capturingGps, toast]);
 
-  // Same unit-switch math as the Add Trip page (qty ×1000 / ÷1000, rate
-  // scaled inversely so the total stays unchanged) — here it converts
-  // only the purchase pair because the sheet has no sale fields.
-  const switchPurchaseUnit = useCallback(
-    (next: "ton" | "kg") => {
-      if (next === weightUnit) return;
-      const qtyFactor = next === "kg" ? 1000 : 1 / 1000;
-      const rateFactor = next === "kg" ? 1 / 1000 : 1000;
-      const conv = (v: string, f: number) => {
-        const n = parseFloat(v);
-        if (isNaN(n) || n === 0) return v;
-        const r = n * f;
-        // Avoid float artefacts like 25.900000000000002
-        return String(Math.round(r * 10000) / 10000);
-      };
-      setPurchaseQty((v) => conv(v, qtyFactor));
-      setPurchaseRate((v) => conv(v, rateFactor));
-      setWeightUnit(next);
-    },
-    [weightUnit],
-  );
-
   const onStart = useCallback(async () => {
     if (!trip || busy) return;
     const drvId = lockDriver?.id ?? driverId;
@@ -561,23 +530,8 @@ export function StartTripSheet({
     }
     setBusy(true);
     try {
-      // Convert kg-typed values into the canonical ton pair — identical
-      // math to the Add Trip page's toTonPair (storage always speaks
-      // tons so ledgers / P&L / PDFs stay consistent).
-      const pq = parseFloat(purchaseQty);
-      const pr = parseFloat(purchaseRate);
-      const purchaseTonsQty =
-        weightUnit === "ton"
-          ? purchaseQty
-          : isNaN(pq)
-            ? ""
-            : String(+(pq / 1000).toFixed(4));
-      const purchaseTonsRate =
-        weightUnit === "ton"
-          ? purchaseRate
-          : isNaN(pr)
-            ? ""
-            : String(+(pr * 1000).toFixed(4));
+      const purchaseTonsQty = purchaseQty;
+      const purchaseTonsRate = purchaseRate;
       await updateTrip(trip.id, {
         date: new Date(`${dateKey}T00:00:00`).toISOString(),
         vehicleId,
@@ -649,7 +603,6 @@ export function StartTripSheet({
     lpName,
     purchaseQty,
     purchaseRate,
-    weightUnit,
     purchasePhotos,
     paymentSource,
     startedBy,
@@ -812,8 +765,6 @@ export function StartTripSheet({
           setPurchaseRate(v);
           setErrors((e) => ({ ...e, purchaseRate: undefined }));
         }}
-        weightUnit={weightUnit}
-        onSwitchUnit={switchPurchaseUnit}
         purchasePhotos={purchasePhotos}
         onChangePurchasePhotos={setPurchasePhotos}
         qtyError={errors.purchaseQty}

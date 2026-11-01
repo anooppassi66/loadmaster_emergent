@@ -191,47 +191,6 @@ export default function AddTripScreen() {
     total: 0,
     count: 0,
   });
-  // Weight unit toggle — affects how the user TYPES quantity + rate.
-  // Storage always stays metric-ton based (quantity in tons, rate in
-  // ₹/ton) so ledgers, P&L and PDFs remain comparable across trips.
-  const [weightUnit, setWeightUnit] = useState<"ton" | "kg">("ton");
-  // Switch the display unit and convert the in-flight numbers in place
-  // so the user doesn't lose what they just typed.
-  const switchUnit = useCallback(
-    (next: "ton" | "kg") => {
-      if (next === weightUnit) return;
-      const qtyFactor = next === "kg" ? 1000 : 1 / 1000;
-      // Rate scales INVERSELY (₹/ton → ₹/kg divides by 1000) so the
-      // total amount (qty × rate) stays unchanged.
-      const rateFactor = next === "kg" ? 1 / 1000 : 1000;
-      const conv = (v: string, f: number) => {
-        const n = parseFloat(v);
-        if (isNaN(n) || n === 0) return v;
-        const r = n * f;
-        // Avoid float artefacts like 25.900000000000002
-        return String(Math.round(r * 10000) / 10000);
-      };
-      setPurchaseQty((v) => conv(v, qtyFactor));
-      setPurchaseRate((v) => conv(v, rateFactor));
-      setQty((v) => conv(v, qtyFactor));
-      setRate((v) => conv(v, rateFactor));
-      setWeightUnit(next);
-    },
-    [weightUnit],
-  );
-  // Convert a user-typed qty + rate pair to the stored ton-based pair.
-  const toTonPair = useCallback(
-    (q: string, r: string) => {
-      if (weightUnit === "ton") return { qty: q, rate: r };
-      const qn = parseFloat(q);
-      const rn = parseFloat(r);
-      return {
-        qty: isNaN(qn) ? "" : String(+(qn / 1000).toFixed(4)),
-        rate: isNaN(rn) ? "" : String(+(rn * 1000).toFixed(4)),
-      };
-    },
-    [weightUnit],
-  );
   // Payment source: whose cash paid the seller for this trip's purchase.
   // Only surfaced to supervisors — admins & super admins treat all trips
   // as "admin_paid" implicitly (no advance ledger to deduct from).
@@ -309,7 +268,6 @@ export default function AddTripScreen() {
       rate,
       purchaseQty,
       purchaseRate,
-      weightUnit,
       dateText,
       saleQtyManual,
       // Keeps "+ Add Expenses" links valid after a draft restore.
@@ -348,8 +306,6 @@ export default function AddTripScreen() {
       if (d.purchaseQty !== undefined) setPurchaseQty(String(d.purchaseQty));
       if (d.purchaseRate !== undefined)
         setPurchaseRate(String(d.purchaseRate));
-      if (d.weightUnit !== undefined)
-        setWeightUnit(d.weightUnit as "ton" | "kg");
       if (d.dateText !== undefined) setDateText(String(d.dateText));
       if (d.saleQtyManual !== undefined) setSaleQtyManual(!!d.saleQtyManual);
       if (typeof d.newTripId === "string" && d.newTripId) setNewTripId(d.newTripId);
@@ -961,11 +917,8 @@ export default function AddTripScreen() {
             : existingStatus || "published"
           : "published";
     const amount = hideSale ? 0 : saleAmount;
-    // Weight unit toggle: convert the user-typed kg values into the
-    // canonical tons + ₹/ton pair before persisting. Storage always
-    // speaks tons so downstream ledgers/PDFs stay consistent.
-    const saleTons = toTonPair(qty, rate);
-    const purchaseTons = toTonPair(purchaseQty, purchaseRate);
+    const saleTons = { qty, rate };
+    const purchaseTons = { qty: purchaseQty, rate: purchaseRate };
     // DC persistence rule (client spec, Oct 2026): the typed/previewed
     // serial is saved ONLY when this save lands the trip in a DC-worthy
     // state (admin's direct "published" save / "completed"). Draft,
@@ -1670,8 +1623,6 @@ export default function AddTripScreen() {
               if (errors.purchaseRate)
                 setErrors((e) => ({ ...e, purchaseRate: undefined }));
             }}
-            weightUnit={weightUnit}
-            onSwitchUnit={switchUnit}
             purchasePhotos={purchasePhotos}
             onChangePurchasePhotos={setPurchasePhotos}
             qtyError={errors.purchaseQuantity}
@@ -1835,7 +1786,7 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-qty"
                   icon="scale-outline"
-                  label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
+                  label="Quantity (Ton) *"
                   placeholder="0.00"
                   value={qty}
                   onChangeText={(v) => {
@@ -1855,7 +1806,7 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-rate"
                   icon="pricetag-outline"
-                  label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
+                  label="Rate (₹/Ton) *"
                   placeholder="0.00"
                   value={rate}
                   onChangeText={(v) => {

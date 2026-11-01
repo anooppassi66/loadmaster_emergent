@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend check of removing the M.Ton/KG toggle and the auto-decimal from quantity entry on Add Trip and the Loading (Start Trip) sheet. Viewport 390x844, logged in as admin Task. ALL PASS. 1) /add-trip: weight-unit-toggle, unit-ton and unit-kg do not exist, and the text 'M.Ton' does not appear. Labels read 'Quantity (Ton) *' and 'Rate (₹/Ton) *' on both the purchase and sale sides. 2) Typing into add-trip-purchase-qty one key at a time keeps exactly what is typed: '2', '20', '33900', '33.900', '0.5' and '12.345'. The sale qty (add-trip-qty) copies the purchase value each time. Once the sale qty is edited by hand it also keeps exactly what is typed ('33900' and '2'). Total Cost = qty x rate: 33.900x500 = ₹16,950.00 and 33900x500 = ₹1,69,50,000.00. 3) Saved a TEST trip (site TEST_QtySite) with purchase 33900 @ 7.77 and sale rate 8.88. The 'Trip Added Successfully' popup showed. MongoDB stored purchaseQuantity=33900.0, quantity=33900.0 and purchaseRate=7.77, so there is no /1000 conversion. 4) Loading sheet: temporarily set the TEST trip to status=new, then opened it from Trip Overview (trip-loading-<id>). start-trip-sheet shows the PURCHASE QUANTITY card with no toggle. Qty entry keeps '2', '20', '33900' and '33.900', and 33.900x10 = ₹339.00. The sheet save was NOT tested because it needs a vehicle and a map loading point. The TEST trip was then deleted from the DB.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional cleanup: remove the stale comments that still mention the 'M.Ton/KG unit toggle' and 'kg→ton conversion' in /app/frontend/src/PurchaseQuantityCard.tsx:5-11, /app/frontend/app/add-trip.tsx:1604-1608 and /app/frontend/src/TripFlowSheets.tsx:~754."
+  ],
+  "critical_code_review_comments": [
+    "PurchaseQuantityCard passes onChangePurchaseQty straight through with no formatting. add-trip.tsx sends parseFloat(purchaseQty) and TripFlowSheets sends Number(purchaseQty), with no unit conversion. Correct.",
+    "When an existing trip is opened for edit, the qty is loaded with String(t.purchaseQuantity), so a typed '33.900' comes back as '33.9'. The value is the same; this is only display, and expected because the value is stored as a number.",
+    "The inputs do not strip non-numeric characters (for example '2.3.4' or ','). This relies on keyboardType=decimal-pad, and validation uses parseFloat, which takes the leading number. Minor."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created one TEST trip (id tmvxwxdstsmtyoh, siteLandmark TEST_QtySite) through the UI, then deleted it from MongoDB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, reload, tap ra-open-login, log in 6363636363/2288. Open screens in-app with history.pushState + popstate. Use ':visible' selectors. Pickers: click the SelectRow testID, then '[data-testid^=picker-option-]'. On Add Trip, the first option in the site picker is 'Type new location…', which turns add-trip-site into a text input. Trip Overview had 0 new/pending trips for Task, so to reach the Loading sheet set a TEST trip's status to 'new' (with today's date) and click trip-loading-<id>. Trips live in the db.trips collection."
+}

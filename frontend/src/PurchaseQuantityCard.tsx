@@ -32,28 +32,10 @@ import {
   type SupplierPaymentInfo,
 } from "./SupplierPayFlow";
 
-/**
- * M.Ton quantity auto-decimal — lorries are weighed in two-digit
- * tonnage, so the decimal point lands after the first two digits as
- * the user types: 23900 → 23.900  12500 → 12.500  2350 → 23.50.
- * Extra digits keep flowing after the decimal point. Applies ONLY to
- * the M.Ton Quantity input — KG mode and the Rate field stay plain
- * numeric entry.
- */
-function formatTonQuantity(raw: string): string {
-  let digits = raw.replace(/\D/g, "");
-  // A leading zero only clutters the integer part once decimals begin.
-  if (digits.length > 2) digits = digits.replace(/^0+/, "") || "0";
-  if (digits.length <= 2) return digits;
-  return `${digits.slice(0, 2)}.${digits.slice(2)}`;
-}
-
 export function PurchaseQuantityCard({purchaseQty,
   purchaseRate,
   onChangePurchaseQty,
   onChangePurchaseRate,
-  weightUnit,
-  onSwitchUnit,
   purchasePhotos,
   onChangePurchasePhotos,
   qtyError,
@@ -72,8 +54,6 @@ export function PurchaseQuantityCard({purchaseQty,
   purchaseRate: string;
   onChangePurchaseQty: (v: string) => void;
   onChangePurchaseRate: (v: string) => void;
-  weightUnit: "ton" | "kg";
-  onSwitchUnit: (next: "ton" | "kg") => void;
   purchasePhotos: string[];
   onChangePurchasePhotos: (next: string[]) => void;
   qtyError?: string;
@@ -147,44 +127,6 @@ export function PurchaseQuantityCard({purchaseQty,
             />
           </Pressable>
         </View>
-        {/* Weight unit toggle — applied to BOTH purchase & sale so
-            a supervisor thinking in KG doesn't have to switch twice. */}
-        <View style={styles.unitToggle} testID="weight-unit-toggle">
-          <Pressable
-            testID="unit-ton"
-            onPress={() => onSwitchUnit("ton")}
-            style={[
-              styles.unitToggleBtn,
-              weightUnit === "ton" && styles.unitToggleBtnActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.unitToggleText,
-                weightUnit === "ton" && styles.unitToggleTextActive,
-              ]}
-            >
-              M.Ton
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="unit-kg"
-            onPress={() => onSwitchUnit("kg")}
-            style={[
-              styles.unitToggleBtn,
-              weightUnit === "kg" && styles.unitToggleBtnActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.unitToggleText,
-                weightUnit === "kg" && styles.unitToggleTextActive,
-              ]}
-            >
-              KG
-            </Text>
-          </Pressable>
-        </View>
       </View>
       {/* Helper copy — hidden by default, shown only while the
           ⓘ icon on the PURCHASE QUANTITY badge is toggled on. */}
@@ -213,16 +155,11 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-qty"
             icon={withIcons ? "scale-outline" : undefined}
-            label={weightUnit === "kg" ? "Quantity (KG) *" : "Quantity (Ton) *"}
+            label="Quantity (Ton) *"
             placeholder="0.00"
             value={purchaseQty}
-            onChangeText={(v) =>
-              onChangePurchaseQty(
-                // M.Ton entry auto-places the decimal after the first
-                // two digits (23900 → 23.900). KG entry is untouched.
-                weightUnit === "ton" ? formatTonQuantity(v) : v,
-              )
-            }
+            // Plain entry — exactly what the user types (2 → 2, 33900 → 33900).
+            onChangeText={onChangePurchaseQty}
             keyboardType="decimal-pad"
             mono
             error={qtyError}
@@ -233,7 +170,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-rate"
             icon={withIcons ? "pricetag-outline" : undefined}
-            label={weightUnit === "kg" ? "Rate (₹/KG) *" : "Rate (₹/Ton) *"}
+            label="Rate (₹/Ton) *"
             placeholder="0.00"
             value={purchaseRate}
             onChangeText={onChangePurchaseRate}
@@ -317,31 +254,6 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: "800",
     letterSpacing: 0.8,
-  },
-  unitToggle: {
-    flexDirection: "row",
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 999,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  unitToggleBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  unitToggleBtnActive: {
-    backgroundColor: colors.brandPrimary,
-  },
-  unitToggleText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.onSurfaceSecondary,
-    letterSpacing: 0.3,
-  },
-  unitToggleTextActive: {
-    color: "#FFFFFF",
   },
   groupHint: {
     color: colors.muted,
