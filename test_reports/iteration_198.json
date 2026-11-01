@@ -1,0 +1,20 @@
+{
+  "summary": "Quick check of the Invoices page as Task (6363636363) at 390px and 320px. HEADER: qh-gst-statement is gone and no 'GST Report' text appears. The header has only the back button, the title with its record count, and the green E-Way button (qh-eway-bills); tapping E-Way opens /eway-bills. Manage → manage-gst-statement still opens /gst-statement. ITEMS SUMMARY: tested on 4 seeded TEST198 invoices. (a) Intra-state: rows Items Total ₹10,000 / CGST ₹250 / SGST ₹250 (qh-cgst-/qh-sgst- present, qh-igst- absent), which add up to the Grand Total of ₹10,500. (b) Inter-state: rows Items Total ₹10,000 / IGST ₹500 (only qh-igst-), which add up to ₹10,500. (c) Bill of Supply: Items Total ₹10,000 only, with no tax rows; Grand Total is ₹10,000. (d) Old record with the cgst/sgst/igst fields removed from the DB: GST is halved into CGST ₹250 / SGST ₹250. AT 320px: page scrollWidth is 320, so it never scrolls sideways; no text inside the summary panel overflows; the E-Way button stays visible. All seeded data was cleaned up (0 TEST198 docs left).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Invoices header", "issues": ["The E-Way button is 81x31px, below the 44px minimum height. hitSlop=8 brings the tap area up to about 47px, so this is acceptable."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter198_gst_split.py"],
+  "action_items": [],
+  "critical_code_review_comments": ["QuotesList.tsx:1025: for old records, an odd-paise GST total halved into CGST/SGST could show values rounded to .005 each. This is cosmetic only."],
+  "updated_files": ["/app/backend/tests/seed_iter198_gst_split.py (new seed/clean script)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST198_inv0..3 and TEST198_c0..3 (intra / inter / BOS / legacy) were created and then removed with `python seed_iter198_gst_split.py clean`.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Seed script /app/backend/tests/seed_iter198_gst_split.py [seed|clean] creates 4 invoices for admin Task: intra, inter (IGST), BOS, and a legacy record with the split fields unset. Expand a card by tapping qh-compact-<id>; only one card is expanded at a time.",
+  "rca_of_issue": ""
+}

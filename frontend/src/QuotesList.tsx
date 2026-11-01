@@ -590,17 +590,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 <Text style={styles.headerNewBtnText}>E-Way</Text>
               </Pressable>
             ) : null}
-            {fixedType === "invoice" ? (
-              <Pressable
-                testID="qh-gst-statement"
-                onPress={() => router.push("/gst-statement")}
-                hitSlop={8}
-                style={styles.headerInvBtn}
-              >
-                <Ionicons name="stats-chart-outline" size={16} color="#fff" />
-                <Text style={styles.headerNewBtnText}>GST Report</Text>
-              </Pressable>
-            ) : null}
             {fixedType !== "quote" && fixedType !== "invoice" ? (
               <Pressable
                 testID="qh-new-invoice"
@@ -1028,12 +1017,22 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                             </Text>
                             <Text style={styles.sumVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatCurrency(sub)}</Text>
                           </View>
-                          {rec.billOfSupply ? null : (
-                            <View style={styles.sumRow}>
-                              <Text style={styles.sumLabel} numberOfLines={1}>{rec.igstAmount ? "IGST" : "GST"}</Text>
-                              <Text style={styles.sumVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatCurrency(gst)}</Text>
-                            </View>
-                          )}
+                          {rec.billOfSupply ? null : (() => {
+                            // Old records may lack the split → halve the GST.
+                            const igst = Number(rec.igstAmount) || 0;
+                            const cg = Number(rec.cgstAmount) || 0;
+                            const sg = Number(rec.sgstAmount) || 0;
+                            const split = igst || cg || sg ? null : gst / 2;
+                            const rows: [string, number][] = igst
+                              ? [["IGST", igst]]
+                              : [["CGST", split ?? cg], ["SGST", split ?? sg]];
+                            return rows.map(([lbl, v]) => (
+                              <View key={lbl} style={styles.sumRow} testID={`qh-${lbl.toLowerCase()}-${rec.id}`}>
+                                <Text style={styles.sumLabel} numberOfLines={1}>{lbl}</Text>
+                                <Text style={styles.sumVal} numberOfLines={1}>{formatCurrency(v)}</Text>
+                              </View>
+                            ));
+                          })()}
                         </View>
                       );
                     })()}
