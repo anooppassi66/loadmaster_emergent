@@ -1754,7 +1754,7 @@ export default function CustomerLedgerScreen() {
                                   <Text style={styles.itemQty} numberOfLines={2}>{it.description}</Text>
                                 ) : null}
                                 <Text style={styles.itemQty}>
-                                  {`${Number(it.qty) || 0} × ${formatCurrency(Number(it.rate) || 0)}`}
+                                  {`QTY: ${Number(it.qty) || 0} × ${formatCurrency(Number(it.rate) || 0)}`}
                                 </Text>
                               </View>
                               <Text style={styles.itemAmt}>
@@ -2145,7 +2145,7 @@ export default function CustomerLedgerScreen() {
                   : isInv
                     ? `${formatInvNo(row.number)}`
                     : `${materialName(row.materialId, row.materialName)}${
-                        row.quantity ? ` (QTY: ${row.quantity} × ${row.rate ?? "—"})` : ""
+                        row.quantity ? ` (QTY: ${row.quantity} × ${row.rate != null ? formatCurrency(Number(row.rate) || 0) : "—"})` : ""
                       }`;
                 const line2 = isPay
                   ? (() => {

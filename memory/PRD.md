@@ -4590,3 +4590,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Materials: Description placeholder now 'Enter material description' (optional).
 - Removed 'Ton' unit everywhere in trip/ledger/transaction displays → 'QTY: x × ₹rate'; input labels 'Quantity *' / 'Rate (₹) *'; invoice PDF qty no forced decimals.
 - QTY format extended: All Trips (GST/Non-GST) cards + sheet, statement PDF rows, invoice card items, customer report (MT removed, raw qty). Rates via formatCurrency.
+- Customer page invoice card items now 'QTY: x × ₹rate'.
