@@ -4588,3 +4588,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Draft Exit Fix: quote.tsx stops form-draft autosave once the doc is saved (editingId), and useFormDraft deletes the draft when enabled flips off — saved invoice/quote data no longer resurrects into the next new form. Tested iteration_205.
 - Add Trip: removed M.Ton/KG toggle + auto-decimal qty formatting (PurchaseQuantityCard, add-trip, TripFlowSheets). Qty is stored exactly as typed in Ton. Tested iteration_206.
 - Materials: Description placeholder now 'Enter material description' (optional).
+- Removed 'Ton' unit everywhere in trip/ledger/transaction displays → 'QTY: x × ₹rate'; input labels 'Quantity *' / 'Rate (₹) *'; invoice PDF qty no forced decimals.
+- QTY format extended: All Trips (GST/Non-GST) cards + sheet, statement PDF rows, invoice card items, customer report (MT removed, raw qty). Rates via formatCurrency.

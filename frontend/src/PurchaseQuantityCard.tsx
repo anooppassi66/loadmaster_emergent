@@ -155,7 +155,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-qty"
             icon={withIcons ? "scale-outline" : undefined}
-            label="Quantity (Ton) *"
+            label="Quantity *"
             placeholder="0.00"
             value={purchaseQty}
             // Plain entry — exactly what the user types (2 → 2, 33900 → 33900).
@@ -170,7 +170,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-rate"
             icon={withIcons ? "pricetag-outline" : undefined}
-            label="Rate (₹/Ton) *"
+            label="Rate (₹) *"
             placeholder="0.00"
             value={purchaseRate}
             onChangeText={onChangePurchaseRate}

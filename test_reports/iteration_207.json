@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only check that the 'Ton' unit is gone (mobile 390x844, admin Task). Temporary TEST_QTY_* data was used: 2 trips on customer mvw3w5u6-lr6v9h2 (Twins Canduer), sale 23.6×700 and 1×7500, purchase 23.6×590 and 1×7500, plus a driver advance for Paramesh. All of it has been deleted. Customer ledger trip cards show 'QTY: 23.6 × ₹700.00' and 'QTY: 1 × ₹7,500.00'. The Convert-to-GST-Invoice picker shows '01/11/2026  QTY: 23.6 × ₹700.00'. Driver advance ledger (/supervisor-balance/<id>?type=driver) purchase rows show 'QTY: 23.6 × ₹590.00' and 'QTY: 1 × ₹7,500.00'. On Add Trip and Edit Trip, the Purchase and Sale cards both use the labels 'Quantity *' and 'Rate (₹) *', and the edit inputs keep the raw values 1 and 23.6. No 'Ton', 'M.Ton' or 'MT' text appeared on: customer ledger, expanded invoice items, Convert picker, Add Trip (including after tapping the info icons), Edit Trip, All Trips (Non-GST and GST tabs plus the trip sheet), the Advances page and the driver balance page. No '23.60' or '1.00 ×' appeared anywhere. The invoice PDF qty cell is now `${it.qty}` (toFixed removed); verified by code review only.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips tab ((tabs)/trips.tsx:1373, :695-697) and the ledger statement PDF (src/pdf.ts:220, :231)", "issues": ["Low priority, possibly intentional: these show '(23.6 × 700)' and 'Purchase/Sale 23.6 × ₹700 = …' without the 'QTY:' prefix or ₹ formatting. They contain no 'Ton', but they do not follow the 'QTY: x × ₹rate' format the user asked for in 'Trip'. Commit 2deadd5 set this All Trips format on purpose, so confirm with the user before changing it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: decide whether the All Trips card '(qty × rate)', the trip sheet 'Purchase/Sale qty × ₹rate' rows and the statement PDF '(qty×rate)' should also use the 'QTY: x × ₹rate' format.",
+    "Optional cleanup: stale comments still mention the 'M.Ton/KG toggle' (add-trip.tsx:1606, TripFlowSheets.tsx:11/755, PurchaseQuantityCard.tsx:5/10)."
+  ],
+  "critical_code_review_comments": ["The changes are text-only and minimal (customer/[id].tsx:1599, :2821; supervisor-balance/[id].tsx:301; PurchaseQuantityCard.tsx:158/173; add-trip.tsx:1789/1809; pdf.ts:1845). No 'Ton' string literals remain in UI code."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_QTY_trip1, TEST_QTY_trip2 (db.trips) and TEST_QTY_exp1 (db.expenses, Driver Advance for driver mvsxykav-ag8us34) were created and then deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Customer mvw3w5u6-lr6v9h2 has no visible standalone trips: they are invoiced (invoicedInInvoiceId) or tombstoned (deleted:true). If you copy a trip doc, unset invoiced* and deleted. Driver wallet deductions show only when db.expenses has a 'Driver Advance' row for that driverId on the same date, and the trip has paymentSource='advance' and advanceWalletDriverId=<driverId>."
+}

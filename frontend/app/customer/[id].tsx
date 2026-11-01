@@ -1596,7 +1596,7 @@ export default function CustomerLedgerScreen() {
                                   never repeated here (client request). */}
                               {row.quantity ? (
                                 <Text style={styles.cardSub} numberOfLines={1}>
-                                  {`${row.quantity} Ton × ${formatCurrency(row.rate)}`}
+                                  {`QTY: ${row.quantity} × ${formatCurrency(row.rate)}`}
                                 </Text>
                               ) : null}
                               {(() => {
@@ -2145,7 +2145,7 @@ export default function CustomerLedgerScreen() {
                   : isInv
                     ? `${formatInvNo(row.number)}`
                     : `${materialName(row.materialId, row.materialName)}${
-                        row.quantity ? ` (${row.quantity}×${row.rate ?? "—"})` : ""
+                        row.quantity ? ` (QTY: ${row.quantity} × ${row.rate ?? "—"})` : ""
                       }`;
                 const line2 = isPay
                   ? (() => {
@@ -2818,7 +2818,7 @@ export default function CustomerLedgerScreen() {
                           {materialName(t.materialId, t.materialName)}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>
-                          {formatDate(t.date)}  Qty {t.quantity} × {formatCurrency(t.rate)}
+                          {formatDate(t.date)}  QTY: {t.quantity} × {formatCurrency(t.rate)}
                         </Text>
                       </View>
                       <Text

@@ -1786,7 +1786,7 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-qty"
                   icon="scale-outline"
-                  label="Quantity (Ton) *"
+                  label="Quantity *"
                   placeholder="0.00"
                   value={qty}
                   onChangeText={(v) => {
@@ -1806,7 +1806,7 @@ export default function AddTripScreen() {
                 <Field
                   testID="add-trip-rate"
                   icon="pricetag-outline"
-                  label="Rate (₹/Ton) *"
+                  label="Rate (₹) *"
                   placeholder="0.00"
                   value={rate}
                   onChangeText={(v) => {

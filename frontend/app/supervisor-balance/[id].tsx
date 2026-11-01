@@ -298,7 +298,7 @@ export default function SupervisorBalanceDetailScreen() {
         title: `Customer: ${t.customerName || "-"}`,
         lines: [
           `DC ${formatDcNo(t.dcNo) || "-"}`,
-          `Quantity: ${t.purchaseQuantity} Ton  Rate: ${formatCurrency(t.purchaseRate || 0)}`,
+          `QTY: ${t.purchaseQuantity} × ${formatCurrency(t.purchaseRate || 0)}`,
         ],
         amount: amt,
         remainingAfter: 0,

@@ -144,7 +144,7 @@ function endOfWeek(d: Date): Date {
 }
 
 function fmtQty(n: number): string {
-  return (Math.round(n * 100) / 100).toFixed(2);
+  return String(Math.round(n * 1000) / 1000);
 }
 
 export default function CustomerReportScreen() {
@@ -789,7 +789,7 @@ export default function CustomerReportScreen() {
             <View style={styles.summaryHeader}>
               <SumCell text="Material" flex={1.5} align="center" bold />
               <SumCell text="No. of Loads" flex={1} align="center" bold />
-              <SumCell text="Total Qty (MT)" flex={1.2} align="center" bold />
+              <SumCell text="Total Qty" flex={1.2} align="center" bold />
             </View>
             {materialSummary.map((m, idx) => (
               <View

@@ -692,9 +692,9 @@ export default function TripsScreen() {
     if (dName) rows.push(["Driver", dName]);
     if (t.siteLandmark) rows.push(["Site", t.siteLandmark]);
     if (t.purchaseQuantity != null || t.purchaseRate != null)
-      rows.push(["Purchase", `${t.purchaseQuantity ?? 0} × ₹${t.purchaseRate ?? 0} = ${formatCurrency(pAmt)}`]);
+      rows.push(["Purchase", `QTY: ${t.purchaseQuantity ?? 0} × ${formatCurrency(t.purchaseRate ?? 0)} = ${formatCurrency(pAmt)}`]);
     if (!isSupervisor && t.status !== "draft")
-      rows.push(["Sale", `${t.quantity} × ₹${t.rate} = ${formatCurrency(t.amount)}`]);
+      rows.push(["Sale", `QTY: ${t.quantity} × ${formatCurrency(t.rate)} = ${formatCurrency(t.amount)}`]);
     const expTotal = sheetExp?.total || 0;
     rows.push([
       "Expenses",
@@ -1370,7 +1370,7 @@ export default function TripsScreen() {
                   <Text style={styles.compactMatName}>
                     {mat?.name || item.materialName || "⚠ Fix material"}
                   </Text>
-                  <Text style={styles.compactQty}>{`  (${displayQty} × ${displayRate})`}</Text>
+                  <Text style={styles.compactQty}>{`  (QTY: ${displayQty} × ${formatCurrency(Number(displayRate) || 0)})`}</Text>
                 </Text>
                 <View style={styles.docIcons}>
                   {item.billPhoto ? (

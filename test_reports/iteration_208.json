@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only recheck of the QTY format and the 'Ton' removal (mobile 390x844, admin Task 6363636363). Two temporary GST trips, TEST_QTYG_1 (23.6×700) and TEST_QTYG_2 (1×7500), were seeded on GST customer Ramya Krishnan (mvrmisuh-s4hskzg) and deleted afterwards. Non-GST data came from the existing Gopi trips (23.6×700, 1×7500, 25.6×800). PASS on: (1) All Trips, Non-GST and GST tabs: compact cards show 'Robo Sand  (QTY: 1 × 7500)' and '20MM  (QTY: 23.6 × 700)'. The trip sheet rows read 'Purchase QTY: 23.6 × ₹500 = ₹11,800.00' and 'Sale QTY: 1 × ₹7500 = ₹7,500.00' on both tabs. (2) Non-GST statement (Gopi): the View Statements list rows and the PDF preview iframe both show '(QTY: 23.6 × 700)', '(QTY: 1 × 7500)' and '(QTY: 25.6 × 800)'. (3) GST statement (Ramya and Twins Canduer): this is the Zoho-style Statement of Accounts. It lists only invoices and payments, with no trip or qty rows, by design (customer/[id].tsx:688). The View Statements list for a GST customer does show trip rows '(QTY: x × rate)'. (4) Invoices page: expanded cards show 'QTY: 20.9 × ₹200.00' (INV-048) and 'QTY: 23.6 × ₹750.00' (INV-047). The invoice PDF Qty column shows raw 20.9 and 23.6, never 20.90 or 23.60. (5) Customer ledger cards show 'QTY: 1 × ₹7,500.00' and 'QTY: 23.6 × ₹700.00' for both Gopi and Ramya. No 'Ton', 'M.Ton' or 'MT' appeared in any screen text or PDF iframe that was checked.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All Trips compact card ((tabs)/trips.tsx:1373), statement list and ledger PDF (src/pdf.ts:220, :231)", "issues": ["The rate is printed raw, without ₹ or formatting, for example '(QTY: 1 × 7500)'. The user's example was 'QTY: 1 × ₹7,500.00', and the customer ledger cards and invoice cards already use that format via formatCurrency. The review request accepts '(QTY: <qty> × <rate>)', so confirm with the user. Fix if wanted: use formatCurrency(rate) there."]},
+      {"screen": "Trip details sheet ((tabs)/trips.tsx:695, :697)", "issues": ["The rate has ₹ but no thousands separator or decimals: 'QTY: 1 × ₹7500 = ₹7,500.00', while the amount on the same line is formatted. Consider `× ${formatCurrency(rate)}`."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional (confirm with user): for consistency with the ledger and invoice cards, format the rate with formatCurrency in the All Trips compact card (trips.tsx:1373), the trip sheet rows (trips.tsx:695/697) and the statement list/PDF rows (pdf.ts:220/231).",
+    "Info: the GST customer statement PDF (buildGstStatementHTML) has no trip or qty lines because it lists invoices only. Un-invoiced GST trips appear in the in-app statement list but not in the GST PDF, and their total does not count toward the PDF Balance Due. This is by existing design."
+  ],
+  "critical_code_review_comments": [
+    "pdf.ts:1845 invoice qty cell is `${it.qty}` (raw), verified in the rendered PDF.",
+    "pdf.ts fmtQty (line 2186) still uses toFixed(2), and the Customer Aggregate Report WhatsApp summary (pdf.ts:2506/2510) still appends 'MT'. The comment at :2187 says trailing zeros are stripped, but the code does not strip them. This is outside this request's screens; mention it if the user wants MT removed everywhere."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all requested checks pass; only optional formatting-consistency notes)"},
+  "seed_data_creation": "TEST_QTYG_1 and TEST_QTYG_2 (db.trips, billType gst, customer mvrmisuh-s4hskzg), copied from Gopi trips tmvtdw3su86ka48 and tmvxycd9pqf8ejk. Both deleted after testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Live Task trips: Gopi (non-GST, mvrxc8ul-06t2toh) 23.6×700, 1×7500, 25.6×800, and Mathru 26×700, 26.5×700. There are no live GST trips; seed by copying a trip with billType='gst' and a GST customer id. Trips show under October 2026 (use trips-month-prev). Invoices INV-047 (mvxnofry-f3qkva1, 23.6×750) and INV-048 (mvxnsrz4-64mydu0, 20.9×200) are in the db.quotes collection. Statement PDF preview: ledger-menu-btn → menu-share-pdf, then read the content from the iframe. Expanding an invoice: collapse the auto-expanded card first and click qh-compact-<id> via JS, because the Create Invoice FAB overlaps it."
+}

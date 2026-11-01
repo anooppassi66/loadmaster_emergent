@@ -217,7 +217,7 @@ export function buildLedgerHTML(input: {
         (r.siteLandmark || r.siteLocation || r.deliveryAddress || "").trim();
       const qtyRate =
         r.quantity != null
-          ? ` (${r.quantity}×${Number(r.rate) || 0})`
+          ? ` (QTY: ${r.quantity} × ${formatCurrency(Number(r.rate) || 0)})`
           : "";
       bal += r.amount;
       return {
@@ -228,7 +228,7 @@ export function buildLedgerHTML(input: {
         link: BILL_BASE
           ? `${BILL_BASE}/api/public/bill/${encodeURIComponent(r.id)}?k=${encodeURIComponent((r as any).createdAt || "")}`
           : undefined,
-        main: `${materialName(r.materialId, r.materialName)}${r.quantity != null ? ` (${r.quantity} × ${Number(r.rate) || 0})` : ""}`,
+        main: `${materialName(r.materialId, r.materialName)}${r.quantity != null ? ` (QTY: ${r.quantity} × ${formatCurrency(Number(r.rate) || 0)})` : ""}`,
         site,
         debit: r.amount,
         credit: 0,
@@ -1842,7 +1842,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
           ${it.description ? `<div style="font-size:9px;color:#555;margin-top:1px">${esc(it.description)}</div>` : ""}
         </td>
         <td>${esc(it.hsn)}</td>
-        <td>${it.qty.toFixed(2)}</td>
+        <td>${it.qty}</td>
         <td>${fmt(it.rate)}</td>
         <td>${fmt(amount)}</td>
       </tr>`;
@@ -2107,7 +2107,7 @@ export function buildQuoteSummary(input: QuoteInput): string {
     "-------------------",
     ...input.items.map(
       (it, i) =>
-        `${i + 1}. ${it.name} — ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`,
+        `${i + 1}. ${it.name} — QTY: ${it.qty} × ${money(it.rate)} = ${money(it.qty * it.rate)}`,
     ),
     "-------------------",
     `*Total (incl. GST): ${money(total)}*`,
@@ -2184,9 +2184,8 @@ export type CustomerReportInput = {
 };
 
 function fmtQty(n: number): string {
-  // Two-decimal MT weight; strip trailing zeros for whole tonnage rows.
-  const s = (Math.round(n * 100) / 100).toFixed(2);
-  return s;
+  // Raw quantity — no forced decimals (float artefacts trimmed only).
+  return String(Math.round(n * 1000) / 1000);
 }
 
 export function buildCustomerReportHTML(input: CustomerReportInput): string {
@@ -2458,7 +2457,7 @@ export function buildCustomerReportHTML(input: CustomerReportInput): string {
       <tr>
         <th>Material</th>
         <th>No. of Loads</th>
-        <th>Total Qty (MT)</th>
+        <th>Total Qty</th>
       </tr>
     </thead>
     <tbody>
@@ -2503,11 +2502,11 @@ export function buildCustomerReportSummary(input: CustomerReportInput): string {
     input.dateRangeLabel,
     "",
     `Total Loads: ${input.grandTotals.loads}`,
-    `Total Received: ${fmtQty(input.grandTotals.totalQty)} MT`,
+    `Total Received: QTY ${fmtQty(input.grandTotals.totalQty)}`,
     "",
     "Material-wise:",
     ...input.materialSummary.map(
-      (m) => `• ${m.label}: ${m.loads} loads (${fmtQty(m.totalQty)} MT)`,
+      (m) => `• ${m.label}: ${m.loads} loads (QTY ${fmtQty(m.totalQty)})`,
     ),
   ];
   return lines.join("\n");

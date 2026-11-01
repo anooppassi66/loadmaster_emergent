@@ -994,7 +994,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                               </Text>
                             ) : null}
                             <Text style={styles.itemQty}>
-                              {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
+                              QTY: {Number(it.qty) || 0} × {formatCurrency(Number(it.rate) || 0)}
                             </Text>
                           </View>
                           <Text
