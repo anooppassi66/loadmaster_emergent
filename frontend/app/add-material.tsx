@@ -156,7 +156,7 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-desc"
             label="Description (Optional)"
-            placeholder="e.g. 20mm Blue Metal – Washed"
+            placeholder="Enter material description"
             value={desc}
             onChangeText={(t) => setDesc(t.slice(0, 120))}
           />

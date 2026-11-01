@@ -4587,3 +4587,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Customer Details page now lists that customer's unsent Draft Invoices (top of timeline, tap to edit, not counted in balance).
 - Draft Exit Fix: quote.tsx stops form-draft autosave once the doc is saved (editingId), and useFormDraft deletes the draft when enabled flips off — saved invoice/quote data no longer resurrects into the next new form. Tested iteration_205.
 - Add Trip: removed M.Ton/KG toggle + auto-decimal qty formatting (PurchaseQuantityCard, add-trip, TripFlowSheets). Qty is stored exactly as typed in Ton. Tested iteration_206.
+- Materials: Description placeholder now 'Enter material description' (optional).
