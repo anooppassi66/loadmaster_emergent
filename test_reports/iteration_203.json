@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test as admin Task (6363636363) on a 375x667 mobile viewport against the public URL. Seeded TEST_ invoices in every status. ALL PASS: (1) Invoices page ⋮ menu: 'Preview' (qh-menu-preview-<id>) shows on DRAFT INV-901, DUE TODAY/unpaid INV-902, PARTIAL INV-903, PAID INV-904 and VOID INV-905. Tapping it opens the full-screen preview titled 'Invoice INV-90x'. The iframe shows that invoice's number and amount (₹1,050 / 2,100 / 3,150 / 4,200 / 5,250) and Bill To. The VOID invoice shows the VOID watermark. Closing it also closes the sheet. On the Quotes page, QT-901's ⋮ menu has Preview, which opens 'Quote QT-901' with ₹6,300. (2) The Create Invoice header (/quote?type=invoice) has no quote-open-history clock icon. The header shows only back, the 'Create Invoice' title and the subtitle. (3) Draft regression: Invoices → Create Invoice → PO TESTPO203 → back → reopen keeps the PO. Then customer page FAB → blank invoice → Save as Draft (INV-044) returns to /customer/<id>. Back to Invoices → Create Invoice still shows PO TESTPO203. (4) Fresh load of /quote?type=invoice&customerId=<id> → Save as Draft shows the toast 'Draft INV-045 saved' and goes to /customer/<id>, with no GO_BACK error. (5) Bill To picker: picking the GSTIN-37 customer sets Place of Supply to 'Andhra Pradesh (37)'. The hint reads 'Other state → IGST will be charged' and the totals show an IGST (5%) row with no CGST. Picking a 36 customer afterwards switches back to Telangana (36) with CGST + SGST. No page errors. All seeded and created data was deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices ⋮ menu", "issues": ["Preview is not always in the same position. It is first for Sent, Partial and Paid, but second for Draft (after Mark as Sent) and Void (after View Customer Ledger). This is minor; consider always putting it first for muscle memory."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_preview_menu.py", "/app/backend/tests/helper_preview_menu_list.py"],
+  "action_items": [
+    "Optional: update the stale doc comment at QuotesList.tsx:462-466. It still says Sent, Partial and Paid have no Preview.",
+    "Optional: in the Bill To picker onSelect (quote.tsx:1471), when the picked customer's GSTIN has no valid state code, Place of Supply keeps the previous customer's state (for example AP stays after switching to a customer with a junk GSTIN). Consider resetting it to the business state."
+  ],
+  "critical_code_review_comments": [
+    "useFormDraft.clear() now returns early when !enabled (useFormDraft.ts:149). This is correct and verified.",
+    "quote.tsx:821-824 now uses canGoBack() ? back() : replace(`/customer/${id}`). Verified.",
+    "quote.tsx and QuotesList.tsx are each over 1,700 lines, far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/seed_preview_menu.py (new)", "/app/backend/tests/helper_preview_menu_list.py (new)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (6/6 requested scenarios)"},
+  "seed_data_creation": "Created and then deleted: 4 TEST_ customers (TEST_PV Unpaid/Partial/Paid on GSTIN 36, TEST_AP37 Traders on GSTIN 37), invoices INV-901…905, quote QT-901, 2 payments, and the UI-created INV-044 and INV-045. Only INV-037 remains for Task.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To seed, run `python /app/backend/tests/seed_preview_menu.py`. To clean up, run `python seed_preview_menu.py cleanup <isoSince>`. POST /api/quotes drops 'voided', so set it with PATCH. On the Invoices page the create button is qh-fab-invoice (not qh-new-invoice). Line item inputs are quote-line-0-mat, -qty and -rate. The customer picker is quote-cust-picker → picker-search → picker-option-<custId>. The preview iframe content can be read via iframe.contentDocument."
+}

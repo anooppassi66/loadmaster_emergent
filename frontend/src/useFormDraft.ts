@@ -147,6 +147,8 @@ export function useFormDraft<T extends object>(
 
   const clearRef = useRef<() => void>(() => {});
   clearRef.current = () => {
+    // Disabled forms (e.g. Customer-page invoice) must not wipe another flow's draft.
+    if (!enabled) return;
     AsyncStorage.removeItem(storageKey).catch(() => {});
   };
   return { clear: clearRef.current };

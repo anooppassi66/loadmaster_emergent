@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend test of the Draft Invoices box on Customer Details (customer/[id].tsx), mobile viewport 390x844, logged in as admin Task. PASS: testID 'ledger-drafts' box titled 'DRAFT INVOICES · not sent, not in balance' shows at the top of the timeline with row 'ledger-draft-mvxnsrz4-64mydu0' (DRAFT badge, INV-048 · 01/11/2026, ₹5,250.00, chevron, 44px tall). The balance leaves the draft out (Net/Total Debit ₹18,585 = only the sent INV-047). INV-048 shows only once on the page, so it is not repeated in the timeline. Tapping the row goes to /quote?editId=mvxnsrz4-64mydu0, which opens 'Edit Invoice INV-048' with the correct customer, items and total. Back navigation returns to the customer page with the box still there. A customer with no drafts (Gopi, mvrxc8ul-06t2toh) shows no drafts box. No page errors. NOTE: the drafts named in the review request (INV-031, INV-041, INV-043, INV-TESTIGST1, plus TESTIGST2 and TESTEWB-DRAFT*) are all soft-deleted in MongoDB (deleted:true), so they are correctly hidden. INV-048 is the only live draft for this customer. Voided box (ledger-voided) could NOT be checked against live data because no non-deleted voided invoice exists in the DB. That code (line ~1806) is unchanged.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: to check the voided box, void a TEST_ invoice and confirm 'ledger-voided' still renders next to 'ledger-drafts'. No live voided invoice exists right now."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx is about 4,220 lines, far above the 700-line guideline. The ledger timeline, drafts/void boxes and convert-to-invoice modal could be split into their own modules.",
+    "Draft row date uses formatDate(v.date + 'T00:00:00'). A draft without a date would show 'Invalid Date'. Low risk."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 requested checks executed; voided-box check limited by data)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task admin (6363636363/2288, device e2e-test-device-1) currently has only 2 live invoices: INV-047 (sent, ₹18,585) and INV-048 (draft, ₹5,250, id mvxnsrz4-64mydu0), both for customer Twins Canduer mvw3w5u6-lr6v9h2. Older drafts are deleted:true in db.quotes. Login UI: start page is register, so tap 'ra-open-login' first."
+}

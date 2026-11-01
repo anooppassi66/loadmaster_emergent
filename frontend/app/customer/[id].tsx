@@ -111,6 +111,8 @@ export default function CustomerLedgerScreen() {
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
   const [voidedInvoices, setVoidedInvoices] = useState<QuoteRecord[]>([]);
+  // Unsent drafts for this customer — listed (never counted in the balance).
+  const [draftInvoices, setDraftInvoices] = useState<QuoteRecord[]>([]);
   const [openItems, setOpenItems] = useState<Set<string>>(new Set());
   // Trips reserved by a DRAFT convert invoice — hidden from the convert
   // picker until the draft is sent (then they're billed) or deleted.
@@ -206,6 +208,7 @@ export default function CustomerLedgerScreen() {
   // Statements" opens THIS full-screen list of the window's transactions
   // — the PDF preview opens only when the user taps Preview there.
   const [stmtListOpen, setStmtListOpen] = useState(false);
+  const [newInvOpen, setNewInvOpen] = useState(false);
   const [stmtActBusy, setStmtActBusy] = useState<"" | "share" | "download">("");
   useLoadingPopup(stmtActBusy === "share", "Generating PDF...");
   useLoadingPopup(stmtActBusy === "download", "Generating PDF...");
@@ -234,6 +237,9 @@ export default function CustomerLedgerScreen() {
     const allQ = q;
     q = allQ.filter((x) => !x.voided);
     setVoidedInvoices(allQ.filter((x) => x.voided && x.documentType === "invoice" && x.customerId === id));
+    setDraftInvoices(
+      allQ.filter((x) => !x.voided && x.documentType === "invoice" && x.customerId === id && isDraftInvoice(x)),
+    );
     setCustomer(c ?? null);
     setTrips(t.filter((x) => !isPendingDelete(x.id)));
     // Credit notes join the ledger as credits (like a payment against
@@ -1244,7 +1250,7 @@ export default function CustomerLedgerScreen() {
         }
       />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 160 }}>
         <View ref={contentRef} collapsable={false}>
         {customer ? (
           <CustomerDetailsCard
@@ -1413,6 +1419,28 @@ export default function CustomerLedgerScreen() {
             Running balance under each amount; day dividers between
             different dates; opening + advance stay as top summary pills. */}
         <View style={styles.timelineWrap}>
+          {draftInvoices.length ? (
+            <View style={[styles.voidBox, styles.draftBox]} testID="ledger-drafts">
+              <Text style={styles.voidTitle}>DRAFT INVOICES · not sent, not in balance</Text>
+              {draftInvoices.map((v) => (
+                <Pressable
+                  key={v.id}
+                  testID={`ledger-draft-${v.id}`}
+                  onPress={() => router.push(`/quote?editId=${v.id}` as any)}
+                  style={styles.voidRow}
+                >
+                  <View style={styles.draftBadge}>
+                    <Text style={styles.draftBadgeText}>DRAFT</Text>
+                  </View>
+                  <Text style={styles.draftNo} numberOfLines={1}>
+                    {formatInvNo(v.number)}{v.date ? ` · ${formatDate(v.date + "T00:00:00")}` : ""}
+                  </Text>
+                  <Text style={styles.draftAmt}>{formatCurrency(v.total)}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {rows.length === 0 && !totals.opening && !totals.advance ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyText}>
@@ -2356,6 +2384,48 @@ export default function CustomerLedgerScreen() {
         </Pressable>
       </Modal>
 
+      {/* New Invoice FAB — GST customers only (GST invoices need a GSTIN). */}
+      {!isSupervisor && isGstCust && customer ? (
+        <Pressable
+          testID="ledger-new-invoice-fab"
+          onPress={() => (uninvoicedTrips.length ? setNewInvOpen(true) : router.push(`/quote?type=invoice&customerId=${customer.id}` as any))}
+          style={[styles.newInvFab, { bottom: insets.bottom + 88 }]}
+          accessibilityLabel="New Invoice"
+        >
+          <Ionicons name="add" size={22} color="#fff" />
+          <Text style={styles.newInvFabText}>New Invoice</Text>
+        </Pressable>
+      ) : null}
+      <ActionSheet
+        testID="ledger-new-invoice-sheet"
+        visible={newInvOpen}
+        onClose={() => setNewInvOpen(false)}
+        title={`Create Invoice for ${customer?.name || ""}`}
+        actions={[
+          {
+            key: "trips",
+            label: `From pending trips (${uninvoicedTrips.length} trip${uninvoicedTrips.length === 1 ? "" : "s"} · ${formatCurrency(uninvoicedTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0))})`,
+            ionicon: "swap-horizontal-outline",
+            tone: "brand" as const,
+            testID: "ledger-new-invoice-from-trips",
+            onPress: () => {
+              setNewInvOpen(false);
+              openConvertModal();
+            },
+          },
+          {
+            key: "blank",
+            label: "New blank invoice",
+            ionicon: "document-outline",
+            tone: "default" as const,
+            testID: "ledger-new-invoice-blank",
+            onPress: () => {
+              setNewInvOpen(false);
+              if (customer) router.push(`/quote?type=invoice&customerId=${customer.id}` as any);
+            },
+          },
+        ]}
+      />
 
       {/* Header menu */}
       <ActionSheet
@@ -3231,6 +3301,23 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
+  newInvFab: {
+    position: "absolute",
+    right: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 52,
+    paddingHorizontal: 18,
+    borderRadius: 26,
+    backgroundColor: colors.brandPrimary,
+    shadowColor: colors.onSurface,
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  newInvFabText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   summary: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
@@ -3645,6 +3732,11 @@ const styles = StyleSheet.create({
   voidBadgeText: { fontSize: 10, fontWeight: "900", color: colors.error },
   voidNo: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.muted },
   voidAmt: { fontSize: 13, fontWeight: "800", color: colors.muted, textDecorationLine: "line-through" },
+  draftBox: { marginTop: 0, marginBottom: spacing.md, borderStyle: "dashed", borderColor: colors.borderStrong },
+  draftBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderStyle: "dashed", borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  draftBadgeText: { fontSize: 10, fontWeight: "900", color: colors.onSurfaceSecondary },
+  draftNo: { flex: 1, fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
+  draftAmt: { fontSize: 13, fontWeight: "800", color: colors.onSurfaceSecondary },
   tapHint: {
     paddingTop: spacing.sm,
     textAlign: "center",

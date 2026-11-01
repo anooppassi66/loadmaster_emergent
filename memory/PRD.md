@@ -4584,3 +4584,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - JSON export (NIC bulk format) + manual EWB number, extend, cancel (24h), regenerate, exclude/restore.
   - Direct generation via Masters India GSP: backend /api/ewb/config|generate|cancel|part-b|extend. Enabled only when MASTERS_INDIA_API_KEY is set (NOT set yet — user skipped). MASTERS_INDIA_BASE_URL defaults to sandbox.
 
+- Customer Details page now lists that customer's unsent Draft Invoices (top of timeline, tap to edit, not counted in balance).

@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the Customer page 'New Invoice' FAB and the blank invoice prefill as admin Task (6363636363), on mobile 375x667, against the public URL. Seed data: a TEST_AP Builders GST customer (GSTIN 37…) with 1 pending trip T901 of ₹8,000, plus a TEST_ supervisor. PASS: (1) The FAB shows on GST customers. At full scroll it covers no ledger rows and no footer buttons (+Trip/+Payment). (2) With pending trips, tapping the FAB opens ledger-new-invoice-sheet. 'From pending trips (1 trip · ₹8,000.00)' opens the Convert to GST Invoice modal with T901 pre-checked. 'New blank invoice' opens /quote?type=invoice&customerId=…. (3) The prefill works. Bill To and GSTIN are filled in. For GSTIN 37 the Place of Supply is 'Andhra Pradesh (37)', the hint reads 'Other state → IGST', and totals show an IGST row (₹200 + 5% = ₹210). For Twins (GSTIN 36) it is Telangana with CGST+SGST. An invalid GSTIN falls back to Telangana. (4) Save as Draft and Save as Sent both return to the same /customer/<id>. The sent INV-039 shows in the ledger and the balance went from 8,000 to 8,315. The draft is correctly left out of the balance. (5) With no pending trips (Twins), the FAB goes straight to the blank invoice. (6) /quote from the Invoices page has no prefill and defaults to Telangana. The PO draft restores after going back and reopening. Saving returns to /invoices. (7) The non-GST customer (Gopi) has no FAB. The supervisor cannot open the customer page at all (redirected to Home), so there is no FAB. FAIL/ISSUES: (a) Saving an invoice from the Customer page wipes the separate in-progress Invoices-page draft. (b) If /quote?customerId=… is loaded with no history (web refresh or deep link), saving shows the error toast \"The action 'GO_BACK' was not handled\" and the user stays on the Edit Invoice screen. (c) An older inconsistency: the Convert Trips modal (the 'From pending trips' target) always uses Telangana and CGST+SGST, even for the AP (37) customer. The new blank-invoice path correctly uses IGST. (d) An older inconsistency: picking a customer in the /quote Bill To picker does not update Place of Supply from the GSTIN. All created invoices (INV-038…043), the trip, the customer and the supervisor were deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response includes the user's bcrypt pinHash (seen for the supervisor login). This is older behaviour, not part of this feature. Consider stripping it from the response."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "quote.tsx onSaveInvoice (customer flow)", "issue": "params.customerId → router.back() runs without a canGoBack() check. When /quote?type=invoice&customerId=X is the first screen (web refresh or deep link), saving shows the toast \"The action 'GO_BACK' was not handled\" and the user stays on 'Edit Invoice INV-0xx'. Fix: router.canGoBack() ? router.back() : router.replace(`/customer/${params.customerId}`). Reference: /app/frontend/app/quote.tsx:821", "testID": "quote-save-draft / quote-save-invoice-pdf", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Invoices-page draft restore vs customer-flow save", "issue": "quoteDraft.clear() runs after every save, and useFormDraft.clear() removes the storage key even when enabled=false. Saving from the Customer page therefore deletes the user's unsaved invoice draft from the Invoices page (same key 'quote:invoice'). Repro: Invoices → New Invoice → type PO TESTPO1 → back (reopening restores TESTPO1, OK) → Customer page → FAB → blank → Save Draft → Invoices → New Invoice → PO is empty. Fix: only call clear() when quoteDraftEnabled, or make clear() a no-op when !enabled. Reference: /app/frontend/src/useFormDraft.ts:149, /app/frontend/app/quote.tsx:808", "affected_testIDs": ["quote-po-number", "quote-save-draft"]},
+      {"flow": "FAB → From pending trips → Convert modal", "issue": "Older behaviour, but now more visible through the FAB: the Convert Trips modal hardcodes placeOfSupply 'Telangana (36)' and always splits CGST+SGST. For the AP (37) TEST customer it showed CGST 2.5% + SGST 2.5% instead of IGST 5%. The blank-invoice path for the same customer correctly charges IGST. Reference: /app/frontend/app/customer/[id].tsx:1025", "affected_testIDs": ["ledger-new-invoice-from-trips", "ledger-convert-gst-btn"]},
+      {"flow": "/quote Bill To picker", "issue": "Older behaviour: picker onSelect sets name and GSTIN but not Place of Supply. Picking the 37-GSTIN customer left the Place of Supply on Telangana and the hint on CGST+SGST. This is inconsistent with the new customerId prefill. Reference: /app/frontend/app/quote.tsx:1470-1484", "affected_testIDs": ["quote-cust-picker", "quote-place"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer details (top of scroll)", "issues": ["At the initial scroll position the FAB (bottom insets+88, about 527–579px at 667px height) sits on top of the right half of the 'Convert Trips to GST Invoice' button (ledger-convert-gst-btn, 531–580px). The button is still tappable on its left half, and at full scroll nothing overlaps. Consider hiding or shrinking the FAB while that card is in view, or moving it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_newinv_fab.py", "/app/backend/tests/seed_newinv_supervisor.py", "/app/backend/tests/helper_newinv_setup.py"],
+  "action_items": [
+    "quote.tsx:821 – use router.canGoBack() ? router.back() : router.replace(`/customer/${params.customerId}`) so saving from a deep link or after a refresh does not show the GO_BACK error and leave the user stuck.",
+    "quote.tsx:808 (and the other quoteDraft.clear() calls) – only clear when quoteDraftEnabled, or guard clear() in useFormDraft.ts:149 with `enabled`. Otherwise a customer-flow save wipes the Invoices-page draft.",
+    "customer/[id].tsx:1025 – in the Convert Trips modal, derive placeOfSupply from the customer GSTIN state code and use IGST when it differs from the business state, so it matches the new blank-invoice behaviour.",
+    "Optional: quote.tsx Bill To picker onSelect – also set Place of Supply from the picked customer's GSTIN.",
+    "Optional: stop the FAB from covering the 'Convert Trips to GST Invoice' button at the top of the scroll."
+  ],
+  "critical_code_review_comments": [
+    "The ledger-new-invoice-sheet ActionSheet is rendered even for supervisors and non-GST customers. It can only be opened from the FAB, so this is harmless.",
+    "The unbilled-trips warning (quote-unbilled-note) correctly appears on the blank invoice when the customer has pending trips.",
+    "customer/[id].tsx is 4,187 lines and quote.tsx is 1,756 lines, far above the 700-line guideline. Consider splitting them (e.g. ConvertTripsModal, NewInvoiceFab)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "about 85% (all 7 requested scenarios pass; 2 new edge bugs: draft wipe and deep-link GO_BACK)"},
+  "seed_data_creation": "Created and then deleted: TEST_AP Builders (GSTIN 37ABCDE1234F1Z5, adminId of Task), its trip T901 (₹8,000), and TEST_Sup FAB (supervisor 9000077123/4455). The invoices INV-038…INV-043 were created and deleted. Note: Task's invoice counter moved forward, so the next number will be INV-044.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login URL is /login (the root shows registration when logged out). The sign-in API is POST /api/signin and returns 'token' or 'sessionToken'. Seed customers and trips via POST /api/customers and /api/trips with adminId='mvrlsc83-iyunfoj', otherwise they are invisible to Task. Re-run seed_newinv_fab.py to seed and `seed_newinv_fab.py cleanup <isoSince>` to clean up. Drafts (useFormDraft) are wiped on every full page load (bootWipe), so test draft restore with in-app navigation only (page.go_back, tab-*, home-action-invoices, qh-new-invoice). Supervisors are redirected away from /customer/<id>.",
+  "rca_of_issue": "Draft wipe: useFormDraft.clear() calls AsyncStorage.removeItem(storageKey) without checking `enabled`. The customer-flow quote uses the same key 'quote:invoice' as the Invoices-page flow, so clear() after save deletes the other draft. GO_BACK: onSaveInvoice calls router.back() whenever params.customerId is set. When there is no history, React Navigation does not handle the action and the screen stays put."
+}

@@ -508,7 +508,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             : []),
         ]
       : [];
-    if (!isInv) return [print, wa, edit, del];
+    if (!isInv) return [preview, print, wa, edit, del];
     if (rec.voided) return [...ledger, preview, print, att, del];
     if (draft) {
       const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
@@ -546,8 +546,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       ? [{ key: "ewb", label: rec.ewb?.number ? "View E-Way Bill" : "Create E-Way Bill", ionicon: "car-outline", tone: "brand" as const, testID: `qh-ewb-${rec.id}`,
           onPress: run((r) => router.push(`/eway-bill?invoiceId=${r.id}` as any)) }]
       : [];
-    if (paid) return [...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, ...voidA, del];
-    return [...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, edit, ...voidA, del];
+    if (paid) return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, ...voidA, del];
+    return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, edit, ...voidA, del];
   };
 
   const title =

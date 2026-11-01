@@ -94,7 +94,7 @@ function addDaysIso(iso: string, days: number): string {
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ editId?: string; copyId?: string; type?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; copyId?: string; type?: string; customerId?: string }>();
   const startAsInvoice = params.type === "invoice";
   const toast = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -195,7 +195,7 @@ export default function QuoteScreen() {
   // Preserve the in-progress quote/invoice across App Lock / process
   // death (client request, Oct 2026). Create mode only — edit/copy paths
   // reload from the saved document.
-  const quoteDraftEnabled = !params.editId && !params.copyId;
+  const quoteDraftEnabled = !params.editId && !params.copyId && !params.customerId;
   const quoteDraft = useFormDraft(
     `quote:${params.type || "quote"}`,
     { customerId, billToName, billToGstin, placeOfSupply, notes, lines, poNumber, invDate, dueDate, dueTouched: dueTouchedRef.current },
@@ -276,6 +276,21 @@ export default function QuoteScreen() {
       focusedOnceRef.current = true;
     }, [load]),
   );
+
+  // Opened from a Customer page → pre-fill Bill To, GSTIN and the Place of
+  // Supply from the GSTIN's state code (drives IGST vs CGST+SGST).
+  const prefilledRef = useRef(false);
+  useEffect(() => {
+    if (prefilledRef.current || !params.customerId || params.editId || params.copyId) return;
+    const c = customers.find((x) => x.id === params.customerId);
+    if (!c) return;
+    prefilledRef.current = true;
+    setCustomerId(c.id);
+    setBillToName(c.name);
+    setBillToGstin(c.gstin || "");
+    const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
+    if (st) setPlaceOfSupply(gstStateLabel(st));
+  }, [customers, params.customerId, params.editId, params.copyId]);
 
   // Back from Bill To → Add New: refresh customers and auto-pick the new
   // one (only if it has a GSTIN — GST invoices need one).
@@ -802,8 +817,11 @@ export default function QuoteScreen() {
             ],
           );
         }
-        // Pops back to an existing Invoices screen, or opens it.
-        router.dismissTo("/invoices" as any);
+        // Started from a Customer page → go back there; else the Invoices list.
+        if (params.customerId) {
+          if (router.canGoBack()) router.back();
+          else router.replace(`/customer/${params.customerId}` as any);
+        } else router.dismissTo("/invoices" as any);
       } catch (e: any) {
         toast.show(e?.message || "Failed to save invoice", "error");
       } finally {
@@ -871,16 +889,6 @@ export default function QuoteScreen() {
                 ? "Non-GST bill — no tax charged"
                 : "Create a GST tax invoice PDF"
               : "Create a GST quote PDF"
-        }
-        right={
-          <Pressable
-            testID="quote-open-history"
-            onPress={() => router.push("/quotes-history")}
-            hitSlop={8}
-            style={{ paddingHorizontal: 4, paddingVertical: 6 }}
-          >
-            <Ionicons name="time-outline" size={22} color="#fff" />
-          </Pressable>
         }
       />
       <KeyboardAvoidingView
@@ -1459,10 +1467,9 @@ export default function QuoteScreen() {
             // Auto-fill the customer's saved GSTIN onto the invoice —
             // the field stays editable if this bill needs a different one.
             setBillToGstin(c.gstin || "");
-            // Load address into place of supply/notes if available
-            if (c.address) {
-              // Some address contains state — but keep as-is
-            }
+            // Place of Supply follows the GSTIN's state code.
+            const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
+            if (st) setPlaceOfSupply(gstStateLabel(st));
           }
           setShowCust(false);
         }}
