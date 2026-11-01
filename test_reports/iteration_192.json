@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test of the new Invoice Card footer ledger on /invoices (Task admin). I seeded 5 TEST192 invoices: CN-only, CN plus partial payment, crore-scale IGST, draft, and fully paid. Then I measured every card at 390, 320, 312 and 288 px (312 and 288 stand in for 125% zoom), using bounding rects and scrollWidth checks. MATH is correct to the paisa on every card. Items 18,944.00 + GST 947.20 = Grand Total 19,891.20; Less Credit Note 2,486.40; Balance Due 17,404.80. This matches the user's real invoice INV-037 (inv-mvxgdxok) and the Preview PDF. With a 5,000 payment: Received −5,000.00, Due 12,404.80. Crore case: 11,79,97,640.01 − 12,34,567.89 − 76,54,321.12 = 10,91,08,751.00. A draft shows 'Not added to balance' with no due row. Fully paid shows Received and no due row. Inter-state invoices show the 'IGST' label. At 390 and 320 px nothing in the footer, items summary or meta tiles overflows or clips. The action row (EWB, attachments, Preview) is fully visible, and at 288 px Preview wraps to its own line. The Invoice Date and GSTIN tiles have no icon circles, and the GSTIN shows in full at 320 px. REGRESSION PASS: tapping the 'Less: Credit Note ›' row (qh-cn-chip) opens the Credit Notes sheet with correct Credited and Left values. The ⋮ menu sheet, the attachments sheet (open and close), the Preview modal (open and close) and the EWB chip (goes to /eway-bill?invoiceId=) all work. Filters work (all, unpaid, partial, paid, ewb, void) and so does search. ISSUES: (1) At about 125% zoom on a 360-wide phone (288 css px), amounts are cut off with an ellipsis: '− ₹2,486.…' on a normal invoice, and Grand Total and Balance Due on crore-scale invoices. The labels 'Grand To…' and 'Less: Credit No…' are also cut. On web, adjustsFontSizeToFit does nothing. (2) The status pill 'PARTIALLY PAID' is cut to 'PARTIA…' at 320 px. 'DUE TODAY' clips by 2px, and the page title shrinks to 'In…'. (3) When a credit note has a refund, the ledger rows will not add up: the 'Less: Credit Note' row uses gross c.total, while Due uses net (total − refunded). Found by code review, not reproduced. Deprecated packages: none detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Footer ledger at large font / narrow width", "issue": "At 288 css px (360dp phone at 125% zoom), these are cut with an ellipsis: 'Less: Credit Note ›' (113 px needed vs 111 px available), the CN value '− ₹2,486.40' (78 vs 76), and on crore invoices Grand Total '₹11,79,97,640…', CN, 'Balance Due' and the Due value. The cause is that ledRow labels and values all have flexShrink:1, and adjustsFontSizeToFit is a no-op on react-native-web. Suggested fix: make the value flexShrink:0 and let the label shrink or wrap to 2 lines, or use the short label 'Less: CN ›' when winW < 340. Reference: /app/frontend/src/QuotesList.tsx:1436-1452", "testID": "qh-amt-panel-<id>", "priority": "MEDIUM"},
+      {"component": "Card header status pill", "issue": "At 320 px 'PARTIALLY PAID' shows as 'PARTIA…' (needs 84 px, has 46 px) on every partially-paid card. 'DUE TODAY' clips by 2px. At 288 px even 'DRAFT' and 'PAID' are cut. The customer name and the pill compete for one row next to the ⋮ button. Suggested fix: use a short label (PARTIAL) when winW < 360, or move the pill onto its own line. Reference: /app/frontend/src/QuotesList.tsx:905", "testID": "qh-status-<id>", "priority": "LOW"},
+      {"component": "Invoices page header", "issue": "At 320 px the title 'Invoices' shrinks to 'In…' and '7 saved records' to '7 sav…', because the E-Way and GST Report buttons take most of the row.", "testID": "qh-eway-bills", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Ledger reconciliation when a CN is refunded", "issue": "The credited map sums gross c.total (QuotesList.tsx:122). The due comes from creditNotesAsPayments, which uses the net amount, total − refunded (store.ts:1317). Received is derived as Total − CN − Due (QuotesList.tsx:1020). With a refunded CN, Grand Total − CN − Received ≠ Balance Due. Example: a 1,000 CN with 1,000 refunded and no payment gives Received 0 (hidden) and Due = Total, yet the ledger still subtracts 1,000. Suggested fix: show the net CN (total − refunded) in the ledger row, or add a 'Refunded +x' row. Found by code review, not reproduced in the UI.", "affected_testIDs": ["qh-cn-chip-<id>", "qh-received-<id>", "qh-due-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoices card", "issues": [
+        "The 'Less: Credit Note ›' row is 22 px tall; with hitSlop 6 the tap area is only about 34 px, below the 44 px minimum.",
+        "The attachments, EWB and Preview chips are 40 px tall; their hitSlop of 4–6 px brings them close to 44.",
+        "An invoice settled only by a CN (no payment) shows the 'PARTIALLY PAID' pill but has no 'Received' row. This is existing status logic, but users may find it confusing."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter192_invoice_card.py", "/tmp/overflow.js"],
+  "action_items": [
+    "QuotesList.tsx ledger rows (styles ledRow, ledVal*, dueText): give amount Text flexShrink:0 so amounts are never cut. Let labels shrink or wrap, or shorten to 'Less: CN ›' when winW < 340. adjustsFontSizeToFit does not work on web.",
+    "Show the net CN (total − refunded) in the 'Less: Credit Note' ledger row so Total − CN − Received == Due still holds when a CN is refunded (QuotesList.tsx:122 vs store.ts:1317).",
+    "Optional: use a short status pill label at narrow widths ('PARTIAL') so it does not cut to 'PARTIA…' at 320 px.",
+    "Optional hardening: pdf.ts esc() crashes the Preview with 'Cannot read properties of undefined (reading replace)' when an invoice item has no description or hsn field (seen on API-seeded data). Change it to esc(s ?? '') or String(s ?? '')."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is 1,700+ lines, well over the 700-line guideline. Extract the invoice card (header, items, footer ledger) into an InvoiceCard component.",
+    "pdf.ts:26 esc(s) has no null guard. Any undefined field (item.description or hsn on legacy or imported invoices) crashes the Preview with a red screen at QuotesList.tsx:1074.",
+    "The ledger uses gross CN while the payment status uses net CN (see the integration issue above)."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter192_invoice_card.py (new seed/cleanup helper; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "92% — math, layout at 390/320, CN row, menu, preview, attachments, EWB chip, filters and search all pass; amounts are cut at 125% zoom on 360-wide phones"},
+  "seed_data_creation": "Created TEST192_c0..c4 customers, TEST192_inv0..4 invoices, TEST192_pay* payments and CN-T192* credit notes under Task (mvrlsc83-iyunfoj). ALL CLEANED UP with 'python seed_iter192_invoice_card.py clean'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Seed: cd /app/backend/tests && python seed_iter192_invoice_card.py seed|clean. Its invoices are dated tomorrow so they sit at the top of the list. Overflow checker: /tmp/overflow.js (pass a list of ids; it reports OUT or CLIPPED elements per card). Login: localStorage gsm:device_id=e2e-test-device-1, Task 6363636363/2288. Close sheets by clicking [data-testid=sheet-backdrop] at (10,10); Esc does not work. Seeded items MUST include description and hsn, or the Preview crashes in pdf.ts esc().",
+  "rca_of_issue": "Text truncation at large font: every ledRow child has flexShrink:1 with numberOfLines=1. Once the label plus the value is wider than the panel (about 230 px of content at 288 px viewport), both are cut with an ellipsis. adjustsFontSizeToFit/minimumFontScale is ignored by react-native-web, so on web nothing shrinks the font."
+}

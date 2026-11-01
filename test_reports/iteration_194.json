@@ -1,0 +1,22 @@
+{
+  "summary": "Visual and computed-style check of the Items Total / GST panel on /invoices (Task admin) at 390 px and 320 px, using 3 seeded TEST193 invoices (2 with CN) plus existing cards: 5 cards checked, 0 with issues. qh-items-sum-<id> now renders as one rounded light-grey panel. Its computed styles match qh-amt-panel-<id> exactly: bg rgb(248,250,252), radius 12px, padding 10px 14px, and the same left/right edges (32→361 at 390 px, 32→291 at 320 px). It holds two rows: 'Items Total' and 'GST' (or 'IGST' on the interstate crore card). Labels sit left and amounts are right-aligned, all ending at x=347 (390 px) or x=277 (320 px). scrollWidth equals clientWidth for every label and amount, including ₹9,99,98,000.01, and there is no horizontal page overflow. qh-amt-panel (Grand Total / Less: CN / Received / Balance Due) is unchanged from iteration 193: same styles, same figures (10,500 − 1,100 − 3,000 = 6,400), and the 'Less: CN ›' label below 360 px. Screenshots of the CN card were taken at both widths. Deprecated packages: none detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices card", "issues": ["Optional: the items-sum panel and the amt panel are separated by the cardFoot divider line (borderTop) plus about 24 px of space. Both look fine; this note is only for reference if a tighter grouping is wanted."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter193_invoice_card.py"],
+  "action_items": [],
+  "critical_code_review_comments": ["The itemsSum and amtPanel styles repeat the same 5 properties. Could share a single panel base style (minor DRY). QuotesList.tsx is still >1,700 lines."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (3/3 requested checks)"},
+  "seed_data_creation": "Reused seed_iter193_invoice_card.py seed; cleaned afterwards with 'clean'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via /login with the testIDs login-phone / login-pin / login-submit after setting localStorage gsm:device_id=e2e-test-device-1 (Task 6363636363 / 2288). Seed and clean with: cd /app/backend/tests && python seed_iter193_invoice_card.py seed|clean.",
+  "rca_of_issue": ""
+}

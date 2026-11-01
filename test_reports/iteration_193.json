@@ -1,0 +1,34 @@
+{
+  "summary": "Quick re-check of the iteration-192 Invoice Card fixes on /invoices (Task admin), tested at 288, 312 and 360 px. All 5 requested items PASS. (1) Amounts are never cut. At 288, 312 and 360 px, every ledger amount (Grand Total, Less: CN, Received, Balance Due) and the Items Total / GST / IGST values have scrollWidth equal to clientWidth, including crore-scale values such as ₹11,79,97,640.01 and ₹10,91,08,751.00. Only labels give way: at 288 px on the crore card 'Balance Due' truncates to 'Balance …'. The CN label reads 'Less: CN ›' below 360 px and 'Less: Credit Note ›' at 360 px. (2) The CN amount is now net of refunds and leaves out cancelled CNs. On an invoice of 10,500 with CN 2,100 (1,000 refunded), a cancelled CN of 500 and a payment of 3,000, the card shows Less: CN −1,100.00, Received −3,000.00 and Balance Due 6,400.00, and 10,500 − 1,100 − 3,000 = 6,400. The Preview PDF shows the same figures. (3) The CN row is 36 px tall (plus hitSlop 10). Tapping 3 px from its top edge opens cn-sheet with the cancelled CN and the refund row listed; the backdrop closes it. (4) Preview of an invoice item with no description or hsn renders with no page errors (esc() null-safe). (5) All TEST193 data was cleaned (0 left). Deprecated packages: none detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Card header (still open, optional from iteration 192)", "issue": "At 288–312 px the status pill still truncates ('P…', 'PARTI…') and the page title shows 'I…'. This was not in scope for this round. Reference: /app/frontend/src/QuotesList.tsx header and status pill.", "testID": "qh-status-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices card / Credit Notes sheet", "issues": [
+        "The Credit Notes sheet header shows the gross 'Credited ₹2,100.00 · Left ₹8,400.00', while the card ledger shows the net 'Less: CN −₹1,100.00'. This is probably intended (the remaining creditable amount is gross), but users may find the different figures confusing. Consider adding '(₹1,000 refunded)' next to Credited.",
+        "At 288 px, the ledger labels use numberOfLines=1, so 'Balance Due' truncates to 'Balance …' on crore amounts. The CN label already allows 2 lines; consider numberOfLines=2 for the Grand Total and Balance Due labels too."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter193_invoice_card.py"],
+  "action_items": [
+    "Optional: use numberOfLines={2} on the Grand Total, Received and Balance Due labels so they wrap instead of showing 'Balance …' at 288 px on crore-scale amounts.",
+    "Optional: in the CN sheet header, show the refunded amount next to Credited, or show the net amount, to match the card's net CN figure.",
+    "Optional (carried over from iteration 192): use a short status pill label and title at widths under 360 px."
+  ],
+  "critical_code_review_comments": [
+    "The CN row's visibility check uses credited.get(rec.id), which is gross and only counts active CNs because listCreditNotes filters out cancelled ones. If a CN is fully refunded, the row shows '− ₹0.00'. This is harmless, but you could hide the row when creditedNet is 0.",
+    "QuotesList.tsx is still 1,707 lines. Extract an InvoiceCard component."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter193_invoice_card.py (new seed/cleanup helper; no app code changed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of the requested checks (5/5)"},
+  "seed_data_creation": "Created TEST193_c0..2, TEST193_inv0..2, TEST193_pay*, CN-T193* (one refunded, one cancelled) and 1 credit_note_refund. All cleaned up with 'python seed_iter193_invoice_card.py clean'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Seed or clean with: cd /app/backend/tests && python seed_iter193_invoice_card.py seed|clean. It covers a CN refund, a cancelled CN, a crore-scale invoice and an item with no description/hsn. Login: set localStorage gsm:device_id=e2e-test-device-1, then Task 6363636363 / 2288. Close the CN sheet by clicking at (10,10) on the sheet-backdrop.",
+  "rca_of_issue": ""
+}

@@ -93,6 +93,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [attRec, setAttRec] = useState<QuoteRecord | null>(null);
   // Invoice id → active credit-note total (Credit Note Phase 1).
   const [credited, setCredited] = useState<Map<string, number>>(new Map());
+  const [creditedNet, setCreditedNet] = useState<Map<string, number>>(new Map());
   const [cnRec, setCnRec] = useState<QuoteRecord | null>(null);
   // For the invoice PDF: CNs per invoice + customer advance balance.
   const [creditList, setCreditList] = useState<Map<string, { number: string; amount: number }[]>>(new Map());
@@ -117,13 +118,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     try {
       const [custs, trips, rawPays, cns, bals] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes(), getAllCustomerBalances()]);
       const cMap = new Map<string, number>();
+      const nMap = new Map<string, number>();
       const cList = new Map<string, { number: string; amount: number }[]>();
       for (const c of cns) {
         cMap.set(c.invoiceId, +((cMap.get(c.invoiceId) || 0) + (Number(c.total) || 0)).toFixed(2));
         const net = +((Number(c.total) || 0) - (Number(c.refunded) || 0)).toFixed(2);
+        // Card ledger uses the same net credit as the balance (refunds excluded).
+        if (c.status !== "cancelled") nMap.set(c.invoiceId, +((nMap.get(c.invoiceId) || 0) + net).toFixed(2));
         cList.set(c.invoiceId, [...(cList.get(c.invoiceId) || []), { number: c.number, amount: net }]);
       }
       setCredited(cMap);
+      setCreditedNet(nMap);
       setCreditList(cList);
       setCustCredit(new Map(bals.filter((b) => b.net < 0).map((b) => [b.customer.id, +(-b.net).toFixed(2)])));
       // Credit notes settle their invoice like a linked payment.
@@ -974,15 +979,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       return (
                         <View style={styles.itemsSum} testID={`qh-items-sum-${rec.id}`}>
                           <View style={styles.sumRow}>
-                            <Text style={styles.sumLabel}>
-                              Items Total Amount
+                            <Text style={styles.sumLabel} numberOfLines={1}>
+                              Items Total
                             </Text>
-                            <Text style={styles.sumVal}>{formatCurrency(sub)}</Text>
+                            <Text style={styles.sumVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatCurrency(sub)}</Text>
                           </View>
                           {rec.billOfSupply ? null : (
                             <View style={styles.sumRow}>
-                              <Text style={styles.sumLabel}>GST Amount</Text>
-                              <Text style={styles.sumVal}>{formatCurrency(gst)}</Text>
+                              <Text style={styles.sumLabel} numberOfLines={1}>{rec.igstAmount ? "IGST" : "GST"}</Text>
+                              <Text style={styles.sumVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{formatCurrency(gst)}</Text>
                             </View>
                           )}
                         </View>
@@ -991,61 +996,56 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </View>
                 ) : null}
 
-                {/* Footer: amounts panel (Total | Due), then a slim action
-                    row — chips on the left, Preview on the right. */}
+                {/* Footer: one right-aligned ledger (Total → CN → Received →
+                    Due), then a slim wrapping action row. */}
                 <View style={styles.cardFoot}>
                   <View style={styles.amtPanel} testID={`qh-amt-panel-${rec.id}`}>
-                    <View style={styles.amtCol}>
-                      <Text style={styles.rowTotalLabel}>GRAND TOTAL</Text>
+                    <View style={styles.ledRow}>
+                      <Text style={styles.ledLabelStrong} numberOfLines={1}>Grand Total</Text>
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        style={[
-                          styles.rowTotal,
-                          amtSize,
-                          rec.voided && { textDecorationLine: "line-through", color: colors.muted },
-                        ]}
+                        minimumFontScale={0.7}
+                        style={[styles.ledValStrong, amtSize, rec.voided && { textDecorationLine: "line-through", color: colors.muted }]}
                       >
                         {formatCurrency(rec.total)}
                       </Text>
                     </View>
-                    {isDraft ? (
-                      <>
-                        <View style={styles.amtDivider} />
-                        <Text style={[styles.notAddedText, styles.amtRight]} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>
-                          Not added to balance
+                    {rec.documentType === "invoice" && credited.get(rec.id) ? (
+                      <Pressable testID={`qh-cn-chip-${rec.id}`} onPress={() => setCnRec(rec)} hitSlop={10} style={[styles.ledRow, styles.ledTapRow]} accessibilityLabel="Credit notes">
+                        <Text style={styles.ledLabelLink} numberOfLines={2}>{winW < 360 ? "Less: CN ›" : "Less: Credit Note ›"}</Text>
+                        <Text style={styles.ledValCn} numberOfLines={1}>
+                          − {formatCurrency(creditedNet.get(rec.id) || 0)}
                         </Text>
-                      </>
-                    ) : ps && ps.tone !== "paid" ? (
-                      <>
-                        <View style={styles.amtDivider} />
-                        <View style={[styles.amtCol, styles.amtColRight]}>
-                          <Text style={styles.rowTotalLabel}>DUE</Text>
-                          <Text
-                            style={[styles.dueText, amtSize]}
-                            numberOfLines={1}
-                            adjustsFontSizeToFit
-                            testID={`qh-due-${rec.id}`}
-                          >
-                            {formatCurrency(ps.due)}
+                      </Pressable>
+                    ) : null}
+                    {(() => {
+                      if (isDraft || !ps) return null;
+                      // Received = Total − CN − Due (display only; ledger untouched).
+                      const received = Math.max(0, (Number(rec.total) || 0) - (creditedNet.get(rec.id) || 0) - (ps.due || 0));
+                      return received > 0.005 ? (
+                        <View style={styles.ledRow} testID={`qh-received-${rec.id}`}>
+                          <Text style={styles.ledLabel} numberOfLines={1}>Received</Text>
+                          <Text style={styles.ledValPaid} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                            − {formatCurrency(received)}
                           </Text>
                         </View>
-                      </>
+                      ) : null;
+                    })()}
+                    {isDraft ? (
+                      <Text style={styles.notAddedText} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>
+                        Not added to balance
+                      </Text>
+                    ) : ps && ps.tone !== "paid" ? (
+                      <View style={[styles.ledRow, styles.ledDueRow]}>
+                        <Text style={styles.ledDueLabel} numberOfLines={1}>Balance Due</Text>
+                        <Text style={[styles.dueText, amtSize]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID={`qh-due-${rec.id}`}>
+                          {formatCurrency(ps.due)}
+                        </Text>
+                      </View>
                     ) : null}
                   </View>
                   <View style={styles.actRow}>
-                  {rec.documentType === "invoice" && credited.get(rec.id) ? (
-                    <Pressable
-                      testID={`qh-cn-chip-${rec.id}`}
-                      onPress={() => setCnRec(rec)}
-                      hitSlop={6}
-                      style={styles.cnChip}
-                      accessibilityLabel="Credit notes"
-                    >
-                      <Text style={styles.cnChipText}>CN</Text>
-                      <Text style={styles.cnChipAmt} numberOfLines={1}>{formatCurrency(credited.get(rec.id) || 0)}</Text>
-                    </Pressable>
-                  ) : null}
                   {(() => {
                     const es = ewbStatus(rec);
                     return es && es.key !== "not_required" ? (
@@ -1076,7 +1076,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       </Pressable>
                     ) : null;
                   })()}
-                  <View style={{ flex: 1 }} />
                   <Pressable
                     testID={`qh-preview-${rec.id}`}
                     onPress={() => openPreview(rec)}
@@ -1270,9 +1269,6 @@ const styles = StyleSheet.create({
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
-  cnChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 40, maxWidth: 150, borderRadius: radius.pill ?? 999, backgroundColor: colors.errorBg },
-  cnChipText: { color: colors.error, fontWeight: "900", fontSize: 10.5 },
-  cnChipAmt: { color: colors.error, fontWeight: "800", fontSize: 12, flexShrink: 1 },
   filters: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
@@ -1436,45 +1432,37 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   amtPanel: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
+    gap: 6,
   },
-  amtCol: { flex: 1, minWidth: 0 },
-  amtColRight: { alignItems: "flex-end" },
-  amtRight: { flex: 1, textAlign: "right" },
-  amtDivider: { width: 1, alignSelf: "stretch", backgroundColor: colors.border },
-  actRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 10 },
-  rowTotalLabel: {
-    fontSize: 9,
-    color: colors.muted,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  rowTotal: {
-    fontSize: 15,
-    fontWeight: "900",
-    color: colors.brandPrimary,
-    fontFamily: monoFont,
-    marginTop: 2,
-  },
+  ledRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: 22 },
+  ledTapRow: { minHeight: 36 },
+  ledLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  ledLabelStrong: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "800", color: colors.onSurface },
+  ledLabelLink: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "700", color: colors.error },
+  ledValStrong: { flexShrink: 0, fontWeight: "900", color: colors.brandPrimary, fontFamily: monoFont, textAlign: "right" },
+  ledValCn: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.error, fontFamily: monoFont, textAlign: "right" },
+  ledValPaid: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.successStrong, fontFamily: monoFont, textAlign: "right" },
+  ledDueRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, marginTop: 2 },
+  ledDueLabel: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: "800", color: colors.error },
+  actRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm, marginTop: 10 },
   cardFoot: {
     borderTopWidth: 1,
     borderTopColor: colors.divider,
     paddingTop: 12,
     marginTop: 12,
   },
-  dueText: { fontSize: 15, fontWeight: "900", color: colors.error, fontFamily: monoFont, marginTop: 2 },
+  dueText: { flexShrink: 0, fontSize: 15, fontWeight: "900", color: colors.error, fontFamily: monoFont, textAlign: "right" },
   previewBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     minHeight: 40,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
+    marginLeft: "auto",
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
@@ -1512,7 +1500,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
   },
-  itemsSum: { paddingTop: 10, gap: 4 },
+  // Same panel style as the Grand Total / Balance Due ledger below.
+  itemsSum: {
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 10,
+    gap: 6,
+  },
   itemIdx: {
     fontSize: 13,
     fontWeight: "900",
@@ -1520,9 +1516,9 @@ const styles = StyleSheet.create({
     minWidth: 24,
     alignSelf: "flex-start",
   },
-  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sumLabel: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
-  sumVal: { fontSize: 12.5, fontWeight: "800", color: colors.onSurfaceSecondary, fontFamily: monoFont },
+  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 22 },
+  sumLabel: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  sumVal: { flexShrink: 0, fontSize: 13, fontWeight: "800", color: colors.onSurface, fontFamily: monoFont, textAlign: "right" },
   itemName: {
     fontSize: 13,
     color: colors.onSurface,

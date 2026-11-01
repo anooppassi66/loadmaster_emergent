@@ -23,8 +23,8 @@ type Row =
   | ({ kind: "payment" } & Payment)
   | ({ kind: "invoice" } & QuoteRecord);
 
-function esc(s: string): string {
-  return s
+function esc(s: string | null | undefined): string {
+  return String(s ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
