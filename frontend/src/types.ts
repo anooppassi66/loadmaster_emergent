@@ -637,6 +637,32 @@ export type QuoteItemDTO = {
   igstPct?: number;
 };
 
+export type EwayBill = {
+  status: "draft" | "generated" | "cancelled" | "excluded";
+  /** Generated straight from the app through the GSP (not the JSON route). */
+  direct?: boolean;
+  /** Portal print link returned on generation. */
+  printUrl?: string;
+  /** Part B history — every vehicle the load moved on. */
+  vehicles?: { vehicleNo: string; at: string; reason?: string }[];
+  /** 12-digit EWB number from the portal. */
+  number?: string;
+  generatedAt?: string;
+  validUntil?: string;
+  fromPin?: string;
+  fromPlace?: string;
+  toPin?: string;
+  toPlace?: string;
+  toAddress?: string;
+  distanceKm?: number;
+  vehicleNo?: string;
+  transporterId?: string;
+  transporterName?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
+  updatedAt?: string;
+};
+
 export type QuoteDocType = "quote" | "invoice";
 
 /** Credit Note against an issued invoice — own collection, invoice untouched. */
@@ -727,6 +753,8 @@ export type QuoteRecord = {
   notes?: string;
   /** POD / Bill photos attached by hand (data URLs) — never printed. */
   attachments?: string[];
+  /** E-Way Bill details (Phase 1 — generated on the portal, tracked here). */
+  ewb?: EwayBill | null;
   /** VOID GST invoice — kept for the record, excluded from all totals. */
   voided?: boolean;
   voidReason?: string;

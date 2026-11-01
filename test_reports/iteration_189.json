@@ -1,0 +1,43 @@
+{
+  "summary": "E-Way Bill Phase 1 was tested end to end: backend pytest plus Expo web UI at 390x844, logged in as admin Task 6363636363. Every requested flow WORKS. (1) Invoices list chips: a sent GST invoice of ₹63,000 shows the qh-ewb-chip in the 'EWB Pending' state, with a yellow warning colour (not orange). No chip appears for invoices of ₹42,000 or less, for drafts, for Bill of Supply or for voided invoices. (2) The ⋮ menu shows 'Create E-Way Bill' (qh-ewb-<id>), which opens /eway-bill?invoiceId=<id>. Once a number is saved the label changes to 'View E-Way Bill'. (3) The 'EWB Pending' filter shows only pending and expired invoices. Active and cancelled ones are excluded. (4) A new invoice of ₹57,750 saved with 'Save as Sent' shows the 'E-Way Bill required' popup. 'Create Now' opens the EWB screen and 'Later' stays on /invoices. (5) EWB screen: the status strip, the read-only summary (no., date, customer, GSTIN, value, HSN, POS), the To PIN prefilled from the bill-to address (500049) and the From PIN prefilled from the business address all work, though the From PIN only fills once the address contains a PIN. The vehicle chip TS31TA0524 fills the vehicle field. Validity: 450 km → 3 days, 200 km → 1 day, 201 km → 2 days. (6) Validation toasts appear correctly for bad From PIN, missing To PIN, missing distance, bad vehicle, an EWB number shorter than 12 digits and an invalid GSTIN. (7) Download JSON gives EWB-INV-TESTEWB-BIG.json with version 1.0.0621, docNo, docDate 31/10/2026, from/toGstin, pincodes, state 36, totalValue 60000, cgst/sgst 1500, igst 0, totInvValue 63000, vehicleNo TS09AB1234, transDistance 450 and itemList with hsn 25051011. The draft was saved to the backend (quote.ewb). (8) Save EWB Number → 'EWB Active · Valid till 03/11/2026, 11:59 PM'. The list chip turns green and the status survives a reload. (9) Extend to 06/11 updates 'Valid till'. Cancel without a reason shows a toast. Duplicate → confirm → 'EWB Cancelled · Duplicate', with all inputs read-only and the footer hidden. Setting validUntil in the past shows 'EWB Expired' in red, both in the list and on the screen. (10) Regression: Edit Invoice → Save & Update keeps the ewb object (DB verified), and Delete from the menu works. Backend pytest: 6/6 pass. Deprecated packages: none detected (no expo-av, expo-barcode-scanner or expo-background-fetch).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/quotes", "issue": "The 'voided' field is silently ignored on create; voiding works only via PATCH. This is expected security behaviour, noted for test seeding."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "eway-bill.tsx Extend Validity", "issue": "Right after 'Save EWB Number' the 'Valid Till' DateField (ewb-valid-till) shows an empty DD/MM/YYYY. It fills only after a reload, because onMarkGenerated never calls setValidText. Reference: /app/frontend/app/eway-bill.tsx:146-156", "testID": "ewb-valid-till", "priority": "LOW"},
+      {"component": "eway-bill.tsx validation message", "issue": "Task's business GSTIN '36CBWPA20301ZB' is 14 characters long, so it is invalid. It blocks Download JSON and Save EWB Number with the toast 'Add your business GSTIN in Business Settings first', which is misleading because a GSTIN IS present but malformed. Reference: /app/frontend/app/eway-bill.tsx:108", "testID": "ewb-download-json", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list filter row (390px)", "issues": ["The filter row does not overflow (scrollWidth equals clientWidth, 358px), but the 'EWB Pending' chip label is clipped to 'EWB Pe…' by numberOfLines=1. Shorten the label to 'EWB' or make the row a horizontal ScrollView. Reference: /app/frontend/src/QuotesList.tsx:633-649"]},
+      {"screen": "Invoices card EWB chip", "issues": ["The pending/expiring chip uses text #EAB308 on #FEF9C3, a contrast of about 1.9:1 at 10.5px. That is far below 4.5:1, and the colour is yellow rather than the orange in the spec. The active chip (#16A34A on #DCFCE7) is about 2.9:1. Use darker text, e.g. amber-700 #B45309 and green-700 #15803D. Reference: /app/frontend/src/ewayBill.ts:22-24"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter189_eway_bill.py", "/app/backend/tests/seed_iter189_ewb_ui.py", "/app/test_reports/pytest/pytest_iter189.xml"],
+  "action_items": [
+    "Set validText from the new validUntil in onMarkGenerated so 'Valid Till' is prefilled immediately (eway-bill.tsx:146-156).",
+    "Split the GSTIN check into 'missing' and 'invalid format (must be 15 chars)' messages. Ask the user to fix Task's 14-char business GSTIN '36CBWPA20301ZB'.",
+    "Fix the clipped 'EWB Pending' filter chip label at 390px (QuotesList.tsx:645).",
+    "Darken the EWB chip / status text colours (warning and success) to meet contrast.",
+    "Business gap: once an EWB is cancelled the screen is locked and there is no way to start a fresh EWB for the same invoice (a common need after 'Data Entry Mistake'). Cancelled invoices above ₹50k also drop out of the 'EWB Pending' filter. Consider a 'Create new E-Way Bill' action after cancel and treating cancelled+required as pending.",
+    "Consider requiring a non-empty HSN before export. buildEwbJson currently sends hsnCode 0, which the portal rejects. qtyUnit is always 'OTH'; GSM materials usually need MTS/TON/CBM."
+  ],
+  "critical_code_review_comments": [
+    "ewayBill.ts:92 — fromState falls back to a hardcoded 36 when the GSTIN is empty. This is unreachable because problems() blocks first, but it is better removed.",
+    "Editing an invoice (items/total) after an EWB has been generated gives no warning that the EWB values (totInvValue) are now stale.",
+    "The cancel section (ewbCanCancel) is also shown when the EWB has already expired but is still inside 24h of generation (edge case).",
+    "QuotesList.tsx is 1707 lines and quote.tsx is 1740 lines, both above the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter189_eway_bill.py", "/app/backend/tests/seed_iter189_ewb_ui.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% of the requested flows work; 2 minor UI bugs and 2 design issues"},
+  "seed_data_creation": "TEST invoices INV-TESTEWB-BIG/SMALL/DRAFT/BOS/VOID were created via API, and INV-035 and INV-036 via the UI. ALL were deleted afterwards (soft-delete). Note: the invoice counter advanced to 036. Task's business_settings gstin/address were temporarily changed to a valid GSTIN plus an address with PIN 500072 to test the JSON path, then RESTORED to the original values (gstin '36CBWPA20301ZB', address 'KPHB Colony Kukatpally Hyderabad').",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login with localStorage gsm:device_id=e2e-test-device-1 (Task 6363636363/2288). Task's business GSTIN is 14 chars (invalid), so the EWB export path is blocked unless you temporarily fix business_settings (_id = adminId mvrlsc83-iyunfoj). Ravi has no GSTIN. DateField on web uses a hidden <input type=date data-testid=...>; fill it as yyyy-mm-dd. Toasts use testID toast-error/toast-success. The ⋮ menu is qh-more-<id>. Vehicle chip id mvrpitdw-pb8l2zj (TS31TA0524). POST /api/quotes ignores voided; PATCH {voided:true} works. DELETE soft-deletes (deleted:true).",
+  "rca_of_issue": ""
+}

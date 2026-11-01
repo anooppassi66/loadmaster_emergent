@@ -24,6 +24,7 @@ import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
 import { hasRoleAtLeast, useAuth } from "./auth";
 import type { QuoteRecord, QuoteStatus, Trip } from "./types";
 import { InvoiceAttachmentsSheet, invoiceAttachmentCount, invoiceLoadPhotos } from "./InvoiceAttachmentsSheet";
+import { ewbRequired, ewbStatus } from "./ewayBill";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
 import { bizFixRoute, missingBizFields } from "./bizDetails";
@@ -42,7 +43,7 @@ import { useSyncedLoader } from "./sync";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
-type PayFilter = "all" | "draft" | "unpaid" | "partial" | "paid" | "void";
+type PayFilter = "all" | "draft" | "unpaid" | "partial" | "paid" | "void" | "ewb";
 
 const todayKey = () => {
   const n = new Date();
@@ -196,7 +197,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       if (fixedType === "invoice") {
         if (payFilter === "void") return !!it.voided;
         if (payFilter === "draft") return !it.voided && isDraftInvoice(it);
-        if (payFilter !== "all") {
+        if (payFilter === "ewb") {
+          const k = ewbStatus(it)?.key;
+          const redo = k === "cancelled" && ewbRequired(it);
+          if (k !== "pending" && k !== "expiring" && k !== "expired" && !redo) return false;
+        } else if (payFilter !== "all") {
           if (it.voided || isDraftInvoice(it)) return false;
           const ps = payStatus.get(it.id);
           const tone = ps
@@ -518,8 +523,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           ),
         }]
       : [];
-    if (paid) return [...ledger, ...manual, ...cnA, print, wa, att, ...voidA, del];
-    return [...ledger, ...manual, ...cnA, print, wa, att, edit, ...voidA, del];
+    const ewbA = ewbStatus(rec)
+      ? [{ key: "ewb", label: rec.ewb?.number ? "View E-Way Bill" : "Create E-Way Bill", ionicon: "car-outline", tone: "brand" as const, testID: `qh-ewb-${rec.id}`,
+          onPress: run((r) => router.push(`/eway-bill?invoiceId=${r.id}` as any)) }]
+      : [];
+    if (paid) return [...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, ...voidA, del];
+    return [...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, edit, ...voidA, del];
   };
 
   const title =
@@ -549,6 +558,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
               >
                 <Ionicons name="add" size={16} color="#fff" />
                 <Text style={styles.headerNewBtnText}>Quote</Text>
+              </Pressable>
+            ) : null}
+            {fixedType === "invoice" ? (
+              <Pressable
+                testID="qh-eway-bills"
+                onPress={() => router.push("/eway-bills" as any)}
+                hitSlop={8}
+                style={styles.headerInvBtn}
+              >
+                <Ionicons name="car-outline" size={16} color="#fff" />
+                <Text style={styles.headerNewBtnText}>E-Way</Text>
               </Pressable>
             ) : null}
             {fixedType === "invoice" ? (
@@ -623,7 +643,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         )}
         {fixedType === "invoice" ? (
           <View style={styles.statusFilterRow}>
-            {(["all", "unpaid", "partial", "paid", "void"] as const).map((s) => (
+            {(["all", "unpaid", "partial", "paid", "ewb", "void"] as const).map((s) => (
               <Pressable
                 key={s}
                 testID={`qh-pay-filter-${s}`}
@@ -634,7 +654,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   numberOfLines={1}
                   style={[styles.statusChipText, payFilter === s && styles.statusChipTextActive]}
                 >
-                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partial" : s === "paid" ? "Paid" : "Void"}
+                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partial" : s === "paid" ? "Paid" : s === "ewb" ? "EWB" : "Void"}
                 </Text>
               </Pressable>
             ))}
@@ -1027,6 +1047,21 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     </Pressable>
                   ) : null}
                   {(() => {
+                    const es = ewbStatus(rec);
+                    return es && es.key !== "not_required" ? (
+                      <Pressable
+                        testID={`qh-ewb-chip-${rec.id}`}
+                        onPress={() => router.push(`/eway-bill?invoiceId=${rec.id}` as any)}
+                        hitSlop={6}
+                        style={[styles.ewbChip, { backgroundColor: es.bg }]}
+                        accessibilityLabel={es.label}
+                      >
+                        <Ionicons name={es.icon as any} size={14} color={es.color} />
+                        <Text style={[styles.ewbChipText, { color: es.color }]}>EWB</Text>
+                      </Pressable>
+                    ) : null;
+                  })()}
+                  {(() => {
                     const n = rec.documentType === "invoice" ? invoiceAttachmentCount(rec, allTrips) : 0;
                     return rec.documentType === "invoice" ? (
                       <Pressable
@@ -1233,6 +1268,8 @@ function MonthCell({
 const styles = StyleSheet.create({
   attChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill ?? 999, backgroundColor: colors.brandTertiary },
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
+  ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
+  ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
   cnChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 40, maxWidth: 150, borderRadius: radius.pill ?? 999, backgroundColor: colors.errorBg },
   cnChipText: { color: colors.error, fontWeight: "900", fontSize: 10.5 },
   cnChipAmt: { color: colors.error, fontWeight: "800", fontSize: 12, flexShrink: 1 },

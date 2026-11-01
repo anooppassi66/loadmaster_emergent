@@ -1,0 +1,32 @@
+{
+  "summary": "Retest of the E-Way Bill fixes made after iteration_189. This was frontend-only, on the Expo web preview at 390x844, logged in as admin Task. ALL 6 fixes PASS. (1) With Task's 14-char GSTIN '36CBWPA20301ZB', both Download JSON and Save EWB Number show the toast 'Business GSTIN \"36CBWPA20301ZB\" is invalid (needs 15 characters) — fix it in Business Settings'. (2) An invoice whose item has an empty HSN shows the toast 'Every item needs a 4–8 digit HSN code — edit the invoice first' on both actions. (3) After Save EWB Number, ewb-valid-till is filled at once (2026-11-03, shown as 03/11/2026) with no reload. (4) The filter chip qh-pay-filter-ewb is labelled 'EWB' and is not clipped (scrollWidth equals clientWidth, 24px). The EWB filter shows the pending invoice and the cancelled ₹63,000 invoice. It hides the active one and the cancelled ₹42,000 one. (5) Card chip colours: pending text rgb(180,83,9) #B45309 on #FEF9C3; active text rgb(21,128,61) #15803D on #DCFCE7. (6) Cancel (Data Entry Mistake) → 'EWB Cancelled' with fields read-only, the footer hidden and ewb-regenerate visible. Tapping it shows the toast 'Ready — create a new E-Way Bill' and the screen returns to EWB Pending. From/To PIN, distance and vehicle are kept; the number is empty and the fields are editable again. The DB ewb is status draft with no number, cancelReason or validUntil, and this survives a reload. Saving the new number 555566667777 → 'EWB Active · Valid till 03/11/2026'. The pre-seeded cancelled invoice also regenerates correctly. Deprecated packages: none detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "EWB screen toast (390px)", "issues": ["The long GSTIN-invalid error is cut off by Toast numberOfLines={2}, so it reads '...— fix it in ...'. The key instruction 'Business Settings' is not visible. Shorten the message (e.g. 'Business GSTIN is invalid (needs 15 chars) — fix in Business Settings') or allow 3 lines. Reference: /app/frontend/src/Toast.tsx:177"]},
+      {"screen": "Invoices card EWB chip (cancelled/expired)", "issues": ["The red chip text #DC2626 on #FEE2E2 at 10.5px gives about 4.1:1 contrast, just below 4.5:1. Consider red-700 #B91C1C. Reference: /app/frontend/src/ewayBill.ts:25-26"]},
+      {"screen": "Invoices list (pre-existing, minor)", "issues": ["Filter chips (qh-pay-filter-*) are 26px tall, below the 44px touch target.", "The invoice status pill truncates to 'D' / 'DUE TO…' / 'DUE T…' next to long invoice numbers."]},
+      {"screen": "EWB screen Vehicle card (pre-existing, minor)", "issues": ["'Transporter Name (optional)' wraps to 2 lines while 'Transporter ID (optional)' is 1 line, so the two inputs sit at different heights."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter190_ewb_fixes.py"],
+  "action_items": [
+    "Optional: shorten the business-GSTIN-invalid toast text, or raise the Toast line limit, so 'Business Settings' is visible at 390px.",
+    "Optional: darken the cancelled/expired EWB chip text to about #B91C1C for contrast.",
+    "Optional (business): onRegenerate drops the old cancelled EWB number and reason completely. Consider keeping a small history (e.g. ewb.previous[]) for audit."
+  ],
+  "critical_code_review_comments": [
+    "eway-bill.tsx onRegenerate persists right away with a success toast. There is no confirm, but this is acceptable because the cancelled state is terminal anyway.",
+    "QuotesList.tsx is still 1709 lines, above the 700-line guideline (carried over from iteration 189)."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter190_ewb_fixes.py"],
+  "success_rate": {"backend": "N/A (frontend-only retest)", "frontend": "100% (6/6 fixes verified)"},
+  "seed_data_creation": "TEST invoices INV-TESTEWB-BIG/NOHSN/CANC/CANCSMALL were created via API and ALL were deleted afterwards. Task's business_settings were temporarily set to gstin 36CBWPA2030B1Z6 with address '... 500072', then RESTORED to gstin '36CBWPA20301ZB' and address 'KPHB Colony Kukatpally Hyderabad' (verified).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use seed_iter190_ewb_fixes.py with seed | validgst | restoregst | cleanup | show (it needs EXPO_PUBLIC_BACKEND_URL). Login: localStorage gsm:device_id=e2e-test-device-1, Task 6363636363/2288. The ewb-valid-till DateField is a hidden input type=date (value yyyy-mm-dd). The cancel confirm button text is 'Cancel EWB'.",
+  "rca_of_issue": ""
+}

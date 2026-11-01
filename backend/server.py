@@ -809,6 +809,7 @@ class Quote(BaseModel):
     dueDate: Optional[str] = None  # YYYY-MM-DD
     # POD / Bill photos attached by hand (data URLs) — app-only, never printed.
     attachments: Optional[List[str]] = None
+    ewb: Optional[Dict[str, Any]] = None  # E-Way Bill (number, validity, vehicle, status)
     createdAt: str = Field(default_factory=now_iso)
     updatedAt: str = Field(default_factory=now_iso)
 
@@ -5020,6 +5021,289 @@ async def revoke_trusted_device(user_id: str, device_id: str, me: Optional[Dict[
     # Return the fresh list in the same shape as list_trusted_devices.
     return await list_trusted_devices(user_id)
 
+
+
+
+# ---------- E-Way Bill (direct, via Masters India GSP) ----------
+# The GSP key stays server-side. Each business's GSTIN must be enabled in
+# the GSP account (E-Way Bill portal → Registration → For GSP). Tenant is
+# taken from the signed-in session, never from the client.
+
+EWB_STATE_NAMES = {
+    "01": "JAMMU AND KASHMIR", "02": "HIMACHAL PRADESH", "03": "PUNJAB", "04": "CHANDIGARH",
+    "05": "UTTARAKHAND", "06": "HARYANA", "07": "DELHI", "08": "RAJASTHAN", "09": "UTTAR PRADESH",
+    "10": "BIHAR", "11": "SIKKIM", "12": "ARUNACHAL PRADESH", "13": "NAGALAND", "14": "MANIPUR",
+    "15": "MIZORAM", "16": "TRIPURA", "17": "MEGHALAYA", "18": "ASSAM", "19": "WEST BENGAL",
+    "20": "JHARKHAND", "21": "ODISHA", "22": "CHHATTISGARH", "23": "MADHYA PRADESH", "24": "GUJARAT",
+    "26": "DADRA AND NAGAR HAVELI AND DAMAN AND DIU", "27": "MAHARASHTRA", "29": "KARNATAKA", "30": "GOA",
+    "31": "LAKSHADWEEP", "32": "KERALA", "33": "TAMIL NADU", "34": "PUDUCHERRY",
+    "35": "ANDAMAN AND NICOBAR ISLANDS", "36": "TELANGANA", "37": "ANDHRA PRADESH", "38": "LADAKH",
+}
+
+
+def _ewb_base() -> str:
+    return (os.environ.get("MASTERS_INDIA_BASE_URL") or "https://sandb-api.edoc.mastersindia.co").rstrip("/")
+
+
+def _ewb_key() -> str:
+    return (os.environ.get("MASTERS_INDIA_API_KEY") or "").strip()
+
+
+async def _ewb_ctx(me: Optional[Dict[str, Any]], invoice_id: str):
+    """(invoice, business settings) for the signed-in admin/supervisor."""
+    if not me or me.get("role") not in ("admin", "supervisor", "super_admin"):
+        raise HTTPException(403, "Only the business can manage E-Way Bills")
+    admin_id = me["id"] if me.get("role") == "admin" else me.get("createdBy") if me.get("role") == "supervisor" else None
+    inv = await db.quotes.find_one({"id": invoice_id, "deleted": {"$ne": True}})
+    if not inv or (admin_id and inv.get("adminId") != admin_id):
+        raise HTTPException(404, "Invoice not found")
+    if not admin_id:
+        admin_id = inv.get("adminId")  # super admin acts for the invoice's owner
+    if inv.get("documentType") != "invoice" or inv.get("voided") or inv.get("billOfSupply"):
+        raise HTTPException(409, "E-Way Bills are only for issued GST tax invoices")
+    biz = await db.business_settings.find_one({"_id": admin_id or "singleton"}) or {}
+    gstin = str(biz.get("gstin") or "").strip().upper()
+    if not re.fullmatch(r"\d{2}[A-Z0-9]{13}", gstin):
+        raise HTTPException(400, "Add a valid 15-character business GSTIN in Business Settings first")
+    return inv, biz, gstin
+
+
+async def _ewb_call(method: str, path: str, **kw) -> Dict[str, Any]:
+    key = _ewb_key()
+    if not key:
+        raise HTTPException(503, "Direct E-Way Bill is not connected yet — use Download JSON")
+    try:
+        async with httpx.AsyncClient(base_url=_ewb_base(), timeout=40) as c:
+            r = await c.request(method, path, headers={"api_key": key, "Content-Type": "application/json"}, **kw)
+        data = r.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning("EWB GSP call failed %s: %s", path, e)
+        raise HTTPException(502, "E-Way Bill portal is not reachable right now. Try again in a minute.")
+    res = data.get("results") if isinstance(data, dict) else None
+    if r.status_code >= 400 or not isinstance(res, dict) or res.get("code") not in (200, "200") or res.get("status") == "Failed":
+        msg = ""
+        if isinstance(res, dict):
+            m = res.get("message")
+            msg = res.get("errorMessage") or (m if isinstance(m, str) else "")
+        raise HTTPException(422, f"E-Way Bill portal: {msg or 'request rejected'}")
+    return res.get("message") or {}
+
+
+def _ewb_parse_dt(s: Any) -> Optional[str]:
+    """'17/11/2026 11:59:00 PM' (IST) → ISO UTC."""
+    if not s:
+        return None
+    for fmt in ("%d/%m/%Y %I:%M:%S %p", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %I:%M %p"):
+        try:
+            d = datetime.strptime(str(s).strip(), fmt).replace(tzinfo=timezone(timedelta(hours=5, minutes=30)))
+            return d.astimezone(timezone.utc).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+async def _ewb_save(inv: Dict[str, Any], ewb: Dict[str, Any]) -> Dict[str, Any]:
+    ewb["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    await db.quotes.update_one({"id": inv["id"]}, {"$set": {"ewb": ewb, "updatedAt": ewb["updatedAt"]}})
+    return ewb
+
+
+class EwbGenerateIn(BaseModel):
+    invoiceId: str
+    fromPin: str
+    fromPlace: str = ""
+    toPin: str
+    toPlace: str = ""
+    toAddress: str = ""
+    distanceKm: int
+    vehicleNo: str
+    transporterId: str = ""
+    transporterName: str = ""
+
+
+class EwbActionIn(BaseModel):
+    invoiceId: str
+    reason: str = "Others"
+    remarks: str = ""
+    vehicleNo: str = ""
+    place: str = ""
+    fromPin: str = ""
+    remainingKm: int = 0
+
+
+@api.get("/ewb/config")
+async def ewb_config():
+    base = _ewb_base()
+    return {"direct": bool(_ewb_key()), "sandbox": "sandb" in base}
+
+
+@api.post("/ewb/generate")
+async def ewb_generate(body: EwbGenerateIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    inv, biz, gstin = await _ewb_ctx(me, body.invoiceId)
+    old = inv.get("ewb") or {}
+    if old.get("status") == "generated":
+        return old  # idempotent: never create a second EWB for one invoice
+    if not re.fullmatch(r"\d{6}", body.fromPin.strip()) or not re.fullmatch(r"\d{6}", body.toPin.strip()):
+        raise HTTPException(400, "Enter 6-digit From and To PIN codes")
+    if not 1 <= body.distanceKm <= 4000:
+        raise HTTPException(400, "Enter the distance in km (1 – 4000)")
+    if not re.fullmatch(r"[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{4}", re.sub(r"[^A-Z0-9]", "", body.vehicleNo.upper())):
+        raise HTTPException(400, "Enter a valid vehicle number")
+    if any(not re.fullmatch(r"\d{4,8}", re.sub(r"\s", "", str(it.get("hsn") or ""))) for it in inv.get("items") or []):
+        raise HTTPException(400, "Every item needs a 4–8 digit HSN code")
+    pos = re.search(r"\((\d{2})\)\s*$", str(inv.get("placeOfSupply") or ""))
+    to_gstin = str(inv.get("billToGstin") or "").strip().upper()
+    to_state = (to_gstin[:2] if re.match(r"^\d{2}", to_gstin) else None) or (pos.group(1) if pos else gstin[:2])
+    d = str(inv.get("date") or "")
+    items = []
+    for it in inv.get("items") or []:
+        qty = float(it.get("qty") or 0)
+        rate = float(it.get("rate") or 0)
+        items.append({
+            "product_name": it.get("name") or "Item",
+            "product_description": it.get("description") or it.get("name") or "",
+            "hsn_code": re.sub(r"\D", "", str(it.get("hsn") or "")),
+            "quantity": qty,
+            "unit_of_product": "OTH",
+            "cgst_rate": float(it.get("cgstPct") or 0),
+            "sgst_rate": float(it.get("sgstPct") or 0),
+            "igst_rate": float(it.get("igstPct") or 0),
+            "cess_rate": 0,
+            "cessNonAdvol": 0,
+            "taxable_amount": round(qty * rate, 2),
+        })
+    payload = {
+        "userGstin": gstin,
+        "supply_type": "outward",
+        "sub_supply_type": "Supply",
+        "sub_supply_description": "",
+        "document_type": "Tax Invoice",
+        "document_number": inv.get("number"),
+        "document_date": f"{d[8:10]}/{d[5:7]}/{d[0:4]}" if len(d) >= 10 else d,
+        "gstin_of_consignor": gstin,
+        "legal_name_of_consignor": biz.get("businessName") or "",
+        "address1_of_consignor": str(biz.get("address") or "")[:120],
+        "address2_of_consignor": "",
+        "place_of_consignor": body.fromPlace,
+        "pincode_of_consignor": int(re.sub(r"\D", "", body.fromPin) or 0),
+        "state_of_consignor": EWB_STATE_NAMES.get(gstin[:2], ""),
+        "actual_from_state_name": EWB_STATE_NAMES.get(gstin[:2], ""),
+        "gstin_of_consignee": to_gstin or "URP",
+        "legal_name_of_consignee": inv.get("billToLegalName") or inv.get("billToName") or "",
+        "address1_of_consignee": (body.toAddress or str(inv.get("billToAddress") or ""))[:120],
+        "address2_of_consignee": "",
+        "place_of_consignee": body.toPlace,
+        "pincode_of_consignee": int(re.sub(r"\D", "", body.toPin) or 0),
+        "state_of_supply": EWB_STATE_NAMES.get(to_state, ""),
+        "actual_to_state_name": EWB_STATE_NAMES.get(pos.group(1) if pos else to_state, ""),
+        "transaction_type": 1,
+        "other_value": 0,
+        "total_invoice_value": float(inv.get("total") or 0),
+        "taxable_amount": float(inv.get("subTotal") or 0),
+        "cgst_amount": float(inv.get("cgstAmount") or 0),
+        "sgst_amount": float(inv.get("sgstAmount") or 0),
+        "igst_amount": float(inv.get("igstAmount") or 0),
+        "cess_amount": 0,
+        "cess_nonadvol_value": 0,
+        "transporter_id": body.transporterId,
+        "transporter_name": body.transporterName,
+        "transporter_document_number": "",
+        "transporter_document_date": "",
+        "transportation_mode": "Road",
+        "transportation_distance": str(body.distanceKm),
+        "vehicle_number": re.sub(r"[^A-Z0-9]", "", body.vehicleNo.upper()),
+        "vehicle_type": "Regular",
+        "generate_status": 1,
+        "data_source": "erp",
+        "user_ref": inv["id"],
+        "location_code": "",
+        "eway_bill_status": "ABC",
+        "auto_print": "Y",
+        "email": "",
+        "itemList": items,
+    }
+    m = await _ewb_call("POST", "/api/v1/ewayBillsGenerate/", json=payload)
+    now = datetime.now(timezone.utc).isoformat()
+    ewb = {
+        **{k: v for k, v in body.model_dump().items() if k != "invoiceId"},
+        "status": "generated",
+        "direct": True,
+        "number": str(m.get("ewayBillNo") or ""),
+        "generatedAt": _ewb_parse_dt(m.get("ewayBillDate")) or now,
+        "validUntil": _ewb_parse_dt(m.get("validUpto")),
+        "printUrl": m.get("url") or "",
+        "vehicles": [{"vehicleNo": payload["vehicle_number"], "at": now, "reason": "First Time"}],
+    }
+    return await _ewb_save(inv, ewb)
+
+
+@api.post("/ewb/cancel")
+async def ewb_cancel(body: EwbActionIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    inv, _biz, gstin = await _ewb_ctx(me, body.invoiceId)
+    ewb = dict(inv.get("ewb") or {})
+    if ewb.get("status") != "generated" or not str(ewb.get("number") or "").isdigit():
+        raise HTTPException(409, "No active E-Way Bill to cancel")
+    await _ewb_call("POST", "/api/v1/ewayBillCancel/", json={
+        "userGstin": gstin, "eway_bill_number": int(ewb["number"]),
+        "reason_of_cancel": body.reason or "Others", "cancel_remark": body.remarks or body.reason or "Cancelled",
+        "data_source": "erp",
+    })
+    ewb.update({"status": "cancelled", "cancelledAt": datetime.now(timezone.utc).isoformat(), "cancelReason": body.reason})
+    return await _ewb_save(inv, ewb)
+
+
+@api.post("/ewb/part-b")
+async def ewb_part_b(body: EwbActionIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    inv, _biz, gstin = await _ewb_ctx(me, body.invoiceId)
+    ewb = dict(inv.get("ewb") or {})
+    if ewb.get("status") != "generated" or not str(ewb.get("number") or "").isdigit():
+        raise HTTPException(409, "No active E-Way Bill to update")
+    veh = re.sub(r"[^A-Z0-9]", "", body.vehicleNo.upper())
+    m = await _ewb_call("POST", "/api/v1/updateVehicleNumber/", json={
+        "userGstin": gstin, "eway_bill_number": int(ewb["number"]), "vehicle_number": veh,
+        "vehicle_type": "R", "place_of_consignor": body.place or ewb.get("fromPlace") or "",
+        "state_of_consignor": EWB_STATE_NAMES.get(gstin[:2], ""),
+        "reason_code_for_vehicle_updation": body.reason or "Others",
+        "reason_for_vehicle_updation": body.remarks or body.reason or "",
+        "transporter_document_number": "", "transporter_document_date": "",
+        "mode_of_transport": "1", "data_source": "erp",
+    })
+    now = datetime.now(timezone.utc).isoformat()
+    ewb["vehicleNo"] = veh
+    ewb["vehicles"] = (ewb.get("vehicles") or []) + [{"vehicleNo": veh, "at": now, "reason": body.reason}]
+    if m.get("validUpto"):
+        ewb["validUntil"] = _ewb_parse_dt(m.get("validUpto")) or ewb.get("validUntil")
+    if m.get("url"):
+        ewb["printUrl"] = m["url"]
+    return await _ewb_save(inv, ewb)
+
+
+@api.post("/ewb/extend")
+async def ewb_extend(body: EwbActionIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    inv, _biz, gstin = await _ewb_ctx(me, body.invoiceId)
+    ewb = dict(inv.get("ewb") or {})
+    if ewb.get("status") != "generated" or not str(ewb.get("number") or "").isdigit():
+        raise HTTPException(409, "No E-Way Bill to extend")
+    if body.remainingKm <= 0:
+        raise HTTPException(400, "Enter the remaining distance in km")
+    m = await _ewb_call("POST", "/api/v1/ewayBillValidityExtend/", json={
+        "userGstin": gstin, "eway_bill_number": int(ewb["number"]),
+        "vehicle_number": re.sub(r"[^A-Z0-9]", "", (body.vehicleNo or ewb.get("vehicleNo") or "").upper()),
+        "place_of_consignor": body.place or ewb.get("fromPlace") or "",
+        "state_of_consignor": EWB_STATE_NAMES.get(gstin[:2], ""),
+        "remaining_distance": body.remainingKm, "transporter_document_number": "",
+        "transporter_document_date": "", "mode_of_transport": "1",
+        "extend_validity_reason": body.reason or "Others", "extend_remarks": body.remarks or body.reason or "Delay",
+        "from_pincode": int(re.sub(r"\D", "", body.fromPin or ewb.get("fromPin") or "") or 0),
+        "consignment_status": "M", "transit_type": "", "address_line1": "", "address_line2": "",
+        "address_line3": "", "data_source": "erp",
+    })
+    ewb["validUntil"] = _ewb_parse_dt(m.get("validUpto")) or ewb.get("validUntil")
+    if m.get("url"):
+        ewb["printUrl"] = m["url"]
+    return await _ewb_save(inv, ewb)
 
 
 

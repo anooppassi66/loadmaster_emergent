@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the Zoho-style E-Way Bills page, Exclude/Restore, and the direct Masters India GSP endpoints with no key set. Backend: 18/18 pytest PASS. (1) GET /api/ewb/config returns {direct:false, sandbox:true}. (2) generate/cancel/part-b/extend with no Bearer token → 403. (3) Generate on Task's own invoice → 503 'Direct E-Way Bill is not connected yet — use Download JSON', and nothing is saved. Another tenant's invoice (Ravi) → 404; an unknown id → 404; a missing body → 422. (4) cancel/part-b/extend on an invoice with no generated EWB → 409. The 409 check runs BEFORE the key check, so 503 only comes back for a generated EWB. (5) extend with remainingKm=0 → 400. A 14-char GSTIN → 400. Generate on an invoice whose EWB is already generated returns the stored EWB (idempotent). (6) Unit tests (fake GSP, run in the test process only): _ewb_parse_dt handles 12h, 24h and no-seconds formats and converts IST to UTC. The generate payload is right: GSTINs, dd/mm/yyyy date, vehicle number cleaned, TELANGANA, PIN as int, HSN digits only, taxable 60000, total 63000. The saved ewb has direct:true, the number, validUntil and printUrl. Frontend at 390x844: ALL PASS. The 'E-Way' header button opens /eway-bills. The 5 tabs show correct counts (NG 3 / Gen 1 / Exp 1 / Canc 1 / Excl 1). Not Generated lists the issued invoice above 50k and the below-50k invoice whose EWB draft was started. It hides the draft invoice and the below-50k invoice with no EWB. Rows show inv no, customer, date, total, chip, and EWB no + valid till or cancel reason. Tapping a row opens /eway-bill?invoiceId=. Exclude → confirm → 'EWB Excluded': fields read-only, footer and exclude link hidden, ewb-restore shown. This survives a reload, and the invoice moves to the Excluded tab. Restore → EWB Pending, editable again. With no key the footer is Save Draft + Download JSON, with no Generate button. With /api/ewb/config mocked to direct:true in the browser: the footer becomes Download JSON + Generate E-Way Bill, and Generate shows the real backend 503 toast in full. A direct-generated EWB shows Part-B, vehicle history, Extend and Print, with fields locked. Regression PASS: manual Save EWB Number → Active, then Cancel (Data Entry Mistake) → Cancelled, then Create New → Pending with route and vehicle kept. Invoice list chips are right (Pending/Active/Expired/Cancelled/Excluded). The EWB filter shows only pending, expired and cancelled-above-50k invoices; Excluded and Active are left out. Deprecated packages: none detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_ewb_ctx (all /api/ewb/*)", "issue": "Super admin: admin_id becomes None, so business settings come from the 'singleton' doc. A super admin acting on a tenant invoice would send the wrong GSTIN to the GSP. Use inv['adminId'] when the role is super_admin. Reference: server.py:5056-5062"},
+      {"endpoint": "POST /api/ewb/generate", "issue": "No server-side check of the PINs (6 digits), distance (1–4000), vehicle format or item HSN; it relies on the client and on the GSP rejecting bad data. It also does not block invoices with ewb.status 'excluded' or 'cancelled' and an old number (the old number is silently replaced). The idempotency check is not atomic, so two parallel requests could create 2 EWBs on the portal."},
+      {"endpoint": "POST /api/ewb/cancel|part-b|extend", "issue": "int(ewb['number']) raises ValueError → 500 if a stored number is not numeric (for example a legacy manual entry). Guard it and return 409/400."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "eway-bill.tsx onPartB", "issue": "setPbVehicle('') runs right after starting runDirect, so the new vehicle number is cleared even when the GSP call fails (seen with 503); the user has to retype it. Clear it only on success. Reference: /app/frontend/app/eway-bill.tsx:187-188", "testID": "ewb-pb-vehicle", "priority": "low"},
+      {"component": "eway-bills.tsx list sort", "issue": "Rows are sorted by date only, with no tie-breaker. Same-date rows can swap places between the cached load and the server load (useFocusEffect). In one run a tap aimed at INV-TESTEWB-BIG in the Excluded tab opened and restored INV-TESTEWB-EXCL. A careful retest was correct, but add a stable tie-breaker (number desc / createdAt). Reference: /app/frontend/app/eway-bills.tsx:41", "testID": "ewbs-row-<id>", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "E-Way Bills rows (Generated/Expired/Cancelled)", "issues": ["The EWB number wraps to 2 lines ('EWB 2222 3333 / 4444') because the 'Valid till … · TS09AB1…' text shares the row and is truncated. Put the number and the valid-till/vehicle text on separate lines, or give ewbNo flexShrink:0. Reference: eway-bills.tsx:116-123"]},
+      {"screen": "E-Way Bills – Not Generated tab", "issues": ["A below-₹50k invoice with a started draft shows a grey 'Not Required' chip inside the 'Not Generated' tab, which is confusing. Consider 'Draft' / 'Optional'. The invoice list also shows no EWB chip for it (inconsistent)."]},
+      {"screen": "E-Way Bill screen (Excluded/Cancelled)", "issues": ["Locked inputs keep a white editable look; only the direct-generated state greys them. Use the same disabled styling."]},
+      {"screen": "Invoices header", "issues": ["The qh-eway-bills button is 31px tall (hitSlop 8 makes up for it, so this is acceptable)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter191_ewb_direct.py", "/app/backend/tests/seed_iter191_ewb_bills_page.py", "/app/test_reports/pytest/pytest_iter191.xml"],
+  "action_items": [
+    "Low: in onPartB, clear pbVehicle only after a successful call (eway-bill.tsx:188).",
+    "Low: add a stable tie-breaker to the eway-bills sort (eway-bills.tsx:41).",
+    "Low: super_admin in _ewb_ctx should load business settings with inv.adminId, not 'singleton'.",
+    "Low: add server-side validation in /ewb/generate (PIN, distance, vehicle, HSN) and guard int(ewb.number) in cancel/part-b/extend.",
+    "Optional: stop the EWB number wrapping on list rows; rename the 'Not Required' chip in the Not Generated tab."
+  ],
+  "critical_code_review_comments": [
+    "ewbStatus(): an EWB with status 'generated' but no validUntil (possible if the GSP leaves out validUpto) falls back to Pending/Not Required. The UI would then show 'EWB Pending' with the direct Part-B/Print panels. Treat generated without validUntil as active.",
+    "runDirect saves the backend-returned ewb again via saveQuote (a double write). This is harmless, but the backend already saved it.",
+    "Masters India payload: unit_of_product is always 'OTH' and the main HSN is not sent. Verify the field names against the sandbox once the key is added (not live-tested — no key).",
+    "QuotesList.tsx is 1720 lines (>700 guideline); eway-bill.tsx is 607 lines."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter191_ewb_direct.py", "/app/backend/tests/seed_iter191_ewb_bills_page.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% of requested flows (2 low-severity bugs found)"},
+  "seed_data_creation": "TEST invoices INV-TESTEWB-BIG/SMALLDRAFT/SMALL/DRAFTINV/ACTIVE/EXPIRED/CANC/EXCL (Task) and INV-TESTEWB191-* (Task + Ravi via pytest) were created and ALL deleted (verified). Task's GSTIN was temporarily set to 36CBWPA2030A1ZB with address '... 500072', then RESTORED to 36CBWPA20301ZB / 'KPHB Colony Kukatpally Hyderabad' (verified).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with EXPO_PUBLIC_BACKEND_URL set; the fixture sets and restores the valid GSTIN itself. The UI seed is seed_iter191_ewb_bills_page.py (seed | validgst | restoregst | cleanup | show); its ids are in /tmp/ewb191_ids.json. To test the direct UI without a key, use page.route('**/api/ewb/config') returning {direct:true}. Login: localStorage gsm:device_id=e2e-test-device-1, Task 6363636363/2288. Quotes have no GET-by-id; filter GET /api/quotes. Live GSP calls were NOT tested (MASTERS_INDIA_API_KEY not set).",
+  "rca_of_issue": ""
+}

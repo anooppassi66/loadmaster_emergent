@@ -30,6 +30,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { CollapsibleSection } from "../src/CollapsibleSection";
 import { PickerModal } from "../src/Picker";
 import { GST_STATES, gstStateLabel, isInterState } from "../src/gstStates";
+import { EWB_THRESHOLD } from "../src/ewayBill";
 
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -790,6 +791,17 @@ export default function QuoteScreen() {
           "success",
         );
         quoteDraft.clear();
+        // Big GST invoice → nudge for the E-Way Bill right away.
+        if (status === "sent" && !p.record.billOfSupply && (Number(p.record.total) || 0) > EWB_THRESHOLD && !p.record.ewb?.number) {
+          appAlert(
+            "E-Way Bill required",
+            `${p.number} is above ₹50,000. Create the E-Way Bill now?`,
+            [
+              { text: "Later", style: "cancel" },
+              { text: "Create Now", onPress: () => router.push(`/eway-bill?invoiceId=${p.record.id}` as any) },
+            ],
+          );
+        }
         // Pops back to an existing Invoices screen, or opens it.
         router.dismissTo("/invoices" as any);
       } catch (e: any) {

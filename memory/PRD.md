@@ -4572,3 +4572,15 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Converted-trip invoice delete (iteration 186, Jun 2026)
 - Deleting an invoice deletes the trips converted into it (frontend deleteQuote → deleteTrip incl. trip expenses; backend quote DELETE soft-deletes trips with invoicedInInvoiceId). Trips never revert. Confirm popups on both pages warn with trip count. Quotations unaffected.
+
+## June 2026 — GST / E-Way Bill updates
+- Customer Statement PDF header: Logo (left) + bold Business Name always.
+- Customer Details header: GST/NON-GST badge and call icon removed.
+- Place of Supply: searchable picker of 36 States/UTs with GST codes (src/gstStates.ts), default Telangana (36).
+- Auto IGST: POS state ≠ business GSTIN state → items igstPct, quote igstAmount (PDF, list, GST report, credit notes, CSV).
+- E-Way Bill (app/eway-bill.tsx, app/eway-bills.tsx, src/ewayBill.ts; quote.ewb field):
+  - Status: Not Required / Pending / Active / Expiring / Expired / Cancelled / Excluded; chip on invoice card, EWB filter, ⋮ menu, prompt after issuing > ₹50k.
+  - Zoho-style E-Way Bills page (Invoices header "E-Way") with status tabs.
+  - JSON export (NIC bulk format) + manual EWB number, extend, cancel (24h), regenerate, exclude/restore.
+  - Direct generation via Masters India GSP: backend /api/ewb/config|generate|cancel|part-b|extend. Enabled only when MASTERS_INDIA_API_KEY is set (NOT set yet — user skipped). MASTERS_INDIA_BASE_URL defaults to sandbox.
+

@@ -18,8 +18,11 @@ export const colors = {
   success: "#16A34A",
   successBg: "#DCFCE7",
   onSuccess: "#FFFFFF",
+  /** Readable text on successBg / warningBg chips. */
+  successStrong: "#15803D",
   warning: "#EAB308",
   warningBg: "#FEF9C3",
+  warningStrong: "#B45309",
   onWarning: "#FFFFFF",
   error: "#DC2626",
   errorBg: "#FEE2E2",
