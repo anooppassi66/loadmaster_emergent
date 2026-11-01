@@ -1370,7 +1370,7 @@ export default function TripsScreen() {
                   <Text style={styles.compactMatName}>
                     {mat?.name || item.materialName || "⚠ Fix material"}
                   </Text>
-                  <Text style={styles.compactQty}>{`   (${displayQty})  ×  ₹${displayRate}`}</Text>
+                  <Text style={styles.compactQty}>{`  (${displayQty} × ${displayRate})`}</Text>
                 </Text>
                 <View style={styles.docIcons}>
                   {item.billPhoto ? (
