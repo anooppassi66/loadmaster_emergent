@@ -1,0 +1,38 @@
+{
+  "summary": "Home tab as admin Task (6363636363) at 390px and 320px. Seeded 2 TEST CNs dated this month (Nov 2026): CN-T199A for ₹1,500 with customer Ramya and CN-T199B for ₹1,000 with no customerId. RESULTS: the old long 'Credit Notes this month … already in Total Credit' text is gone. The green chip home-cn-month shows inside the Total Credit card under the value, and the chip does not overflow the card or the page (page scrollWidth equals the viewport at both widths). The 3 metric cards keep equal heights (129/129/129 at 390px, 127 at 320px). Tapping the chip opens home-cn-sheet with title 'Credit Notes · November 2026', subtitle '2 issued · ₹2,500.00 (included in Total Credit)' and the 2 rows home-cn-item-<id> as 'CN-xxx · Customer · −₹amt'. Tapping the row with a customer opens /customer/mvrmisuh-s4hskzg?highlight=inv-mvxgdxok, and the row without a customer opens /invoices. Cancel closes the sheet. With no active CN this month the chip is absent and the cards go back to 103px. ISSUES: the chip label is cut off with an ellipsis at BOTH widths ('CN 2 · ₹2,500…' at 390px, 'CN 2 · ₹2…' at 320px), so the amount cannot be read. With the chip present, the Total Credit value is about 26px higher than the Debit/Trips values. The chip touch target is under 44px. Month detection uses UTC. Seed data was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Total Credit chip", "issue": "Chip label is truncated (numberOfLines=1 + 10px font in a ~114px or ~91px card). At 390px with total ₹2,500.00 it renders 'CN 2 · ₹2,500…' (text scrollWidth 82 > clientWidth 76). At 320px it renders 'CN 2 · ₹2…' (82 > 53). The amount is unreadable even at 390px, and larger amounts will be worse. Fix: drop the paise / use a compact amount (₹2.5K), or put the count and the amount on 2 lines (e.g. 'CN 2' over '₹2,500'), or allow numberOfLines=2. Reference: /app/frontend/app/(tabs)/index.tsx:600, 1407-1408, 1649-1650", "testID": "home-cn-month", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home hero metric cards", "issues": [
+        "With the chip shown, the Total Credit value sits at top 298px while the Debit/Trips values sit at 324px (390px viewport), so the 3 values no longer line up. Card heights stay equal (all cards grow from 103 to 129px). Consider pinning the value to a fixed position and giving the chip its own row, or reserving the chip slot in all 3 cards.",
+        "Chip is 20px tall; hitSlop top/bottom 10 gives about 40px, which is below the 44px minimum touch target.",
+        "Sheet rows: the minus sign is left on its own at the end of line 1 ('… NoCust · −' and then '₹1,000.00' on line 2). Use a non-breaking space or render the amount as a separate right-aligned Text."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter199_home_cn_seed.py"],
+  "action_items": [
+    "Make the home-cn-month chip label readable at 390px and 320px (compact amount without paise, or a 2-line chip). It is currently cut off with an ellipsis at both widths.",
+    "Keep the Total Credit value aligned with the Debit/Trips values when the chip is shown.",
+    "Increase the chip's hitSlop or padding so the touch target is at least 44px.",
+    "Compute the month key in local time instead of new Date().toISOString().slice(0,7), which is UTC. For IST users between 00:00 and 05:30 on the 1st of a month it returns the previous month, while the sheet title (toLocaleString) shows the current month. Reference: index.tsx:168",
+    "Optional: stop the minus sign wrapping away from the amount in the sheet rows."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx:168 — the month key uses UTC (toISOString), but CN.date is a local YYYY-MM-DD, so the chip's month and the title's month disagree for about 5.5h at the start of each month in IST.",
+    "index.tsx:169 — listCreditNotes() and listQuotes() are awaited one after the other, after the main Promise.all. They could be added to that Promise.all.",
+    "index.tsx is 2287 lines (more than 700). It should be split into modules."
+  ],
+  "updated_files": ["/app/backend/tests/iter199_home_cn_seed.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (flows OK; chip readability fails)"},
+  "seed_data_creation": "TEST_cn199a and TEST_cn199b were inserted into credit_notes for Task and deleted afterwards (python tests/iter199_home_cn_seed.py [seed|clean]). Note: the real CN-186 was set to 'cancelled' at 08:59:32Z by someone else while testing was running; the tester did not change it.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (the root URL shows registration). On 2026-11-01 Task has no active CNs this month. Seed with /app/backend/tests/iter199_home_cn_seed.py seed: it creates CNs on the live invoices inv-mvxgdxok (Ramya, customer mvrmisuh-s4hskzg) and mvwqp252-orpks3m (no customerId). Run it with clean afterwards. A CN only counts if its invoice exists in the local gsm:quotes list (Task has only 2 non-deleted invoices).",
+  "rca_of_issue": "The chip truncates because formatCurrency outputs paise ('₹2,500.00'). The 'CN N · ' prefix plus a 10px bold font does not fit in a metric card 76px wide (390px viewport) or 53px wide (320px), and numberOfLines=1 adds the ellipsis."
+}

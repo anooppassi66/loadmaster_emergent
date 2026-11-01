@@ -1,0 +1,33 @@
+{
+  "summary": "Retest #2 of the Home CN chip, logged in as admin Task (6363636363), at 390px and 320px. Seed totals were 2,500 (1500+1000), 4,972.80 (2972.80+2000) and 2,45,000 (145000+100000). PASS: chip home-cn-month now has its own full-width row (92px wide at 390, 69px at 320), centered, 9.5px. Labels '2 CN · ₹2.5K', '2 CN · ₹5K' and '2 CN · ₹2.5L' are all fully readable, with text scrollWidth equal to clientWidth (56/56, 47/47, 54/54) at both widths. The Total Credit value lines up with Total Debit and Total Trips (same bottom: 338 / 336 / 335 in every case). Tapping the chip opens home-cn-sheet ('Credit Notes · November 2026', 2 rows). With no CN there is no chip, and the cards line up at bottom 315. FAIL (minor): a 12-character Total Credit value ('₹1,66,000.00') is still cut off at 320px by 1px (11px font, scrollWidth 70 > clientWidth 69, shows '₹1,66,000.…'). It fits at 390px (12px font, 92/92). ₹2,65,000.00 could not be reproduced because only the customer-linked CN is added to Total Credit (see below). The font is monospace and the string length is the same, so ₹2,65,000.00 would behave the same: it fits at 390 and is cut off by about 1px at 320. Seed data was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Total Credit value", "issue": "At 320px a 12-character value (₹1,66,000.00, and the same applies to ₹2,65,000.00) is cut off by 1px with an ellipsis. The narrow rule uses 11px for length >= 12, but the content width is only 69px. Fix: use 10px for length >= 12 when narrow (or >= 12 → 10.5px). Reference: /app/frontend/app/(tabs)/index.tsx:1416", "testID": "home-total-credit", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "CN chip / sheet total vs Total Credit", "issue": "The chip and sheet show 2 CNs (₹2,500 total) with the subtitle '(included in Total Credit)'. But Total Credit only went up by the customer-linked CN (TEST_cn200a): base ₹21,000 → ₹22,500 with 1500+1000, → ₹23,972.80 with 2972.80+2000, → ₹1,66,000 with 145000+100000. The CN without a customerId (TEST_cn200b, invoice mvwqp252-orpks3m) is counted in the chip but not in Total Credit. So either the subtitle text is misleading, or the CN with no customer should also be added to Total Credit. This may be caused by the seed (the CN has no customerId), but real CNs on invoices with no customer would show the same mismatch.", "affected_testIDs": ["home-cn-month", "home-cn-sheet", "home-total-credit"]}
+    ],
+    "design_issues": [
+      {"screen": "Home hero metric cards", "issues": ["The chip's bottom (y=321) touches the top of the Total Credit value (y=321), so there is 0px gap. Add about 4px of space between them.", "The chip is 19px tall. hitSlop 12+12 gives 43px, just under 44, and react-native-web does not apply hitSlop, so on web the real tap area is 19px. Consider paddingVertical 4-5 or minHeight 24."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter200_home_cn_seed.py"],
+  "action_items": [
+    "LOW: narrow (<360) metric value with length >= 12: use 10px (not 11px) so ₹1,66,000.00 / ₹2,65,000.00 fit at 320px (index.tsx:1416).",
+    "MEDIUM: make the chip/sheet total match Total Credit. Either add CNs that have no customerId to Total Credit, or change the '(included in Total Credit)' subtitle and the chip total.",
+    "Optional: add 4px of space between the chip and the value, and make the chip slightly taller for touch."
+  ],
+  "critical_code_review_comments": [
+    "shortInr now rounds (₹5K, ₹2.5L), which is correct.",
+    "index.tsx is still more than 2200 lines and should be split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (chip readability, alignment, sheet open and no-CN state pass; the 12-character value at 320 is cut off by 1px)"},
+  "seed_data_creation": "TEST_cn200a and TEST_cn200b were seeded three times with different totals using iter200_home_cn_seed.py, then cleaned (verified: no chip afterwards).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task's base Total Credit with no CN this month is ₹21,000.00. Only the customer-linked seed CN (TEST_cn200a) is added to Total Credit. To get a 12-character value, seed `seed 145000 100000` (result ₹1,66,000.00). The Total Trips card has no testID; find it through the label 'TOTAL TRIPS' → parent.lastElementChild.",
+  "rca_of_issue": "320px truncation: the card content width is 69px and 12 monospace characters at 11px need about 70px."
+}

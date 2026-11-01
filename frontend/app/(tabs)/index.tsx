@@ -43,7 +43,7 @@ import {
   setActiveTenantId,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
-import type { Payment, Trip, User } from "../../src/types";
+import type { CreditNote, Payment, Trip, User } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
@@ -58,10 +58,21 @@ import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
+/** ₹4,972.80 → "₹4.9K", ₹2,45,000 → "₹2.4L", ₹1.2Cr — for tight chips. */
+function shortInr(n: number): string {
+  const v = Math.abs(n);
+  const cut = (x: number) => (Math.round(x * 10) / 10).toString().replace(/\.0$/, "");
+  if (v >= 1e7) return `₹${cut(v / 1e7)}Cr`;
+  if (v >= 1e5) return `₹${cut(v / 1e5)}L`;
+  if (v >= 1e3) return `₹${cut(v / 1e3)}K`;
+  return `₹${Math.round(v)}`;
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [monthCn, setMonthCn] = useState({ count: 0, total: 0 });
+  const [monthCn, setMonthCn] = useState<{ count: number; total: number; list: CreditNote[] }>({ count: 0, total: 0, list: [] });
+  const [cnSheetOpen, setCnSheetOpen] = useState(false);
   const [totals, setTotals] = useState({
     totalDebit: 0,
     totalCredit: 0,
@@ -164,9 +175,12 @@ export default function HomeScreen() {
     setTotals(t);
     // Credit notes issued this month (dashboard hint under the hero).
     {
-      const ym = new Date().toISOString().slice(0, 7);
-      const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.date.startsWith(ym));
-      setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0), 0) });
+      // Local month (IST), not UTC — matches the sheet title.
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      // Only customer-linked CNs feed Total Credit → count the same ones.
+      const mine = creditNotesForPnL(await listCreditNotes(), await listQuotes()).filter((c) => c.customerId && c.date.startsWith(ym));
+      setMonthCn({ count: mine.length, total: mine.reduce((s, c) => s + (Number(c.total) || 0) - (Number(c.refunded) || 0), 0), list: mine });
     }
     setAllCustomers(c);
     setAllPayments(pays);
@@ -594,6 +608,11 @@ export default function HomeScreen() {
                 value={formatCurrency(totals.totalCredit)}
                 tone="success"
                 testID="home-total-credit"
+                chip={
+                  monthCn.count
+                    ? { label: `${monthCn.count} CN · ${shortInr(monthCn.total)}`, onPress: () => setCnSheetOpen(true), testID: "home-cn-month" }
+                    : undefined
+                }
               />
               <MetricCell
                 icon="cube"
@@ -603,11 +622,6 @@ export default function HomeScreen() {
                 testID="home-trip-count"
               />
           </View>
-          {monthCn.count ? (
-            <Text style={styles.cnHint} testID="home-cn-month">
-              Credit Notes this month: {monthCn.count} · −{formatCurrency(monthCn.total)} (already in Total Credit)
-            </Text>
-          ) : null}
           </>
           )}
         </LinearGradient>
@@ -1092,6 +1106,24 @@ export default function HomeScreen() {
         />
       ) : null}
 
+      <ActionSheet
+        testID="home-cn-sheet"
+        visible={cnSheetOpen}
+        onClose={() => setCnSheetOpen(false)}
+        title={`Credit Notes · ${new Date().toLocaleString("en-IN", { month: "long", year: "numeric" })}`}
+        subtitle={`${monthCn.count} issued · ${formatCurrency(monthCn.total)} (included in Total Credit)`}
+        actions={monthCn.list.map((c) => ({
+          key: c.id,
+          label: `${c.number} · ${c.billToName} · −\u00A0${formatCurrency(Number(c.total) || 0)}`,
+          ionicon: "receipt-outline",
+          tone: "default" as const,
+          testID: `home-cn-item-${c.id}`,
+          onPress: () => {
+            setCnSheetOpen(false);
+            router.push((c.customerId ? `/customer/${c.customerId}?highlight=${c.invoiceId}` : "/invoices") as any);
+          },
+        }))}
+      />
       {/* Advance Give — step 1: pick Supervisor vs Driver.
           Each option opens a filtered view of the Advances page so the
           admin sees only the relevant cards. */}
@@ -1334,6 +1366,7 @@ function MetricCell({
   value,
   tone,
   testID,
+  chip,
 }: {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
@@ -1341,6 +1374,8 @@ function MetricCell({
   value: string;
   tone: "danger" | "success" | "light";
   testID?: string;
+  /** Small tappable tag under the value (e.g. this month's credit notes). */
+  chip?: { label: string; onPress: () => void; testID?: string };
 }) {
   const valueColor =
     tone === "danger" ? "#FCA5A5" : tone === "success" ? "#86EFAC" : "#FFFFFF";
@@ -1366,6 +1401,12 @@ function MetricCell({
           </Text>
         ) : null}
       </Text>
+      {/* Own full-width row; the value stays pinned to the bottom. */}
+      {chip ? (
+        <Pressable testID={chip.testID} onPress={chip.onPress} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} style={styles.metricChip} accessibilityLabel="This month's credit notes">
+          <Text style={styles.metricChipText} numberOfLines={1}>{chip.label}</Text>
+        </Pressable>
+      ) : null}
       <Text
         testID={testID}
         style={[
@@ -1373,7 +1414,7 @@ function MetricCell({
           { color: valueColor },
           // Web ignores adjustsFontSizeToFit → step the size down for long
           // amounts (e.g. ₹1,31,250.00) so small phones never cut them.
-          narrow && value.length >= 13 ? { fontSize: 10 } : narrow && value.length >= 12 ? { fontSize: 11 } : narrow && value.length >= 9 ? { fontSize: 12 } : null,
+          narrow && value.length >= 12 ? { fontSize: 10 } : narrow && value.length >= 9 ? { fontSize: 12 } : value.length >= 12 ? { fontSize: 12 } : null,
         ]}
         numberOfLines={1}
         adjustsFontSizeToFit
@@ -1619,7 +1660,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: spacing.xs,
   },
-  cnHint: { color: "rgba(255,255,255,0.85)", fontSize: 11.5, fontWeight: "700", marginTop: 10, textAlign: "center" },
+  metricChip: { alignSelf: "stretch", minHeight: 22, justifyContent: "center", marginTop: 4, marginBottom: 4, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 999, alignItems: "center", backgroundColor: "rgba(134,239,172,0.18)", borderWidth: 1, borderColor: "rgba(134,239,172,0.45)" },
+  metricChipText: { color: "#86EFAC", fontSize: 9.5, fontWeight: "800" },
   netHint: {
     color: "#94A3B8",
     fontSize: 12,

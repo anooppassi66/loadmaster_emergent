@@ -1,0 +1,29 @@
+{
+  "summary": "Retest of the iteration_199 Home CN chip fixes as admin Task (6363636363) at 390px and 320px, using seeded TEST CNs with totals 2,500 / 4,972.80 / 2,45,000. PASS: the chip home-cn-month now sits in the Total Credit card's icon row. Labels are short: 'CN 2 · ₹2.5K', 'CN 2 · ₹4.9K', 'CN 2 · ₹2.4L'. The Total Credit value lines up with Debit and Trips (bottom 315px in all 3 cards, at both widths, with or without the chip). Touch target is 20px + hitSlop 14+14 = 48px. Tapping the chip opens home-cn-sheet with title 'Credit Notes · November 2026', subtitle '2 issued · ₹2,500.00 (included in Total Credit)' and 2 rows. The minus now stays with the amount ('−\\u00A0₹1,000.00'). Tapping the customer row opens /customer/mvrmisuh-s4hskzg?highlight=inv-mvxgdxok; the no-customer row opens /invoices. The month key now uses local time (getFullYear/getMonth). With no CN this month there is no chip. FAIL: the chip label is STILL cut off with an ellipsis at BOTH widths for every amount. At 390px the chip is 62px wide and the text needs 58-60px but has 48px ('CN 2 · ₹…'). At 320px the chip is 39px and the text has 25px ('C…'). Also, with a ₹2,45,000 CN the Total Credit value '₹2,65,000.00' is cut off ('₹2,65,000.…') at both widths. Seed data was cleaned up.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Total Credit CN chip", "issue": "Label still cut off at 390px and 320px for all tested amounts. Measured as text scrollWidth/clientWidth: 2.5K at 390 = 58/48, at 320 = 58/25. 4.9K = 60/48 and 60/25. 2.4L = 58/48 and 58/25. Root cause: the chip shares the top row with the 26px icon plus a 4px gap. The card content width is about 92px at 390 and about 69px at 320, and after the chip's padding (6+6) and border, only 48px or 25px is left for the text. Reference: /app/frontend/app/(tabs)/index.tsx:1392-1399, 1663-1665", "testID": "home-cn-month", "priority": "HIGH"},
+      {"component": "Home Total Credit value", "issue": "With a large CN month (Total Credit ₹2,65,000.00, 12 characters) the value is cut off as '₹2,65,000.…' at both 390px and 320px. The narrow font step-down only applies below 360px, and at 320 the 12-character size (11px) is still too wide. This was already true before, but it shows clearly in this retest. Reference: index.tsx:1414-1420", "testID": "home-total-credit", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter200_home_cn_seed.py"],
+  "action_items": [
+    "Make the home-cn-month label actually fit. Options: (a) put the chip on its own full-width row below the label or value, which gives about 78px for text at 390px; and/or (b) drop the 'CN ' prefix or the separator at narrow widths (e.g. '2 · ₹2.5K' or just '₹2.5K' with an icon), since 25px at 320 cannot hold 'CN 2 · ₹2.5K' at 10px; or (c) use a 2-line chip ('CN 2' over '₹2.5K'). Then check scrollWidth <= clientWidth at both 390 and 320.",
+    "Make large Total Credit values (₹2,65,000.00) fit in the metric card at 390px and 320px. For example, step the font size down for value.length >= 12 at all widths, or use a compact format."
+  ],
+  "critical_code_review_comments": [
+    "shortInr floors the amount (4,972.80 shows as ₹4.9K, 2,45,000 as ₹2.4L). That is acceptable, but rounding would be more accurate (₹5K / ₹2.5L).",
+    "index.tsx is still more than 2200 lines and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/iter200_home_cn_seed.py (new test helper: seed <totalA> <totalB> | clean)"],
+  "success_rate": {"backend": "N/A", "frontend": "80% (alignment, sheet, navigation, no-CN state, touch target and local month all pass; chip readability still fails)"},
+  "seed_data_creation": "TEST_cn200a and TEST_cn200b were seeded on Task's invoices inv-mvxgdxok and mvwqp252-orpks3m with different totals, then deleted (iter200_home_cn_seed.py clean). Running the iter199 clean also deleted 0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login. Seed with `python /app/backend/tests/iter200_home_cn_seed.py seed 1500 1000` (any 2 totals), then reload Home. Measure the inner Text of [data-testid=home-cn-month]: scrollWidth must be <= clientWidth at 390 and 320. Always run `clean` afterwards. Task's real CNs this month are all cancelled.",
+  "rca_of_issue": "The chip moved into the icon row, but that row has less free width than the old spot under the value: the 26px icon and the 4px gap take space from an already narrow card. The shorter label (58-60px at 10px bold) still does not fit in 48px at 390px or 25px at 320px."
+}
