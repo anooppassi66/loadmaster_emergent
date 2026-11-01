@@ -68,6 +68,14 @@ export function useFormDraft<T extends object>(
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
 
+  // enabled → disabled mid-session (e.g. the new form was just saved and
+  // became a saved document): drop its draft so it can't come back.
+  const wasEnabledRef = useRef(enabled);
+  useEffect(() => {
+    if (wasEnabledRef.current && !enabled) AsyncStorage.removeItem(storageKey).catch(() => {});
+    wasEnabledRef.current = enabled;
+  }, [enabled, storageKey]);
+
   // Restore once per key.
   useEffect(() => {
     if (!enabled) {

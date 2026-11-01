@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend check of the Draft Exit Fix (quote.tsx useFormDraft: enabled = quoteDraftEnabled && !editingId, and the draft is removed when enabled goes from true to false). Used a 390x844 viewport, logged in as admin Task, in-app navigation only, window.open stubbed. ALL PASS. Test A (Quote): after Share on WhatsApp (QT-001), Save Quote PDF (QT-002) and Convert to Invoice (INV-049), the header changed to Edit Quote/Edit Invoice and localStorage gsm:formDraft:quote:quote was removed at once. Further edits after saving were NOT written back as a draft. Back, then a new Quote opened EMPTY each time (no customer, no line, default notes). The Create Invoice screen has no action that saves and stays open (only Save as Draft / Save as Sent, which both leave), so for invoices Test A is covered by Test D plus Convert-from-Quote. Test B: PO TESTKEEP (plus line description) typed without saving, then back, then reopened: restored. The same works for an unsaved Quote (notes TESTQKEEP). Test C: opened Edit Invoice INV-048 (editId) and changed a description without saving, then back. The quote:invoice draft was untouched (still TESTKEEP/TESTKEEPDESC, no Twins Canduer data), and the next Create Invoice restored it correctly. Test D: Save as Draft (INV-050, PO TESTPO204) and Save as Sent (INV-051, PO TESTPO205) both returned to /invoices with the draft key removed, and the next Create Invoice was EMPTY. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "quote.tsx is 1749 lines (>700). This was already the case. Consider splitting out the footer actions, the line-item editor and the pickers.",
+    "onConvertToInvoice / onSaveInvoice still call quoteDraft.clear() after the save. This is harmless and redundant now that the enabled true-to-false flip removes the key, but keep it as a belt-and-braces measure.",
+    "Several screens stay mounted in the stack on web, so testIDs such as header-back-btn and qh-fab-invoice appear more than once in the DOM. Tests must use :visible selectors."
+  ],
+  "updated_files": ["/app/test_reports/iteration_205.json"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (8/8 checks)"},
+  "seed_data_creation": "Created QT-001 (mvxod74s-udo8y0l), QT-002 (mvxodg8d-ybcp49r), INV-049 (mvxodofc-lcb31kr, converted, sent), INV-050 (mvxoesr5-0csav2b, draft) and INV-051 (mvxof08b-g45jrl9, sent) for customer Twins Canduer. All 5 were soft-deleted (deleted:true) in db.quotes afterwards. The doc counters moved forward, so the next numbers are QT-003 and INV-052.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1 and reload, tap ra-open-login, then log in as 6363636363/2288. Stub window.open with add_init_script so share/PDF actions do not open a new page or navigate the tab. Use '[data-testid=x]:visible' because stacked screens leave duplicate testIDs in the DOM. Drafts are in localStorage under gsm:formDraft:quote:invoice and gsm:formDraft:quote:quote. They are wiped on reload (bootWipe), so goto /invoices or /quotes only once at the start. GST customer to pick: picker-option-mvw3w5u6-lr6v9h2 (Twins Canduer). Live invoices for Task are still INV-047 (sent) and INV-048 (draft, mvxnsrz4-64mydu0)."
+}

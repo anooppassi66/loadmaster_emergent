@@ -221,7 +221,9 @@ export default function QuoteScreen() {
       )
         setLines(d.lines as LineDraft[]);
     },
-    { enabled: quoteDraftEnabled },
+    // Once saved (editingId set) the form IS a saved document — stop
+    // drafting so exiting never resurrects it into the next new form.
+    { enabled: quoteDraftEnabled && !editingId },
   );
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Saving...");

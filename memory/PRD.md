@@ -4585,3 +4585,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
   - Direct generation via Masters India GSP: backend /api/ewb/config|generate|cancel|part-b|extend. Enabled only when MASTERS_INDIA_API_KEY is set (NOT set yet — user skipped). MASTERS_INDIA_BASE_URL defaults to sandbox.
 
 - Customer Details page now lists that customer's unsent Draft Invoices (top of timeline, tap to edit, not counted in balance).
+- Draft Exit Fix: quote.tsx stops form-draft autosave once the doc is saved (editingId), and useFormDraft deletes the draft when enabled flips off — saved invoice/quote data no longer resurrects into the next new form. Tested iteration_205.
