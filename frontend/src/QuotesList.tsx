@@ -1,6 +1,7 @@
 import { appAlert } from "./ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Platform,
   Pressable,
@@ -40,6 +41,8 @@ import {
 import { colors, monoFont, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
 import { useSyncedLoader } from "./sync";
+
+const CARD_VIEW_KEY = "lm.invoiceCardView";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
@@ -94,6 +97,17 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   // Invoice id → active credit-note total (Credit Note Phase 1).
   const [credited, setCredited] = useState<Map<string, number>>(new Map());
   const [creditedNet, setCreditedNet] = useState<Map<string, number>>(new Map());
+  // Compact cards by default; one card expands on tap. "Detailed" opens all.
+  const [detailed, setDetailed] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(CARD_VIEW_KEY).then((v) => setDetailed(v === "detailed"));
+  }, []);
+  const setDetailedMode = (on: boolean) => {
+    setDetailed(on);
+    setExpandedId(null);
+    AsyncStorage.setItem(CARD_VIEW_KEY, on ? "detailed" : "compact");
+  };
   const [cnRec, setCnRec] = useState<QuoteRecord | null>(null);
   // For the invoice PDF: CNs per invoice + customer advance balance.
   const [creditList, setCreditList] = useState<Map<string, { number: string; amount: number }[]>>(new Map());
@@ -785,7 +799,25 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ) : null}
           </View>
         ) : (
-          filtered.map((rec) => {
+          <>
+          <View style={styles.viewToggleRow}>
+            {(["compact", "detailed"] as const).map((m) => {
+              const on = (m === "detailed") === detailed;
+              return (
+                <Pressable
+                  key={m}
+                  testID={`qh-view-${m}`}
+                  onPress={() => setDetailedMode(m === "detailed")}
+                  style={[styles.viewToggleBtn, on && styles.viewToggleOn]}
+                  accessibilityState={{ selected: on }}
+                >
+                  <Ionicons name={m === "compact" ? "reorder-two-outline" : "list-outline"} size={14} color={on ? colors.onSurfaceInverse : colors.onSurfaceSecondary} />
+                  <Text style={[styles.viewToggleText, on && styles.viewToggleTextOn]}>{m === "compact" ? "Compact" : "Detailed"}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {filtered.map((rec) => {
             const isInvoice = rec.documentType === "invoice";
             const status = (rec.status as QuoteStatus) || "draft";
             // Label & colors per status (label differs for quote vs invoice on "paid")
@@ -836,19 +868,22 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   : status === "sent"
                     ? colors.warning
                     : colors.border;
+            const open = detailed || expandedId === rec.id;
             return (
               <View
                 key={rec.id}
-                style={[styles.card, { borderLeftColor: stripeColor }]}
+                style={[styles.card, !open && styles.cardCompact, { borderLeftColor: stripeColor }]}
                 testID={`qh-row-${rec.id}`}
               >
                 {/* Header: avatar · name (link) over number + status · ⋮ */}
                 <View style={styles.cardTop}>
+                  {open ? (
                   <View style={[styles.avatar, { backgroundColor: statusColors.bg }]}>
                     <Text style={[styles.avatarText, { color: statusColors.fg }]}>
                       {(rec.billToName || "?").trim().charAt(0).toUpperCase()}
                     </Text>
                   </View>
+                  ) : null}
                   <View style={styles.headMain}>
                     {rec.customerId ? (
                       <Pressable
@@ -872,6 +907,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                       <Text style={[styles.rowNumber, styles.rowNumberFull]} testID={`qh-number-${rec.id}`}>
                         {formatInvNo(rec.number)}
                       </Text>
+                      {!open ? (
+                        <Text style={styles.compactDate} numberOfLines={1} testID={`qh-compact-date-${rec.id}`}>
+                          {formatDate(rec.date + "T00:00:00")}
+                        </Text>
+                      ) : null}
                       {fixedType !== "invoice" || rec.billOfSupply ? (
                         <View style={[styles.badge, { backgroundColor: "#DBEAFE" }]}>
                           <Text style={[styles.badgeText, { color: "#1E40AF" }]}>
@@ -893,6 +933,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           isDraft && styles.draftPill,
                         ]}
                       >
+                        {(winW < 360 || !open) && !rec.voided ? null : (
                         <Ionicons
                           name={
                             rec.voided
@@ -906,8 +947,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                           size={13}
                           color={statusColors.fg}
                         />
+                        )}
                         <Text style={[styles.statusText, { color: statusColors.fg }]} numberOfLines={1}>
-                          {rec.voided ? "VOID" : isDraft ? (winW < 400 ? "DRAFT" : "DRAFT · NOT SENT") : ps ? ps.label : statusLabel}
+                          {rec.voided ? "VOID" : isDraft ? (winW < 400 || !open ? "DRAFT" : "DRAFT · NOT SENT") : ps ? (!open && ps.tone === "partial" ? "PARTIAL" : ps.label) : statusLabel}
                         </Text>
                         {rec.voided ? (
                           <Ionicons name="information-circle-outline" size={13} color={statusColors.fg} testID={`qh-void-info-${rec.id}`} />
@@ -925,6 +967,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     <Ionicons name="ellipsis-vertical" size={18} color={colors.onSurface} />
                   </Pressable>
                 </View>
+                {open ? (
+                <>
                 {/* Row 2: thin divider, then number (+ doc type when useful) */}
                 <View style={styles.custDivider} />
                     <InvoiceMetaTiles
@@ -1086,11 +1130,54 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     <Ionicons name="eye-outline" size={17} color={colors.brand} />
                     <Text style={styles.previewBtnText}>Preview</Text>
                   </Pressable>
+                  {!detailed ? (
+                    <Pressable testID={`qh-collapse-${rec.id}`} onPress={() => setExpandedId(null)} style={styles.collapseBtn} hitSlop={6} accessibilityLabel="Collapse">
+                      <Ionicons name="chevron-up" size={18} color={colors.onSurfaceSecondary} />
+                    </Pressable>
+                  ) : null}
                   </View>
                 </View>
+                </>
+                ) : (
+                  <Pressable testID={`qh-compact-${rec.id}`} onPress={() => setExpandedId(rec.id)} style={styles.compactRow} accessibilityLabel="Show details">
+                    <View style={styles.compactColMain}>
+                      <Text style={styles.compactLbl}>TOTAL</Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.compactTotal, amtSize, rec.voided && { textDecorationLine: "line-through", color: colors.muted }]}
+                      >
+                        {formatCurrency(rec.total)}
+                      </Text>
+                    </View>
+                    {isDraft ? (
+                      <Text style={styles.notAddedText} numberOfLines={2} testID={`qh-not-added-${rec.id}`}>Not added to balance</Text>
+                    ) : ps && ps.tone !== "paid" ? (
+                      <View style={[styles.compactCol, { alignItems: "flex-end" }]}>
+                        <Text style={styles.compactLbl}>DUE</Text>
+                        <Text style={[styles.dueText, amtSize]} numberOfLines={1} testID={`qh-due-${rec.id}`}>
+                          {formatCurrency(ps.due)}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.compactBadges}>
+                      {rec.documentType === "invoice" && credited.get(rec.id) ? (
+                        <View style={styles.miniBadgeCn}><Text style={styles.miniBadgeCnText}>CN</Text></View>
+                      ) : null}
+                      {(() => {
+                        const es = ewbStatus(rec);
+                        return es && es.key !== "not_required" ? <Ionicons name="car-outline" size={16} color={es.color} accessibilityLabel={es.label} /> : null;
+                      })()}
+                      {rec.documentType === "invoice" && invoiceAttachmentCount(rec, allTrips) > 0 ? (
+                        <Ionicons name="attach" size={16} color={colors.brand} />
+                      ) : null}
+                      <Ionicons name="chevron-down" size={18} color={colors.onSurfaceSecondary} />
+                    </View>
+                  </Pressable>
+                )}
               </View>
             );
-          })
+          })}
+          </>
         )}
       </ScrollView>
 
@@ -1362,6 +1449,23 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
+  cardCompact: { marginTop: spacing.sm, paddingVertical: 10 },
+  viewToggleRow: { flexDirection: "row", alignSelf: "flex-end", gap: 4, marginTop: spacing.sm, padding: 3, borderRadius: radius.pill, backgroundColor: colors.surfaceTertiary },
+  viewToggleBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, minHeight: 32, borderRadius: radius.pill },
+  viewToggleOn: { backgroundColor: colors.brandPrimary },
+  viewToggleText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
+  viewToggleTextOn: { color: colors.onSurfaceInverse },
+  // Date never truncates; the status pill gives way instead.
+  compactDate: { fontSize: 12, fontWeight: "600", color: colors.muted, flexShrink: 0 },
+  compactRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider, minHeight: 44 },
+  compactCol: { flexShrink: 1, minWidth: 0 },
+  compactColMain: { flex: 1, minWidth: 0 },
+  compactLbl: { fontSize: 9.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.5 },
+  compactTotal: { fontWeight: "900", color: colors.brandPrimary, fontFamily: monoFont },
+  compactBadges: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
+  miniBadgeCn: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.errorBg },
+  miniBadgeCnText: { fontSize: 10, fontWeight: "900", color: colors.error },
+  collapseBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceTertiary },
   cardTop: {
     flexDirection: "row",
     alignItems: "center",
@@ -1397,7 +1501,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    flexShrink: 1,
+    flexShrink: 0,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
@@ -1572,7 +1676,8 @@ const styles = StyleSheet.create({
   custTop: { marginTop: 0, flexShrink: 1 },
   rowNumberFull: { flexShrink: 0, fontSize: 12 },
   custTopText: { fontSize: 14.5, fontWeight: "800", lineHeight: 18 },
-  custRow: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
+  // Wraps so the status pill drops to its own line instead of being cut.
+  custRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, minWidth: 0 },
   custDivider: { height: 1, backgroundColor: colors.divider, marginTop: 12 },
   custLinkText: { color: colors.brandPrimary, flexShrink: 1, marginTop: 0, lineHeight: 18 },
   custLinkIcon: { alignSelf: "center" },

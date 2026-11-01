@@ -1,0 +1,29 @@
+{
+  "summary": "Visual check of compact invoice card row 2 on /invoices. Logged in as Task (6363636363) and seeded 5 TEST196 invoices; the partial one was renamed to the long number INV-2025-26/00037. Real cards INV-037 (partial) and INV-034 (due today) were also measured. COMPACT: across all 7 cards at 405, 390, 360 and 320px, qh-compact-date shows the full dd/mm/yyyy date with no truncation (scrollWidth <= clientWidth; 63-65px wide at every width). The page never scrolls sideways. Pill labels in compact mode are PARTIAL, PAID, DRAFT, VOID, DUE TODAY and DUE IN 1 DAY. The clock/check/create icons are hidden; VOID keeps its ban and info icons. The user's case INV-037 shows '01/11/2026' and 'PARTIAL' in full at every width, including 320, so the reported bug is fixed. Only the pill truncates: at 360px the long-number partial card's pill shrinks to 36px and cuts off its label. At 320px that pill is 18px, so no text is visible at all. Also at 320px: VOID shows as 'V…', 'DUE IN 1 DAY' as 'DUE I…' and INV-034's 'DUE TODAY' as 'DUE TOD…'. DETAILED at 405, 400 and 390px: INV-037 shows the full 'PARTIALLY PAID' with its icon (119px). Draft shows 'DRAFT · NOT SENT' at 400px and up and 'DRAFT' at 390. The long-number card truncates to 'PARTIALL…' because the invoice number does not shrink. A compact card expanded at 405 also shows 'PARTIALLY PAID' with its icon. All seeded data was cleaned up (0 TEST196 docs left).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/invoices compact @320px", "issues": [
+        "Long invoice number (INV-2025-26/00037) + date leave ~18px for the status pill, so it renders as an empty coloured sliver with no readable text (qh-status-<id>). Fix: let the pill wrap to its own line or set a minWidth (~56px) on the pill and allow the number to truncate.",
+        "VOID pill keeps the ban + info icons in compact mode and truncates to 'V…'. Consider hiding the ban icon in compact mode, as was done for the other icons.",
+        "'DUE IN 1 DAY' shows as 'DUE I…' and 'DUE TODAY' as 'DUE TOD…'. Consider shorter compact labels such as 'DUE 1D' / 'TODAY'."
+      ]},
+      {"screen": "/invoices detailed @<=405px", "issues": ["With a long invoice number the 'PARTIALLY PAID' pill truncates to 'PARTIALL…' (rowNumberFull flexShrink 0). This is acceptable but noted."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter196_compact_cards.py"],
+  "action_items": [
+    "Optional: give the compact status pill a minWidth or wrap behaviour so it never collapses to an empty sliver when the invoice number is long (320px).",
+    "Optional: hide the VOID ban icon in compact mode and shorten the 'DUE IN N DAYS' / 'DUE TODAY' compact labels for 320px."
+  ],
+  "critical_code_review_comments": ["QuotesList.tsx is 1821 lines. It should be split into smaller modules (more than 700 lines)."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% for requested checks (date never truncates; compact labels correct; detailed shows PARTIALLY PAID with icon)"},
+  "seed_data_creation": "Seeded with seed_iter196_compact_cards.py and set TEST196_inv0's number to INV-2025-26/00037 in Mongo. Everything was cleaned afterwards (0 left).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then use login-phone/login-pin/login-submit (6363636363/2288) and go to /invoices. To measure truncation, compare scrollWidth with clientWidth on the text leaf inside qh-compact-date-<id> and qh-status-<id>. Real invoices INV-037 (inv-mvxgdxok) and INV-034 (mvwqp252-orpks3m) exist for this admin."
+}

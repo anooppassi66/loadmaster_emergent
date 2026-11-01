@@ -1,0 +1,32 @@
+{
+  "summary": "Finished the remaining iteration-196 checks for compact invoice cards on /invoices, logged in as admin Task (6363636363). Viewport was 320x700. Seeded 5 TEST196 invoices: partial+CN, paid, draft, void and a long name. (1) 320px Compact: document scrollWidth is 320, so no horizontal overflow. No card child spills past the card edge. TOTAL sits on the left. DUE is right-aligned, directly before the CN badge and chevron (partial: TOTAL 32-?, DUE 154-226, badges 238-291; long: DUE 183-261, chevron 273-291). Paid and void cards show TOTAL only, and void is struck through. (2) 320px Detailed: no overflow on any of the 5 cards, and there is no collapse button. Expanding a compact card (inv0, inv4) at 320 also has no overflow, and the collapse button shows. (3) Search works in both modes for name, number, lowercase partial name and GSTIN. A non-matching search shows the 'No records match your filters' empty state, and the clear (x) button restores the list. The search combines with the pay filters (Detailed: 'Partial CN' + Paid gives 0 rows). (4) Expanded state survives search and filter changes: the expanded card disappears when filtered out and comes back still expanded. Only one card is expanded at a time, and the app does not crash. (5) The compact draft card shows qh-not-added-TEST196_inv2 = 'Not added to balance' and no qh-due. Detailed draft also shows it. Minor design issue: at 320px the row-2 status pill and date both truncate. All seed data was cleaned (seed script clean plus a sweep of every collection for TEST196, 0 left).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list @320px (compact + expanded header row 2)", "issues": [
+        "Status pill truncates heavily: 'VOID' -> 'V…' (the info icon takes the space), 'DRAFT' -> 'DR…', 'DUE IN 1 DAY' -> 'DUE I…', 'PARTIALLY PAID' -> 'PARTI…'. 'PAID' fits.",
+        "Compact date truncates to '02/11/2…' and '02/11/…' next to the pill. Neither the status nor the date is fully readable at 320.",
+        "Suggestion: when winW < 360, use a short date (DD/MM or '2 Nov'), hide the pill icon, or move the date onto its own line. Short labels like 'PART PAID' or 'DUE 1d' would also help."
+      ]},
+      {"screen": "Invoices list empty search result", "issues": ["The Compact/Detailed toggle is hidden when no rows match (it is rendered only in the non-empty branch). This is acceptable, but the user can't switch modes until the search is cleared."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter196_compact_cards.py"],
+  "action_items": [
+    "Optional polish: at widths under 360px, stop the row-2 status pill and date from both truncating (short date format, hide the pill icon, or wrap). Make sure 'VOID' and 'DRAFT' are never cut to 'V…' or 'DR…'."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is 1817 lines, well over the 700-line guideline. Split the card (compact and expanded) into its own component.",
+    "expandedId isn't reset when a filter hides the expanded card. That works fine (the card re-appears expanded), but note it if you want collapse-on-filter-change."
+  ],
+  "updated_files": ["/app/test_reports/iteration_196.json"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks passed (1 minor design issue)"},
+  "seed_data_creation": "Ran seed_iter196_compact_cards.py seed, then clean. Swept all collections for TEST196 ids, names, numbers and invoiceIds: 0 left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login with login-phone / login-pin / login-submit after setting localStorage gsm:device_id=e2e-test-device-1 (Task 6363636363 / 2288), then go to /invoices. testIDs: qh-search, qh-clear, qh-pay-filter-{all|unpaid|partial|paid|ewb|void}, qh-view-{compact|detailed}, qh-row-/qh-compact-/qh-collapse-/qh-due-/qh-not-added-/qh-status-/qh-compact-date-<id>. Seed: cd /app/backend/tests && python seed_iter196_compact_cards.py seed|clean.",
+  "rca_of_issue": ""
+}
