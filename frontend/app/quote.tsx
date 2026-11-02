@@ -43,7 +43,6 @@ import {
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
-import { SaveSuccessOverlay } from "../src/SaveSuccessOverlay";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -227,7 +226,6 @@ export default function QuoteScreen() {
     { enabled: quoteDraftEnabled && !editingId },
   );
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState<{ title: string; subtitle?: string } | null>(null);
   useLoadingPopup(busy, "Saving...");
   const [bizMissing, setBizMissing] = useState<string[]>([]);
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
@@ -817,22 +815,6 @@ export default function QuoteScreen() {
             );
           }
         };
-        // Started from a Customer page → short success animation, then
-        // straight back to that customer's ledger.
-        if (params.customerId) {
-          // Only the success card — no "Saving..." popup over it.
-          setBusy(false);
-          setSaved({
-            title: status === "draft" ? "Draft Saved" : "Invoice Added",
-            subtitle: status === "draft" ? `${p.number} · not in balance yet` : `${p.number} saved & marked as Sent`,
-          });
-          await new Promise((r) => setTimeout(r, 1300));
-          setSaved(null);
-          nudgeEwb();
-          if (router.canGoBack()) router.back();
-          else router.replace(`/customer/${params.customerId}` as any);
-          return;
-        }
         toast.show(
           status === "draft"
             ? `Draft ${p.number} saved — not added to balance yet`
@@ -840,7 +822,11 @@ export default function QuoteScreen() {
           "success",
         );
         nudgeEwb();
-        router.dismissTo("/invoices" as any);
+        // Started from a Customer page → go back there; else the Invoices list.
+        if (params.customerId) {
+          if (router.canGoBack()) router.back();
+          else router.replace(`/customer/${params.customerId}` as any);
+        } else router.dismissTo("/invoices" as any);
       } catch (e: any) {
         toast.show(e?.message || "Failed to save invoice", "error");
       } finally {
@@ -1450,7 +1436,6 @@ export default function QuoteScreen() {
           setShowPos(false);
         }}
       />
-      <SaveSuccessOverlay visible={!!saved} title={saved?.title || ""} subtitle={saved?.subtitle} />
       <PickerModal
         testID="quote-cust-modal"
         visible={showCust}
