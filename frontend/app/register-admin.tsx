@@ -369,6 +369,7 @@ export default function RegisterAdminScreen() {
               testID="ra-phone"
               label="Phone Number"
               icon="call-outline"
+              prefix="+91"
               placeholder="Enter 10-digit phone number"
               value={phone}
               onChangeText={(t) => {
@@ -566,6 +567,7 @@ function IconField(props: {
   trailingIcon?: string;
   onTrailingPress?: () => void;
   compact?: boolean;
+  prefix?: string;
 }) {
   return (
     <View style={{ marginBottom: props.compact ? spacing.sm : spacing.md }}>
@@ -583,6 +585,7 @@ function IconField(props: {
           color={colors.onSurface}
           style={{ marginRight: spacing.sm }}
         />
+        {props.prefix ? <Text style={styles.ccPrefix}>{props.prefix}</Text> : null}
         <TextInput
           testID={props.testID}
           value={props.value}
@@ -676,6 +679,7 @@ const styles = StyleSheet.create({
     paddingVertical: Platform.OS === "ios" ? 14 : 4,
     backgroundColor: colors.surface,
   },
+  ccPrefix: { fontSize: 15, fontWeight: "700", color: colors.onSurface, marginRight: spacing.sm },
   input: {
     flex: 1,
     fontSize: 15,

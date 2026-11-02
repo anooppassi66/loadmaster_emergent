@@ -441,6 +441,7 @@ export default function LoginScreen() {
             <View style={styles.iconLeft}>
               <Ionicons name="call-outline" size={Math.round(20 * layout.s)} color="#0F172A" />
             </View>
+            <Text style={[styles.ccPrefix, { fontSize: layout.inputFontSize }]}>+91</Text>
             <TextInput
               testID="login-phone"
               value={phone}
@@ -905,6 +906,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 4,
   },
+  ccPrefix: { color: "#0F172A", fontWeight: "700", marginRight: spacing.sm },
   textInput: {
     flex: 1,
     fontSize: 14,
