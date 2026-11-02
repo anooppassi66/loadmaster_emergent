@@ -101,7 +101,7 @@ export default function AddTripScreen() {
   // loading point. `hasAccess` returns false for the driver role, so we
   // explicitly OR it in here.
   const showDriverSection = canDrivers || (isDriver && !isSupplier);
-  const params = useLocalSearchParams<{ customerId?: string; editId?: string }>();
+  const params = useLocalSearchParams<{ customerId?: string; editId?: string; mode?: string }>();
   const editing = !!params.editId;
 
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -110,8 +110,9 @@ export default function AddTripScreen() {
   const [drivers, setDrivers] = useState<Driver[]>([]);
   // Track existing status for edit mode (used for approve flow)
   const [existingStatus, setExistingStatus] = useState<"new" | "loading" | "draft" | "published" | undefined>(undefined);
-  // "approve mode" = admin opens a draft to approve it
-  const isApproveMode = editing && existingStatus === "draft" && !isSupervisor;
+  // "approve mode" = admin opens a draft to approve it. "Edit Draft"
+  // passes mode=edit → plain edit; the trip stays a draft.
+  const isApproveMode = editing && existingStatus === "draft" && !isSupervisor && params.mode !== "edit";
   // Hide Sale inputs whenever the trip is still in the Loading step
   // (status "new" from the Create-New-Trip flow, or "loading" once the
   // admin starts the loading step). Sale details only surface after the
@@ -496,8 +497,11 @@ export default function AddTripScreen() {
       if (!t) return;
       const isDraft = t.status === "draft";
       setExistingCreatedBy(t.createdByUserId ?? null);
-      // Admin is approving a draft when they are NOT the supervisor and trip is draft.
-      const approvingNow = isDraft && !isSupervisor;
+      // Draft with no sale yet (supervisor drafts save sale = 0): prefill
+      // sale QTY from purchase so the admin only enters the RATE. A draft
+      // that already carries sale qty/rate keeps them (Edit & Approve).
+      const hasSale = Number(t.quantity) > 0 && Number(t.rate) > 0;
+      const approvingNow = isDraft && !isSupervisor && !hasSale;
       setExistingStatus((t.status as any) || "published");
       setCustomerId(t.customerId);
       setMaterialId(t.materialId);
@@ -1231,7 +1235,9 @@ export default function AddTripScreen() {
             : isLoadingStep
               ? "Loading"
               : editing
-                ? "Edit Trip"
+                ? existingStatus === "draft"
+                  ? "Edit Draft"
+                  : "Edit Trip"
                 : isSupervisor
                   ? "Add Trip (Draft)"
                   : "Add Trip"
@@ -1905,7 +1911,9 @@ export default function AddTripScreen() {
                 : editing
                   ? existingStatus === "new" || (isSupplier && existingStatus === "loading")
                     ? "Save & Move to Draft"
-                    : "Update Trip"
+                    : existingStatus === "draft"
+                      ? "Save Draft"
+                      : "Update Trip"
                   : isSupervisor
                     ? "Save as Draft"
                     : "Save Trip"

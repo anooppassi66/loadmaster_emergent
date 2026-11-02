@@ -4602,3 +4602,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice saved from customer page now gets the same NewTripHighlight slide-in+flash as trip cards (markNewTrip in quote.tsx).
 - Unified card animation (src/NewTripHighlight): smooth fade-in + ✓ New badge for add/convert/Draft→Sent on Trips tab, Customer page, Invoices page; smooth 300ms fade-out before delete on all three. Removed spring slide + green border flash.
 - Add Trip save popup: 'View Ledger' (goes to selected customer's ledger, trip fades in) + 'Create Invoice' (ledger opens convert sheet with that trip; GST customer → tax invoice, Non-GST customer → Bill of Supply automatically). Supervisors keep old OK flow.
+- All Trips draft popup: 'Approve & Publish' always opens Approve page (add-trip?editId); 'Edit Draft' opens plain edit (mode=edit → not approve mode, header 'Edit Draft', button 'Save Draft', stays draft).
+- Edit Draft/Approve keep saved sale qty/rate; admin draft card shows 'ready to approve' + sale amount + 'Sale' tag. Tested iteration_219.

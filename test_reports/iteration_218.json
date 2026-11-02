@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test (390x844, admin Task) of the All Trips draft popup navigation. Two TEST drafts were seeded by API (T1: sale 10x500, T2: sale 0/0, both with purchase 10x300, a vehicle and a driver). Navigation fix WORKS: 'Edit Draft' (trip-edit) goes to /add-trip?editId=<id>&mode=edit, shows header 'Edit Draft' and button 'Save Draft'. Saving shows the toast 'Trip updated successfully', the trip stays status=draft (DB confirmed: rate 550, amount 5500) and it is not published. 'Approve & Publish' (trip-approve) goes to /add-trip?editId=<id>, shows header 'Approve Trip' and button 'Approve & Publish'. Publishing shows 'Trip approved & published ✅' and the DB has status=published with approvedByUserId set. The T2 draft with sale 0 still opens the Approve page, and publishing with a blank rate is blocked with 'Enter a valid rate'. BUG: Edit Draft does NOT preload the saved sale RATE (always blank) and replaces sale QTY with purchase QTY, so the user has to retype the rate on every Edit Draft save. TEST data deleted afterwards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "add-trip.tsx edit-load effect (Edit Draft prefill)", "issue": "On Edit Draft (mode=edit) the sale rate input is always empty and sale qty is replaced by purchase qty, even when the draft has saved sale values (DB rate 500/550 → input ''). Root cause: add-trip.tsx:501 `const approvingNow = isDraft && !isSupervisor;` ignores params.mode, so lines 539-544 run setQty(pQty) + setRate(''). The spec requires all draft details to be preloaded. Because validate() needs rate > 0, the user must retype the rate every time they save a draft.", "testID": "add-trip-rate", "priority": "HIGH"},
+      {"component": "add-trip.tsx Approve mode prefill", "issue": "The Approve Trip page also clears an existing sale rate (draft T1 with rate 550 showed a blank rate), so the admin has to re-enter a sale rate that was already saved. Suggest prefilling the saved quantity/rate when they are > 0 and blanking only when they are 0.", "testID": "add-trip-rate", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips list draft card", "issues": ["A draft whose sale details were saved (10 x 550 = 5500) still shows the pill 'DRAFT — needs sale details' and only the purchase amount (₹3,000), so the new sale value cannot be seen on the Trips list."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter218_draft_nav_helper.py"],
+  "action_items": [
+    "add-trip.tsx:501 change to `const approvingNow = isDraft && !isSupervisor && params.mode !== \"edit\";` so Edit Draft preloads the saved sale qty/rate (lines 545-555 path).",
+    "Optional: in approve mode keep the existing t.quantity/t.rate when they are > 0 and blank them only when they are 0/empty.",
+    "Optional/product decision: admin Edit Draft on a draft with sale 0 cannot be saved without entering sale qty/rate, because validate() requires sale whenever !hideSale. Consider skipping sale validation when mode=edit and status stays draft.",
+    "Optional: on the draft card, show the sale value or drop the 'needs sale details' pill when the draft already has sale qty/rate."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx (2629 lines) and trips.tsx (2654 lines) are far over the 700-line guideline.",
+    "isApproveMode (line 115) respects params.mode but the load effect's approvingNow (line 501) does not, so the two disagree. Derive both from one helper."
+  ],
+  "updated_files": ["/app/backend/tests/iter218_draft_nav_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "83% (5/6 checks passed; Edit Draft rate prefill failed)"},
+  "seed_data_creation": "Seeded TEST_DraftNav Cust + 2 draft trips via iter218_draft_nav_helper.py seed (plus a PATCH to set driverId=Ravi). All deleted with the cleanup command.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: goto /login after setting localStorage gsm:device_id (do NOT clear localStorage, otherwise you land on Registration). Trips: tap trips-tab-draft, then trip-row-<id>; the sheet has trip-approve / trip-edit. Driver is required on add-trip, so seeded drafts need a driverId (PATCH /api/trips/{id}; PUT returns 405). Purchase inputs: add-trip-purchase-qty / add-trip-purchase-rate. Container date is Nov 2026, so seed trips with today's date to appear in the current month.",
+  "rca_of_issue": "Edit Draft blank sale rate: the useEffect that loads the trip (add-trip.tsx ~l.493-560) uses approvingNow = isDraft && !isSupervisor, which is true for an admin on any draft regardless of mode=edit, so it runs the approve-prefill branch (qty = purchase qty, rate = ''). Reproduce: draft with rate 500 → Trips → Drafts → card → Edit Draft → rate input is empty. Fix: add `&& params.mode !== 'edit'` to approvingNow."
+}

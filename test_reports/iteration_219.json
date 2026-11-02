@@ -1,0 +1,29 @@
+{
+  "summary": "Retest of the iteration 218 HIGH bug (390x844, admin Task). Two TEST drafts were seeded: T1 with purchase 10x300 and sale 12x500, and T2 with sale 0. Both had a vehicle and a driver. ALL CHECKS PASS. (1) Trips Drafts tab: the T1 card shows '⏳ DRAFT — ready to approve', ₹6,000.00 and 'QTY: 12 × ₹500.00'. The T2 card shows '⏳ DRAFT — needs sale details', ₹3,000.00 (the purchase amount) and 'QTY: 10 × ₹300.00'. (2) T1 Edit Draft (/add-trip?editId=..&mode=edit): sale qty 12 and rate 500 were prefilled. Changing the rate to 550 and tapping 'Save Draft' returned to /trips. The DB shows status=draft, qty 12, rate 550, amount 6600, and the card updated to ₹6,600 / 12 × ₹550. (3) T2 Approve: header 'Approve Trip', sale qty prefilled as 10 from purchase, rate blank, button 'Approve & Publish'. (4) T1 Approve & Publish: 12 / 550 prefilled. Publishing showed 'Trip approved & published' and the DB has status=published, approvedByUserId=mvrlsc83-iyunfoj, qty 12, rate 550. TEST data deleted (trips and customer returned 200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trips draft card", "issue": "Every draft card shows the muted 'Purchase' meta pill, even an admin draft that already has a sale. That card shows the SALE amount and sale qty × rate, so the 'Purchase' label is misleading. Reference: /app/frontend/app/(tabs)/trips.tsx:1332-1334 (should use !draftHasSale or show 'Sale').", "testID": "trip-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-trip (Approve, draft with sale 0)", "issues": ["Before any rate is entered, the profit row shows 'Loss −₹3,000.00' in red. This is cosmetic: consider hiding the profit/loss row until a sale rate is entered."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter219_draft_sale_prefill_helper.py"],
+  "action_items": [
+    "LOW: trips.tsx:1332, hide the 'Purchase' pill (or label it 'Sale') when draftHasSale is true.",
+    "LOW (optional): add-trip Approve mode with a blank rate, hide the red 'Loss' row until a rate is entered."
+  ],
+  "critical_code_review_comments": [
+    "add-trip.tsx:503-504 now uses hasSale (qty>0 && rate>0), so the prefill no longer depends on the mode. Note: a draft with qty>0 but rate 0 (or the reverse) is treated as having no sale, so qty is overwritten from purchase. This is acceptable.",
+    "trips.tsx: the sale-side card amount uses item.amount, not qty×rate. It is correct as long as the backend keeps amount in sync, which it did (6600 after the edit)."
+  ],
+  "updated_files": ["/app/backend/tests/iter219_draft_sale_prefill_helper.py (new test helper: seeds sale 12x500 and attaches a driver via PATCH)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_DraftNav Cust and 2 draft trips created by the helper, deleted after the test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter219_draft_sale_prefill_helper.py seed/state/cleanup (env EXPO_PUBLIC_BACKEND_URL). Login: set localStorage gsm:device_id, goto /login, fill login-phone/login-pin, click login-submit. Trips: /trips, then trips-tab-draft, then trip-row-<id>, then trip-edit / trip-approve. Sale inputs: add-trip-qty / add-trip-rate; save: add-trip-save. The published trip had dcNo '' (also not checked in iter 218)."
+}
