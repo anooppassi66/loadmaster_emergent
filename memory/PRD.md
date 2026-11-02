@@ -4649,3 +4649,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices → Filter popup: 'Credit Notes' option lists all credit notes (incl. cancelled), searchable, tap opens CN sheet (DONE, iteration 238)
 - All Trips row popup: View Ledger / Edit / Delete in one equal-width row (ActionSheet horizontal prop)
 - PDF: removed 'Supplier not registered under GST' line from Bill of Supply PDF
+- Business Settings: Signature/Stamp image upload; shown above 'Authorized Signature' on Invoice/BOS/Credit Note PDFs (iterations 239-240)

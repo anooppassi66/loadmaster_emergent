@@ -50,6 +50,7 @@ export function useBizForPdf(): Biz {
           phone: s.phone || "",
           email: s.email || "",
           logo: s.pdfLogo || s.logo || undefined,
+          signature: s.signature || undefined,
         });
       } catch {
         /* offline — keep defaults */

@@ -88,7 +88,7 @@ export async function pickAndCompressLogo(
     const res = fromCamera
       ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
       : await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          mediaTypes: ["images"],
           quality: 0.7,
         });
     if (res.canceled) return undefined;

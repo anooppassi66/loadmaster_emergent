@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "./AppText";
 import { PortalNode } from "./OverlayPortal";
@@ -75,11 +75,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [dismiss],
   );
 
-  const ctx: ToastCtx = {
-    show,
-    success: (m) => show(m, "success"),
-    error: (m) => show(m, "error"),
-  };
+  const ctx: ToastCtx = useMemo(
+    () => ({
+      show,
+      success: (m) => show(m, "success"),
+      error: (m) => show(m, "error"),
+    }),
+    [show],
+  );
 
   return (
     <Ctx.Provider value={ctx}>

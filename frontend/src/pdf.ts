@@ -1756,6 +1756,8 @@ export type QuoteInput = {
     bankAccountNumber?: string;
     bankIfsc?: string;
     bankBranch?: string;
+    /** Signature / stamp image (data URI) above "Authorized Signature". */
+    signature?: string;
   };
   billTo: {
     name: string;
@@ -1940,7 +1942,8 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .terms-body { font-size: 11.5px; color: #333; line-height: 1.6; }
 
   .sig { margin-top: 90px; }
-  .sig-space { height: 56px; }
+  .sig-space { height: 56px; display: flex; align-items: flex-end; }
+  .sig-img { max-height: 56px; max-width: 180px; object-fit: contain; }
   .sig-label { font-size: 12.5px; color: #1A1A1A; }
 
   .powered {
@@ -2081,7 +2084,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
     </div>` : ""}
 
     <div class="sig">
-      <div class="sig-space"></div>
+      <div class="sig-space">${business.signature ? `<img class="sig-img" src="${esc(business.signature)}" alt="" />` : ""}</div>
       <div class="sig-label">Authorized Signature</div>
     </div>
 

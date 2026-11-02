@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the Business Signature/Stamp feature (backend + Expo web at 375x667) as admin Task 6363636363. Backend: the signature field saves, loads and clears correctly (5/5 pytest pass). The PDF previews on the Invoices page show <img class=\"sig-img\"> inside .sig-space above 'Authorized Signature' for a GST Tax Invoice (INV-087) and a Bill of Supply (BOS-005). The Credit Note preview (CN-188 via cn-sheet -> cn-preview-*) also shows it. With no signature there is no sig-img and the layout is unchanged (same 56px space). The Business Settings card works: preview image, Change/Remove, Upload placeholder; Remove + Save sends signature:'' and clears it. Found 2 bugs: (1) HIGH: unsaved edits on Business Settings are wiped by a second automatic load about 3s after the page opens; I reproduced this with Remove. (2) MEDIUM: invoice PDFs opened from the Customer detail page and the GST Statement page never include the signature. No deprecated expo packages found in the files touched. Signature for Task's tenant was cleared afterwards (signature=''). Nothing was cancelled or deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/business-settings", "issue": "signature has no server-side size or data:image/* format check (only the client caps it at 800KB). Consider a max length and requiring a data:image/ prefix."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Business Settings: edits overwritten by a second load", "issue": "Reproduced: opened /business-settings with a signature set and tapped Remove as soon as the image appeared. The image disappeared, then came back after about 3s because a second GET /api/business-settings fired (network log: 2 GETs about 2.8s apart). In one run, Remove + Save therefore saved the OLD signature. RCA: src/Toast.tsx:78 builds the `ctx` object again on every ToastProvider render (not memoised). Any toast appearing or dismissing (e.g. the login toast dismisses after 2.6s) gives `toast` a new identity. app/business-settings.tsx `load` is a useCallback with deps [toast], and its useEffect (line 72-74) runs again, which resets logo/signature/address/GSTIN/bank fields and wipes the user's unsaved changes. This is not specific to signature; it affects every field on the screen and any other screen whose effect depends on `toast`.", "testID": "business-signature-remove", "priority": "HIGH"},
+      {"component": "Signature upload copy", "issue": "pickLogo() is reused for the signature, so the loading popup says 'Uploading logo...' (business-settings.tsx:46) and the error toast says 'Failed to pick logo' while uploading a signature.", "testID": "business-signature-gallery", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Invoice PDF from Customer detail (/customer/{id} -> ledger row -> View Invoice Bill)", "issue": "Verified in UI: the INV-087 preview iframe has 'Authorized Signature' but NO sig-img while a signature is set. app/customer/[id].tsx:280-292 setBiz() does not copy s.signature, so Share to Customer and Download from this page also lack the stamp.", "affected_testIDs": ["row-view-invoice"]},
+      {"flow": "Invoice PDF from GST Statement page", "issue": "Code review: app/gst-statement.tsx:178-185 setBiz() leaves out signature, so buildQuoteHTML(buildInvoiceInput(rec)) on that page renders no stamp. Not checked in the UI.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "Business Settings - Signature card", "issues": ["Change/Remove buttons are 91-93 x 33px, under the 44px touch-target minimum and with no hitSlop (same style as the existing logo buttons)."]},
+      {"screen": "Invoice preview", "issues": ["The floating zoom control (-/Fit/+) sits over the bottom-left 'Authorized Signature' + stamp area on the GST invoice preview at 375px. You have to scroll to see the stamp. Existing overlay, more noticeable now that the stamp sits there."]}
+    ],
+    "react_native_issues": [
+      {"component": "expo-image-picker MediaTypeOptions", "issue": "ImagePicker.MediaTypeOptions.Images is deprecated in current expo-image-picker (use mediaTypes: ['images']). Reference: /app/frontend/src/logoPicker.ts:90"}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_239_business_signature.py", "/app/test_reports/pytest/pytest_iter239.xml"],
+  "action_items": [
+    "HIGH: Fix the second load wiping edits. Memoise the toast context in src/Toast.tsx (const ctx = useMemo(() => ({show, success: m=>show(m,'success'), error: m=>show(m,'error')}), [show])) and/or make business-settings.tsx load() run once on mount (useRef for toast or empty deps). Then retest Remove + Save and editing a field within the first 3s.",
+    "MEDIUM: Add `signature: s.signature || undefined` to the biz objects in app/customer/[id].tsx (~line 280) and app/gst-statement.tsx (~line 178) so invoice PDFs opened, shared or downloaded from those pages include the stamp.",
+    "LOW: Signature-specific loading and error text in pickLogo ('Uploading signature...', 'Failed to pick image').",
+    "LOW: Increase the signature/logo action buttons to 44px height or add hitSlop.",
+    "LOW: Replace ImagePicker.MediaTypeOptions.Images with ['images'] in src/logoPicker.ts:90.",
+    "LOW (optional): Server-side max length and data:image/ prefix check for signature."
+  ],
+  "critical_code_review_comments": [
+    "pdf.ts:2087 escapes the data URI in src. Without a signature the empty .sig-space keeps the same 56px height, so the layout is unchanged.",
+    "BusinessPatch filters `v is not None`, so signature='' is stored (clear works) and omitting signature keeps the existing value (verified by test).",
+    "CreditNotesSheet and QuotesList pass the signature. customer/[id].tsx and gst-statement.tsx do not (see integration_issues).",
+    "business-settings.tsx onSave always sends `logo: logo ?? ''` and `signature: signature ?? ''`. Combined with the second-load bug, the saved values can be stale."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_239_business_signature.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "80% (Business Settings card, Invoices GST + BOS preview, CN preview, no-sig layout pass; Remove reverts if tapped within ~3s; Customer detail invoice PDF missing signature)"},
+  "seed_data_creation": "Temporarily set a 200x70 'TEST STAMP' PNG as Task tenant signature via API; cleared afterwards (GET shows signature=''). No invoices or credit notes were created, cancelled or deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/signin {phone:'6363636363', pin:'2288', deviceId:'e2e-test-device-1'} -> sessionToken. On web go to /login directly (root shows the registration screen). Task tenant: GST invoice inv-mvzo71hg (INV-087, customer mvw3w5u6-lr6v9h2), BOS mvzl8jae-2gskp35 (BOS-005, customer mvrmisuh-s4hskzg); CN pills on the invoices page: qh-cn-inv-mvzl7kni, qh-cn-inv-mvz46dgw. Run pytest with -n0 (pytest.ini adds xdist). Always clear signature afterwards.",
+  "rca_of_issue": "Second-load bug: ToastProvider (src/Toast.tsx:78) returns a new ctx object every render -> useToast() identity changes when a toast is added or dismissed -> business-settings.tsx useCallback(load,[toast]) changes -> useEffect(load) runs again -> setSignature/setLogo/etc. from the server overwrite local unsaved state. Repro: set a signature via API, log in (login toast), open /business-settings within ~2s, tap Remove -> after ~3s the image reappears; Save then keeps the old signature. Fix: memoise ctx or decouple load from toast."
+}

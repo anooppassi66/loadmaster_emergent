@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend retest (Expo web, 375x667, admin Task 6363636363). Both bugs from iteration 239 are fixed. Bug 1 (HIGH): Business Settings no longer reloads by itself. I tested two cases: (a) a direct visit to /business-settings, and (b) in-app Home -> Manage -> Business Settings with the 'Welcome' login toast still showing, so it dismissed about 3s later while I was on the page. In both cases, after tapping business-signature-remove the image stayed removed for 5-6s and the bank-branch edit was not reset. No business-settings GET fired after the first load. Save sent one PATCH and the GET returned signature='' plus the edited branch. Bug 2 (MEDIUM): the INV-087 invoice PDF from the Customer detail page (ledger-row-inv-mvzo71hg -> row-view-invoice) and from the GST Statement page (gst-inv-INV-087 -> gst-detail-pdf, blob HTML captured) both contain <img class=\"sig-img\"> above 'Authorized Signature'. Regression: Invoices page more-menu (qh-more-btn) -> Preview shows sig-img for INV-087 (GST) and BOS-005 (BOS). The 'Business settings saved' toast shows and is gone within about 4s. No deprecated expo packages found. Cleanup: signature cleared (signature='') and bankBranch put back to 'Kukatpally'. No invoices or credit notes were cancelled or deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/sig_helper_240.py", "/app/backend/tests/test_iteration_239_business_signature.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "business-settings.tsx: load still has useCallback deps [toast]. This is safe now that the ToastProvider ctx is memoised ([show] -> [dismiss], both stable). For extra robustness, read toast through a ref or run load only on mount.",
+    "When the page mounts after in-app navigation, 3-4 GET /api/business-settings calls fire within 0.5s (likely other mounted screens/hooks plus this page). This is harmless because they all finish before the user can edit, but it is redundant network traffic."
+  ],
+  "updated_files": ["/app/backend/tests/sig_helper_240.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (6/6 checks)"},
+  "seed_data_creation": "Temporarily set a 1x1 PNG signature and bankBranch=TEST_Branch240(b) on Task's business settings. Both were reverted (signature='', bankBranch='Kukatpally').",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: POST /api/signin {phone:'6363636363', pin:'2288', deviceId:'e2e-test-device-1'}. Use backend/tests/sig_helper_240.py set|clear|get|branch <val> (needs EXPO_BACKEND_URL env). Customer detail: /customer/mvw3w5u6-lr6v9h2, row ledger-row-inv-mvzo71hg -> row-view-invoice (iframe). GST statement: gst-inv-INV-087 -> gst-detail-pdf. On web, sharePdf uses a Blob plus window.open, so stub URL.createObjectURL/window.open to capture the HTML. Click gst-detail-pdf / qh-menu-preview-* with element.click() via evaluate, because Playwright reports them as outside the viewport during the sheet animation. Invoices preview: qh-more-btn-{id} -> qh-menu-preview-{id}.",
+  "rca_of_issue": "Bug 1 is fixed: ToastProvider ctx is wrapped in useMemo([show]), so the useToast() identity stays the same when toasts are added or dismissed and the business-settings load effect no longer runs again. Bug 2 is fixed: customer/[id].tsx:293 and gst-statement.tsx:186 now copy s.signature into biz."
+}

@@ -96,6 +96,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     bankAccountNumber: "",
     bankIfsc: "",
     bankBranch: "",
+    signature: undefined as string | undefined,
   });
   const [bizMissing, setBizMissing] = useState<string[]>([]);
   const [bizLoaded, setBizLoaded] = useState(false);
@@ -224,6 +225,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         bankAccountNumber: s.bankAccountNumber || "",
         bankIfsc: s.bankIfsc || "",
         bankBranch: s.bankBranch || "",
+        signature: s.signature || undefined,
       }));
     } catch {
       /* offline */

@@ -967,6 +967,7 @@ class BusinessSettings(BaseModel):
     gstRegistered: Optional[bool] = True  # False → invoices become Bill of Supply
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
+    signature: Optional[str] = None  # signature / stamp image (data URI) for PDFs
     address: Optional[str] = "KPHB Colony Kukatpally Hyderabad Telangana 500072 India"
     gstin: Optional[str] = "36CBWPA2030B1Z6"
     phone: Optional[str] = "9666888937"
@@ -988,6 +989,7 @@ class BusinessPatch(BaseModel):
     gstRegistered: Optional[bool] = None
     tagline: Optional[str] = None
     logo: Optional[str] = None
+    signature: Optional[str] = None
     address: Optional[str] = None
     gstin: Optional[str] = None
     phone: Optional[str] = None

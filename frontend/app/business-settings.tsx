@@ -29,6 +29,7 @@ export default function BusinessSettingsScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const [logo, setLogo] = useState<string | undefined>();
+  const [signature, setSignature] = useState<string | undefined>();
   const [address, setAddress] = useState("");
   const [gstin, setGstin] = useState("");
   const [phone, setPhone] = useState("");
@@ -42,7 +43,7 @@ export default function BusinessSettingsScreen() {
   const [ewbIntra, setEwbIntra] = useState("50000");
   const [gstRegistered, setGstRegistered] = useState(true);
   const [busy, setBusy] = useState(false);
-  useLoadingPopup(busy, "Uploading logo...");
+  useLoadingPopup(busy, "Uploading image...");
   const [saving, setSaving] = useState(false);
   useLoadingPopup(saving, "Saving...");
 
@@ -51,6 +52,7 @@ export default function BusinessSettingsScreen() {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
       setLogo(s.logo || undefined);
+      setSignature(s.signature || undefined);
       setAddress(s.address || "");
       setGstin(s.gstin || "");
       setGstRegistered(s.gstRegistered !== false);
@@ -80,6 +82,7 @@ export default function BusinessSettingsScreen() {
       // plus GST & bank details.
       await apiPatchBusinessSettings({
         logo: logo ?? "",
+        signature: signature ?? "",
         address: address.trim(),
         gstin: gstin.trim().toUpperCase(),
         gstRegistered,
@@ -102,7 +105,7 @@ export default function BusinessSettingsScreen() {
     }
   };
 
-  const pickLogo = async (fromCamera = false) => {
+  const pickLogo = async (fromCamera = false, target: "logo" | "signature" = "logo") => {
     setBusy(true);
     try {
       // Wrap the native picker in the App Lock trusted-transition
@@ -123,14 +126,15 @@ export default function BusinessSettingsScreen() {
       const kb = Math.round(b64.length / 1024);
       if (kb > 800) {
         toast.show(
-          `Logo too large (${kb} KB). Please pick a smaller image.`,
+          `Image too large (${kb} KB). Please pick a smaller image.`,
           "error",
         );
         return;
       }
-      setLogo(b64);
+      if (target === "signature") setSignature(b64);
+      else setLogo(b64);
     } catch (e: any) {
-      toast.show(e?.message || "Failed to pick logo", "error");
+      toast.show(e?.message || "Failed to pick image", "error");
     } finally {
       setBusy(false);
     }
@@ -236,6 +240,56 @@ export default function BusinessSettingsScreen() {
             <Text style={styles.hint}>
               Recommended: square PNG at least 256×256. Displayed on the login
               screen, home header, and printed PDF statements.
+            </Text>
+          </View>
+
+          {/* Signature / stamp — printed above "Authorized Signature" on PDFs */}
+          <View style={styles.logoCard} testID="business-signature-card">
+            <Text style={styles.sigTitle}>Signature / Stamp</Text>
+            <View style={styles.sigWrap}>
+              {signature ? (
+                <Image source={{ uri: signature }} style={styles.logoImg} testID="business-signature-img" />
+              ) : (
+                <View style={styles.logoPlaceholder}>
+                  <Ionicons name="create-outline" size={28} color={colors.muted} />
+                  <Text style={styles.placeholderText}>No signature yet</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.logoActions}>
+              <Pressable
+                testID="business-signature-gallery"
+                onPress={() => pickLogo(false, "signature")}
+                disabled={busy}
+                style={({ pressed }) => [styles.logoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons name="images-outline" size={16} color={colors.brandPrimary} />
+                <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>{signature ? "Change" : "Upload"}</Text>
+              </Pressable>
+              {Platform.OS !== "web" ? (
+                <Pressable
+                  testID="business-signature-camera"
+                  onPress={() => pickLogo(true, "signature")}
+                  disabled={busy}
+                  style={({ pressed }) => [styles.logoBtn, { backgroundColor: colors.brandTertiary }, pressed && { opacity: 0.85 }]}
+                >
+                  <Ionicons name="camera-outline" size={16} color={colors.brandPrimary} />
+                  <Text style={[styles.logoBtnText, { color: colors.brandPrimary }]}>Camera</Text>
+                </Pressable>
+              ) : null}
+              {signature ? (
+                <Pressable
+                  testID="business-signature-remove"
+                  onPress={() => setSignature(undefined)}
+                  style={[styles.logoBtn, { backgroundColor: colors.errorBg }]}
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.error} />
+                  <Text style={[styles.logoBtnText, { color: colors.error }]}>Remove</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.hint}>
+              Sign on white paper or use your stamp, then take a clear photo. Shown above “Authorized Signature” on Invoice PDFs.
             </Text>
           </View>
 
@@ -414,6 +468,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   logoImg: { width: "100%", height: "100%", resizeMode: "contain" },
+  sigTitle: { fontSize: 13, fontWeight: "800", color: colors.onSurface, marginBottom: spacing.sm },
+  sigWrap: {
+    width: 220,
+    height: 96,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    overflow: "hidden",
+    marginBottom: spacing.md,
+  },
   logoPlaceholder: {
     flex: 1,
     alignItems: "center",
@@ -437,6 +502,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    minHeight: 44,
     borderRadius: radius.pill,
   },
   logoBtnText: {

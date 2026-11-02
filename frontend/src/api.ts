@@ -273,6 +273,8 @@ export type BusinessSettings = {
   logo?: string;
   /** Server-trimmed logo (white margins cropped) used on PDFs. */
   pdfLogo?: string | null;
+  /** Signature / stamp image shown above "Authorized Signature" on PDFs. */
+  signature?: string;
   address?: string;
   gstin?: string;
   phone?: string;

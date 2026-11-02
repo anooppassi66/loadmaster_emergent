@@ -163,6 +163,7 @@ export default function GstStatementScreen() {
     phone: "",
     email: "",
     logo: undefined as string | undefined,
+    signature: undefined as string | undefined,
   });
 
   const load = useCallback(async () => {
@@ -182,6 +183,7 @@ export default function GstStatementScreen() {
         phone: s.phone || "",
         email: s.email || "",
         logo: s.pdfLogo || s.logo || b.logo,
+        signature: s.signature || undefined,
       }));
     } catch {
       /* offline — defaults stay */

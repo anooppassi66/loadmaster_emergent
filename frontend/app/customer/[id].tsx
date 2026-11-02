@@ -139,6 +139,7 @@ export default function CustomerLedgerScreen() {
     bankAccountNumber?: string;
     bankIfsc?: string;
     bankBranch?: string;
+    signature?: string;
   } | null>(null);
   // On-screen preview of a single invoice PDF (View Bill on an invoice row).
   const [invoicePreview, setInvoicePreview] = useState<{
@@ -289,6 +290,7 @@ export default function CustomerLedgerScreen() {
         bankAccountNumber: s.bankAccountNumber || "",
         bankIfsc: s.bankIfsc || "",
         bankBranch: s.bankBranch || "",
+        signature: s.signature || undefined,
       });
     } catch {
       /* offline / no settings — keep defaults */

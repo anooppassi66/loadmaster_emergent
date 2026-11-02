@@ -176,6 +176,7 @@ export default function QuoteScreen() {
     bankAccountNumber: "",
     bankIfsc: "",
     bankBranch: "",
+    signature: undefined as string | undefined,
     gstRegistered: true,
   });
   // Saved record's own flag wins when editing (null = new document).
@@ -256,6 +257,7 @@ export default function QuoteScreen() {
         bankAccountNumber: s.bankAccountNumber || "",
         bankIfsc: s.bankIfsc || "",
         bankBranch: s.bankBranch || "",
+        signature: s.signature || undefined,
         gstRegistered: s.gstRegistered !== false,
       }));
       AsyncStorage.setItem("gsm:gstRegistered", s.gstRegistered === false ? "0" : "1").catch(() => {});
