@@ -1,0 +1,34 @@
+{
+  "summary": "Retested the iteration 222 HIGH bug (removing a line from a convert DRAFT) at 390x844 on the web preview, logged in as admin Task. It is FIXED. Seeded 2 TEST trips (₹2,000 + ₹3,000), used the FAB → convert sheet → Save Draft, and the trips were hidden (net ₹0). Opened the draft, deleted the ₹3,000 line and saved the draft: the ₹3,000 trip came back as a normal card, net was ₹3,000, the draft was ₹2,100, and pendingTripIds held only the remaining trip. Then Save as Sent: only the ₹2,000 trip was linked (invoicedInInvoiceId=INV-085); the ₹3,000 trip stayed a normal card; net ₹5,100 = 2,100 + 3,000, counted once; the Customers list also showed ₹5,100. Regressions passed: Save & Update on a sent invoice without removing lines kept the trip links; a copy (copyId) saved with no pendingTripIds and no item ids. The FAB padding is fixed: the INV-082 VOID amount ₹37,406.25 is visible above the FAB. NEW bug: removing a line from an already SENT convert invoice leaves that trip linked, so the trip vanishes from the ledger and its amount is lost from the balance.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "quote.tsx onSaveOnly (Save & Update)", "issue": "Calls router.back() without checking canGoBack. Opening the invoice by deep link or after a page refresh shows the red toast \"The action 'GO_BACK' was not handled\". The save itself works. Reference: /app/frontend/app/quote.tsx:775", "testID": "quote-save-update", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Edit a SENT convert invoice → delete a line → Save & Update", "issue": "The removed trip keeps invoicedInInvoiceId pointing at the invoice. It no longer appears as a trip card, and the invoice no longer bills it, so its amount drops out of the balance. Reproduced: INV-087 billed 2 trips (₹5,250). After removing the ₹3,000 line the net was ₹2,100 and both trips were still linked to INV-087. Root cause: linkPendingTrips clears pendingTripIds once the invoice is sent, so in quote.tsx editPending is [] and nothing unlinks the trip whose line was removed.", "affected_testIDs": ["quote-remove-line-0", "quote-save-update", "ledger-net"]}
+    ],
+    "design_issues": [
+      {"screen": "quote (edit draft opened from Customer page)", "issues": ["Saving a draft opened from the Customer page's Draft box (/quote?editId) goes to /invoices instead of back to the customer ledger, because params.customerId is not set. Minor UX inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter222_convert_void_helper.py", "/app/backend/tests/iter223_state_items.py"],
+  "action_items": [
+    "HIGH: When saving an edited SENT (non-draft) invoice in quote.tsx/saveQuote, find trips with invoicedInInvoiceId===rec.id that no longer have a line (item id '<tripId>-item'). Clear their invoicedInInvoiceId, invoicedInInvoiceNumber and invoicedAt so they come back as normal ledger cards.",
+    "LOW: quote.tsx onSaveOnly: use `router.canGoBack() ? router.back() : router.replace(...)`, as onSaveInvoice already does.",
+    "LOW (optional): after saving a draft opened from the customer ledger, return to that customer's page instead of /invoices."
+  ],
+  "critical_code_review_comments": [
+    "The fix is correct for drafts. The tripId comes from the item id '<tripId>-item' (edit only, so copies drop it). Save rewrites pendingTripIds as editPending filtered by the remaining lines, and items keep their ids.",
+    "The line ~122 unbilled count now uses reservedTripIdSet(), so the iteration 222 minor item is resolved.",
+    "Sent-invoice edits never release removed trips, because pendingTripIds is [] once the invoice is sent. See the integration issue above."
+  ],
+  "updated_files": ["/app/backend/tests/iter223_state_items.py (new helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "86% (6/7 checks; new sent-edit line-removal bug)"},
+  "seed_data_creation": "Created TEST_Conv Cust and TEST_Conv Cust2, each with 2 trips, plus invoices INV-085/086/087. All deleted. Invoice counter reset to 84. INV-082 and its trips untouched (still VOID, both trips linked).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /login with testIDs login-phone, login-pin, login-submit (set localStorage gsm:device_id=e2e-test-device-1 first). Helpers: iter222_convert_void_helper.py create \"TEST_Conv X\"|state <cust>|cleanup|setcounter N|ramya; iter223_state_items.py <cust> prints item ids and pendingTripIds. To edit a sent invoice: go to /quote?editId=<id>, then quote-line-<i>-header → quote-remove-line-<i> → get_by_text('Delete', exact=True).last → quote-save-update. FAB flow: ledger-new-invoice-fab → ledger-new-invoice-from-trips → convert-save-draft / convert-confirm.",
+  "rca_of_issue": "Sent-edit line removal: saveQuote → linkPendingTrips returns pendingTripIds:[] after send. On a later edit quote.tsx sets editPending=[], so the pendingTripIds filter is skipped and nothing unlinks trips whose '<tripId>-item' line was removed. Mitigation: on non-draft save, diff the trips linked to this invoice against the line tripIds and unlink the missing ones."
+}

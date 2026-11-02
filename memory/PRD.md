@@ -4606,3 +4606,8 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Edit Draft/Approve keep saved sale qty/rate; admin draft card shows 'ready to approve' + sale amount + 'Sale' tag. Tested iteration_219.
 - Approve page hides Profit/Loss row until a sale rate is typed; Edit Draft can save without sale qty/rate (still required on Approve).
 - Edit Draft = purchase only (sale/total/POD hidden, saved values preserved); Approve page has sale+POD; after Approve & Publish → customer ledger with fade-in. Trips 'Created by' shows name + role (Admin/Driver/Supervisor).
+- Trip↔Invoice: trips reserved by any convert invoice (draft/sent/void) hidden from ledger rows, totals, trip count, PDF and balances; void no longer releases trips; deleting a draft convert invoice deletes its reserved trips (same as sent). INV-082 trips relinked in DB.
+- Removing a line from a draft or sent convert invoice releases that trip back to a normal card (pendingTripIds rewritten / releaseTripsFromInvoice). Draft box edits return to customer page.
+
+## Super Admin Manage Users – Search & Subscription Filter (Jun 2026)
+- Search by name / business name / mobile (handles +91), filter chips All/Free/Monthly/6 Months/1 Year/3 Years/Expired with live counts, "X of N" count, empty state + Clear filters. File: src/UserSearchFilter.tsx. Tested iteration 225.

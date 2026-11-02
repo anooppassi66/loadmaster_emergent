@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend retest at 390x844 on the web preview, logged in as admin Task. All 5 requested checks PASSED. (1) The iteration 223 HIGH bug is FIXED. A sent convert invoice INV-085 billed 2 trips (₹5,250). It was opened by direct link (/quote?editId), the ₹3,000 line was deleted, and Save & Update was tapped. The ₹3,000 trip had invoicedInInvoiceId, invoicedInInvoiceNumber and invoicedAt all set to null, and it showed again as a normal TRIP card (DC 77702). The ₹2,000 trip stayed linked. The invoice was ₹2,100 with one '<tripId>-item' line. Net balance was ₹5,100 = ₹2,100 + ₹3,000, counted once, and the Customers list row also showed ₹5,100. (2) Legacy invoice whose items were stripped of ids: deleting a line and tapping Save & Update left both trips linked to INV-086, so nothing was unlinked, as specified. (3) Save & Update from a direct link (no history) showed no 'GO_BACK was not handled' toast and went to /invoices, for both the convert invoice and the legacy invoice. (4) Tapping a draft in the customer page's Draft Invoices box opened /quote?editId=..&customerId=... Both Save Draft and Save as Sent returned to /customer/<id>, not /invoices. (5) Regression passed: deleting a draft line released the ₹3,000 trip (net ₹3,000, draft ₹2,100). After Save as Sent, net was ₹5,100, only the remaining trip was linked, and the Draft box was gone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/iter222_convert_void_helper.py",
+    "/app/backend/tests/iter223_state_items.py",
+    "/app/backend/tests/iter224_legacy_strip_ids.py"
+  ],
+  "action_items": [
+    "LOW / by design: on a legacy sent invoice (lines without '-item' ids), deleting a line still leaves that trip linked, so its amount drops out of the ledger. This matches the requested behaviour (no unsafe unlinking). Consider a hint or a manual 'release trip' option later."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:413-416: editLinked is loaded only for invoices that have at least one '-item' line id. This guard is correct.",
+    "quote.tsx:713-720: releaseTripsFromInvoice runs only after saveQuote succeeds, so a failed save (for example a GST lock) never unlinks a trip. This ordering is correct.",
+    "store.ts:1036: releaseTripsFromInvoice calls updateTrip once per trip, and each call re-reads the whole trips list. This is fine for a few lines but O(n·m) for large invoices. A batched write like releaseInvoicedTrips would be more efficient (optional).",
+    "quote.tsx:793 and 858-861: the canGoBack fallbacks are in place."
+  ],
+  "updated_files": ["/app/backend/tests/iter224_legacy_strip_ids.py (new helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 requested checks)"},
+  "seed_data_creation": "Created TEST_Conv Cust, TEST_Conv Cust2 and TEST_Conv Legacy (2 trips each) and invoices INV-085, INV-086 and INV-087. All were deleted and the invoice counter was reset to 84. INV-082 is untouched: still VOID, with both trips linked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helpers: iter222_convert_void_helper.py create|state|cleanup|setcounter|ramya; iter223_state_items.py <cust> dumps item ids and pendingTripIds; iter224_legacy_strip_ids.py <cust> PATCHes the invoice items without ids to simulate a legacy invoice. Edit flow: quote-line-<i>-header → quote-remove-line-<i> → get_by_text('Delete', exact=True).last → quote-save-update / quote-save-draft / quote-save-invoice-pdf (Save as Sent). The Draft box uses testIDs ledger-drafts and ledger-draft-<quoteId>.",
+  "rca_of_issue": "Iteration 223 bug is resolved. quote.tsx now loads the trips linked to the invoice (editLinked) when it is edited and releases any trip whose line was removed after saving."
+}

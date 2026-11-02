@@ -50,6 +50,12 @@ import {
 } from "../src/SubscriptionManager";
 import { PermissionModal } from "../src/PermissionModal";
 import { TenantBusinessCard } from "../src/TenantBusinessCard";
+import {
+  matchesQuery,
+  subBucket,
+  UserSearchFilter,
+  type SubFilter,
+} from "../src/UserSearchFilter";
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {
@@ -95,6 +101,8 @@ export default function UsersScreen() {
   const editId = params.editId;
 
   const [items, setItems] = useState<User[]>([]);
+  const [userQuery, setUserQuery] = useState("");
+  const [subFilter, setSubFilter] = useState<SubFilter>("all");
   // Server-verified pending Admins → why each is still pending.
   const [pendingFresh, setPendingFresh] = useState<Map<string, PendingReason> | null>(null);
   // Super Admin's selected Admin (tenant switcher) — null = all tenants.
@@ -467,6 +475,29 @@ export default function UsersScreen() {
     }
     return [];
   }, [items, isSuperAdmin, isAdmin, me?.id, tenantId]);
+
+  // Search + subscription filter (filter chips only for Super Admin's
+  // all-tenants view — that's where subscriptions are managed).
+  const showSubFilter = isSuperAdmin && !tenantId;
+  const searched = useMemo(
+    () => visibleItems.filter((u) => matchesQuery(u, userQuery)),
+    [visibleItems, userQuery],
+  );
+  const subCounts = useMemo(() => {
+    const c = { all: searched.length, free: 0, monthly: 0, six: 0, year: 0, three: 0, expired: 0 } as Record<SubFilter, number>;
+    for (const u of searched) {
+      const b = subBucket(u);
+      if (b) c[b] += 1;
+    }
+    return c;
+  }, [searched]);
+  const listItems = useMemo(
+    () =>
+      !showSubFilter || subFilter === "all"
+        ? searched
+        : searched.filter((u) => subBucket(u) === subFilter),
+    [searched, subFilter, showSubFilter],
+  );
 
   const tenantAdmin =
     isSuperAdmin && tenantId ? items.find((u) => u.id === tenantId) || null : null;
@@ -1209,9 +1240,16 @@ export default function UsersScreen() {
           ) : null}
 
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              {tenantAdmin ? `${tenantAdmin.name}'s Users` : "All Users"}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+              <Text style={styles.sectionTitle}>
+                {tenantAdmin ? `${tenantAdmin.name}'s Users` : "All Users"}
+              </Text>
+              <Text testID="users-count" style={styles.listCount}>
+                {listItems.length === visibleItems.length
+                  ? `(${visibleItems.length})`
+                  : `${listItems.length} of ${visibleItems.length}`}
+              </Text>
+            </View>
             <Pressable
               testID="users-refresh"
               onPress={async () => {
@@ -1241,10 +1279,35 @@ export default function UsersScreen() {
               <Text style={styles.refreshText}>Refresh</Text>
             </Pressable>
           </View>
+          {visibleItems.length > 0 ? (
+            <UserSearchFilter
+              query={userQuery}
+              onQuery={setUserQuery}
+              filter={subFilter}
+              onFilter={setSubFilter}
+              counts={showSubFilter ? subCounts : null}
+            />
+          ) : null}
           {!firstLoadDone && visibleItems.length === 0 ? (
             <ListSkeleton rows={4} />
           ) : null}
-          {visibleItems.map((u) => {
+          {visibleItems.length > 0 && listItems.length === 0 ? (
+            <View testID="users-empty" style={styles.noMatch}>
+              <Ionicons name="search-outline" size={28} color={colors.muted} />
+              <Text style={styles.noMatchText}>No users match</Text>
+              <Pressable
+                testID="users-clear-filters"
+                onPress={() => {
+                  setUserQuery("");
+                  setSubFilter("all");
+                }}
+                style={styles.refreshBtn}
+              >
+                <Text style={styles.refreshText}>Clear filters</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {listItems.map((u) => {
             const av = pickAvatarColor(u.name);
             const creator =
               u.role === "supervisor" && u.createdBy
@@ -1809,6 +1872,9 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginBottom: spacing.sm,
   },
+  listCount: { fontSize: 12, fontWeight: "700", color: colors.muted },
+  noMatch: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },
+  noMatchText: { fontSize: 14, fontWeight: "700", color: colors.onSurfaceSecondary },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",

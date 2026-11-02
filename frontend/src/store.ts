@@ -963,8 +963,9 @@ async function linkPendingTrips(rec: QuoteRecord): Promise<QuoteRecord> {
 /**
  * VOID a GST invoice (never delete it): the record keeps its number, date,
  * customer and GST details and is marked voided with reason/time/user.
- * Trips billed on it return to "unbilled"; payments linked to it are kept
- * but unlinked, so they stay on the customer's account as credit.
+ * Trips billed on it STAY linked to it (they never reappear as separate
+ * trip cards — the transaction lives only under VOID INVOICES); payments
+ * linked to it are kept but unlinked, so they stay on account as credit.
  */
 export async function voidInvoice(id: string, reason: string, byUserId?: string | null): Promise<void> {
   const list = await readList<QuoteRecord>(K.quotes);
@@ -985,7 +986,6 @@ export async function voidInvoice(id: string, reason: string, byUserId?: string 
     await writeList(K.payments, pays.map((p) => (p.invoiceId === id ? { ...p, invoiceId: null } : p)));
     for (const p of linkedPays) pushUpdate("payments", p.id, { invoiceId: null });
   }
-  await releaseInvoicedTrips(id);
 }
 
 /** Amount already settled on an invoice through payments linked to it. */
@@ -1002,17 +1002,41 @@ export async function deleteQuote(id: string): Promise<void> {
   pushDelete("quotes", id);
   if (rec?.documentType === "invoice") {
     // Trips converted into this invoice ARE the invoice now — deleting the
-    // invoice deletes them too, so they never reappear as old trips.
-    const trips = (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id);
+    // invoice deletes them too, so they never reappear as old trips. Same
+    // rule for a DRAFT convert invoice's reserved trips (pendingTripIds).
+    const reserved = new Set(rec.pendingTripIds || []);
+    const trips = (await listAllTripsRaw()).filter(
+      (t) => t.invoicedInInvoiceId === id || reserved.has(t.id),
+    );
     for (const t of trips) await deleteTrip(t.id);
     return;
   }
   await releaseInvoicedTrips(id);
 }
 
-/** How many trips were converted into this invoice (delete warning). */
+/** Trips held by a convert invoice's pendingTripIds (draft / void) —
+ *  that invoice represents them, so they never count as separate trips. */
+export async function reservedTripIdSet(): Promise<Set<string>> {
+  const quotes = await readList<QuoteRecord>(K.quotes);
+  return new Set(
+    quotes.filter((q) => q.documentType === "invoice").flatMap((q) => q.pendingTripIds || []),
+  );
+}
+
+/** How many trips were converted into this invoice (delete warning) —
+ *  billed ones plus a draft's reserved ones. */
 export async function countInvoicedTrips(id: string): Promise<number> {
-  return (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id).length;
+  const rec = (await readList<QuoteRecord>(K.quotes)).find((q) => q.id === id);
+  const reserved = new Set(rec?.pendingTripIds || []);
+  return (await listAllTripsRaw()).filter((t) => t.invoicedInInvoiceId === id || reserved.has(t.id)).length;
+}
+
+/** Unlink specific trips from their invoice (its line was removed on
+ *  edit) — they return to being normal trip cards. */
+export async function releaseTripsFromInvoice(tripIds: string[]): Promise<void> {
+  for (const tid of tripIds) {
+    await updateTrip(tid, { invoicedInInvoiceId: null, invoicedInInvoiceNumber: null, invoicedAt: null } as any);
+  }
 }
 
 async function releaseInvoicedTrips(id: string): Promise<void> {
@@ -1992,7 +2016,8 @@ export async function getCustomerBalance(
     .reduce((s, q) => s + (Number(q.total) || 0), 0);
   // Trips already billed on a GST invoice are skipped in the debit total
   // — the invoice itself supersedes them (avoids double-counting).
-  const uninvoicedTrips = trips.filter((t) => !t.invoicedInInvoiceId);
+  const reserved = await reservedTripIdSet();
+  const uninvoicedTrips = trips.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id));
   const totalDebit =
     uninvoicedTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
     invoiceDebit;
@@ -2018,6 +2043,7 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     listCreditNotes(),
   ]);
   const payments: Payment[] = [...rawPayments, ...creditNotesAsPayments(cns, quotes)];
+  const reservedAll = await reservedTripIdSet();
   return customers.map((c) => {
     const cTrips = trips.filter((t) => t.customerId === c.id);
     const cPay = payments.filter((p) => p.customerId === c.id);
@@ -2031,7 +2057,7 @@ export async function getAllCustomerBalances(): Promise<CustomerBalance[]> {
     );
     // Trips already billed on a GST invoice are skipped in the debit
     // total — the invoice itself supersedes them (avoids double-counting).
-    const uninvoicedTrips = cTrips.filter((t) => !t.invoicedInInvoiceId);
+    const uninvoicedTrips = cTrips.filter((t) => !t.invoicedInInvoiceId && !reservedAll.has(t.id));
     const totalDebit =
       uninvoicedTrips.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
       invoiceDebit;
@@ -2095,7 +2121,8 @@ export async function getDashboardTotals(): Promise<{
   const invoices = quotes.filter(
     (q) => q.documentType === "invoice" && !!q.customerId && ids.has(q.customerId),
   );
-  const uninvoiced = trips.filter((t) => !t.invoicedInInvoiceId);
+  const reserved = await reservedTripIdSet();
+  const uninvoiced = trips.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id));
   const totalDebit =
     uninvoiced.reduce((s, t) => s + (Number(t.amount) || 0), 0) +
     invoices.reduce((s, q) => s + (Number(q.total) || 0), 0);

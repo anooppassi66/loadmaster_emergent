@@ -1708,6 +1708,8 @@ export function buildFilteredPnLHTML(input: FilteredPnLInput): string {
 // ---------------- GST Quote ----------------
 
 export type QuoteItem = {
+  /** "<tripId>-item" for lines converted from a trip. */
+  id?: string;
   name: string;
   description?: string;
   hsn: string;

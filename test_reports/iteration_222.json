@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend test at 390x844, logged in as admin Task. The requested flows PASSED, but there is one data-loss bug in an edge case (removing a line from a draft convert invoice). (A) Ramya (mvrmisuh-s4hskzg): INV-082 shows only in the VOIDED INVOICES box. Trips tmvyymv61io8hjq and tmvyyhl3ao662na are NOT shown as trip cards, also after a reload. Net/Debit are ₹0, trip count is 0, and the Customers list shows ₹0 / 0 trips. (B) TEST customer with 2 trips (₹5,000, count 2): FAB → From pending trips → Save Draft. Both trip cards disappear and the Draft Invoices box shows INV-085 ₹5,250. Net, Debit and trip count all become 0, which persists after a reload; the Customers list matches. Opening the draft → Save as Sent adds one invoice row (2 items). Net and Debit are ₹5,250 (counted once), trip count is 2 (invoice items), and no trip cards return. The Customers list shows ₹5,250 / 2 trips, the same as the ledger. (C) Void: drafts have NO 'Void Invoice' option on the Invoices page (by design: draft menu = Mark as Sent/Preview/Print/WA/Attachments/Edit/Delete). I used draft → Mark as Sent (confirm popup) → Void Invoice. The trips did NOT come back; the invoice is only in the VOID box and the balance is ₹0. In the DB the trips stay linked to the void invoice. (D) Deleting a draft from the Invoices page shows the confirm text 'The 2 trips converted into this invoice (and their trip expenses) will also be deleted (on the Customer page too).' After deleting, the ledger is empty and the trips are gone from /api/trips (not resurrected). (E) BUG: remove one line (₹2,000 trip) from a draft convert invoice → Save Draft. The removed trip stays in pendingTripIds and is hidden from the ledger. After Save as Sent it gets invoicedInInvoiceId=INV-088 even though INV-088 bills only 1 item (₹3,150), so ₹2,000 drops out of the customer balance for good. All TEST data was deleted and the invoice counter was reset to 84. INV-082 and its trips were not touched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Edit draft convert invoice → remove a line → Save Draft / Save as Sent", "issue": "pendingTripIds is never updated when a line is removed in quote.tsx (editPending is only set at load, line 410). The removed trip stays reserved: it is hidden from the ledger, balance and trip count while the invoice is a draft. linkPendingTrips (store.ts ~947) then links ALL pending ids when the invoice is sent, so the removed trip is marked invoiced on an invoice that does not bill it. That trip's amount is lost from the customer balance and is not visible anywhere. Deleting that invoice would also delete the removed trip. Reproduced: INV-088 billed 1 item ₹3,150 while both trips (₹2,000 + ₹3,000) got invoicedInInvoiceId=INV-088.", "affected_testIDs": ["quote-remove-line-1", "quote-save-draft", "quote-save-invoice-pdf", "ledger-net"]}
+    ],
+    "design_issues": [
+      {"screen": "Customer ledger", "issues": ["The floating 'New Invoice' FAB (ledger-new-invoice-fab) covers the amount on the right of the VOIDED INVOICES row (e.g. INV-082's ₹37,406.25 is hidden) and the 'No transactions yet' text when the list is short. Add bottom padding to the scroll content (about FAB height + 16) so the last card can scroll clear of it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter222_convert_void_helper.py"],
+  "action_items": [
+    "Keep pendingTripIds in sync with the draft's lines. Store the tripId on each converted line, or drop the trip id from pendingTripIds when its line is removed in quote.tsx, and save the trimmed list. linkPendingTrips should only link trips that still have a line on the invoice, and released trips should come back as normal ledger trip cards.",
+    "Minor: quote.tsx line ~122 counts unbilled trips using only drafts' pendingTripIds (status==='draft', non-void). Use the same rule as the shared reservedTripIdSet() so the counts stay consistent.",
+    "Add bottom padding on the customer ledger so the New Invoice FAB does not cover the VOID/Draft box amounts."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx: ledgerTrips is now the single source for rows, totals, trip count and the statement PDF. Good, no double counting.",
+    "store.ts: getCustomerBalance, getAllCustomerBalances and getDashboardTotals all apply reservedTripIdSet(). The ledger and Customers list balances matched in every scenario tested.",
+    "voidInvoice no longer calls releaseInvoicedTrips. Verified the trips stay linked (invoicedInInvoiceId) after a void.",
+    "customer/[id].tsx and store.ts are well over 700 lines (about 4.3k and 4.5k lines) and should be split."
+  ],
+  "updated_files": ["/app/backend/tests/iter222_convert_void_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "86% (6/7 scenarios; the edit-draft line-removal edge case failed)"},
+  "seed_data_creation": "Four TEST_Conv* GST customers, each with 2 published trips, created via the helper. All deleted; invoice counter reset to 84.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Helper: python3 /app/backend/tests/iter222_convert_void_helper.py create|state <cust>|cleanup|settings|setcounter N|ramya. Log in via /login (the root URL opens registration). Drafts cannot be voided from the Invoices page; use qh-mark-sent-<id> then confirm with get_by_text('Mark as Sent', exact=True).last, then qh-void-<id> → void-chip-0 → void-confirm. Confirm popups: get_by_text('Delete', exact=True).last. Draft line remove: quote-line-<idx>-header → quote-remove-line-<idx> → 'Delete'.",
+  "rca_of_issue": "Edit-draft line removal: quote.tsx loads q.pendingTripIds into editPending only for photo display and never trims it when removeLine runs. saveQuote keeps the stored pendingTripIds, and linkPendingTrips links every id on send. Steps: convert 2 trips → Save Draft → edit the draft, delete one line → Save Draft (the trip stays hidden) → Save as Sent (both trips linked, the invoice bills one). Fix: recompute pendingTripIds from the remaining lines when saving."
+}

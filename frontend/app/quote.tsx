@@ -18,7 +18,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, saveQuote } from "../src/store";
+import { formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, reservedTripIdSet, releaseTripsFromInvoice, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
 import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../src/InvoiceAttachmentsSheet";
@@ -59,6 +59,8 @@ type LineDraft = {
   /** Total GST % for the line (default 5) — auto-split into
    *  CGST/SGST halves on the PDF (e.g. 5 → 2.5 + 2.5). */
   gstPct: string;
+  /** Source trip of a convert-from-trips line (item id "<tripId>-item"). */
+  tripId?: string;
 };
 
 const DEFAULT_HSN = "25051011"; // Sand HSN — matches the reference
@@ -106,6 +108,7 @@ export default function QuoteScreen() {
   const [custTrips, setCustTrips] = useState<Trip[]>([]);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [editPending, setEditPending] = useState<string[]>([]);
+  const [editLinked, setEditLinked] = useState<string[]>([]);
   const [attOpen, setAttOpen] = useState(false);
   const { user: me } = useAuth();
   useEffect(() => {
@@ -119,11 +122,7 @@ export default function QuoteScreen() {
       .then(async (ts) => {
         if (live) setCustTrips(ts);
         // Trips held by a draft convert invoice aren't "unbilled" either.
-        const reserved = new Set(
-          (await listQuotes({ includeDraft: true }))
-            .filter((q) => q.documentType === "invoice" && q.status === "draft")
-            .flatMap((q) => q.pendingTripIds || []),
-        );
+        const reserved = await reservedTripIdSet();
         if (live) setUnbilledTrips(ts.filter((t) => !t.invoicedInInvoiceId && !reserved.has(t.id)).length);
       })
       .catch(() => {});
@@ -408,6 +407,13 @@ export default function QuoteScreen() {
         if (q.documentType === "invoice") setBosRecord(!!q.billOfSupply);
         setAttachments(q.attachments || []);
         setEditPending(q.pendingTripIds || []);
+        // Trips already billed on this (sent) invoice — so removing a line
+        // on edit can release that trip. Only for invoices whose lines carry
+        // trip ids (legacy lines can't be matched safely).
+        if (q.documentType === "invoice" && (q.items || []).some((it: any) => String(it.id || "").endsWith("-item"))) {
+          const ts = await listTripsForCustomer(q.customerId || "").catch(() => []);
+          setEditLinked(ts.filter((t) => t.invoicedInInvoiceId === q.id).map((t) => t.id));
+        }
       }
       setCustomerId(q.customerId || null);
       setDocNumber(q.number || "");
@@ -431,6 +437,10 @@ export default function QuoteScreen() {
           qty: String(it.qty ?? ""),
           rate: String(it.rate ?? ""),
           gstPct: String((it.cgstPct ?? 2.5) + (it.sgstPct ?? 2.5) + (it.igstPct || 0)),
+          // Copies start fresh — only an edited record keeps trip links.
+          tripId: isEdit && typeof (it as any).id === "string" && (it as any).id.endsWith("-item")
+            ? (it as any).id.slice(0, -5)
+            : undefined,
         })),
       );
     })();
@@ -548,6 +558,7 @@ export default function QuoteScreen() {
     const items: QuoteItem[] = lines.map((l) => {
       const gst = bosDoc ? 0 : parseFloat(l.gstPct) || 0;
       return {
+        ...(l.tripId ? { id: `${l.tripId}-item` } : {}),
         name: l.name.trim(),
         description: l.description.trim() || undefined,
         hsn: l.hsn.trim() || DEFAULT_HSN,
@@ -672,7 +683,13 @@ export default function QuoteScreen() {
         customers.find((c) => c.id === customerId)?.address || ""
       ).trim(),
       placeOfSupply,
+      // A trip whose line was removed is released (back to a normal trip
+      // card) — only trips that still have a line stay reserved/billed.
+      ...(editPending.length
+        ? { pendingTripIds: editPending.filter((tid) => lines.some((l) => l.tripId === tid)) }
+        : {}),
       items: items.map((it) => ({
+        ...((it as any).id ? { id: (it as any).id } : {}),
         name: it.name,
         description: it.description,
         hsn: it.hsn,
@@ -691,6 +708,16 @@ export default function QuoteScreen() {
       ...(docType === "invoice" ? { attachments } : {}),
     });
 
+    // Sent invoice edited: a trip whose line was removed goes back to
+    // being a normal trip card (otherwise its amount vanishes).
+    if (editLinked.length) {
+      const keep = new Set(lines.map((l) => l.tripId).filter(Boolean) as string[]);
+      const removed = editLinked.filter((tid) => !keep.has(tid));
+      if (removed.length) {
+        await releaseTripsFromInvoice(removed);
+        setEditLinked(editLinked.filter((tid) => keep.has(tid)));
+      }
+    }
     // Sync in-memory edit state with newly saved record
     if (!isReissuingSameDoc) {
       setEditingId(record.id);
@@ -763,7 +790,8 @@ export default function QuoteScreen() {
       if (!p) return;
       toast.show("Saved", "success");
       quoteDraft.clear();
-      router.back();
+      if (router.canGoBack()) router.back();
+      else router.replace("/invoices" as any);
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
     } finally {

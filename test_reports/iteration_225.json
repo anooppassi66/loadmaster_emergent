@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the Manage Users (/users) search + subscription filter chips at 390x844. Super Admin view: chip counts All 22 / Free 4 / Monthly 2 / 6 Months 7 / 1 Year 4 / 3 Years 0 / Expired 1 match the bucketing I computed separately from the live /api/users data (18 admins). Tapping each chip shows exactly that many rows, and users-count switches between '(22)' and 'X of 22'. The one expired user (Sandeep/Raja, monthly plan) appears only under Expired. Search works for name (any letter case), business name and phone digits (spaces are ignored). Chip counts update with the search. The clear (x) button and the users-empty 'No users match' state with users-clear-filters (resets search and chip to All) work. In the tenant view (Ravi selected) and when logged in as Admin Ravi, chips are hidden and search is still shown. Tapping a row still opens the action sheet (Super Admin and Admin). Design unchanged. Only minor edge-case issues found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "matchesQuery (phone search)", "issue": "A search with a country code like '+91 9666505054' returns no users: the digits become '919666505054', which is not a substring of the stored '9666505054'. Fix: remove a leading 91 / 0 from the query digits, or also check whether the query digits end with the phone digits. Reference: /app/frontend/src/UserSearchFilter.tsx:42-46", "testID": "users-search", "priority": "LOW"},
+      {"component": "subBucket (disabled + expired)", "issue": "summarizeSubscription sets status='disabled' whenever u.disabled is true, even if the subscription has expired. So a disabled user whose subscription has expired is put in their plan's chip (e.g. Monthly) instead of Expired. This breaks the 'Expired users appear only under Expired' rule. Fix: in subBucket, check the expiry date directly (subscriptionExpiresAt <= now) and don't rely on s.status. Reference: /app/frontend/src/UserSearchFilter.tsx:25 and /app/frontend/src/SubscriptionManager.tsx:77. Found in code review; not reproduced, because no disabled+expired user exists in current data.", "testID": "users-filter-expired", "priority": "MEDIUM"},
+      {"component": "subBucket (plan-days fallback)", "issue": "If subscriptionDays is missing, the fallback looks up SUBSCRIPTION_PLANS, which only has trial/monthly/six_months/yearly. Paid plans like 'vehicle_owner_yearly' or 'material_supplier_six_months' would then get 0 days, return null, and appear in no chip except All. All current users have subscriptionDays, so nothing is wrong yet; this is a hardening item. Fix: work out the days from the plan key suffix, or from the start and expiry dates. Reference: /app/frontend/src/UserSearchFilter.tsx:28-36", "testID": "users-filter-*", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Manage Users", "issues": ["Filter chips are 36px tall (minHeight 36), below the 44px minimum touch target. Add hitSlop or raise minHeight to 44.", "The All count (22) includes the Super Admin and supervisors, which belong to no bucket, so the other chips add up to only 18. Acceptable, but users may find it confusing."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/check_users_buckets.py"],
+  "action_items": [
+    "MEDIUM: subBucket should treat users whose expiry date has passed as 'expired' even when they are disabled (UserSearchFilter.tsx:25).",
+    "LOW: Phone search should handle a +91 or leading-0 prefix (UserSearchFilter.tsx:42).",
+    "LOW: Make the plan-days fallback work for vehicle_owner_* / material_supplier_* plan keys when subscriptionDays is missing.",
+    "LOW: Make chip touch targets 44px tall (minHeight or hitSlop)."
+  ],
+  "critical_code_review_comments": [
+    "app/users.tsx is 2353 lines; it should be split into smaller modules.",
+    "Code is clean: memoised searched → counts → listItems pipeline; chips hidden via counts=null; no _id or env issues; all new interactive elements have testIDs."
+  ],
+  "updated_files": ["/app/backend/tests/check_users_buckets.py (new helper script, not app code)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows pass; 4 minor edge-case/design items"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Super Admin login needs localStorage gsm:device_id=e2e-test-device-1. A tenant is selected via localStorage gsm:active_tenant=<adminId> (Ravi id 3ae13683-0cc5-44f7-bd6e-45fb36e642ac). Live data at test time: 18 admins, 3 supervisors; expected chips Free 4, Monthly 2, 6 Months 7, 1 Year 4, 3 Years 0, Expired 1 (All 22 including Super Admin and supervisors). Run backend/tests/check_users_buckets.py to dump each admin's plan, days, price and expiry."
+}

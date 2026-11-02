@@ -250,8 +250,14 @@ export default function CustomerLedgerScreen() {
     setMaterials(m);
     setVehicles(v);
     setDrivers(dr);
+    // Trips held by ANY convert invoice (draft, sent or void) are that
+    // invoice now — never shown again as separate trip cards.
     setReservedTripIds(
-      new Set(q.filter(isDraftInvoice).flatMap((x) => x.pendingTripIds || [])),
+      new Set(
+        allQ
+          .filter((x) => x.documentType === "invoice" && x.customerId === id)
+          .flatMap((x) => x.pendingTripIds || []),
+      ),
     );
     setInvoices(
       q.filter((x) => x.documentType === "invoice" && x.customerId === id && !isDraftInvoice(x)),
@@ -457,13 +463,19 @@ export default function CustomerLedgerScreen() {
     setStmtRangeOpen(false);
   };
 
+  // Trips still standing on their own in the ledger: not billed on an
+  // invoice and not reserved by a draft/void convert invoice. One source
+  // for rows, totals, trip count and the statement PDF — no duplicates.
+  const ledgerTrips = useMemo(
+    () => filteredTrips.filter((t) => !t.invoicedInInvoiceId && !reservedTripIds.has(t.id)),
+    [filteredTrips, reservedTripIds],
+  );
+
   const rows: Row[] = useMemo(() => {
     const combined: Row[] = [
       // Trips already billed on a GST invoice are hidden — the invoice row
       // supersedes them (shown as "Tax Invoice  N items").
-      ...filteredTrips
-        .filter((t) => !t.invoicedInInvoiceId)
-        .map((t) => ({ kind: "trip" as const, ...t })),
+      ...ledgerTrips.map((t) => ({ kind: "trip" as const, ...t })),
       ...filteredPayments.map((p) => ({ kind: "payment" as const, ...p })),
       ...filteredInvoices.map((q) => ({ kind: "invoice" as const, ...q })),
     ];
@@ -503,7 +515,7 @@ export default function CustomerLedgerScreen() {
       const nb = dcNum(b);
       return nb - na;
     });
-  }, [filteredTrips, filteredPayments, filteredInvoices]);
+  }, [ledgerTrips, filteredPayments, filteredInvoices]);
 
   const totals = useMemo(() => {
     // When "All time" is active, opening + advance are included as usual.
@@ -515,10 +527,7 @@ export default function CustomerLedgerScreen() {
       (s, q) => s + (Number(q.total) || 0),
       0,
     );
-    const totalDebit =
-      filteredTrips
-        .filter((t) => !t.invoicedInInvoiceId)
-        .reduce((s, t) => s + t.amount, 0) + invoiceDebit;
+    const totalDebit = ledgerTrips.reduce((s, t) => s + t.amount, 0) + invoiceDebit;
     const totalCredit = filteredPayments.reduce((s, p) => s + p.amount, 0);
     return {
       opening,
@@ -528,9 +537,9 @@ export default function CustomerLedgerScreen() {
       net: opening + totalDebit - advance - totalCredit,
       // Invoiced trips are represented by their invoice's item count, so the
       // trip count only covers trips still waiting to be billed.
-      tripCount: filteredTrips.filter((t) => !t.invoicedInInvoiceId).length,
+      tripCount: ledgerTrips.length,
     };
-  }, [filteredTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
+  }, [ledgerTrips, filteredPayments, filteredInvoices, customer, filterWindow]);
 
   // Local "YYYY-MM-DD" of today — re-checked every minute so trip ages
   // tick up by themselves after midnight without reopening the screen.
@@ -736,7 +745,7 @@ export default function CustomerLedgerScreen() {
       brandName,
       brandLogo,
       customer: custForPdf,
-      trips: filteredTrips,
+      trips: ledgerTrips,
       payments: filteredPayments,
       invoices: filteredInvoices,
       materials,
@@ -771,7 +780,7 @@ export default function CustomerLedgerScreen() {
       : buildStatementSummary({
           brandName,
           customer: custForPdf,
-          trips: filteredTrips,
+          trips: ledgerTrips,
           payments: filteredPayments,
           invoices: filteredInvoices,
         });
@@ -807,7 +816,7 @@ export default function CustomerLedgerScreen() {
       : buildStatementSummary({
           brandName,
           customer: custForPdf,
-          trips: filteredTrips,
+          trips: ledgerTrips,
           payments: filteredPayments,
           invoices: filteredInvoices,
         });
@@ -1284,7 +1293,7 @@ export default function CustomerLedgerScreen() {
         }
       />
 
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 160 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingBottom: insets.bottom + 200 }}>
         <View ref={contentRef} collapsable={false}>
         {customer ? (
           <CustomerDetailsCard
@@ -1460,7 +1469,7 @@ export default function CustomerLedgerScreen() {
                 <Pressable
                   key={v.id}
                   testID={`ledger-draft-${v.id}`}
-                  onPress={() => router.push(`/quote?editId=${v.id}` as any)}
+                  onPress={() => router.push(`/quote?editId=${v.id}&customerId=${id}` as any)}
                   style={styles.voidRow}
                 >
                   <View style={styles.draftBadge}>
