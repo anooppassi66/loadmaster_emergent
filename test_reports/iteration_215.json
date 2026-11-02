@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the new unified card animation (NewTripHighlight fade-in / fade-out) as admin Task (6363636363/2288, device e2e-test-device-1) at 375x667, on customer Ramya (mvrmisuh-s4hskzg), /invoices and the Trips tab. Most flows pass. (1) Customer page '+ Trip': the new card fades in (opacity 0 -> 0.54 -> 0.88 -> 1) and shows the '✓ New' badge (trip-new-badge) for about 3.5s. It auto-scrolls to the card, with no transform. (1b) Customer page FAB -> New blank invoice -> Save as Sent: the INV-070 card fades in (0.28 -> 0.81 -> 1) with the badge. (2) /invoices FAB -> Save as Draft: card qh-row-<id> fades in (0.25 -> 0.72 -> 0.96 -> 1) with the badge. Then ⋮ -> Mark as Sent -> confirm: the same card fades in again (0.44 -> 0.92 -> 1) with the badge. (3) GST convert (one picked trip -> Create & Send) gives the badge and a fade-in, BUT a per-frame (rAF) recording shows the card at full opacity (1.0) for about 70ms (4-5 frames), then it snaps to 0 and fades in. That is a visible blink/flash. (4) Delete fade-outs: Trips tab trip, customer page trip, customer page invoice and /invoices invoice all work. The wrapper gets testID card-fading-out, opacity falls 1 -> 0.96 -> 0.87 -> 0.72 -> 0.52, the row is gone after about 300ms, and it does not come back. On the Trips tab, Undo restored the trip at opacity 1, and deleting it again was permanent after a reload. (5) No absolutely-positioned green-border overlay was found, and transform was 'none' in every sample, so there is no slide, bounce or zoom. No page errors. All TEST data was cleaned up and checked through the API.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer page GST convert -> new invoice card", "issue": "The card is first painted at full opacity for about 70ms, then snaps to 0 and fades in. This is a visible blink, which the user explicitly said they do not want. Root cause: onConvertToInvoice runs `await load()` (the new row renders with active=false, opacity 1) and only then calls `flashRow(invoiceId)`. Also, NewTripHighlight sets opacity to 0 in useEffect, which runs after paint, so even a row that mounts with active=true gets one frame at opacity 1. Reference: app/customer/[id].tsx:1059-1060, src/NewTripHighlight.tsx:45-53", "testID": "trip-new-badge", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list Draft->Sent", "issues": ["The already-visible card drops from opacity 1 to 0 and then fades back in. This is by design ('same fade-in'), but it reads as a blink. Consider starting from about 0.4 instead of 0 for existing rows."]},
+      {"screen": "All (✓ New badge)", "issues": ["White 11px text on colors.success green gives roughly 3.3:1 contrast, below the 4.5:1 needed for small text."]},
+      {"screen": "Customer page invoice delete", "issues": ["Unlike trip delete (which has a 'Trip deleted / UNDO' toast) and /invoices delete (which has an 'INV-xxx deleted' toast), deleting an invoice on the customer page shows no toast at all."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/cleanup.py", "/tmp/verify.py"],
+  "action_items": [
+    "GST convert flash: in app/customer/[id].tsx onConvertToInvoice, call flashRow(invoiceId) BEFORE `await load()`, so the row mounts already active.",
+    "In src/NewTripHighlight.tsx, initialise `useSharedValue(active ? 0 : 1)` and/or use useLayoutEffect for the opacity.set(0), so a newly active card never paints a frame at full opacity.",
+    "Optional: add a success toast for invoice delete on the customer page, to match /invoices.",
+    "Optional: darken the badge background or enlarge the text for contrast."
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx onDeleteRowConfirmed (invoice branch) calls setFadingId(null) BEFORE `await deleteQuote`/`load()`. If the delete is slow, the card can pop back to opacity 1 until the reload finishes. It was not seen in testing (the row was gone immediately), but it is safer to clear fadingId after the removal, as trips.tsx does.",
+    "QuotesList confirmDelete calls setFadingId(null) after deleteQuote but before load() finishes. Same potential pop-back risk. It was not observed.",
+    "GST convert flashes only when mode==='sent'. A Draft convert goes to the drafts box with no animation. This matches quote.tsx, where markNewTrip is called for drafts but they land in the drafts box on the customer page."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (11/12 checks; GST convert fade-in has a pre-fade flash)"},
+  "seed_data_creation": "Created and deleted: trips tmvyw4gmy607rs1, tmvyw9l26fp332o, tmvywb00lhz2qvf, tmvywc3l367jh03; invoices INV-070 (mvyw4vg4-w7peymi), INV-071 (mvyw7aca-fb4b6zd), INV-072 (inv-mvyw9y31), INV-073 (inv-mvywbecv). All confirmed gone via GET /api/quotes and /api/trips.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Picker options: [data-testid^='picker-option-']:not([data-testid^='picker-option-label']). For the site, filter by has_text='Lake Scape' (get_by_text resolves to a hidden element first). On the Trips tab, tap trips-tab-gst first (the default tab is Non-GST, which is empty). Trip delete: tap trip-row-<id> -> trip-delete -> trip-confirm-delete-btn. Customer page delete: tap ledger-row-<id> -> row-delete -> confirm-delete-row-btn. Invoices: qh-more-<id> -> qh-delete-<id> / qh-mark-sent-<id>, then click the popup text 'Delete' or 'Mark as Sent'. GST convert: ledger-new-invoice-fab -> ledger-new-invoice-from-trips -> convert-trip-<id> (all trips are preselected; untick the ones that are not yours) -> convert-confirm. Trip tmvyw4owyc4sz32 (₹17,925, 01/11) is a pre-existing uninvoiced trip on Ramya; do not convert or delete it. To catch flashes, use a requestAnimationFrame recorder: 120ms polling misses single-frame flashes.",
+  "rca_of_issue": "GST convert flash: saveQuote -> setConvertOpen(false) -> await load() commits the new ledger row with flashId=null, so NewTripHighlight renders at its shared value of 1. Then flashRow sets active=true, and the useEffect (after paint) sets opacity 0 and animates to 1. Net effect: the card is visible, vanishes, then fades in (rAF trace: 3268ms 1.0 no badge, 3336ms 1.0 with badge, 3346ms 0.00, then it ramps up)."
+}

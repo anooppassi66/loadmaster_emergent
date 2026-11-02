@@ -1,0 +1,33 @@
+{
+  "summary": "Retest of the iteration 215 animation fixes, logged in as admin Task (6363636363/2288, device e2e-test-device-1) at 375x667, using per-frame (requestAnimationFrame) opacity recorders. All 5 retest items pass. (a) GST convert on customer Ramya, tested twice (INV-077, INV-079) -> Create & Send: the new card's first frames are at opacity 0, and it fades smoothly 0 -> 0.3 -> 0.6 -> 0.9 -> 1 in about 400ms. No full-opacity frame before the fade. The '✓ New' badge shows and the toast 'INV-0xx 1 trip billed' appears. (b) /invoices Draft->Sent (INV-078): the lowest opacity is 0.4, then it fades 0.4 -> 0.69 -> 0.84 -> 1, with no blink to 0, and the badge shows again. (c) The badge background computes to rgb(21,128,61) = #15803D with white 11px text, about 5:1 contrast. (d) Deleting an invoice on the customer page shows the toast 'INV-077 deleted'. (e) Fade-outs: customer page invoice, customer page trip, /invoices invoice and Trips tab trip all fade 1 -> about 0.4, are removed at about 350ms, and are never repainted afterwards (checked frame by frame for about 5s). The Trips tab row stayed gone after the 5s Undo window. Regression: '+ Trip' from the customer page and a new invoice (Save as Draft) from /invoices both fade in with the ✓ New badge. One subtle difference: a trip added from the customer page now fades from about 0.4 instead of 0, because the row is already mounted in the background (see design_issues). No page errors. Expo restarted once mid-test (502 for about 1 minute, probably the main agent); the test was retried successfully. All TEST data was cleaned up and checked through the API.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Customer page '+ Trip' -> return",
+        "issues": [
+          "useSyncedLoader reloads the hidden customer screen while add-trip is still on top, so the new trip row mounts with active=false (opacity 1). When the screen regains focus, takeNewTrip() sets it active, but firstRun=false, so it takes the 'existing card' path (dip to 0.4) instead of fading from 0. Measured: 1 (hidden) -> 0.4 -> 0.8 -> 1. This is not a visible flash, because the screen is hidden when the row first appears, but the fade-in is subtler than the GST convert and /invoices cases. Optional fix: call markNewTrip/takeNewTrip before the background load, or let NewTripHighlight start from 0 when the row was never visible."
+        ]
+      }
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/i216_rec.txt", "/tmp/i216_seed.py", "/tmp/i216_state.py", "/tmp/i216_cleanup.py"],
+  "action_items": [
+    "Optional: make the customer-page '+ Trip' fade start at 0 (see design_issues). Today it is a 0.4 -> 1 dip because the row is mounted in the background before focus.",
+    "Optional hardening: in customer/[id].tsx onDeleteRowConfirmed (invoice branch) and QuotesList confirmDelete, wrap deleteQuote/load in try/finally (setFadingId(null) + toast.error on failure). Right now, if the delete throws, the card stays at opacity 0 and the error is unhandled."
+  ],
+  "critical_code_review_comments": [
+    "NewTripHighlight: useLayoutEffect + useSharedValue(active ? 0 : 1) correctly prevents a full-opacity first frame for rows that mount active. Confirmed at runtime.",
+    "customer/[id].tsx:1062: flashRow(invoiceId) is now called before await load(). Confirmed.",
+    "The Undo delete (src/undoDelete.ts, UNDO_MS=5000) is held only in memory. If the tab or app closes within 5s of a trip delete on the customer page, the delete never runs and the trip comes back. Seen in testing: trip tmvywplldmlqsrn was still in the DB after the browser closed about 5s after deleting it. This is not part of this task, but it is a data-consistency risk. Consider flushing pending deletes on AppState background / beforeunload."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (retest a-e all pass; 2/2 regression flows pass)"},
+  "seed_data_creation": "Created and deleted: trip tTEST37dejwjr (API seed, DC TEST_216), UI trips tmvywos7drq6aew, tmvywplldmlqsrn, tmvywqon6me8zjo; invoices INV-077 (inv-mvywl2yd), INV-078 (mvywsxxo-5xlfhwr), INV-079 (inv-mvywulgq). All confirmed gone via GET /api/trips and /api/quotes. Pre-existing INV-075 (₹1.05, sent) and INV-076 draft (mvywj25b-p3kshp7) on Ramya were NOT created by this agent and were left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Landing page is registration; go to /login directly. browser_automation: load helpers with g={}; exec(open('/tmp/i216_rec.txt').read(), g) (defines do_login, REC_JS, REC_ALL, TRACK_JS, summarize). Ramya has NO uninvoiced trips by default; seed via /tmp/i216_seed.py (copies a trip from GET /api/trips list, since GET /api/trips/{id} is 405). Add-trip required fields: add-trip-vehicle/driver/material/site pickers + add-trip-purchase-qty/rate + add-trip-qty/rate, then trip-save-ok. /invoices new invoice: qh-fab-invoice -> quote-cust-picker -> picker option 'Ramya' -> quote-line-0-mat (type custom name) / -qty / -rate -> quote-save-draft. Wait more than 5s after a customer-page trip delete before closing, otherwise the Undo-deferred delete never runs."
+}

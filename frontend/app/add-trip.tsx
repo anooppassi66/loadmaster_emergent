@@ -2,7 +2,7 @@ import { useLoadingPopup } from "../src/globalLoading";
 import { customerPickerHint } from "../src/gstin";
 import { KeyboardAvoidingView, KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { ActionPopup, appAlert } from "../src/ActionPopup";
-import { markNewTrip } from "../src/newTripFlash";
+import { markConvertTrip, markNewTrip } from "../src/newTripFlash";
 import { MultiPhotoField } from "../src/MultiPhotoField";
 import { podItemsPatch, purchasePhotosPatch, tripPodItems, tripPurchasePhotos, type PodItem } from "../src/BillPhotoPreview";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -1128,6 +1128,7 @@ export default function AddTripScreen() {
         // when the create actually reached the backend — a trip sitting
         // in the offline outbox is honestly reported as pending.
         markNewTrip(created.id);
+        savedTripIdRef.current = created.id;
         const pending = await isEntityPending("trips", created.id);
         setSaveSynced(!pending);
         setSaveModal("success");
@@ -1195,8 +1196,19 @@ export default function AddTripScreen() {
   // added from a customer page return to THAT customer so the fresh
   // trip shows in their list immediately; trips started elsewhere go
   // to the Trips tab (overview).
-  const onSavePopupOk = () => {
+  // After save → the selected customer's Ledger (new trip fades in there).
+  // `convert` also opens that ledger's Convert-to-Invoice sheet for this
+  // trip; GST vs Bill of Supply follows the customer automatically.
+  const savedTripIdRef = useRef<string | null>(null);
+  const onSavePopupOk = (convert = false) => {
     setSaveModal("hidden");
+    const cid = customerId;
+    if (convert && savedTripIdRef.current) markConvertTrip(savedTripIdRef.current);
+    if (cid && !editing && !isSupervisor) {
+      if (params.customerId === cid && router.canGoBack()) router.back();
+      else router.replace(`/customer/${cid}` as any);
+      return;
+    }
     if (params.customerId) {
       if (router.canGoBack()) router.back();
       else router.replace(`/customer/${params.customerId}`);
@@ -1941,7 +1953,17 @@ export default function AddTripScreen() {
         }}
         buttons={
           saveModal === "success"
-            ? [{ label: "OK", onPress: onSavePopupOk, testID: "trip-save-ok" }]
+            ? [
+                {
+                  label: customerId && !editing && !isSupervisor ? "View Ledger" : "OK",
+                  onPress: () => onSavePopupOk(),
+                  testID: "trip-save-ok",
+                },
+                // Billable trip (sale entered, admin) → one tap to invoice it.
+                ...(customerId && !editing && !isSupervisor && !isLoadingStep
+                  ? [{ label: "Create Invoice", tone: "cancel" as const, onPress: () => onSavePopupOk(true), testID: "trip-save-invoice" }]
+                  : []),
+              ]
             : saveModal === "error"
               ? [
                   { label: "Cancel", tone: "cancel", onPress: () => setSaveModal("hidden"), testID: "trip-save-cancel" },

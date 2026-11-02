@@ -34,7 +34,7 @@ import {
 import type { Customer, Driver, LoadingPoint, Material, QuoteRecord, Trip, User, Vehicle } from "../../src/types";
 import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
-import { NewTripHighlight, NEW_TRIP_FLASH_MS } from "../../src/NewTripHighlight";
+import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "../../src/NewTripHighlight";
 import { takeNewTrip } from "../../src/newTripFlash";
 import { PickerModal } from "../../src/Picker";
 import { DateField } from "../../src/DateField";
@@ -300,6 +300,7 @@ export default function TripsScreen() {
   );
 
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [fadingId, setFadingId] = useState<string | null>(null);
   const flashScrolled = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -1278,7 +1279,7 @@ export default function TripsScreen() {
             ? (item.purchaseQuantity || 0) * (item.purchaseRate || 0)
             : item.amount;
           return (
-            <NewTripHighlight active={item.id === flashId}>
+            <NewTripHighlight active={item.id === flashId} removing={item.id === fadingId}>
             <Pressable
               testID={`trip-row-${item.id}`}
               onPress={() => {
@@ -1493,8 +1494,12 @@ export default function TripsScreen() {
             onPress: async () => {
               if (!confirmDel.trip) return;
               const tid = confirmDel.trip.id;
+              // Smooth fade-out first, then the row leaves the list.
+              setFadingId(tid);
+              await waitCardFadeOut();
               scheduleDelete(tid, () => deleteTrip(tid));
               setTrips((l) => l.filter((x) => x.id !== tid));
+              setFadingId(null);
               toast.show("Trip deleted", "info", {
                 durationMs: UNDO_MS,
                 action: {

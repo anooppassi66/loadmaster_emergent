@@ -1,6 +1,8 @@
 import { appAlert } from "./ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "./NewTripHighlight";
+import { takeNewTrip } from "./newTripFlash";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Platform,
@@ -100,6 +102,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   // Compact cards by default; one card expands on tap. "Detailed" opens all.
   const [detailed, setDetailed] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Shared card animation: fade-in on add/convert/Draft→Sent, fade-out on delete.
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [fadingId, setFadingId] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flashRow = useCallback((rid: string) => {
+    setFlashId(rid);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlashId((c) => (c === rid ? null : c)), NEW_TRIP_FLASH_MS + 500);
+  }, []);
   useEffect(() => {
     AsyncStorage.getItem(CARD_VIEW_KEY).then((v) => setDetailed(v === "detailed"));
   }, []);
@@ -191,8 +202,11 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
 
   useFocusEffect(
     useCallback(() => {
+      // Freshly created / converted invoice → same fade-in as Trip cards.
+      const fresh = takeNewTrip();
+      if (fresh) flashRow(fresh);
       load();
-    }, [load]),
+    }, [load, flashRow]),
   );
   // Multi-device live sync: refetch when any device pushes a change.
   useSyncedLoader(load);
@@ -408,6 +422,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     try {
       await saveQuote({ ...rec, status: "sent" });
       toast.success(`${formatInvNo(rec.number)} marked as Sent — added to customer balance`);
+      flashRow(rec.id);
     } catch (e: any) {
       toast.show(e?.message || "Couldn't mark as Sent", "error");
     }
@@ -444,9 +459,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
 
   const confirmDelete = async (rec: QuoteRecord) => {
     const doAction = async () => {
+      setFadingId(rec.id);
+      await waitCardFadeOut();
       await deleteQuote(rec.id);
       toast.success(`${rec.number} deleted`);
-      load();
+      await load();
+      setFadingId(null);
     };
     const n = rec.documentType === "invoice" ? await countInvoicedTrips(rec.id) : 0;
     appAlert(
@@ -859,8 +877,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     : colors.border;
             const open = detailed || expandedId === rec.id;
             return (
+              <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
               <View
-                key={rec.id}
                 style={[styles.card, !open && styles.cardCompact, { borderLeftColor: stripeColor }]}
                 testID={`qh-row-${rec.id}`}
               >
@@ -1174,6 +1192,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </Pressable>
                 )}
               </View>
+              </NewTripHighlight>
             );
           })}
           </>

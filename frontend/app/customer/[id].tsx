@@ -5,8 +5,8 @@ import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../sr
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NewTripHighlight, NEW_TRIP_FLASH_MS } from "../../src/NewTripHighlight";
-import { takeNewTrip } from "../../src/newTripFlash";
+import { NewTripHighlight, NEW_TRIP_FLASH_MS, waitCardFadeOut } from "../../src/NewTripHighlight";
+import { takeConvertTrip, takeNewTrip } from "../../src/newTripFlash";
 import {
   Linking,
   Platform,
@@ -287,6 +287,15 @@ export default function CustomerLedgerScreen() {
 
   // Freshly added load from this page → slide-in + green flash once.
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [fadingId, setFadingId] = useState<string | null>(null);
+  // Highlight a row created right here (e.g. GST convert) — same fade-in.
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pendingConvertRef = useRef<string | null>(null);
+  const flashRow = useCallback((rid: string) => {
+    setFlashId(rid);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlashId((c) => (c === rid ? null : c)), NEW_TRIP_FLASH_MS + 500);
+  }, []);
   const scrollRef = useRef<ScrollView>(null);
   const contentRef = useRef<View>(null);
   const highlightUsedRef = useRef(false);
@@ -296,6 +305,8 @@ export default function CustomerLedgerScreen() {
       const fromLink = !highlightUsedRef.current && highlight ? highlight : null;
       if (fromLink) highlightUsedRef.current = true;
       const fresh = takeNewTrip() || fromLink;
+      const conv = takeConvertTrip();
+      if (conv) pendingConvertRef.current = conv;
       let t: ReturnType<typeof setTimeout> | undefined;
       if (fresh) {
         setFlashId(fresh);
@@ -854,9 +865,14 @@ export default function CustomerLedgerScreen() {
   };
 
   const onDeleteRowConfirmed = async (row: Row) => {
+    // Smooth fade-out first (same on every page), then remove.
+    setFadingId(row.id);
+    await waitCardFadeOut();
     if (row.kind === "invoice") {
       await deleteQuote(row.id);
       await load();
+      setFadingId(null);
+      toast.success(`${formatInvNo(row.number)} deleted`);
       return;
     }
     // Trips & payments: hide now, really delete after the Undo window.
@@ -877,6 +893,7 @@ export default function CustomerLedgerScreen() {
     });
     if (isTrip) setTrips((l) => l.filter((x) => x.id !== row.id));
     else setPayments((l) => l.filter((x) => x.id !== row.id));
+    setFadingId(null);
     toast.show(isTrip ? "Trip deleted" : "Payment deleted", "info", {
       durationMs: UNDO_MS,
       action: {
@@ -922,10 +939,10 @@ export default function CustomerLedgerScreen() {
    *  back to GSTIN presence. */
   const isGstCust = isGstCustomer(customer);
 
-  /** Open the convert modal — preselects every uninvoiced trip. */
-  const openConvertModal = () => {
+  /** Open the convert modal — preselects every uninvoiced trip (or just `onlyId`). */
+  const openConvertModal = (onlyId?: string) => {
     const preset: Record<string, boolean> = {};
-    for (const t of uninvoicedTrips) preset[t.id] = true;
+    for (const t of uninvoicedTrips) if (!onlyId || t.id === onlyId) preset[t.id] = true;
     setConvertSelected(preset);
     setConvertOpen(true);
     // Restore the last-used GST rate (falls back to 5%).
@@ -943,22 +960,37 @@ export default function CustomerLedgerScreen() {
     // incremented for real when the invoice is actually created).
     setConvertInvNo("");
     (async () => {
+      // Non-GST customer (or non-GST business) → Bill of Supply, no GST.
+      // The invoice type follows the customer — it can't be picked wrong.
+      const nonGstCust = !isGstCust;
       let bos = false;
       try {
         const scope = await getMyAdminScope();
         const s = (await apiGetBusinessSettings(scope)) as any;
         bos = s?.gstRegistered === false;
         AsyncStorage.setItem("gsm:gstRegistered", bos ? "0" : "1").catch(() => {});
+        bos = bos || nonGstCust;
         setConvertBos(bos);
         const next = ((bos ? s?.bosCounter : s?.invoiceCounter) || 0) + 1;
         setConvertInvNo(`${bos ? "BOS" : "INV"}-${String(next).padStart(3, "0")}`);
       } catch {
-        bos = (await AsyncStorage.getItem("gsm:gstRegistered").catch(() => null)) === "0";
+        bos = nonGstCust || (await AsyncStorage.getItem("gsm:gstRegistered").catch(() => null)) === "0";
         setConvertBos(bos);
         setConvertInvNo(`${bos ? "BOS" : "INV"}-${String(Date.now()).slice(-6)}`);
       }
     })();
   };
+
+  // Add Trip → "Create Invoice": open the convert sheet for that trip once
+  // it shows up in this customer's uninvoiced list.
+  useEffect(() => {
+    const tid = pendingConvertRef.current;
+    if (!tid || !customer || isSupervisor) return;
+    if (!uninvoicedTrips.some((t) => t.id === tid)) return;
+    pendingConvertRef.current = null;
+    openConvertModal(tid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uninvoicedTrips, customer]);
 
   /** Create a GST invoice from the selected trips and mark them as invoiced. */
   const onConvertTripsToInvoice = async (mode: "draft" | "sent" = "sent") => {
@@ -1044,6 +1076,8 @@ export default function CustomerLedgerScreen() {
       } as any;
       await saveQuote(rec);
       setConvertOpen(false);
+      // Mark BEFORE the reload so the new card mounts already fading in.
+      if (mode === "sent") flashRow(invoiceId);
       await load();
       toast.success(
         mode === "draft"
@@ -1394,7 +1428,7 @@ export default function CustomerLedgerScreen() {
           {!isSupervisor && isGstCust && uninvoicedTrips.length > 0 ? (
             <Pressable
               testID="ledger-convert-gst-btn"
-              onPress={openConvertModal}
+              onPress={() => openConvertModal()}
               style={[
                 styles.shareCta,
                 { backgroundColor: "#DBEAFE", borderColor: "#93C5FD", marginTop: spacing.sm },
@@ -1540,6 +1574,7 @@ export default function CustomerLedgerScreen() {
                     ) : null}
                     <NewTripHighlight
                       active={row.id === flashId}
+                      removing={row.id === fadingId}
                       showBadge={row.id !== highlight}
                       bottomInset={0}
                       scrollRef={scrollRef}
@@ -2735,8 +2770,9 @@ export default function CustomerLedgerScreen() {
                   {convertBos ? "Convert to Bill of Supply" : "Convert to GST Invoice"}
                 </Text>
                 <Text style={styles.modalSub}>
-                  Pick trips to bill as one invoice  {convertGstHalf}% CGST +{" "}
-                  {convertGstHalf}% SGST
+                  {convertBos
+                    ? "Pick trips to bill as one invoice · No GST"
+                    : `Pick trips to bill as one invoice  ${convertGstHalf}% CGST + ${convertGstHalf}% SGST`}
                 </Text>
               </View>
               <Pressable
@@ -3042,8 +3078,12 @@ export default function CustomerLedgerScreen() {
                       {formatCurrency(gst)}
                     </Text>
                   </View>
-                  <SumRow label={`CGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
-                  <SumRow label={`SGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                  {convertBos ? null : (
+                    <>
+                      <SumRow label={`CGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                      <SumRow label={`SGST @ ${convertGstHalf}%`} value={formatCurrency(gstHalf)} />
+                    </>
+                  )}
                   <SumRow label="Invoice Total" value={formatCurrency(tot)} bold testID="convert-inv-total" />
                 </View>
               );

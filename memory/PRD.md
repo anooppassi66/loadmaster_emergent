@@ -4599,3 +4599,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Create Invoice from Customer page: on save shows SaveSuccessOverlay (animated green tick, 'Invoice Added'/'Draft Saved'), then returns to customer page.
 - Create New Trip: compact material cards (no 'Pick a material' hint, tighter spacing); Total Loads hint text removed.
 - Removed SaveSuccessOverlay; invoice save from customer page uses normal toast + back (no special animation).
+- Invoice saved from customer page now gets the same NewTripHighlight slide-in+flash as trip cards (markNewTrip in quote.tsx).
+- Unified card animation (src/NewTripHighlight): smooth fade-in + ✓ New badge for add/convert/Draft→Sent on Trips tab, Customer page, Invoices page; smooth 300ms fade-out before delete on all three. Removed spring slide + green border flash.
+- Add Trip save popup: 'View Ledger' (goes to selected customer's ledger, trip fades in) + 'Create Invoice' (ledger opens convert sheet with that trip; GST customer → tax invoice, Non-GST customer → Bill of Supply automatically). Supervisors keep old OK flow.

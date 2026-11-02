@@ -11,3 +11,15 @@ export const takeNewTrip = (): string | null => {
   pending = null;
   return id;
 };
+
+// One-shot: Add Trip's "Create Invoice" → the Customer page opens its
+// Convert-to-Invoice sheet with just this trip preselected.
+let convertPending: string | null = null;
+export const markConvertTrip = (id: string) => {
+  convertPending = id;
+};
+export const takeConvertTrip = (): string | null => {
+  const id = convertPending;
+  convertPending = null;
+  return id;
+};

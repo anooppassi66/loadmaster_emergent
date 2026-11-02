@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the 'new invoice' highlight on the Customer Details page as admin Task (6363636363/2288, device e2e-test-device-1) at 375x667 on customer Ramya (mvrmisuh-s4hskzg). Save as Sent: FAB New Invoice -> sheet -> New blank invoice -> custom item TEST_Item, qty 1, rate 100 -> Save as Sent. POST /api/quotes returned 200 (INV-065, status sent). The toast 'INV-065 saved & marked as Sent' showed and the app went back to /customer/<id>. The new card ledger-row-mvyvkuhb-oi3i2g2 was wrapped in NewTripHighlight. The '✓ New' badge (trip-new-badge) showed, the green border (rgb(22,163,74)) flashed twice (opacity 0.94 -> 0.22 -> 0.97 -> 0), the page scrolled to the card (top ~168px), and the badge was gone at about 3.5s. Comparison: a TEST trip added from the same page via '+ Trip' (Robo Sand, driver Ravi, site Lake Scape) gave the same result: same badge and testID, same green flash (0 -> 0.44 -> 0.98 -> 0.25 -> 0), same auto-scroll, badge gone at about 3.7s. The two animations match. Save as Draft: toast 'Draft INV-067 saved — not added to balance yet', the draft shows in the ledger-drafts box (ledger-draft-mvyvm191-apaodrd), the ledger row count was unchanged (4 -> 4), no badge or error. save-success-overlay count was 0 in every flow. No page errors. Cleanup: DELETE returned 200 for INV-065, INV-067 and trip tmvyvopfuh620kq, and none of them show up in the lists afterwards.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Out of scope, seen while getting a token: the response includes the user's pinHash (bcrypt) and trustedDevices. These should be removed from the signin payload."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: when Save as Draft returns to the customer page, quote.tsx still calls markNewTrip(draftId), but draft rows (ledger-draft-*) are not wrapped in NewTripHighlight, so nothing animates. This is harmless. Wrap the draft row if drafts should also get the highlight.",
+    "Optional/security: remove pinHash from the /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:827-832: markNewTrip(p.record.id) runs before router.back() / router.replace(`/customer/${id}`). customer/[id].tsx:293-310 takes the id once on focus via takeNewTrip(), and the ledger rows (1541) use the same NewTripHighlight as trips. This is correct and reuses the trip code.",
+    "customer/[id].tsx is 4219 lines and quote.tsx is 1755. Both are far over the 700-line guideline (existing tech debt)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted: INV-065 (sent, ₹105), INV-067 (draft, ₹105), TEST trip tmvyvopfuh620kq. INV-066 and INV-068 on Ramya were not created by this run and were left alone.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Customer Ramya mvrmisuh-s4hskzg is a GST customer, and the FAB ledger-new-invoice-fab opens the sheet with ledger-new-invoice-blank. In /quote, type a custom item into quote-line-0-mat (material is required), then fill quote-line-0-qty and quote-line-0-rate, then tap quote-save-invoice-pdf (Sent) or quote-save-draft. Add Trip from the customer page: ledger-add-trip; pick from add-trip-material, add-trip-driver and add-trip-site (use option index 1, because 0 is 'Type new location…'); fill add-trip-purchase-qty/rate and add-trip-qty/rate; tap add-trip-save, then trip-save-ok. The highlight badge testID is trip-new-badge. Its previousElementSibling is the glow border, so read its opacity to see the flash. API token: POST /api/signin {phone,pin,deviceId:'e2e-test-device-1'} -> sessionToken."
+}

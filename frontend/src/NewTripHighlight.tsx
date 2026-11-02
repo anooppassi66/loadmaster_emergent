@@ -1,43 +1,76 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Animated, {
+  Easing,
+  FadeIn,
   FadeOut,
-  SlideInUp,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { AppText as Text } from "./AppText";
-import { colors, radius, spacing } from "./theme";
+import { spacing } from "./theme";
 
 const BADGE_MS = 3500;
+const FADE_IN_MS = 400;
+/** Delete fade-out length — callers wait this long before removing the row. */
+export const CARD_FADE_OUT_MS = 300;
+export const waitCardFadeOut = () =>
+  new Promise<void>((r) => setTimeout(r, CARD_FADE_OUT_MS));
 
-// Wraps a trip card: when `active`, the card slides in from above, its
-// border flashes green twice and a small "✓ New" badge shows briefly.
+// ONE animation system for every Trip / Invoice card:
+//  • active   → smooth fade-in + small "✓ New" badge (add / convert / Draft→Sent)
+//  • removing → smooth fade-out (delete); caller removes the row afterwards
+// No bounce, slide, zoom or border flash.
 // Optional `scrollRef` + `contentRef`: scrolls a plain ScrollView so the
 // highlighted card is visible (contentRef = the View wrapping its content).
 export function NewTripHighlight({
   active,
+  removing = false,
   children,
-  bottomInset = spacing.sm,
   scrollRef,
   contentRef,
   showBadge = true,
 }: {
   active: boolean;
+  removing?: boolean;
   children: ReactNode;
+  /** Kept for call-site compatibility (border flash removed). */
   bottomInset?: number;
   scrollRef?: RefObject<ScrollView | null>;
   contentRef?: RefObject<View | null>;
   /** "✓ New" badge — off when highlighting an existing row (deep link). */
   showBadge?: boolean;
 }) {
-  const glow = useSharedValue(0);
+  // A card that MOUNTS as new starts invisible (no full-opacity frame).
+  const opacity = useSharedValue(active ? 0 : 1);
   const [badgeDone, setBadgeDone] = useState(false);
   const badge = active && showBadge && !badgeDone;
   const selfRef = useRef<View>(null);
+  const mountedAt = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (mountedAt.current === null) mountedAt.current = Date.now();
+    // Mounted moments ago (list just reloaded) → treat as a fresh card.
+    const fresh = Date.now() - mountedAt.current < 1000;
+    if (!active) return;
+    // Already on screen (e.g. Draft → Sent): soft dip instead of a blink.
+    opacity.set(fresh ? 0 : 0.4);
+    opacity.set(withTiming(1, { duration: FADE_IN_MS, easing: Easing.out(Easing.quad) }));
+    const t = setTimeout(() => setBadgeDone(true), BADGE_MS);
+    return () => {
+      clearTimeout(t);
+      setBadgeDone(false);
+    };
+  }, [active, opacity]);
+
+  useEffect(() => {
+    if (removing) {
+      opacity.set(withTiming(0, { duration: CARD_FADE_OUT_MS, easing: Easing.in(Easing.quad) }));
+    } else if (!active) {
+      opacity.set(1);
+    }
+  }, [removing, active, opacity]);
 
   useEffect(() => {
     if (!active || !scrollRef || !contentRef) return;
@@ -52,40 +85,25 @@ export function NewTripHighlight({
           () => {},
         );
       } catch {
-        /* layout not ready — the card still flashes */
+        /* layout not ready — the card still fades in */
       }
     }, 200);
     return () => clearTimeout(t);
   }, [active, scrollRef, contentRef]);
 
-  useEffect(() => {
-    if (!active) return;
-    glow.value = withDelay(
-      250,
-      withSequence(
-        withTiming(1, { duration: 300 }),
-        withTiming(0.2, { duration: 300 }),
-        withTiming(1, { duration: 300 }),
-        withTiming(0, { duration: 900 }),
-      ),
-    );
-    const t = setTimeout(() => setBadgeDone(true), BADGE_MS);
-    return () => clearTimeout(t);
-  }, [active, glow]);
-
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-
-  if (!active) return <>{children}</>;
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   return (
-    <Animated.View ref={selfRef as any} entering={SlideInUp.springify().damping(16)}>
+    <Animated.View
+      ref={selfRef as any}
+      style={style}
+      pointerEvents={removing ? "none" : "auto"}
+      testID={removing ? "card-fading-out" : undefined}
+    >
       {children}
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.glow, { bottom: bottomInset }, glowStyle]}
-      />
       {badge ? (
         <Animated.View
+          entering={FadeIn.duration(250)}
           exiting={FadeOut.duration(300)}
           pointerEvents="none"
           style={styles.badge}
@@ -99,21 +117,12 @@ export function NewTripHighlight({
 }
 
 const styles = StyleSheet.create({
-  glow: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: colors.success,
-    opacity: 0,
-  },
   badge: {
     position: "absolute",
     top: -8,
     left: spacing.md,
-    backgroundColor: colors.success,
+    // Darker green so the small white text stays readable (≥4.5:1).
+    backgroundColor: "#15803D",
     borderRadius: 999,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,

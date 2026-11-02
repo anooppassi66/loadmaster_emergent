@@ -34,6 +34,7 @@ import { EWB_THRESHOLD } from "../src/ewayBill";
 
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
+import { markNewTrip } from "../src/newTripFlash";
 import {
   apiGetBusinessSettings,
   apiNextInvoiceNumber,
@@ -822,6 +823,9 @@ export default function QuoteScreen() {
           "success",
         );
         nudgeEwb();
+        // Same fade-in + "✓ New" the Trip cards get — on whichever list
+        // (Customer page / Invoices page) the user lands on next.
+        markNewTrip(p.record.id);
         // Started from a Customer page → go back there; else the Invoices list.
         if (params.customerId) {
           if (router.canGoBack()) router.back();
@@ -865,6 +869,7 @@ export default function QuoteScreen() {
         `${p.number.startsWith("BOS") ? "Bill of Supply" : "Tax Invoice"} ${p.number} generated`,
       );
       quoteDraft.clear();
+      markNewTrip(p.record.id);
     } catch (e: any) {
       toast.show(e?.message || "Failed to generate invoice", "error");
     } finally {
