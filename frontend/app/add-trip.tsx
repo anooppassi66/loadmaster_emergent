@@ -833,7 +833,11 @@ export default function AddTripScreen() {
     // missing weigh slip is flagged on the Trip Card ("Slip Missing")
     // instead of blocking the save.
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
-    if (!hideSale) {
+    // Edit Draft (not approving) may be saved without sale details — the
+    // sale qty/rate are required only when the draft is approved.
+    const draftEditNoSale =
+      editing && existingStatus === "draft" && !isApproveMode && !(parseFloat(rate) > 0);
+    if (!hideSale && !draftEditNoSale) {
       const q = parseFloat(qty);
       const r = parseFloat(rate);
       if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
@@ -961,8 +965,8 @@ export default function AddTripScreen() {
       deliveryLng: deliveryLng ?? null,
       deliveryAddress: deliveryAddress || null,
       distanceKm: distanceKm ?? null,
-      quantity: hideSale ? 0 : parseFloat(saleTons.qty),
-      rate: hideSale ? 0 : parseFloat(saleTons.rate),
+      quantity: hideSale ? 0 : parseFloat(saleTons.qty) || 0,
+      rate: hideSale ? 0 : parseFloat(saleTons.rate) || 0,
       amount,
       purchaseQuantity: purchaseTons.qty
         ? parseFloat(purchaseTons.qty)
@@ -1849,6 +1853,9 @@ export default function AddTripScreen() {
             {/* Net Profit = Sale Amount − Purchase Cost − Trip Expenses. Live:
                 recomputed from the same memos as the two pills above. */}
             {(() => {
+              // No sale rate typed yet → no Profit/Loss row (avoids a
+              // misleading red "Loss" before the admin enters the rate).
+              if (!(parseFloat(rate) > 0)) return null;
               const profit = +(saleAmount - purchaseAmount - totalExpenses).toFixed(2);
               const loss = profit < 0;
               const tone = loss ? colors.error : colors.success;

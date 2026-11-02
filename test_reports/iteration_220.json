@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend test at 390x844 as admin Task, using TEST drafts seeded with iter219 helper (T1 sale 12x500, T2 sale 0, purchase 10x300). Passed: (1) T2 Approve page (Trips → Drafts → popup → Approve & Publish) has no Loss / Net Profit row while the rate is blank or 0. Rate 500 shows 'Net Profit ₹2,000.00', rate 200 shows 'Loss −₹1,000.00', and clearing the rate hides the row again. Approve & Publish with a blank rate is blocked: toast and inline 'Enter a valid rate', no navigation. (2) T2 Edit Draft (URL mode=edit, button 'Save Draft') with a blank rate saves: toast 'Trip updated successfully', back to /trips, status stays draft, card shows 'needs sale details'. (3) Edit Draft with rate 450 saves rate 450 and amount 4500, still draft. (4) New Add Trip still shows 'Enter a valid quantity' and 'Enter a valid rate' for admin. One MINOR deviation: a blank-rate Edit Draft save stores rate = null in the DB, not 0, and quantity is saved as 10 (prefilled from purchase) where it was 0 before. The UI copes with this: reopening shows a blank rate and the card renders fine. TEST data deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Edit Draft save without sale rate", "issue": "The payload sends rate: parseFloat('') = NaN, and JSON.stringify turns that into null, so the DB stores rate=null instead of 0. The spec expected rate 0, and the Trip model declares rate: float = 0. The same applies to quantity if the sale qty field is cleared. Reference: /app/frontend/app/add-trip.tsx:968-969", "affected_testIDs": ["add-trip-rate", "add-trip-qty", "add-trip-save"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter219_draft_sale_prefill_helper.py"],
+  "action_items": [
+    "add-trip.tsx:968-969: coerce the sale qty/rate to 0 when blank, e.g. quantity: hideSale ? 0 : (parseFloat(qty) || 0), rate: hideSale ? 0 : (parseFloat(rate) || 0), so a blank-rate Edit Draft stores 0 and not null.",
+    "Optional: decide whether a blank-rate Edit Draft should persist the sale qty prefilled from purchase (now 10, was 0). It is harmless but changes the DB value."
+  ],
+  "critical_code_review_comments": [
+    "The draftEditNoSale condition (editing && draft && !isApproveMode && !(rate>0)) is correct. Once a rate is typed, the qty/rate validation applies again.",
+    "add-trip.tsx is 2,639 lines, well above the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95% (all 5 flows pass; minor null-vs-0 persistence deviation)"},
+  "seed_data_creation": "TEST_DraftNav Cust + 2 draft trips via iter219 helper; all deleted (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use iter219_draft_sale_prefill_helper.py seed/state/cleanup (env EXPO_PUBLIC_BACKEND_URL). The trip-row-<id> → trip-edit / trip-approve popup works. Approve URL has no mode param; Edit URL has mode=edit.",
+  "rca_of_issue": "Rate null: Number.NaN serialises to null in JSON. Fix with the || 0 fallback in the payload."
+}
