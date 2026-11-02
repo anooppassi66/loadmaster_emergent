@@ -4,6 +4,8 @@ import { SUPERVISOR_KEY_REQUIRES } from "./types";
 import { getCurrentUser, signOut } from "./store";
 import { setApiActor, setApiSession } from "./api";
 import { getSessionToken } from "./sessionToken";
+import { tryRestoreSession } from "./sessionRestore";
+import { fullResync } from "./sync";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const TOKEN_MIGRATED = "gsm:session_token_migrated";
@@ -56,6 +58,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await AsyncStorage.setItem(TOKEN_MIGRATED, "1");
     setApiSession(token);
+    // Signed in offline earlier and now online → silent session restore.
+    if (u && !token) {
+      const uid = u.id;
+      tryRestoreSession(uid).then((ok) => {
+        if (ok) fullResync().catch(() => {});
+      });
+    }
     setUser(u);
     // Keep the API layer's actor id in sync so every backend call
     // carries the X-User-Id header for the disabled-account guard.

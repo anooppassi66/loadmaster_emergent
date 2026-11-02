@@ -1,0 +1,40 @@
+{
+  "summary": "I tested the Invoices → Filter → Credit Notes option on the frontend only, at 390x844, logged in as Task 6363636363 / 2288. All 7 requested checks passed. (1) The qh-more-sheet shows 'Filter invoices' with Overdue, Tax Invoice, Partially Paid, Paid, E-Way Bill Pending, Drafts, Void and then Credit Notes (qh-more-cn), in that order. Each option is 358x53. (2) Choosing Credit Notes shows qh-cn-list with 9 qh-cn-row-* rows, active and cancelled together. No qh-row-* invoice rows appear, and both qh-month-summary and qh-drafts-banner are hidden. The sheet shows a checkmark on Credit Notes and the filter dot appears. Cancelled rows show 'CANCELLED' with the amount struck through. (3) I created a CN of ₹1.06 from row ⋮ on INV-084 (qh-more-btn → qh-cn-new → discount → cn-save). After returning, CN-190 appears in the list right away (the list reloads on focus). I then cancelled it to clean up, and it still shows in the list as CANCELLED. (4) Tapping an active CN row (CN-189) opens cn-sheet for INV-083. (5) Search works for 'CN-188' (1 row), '188' (1), 'twins' (3), 'INV-037' (2), '037' (2) and 'INV-084' (1). 'zzzz' shows qh-cn-empty with 'No credit notes match your search'. (6) Tapping qh-more-cn again goes back to all 15 invoices, and the dot and the month summary come back. Tapping the All or Unpaid tab also leaves CN mode. (7) Regression: Overdue shows 2 rows (INV-047, INV-048), Void shows 2 (INV-082, INV-085), and Drafts shows the banner and an empty list (this tenant has 0 drafts). Toggling Drafts off restores all rows. Tapping a CN whose invoice was deleted shows the toast 'Original invoice not found for this credit note', as designed. No blocking bugs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "invoice delete / credit_notes", "issue": "Data integrity: an invoice that has an ACTIVE credit note can be deleted. CN-004 (₹5,229, status active) points to INV-018, which is deleted=True. CN-183 to CN-186 also point to deleted invoices (INV-020, INV-034, INV-037). These orphan CNs show in the new Credit Notes list, and tapping them only shows an error toast."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "CN list → tap CN of a deleted invoice", "issue": "5 of the 9 CNs (CN-004, CN-183, CN-184, CN-185, CN-186) belong to deleted invoices. Tapping them only shows the toast 'Original invoice not found for this credit note', so there is no way to preview, share or print them. Suggestion: show an 'Invoice deleted' hint on the row, or open a CN-only preview.", "affected_testIDs": ["qh-cn-row-mvw8y05w-8yu80a0", "qh-cn-row-mvxhkspd-j9win9t"]}
+    ],
+    "design_issues": [
+      {"screen": "Invoices (Credit Notes mode)", "issues": ["The header still says '15 saved records' (the invoice count) while the CN list is shown. Consider showing 'N credit notes'.", "No tab (All / Unpaid / BOS) is highlighted in CN mode. This is acceptable, but there is no visible 'Credit Notes' label or chip showing that the mode is on, apart from the small filter dot."]},
+      {"screen": "Create Credit Note (pre-existing, not part of this feature)", "issues": ["The CN date defaults to today even when the invoice is future-dated (INV-087 is dated 03/11 and today is 02/11). Saving then fails with the toast 'Credit note date can't be before the invoice date'. Default the date to max(today, invoice date)."]},
+      {"screen": "Invoices (Drafts filter, pre-existing)", "issues": ["With 0 drafts the banner reads 'Showing 0 drafts only'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Optional) Mark CN rows whose original invoice is deleted (e.g. 'Invoice deleted'), or allow a CN-only preview/share instead of only showing the error toast.",
+    "(Data integrity) Block deleting an invoice that has active credit notes, or cancel its CNs automatically. CN-004 is active against deleted INV-018.",
+    "(Minor) In CN mode, show the CN count in the header subtitle instead of '15 saved records'.",
+    "(Minor, pre-existing) Credit-note form: default the CN date to max(today, invoice date)."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is 2100 lines, well over 700. It should be split, for example the filter sheet, CN list and month summary into separate modules.",
+    "QuotesList.tsx line 1096 uses testID qh-more-${rec.id} for invoice rows and line 1391 uses qh-more-${o.k} for sheet options. These share a prefix and could clash with ids like 'cn' or 'sheet'. Low risk.",
+    "The CN filter ignores kindFilter, statusFilter and sortKey. This is fine for the stated scope.",
+    "CreditNoteListRow is clean: Pressable with a testID, StyleSheet, and minHeight 72, which meets touch-target size."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (7/7 requested checks)"},
+  "seed_data_creation": "Created CN-190 (₹1.06 Discount on INV-084, id mvzqgwna-fbl0ebt) and cancelled it through the UI ('TEST cleanup'), so INV-084 is unchanged. NOTE: CN-189 (mvzq0o01-xwt8033, ₹2,478 on INV-083), which already existed, was cancelled by mistake during a test run. I restored it in MongoDB (status=active, cancelReason='', cancelledAt=null, updatedAt bumped) and deleted that one 'cancelled' credit_note_audit entry. The UI shows CN-189 active again, and INV-083 due is back to ₹35,931.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task's tenant has 9 CNs (CN-004, CN-183 to CN-190). Only CN-188 (INV-086) and CN-189 (INV-083) are active with live invoices, and CN-004 is active against deleted INV-018. To create a CN, use an invoice dated today or earlier (INV-084 is dated 02/11). INV-087 is dated 03/11, which is in the future, so the default CN date fails validation. Before cancelling a CN, check its number and do not take rows.first, because the list is sorted by CN date. Wait about 1.5s for sheet animations. The filter dot can be detected by the child div count inside qh-inv-more (1 = off, 2 = on)."
+}

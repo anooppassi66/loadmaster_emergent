@@ -8,7 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useRef, useState } from "react";
 import { useFonts } from "expo-font";
 import { colors } from "../src/theme";
-import { isFirstLaunch, seedIfEmpty, signOut } from "../src/store";
+import { getCurrentUser, isFirstLaunch, seedIfEmpty, signOut } from "../src/store";
 import { setOnAccountDisabled, setOnSubscriptionExpired, setOnUnauthorized } from "../src/api";
 import { appAlert } from "../src/ActionPopup";
 import {
@@ -17,7 +17,8 @@ import {
   refreshSubscriptionStatus,
   useSubscriptionStatus,
 } from "../src/subscriptionStatus";
-import { setSyncOnDisabled } from "../src/sync";
+import { setSyncOnDisabled, fullResync } from "../src/sync";
+import { tryRestoreSession } from "../src/sessionRestore";
 import { ToastProvider, useToast } from "../src/Toast";
 import { GlobalLoadingOverlay } from "../src/GlobalLoadingOverlay";
 import { OfflineBanner } from "../src/OfflineBanner";
@@ -139,6 +140,13 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       if (asked) return;
       asked = true;
       (async () => {
+        // Offline sign-in → try a silent session restore first; only ask
+        // the user to sign in again when that isn't possible.
+        if (await tryRestoreSession((await getCurrentUser())?.id)) {
+          asked = false;
+          fullResync().catch(() => {});
+          return;
+        }
         toast.show("Please sign in again to sync your data.", "info");
         try {
           await signOut();

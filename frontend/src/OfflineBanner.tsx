@@ -6,6 +6,9 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors } from "./theme";
 import { fullResync } from "./sync";
+import { getCurrentUser } from "./store";
+import { getSessionToken } from "./sessionToken";
+import { tryRestoreSession } from "./sessionRestore";
 
 /**
  * OfflineBanner — a small professional strip pinned to the very top of
@@ -43,9 +46,19 @@ export function OfflineBanner() {
       if (isOffline) {
         setStatus("offline");
       } else if (wasOffline.current) {
-        // Back online — pull the latest data and flush queued writes,
-        // and show the green "Back Online" pill for a moment.
-        fullResync().catch(() => {
+        // Back online — offline sign-in? get a server session first
+        // (silent, no PIN), then pull the latest data and flush writes.
+        (async () => {
+          try {
+            if (!(await getSessionToken())) {
+              const u = await getCurrentUser();
+              if (u) await tryRestoreSession(u.id);
+            }
+          } catch {
+            /* noop */
+          }
+          await fullResync();
+        })().catch(() => {
           /* best-effort; the regular sync poll will retry */
         });
         setStatus("reconnected");

@@ -2,7 +2,7 @@
 // The original invoice is never modified — the CN is its own record.
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { AppText as Text, AppTextInput as TextInput } from "../src/AppText";
@@ -10,7 +10,8 @@ import { useAuth } from "../src/auth";
 import { DateField } from "../src/DateField";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { CREDIT_REASONS, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, listCreditNotes, listCustomers, saveCreditNote } from "../src/store";
+import { CREDIT_REASONS, formatCurrency, formatDate, formatInvNo, getQuote, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listQuotes, saveCreditNote } from "../src/store";
+import { PickerModal } from "../src/Picker";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
 import type { CreditNote, QuoteItemDTO, QuoteRecord } from "../src/types";
@@ -48,6 +49,16 @@ export default function CreateCreditNote() {
   const [amountText, setAmountText] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  // Opened from "New Bill → Create Credit Note" → pick the reference invoice first.
+  const [pickList, setPickList] = useState<QuoteRecord[]>([]);
+  // PickerModal calls onClose() right after onSelect() → skip that close.
+  const pickedRef = useRef(false);
+  useEffect(() => {
+    if (invoiceId) return;
+    listQuotes({ includeVoid: false, includeDraft: false }).then((l) =>
+      setPickList(l.filter((q) => q.documentType === "invoice" && !q.voided && !isDraftInvoice(q))),
+    );
+  }, [invoiceId]);
 
   useEffect(() => {
     (async () => {
@@ -172,7 +183,29 @@ export default function CreateCreditNote() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Create Credit Note" subtitle={inv ? `Against ${formatInvNo(inv.number)}` : "Loading…"} />
+      <ScreenHeader title="Create Credit Note" subtitle={inv ? `Against ${formatInvNo(inv.number)}` : invoiceId ? "Loading…" : "Select the reference invoice"} />
+      {!invoiceId ? (
+        <PickerModal
+          testID="cn-pick-invoice"
+          visible
+          onClose={() => {
+            if (pickedRef.current) return;
+            if (router.canGoBack()) router.back();
+            else router.replace("/invoices" as any);
+          }}
+          title="Reference Invoice"
+          emptyText="No issued invoices yet."
+          options={pickList.map((q) => ({
+            id: q.id,
+            label: `${formatInvNo(q.number)} · ${q.billToName || ""}`,
+            hint: `${formatDate(q.date + "T00:00:00")} · ${formatCurrency(Number(q.total) || 0)}${q.billOfSupply ? " · Bill of Supply" : ""}`,
+          }))}
+          onSelect={(id) => {
+            pickedRef.current = true;
+            router.setParams({ invoiceId: id });
+          }}
+        />
+      ) : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <KeyboardAwareScrollView bottomOffset={120} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {inv ? (

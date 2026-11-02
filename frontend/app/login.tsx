@@ -25,7 +25,7 @@ import {
 } from "../src/store";
 import { fullResync } from "../src/sync";
 import { apiSend2fa, apiSignIn, apiVerify2fa, setApiSession } from "../src/api";
-import { setSessionToken } from "../src/sessionToken";
+import { setSessionToken, setRefreshToken } from "../src/sessionToken";
 import { setPendingRegistration } from "../src/pendingRegistration";
 import { getDeviceId, getDeviceLabel } from "../src/deviceId";
 import { useAuth } from "../src/auth";
@@ -195,7 +195,9 @@ export default function LoginScreen() {
       try {
         const su = await apiSignIn(p, pin, deviceId);
         token = su.sessionToken || null;
+        if (su.deviceRefreshToken) await setRefreshToken(su.deviceRefreshToken);
         delete su.sessionToken;
+        delete su.deviceRefreshToken;
         u = su as User;
       } catch (e: any) {
         const m = String(e?.message || "");
@@ -326,6 +328,7 @@ export default function LoginScreen() {
       const serverUser = resp.user as User;
       if (resp.sessionToken) {
         await setSessionToken(resp.sessionToken);
+        if ((resp as any).deviceRefreshToken) await setRefreshToken((resp as any).deviceRefreshToken);
         setApiSession(resp.sessionToken);
       }
       try {

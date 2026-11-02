@@ -3057,6 +3057,8 @@ export async function signOut(): Promise<void> {
   await AsyncStorage.removeItem(K.session);
   await AsyncStorage.removeItem(K.sessionUser);
   await setSessionToken(null);
+  // The device refresh credential is kept on purpose: a later offline PIN
+  // sign-in uses it to silently get a server session once back online.
   setApiSession(null);
 }
 

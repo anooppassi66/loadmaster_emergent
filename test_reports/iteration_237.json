@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 237 tested the Home CN chip removal, the 4-option New Bill popup, the new reference-invoice Credit Note flow, the offline login retest and the userId guard on /api/session/restore. Backend: 19/19 pytest pass (5 new in test_iteration_237_restore_userid.py, 14 regression from iteration 236). A mismatched userId (another account on the same device, or a non-existent id) returns 403 and the refreshHash in the DB stays the same. The same token with the correct userId then returns 200, a working session and a rotated token. Replaying the old token returns 401. An unknown token with a userId returns 401. A request without userId still works. Frontend (390x844): home-total-credit shows only the amount and home-cn-month is absent. qh-new-sheet shows exactly Create Invoice, Bill of Supply, Create Quotation, Create Credit Note and Cancel. Each option opens the right route (/quote?type=invoice, /quote?type=invoice&bos=1, /quote, /credit-note). cn-pick-invoice lists issued invoices, including the Bill of Supply with a 'Bill of Supply' hint. Closing the picker goes back to /invoices. BUG FOUND AND FIXED: picking an invoice in the picker went back to /invoices instead of opening the form. PickerModal calls onSelect() and then onClose(), and onClose ran router.back(). I added a pickedRef guard in credit-note.tsx. After the fix, selecting an invoice shows cn-invoice-summary. A Discount CN of ₹100 (+5% GST = ₹105) was saved. The invoice row shows 'CN −₹105', the due went from ₹3,150 to ₹3,045, and the customer ledger shows a CREDIT NOTE CN-001 entry of +₹105 (Total Credit ₹105). Regression: creating a CN from the invoice action menu (qh-cn-new-{id}) on a BOS works, with no GST rows, total ₹50, due reduced. Cancelling both CNs through the View Credit Notes sheet restored the dues. Offline login after Sign Out now works. gsm_device_refresh stays (same value) after Sign Out and gsm_session_token is cleared. Offline PIN sign-in reaches home. When back online there is exactly one POST /session/restore (200), a new session token, a rotated refresh token, /api/sync calls return 200, no 'Please sign in again' toast and no redirect. A wrong PIN offline is rejected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/quotes", "issue": "The generic create route does not stamp adminId from the session (it was saved as null). Seed data had to be patched by hand. Clients set it themselves, but the server should stamp it for tenant safety. This may be pre-existing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "credit-note.tsx Reference Invoice picker", "issue": "Selecting an invoice went back to /invoices instead of opening the form, because PickerModal calls onSelect then onClose and onClose ran router.back(). FIXED by the testing agent with a pickedRef guard.", "testID": "cn-pick-invoice", "priority": "HIGH (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "credit-note (picker mode)", "issues": ["The picker lists invoices that are already fully credited (Left to Credit ₹0). They can be selected but Save is disabled. Consider filtering them out or labelling them 'Fully credited'.", "There is no loading state: 'No issued invoices yet.' can flash before listQuotes resolves.", "The disabled 'Save Credit Note' footer renders behind the picker sheet."]},
+      {"screen": "Home (offline sign-in)", "issues": ["The 'No Internet Connection' banner overlaps the 'Welcome, Ravindar' toast and the header title."]},
+      {"screen": "Invoices New Bill sheet", "issues": ["'Create Credit Note' is offered to every role, but the screen blocks non-admins ('Only the business owner can issue credit notes'). Hide it for supervisors."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_237_restore_userid.py",
+    "/app/backend/tests/test_iteration_236_session_restore.py",
+    "/app/backend/tests/seed_iter237_invoices.py",
+    "/app/test_reports/pytest/pytest_iter237.xml"
+  ],
+  "action_items": [
+    "Review the pickedRef fix in /app/frontend/app/credit-note.tsx. A cleaner alternative is to give PickerModal an option to skip onClose after onSelect.",
+    "Credit-note picker: filter out (or label) fully credited invoices and add a loading state.",
+    "Hide 'Create Credit Note' (qh-new-cn) for non-admin roles.",
+    "SECURITY (medium): gsm_device_refresh now survives Sign Out. On web (localStorage) or a shared device, that credential alone can get a full session through /api/session/restore without a PIN. Add expiry, a 'Sign out of this device' option that revokes it server-side, and revocation on PIN change or disable (already planned).",
+    "Shared device: only one gsm_device_refresh slot is stored. If user A signs out and user B signs in online, A's later offline sign-in gets a 403 from restore, then sees the sign-in-again toast. Consider storing a {uid: token} map.",
+    "Server-side: stamp adminId in the generic make_crud create for quotes (it was null when created through POST /api/quotes)."
+  ],
+  "critical_code_review_comments": [
+    "sessionRestore.ts: the r.userId !== userId check is now redundant because the server returns 403 first. It is harmless. 403 correctly keeps the token and 401 clears it.",
+    "server.py session_restore: the find_one check plus the uid filter in the CAS is correct and closes the rotation race for mismatched accounts.",
+    "QuotesList.tsx is 2056 lines and should be split into smaller modules."
+  ],
+  "updated_files": ["/app/frontend/app/credit-note.tsx"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% after fix (1 bug found and fixed)"},
+  "seed_data_creation": "Created TEST237-tax-13f721 (INV-T237-TAX) and TEST237-bos-78b5b5 (BOS-T237-BOS) for Ravi's customer Raky, then deleted both through the API. CN-001 and CN-002 (Ravi) were created and then CANCELLED (reason 'TEST cleanup'). The server refuses to delete cancelled CNs (409), so they remain as cancelled records and Ravi's next CN number will be CN-003. Test device_refresh rows TEST_dev_* were removed by the fixtures.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi had no live invoices, so seed them with tests/seed_iter237_invoices.py seed|cleanup (it uses customer Raky mvrhkqbz-emnml7k and sets adminId). Invoice row kebab testID is qh-more-btn-{id} (not qh-more-{id}). Menu CN: qh-cn-new-{id}; list: qh-cn-list-{id}; cancel: cn-cancel-{cnId} → cn-cancel-reason → cn-cancel-confirm. PickerModal options: picker-option-{id}; wait ~1.5s for the sheet animation before clicking. Offline flow: profile-logout-btn → get_by_text('Sign Out', exact).last → page.context.set_offline(True) → login → set_offline(False)."
+}

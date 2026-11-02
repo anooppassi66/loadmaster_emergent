@@ -20,12 +20,13 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { WebView } from "react-native-webview";
 import { cacheGstLock, countInvoicedTrips, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
+import { CreditNoteListRow } from "./CreditNoteListRow";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
 import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
 import { hasRoleAtLeast, useAuth } from "./auth";
-import type { QuoteRecord, QuoteStatus, Trip } from "./types";
+import type { CreditNote, QuoteRecord, QuoteStatus, Trip } from "./types";
 import { InvoiceAttachmentsSheet, invoiceAttachmentCount, invoiceLoadPhotos } from "./InvoiceAttachmentsSheet";
 import { ewbRequired, ewbStatus, setEwbRules } from "./ewayBill";
 import { InvoiceListRow } from "./InvoiceListRow";
@@ -49,7 +50,7 @@ const CARD_VIEW_KEY = "lm.invoiceCardView";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
-type PayFilter = "all" | "draft" | "unpaid" | "overdue" | "partial" | "paid" | "void" | "ewb";
+type PayFilter = "all" | "draft" | "unpaid" | "overdue" | "partial" | "paid" | "void" | "ewb" | "cn";
 type SortKey = "date_desc" | "date_asc" | "amt_desc" | "amt_asc" | "due" | "cust";
 const SORTS: { key: SortKey; label: string }[] = [
   { key: "date_desc", label: "Date — Newest first" },
@@ -137,6 +138,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     AsyncStorage.setItem(CARD_VIEW_KEY, on ? "detailed" : "compact");
   };
   const [cnRec, setCnRec] = useState<QuoteRecord | null>(null);
+  // Every credit note (incl. cancelled) for the "Credit Notes" filter.
+  const [allCns, setAllCns] = useState<CreditNote[]>([]);
   // For the invoice PDF: CNs per invoice + customer advance balance.
   const [creditList, setCreditList] = useState<Map<string, { number: string; amount: number }[]>>(new Map());
   const [custCredit, setCustCredit] = useState<Map<string, number>>(new Map());
@@ -158,7 +161,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const list = await listQuotes({ includeVoid: true, includeDraft: true });
     setItems(list);
     try {
-      const [custs, trips, rawPays, cns, bals] = await Promise.all([listCustomers(), listTrips(), listPayments(), listCreditNotes(), getAllCustomerBalances()]);
+      const [custs, trips, rawPays, cns, bals, cnsAll] = await Promise.all([
+        listCustomers(),
+        listTrips(),
+        listPayments(),
+        listCreditNotes(),
+        getAllCustomerBalances(),
+        listCreditNotes({ includeCancelled: true }),
+      ]);
+      setAllCns([...cnsAll].sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.number || "").localeCompare(a.number || "", undefined, { numeric: true })));
       const cMap = new Map<string, number>();
       const nMap = new Map<string, number>();
       const cList = new Map<string, { number: string; amount: number }[]>();
@@ -295,6 +306,18 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     }
     return [...out.filter(isDraftInvoice), ...out.filter((x) => !isDraftInvoice(x))];
   }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus, kindFilter, sortKey]);
+
+  const cnFiltered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return allCns;
+    return allCns.filter(
+      (c) =>
+        (c.number || "").toLowerCase().includes(q) ||
+        (c.billToName || "").toLowerCase().includes(q) ||
+        (c.invoiceNumber || "").toLowerCase().includes(q) ||
+        formatInvNo(c.invoiceNumber || "").toLowerCase().includes(q),
+    );
+  }, [allCns, query]);
 
   const draftCount = useMemo(
     () => (fixedType === "invoice" ? items.filter((x) => !x.voided && isDraftInvoice(x)).length : 0),
@@ -627,7 +650,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={title}
-        subtitle={`${typeCount} saved records`}
+        subtitle={fixedType === "invoice" && payFilter === "cn" ? `${allCns.length} credit notes` : `${typeCount} saved records`}
         right={
           <View style={styles.headerBtnRow}>
             {fixedType !== "invoice" ? (
@@ -736,7 +759,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             <View style={styles.invTabSep} />
             <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
               <Ionicons name="caret-down" size={16} color={colors.onSurface} />
-              {kindFilter === "tax" || ["overdue", "partial", "paid", "ewb", "void", "draft"].includes(payFilter) ? <View style={styles.invDot} /> : null}
+              {kindFilter === "tax" || ["overdue", "partial", "paid", "ewb", "void", "draft", "cn"].includes(payFilter) ? <View style={styles.invDot} /> : null}
             </Pressable>
             <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
               <Ionicons name="swap-vertical" size={18} color={colors.onSurface} />
@@ -800,7 +823,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             </Pressable>
           </View>
         ) : null}
-        {fixedType === "invoice" && monthSummary.billed > 0 ? (
+        {fixedType === "invoice" && payFilter !== "cn" && monthSummary.billed > 0 ? (
           <View style={styles.monthCard} testID="qh-month-summary">
             <Text style={styles.monthTitle}>THIS MONTH</Text>
             <View style={styles.monthRow}>
@@ -810,7 +833,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             </View>
           </View>
         ) : null}
-        {fixedType === "invoice" && (draftCount > 0 || payFilter === "draft") ? (
+        {fixedType === "invoice" && payFilter !== "cn" && (draftCount > 0 || payFilter === "draft") ? (
           <Pressable
             testID="qh-drafts-banner"
             onPress={() => setPayFilter(payFilter === "draft" ? "all" : "draft")}
@@ -825,7 +848,28 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             <Text style={styles.draftBannerCta}>{payFilter === "draft" ? "Show all" : "View"}</Text>
           </Pressable>
         ) : null}
-        {filtered.length === 0 ? (
+        {fixedType === "invoice" && payFilter === "cn" ? (
+          cnFiltered.length === 0 ? (
+            <View style={styles.emptyCard} testID="qh-cn-empty">
+              <Ionicons name="return-down-back-outline" size={40} color={colors.muted} />
+              <Text style={styles.emptyTitle}>{allCns.length === 0 ? "No credit notes yet" : "No credit notes match your search"}</Text>
+            </View>
+          ) : (
+            <View style={styles.invList} testID="qh-cn-list">
+              {cnFiltered.map((cn) => (
+                <CreditNoteListRow
+                  key={cn.id}
+                  cn={cn}
+                  onPress={() => {
+                    const inv = items.find((q) => q.id === cn.invoiceId);
+                    if (inv) setCnRec(inv);
+                    else toast.show("Original invoice not found for this credit note", "error");
+                  }}
+                />
+              ))}
+            </View>
+          )
+        ) : filtered.length === 0 ? (
           <View style={styles.emptyCard}>
             <Ionicons
               name="receipt-outline"
@@ -1336,6 +1380,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           { k: "ewb", label: "E-Way Bill Pending" },
           { k: "draft", label: "Drafts" },
           { k: "void", label: "Void" },
+          { k: "cn", label: "Credit Notes" },
         ] as const).map((o) => {
           const on = o.k === "tax" ? kindFilter === "tax" : payFilter === o.k;
           return {
@@ -1412,6 +1457,16 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             onPress: () => {
               setNewOpen(false);
               router.push("/quote");
+            },
+          },
+          {
+            key: "cn",
+            label: "Create Credit Note",
+            ionicon: "return-down-back-outline",
+            testID: "qh-new-cn",
+            onPress: () => {
+              setNewOpen(false);
+              router.push("/credit-note" as any);
             },
           },
         ]}

@@ -58,15 +58,6 @@ import { isPlanEndingSoon } from "../../src/SubscriptionManager";
 import { fullResync, useSyncedLoader } from "../../src/sync";
 import { Bone, ListSkeleton } from "../../src/ListSkeleton";
 import { SuperAdminCenter } from "../../src/SuperAdminCenter";
-/** ₹4,972.80 → "₹4.9K", ₹2,45,000 → "₹2.4L", ₹1.2Cr — for tight chips. */
-function shortInr(n: number): string {
-  const v = Math.abs(n);
-  const cut = (x: number) => (Math.round(x * 10) / 10).toString().replace(/\.0$/, "");
-  if (v >= 1e7) return `₹${cut(v / 1e7)}Cr`;
-  if (v >= 1e5) return `₹${cut(v / 1e5)}L`;
-  if (v >= 1e3) return `₹${cut(v / 1e3)}K`;
-  return `₹${Math.round(v)}`;
-}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -608,11 +599,6 @@ export default function HomeScreen() {
                 value={formatCurrency(totals.totalCredit)}
                 tone="success"
                 testID="home-total-credit"
-                chip={
-                  monthCn.count
-                    ? { label: `${monthCn.count} CN · ${shortInr(monthCn.total)}`, onPress: () => setCnSheetOpen(true), testID: "home-cn-month" }
-                    : undefined
-                }
               />
               <MetricCell
                 icon="cube"

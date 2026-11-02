@@ -155,6 +155,17 @@ export const apiBootstrap = (
 export const apiSignIn = (phone: string, pin: string, deviceId?: string) =>
   api.post<any>("/signin", { phone, pin, deviceId });
 
+/** Silent session restore with the device refresh credential (no PIN). */
+export async function apiRestoreSession(deviceRefreshToken: string, deviceId: string, userId: string) {
+  const res = await fetch(`${BASE}/api/session/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deviceRefreshToken, deviceId, userId }),
+  });
+  if (!res.ok) throw Object.assign(new Error(`restore ${res.status}`), { status: res.status });
+  return (await res.json()) as { sessionToken: string; deviceRefreshToken: string; userId: string };
+}
+
 // Super Admin two-factor (email OTP for new devices)
 export const apiSend2fa = (userId: string, deviceId: string) =>
   api.post<{ ok: boolean; expiresIn: number; deliveredTo: string }>(

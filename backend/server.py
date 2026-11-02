@@ -1129,6 +1129,18 @@ async def _issue_session(uid: str) -> str:
     return raw
 
 
+async def _issue_device_refresh(uid: str, device_id: str) -> str:
+    """Per-device rotating refresh credential (hash stored, never the raw)."""
+    import secrets
+    raw = secrets.token_urlsafe(32)
+    await db.device_refresh.update_one(
+        {"uid": uid, "deviceId": device_id},
+        {"$set": {"refreshHash": _token_hash(raw), "updatedAt": now_iso()}},
+        upsert=True,
+    )
+    return raw
+
+
 async def session_user(
     authorization: Optional[str] = Header(default=None),
 ) -> Optional[Dict[str, Any]]:
@@ -1697,7 +1709,52 @@ async def signin(body: SignInIn):
     )
     if not needs_2fa:
         out["sessionToken"] = await _issue_session(match["id"])
+        if body.deviceId:
+            out["deviceRefreshToken"] = await _issue_device_refresh(match["id"], body.deviceId)
     return out
+
+
+class SessionRestoreIn(BaseModel):
+    deviceRefreshToken: str
+    deviceId: str
+    userId: Optional[str] = None
+
+
+@api.post("/session/restore")
+async def session_restore(body: SessionRestoreIn):
+    """Silent re-login after an offline sign-in: swap this device's
+    rotating refresh credential for a fresh session (no PIN sent)."""
+    import secrets
+    if len(body.deviceRefreshToken or "") < 32 or not body.deviceId:
+        raise HTTPException(401, "Restore unavailable")
+    new_raw = secrets.token_urlsafe(32)
+    flt = {"deviceId": body.deviceId, "refreshHash": _token_hash(body.deviceRefreshToken)}
+    if body.userId:
+        cur = await db.device_refresh.find_one(flt, {"uid": 1})
+        if cur and cur.get("uid") != body.userId:
+            # Another account's credential on a shared device — don't rotate it.
+            raise HTTPException(403, "Restore unavailable for this account")
+        flt["uid"] = body.userId
+    # Atomic compare-and-swap → a replayed / raced old token always fails.
+    doc = await db.device_refresh.find_one_and_update(
+        flt,
+        {"$set": {"refreshHash": _token_hash(new_raw), "updatedAt": now_iso()}},
+    )
+    if not doc:
+        raise HTTPException(401, "Restore unavailable")
+    # Refresh credential lives 60 days from its last rotation.
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(str(doc.get("updatedAt")).replace("Z", "+00:00"))
+    except Exception:
+        age = timedelta(days=999)
+    if age > timedelta(days=60):
+        await db.device_refresh.delete_one({"_id": doc["_id"]})
+        raise HTTPException(401, "Restore unavailable")
+    u = await db.users.find_one({"id": doc["uid"]})
+    if not u or u.get("disabled") or u.get("status") in ("pending", "rejected"):
+        await db.device_refresh.delete_one({"_id": doc["_id"]})
+        raise HTTPException(401, "Restore unavailable")
+    return {"sessionToken": await _issue_session(u["id"]), "deviceRefreshToken": new_raw, "userId": u["id"]}
 
 
 @api.get("/signin-events")
@@ -3851,6 +3908,7 @@ async def delete_user(uid: str, me: Optional[Dict[str, Any]] = Depends(session_u
         raise HTTPException(403, "You are not allowed to delete this user")
     await db.users.delete_one({"id": uid})
     await db.sessions.delete_many({"uid": uid})
+    await db.device_refresh.delete_many({"uid": uid})
     return {"ok": True}
 
 
@@ -5161,6 +5219,7 @@ async def verify_2fa_code(payload: TwoFaVerifyIn):
         "ok": True,
         "user": serialize_user_public(updated),
         "sessionToken": await _issue_session(payload.userId),
+        "deviceRefreshToken": await _issue_device_refresh(payload.userId, payload.deviceId),
     }
 
 
@@ -5681,6 +5740,8 @@ async def _backfill_business_settings_from_admin_user():
 async def _session_indexes():
     try:
         await db.sessions.create_index("tokenHash", unique=True)
+        await db.device_refresh.create_index([("deviceId", 1), ("refreshHash", 1)])
+        await db.device_refresh.create_index([("uid", 1), ("deviceId", 1)], unique=True)
         await db.sessions.create_index("expiresAt", expireAfterSeconds=0)
     except Exception as e:
         logger.warning("session index setup failed: %s", e)

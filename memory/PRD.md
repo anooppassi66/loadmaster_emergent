@@ -4639,3 +4639,11 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Add Trip success popup label (Jun 2026)
 - trip-save-invoice label: 'Create INV' for GST customer (isGstCustomer) on GST business, else 'Create BOS'. Tested iteration 235.
 - Overdue label now 'OVERDUE BY X DAYS' at source (ledgerStatus.ts) → ledger cards, Invoices rows, summary sheet all match.
+
+## Offline login auto-refresh (Jun 2026)
+- Online /signin and /2fa/verify return deviceRefreshToken (hash in db.device_refresh {uid, deviceId}). POST /api/session/restore {deviceRefreshToken, deviceId} atomically rotates and issues a new session (401 on replay/disabled). Deleted on user delete; cleared locally on signOut.
+- Frontend: src/sessionRestore.ts tryRestoreSession(userId) (single-flight); called on back-online (OfflineBanner), app start when user has no token (auth.tsx), and before the 'Please sign in again' 401 fallback (_layout). Refresh token stored in SecureStore (web: AsyncStorage).
+
+## New Bill → Create Credit Note (Jun 2026)
+- Popup has 4 options (Create Invoice / Bill of Supply / Create Quotation / Create Credit Note). /credit-note without invoiceId shows Reference Invoice picker (issued non-void invoices) then the existing CN form. Home Total Credit card CN chip removed. Offline restore: refresh token kept through Sign Out; /session/restore takes userId (403 on other account, no rotation).
+- Invoices → Filter popup: 'Credit Notes' option lists all credit notes (incl. cancelled), searchable, tap opens CN sheet (DONE, iteration 238)

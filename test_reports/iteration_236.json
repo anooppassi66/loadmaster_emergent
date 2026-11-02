@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the Offline Login Fix (device refresh token + silent session restore) on the backend and the frontend. Backend: 14/14 pytest pass. /signin with deviceId returns a 43-char deviceRefreshToken. /signin without deviceId does not return one. Super Admin on a trusted device gets both tokens. Super Admin on an untrusted device gets no tokens and no DB row is created. /session/restore returns 200 with a new sessionToken, a rotated refresh token and the userId, and the new session works on GET /api/me. Replaying the old refresh token gives 401. A wrong or empty deviceId gives 401. Garbage or short tokens give 401. Signing in again on the same device makes the previous refresh token invalid. A disabled TEST_ supervisor gets 401 and its row is deleted. Deleting a user removes all of its device_refresh rows. Frontend (web, 390x844): when gsm_session_token is removed and the page is reloaded, the app silently restores the session (1 restore call returning 200, a new token, the refresh token rotated, no toast, the dashboard loads, sync returns 200). When the session token is replaced with an invalid value, the 401s trigger a silent restore and the data loads. When both keys are removed, the user sees 'Please sign in again to sync your data.' and goes to /login. Sign Out clears both keys. Super Admin trusted-device login regression passes. GAP FOUND: the realistic offline sign-in flow is NOT covered. Steps: Sign Out, then sign in offline with the cached PIN hash, then go back online. signOut() has already cleared gsm_device_refresh, so no restore is attempted, /api/sync returns 401, and the user gets the toast and is sent to /login. This was reproduced in the browser with context.set_offline. The silent restore therefore only helps when the session token is lost or expired while the user is still signed in. It does not help after a real offline sign-in on the login screen, which is the main user story.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/session/restore", "issue": "Device refresh credentials never expire: no TTL or expiresAt on db.device_refresh rows, and the collection has no indexes (only _id). Lookups are by {deviceId, refreshHash}, and deletes are by uid."},
+      {"endpoint": "POST /api/session/restore", "issue": "Does not check subscription expiry, while /signin blocks expired non-admins (_subscription_expired). An expired supervisor or driver can still get a fresh session through restore."},
+      {"endpoint": "POST /api/session/restore", "issue": "There is no way to say which user the caller expects. If this device's refresh token belongs to another user (shared device), the server still rotates it and issues a session. The client then discards both because userId differs, so the real owner's credential is burned (see frontend issue)."},
+      {"endpoint": "PIN change / disable", "issue": "Changing a PIN or revoking sessions does not delete device_refresh rows. Disable is only enforced lazily at restore time. Consider deleting a user's refresh rows when their PIN changes or the account is disabled."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Real offline sign-in (Sign Out, then offline login with the cached PIN hash, then back online)", "issue": "store.ts signOut() calls setRefreshToken(null), and the login screen is only reachable after signOut. So an offline sign-in never has a refresh token. When the device reconnects, /api/sync returns 401, tryRestoreSession returns false without making a network call, and the user sees 'Please sign in again to sync your data.' and is sent to /login. The bug in the original problem statement (sync failing after an offline sign-in) still happens on the most common path. The localStorage simulation passes only because it never goes through signOut.", "affected_testIDs": ["profile-logout-btn", "login-submit"]},
+      {"flow": "Shared device restore", "issue": "In src/sessionRestore.ts:19, when r.userId !== userId the function returns false without saving r.deviceRefreshToken. The server has already rotated the token, so the stored credential is now dead and the other user also loses silent restore.", "affected_testIDs": []},
+      {"flow": "Restore after 401s", "issue": "With an invalid session token, 8 x 401 responses and 2 restore calls (2 rotations) were seen. Requests that failed with 401 before the restore finished are not retried. After the restore the Super Admin dashboard still showed 'Subscription Income: Couldn't load income. Check internet.' (seen in the screenshot; not investigated further). It would be better to restore before the first data fetch, or retry the failed calls.", "affected_testIDs": []}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_236_session_restore.py", "/app/test_reports/pytest/pytest_iter236.xml"],
+  "action_items": [
+    "HIGH: Make silent restore work after a real offline sign-in. One option: keep the device refresh credential per user on the device (for example a map {uid: token} in SecureStore) and do not delete it on a normal Sign Out. Then, after an offline PIN-hash sign-in, use the token belonging to that uid. Another option: revoke the credential server-side only for an explicit 'sign out of this device' action. Then re-test Sign Out, offline login, back online.",
+    "Send the expected userId in /api/session/restore and filter the find_one_and_update on uid too, so a mismatched account does not rotate or burn another user's credential. Alternatively, save the rotated token even on a userId mismatch.",
+    "Add expiry to device_refresh rows (for example 60-90 days, checked in restore) and create indexes on {deviceId, refreshHash} and {uid}.",
+    "Apply the subscription-expiry check in session_restore so it matches /signin.",
+    "Delete device_refresh rows when a PIN changes or a user is disabled.",
+    "Optional: avoid the 401 storm by awaiting the restore before the first sync when a user exists but has no token, and retry requests that got 401 after a successful restore."
+  ],
+  "critical_code_review_comments": [
+    "store.ts:3060 signOut clears the refresh token, which makes the restore unreachable for offline sign-ins started from the login screen (they always follow a signOut).",
+    "sessionRestore.ts:19 discards a token the server has already rotated when the userId does not match.",
+    "server.py:1722 session_restore has no subscription-expiry check and no TTL; db.device_refresh has no indexes.",
+    "Positive: the PIN is never sent or stored by restore. The refresh token is stored only as a SHA-256 hash. Rotation uses an atomic compare-and-swap with find_one_and_update. Restore runs single-flight on the client. No plaintext PIN was found in localStorage (pinHash is still returned by /signin for the offline cache, by design)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_236_session_restore.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "86% (6/7 flows; the real offline sign-in after Sign Out fails)"},
+  "seed_data_creation": "Temporary TEST_restore_sup supervisors were created under Ravi and deleted afterwards. The TEST* device_refresh rows were removed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Simulate offline in Playwright with page.context.set_offline(True). The realistic flow is: profile-logout-btn, then the 'Sign Out' text button in the appAlert, then offline login, then set_offline(False), then watch for the toast and /login. Web keys are gsm_session_token and gsm_device_refresh, and the device id is in gsm:device_id. tests/test_iteration_98_session_tokens.py is stale: 6 failures because it uses X-User-Id for POST /users and the non-existent Giri. These are not regressions.",
+  "rca_of_issue": "The restore is triggered only when a user record exists without a session token and a refresh token is present. On a real device, the user reaches the login screen through signOut (manual sign-out or the onUnauthorized handler), and signOut deletes gsm_device_refresh. So every offline PIN-hash sign-in starts without a refresh credential. Reproduction: log in online, Sign Out, go offline, log in with the PIN, go back online. Result: /api/sync returns 401, the toast appears and the user is sent to /login. Mitigation: keep a per-user device credential across a normal sign-out, as described in the action items."
+}
