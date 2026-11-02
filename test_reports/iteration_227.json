@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the Super Admin subscription payment ledger and income figures end to end. Backend: 20 of 21 pytest tests pass (test_iteration_227_subscription_payments.py). The core flows work: paid/pending/free/none statuses on manual assign/renew/extend/change, paid without an amount defaulting to the plan price, price 0 forced to free, summary totals, list filters (the 'none' status is excluded), mark-paid with a 409 on the second try (no double counting), refund (reason required, amount capped at what is left, partial then full refund sets 'refunded', received goes down), monthly revenue matching the DB, 401 with no session and 403 for an Admin. The one failure: GET /subscription-revenue ignores the Bearer session (403) and accepts a spoofed X-User-Id header. Frontend at 390x844: every requested flow passes. Add Admin shows the Start/Expiry line and the PaymentFields. A Paid admin made in the UI was saved paid (₹2,100, UPI, ref, date 03/01/2026). A Pending admin was saved pending. The dashboard tiles match the API and open /payments?status=… (Active opens /users). Mark-paid sheet and refund sheet work, including the over-refund toast and the missing-reason guard. Filter chips and Online Links (13 orders) work. In the Subscription Manager, Extend shows PaymentFields (Paid and Pending both saved correctly) and Change shows the 'Plan change only' note. Bugs found: the month chart can go negative (₹-2,100, with a full green bar), and ledger rows of deleted users still count in Pending. No deprecated Expo packages detected. All TEST data was cleaned up and the summary is back to the baseline (total 54,988 / received 31,993 / pending 22,995 / active 17).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/subscription-revenue", "issue": "Uses require_active_user (X-User-Id header) and ignores the Bearer session. A Bearer-only request gets 403. A request with only 'X-User-Id: s1' and no token gets the full platform revenue (spoofable). Switch it to session_user + _require_super_session like the new /subscription-payments endpoints.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/subscription-revenue", "issue": "Refunds are taken off in the refundedAt month, so a month can go negative (verified: Nov-26 = -2100 after refunding a payment received in an earlier month). Clamp the display or show refunds separately."},
+      {"endpoint": "DELETE /api/users/{id} + /subscription-payments/summary", "issue": "Deleting a user leaves its subscription_history rows, and they keep counting in Pending/Received/Total. An existing orphan pending row of ₹6,999 (userId mvqafurw-tavt9aa, user no longer exists) is part of today's Pending ₹22,995 / '5 to collect'. Either drop rows for missing users from the summary/list or settle pending rows when the user is deleted."},
+      {"endpoint": "_backfill_subscription_payment_status", "issue": "Old manual rows with action='change' were migrated to pending (e.g. Robo 'Manual change' ₹6,999 pending). New logic treats 'change' as 'none' (no income), so the migration is inconsistent and old plan corrections now show as dues."},
+      {"endpoint": "POST /subscription-payments/{id}/mark-paid", "issue": "Paying less than amountDue (e.g. 4000 on a 4499 due) quietly closes the row with no balance left pending. Amounts above the due are also accepted. paymentDate / date are not checked (format or future date). The server only slices [:10]."},
+      {"endpoint": "GET /subscription-payments/summary", "issue": "receivedCount includes fully refunded rows (shows '10 payments' with one fully refunded)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PlatformRevenueCard bar chart", "issue": "A negative month total shows 'Received this month ₹-2,100'. The bar width becomes (negative/max)*100% and draws as a full green bar.", "testID": "sa-revenue-month / sa-revenue-2026-11", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/payments", "issues": ["Refunded and partly refunded cards still show 'RECEIVED ₹2,100' (gross). Show the net amount or add a REFUNDED cell. A partial refund keeps the 'Paid' pill."]},
+      {"screen": "SubscriptionManager plan picker", "issue": "", "issues": ["PaymentFields gets price={undefined}, so the Amount placeholder is just 'Plan amount' and the Free Trial option doesn't lock the status to Free. The backend forces free anyway. On a 390px screen the PaymentFields push the plan list below the fold."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_227_subscription_payments.py", "/app/test_reports/pytest/pytest_iter227.xml"],
+  "action_items": [
+    "HIGH: Move GET /api/subscription-revenue to the Bearer session (session_user + _require_super_session). Today it ignores Bearer and trusts a spoofable X-User-Id.",
+    "Fix negative month values in the revenue card (clamp the bar width to ≥0 and/or list refunds separately).",
+    "Stop ledger rows of deleted users from inflating Pending (orphan row for user mvqafurw-tavt9aa, ₹6,999).",
+    "Reconsider the backfill for old action='change' manual rows (now pending; new logic says 'none').",
+    "Optional: on mark-paid, check amount vs due and the date; show net/refunded amounts on refunded cards; leave fully refunded rows out of receivedCount."
+  ],
+  "critical_code_review_comments": [
+    "_online_payment_fields is wired into both Razorpay activation paths (purchase and upgrade) with paid status, amountPaid = order price, mode 'Online (Razorpay)' and ref = paymentId. Activation is atomic on billing_orders status, so there is no duplicate income (reviewed in code only, not run).",
+    "The refund optimistic lock {refundAmount: h.get('refundAmount')} also matches a missing field when the value is None. OK.",
+    "users.tsx is 2385 lines and SubscriptionManager.tsx is 1277 lines (over the 700-line guideline)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_227_subscription_payments.py"],
+  "success_rate": {"backend": "95% (20/21)", "frontend": "100% of requested flows (1 display bug: negative month)"},
+  "seed_data_creation": "Created TEST_pay_* admins (pytest) and TEST_UIPaid 9555522711 / TEST_UIPending 9555522712 (UI). All were deleted and their subscription_history rows removed. Real rows were untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (xdist breaks the shared state). Login is at /login with localStorage gsm:device_id=e2e-test-device-1. Renew shows only when the plan is expired; use sub-extend on an active admin. Mark-paid sheet inputs use the testID prefix 'mark-' (mark-amount, mark-date, mark-mode-*, mark-ref). The Add User role is picked with user-role → role-admin, and the plan with user-plan → plan-option-<key> → plan-select. Baseline summary: total 54988, received 31993 (7), pending 22995 (5, includes orphan ₹6,999), active 17.",
+  "rca_of_issue": "Negative month: get_subscription_revenue subtracts refundAmount in the refundedAt month even when the payment fell in an earlier month. PlatformRevenueCard draws width `${r.total/max*100}%` without clamping. Revenue auth: the endpoint keeps the old require_active_user dependency (X-User-Id) instead of session_user."
+}

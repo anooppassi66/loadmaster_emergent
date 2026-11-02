@@ -3038,6 +3038,11 @@ export async function updateUserSubscription(
     plan?: string;
     autoDisable?: boolean;
     reason?: string;
+    paymentStatus?: string;
+    paymentAmount?: number;
+    paymentDate?: string;
+    paymentMode?: string;
+    paymentRef?: string;
   },
 ): Promise<User> {
   const { apiUpdateUserSubscription } = await import("./api");

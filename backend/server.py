@@ -464,6 +464,50 @@ class SubscriptionActionIn(BaseModel):
     autoDisable: Optional[bool] = None
     # Why the Super Admin is doing a manual activation / extension (audit).
     reason: Optional[str] = None
+    # Manual payment details (Super Admin). paymentStatus: paid | pending | free.
+    paymentStatus: Optional[str] = None
+    paymentAmount: Optional[float] = None
+    paymentDate: Optional[str] = None  # YYYY-MM-DD
+    paymentMode: Optional[str] = None  # Cash | UPI | Bank Transfer | Cheque
+    paymentRef: Optional[str] = None
+
+
+def _valid_pay_date(s: Optional[str]) -> None:
+    if not s:
+        return
+    try:
+        d = datetime.strptime(s[:10], "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, "Payment date must be a valid date")
+    if d > (datetime.now(timezone.utc) + timedelta(days=1)).date():
+        raise HTTPException(400, "Payment date can't be in the future")
+
+
+def _manual_payment_fields(body: "SubscriptionActionIn", action: str, price: Optional[float]) -> Dict[str, Any]:
+    """Payment columns for a manual subscription_history row. Only rows with
+    paymentStatus="paid" count as received income."""
+    st = (body.paymentStatus or "").strip().lower()
+    p = float(price or 0)
+    if p == 0 or st == "free":
+        st = "free"
+    elif st not in ("paid", "pending"):
+        # A plain plan correction brings in no new money.
+        st = "none" if action == "change" else "pending"
+    out: Dict[str, Any] = {"paymentStatus": st, "amountDue": p if st in ("paid", "pending") else 0.0}
+    if st == "paid":
+        amt = body.paymentAmount if body.paymentAmount is not None else p
+        if amt is None or float(amt) <= 0:
+            raise HTTPException(400, "Enter the amount received")
+        _valid_pay_date(body.paymentDate)
+        out.update({
+            "amountPaid": round(float(amt), 2),
+            "paidAt": (body.paymentDate or now_iso()[:10])[:10],
+            "paymentMode": (body.paymentMode or "Cash").strip(),
+            "paymentRef": (body.paymentRef or "").strip() or None,
+        })
+    else:
+        out["amountPaid"] = 0.0
+    return out
 
 
 class Customer(BaseModel):
@@ -2183,6 +2227,7 @@ async def create_user(
             "actorId": doc["id"],
             "source": "auto_trial",
             "reason": "Free Trial auto-activated at registration",
+            "paymentStatus": "free", "amountDue": 0.0, "amountPaid": 0.0,
         })
         await _register_trial(doc, doc["id"])
         if (doc.get("businessName") or "").strip():
@@ -2789,6 +2834,7 @@ async def update_user_subscription(
             # Manual activation / extension by the Super Admin.
             "source": "manual",
             "reason": (body.reason or "").strip() or None,
+            **_manual_payment_fields(body, action, price),
         })
         if price == 0 and not await db.trial_registry.find_one({"userId": uid}):
             await _register_trial(target, uid)
@@ -2979,6 +3025,7 @@ async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict
                 "at": now_iso(), "actorId": user["id"], "source": "razorpay",
                 "paymentId": payment_id, "orderId": order_id,
                 "reason": f"Business upgrade {old_t} → {new_t}",
+                **_online_payment_fields(order, payment_id),
             })
             _sub_cache.clear()
             user = None
@@ -3012,9 +3059,19 @@ async def _activate_order_once(order_id: str, payment_id: Optional[str]) -> Dict
                 "days": order["days"], "startAt": start or now.isoformat(), "expiresAt": expires,
                 "at": now_iso(), "actorId": user["id"], "source": "razorpay",
                 "paymentId": payment_id, "orderId": order_id,
+                **_online_payment_fields(order, payment_id),
             })
             _sub_cache.clear()
     return await db.billing_orders.find_one({"id": order_id}, {"_id": 0})
+
+
+def _online_payment_fields(order: Dict[str, Any], payment_id: Optional[str]) -> Dict[str, Any]:
+    amt = round(float(order.get("price") or 0), 2)
+    return {
+        "paymentStatus": "paid", "amountDue": amt, "amountPaid": amt,
+        "paidAt": now_iso()[:10], "paymentMode": "Online (Razorpay)",
+        "paymentRef": payment_id,
+    }
 
 
 async def _check_order(order: Dict[str, Any]) -> Dict[str, Any]:
@@ -3371,6 +3428,7 @@ async def billing_register_select(body: RegisterSelectIn):
             "startAt": user["subscriptionStartAt"], "expiresAt": user["subscriptionExpiresAt"],
             "at": now_iso(), "actorId": user["id"], "source": "auto_trial",
             "reason": "Free Trial activated at the Subscription step",
+            "paymentStatus": "free", "amountDue": 0.0, "amountPaid": 0.0,
         })
         await _register_trial(user, user["id"])
     trial_used = False
@@ -3593,11 +3651,11 @@ async def set_pinned_tenants(
 @api.get("/subscription-revenue")
 async def get_subscription_revenue(
     months: int = 6,
-    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    me: Optional[Dict[str, Any]] = Depends(session_user),
 ):
-    """Subscription income per calendar month (from subscription_history
-    snapshots — the price charged at assignment time)."""
-    _require_super(actor)
+    """Received subscription income per calendar month (net of refunds,
+    both counted in the month the payment was received)."""
+    _require_super_session(me)
     months = max(1, min(months, 24))
     now = datetime.now(timezone.utc)
     keys = []
@@ -3609,10 +3667,19 @@ async def get_subscription_revenue(
             y, m = y - 1, 12
     keys.reverse()
     buckets = {k: {"month": k, "total": 0.0, "count": 0} for k in keys}
-    async for h in db.subscription_history.find({"at": {"$gte": keys[0]}}, {"_id": 0, "at": 1, "price": 1}):
-        k = str(h.get("at", ""))[:7]
-        if k in buckets:
-            buckets[k]["total"] += float(h.get("price") or 0)
+    # Received income only: paid amount in the month it was received,
+    # minus refunds in the month they were given back.
+    live = set(await db.users.distinct("id"))
+    async for h in db.subscription_history.find(
+        {"paymentStatus": {"$in": ["paid", "refunded"]}},
+        {"_id": 0, "userId": 1, "paidAt": 1, "amountPaid": 1, "refundAmount": 1},
+    ):
+        if h.get("userId") not in live:
+            continue
+        k = str(h.get("paidAt") or "")[:7]
+        net = _net_received(h)
+        if k in buckets and net > 0:
+            buckets[k]["total"] += net
             buckets[k]["count"] += 1
     rows = [buckets[k] for k in keys]
     return {"months": rows, "total": sum(r["total"] for r in rows)}
@@ -3627,6 +3694,143 @@ async def get_subscription_history(
         raise HTTPException(403, "Not allowed")
     rows = await db.subscription_history.find({"userId": uid}, {"_id": 0}).sort("at", -1).to_list(200)
     return {"items": rows}
+
+
+# ---------- Subscription payments ledger (Super Admin) ----------
+# One ledger for online + manual + trial: every `subscription_history` row
+# carries paymentStatus (paid | pending | free | none | refunded),
+# amountDue, amountPaid, paidAt, paymentMode, paymentRef and optional
+# refundAmount / refundReason / refundedAt. Received income = Σ amountPaid
+# − Σ refundAmount. Pending / free / plan-change rows are never income.
+
+def _require_super_session(me: Optional[Dict[str, Any]]) -> None:
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    if me.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can manage subscription payments")
+
+
+def _net_received(h: Dict[str, Any]) -> float:
+    return float(h.get("amountPaid") or 0) - float(h.get("refundAmount") or 0)
+
+
+@api.get("/subscription-payments/summary")
+async def subscription_payments_summary(me: Optional[Dict[str, Any]] = Depends(session_user)):
+    _require_super_session(me)
+    received = pending = refunded = 0.0
+    pending_count = paid_count = 0
+    live = set(await db.users.distinct("id"))
+    async for h in db.subscription_history.find({"paymentStatus": {"$in": ["paid", "pending", "refunded"]}}, {"_id": 0}):
+        if h.get("userId") not in live:
+            continue  # deleted account — kept for audit, not counted
+        st = h.get("paymentStatus")
+        if st == "pending":
+            pending += float(h.get("amountDue") or 0)
+            pending_count += 1
+        else:
+            received += _net_received(h)
+            refunded += float(h.get("refundAmount") or 0)
+            if _net_received(h) > 0:
+                paid_count += 1
+    now = now_iso()
+    active = await db.users.count_documents({
+        "role": "admin", "status": {"$nin": ["pending", "rejected"]},
+        "subscriptionExpiresAt": {"$gt": now}, "disabled": {"$ne": True},
+    })
+    return {
+        "total": round(received + pending, 2),
+        "received": round(received, 2), "receivedCount": paid_count,
+        "pending": round(pending, 2), "pendingCount": pending_count,
+        "refunded": round(refunded, 2),
+        "activeSubscriptions": active,
+    }
+
+
+@api.get("/subscription-payments")
+async def list_subscription_payments(
+    status: Optional[str] = None,
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    _require_super_session(me)
+    q: Dict[str, Any] = {"paymentStatus": {"$in": ["paid", "pending", "free", "refunded"]}}
+    if status in ("paid", "pending", "free", "refunded"):
+        q["paymentStatus"] = status
+    rows = await db.subscription_history.find(q, {"_id": 0}).sort("at", -1).to_list(500)
+    ids = list({r["userId"] for r in rows})
+    users = {u["id"]: u for u in await db.users.find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "name": 1, "phone": 1, "businessName": 1}).to_list(1000)}
+    rows = [r for r in rows if r["userId"] in users]
+    for r in rows:
+        u = users.get(r["userId"]) or {}
+        r["userName"] = u.get("name")
+        r["phone"] = u.get("phone")
+        r["businessName"] = u.get("businessName")
+    return {"items": rows}
+
+
+class MarkPaidIn(BaseModel):
+    amount: Optional[float] = None
+    date: Optional[str] = None
+    mode: Optional[str] = None
+    reference: Optional[str] = None
+
+
+@api.post("/subscription-payments/{pid}/mark-paid")
+async def mark_subscription_paid(pid: str, body: MarkPaidIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    _require_super_session(me)
+    h = await db.subscription_history.find_one({"id": pid})
+    if not h:
+        raise HTTPException(404, "Payment not found")
+    amt = body.amount if body.amount is not None else float(h.get("amountDue") or h.get("price") or 0)
+    if float(amt or 0) <= 0:
+        raise HTTPException(400, "Enter the amount received")
+    _valid_pay_date(body.date)
+    # Atomic on status → a double tap can never count the money twice.
+    res = await db.subscription_history.update_one({"id": pid, "paymentStatus": "pending"}, {"$set": {
+        "paymentStatus": "paid", "amountPaid": round(float(amt), 2),
+        "paidAt": (body.date or now_iso()[:10])[:10],
+        "paymentMode": (body.mode or "Cash").strip(),
+        "paymentRef": (body.reference or "").strip() or None,
+        "markedPaidBy": me["id"], "markedPaidAt": now_iso(),
+    }})
+    if res.matched_count == 0:
+        raise HTTPException(409, "Only a pending payment can be marked as paid")
+    return await db.subscription_history.find_one({"id": pid}, {"_id": 0})
+
+
+class RefundIn(BaseModel):
+    amount: float
+    reason: str
+    date: Optional[str] = None
+
+
+@api.post("/subscription-payments/{pid}/refund")
+async def refund_subscription_payment(pid: str, body: RefundIn, me: Optional[Dict[str, Any]] = Depends(session_user)):
+    """Income-only refund: the plan keeps running until its expiry."""
+    _require_super_session(me)
+    if not (body.reason or "").strip():
+        raise HTTPException(400, "Enter a reason for the refund")
+    h = await db.subscription_history.find_one({"id": pid})
+    if not h:
+        raise HTTPException(404, "Payment not found")
+    if h.get("paymentStatus") not in ("paid", "refunded"):
+        raise HTTPException(409, "Only a received payment can be refunded")
+    prev = float(h.get("refundAmount") or 0)
+    left = round(float(h.get("amountPaid") or 0) - prev, 2)
+    amt = round(float(body.amount or 0), 2)
+    if amt <= 0 or amt > left + 0.001:
+        raise HTTPException(400, f"Refund must be between ₹1 and ₹{left:,.0f}")
+    total = round(prev + amt, 2)
+    res = await db.subscription_history.update_one(
+        {"id": pid, "refundAmount": h.get("refundAmount")},  # optimistic lock
+        {"$set": {
+            "refundAmount": total, "refundReason": body.reason.strip(),
+            "refundedAt": (body.date or now_iso()[:10])[:10], "refundedBy": me["id"],
+            "paymentStatus": "refunded" if total >= float(h.get("amountPaid") or 0) - 0.001 else "paid",
+        }},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(409, "This payment just changed — please refresh and try again")
+    return await db.subscription_history.find_one({"id": pid}, {"_id": 0})
 
 
 @api.delete("/users/{uid}")
@@ -5344,6 +5548,30 @@ app.include_router(api)
 # Kubernetes health probe is registered at the very top of this file
 # (right after `app = FastAPI(...)`) so it stays reachable even if a
 # later import or startup event throws. See `_health_root` / `_health_api`.
+
+@app.on_event("startup")
+async def _backfill_subscription_payment_status():
+    """One-time (idempotent): give every old subscription_history row a
+    payment status. Online → paid; ₹0 → free; manual paid-plan rows →
+    pending so the Super Admin verifies them before they count as income."""
+    n = 0
+    async for h in db.subscription_history.find({"paymentStatus": {"$exists": False}}):
+        price = float(h.get("price") or 0)
+        if h.get("source") == "razorpay":
+            upd = {"paymentStatus": "paid", "amountDue": price, "amountPaid": price,
+                   "paidAt": str(h.get("at") or now_iso())[:10],
+                   "paymentMode": "Online (Razorpay)", "paymentRef": h.get("paymentId")}
+        elif price == 0:
+            upd = {"paymentStatus": "free", "amountDue": 0.0, "amountPaid": 0.0}
+        else:
+            upd = {"paymentStatus": "pending", "amountDue": price, "amountPaid": 0.0,
+                   "paymentNote": "Old manual entry — verify and mark as paid"}
+        await db.subscription_history.update_one({"id": h["id"]}, {"$set": upd})
+        n += 1
+    if n:
+        logger.info("Subscription payment status back-fill: %d rows", n)
+
+
 
 
 @app.middleware("http")

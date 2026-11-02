@@ -50,12 +50,16 @@ import {
 } from "../src/SubscriptionManager";
 import { PermissionModal } from "../src/PermissionModal";
 import { TenantBusinessCard } from "../src/TenantBusinessCard";
+import { newPayInput, PaymentFields, payToApi, type PayInput } from "../src/PaymentFields";
 import {
   matchesQuery,
   subBucket,
   UserSearchFilter,
   type SubFilter,
 } from "../src/UserSearchFilter";
+
+const fmtDmy = (d: Date) =>
+  `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 
 const ROLE_OPTIONS: { value: UserRole; label: string; hint: string }[] = [
   {
@@ -132,6 +136,7 @@ export default function UsersScreen() {
     businessType?: string;
     gmail?: string;
     plan?: string;
+    payment?: string;
   }>({});
   // New-Admin fields (Super Admin → Add User → Role Admin) — same details
   // the self-Registration page collects.
@@ -142,6 +147,7 @@ export default function UsersScreen() {
   const [showPin2, setShowPin2] = useState(false);
   const [gmail, setGmail] = useState("");
   const [planKey, setPlanKey] = useState("");
+  const [payIn, setPayIn] = useState<PayInput>(newPayInput());
   const [planOpen, setPlanOpen] = useState(false);
   const [plans, setPlans] = useState<SubPlanInfo[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
@@ -311,6 +317,7 @@ export default function UsersScreen() {
     setBizType("");
     setGmail("");
     setPlanKey("");
+    setPayIn(newPayInput());
     setErrors({});
     setFormOpen(false);
     if (editId) router.setParams({ editId: undefined as any });
@@ -334,6 +341,10 @@ export default function UsersScreen() {
       if (!bizType) errs.businessType = "Select business type";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail.trim())) errs.gmail = "Enter a valid Gmail id";
       if (!chosenPlan) errs.plan = "Select a subscription plan";
+      else {
+        const pr = payToApi(payIn, chosenPlan.price);
+        if (pr.error) errs.payment = pr.error;
+      }
     }
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -396,6 +407,7 @@ export default function UsersScreen() {
               action: "assign",
               plan: planKey,
               reason: "Created by Super Admin",
+              ...(payToApi(payIn, chosenPlan?.price).body || {}),
             });
           } catch (e: any) {
             toast.show(
@@ -833,6 +845,24 @@ export default function UsersScreen() {
                 }}
                 error={errors.plan}
               />
+            ) : null}
+            {newAdminForm && chosenPlan ? (
+              <>
+                <Text style={styles.planDates} testID="user-plan-dates">
+                  Start {fmtDmy(new Date())} · Expiry{" "}
+                  {fmtDmy(new Date(Date.now() + (chosenPlan.days || 0) * 86_400_000))}
+                </Text>
+                <PaymentFields
+                  testIDPrefix="user-pay"
+                  value={payIn}
+                  onChange={(v) => {
+                    setPayIn(v);
+                    setErrors((e) => ({ ...e, payment: undefined }));
+                  }}
+                  price={chosenPlan.price}
+                />
+                {errors.payment ? <Text style={styles.payErr}>{errors.payment}</Text> : null}
+              </>
             ) : null}
             <Field
               testID="user-pin"
@@ -1873,6 +1903,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   listCount: { fontSize: 12, fontWeight: "700", color: colors.muted },
+  planDates: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary, marginBottom: spacing.sm },
+  payErr: { fontSize: 12, color: colors.error, marginTop: -spacing.sm, marginBottom: spacing.sm },
   noMatch: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },
   noMatchText: { fontSize: 14, fontWeight: "700", color: colors.onSurfaceSecondary },
   sectionHeader: {

@@ -354,8 +354,58 @@ export type SubscriptionAction =
   | "toggle_auto";
 export const apiUpdateUserSubscription = (
   userId: string,
-  body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean; reason?: string },
+  body: { action: SubscriptionAction; plan?: string; autoDisable?: boolean; reason?: string } & SubPaymentInput,
 ) => api.post<any>(`/users/${userId}/subscription`, body);
+
+export type SubPaymentInput = {
+  paymentStatus?: string;
+  paymentAmount?: number;
+  paymentDate?: string;
+  paymentMode?: string;
+  paymentRef?: string;
+};
+export type SubPaymentRow = {
+  id: string;
+  userId: string;
+  userName?: string;
+  phone?: string;
+  businessName?: string;
+  action: string;
+  plan?: string;
+  planName?: string;
+  price?: number;
+  days?: number;
+  at: string;
+  source?: string;
+  paymentStatus: "paid" | "pending" | "free" | "refunded";
+  amountDue?: number;
+  amountPaid?: number;
+  paidAt?: string;
+  paymentMode?: string;
+  paymentRef?: string | null;
+  paymentNote?: string;
+  refundAmount?: number;
+  refundReason?: string;
+  refundedAt?: string;
+};
+export type SubPaymentSummary = {
+  total: number;
+  received: number;
+  receivedCount: number;
+  pending: number;
+  pendingCount: number;
+  refunded: number;
+  activeSubscriptions: number;
+};
+export const apiSubPaymentsSummary = () => api.get<SubPaymentSummary>("/subscription-payments/summary");
+export const apiSubPayments = (status?: string) =>
+  api.get<{ items: SubPaymentRow[] }>(`/subscription-payments${status ? `?status=${status}` : ""}`);
+export const apiSubPaymentMarkPaid = (
+  id: string,
+  body: { amount?: number; date?: string; mode?: string; reference?: string },
+) => api.post<SubPaymentRow>(`/subscription-payments/${id}/mark-paid`, body);
+export const apiSubPaymentRefund = (id: string, body: { amount: number; reason: string; date?: string }) =>
+  api.post<SubPaymentRow>(`/subscription-payments/${id}/refund`, body);
 
 // Subscription plan catalogue (managed by the Super Admin). Registration
 // gets only enabled plans; `all=true` (Super Admin) includes hidden ones.

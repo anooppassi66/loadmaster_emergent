@@ -4615,3 +4615,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Switch Tenant Popup Redesign (Jun 2026)
 - src/TenantSwitchSheet.tsx: avatar + name + business + mobile, pin/unpin (saved on account via PATCH /api/me/pinned-tenants → users.pinnedTenantIds, cached in AsyncStorage), PINNED section on top, search, checkmark on selected. Tested iteration 226.
 - GET /api/me now prefers Bearer session; trustedDevices stripped when identity is header-only.
+
+## Subscription Payments Ledger & Income Audit (Jun 2026)
+- subscription_history = single ledger (online/manual/trial) with paymentStatus paid|pending|free|none|refunded, amountDue/amountPaid/paidAt/paymentMode/paymentRef/refund*.
+- Manual assign/renew/extend take payment fields; plan "change" = no income. Startup backfill: razorpay→paid, ₹0→free, old manual→pending (verify).
+- APIs: GET /subscription-payments(/summary), POST /{id}/mark-paid, POST /{id}/refund (income-only). /subscription-revenue = net received by paid month, session-only.
+- UI: PaymentFields (Add Admin + Subscription Manager), dashboard 4 tiles (Total/Received/Pending/Active), /payments ledger with filters, Mark Paid, Refund, Online Links. Tested iteration 227.

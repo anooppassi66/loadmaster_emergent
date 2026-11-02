@@ -35,6 +35,7 @@ import {
 import { setUserDisabled, updateUser, updateUserSubscription } from "./store";
 import { PermissionModal } from "./PermissionModal";
 import { apiGetSubscriptionPlans, apiSubscriptionHistory, plansForBiz, type SubPlanInfo } from "./api";
+import { newPayInput, PaymentFields, payToApi, type PayInput } from "./PaymentFields";
 import { useToast } from "./Toast";
 
 type SubStatus = "none" | "active" | "expired" | "disabled";
@@ -120,6 +121,7 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
   // Live plan catalogue (Super Admin's own names/prices) for the picker.
   const [catalog, setCatalog] = useState<SubPlanInfo[]>([]);
   const [reason, setReason] = useState("");
+  const [payIn, setPayIn] = useState<PayInput>(newPayInput());
   const [history, setHistory] = useState<any[]>([]);
   const uid = user?.id;
   const loadHistory = useCallback(() => {
@@ -176,14 +178,26 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
       toast.show("Enter a reason for this manual extension", "error");
       return;
     }
+    let payBody = {};
+    if (action === "assign" || action === "extend" || action === "renew") {
+      const price = catalog.find((c) => c.key === body.plan)?.price;
+      const pr = payToApi(payIn, price);
+      if (pr.error) {
+        toast.show(pr.error, "error");
+        return;
+      }
+      payBody = pr.body || {};
+    }
     setBusy(true);
     try {
       const next = await updateUserSubscription(user.id, {
         action,
         ...body,
+        ...payBody,
         ...(action === "toggle_auto" ? {} : { reason: reason.trim() || undefined }),
       } as any);
       setReason("");
+      setPayIn(newPayInput());
       loadHistory();
       onChanged(next);
       if (action === "toggle_auto") {
@@ -322,6 +336,9 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                         {String(h.startAt || "").slice(0, 10)} → {String(h.expiresAt || "").slice(0, 10)} ·{" "}
                         {h.source === "razorpay" ? `Paid online${h.paymentId ? ` (${h.paymentId})` : ""}` : `Manual ${h.action}`}
                         {h.reason ? ` · ${h.reason}` : ""}
+                        {h.paymentStatus && h.paymentStatus !== "none"
+                          ? ` · ${h.paymentStatus === "paid" ? `Paid ₹${Math.round(h.amountPaid || 0).toLocaleString("en-IN")}${h.paymentMode ? ` (${h.paymentMode})` : ""}` : h.paymentStatus === "pending" ? "Payment Pending" : h.paymentStatus === "refunded" ? "Refunded" : "Free"}`
+                          : ""}
                       </Text>
                     </View>
                   </View>
@@ -665,6 +682,11 @@ export function SubscriptionManager({ visible, user, onClose, onChanged }: Props
                   placeholderTextColor={colors.muted}
                   style={styles.reasonInput}
                 />
+                {planPickerFor !== "change" ? (
+                  <PaymentFields testIDPrefix="sub-pay" value={payIn} onChange={setPayIn} price={undefined} />
+                ) : (
+                  <Text style={styles.historySub}>Plan change only — no new income is recorded.</Text>
+                )}
                 {(catalog.length
                   ? plansForBiz(catalog, user?.businessType).map((c) => ({
                       key: c.key,
