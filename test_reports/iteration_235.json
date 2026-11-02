@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only test of the label on the second button in the Add Trip success popup. Admin Ravi (9666505054/2288, device e2e-test-device-1), viewport 390x844. GST customer Raky (customerType gst, GSTIN set) -> Save -> popup 'Trip Added Successfully!' shows trip-save-invoice 'Create INV' (150x48; text scrollWidth 80 = clientWidth 80, so not truncated) and trip-save-ok 'View Ledger' (91=91). The page contains no 'Create BOS' or 'Create Invoice' text. PASS. Non-GST customer Avanthika (non_gst) -> trip-save-invoice 'Create BOS' (86=86, not truncated) plus 'View Ledger'. No 'Create INV' or 'Create Invoice'. PASS. Create INV -> /customer/<Raky> auto-opens the sheet 'Convert to GST Invoice' (2.5% CGST + 2.5% SGST, INV-076, GST 5%, only the new trip ticked). PASS. Create BOS -> /customer/<Avanthika> auto-opens 'Convert to Bill of Supply · No GST' (BOS-005, GST 0, '1 trip selected' = the new trip, older uninvoiced trips unticked). PASS. View Ledger for both customer types opens that customer's ledger with no convert sheet. PASS. 4/4 flows pass. I did not tap Create & Send / Save Draft, so the real invoice counters stayed unchanged (INV 75, BOS 4); that part is unchanged behaviour already verified in iteration 217. All 4 test trips were deleted (200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/i235_lib.py", "/app/backend/tests/iter235_helper.py"],
+  "action_items": [
+    "(Minor/optional) add-trip.tsx:1990 uses only isGstCustomer(customer) for the label. The ledger convert sheet (customer/[id].tsx:983-986) also forces a Bill of Supply when business settings gstRegistered === false. So for a non-GST-registered business, a GST customer would see 'Create INV' but get a BOS sheet. Use the same rule (customer GST AND business gstRegistered) for the label if that tenant setup is possible.",
+    "(Minor/optional) If the customers list has not loaded or the customer is missing from it, customers.find() returns undefined and the label falls back to 'Create BOS' even for a GST customer."
+  ],
+  "critical_code_review_comments": [
+    "The label logic (add-trip.tsx:1990) is correct for the requested rule and the button action is unchanged (onSavePopupOk(true) -> markConvertTrip -> ledger auto-opens the convert sheet).",
+    "Small difference from the ledger: business gstRegistered is not included in the label decision (see action_items)."
+  ],
+  "updated_files": ["/app/backend/tests/iter235_helper.py (new helper, Ravi variant of iter217_helper.py)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created 4 trips during the UI flows (Raky tmvzocpia60jjc3, tmvzodwa78uq2cm; Avanthika tmvzodjih9rpkz0 DC1043, tmvzoe8nx0pfci2 DC1044). All deleted. No invoices were created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ravi's customers: Raky mvrhkqbz-emnml7k (gst), Avanthika mvmao24v-fo9x7gt (non_gst), Twins mvlxy911-bn785vg (non_gst). /tmp/i235_lib.py: do_login(page) and fill_trip(page, cust_id, rate). fill_trip picks the first material, the first driver and the first non-'__type_new__' site option, and sets purchase qty/rate 1/1000 (purchase fields are required) and sale qty 1. Helper: EXPO_PUBLIC_BACKEND_URL=... python3 /app/backend/tests/iter235_helper.py info | recent <cid> | del trips:<id>. The convert sheet's INV/BOS number is only a peek; counters move only on Create & Send / Save Draft.",
+  "rca_of_issue": ""
+}

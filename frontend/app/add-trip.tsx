@@ -62,6 +62,7 @@ import { consumeLastAdded } from "../src/pickerHints";
 import { getCurrentCoordsDetailed, reverseGeocodeCoords, coordsLabel, haversineKm } from "../src/geo";
 import { LocationPickerModal } from "../src/LocationPickerModal";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import { isGstCustomer } from "../src/CustomerDetailsCard";
 
 
 type Errors = Partial<Record<
@@ -105,6 +106,11 @@ export default function AddTripScreen() {
   const editing = !!params.editId;
 
   const [customers, setCustomers] = useState<Customer[]>([]);
+  // Non-GST business → every bill is a Bill of Supply (same cache the ledger uses).
+  const [bizNonGst, setBizNonGst] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem("gsm:gstRegistered").then((v) => setBizNonGst(v === "0")).catch(() => {});
+  }, []);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -1986,7 +1992,7 @@ export default function AddTripScreen() {
                 },
                 // Billable trip (sale entered, admin) → one tap to invoice it.
                 ...(customerId && !editing && !isSupervisor && !isLoadingStep
-                  ? [{ label: "Create Invoice", tone: "cancel" as const, onPress: () => onSavePopupOk(true), testID: "trip-save-invoice" }]
+                  ? [{ label: !bizNonGst && isGstCustomer(customers.find((c) => c.id === customerId)) ? "Create INV" : "Create BOS", tone: "cancel" as const, onPress: () => onSavePopupOk(true), testID: "trip-save-invoice" }]
                   : []),
               ]
             : saveModal === "error"

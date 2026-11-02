@@ -4635,3 +4635,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Invoices row → Customer ledger (Jun 2026)
 - Row tap → /customer/{customerId}?highlight=<inv>&summary=<inv> opens ledger + src/InvoiceSummarySheet.tsx (amount, received, due, status, linked payments, Record Payment, Edit). Unlinked invoice → actions menu. Row ⋮ (qh-more-btn-<id>) → actions menu. Delete blocked when credit notes exist (UI + DELETE /api/quotes).
+
+## Add Trip success popup label (Jun 2026)
+- trip-save-invoice label: 'Create INV' for GST customer (isGstCustomer) on GST business, else 'Create BOS'. Tested iteration 235.
