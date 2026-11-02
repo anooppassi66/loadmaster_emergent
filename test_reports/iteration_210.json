@@ -1,0 +1,21 @@
+{
+  "summary": "Tested the picker 'Add New' label rename in the UI at a 375x667 mobile viewport, logged in as admin Task. Add Trip Customer/Material/Vehicle/Driver pickers show '+ Add New Customer/Material/Vehicle/Driver'. Add Payment customer picker shows '+ Add New Customer' and Add Expense driver picker shows '+ Add New Driver'. Each button navigates to the right add screen with pickerReturn=1. On Create Invoice, quote-cust-add-new reads '+ Add New Customer' and goes to /add-customer?type=gst&pickerReturn=1. quote-mat-add-new reads '+ Add New Material' and goes to /add-material?pickerReturn=1. 16/16 checks passed. Two quote label asserts first failed only because inner_text includes the Ionicons glyph on its own line; the visible text is correct. No data was created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Pickers", "issues": ["Minor, existed before this change: Create Invoice shows 'Add New' as a green row at the top (headerAction), while every other picker shows it as a blue button at the bottom (picker-add-new). The look differs between screens."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Picker.tsx:237 builds the label from the title with the regex ^(Select|Pick|Choose)\\s+. Other titles therefore produce '+ Add New Loading Point' (add-trip 'Select Loading Point'), '+ Add New Customer' / '+ Add New Material' (create-new-trip and customer-report 'Pick ...'). All of these are fine. If someone later adds onAddNew to a picker whose title doesn't start with one of those verbs (e.g. 'Site Location'), the label becomes '+ Add New Site Location', which is still acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, go to /login, fill login-phone/login-pin, tap login-submit. Move between screens with history.pushState + popstate (/add-trip, /add-payment, /add-expense, /quote?type=invoice). Use ':visible' selectors. Picker triggers: add-trip-customer/material/vehicle/driver, add-payment-customer, add-expense-driver, quote-cust-picker, quote-line-0-mat-pick. For headerAction labels, use a contains check (an icon glyph is included in inner_text)."
+}

@@ -136,6 +136,7 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-name"
             label="Material Name"
+            icon="cube-outline"
             placeholder="Material or product name"
             value={name}
             onChangeText={(t) => {
@@ -148,6 +149,7 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-hsn"
             label="HSN Code (Optional)"
+            icon="barcode-outline"
             placeholder="Enter HSN Code"
             value={hsn}
             onChangeText={setHsn}
@@ -156,6 +158,7 @@ export default function AddMaterialScreen() {
           <Field
             testID="add-material-desc"
             label="Description (Optional)"
+            icon="document-text-outline"
             placeholder="Enter material description"
             value={desc}
             onChangeText={(t) => setDesc(t.slice(0, 120))}

@@ -233,7 +233,9 @@ export function PickerModal({
             }}
             style={styles.addNew}
           >
-            <Text style={styles.addNewText}>+ Add New</Text>
+            <Text style={styles.addNewText}>
+              {`+ Add New ${title.replace(/^(Select|Pick|Choose)\s+/i, "")}`}
+            </Text>
           </Pressable>
         ) : null}
       </View>

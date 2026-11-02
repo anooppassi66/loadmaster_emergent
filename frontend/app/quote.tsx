@@ -1439,7 +1439,7 @@ export default function QuoteScreen() {
         onClose={() => setShowCust(false)}
         title="Select Customer"
         headerAction={{
-          label: "Add New",
+          label: "+ Add New Customer",
           testID: "quote-cust-add-new",
           icon: <Ionicons name="add" size={18} color={colors.success} />,
           onPress: () => {
@@ -1458,7 +1458,7 @@ export default function QuoteScreen() {
           }))}
         emptyText={
           isBos
-            ? "No customers yet. Tap Add New to create one."
+            ? "No customers yet. Tap Add New Customer to create one."
             : "No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
         }
         onSelect={(id) => {
@@ -1483,7 +1483,7 @@ export default function QuoteScreen() {
         onClose={() => setPickerLineIdx(null)}
         title="Select Material"
         headerAction={{
-          label: "Add New",
+          label: "+ Add New Material",
           testID: "quote-mat-add-new",
           icon: <Ionicons name="add" size={18} color={colors.success} />,
           onPress: () => {
@@ -1497,7 +1497,7 @@ export default function QuoteScreen() {
           label: m.name,
           ...(m.hsn ? { hint: `HSN ${m.hsn}` } : {}),
         }))}
-        emptyText="No materials yet. Tap Add New to create one, or type the item name directly in the field."
+        emptyText="No materials yet. Tap Add New Material to create one, or type the item name directly in the field."
         onSelect={(id) => {
           if (pickerLineIdx !== null) {
             {
