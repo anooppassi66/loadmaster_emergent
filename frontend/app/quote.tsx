@@ -12,6 +12,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Switch,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -97,7 +98,7 @@ function addDaysIso(iso: string, days: number): string {
 export default function QuoteScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ editId?: string; copyId?: string; type?: string; customerId?: string }>();
+  const params = useLocalSearchParams<{ editId?: string; copyId?: string; type?: string; customerId?: string; bos?: string }>();
   const startAsInvoice = params.type === "invoice";
   const toast = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -178,7 +179,10 @@ export default function QuoteScreen() {
     gstRegistered: true,
   });
   // Saved record's own flag wins when editing (null = new document).
-  const [bosRecord, setBosRecord] = useState<boolean | null>(null);
+  // "+ New → Bill of Supply" opens with BOS already on.
+  const [bosRecord, setBosRecord] = useState<boolean | null>(
+    params.type === "invoice" && params.bos === "1" ? true : null,
+  );
   // Non-GST-registered business → invoices become a Bill of Supply
   // (own BOS-### series, no GST on lines/PDF, any customer allowed).
   const isBos =
@@ -290,9 +294,11 @@ export default function QuoteScreen() {
     setCustomerId(c.id);
     setBillToName(c.name);
     setBillToGstin(c.gstin || "");
+    // Customer without a GSTIN → this invoice must be a Bill of Supply.
+    if (params.type === "invoice" && !(c.gstin || "").trim()) setBosRecord(true);
     const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
     if (st) setPlaceOfSupply(gstStateLabel(st));
-  }, [customers, params.customerId, params.editId, params.copyId]);
+  }, [customers, params.customerId, params.editId, params.copyId, params.type]);
 
   // Back from Bill To → Add New: refresh customers and auto-pick the new
   // one (only if it has a GSTIN — GST invoices need one).
@@ -352,7 +358,7 @@ export default function QuoteScreen() {
         const scope = await getMyAdminScope();
         const r = await apiPeekDocNumbers(scope);
         const isInv = params.type === "invoice";
-        const bos = isInv && !biz.gstRegistered;
+        const bos = isInv && (bosRecord ?? !biz.gstRegistered);
         const next = (bos ? r.bosCounter || 0 : isInv ? r.invoiceCounter : r.quoteCounter) + 1;
         const label = `${bos ? "BOS" : isInv ? "INV" : "QT"}-${String(next).padStart(3, "0")}`;
         setDocNumber((prev) =>
@@ -365,7 +371,7 @@ export default function QuoteScreen() {
            user sees). */
         try {
           const isInv = params.type === "invoice";
-          const prefix = isInv ? (biz.gstRegistered ? "INV" : "BOS") : "QT";
+          const prefix = isInv ? ((bosRecord ?? !biz.gstRegistered) ? "BOS" : "INV") : "QT";
           const qs = await listQuotes({ includeVoid: true, includeDraft: true });
           const re = new RegExp(`^${prefix}-?0*(\\d+)$`, "i");
           const max = qs.reduce((m, q) => {
@@ -381,7 +387,7 @@ export default function QuoteScreen() {
         }
       }
     })();
-  }, [params.editId, params.copyId, params.type, biz.gstRegistered]);
+  }, [params.editId, params.copyId, params.type, biz.gstRegistered, bosRecord]);
 
   // Load an existing quote for edit or copy
   useEffect(() => {
@@ -940,6 +946,33 @@ export default function QuoteScreen() {
         >
           {/* Document number — pre-filled with the next number, editable.
               Left untouched → the server assigns it atomically on save. */}
+          {isInvoiceDoc && biz.gstRegistered && !editingId ? (
+            <View style={styles.bosToggleRow} testID="quote-bos-toggle-row">
+              <Ionicons name="document-text-outline" size={18} color={isBos ? colors.brandPrimary : colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bosToggleTitle}>Bill of Supply (no GST)</Text>
+                <Text style={styles.bosToggleHint}>For exempt goods or non-GST customers · BOS series</Text>
+              </View>
+              <Switch
+                testID="quote-bos-toggle"
+                value={isBos}
+                onValueChange={(v) => {
+                  if (!v && customerId && !(billToGstin || "").trim()) {
+                    toast.show(`${billToName} has no GSTIN — a Tax Invoice needs a GST customer.`, "error");
+                    return;
+                  }
+                  setBosRecord(v);
+                }}
+                trackColor={{ true: colors.brandPrimary, false: colors.border }}
+              />
+            </View>
+          ) : null}
+          {isBos ? (
+            <View style={styles.bosBadge} testID="quote-bos-badge">
+              <Ionicons name="document-text" size={13} color={colors.brandPrimary} />
+              <Text style={styles.bosBadgeText}>BILL OF SUPPLY · GST not charged</Text>
+            </View>
+          ) : null}
           <CollapsibleSection
             testID="quote-details"
             icon="document-text-outline"
@@ -1569,6 +1602,32 @@ function Row({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
+  bosToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: spacing.md,
+    minHeight: 56,
+  },
+  bosToggleTitle: { fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  bosToggleHint: { fontSize: 11, color: colors.muted, fontWeight: "600", marginTop: 2 },
+  bosBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.brandTertiary,
+    marginBottom: spacing.md,
+  },
+  bosBadgeText: { fontSize: 11, fontWeight: "800", color: colors.brandPrimary, letterSpacing: 0.4 },
   lineCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

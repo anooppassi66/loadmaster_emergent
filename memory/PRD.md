@@ -4621,3 +4621,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Manual assign/renew/extend take payment fields; plan "change" = no income. Startup backfill: razorpay→paid, ₹0→free, old manual→pending (verify).
 - APIs: GET /subscription-payments(/summary), POST /{id}/mark-paid, POST /{id}/refund (income-only). /subscription-revenue = net received by paid month, session-only.
 - UI: PaymentFields (Add Admin + Subscription Manager), dashboard 4 tiles (Total/Received/Pending/Active), /payments ledger with filters, Mark Paid, Refund, Online Links. Tested iteration 227.
+
+## Bill of Supply workflow (Jun 2026)
+- Invoices page FAB 'New Bill' → sheet: Tax Invoice (GST biz only) / Bill of Supply (/quote?type=invoice&bos=1) / Quote. Type filter chips All Types / Tax Invoice / Bill of Supply.
+- quote.tsx: BOS toggle for GST businesses (new invoices), BOS badge, number preview follows BOS, customer without GSTIN forces BOS. Ledger BOS icon; statement PDF Type column.

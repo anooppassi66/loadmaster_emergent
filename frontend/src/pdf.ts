@@ -603,7 +603,7 @@ export function buildGstStatementHTML(input: {
       running = +(running + (Number(r.total) || 0)).toFixed(2);
       bodyRows.push(`<tr>
         <td>${esc(fmtDmy(r.date))}</td>
-        <td>Invoice</td>
+        <td>${/^BOS/i.test(r.number || "") ? "Bill of Supply" : "Tax Invoice"}</td>
         <td>${esc(formatInvNo(r.number))} - due on ${esc(fmtDmy(r.date))}</td>
         <td class="amt">${(Number(r.total) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
         <td class="amt"></td>

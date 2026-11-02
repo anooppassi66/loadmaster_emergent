@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only test of the Bill of Supply (BOS) workflow on the Invoices page, run as Admin Ravi (GST-registered business, business GSTIN still blank) at 390x844. All requested flows PASS. (1) /invoices: the FAB qh-fab-invoice is labelled 'New Bill' and opens qh-new-sheet with qh-new-tax, qh-new-bos and qh-new-quote-opt. The kind chips qh-kind-filter-all/tax/bos are shown. (2) qh-new-bos opens /quote?type=invoice&bos=1 with the header 'Create Bill of Supply', quote-bos-badge visible, doc number BOS-005 and no GST% field (HSN only). The customer picker lists all 3 customers, including the non-GST Twins and Avanthika. (3) qh-new-tax: the quote-bos-toggle-row is shown and the number starts as INV-076. Switching on gives BOS-006, the badge and the BOS header. Switching off with the GST customer Raky goes back to INV-076. Switching off with the non-GST Twins shows the toast 'Twins has no GSTIN — a Tax Invoice needs a GST customer.' and stays BOS. The Tax Invoice picker hides non-GST customers. (4) Saved BOS-005 (Twins, ₹2,000) was stored with billOfSupply=true and 0 CGST/SGST/IGST, and shows in the list with the BOS badge. Saved INV-076 (Raky, 5% GST, ₹2,100) shows with no badge. Filters: tax shows only INV-076, bos shows only BOS-005, all shows both. (5) Twins' ledger shows the row 'BILL OF SUPPLY · BOS 005' with the document icon, as a debit of −₹2,000. Raky's ledger shows 'GST INVOICE · INV 076'. (6) /quote?type=invoice&customerId=<Twins> switches to BOS (BOS-006 + badge). With Raky's customerId it stays INV-077. (7) Regressions: /quote shows 'Get Quote' and QT-002 with no toggle or badge. Editing BOS-005 shows 'Edit Invoice BOS-005' with the badge and no toggle. The customer-ledger convert flow code was not changed in this diff (only the ledger icon changed). (8) pdf.ts ~line 606: the statement Type column shows 'Bill of Supply' or 'Tax Invoice' based on the BOS number prefix (code review only). Cleanup: BOS-005 and INV-076 were deleted. invoiceCounter is back at 75 and bosCounter at 4 (bosCounter was reset directly in Mongo, because PATCH /business-settings ignores bosCounter). No deprecated Expo packages were seen in the changed files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices empty-state CTA", "issue": "When the list is empty, qh-create-first ('Create Invoice') goes straight to the Tax Invoice form and skips the new 'What do you want to create?' sheet. The user can still use the toggle, but this does not match the FAB.", "testID": "qh-create-first", "priority": "LOW"},
+      {"component": "Business-details-missing alert on BOS save", "issue": "Saving a Bill of Supply still warns 'Address, GSTIN will be blank on this invoice header'. QuotesList (line ~281) leaves GSTIN out of the missing-fields list for BOS records, but quote.tsx uses missingBizFields(s) without checking BOS. Reference: /app/frontend/app/quote.tsx:245", "testID": "quote-save-invoice-pdf", "priority": "LOW"},
+      {"component": "Unbilled-trips note on the BOS form", "issue": "For a non-GST customer, the BOS form note says 'use “Convert to GST Invoice” on the customer page'. The customer page actually shows 'Convert to Bill of Supply' for that customer.", "testID": "quote-unbilled-note", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "quote (BOS toggle row and badge)", "issues": ["The hint text 'For exempt goods or non-GST customers · BOS series' is 11px and the badge text is 11px. Both are small for mobile reading; 12–13px is suggested."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter228_bos_helper.py"],
+  "action_items": [
+    "(LOW) Route the empty-state qh-create-first button on the Invoices page to the same qh-new-sheet chooser.",
+    "(LOW) In quote.tsx, drop 'GSTIN' from bizMissing when isBos, to match QuotesList.",
+    "(LOW) For BOS, change the unbilled-trips note copy to say 'Convert to Bill of Supply'.",
+    "(LOW) The ledger label (customer/[id].tsx:1567) and the statement Type column (pdf.ts:606) use the 'BOS' number prefix instead of the record's billOfSupply flag. A BOS saved with a hand-typed number (e.g. INV-xxx typed before switching on the toggle, since numberTouchedRef keeps it) would be labelled 'GST Invoice' / 'Tax Invoice'. Suggested fix: use row.billOfSupply, falling back to the prefix.",
+    "(LOW) The form draft key is 'quote:invoice' for both Tax Invoice and BOS, and bosRecord is not saved in the draft. If a BOS draft with a non-GST customer is restored from the Tax Invoice entry, it could come back as a Tax Invoice with a non-GST customer. This was not reproduced in web testing, because the draft did not restore across page.goto.",
+    "(INFO) PATCH /business-settings does not accept bosCounter, so it can only be reset via Mongo."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx 1844 lines, QuotesList.tsx 1907 lines, customer/[id].tsx 4270 lines, pdf.ts 2517 lines: all are far over the 700-line limit and should be split.",
+    "The toggle guard reads billToGstin, which the user can edit. Clearing the GSTIN on a GST customer and then switching the toggle off is blocked correctly; typing a GSTIN for a non-GST customer allows a Tax Invoice (acceptable).",
+    "bizGst defaults to true before settings load, so for a non-GST business the qh-new-tax option could briefly appear if the FAB is tapped very early."
+  ],
+  "updated_files": ["/app/backend/tests/iter228_bos_helper.py (new helper: info/snapshot/cleanup)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (14/14 checks)"},
+  "seed_data_creation": "Created through the UI and then deleted: BOS-005 (Twins) and INV-076 (Raky). Counters restored to invoiceCounter=75 and bosCounter=4. The form draft was cleared from localStorage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi (9666505054/2288, deviceId e2e-test-device-1) has gstRegistered=true but an empty business GSTIN, so saving shows a 'Business details missing' alert: click the text 'Save Anyway'. Customers: Twins mvlxy911-bn785vg (non-GST, 11 unbilled trips), Avanthika mvmao24v-fo9x7gt (non-GST), Raky mvrhkqbz-emnml7k (GSTIN). Ravi has 0 quotes or invoices at baseline. Line inputs: quote-line-0-mat/qty/rate; HSN/GST are behind quote-line-0-tax-toggle. Picker options use picker-option-<id>. Run 'python iter228_bos_helper.py snapshot' before and 'cleanup' after; bosCounter has to be reset in Mongo (business_settings)."
+}

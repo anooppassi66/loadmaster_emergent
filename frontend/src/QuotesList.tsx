@@ -92,6 +92,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   // the Customer Ledger so both pages always agree.
   const [payStatus, setPayStatus] = useState<Map<string, DebitStatus>>(new Map());
   const [payFilter, setPayFilter] = useState<PayFilter>("all");
+  // Invoices page: Tax Invoice vs Bill of Supply filter + "+ New" chooser.
+  const [kindFilter, setKindFilter] = useState<"all" | "tax" | "bos">("all");
+  const [newOpen, setNewOpen] = useState(false);
+  const [bizGst, setBizGst] = useState(true);
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
   const [allTrips, setAllTrips] = useState<Trip[]>([]);
@@ -182,6 +186,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       cacheGstLock((s as any).gstLockedUntil);
       setBizMissing(missingBizFields(s));
       setBizLoaded(true);
+      setBizGst(s.gstRegistered !== false);
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || "",
@@ -228,6 +233,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       if (effectiveType !== "all" && it.documentType !== effectiveType)
         return false;
       if (fixedType === "invoice") {
+        if (kindFilter === "bos" && !it.billOfSupply) return false;
+        if (kindFilter === "tax" && it.billOfSupply) return false;
         if (payFilter === "void") return !!it.voided;
         if (payFilter === "draft") return !it.voided && isDraftInvoice(it);
         if (payFilter === "ewb") {
@@ -256,7 +263,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     // Invoices page: unsent drafts are pinned to the top so they're never lost.
     if (fixedType !== "invoice") return out;
     return [...out.filter(isDraftInvoice), ...out.filter((x) => !isDraftInvoice(x))];
-  }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus]);
+  }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus, kindFilter]);
 
   const draftCount = useMemo(
     () => (fixedType === "invoice" ? items.filter((x) => !x.voided && isDraftInvoice(x)).length : 0),
@@ -602,7 +609,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 testID="qh-eway-bills"
                 onPress={() => router.push("/eway-bills" as any)}
                 hitSlop={8}
-                style={styles.headerInvBtn}
+                style={[styles.headerInvBtn, styles.headerEwbBtn]}
               >
                 <Ionicons name="car-outline" size={16} color="#fff" />
                 <Text style={styles.headerNewBtnText}>E-Way</Text>
@@ -668,6 +675,24 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </View>
         )}
         {fixedType === "invoice" ? (
+          <>
+          <View style={styles.statusFilterRow}>
+            {(["all", "tax", "bos"] as const).map((k) => (
+              <Pressable
+                key={k}
+                testID={`qh-kind-filter-${k}`}
+                onPress={() => setKindFilter(k)}
+                style={[styles.statusChip, kindFilter === k && styles.statusChipActive]}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[styles.statusChipText, kindFilter === k && styles.statusChipTextActive]}
+                >
+                  {k === "all" ? "All Types" : k === "tax" ? "Tax Invoice" : "Bill of Supply"}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
           <View style={styles.statusFilterRow}>
             {(["all", "unpaid", "partial", "paid", "ewb", "void"] as const).map((s) => (
               <Pressable
@@ -685,6 +710,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
               </Pressable>
             ))}
           </View>
+          </>
         ) : (
         <View style={styles.statusFilterRow}>
           {(["all", "draft", "sent", "paid"] as const).map((s) => (
@@ -1210,14 +1236,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         {fixedType !== "quote" ? (
           <Pressable
             testID="qh-fab-invoice"
-            onPress={() => router.push("/quote?type=invoice")}
+            onPress={() => (fixedType === "invoice" ? setNewOpen(true) : router.push("/quote?type=invoice"))}
             style={({ pressed }) => [
               styles.fabInv,
+              fixedType === "invoice" && styles.fabNewBill,
               pressed && { opacity: 0.85 },
             ]}
           >
-            <Ionicons name="receipt-outline" size={18} color="#fff" />
-            <Text style={styles.fabText}>Create Invoice</Text>
+            <Ionicons name={fixedType === "invoice" ? "add" : "receipt-outline"} size={18} color="#fff" />
+            <Text style={styles.fabText}>{fixedType === "invoice" ? "New Bill" : "Create Invoice"}</Text>
           </Pressable>
         ) : null}
         {fixedType !== "invoice" ? (
@@ -1235,6 +1262,47 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </Pressable>
         ) : null}
       </View>
+
+      <ActionSheet
+        testID="qh-new-sheet"
+        visible={newOpen}
+        onClose={() => setNewOpen(false)}
+        actions={[
+          ...(bizGst
+            ? [{
+                key: "tax",
+                label: "Create Invoice",
+                ionicon: "receipt-outline",
+                tone: "brand" as const,
+                testID: "qh-new-tax",
+                onPress: () => {
+                  setNewOpen(false);
+                  router.push("/quote?type=invoice");
+                },
+              }]
+            : []),
+          {
+            key: "bos",
+            label: "Bill of Supply",
+            ionicon: "document-text-outline",
+            testID: "qh-new-bos",
+            onPress: () => {
+              setNewOpen(false);
+              router.push("/quote?type=invoice&bos=1" as any);
+            },
+          },
+          {
+            key: "quote",
+            label: "Create Quotation",
+            ionicon: "chatbox-ellipses-outline",
+            testID: "qh-new-quote-opt",
+            onPress: () => {
+              setNewOpen(false);
+              router.push("/quote");
+            },
+          },
+        ]}
+      />
 
       <ActionSheet
         testID="qh-menu-sheet"
@@ -1773,6 +1841,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.35)",
   },
+  // Invoices page E-Way button — navy blue (no green).
+  headerEwbBtn: { backgroundColor: colors.onBrandSecondary },
   headerInvBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1816,6 +1886,8 @@ const styles = StyleSheet.create({
     position: "relative",
     right: 0,
   },
+  // Invoices page "New Bill" — same blue as Customer Details "New Invoice".
+  fabNewBill: { backgroundColor: colors.brandPrimary },
   fabInv: {
     flexDirection: "row",
     alignItems: "center",

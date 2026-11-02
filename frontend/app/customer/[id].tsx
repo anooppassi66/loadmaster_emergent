@@ -1567,7 +1567,9 @@ export default function CustomerLedgerScreen() {
                   typeLabel = (row.number || "").toUpperCase().startsWith("BOS")
                     ? "Bill of Supply"
                     : "GST Invoice";
-                  typeIcon = "receipt-outline";
+                  typeIcon = (row.number || "").toUpperCase().startsWith("BOS")
+                    ? "document-text-outline"
+                    : "receipt-outline";
                 }
 
                 return (
