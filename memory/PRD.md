@@ -4605,3 +4605,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - All Trips draft popup: 'Approve & Publish' always opens Approve page (add-trip?editId); 'Edit Draft' opens plain edit (mode=edit → not approve mode, header 'Edit Draft', button 'Save Draft', stays draft).
 - Edit Draft/Approve keep saved sale qty/rate; admin draft card shows 'ready to approve' + sale amount + 'Sale' tag. Tested iteration_219.
 - Approve page hides Profit/Loss row until a sale rate is typed; Edit Draft can save without sale qty/rate (still required on Approve).
+- Edit Draft = purchase only (sale/total/POD hidden, saved values preserved); Approve page has sale+POD; after Approve & Publish → customer ledger with fade-in. Trips 'Created by' shows name + role (Admin/Driver/Supervisor).

@@ -663,18 +663,30 @@ export default function TripsScreen() {
    *  doesn't include the creator; time-only when no name is known. */
   const createdInfo = (t: Trip): string => {
     const uid = t.loadingByUserId || t.createdByUserId;
+    const u = users.find((x) => x.id === uid);
     const name =
-      users.find((u) => u.id === uid)?.name ||
+      u?.name ||
       t.loadingByName ||
       t.createdByName ||
       (uid && uid === me?.id ? me?.name : "") ||
       "";
+    // Role tag so "Created by" reads clearly: "Ravi (Driver)".
+    const role = u?.role || (uid && uid === me?.id ? me?.role : undefined) || (t.loadingByUserId ? "driver" : undefined);
+    const roleLabel =
+      role === "driver"
+        ? "Driver"
+        : role === "supervisor"
+          ? "Supervisor"
+          : role === "admin" || role === "super_admin"
+            ? "Admin"
+            : "";
+    const who = name ? (roleLabel ? `${name} (${roleLabel})` : name) : "";
     const dt = t.createdAt ? new Date(t.createdAt) : null;
     const when =
       dt && !isNaN(dt.getTime())
         ? `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}, ${((dt.getHours() + 11) % 12) + 1}:${String(dt.getMinutes()).padStart(2, "0")} ${dt.getHours() < 12 ? "AM" : "PM"}`
         : "";
-    return [name, when].filter(Boolean).join(" · ");
+    return [who, when].filter(Boolean).join(" · ");
   };
 
   const renderTripDetails = (t: Trip) => {

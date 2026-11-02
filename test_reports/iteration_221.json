@@ -1,0 +1,19 @@
+{
+  "summary": "Frontend test at 390x844 as admin Task, using TEST drafts seeded with the iter219 helper (T1 sale 12x500, T2 sale 0, purchase 10x300) plus a TEST driver-created draft from Paramesh. All requested flows PASSED. (1) Edit Draft (mode=edit, title 'Edit Draft', button 'Save Draft'): add-trip-qty, add-trip-rate, add-trip-amount and the POD field are NOT rendered, and there is no 'Sale Quantity', 'Total Amount' or 'POD' text. The purchase card shows Purchase Photos (Optional), Qty 10, Rate 300 and Total Cost ₹3,000. Changing the rate to 320 shows ₹3,200; Save Draft returns to /trips. DB check: purchaseRate=320, status=draft, sale qty 12 / rate 500 / amount 6000 unchanged. (2) Approve & Publish (no mode param, title 'Approve Trip'): shows the purchase card and the Sale card (qty prefilled 10, rate blank), Total Amount, Net Profit and POD Photos (Optional). Qty 11 x rate 450 auto-calculates ₹4,950. Tapping Approve & Publish shows the toast 'Trip approved & published ✅' and lands on /customer/<trip customer id>. The trip card shows the '✓ New' badge (trip-new-badge), which is gone after about 3 seconds. Browser back goes to /trips. DB: status=published, 11x450=4950, approvedByUserId=Task. (3) The draft popup trip-sheet-created reads 'Created by: Task (Admin) · 02/11/2026, 10:25 AM' for the admin-created draft. For the driver-created draft (loadingByUserId/createdByUserId = Paramesh) both the popup and the card footer read 'Paramesh (Driver) · ...'. The supervisor case was NOT tested: there is no supervisor user in Task's tenant. Per code review, the role label maps supervisor to 'Supervisor'. TEST data deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Customer Ledger after approve", "issues": ["About 2-3 seconds after the 'Trip approved & published ✅' toast, a second toast '📥 1 new trip synced' appears for the admin's own approval. It is redundant and may confuse users. Consider suppressing the sync toast for trips the current user just approved."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter219_draft_sale_prefill_helper.py"],
+  "action_items": ["Optional/minor: suppress the '1 new trip synced' toast right after the user's own Approve & Publish."],
+  "critical_code_review_comments": ["add-trip.tsx (2648 lines) and (tabs)/trips.tsx (2671 lines) are far over the 700-line guideline. Consider splitting them.", "MultiPhotoField only exposes suffixed testIDs (<id>-add, -count, -thumb-i). The base 'add-trip-pod-photo' / 'add-trip-purchase-photos' are not on any element. Use the '-add' suffix in tests."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_DraftNav Cust + 2 draft trips (helper) + 1 driver-created TEST draft (createdByUserId/loadingByUserId = Paramesh mvsxylqj-0kzdzd2). All deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use the iter219 helper seed/state/cleanup (env EXPO_PUBLIC_BACKEND_URL). Clicking the bottom 'Trips' tab: use get_by_text('Trips', exact=True).last ('text=Trips' matches 'Total Trips'). Task's tenant has a driver user Paramesh (mvsxylqj-0kzdzd2) and no supervisor. The photo field testIDs use suffixes (-add, -count)."
+}

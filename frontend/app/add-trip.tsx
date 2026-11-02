@@ -121,6 +121,10 @@ export default function AddTripScreen() {
     editing &&
     (existingStatus === "new" || existingStatus === "loading");
   const hideSale = isSupervisor || isLoadingStep;
+  // Edit Draft (admin, not approving): purchase side ONLY. Sale qty/rate,
+  // total and POD are entered on the Approve & Publish page. Their saved
+  // values stay untouched (state still carries them into the payload).
+  const isDraftEdit = editing && existingStatus === "draft" && !isApproveMode && !isSupervisor;
 
   const [customerId, setCustomerId] = useState<string | null>(
     params.customerId || null,
@@ -833,11 +837,9 @@ export default function AddTripScreen() {
     // missing weigh slip is flagged on the Trip Card ("Slip Missing")
     // instead of blocking the save.
     // Sale side only required when NOT hiding sale (i.e., admin/super_admin, or admin approving)
-    // Edit Draft (not approving) may be saved without sale details — the
-    // sale qty/rate are required only when the draft is approved.
-    const draftEditNoSale =
-      editing && existingStatus === "draft" && !isApproveMode && !(parseFloat(rate) > 0);
-    if (!hideSale && !draftEditNoSale) {
+    // Edit Draft has no sale fields — sale qty/rate are required only when
+    // the draft is approved.
+    if (!hideSale && !isDraftEdit) {
       const q = parseFloat(qty);
       const r = parseFloat(rate);
       if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
@@ -1087,6 +1089,14 @@ export default function AddTripScreen() {
         toast.success(
           `${isApproveMode ? "Trip approved & published ✅" : "Trip updated successfully"}${bhattaToast(bhatta)}`,
         );
+        // Approved → straight to that customer's Ledger, where the trip
+        // appears with the same fade-in + "✓ New" as a freshly added one.
+        if (isApproveMode && customerId) {
+          markNewTrip(params.editId);
+          if (params.customerId === customerId && router.canGoBack()) router.back();
+          else router.replace(`/customer/${customerId}` as any);
+          return;
+        }
         if (router.canGoBack()) router.back();
         else router.replace("/(tabs)/trips");
       } else {
@@ -1722,8 +1732,8 @@ export default function AddTripScreen() {
             ) : null}
           </PurchaseQuantityCard>
 
-          {/* Sale section — hidden for supervisors */}
-          {hideSale ? null : (
+          {/* Sale section — hidden for supervisors and on Edit Draft */}
+          {hideSale || isDraftEdit ? null : (
           <View style={styles.groupCard}>
             <View style={styles.saleBadgeRow}>
               <View style={[styles.groupBadge, { backgroundColor: colors.success }]}>
