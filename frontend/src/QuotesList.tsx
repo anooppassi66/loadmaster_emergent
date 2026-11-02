@@ -609,10 +609,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                 testID="qh-eway-bills"
                 onPress={() => router.push("/eway-bills" as any)}
                 hitSlop={8}
-                style={[styles.headerInvBtn, styles.headerEwbBtn]}
+                style={({ pressed }) => [styles.headerEwbBtn, pressed && { opacity: 0.85 }]}
               >
-                <Ionicons name="car-outline" size={16} color="#fff" />
-                <Text style={styles.headerNewBtnText}>E-Way</Text>
+                <Ionicons name="car-outline" size={16} color={colors.brandPrimary} />
+                <Text style={styles.headerEwbText}>E-Way Bill</Text>
               </Pressable>
             ) : null}
             {fixedType !== "quote" && fixedType !== "invoice" ? (
@@ -1841,8 +1841,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.35)",
   },
-  // Invoices page E-Way button — navy blue (no green).
-  headerEwbBtn: { backgroundColor: colors.onBrandSecondary },
+  // Invoices page E-Way Bill button — white pill, brand-blue icon + text
+  // so it reads clearly on the blue header.
+  headerEwbBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  headerEwbText: { color: colors.brandPrimary, fontWeight: "800", fontSize: 13 },
   headerInvBtn: {
     flexDirection: "row",
     alignItems: "center",
