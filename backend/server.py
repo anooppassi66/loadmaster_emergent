@@ -3547,8 +3547,13 @@ async def billing_webhook(request: Request):
 
 
 @api.get("/me")
-async def get_me(actor: Optional[Dict[str, Any]] = Depends(require_active_user)):
+async def get_me(
+    actor: Optional[Dict[str, Any]] = Depends(require_active_user),
+    sess: Optional[Dict[str, Any]] = Depends(session_user),
+):
     """Fresh copy of the signed-in user (subscription dates etc.)."""
+    if sess:
+        actor = sess
     if not actor:
         raise HTTPException(401, "Not signed in")
     out = serialize_user_public(actor)
@@ -3556,9 +3561,33 @@ async def get_me(actor: Optional[Dict[str, Any]] = Depends(require_active_user))
     # PIN data on it.
     out.pop("pin", None)
     out.pop("pinHash", None)
+    if not sess:
+        # Header-only identity can't prove who's asking — never leak the
+        # trusted-device ids (they skip 2FA at sign-in).
+        out.pop("trustedDevices", None)
+        out.pop("trustedDeviceMeta", None)
     out["subscriptionBlocked"] = await _blocked_reason(actor["id"])
     out["serverTime"] = now_iso()
     return out
+
+
+class PinnedTenantsIn(BaseModel):
+    ids: List[str] = []
+
+
+@api.patch("/me/pinned-tenants")
+async def set_pinned_tenants(
+    body: PinnedTenantsIn,
+    me: Optional[Dict[str, Any]] = Depends(session_user),
+):
+    """Super Admin's pinned tenants in the Switch Tenant popup (per account)."""
+    if not me:
+        raise HTTPException(401, "Please sign in again")
+    if me.get("role") != "super_admin":
+        raise HTTPException(403, "Only the Super Admin can pin tenants")
+    ids = list(dict.fromkeys(i for i in body.ids if isinstance(i, str) and i))[:200]
+    await db.users.update_one({"id": me["id"]}, {"$set": {"pinnedTenantIds": ids}})
+    return {"pinnedTenantIds": ids}
 
 
 @api.get("/subscription-revenue")

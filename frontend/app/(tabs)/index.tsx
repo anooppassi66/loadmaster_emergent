@@ -48,7 +48,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
-import { PickerModal } from "../../src/Picker";
+import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
 import { useAuth, hasAccess, hasRoleAtLeast } from "../../src/auth";
@@ -1074,21 +1074,12 @@ export default function HomeScreen() {
         ) : null}
       </ScrollView>
       {isSuperAdmin ? (
-        <PickerModal
+        <TenantSwitchSheet
           visible={showTenantPicker}
           onClose={() => setShowTenantPicker(false)}
-          title="Switch Tenant"
           selectedId={saDashboard ? "__sa_dashboard__" : activeTenant || "__all__"}
-          emptyText="No Admin users yet. Create one from Manage → Users."
-          options={[
-            { id: "__all__", label: "All Tenants (Super Admin view)" },
-            {
-              id: "__sa_dashboard__",
-              label: "Super Admin Dashboard",
-              hint: "Approvals, subscriptions, plans & tenants overview",
-            },
-            ...admins.map((a) => ({ id: a.id, label: a.name, hint: a.phone })),
-          ]}
+          admins={admins}
+          initialPinned={(me as any)?.pinnedTenantIds}
           onSelect={async (id) => {
             if (id === "__sa_dashboard__") {
               setSaDashboard(true);

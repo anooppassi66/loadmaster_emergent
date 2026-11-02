@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Super Admin Switch Tenant sheet (TenantSwitchSheet) and the pinned-tenants API. Backend: 7 of 8 pytest tests pass. Saving pins, deduplicating and dropping empty ids, reading them back through GET /me, clearing them, rejecting a bad body (422) and blocking an Admin (403) all work. One test fails: a request with no session gets 403 instead of the expected 401. Frontend, at 390x844, every requested flow passes. Rows show an initial avatar, bold name, business name with icon and the phone as +91 XXXXX XXXXX. Tapping the pin moves the row into PINNED, the header changes to OTHER TENANTS (n) and the tenant is not switched. Multiple pins keep their pin order. Pins survive closing and reopening the sheet, and also a page reload with the gsm:pinned_tenants cache cleared, so they are loaded from the account. Unpinning moves the row back to the alphabetical list. Search finds tenants by name (any letter case), business name, phone digits and the full +91 number; the two special rows are hidden while searching; a no-match message appears; the clear button works. Selecting Ravindar switches the tenant, closes the sheet, updates the Managing pill and gsm:active_tenant; on reopen his row has the checkmark and a light blue background (rgb 239,246,255). The All Tenants and Super Admin Dashboard rows still work, and tapping the backdrop closes the sheet. Cleanup is done: pinnedTenantIds is [] on the server and in the cache. Unrelated to this feature, I found an existing security problem: GET /api/me trusts the X-User-Id header with no session and returns the Super Admin's trustedDevices list, which can be used to skip 2FA.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/me", "issue": "EXISTING ISSUE (not part of this feature): the user is identified only from the X-User-Id header (require_active_user) with no session check. `curl /api/me -H 'X-User-Id: s1'` with no token returns the Super Admin's phone, gmail, trustedDevices and trustedDeviceMeta. The trusted device ids can be sent as deviceId to /api/signin to skip the 2FA OTP. Fix: require the Bearer session (session_user) and strip trustedDevices and trustedDeviceMeta from the response.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/me/pinned-tenants", "issue": "With no session it returns 403 'Only the Super Admin can manage subscription plans' instead of 401. _require_super is reused, so both the status and the message are wrong here. An Admin also gets the 'subscription plans' message. Fix: raise 401 when me is None and use a message about pinned tenants."},
+      {"endpoint": "PATCH /api/me/pinned-tenants", "issue": "Ids are not checked against real admin ids, so arbitrary strings and ids of deleted tenants are stored. The frontend hides them, so this is low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Pin toggle persistence", "issue": "togglePin sends the whole list on every tap with no ordering or debounce. Fast taps can send PATCH requests that finish out of order, and an older list may be saved last. Errors are swallowed (catch(() => {})), so if a save fails the pin shows as saved but disappears on the next open when the server copy replaces it. Debounce or queue the PATCH and show a toast on error.", "affected_testIDs": ["tenant-pin-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "TenantSwitchSheet", "issues": ["The pin button is 40x40 (52x52 counting hitSlop 6). This is acceptable, but the visible button is under 44pt.", "On web the search TextInput shows the browser's black focus outline inside the search box (web preview only)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_226_pinned_tenants.py", "/app/test_reports/pytest/pytest_iter226.xml"],
+  "action_items": [
+    "HIGH (existing issue): secure GET /api/me. Require the Bearer session instead of trusting X-User-Id, and never return trustedDevices or trustedDeviceMeta.",
+    "PATCH /api/me/pinned-tenants: return 401 when there is no session and use a message about pinned tenants instead of 'manage subscription plans'.",
+    "Optional: TenantSwitchSheet.togglePin should debounce or queue the PATCH and show a toast on failure."
+  ],
+  "critical_code_review_comments": [
+    "TenantSwitchSheet.tsx: on open, the AsyncStorage read and apiGetMeSilent run at the same time. If the cache read finishes after the server reply, the older cache value wins until the next open. Low risk.",
+    "Pins are stored as a list and every tap writes the whole list. A tap after a failed PATCH can quietly revert pins.",
+    "The code uses RN components and StyleSheet throughout, and testIDs are present for every interactive element. No deprecated Expo packages are used in the reviewed files."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_226_pinned_tenants.py"],
+  "success_rate": {"backend": "87.5% (7/8; the failure is no session getting 403 instead of 401)", "frontend": "100%"},
+  "seed_data_creation": "None. Pins were added during testing and removed afterwards; Super Admin pinnedTenantIds is [] again.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (not / — / opens Registration) with localStorage gsm:device_id=e2e-test-device-1. The switcher's testID is home-tenant-switcher. Tenant ids: Balaji mvpgacy8-d5hi7ao, Name/Kota mvrlsc83-iyunfoj, Ravindar 3ae13683-0cc5-44f7-bd6e-45fb36e642ac. There are 18 tenants. GET /api/me identifies the user only by the X-User-Id header (Bearer alone gives 401). Run pytest with -n 0, because each xdist worker signs in again.",
+  "rca_of_issue": "The 403 instead of 401 with no session happens because set_pinned_tenants calls _require_super(me), which raises 403 with a message written for subscription plans whenever me is None."
+}

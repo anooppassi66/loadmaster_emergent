@@ -4611,3 +4611,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Super Admin Manage Users – Search & Subscription Filter (Jun 2026)
 - Search by name / business name / mobile (handles +91), filter chips All/Free/Monthly/6 Months/1 Year/3 Years/Expired with live counts, "X of N" count, empty state + Clear filters. File: src/UserSearchFilter.tsx. Tested iteration 225.
+
+## Switch Tenant Popup Redesign (Jun 2026)
+- src/TenantSwitchSheet.tsx: avatar + name + business + mobile, pin/unpin (saved on account via PATCH /api/me/pinned-tenants → users.pinnedTenantIds, cached in AsyncStorage), PINNED section on top, search, checkmark on selected. Tested iteration 226.
+- GET /api/me now prefers Bearer session; trustedDevices stripped when identity is header-only.
