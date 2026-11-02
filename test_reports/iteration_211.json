@@ -1,0 +1,47 @@
+{
+  "summary": "Tested the frontend at a 375x667 viewport, logged in as admin Task. Started from GST customer Ramya Krishnan Krishna (mvrmisuh-s4hskzg): tapped ledger-new-invoice-fab, chose ledger-new-invoice-blank on the uninvoiced-trips sheet, landed on /quote?type=invoice&customerId=..., added a TEST material line (qty 1, rate 100) and saved. Save as Sent shows save-success-overlay with 'Invoice Added' / 'INV-055 saved & marked as Sent' for about 1.26s. Save as Draft shows 'Draft Saved' / 'INV-056 · not in balance yet' for about 1.24s. In both cases the overlay closes on its own and the app goes back to /customer/<id>: INV 055 appears in the ledger (balance 105) and the drafts appear in the Draft Invoices box. Regression from /invoices (qh-fab-invoice, Save as Draft): toast 'Draft INV-058 saved — not added to balance yet' appears, the app returns to /invoices, and no overlay is shown. BUG: from about 300ms after the overlay opens until it closes, the global 'Saving... Please wait...' loading popup sits on top of the success card, so users mostly see the spinner instead of the green tick. Behind the overlay the screen header also switches to 'Edit Invoice INV-0xx' with a 'Save & Update' button. Test invoices INV-055 to INV-058 were deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "The response includes the user's pinHash and trustedDevices. These should not be sent to the client (seen while getting a token for cleanup). This was already there before this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "SaveSuccessOverlay + GlobalLoadingOverlay (quote.tsx onSaveInvoice)",
+        "issue": "busy stays true for the whole 1.3s overlay wait, because setBusy(false) only runs in finally after the setTimeout. useLoadingPopup(busy, 'Saving...') shows the global loading Modal after SHOW_DELAY_MS=300, and it stacks on top of save-success-overlay. Confirmed: global-loading-popup is present at t+0.35s and t+0.79s, and screenshots show 'Saving...' covering the 'Draft Saved' / 'Invoice Added' card. The green tick is only fully visible for about the first 300ms.",
+        "testID": "save-success-overlay",
+        "priority": "HIGH"
+      },
+      {
+        "component": "quote.tsx header during overlay",
+        "issue": "Once saving finishes, the screen behind the success overlay switches to 'Edit Invoice INV-0xx / Update details and re-save' with a 'Save & Update' button. You can see this through the dimmed backdrop. It is cosmetic.",
+        "testID": "quote-save-update",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "customer/[id]", "issues": ["The New Invoice FAB sits on top of the 'DRAFT INVOICES · not sent, not in balance' header text in the first viewport and cuts it off."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "In quote.tsx onSaveInvoice, customerId branch: call setBusy(false) before setSaved(...) and the 1300ms wait. Then the GlobalLoadingOverlay 'Saving...' popup no longer covers the success card, and the finally block stays harmless. Alternatively, release the loading popup before showing the overlay.",
+    "Optional: keep the quote screen from switching to the 'Edit Invoice' header behind the success overlay (cosmetic).",
+    "Optional: move the customer-page New Invoice FAB so it does not cover the Draft Invoices header."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx ~L822-832: in the customer path, nudgeEwb() opens an alert and router.back() runs right after it. This works when appAlert is global, but check that the E-Way Bill alert is still visible after navigation for invoices over ₹50k (not tested).",
+    "SaveSuccessOverlay has no onRequestClose (Android back button warning or no-op). Add onRequestClose={() => {}}."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "85% - navigation, titles, subtitles, timing and regression all pass; the success card is visually covered by the Saving popup"},
+  "seed_data_creation": "Created TEST invoices INV-055 (sent), INV-056/057 (draft) for customer Ramya and INV-058 (draft, from /invoices). All four were deleted via DELETE /api/quotes/{id}.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, go to /login, fill login-phone 6363636363 and login-pin 2288. Move between screens with history.pushState + popstate to /customer/mvrmisuh-s4hskzg (Ramya, GST, has 1 uninvoiced trip so the ledger-new-invoice-sheet appears; pick ledger-new-invoice-blank). Fill quote-line-0-mat/qty/rate. Buttons: quote-save-draft and quote-save-invoice-pdf. To check the overlay, poll [data-testid=save-success-overlay] and [data-testid=global-loading-popup]; after the fix the second should be absent while the first is visible. Get an API token with POST /api/signin {phone,pin,deviceId} -> sessionToken. Clean up with DELETE /api/quotes/{id}.",
+  "rca_of_issue": "Root cause: onSaveInvoice sets busy=true, awaits buildPayload, then awaits a 1300ms timer while still busy. useLoadingPopup(busy, 'Saving...') feeds GlobalLoadingOverlay, which shows its Modal after 300ms. That Modal is mounted after SaveSuccessOverlay's Modal, so it renders on top. Fix: setBusy(false) before showing the success overlay."
+}

@@ -1,0 +1,19 @@
+{
+  "summary": "Retest of the iteration 211 bug, done at a 375x667 viewport as admin Task. From Customer Ramya (mvrmisuh-s4hskzg) I went FAB → New blank invoice and added a TEST line (qty 1, rate 100). Save as Sent showed save-success-overlay with 'Invoice Added' / 'INV-059 saved & marked as Sent'. Save as Draft showed 'Draft Saved' / 'INV-060 · not in balance yet'. I polled every 50ms for about 1.2s: global-loading-popup was never present, so the overlay and the popup never appeared together. Each time the app went back to /customer/mvrmisuh-s4hskzg. Bug FIXED. Regression from /invoices (qh-fab-invoice → pick Ramya → Save as Draft): INV-061 was saved, the app returned to /invoices, and no overlay appeared. My script did not capture the toast text, but the toast was confirmed in iteration 211. Test invoices INV-059, INV-060 and INV-061 were deleted (200).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "quote (customer flow)", "issues": ["Minor, cosmetic: behind the success card the header already switches to 'Edit Invoice INV-0xx / Update details and re-save' and the bottom button to 'Save & Update' for about 1.3s, before the app goes back. It is visible through the semi-transparent backdrop."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_212.json"],
+  "action_items": ["Optional: keep the 'Create Invoice' header/buttons on screen while the success card shows (don't switch into edit mode) in the customerId save path."],
+  "critical_code_review_comments": ["quote.tsx:822-834 — setBusy(false) runs before setSaved, so useLoadingPopup is inactive while the card shows. Correct."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. INV-059, INV-060 and INV-061 were created during testing and deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same as iteration 211. On the /invoices flow, pick the customer through quote-cust-picker before saving. Cleanup script: /tmp/cleanup_211.py (signin, then DELETE /api/quotes/{id})."
+}

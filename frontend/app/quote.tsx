@@ -43,6 +43,7 @@ import {
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
 import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
+import { SaveSuccessOverlay } from "../src/SaveSuccessOverlay";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -226,6 +227,7 @@ export default function QuoteScreen() {
     { enabled: quoteDraftEnabled && !editingId },
   );
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<{ title: string; subtitle?: string } | null>(null);
   useLoadingPopup(busy, "Saving...");
   const [bizMissing, setBizMissing] = useState<string[]>([]);
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
@@ -801,29 +803,44 @@ export default function QuoteScreen() {
         // Save only — no PDF preview; return to the Invoices list.
         const p = await buildPayload("invoice", status);
         if (!p) return;
+        quoteDraft.clear();
+        // Big GST invoice → nudge for the E-Way Bill right away.
+        const nudgeEwb = () => {
+          if (status === "sent" && !p.record.billOfSupply && (Number(p.record.total) || 0) > EWB_THRESHOLD && !p.record.ewb?.number) {
+            appAlert(
+              "E-Way Bill required",
+              `${p.number} is above ₹50,000. Create the E-Way Bill now?`,
+              [
+                { text: "Later", style: "cancel" },
+                { text: "Create Now", onPress: () => router.push(`/eway-bill?invoiceId=${p.record.id}` as any) },
+              ],
+            );
+          }
+        };
+        // Started from a Customer page → short success animation, then
+        // straight back to that customer's ledger.
+        if (params.customerId) {
+          // Only the success card — no "Saving..." popup over it.
+          setBusy(false);
+          setSaved({
+            title: status === "draft" ? "Draft Saved" : "Invoice Added",
+            subtitle: status === "draft" ? `${p.number} · not in balance yet` : `${p.number} saved & marked as Sent`,
+          });
+          await new Promise((r) => setTimeout(r, 1300));
+          setSaved(null);
+          nudgeEwb();
+          if (router.canGoBack()) router.back();
+          else router.replace(`/customer/${params.customerId}` as any);
+          return;
+        }
         toast.show(
           status === "draft"
             ? `Draft ${p.number} saved — not added to balance yet`
             : `${p.number} saved & marked as Sent`,
           "success",
         );
-        quoteDraft.clear();
-        // Big GST invoice → nudge for the E-Way Bill right away.
-        if (status === "sent" && !p.record.billOfSupply && (Number(p.record.total) || 0) > EWB_THRESHOLD && !p.record.ewb?.number) {
-          appAlert(
-            "E-Way Bill required",
-            `${p.number} is above ₹50,000. Create the E-Way Bill now?`,
-            [
-              { text: "Later", style: "cancel" },
-              { text: "Create Now", onPress: () => router.push(`/eway-bill?invoiceId=${p.record.id}` as any) },
-            ],
-          );
-        }
-        // Started from a Customer page → go back there; else the Invoices list.
-        if (params.customerId) {
-          if (router.canGoBack()) router.back();
-          else router.replace(`/customer/${params.customerId}` as any);
-        } else router.dismissTo("/invoices" as any);
+        nudgeEwb();
+        router.dismissTo("/invoices" as any);
       } catch (e: any) {
         toast.show(e?.message || "Failed to save invoice", "error");
       } finally {
@@ -1433,6 +1450,7 @@ export default function QuoteScreen() {
           setShowPos(false);
         }}
       />
+      <SaveSuccessOverlay visible={!!saved} title={saved?.title || ""} subtitle={saved?.subtitle} />
       <PickerModal
         testID="quote-cust-modal"
         visible={showCust}
