@@ -78,7 +78,7 @@ export function computeDebitStatus(
         ? Math.round((today.getTime() - dueOn.getTime()) / 86400000)
         : Math.round((today.getTime() - created.getTime()) / 86400000) - credit;
     if (over > 0) {
-      map.set(d.id, { label: `${dayWord(over)} OVERDUE`, tone: "overdue", due, paid });
+      map.set(d.id, { label: `OVERDUE BY ${dayWord(over)}`, tone: "overdue", due, paid });
     } else if (paid > 0) {
       map.set(d.id, { label: "PARTIALLY PAID", tone: "partial", due, paid });
     } else if (over === 0) {

@@ -4638,3 +4638,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 ## Add Trip success popup label (Jun 2026)
 - trip-save-invoice label: 'Create INV' for GST customer (isGstCustomer) on GST business, else 'Create BOS'. Tested iteration 235.
+- Overdue label now 'OVERDUE BY X DAYS' at source (ledgerStatus.ts) → ledger cards, Invoices rows, summary sheet all match.

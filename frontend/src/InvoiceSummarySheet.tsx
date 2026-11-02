@@ -30,8 +30,7 @@ export function InvoiceSummarySheet({ inv, status, payments, onClose, onRecordPa
   const received = inv.voided ? 0 : status ? status.paid : Math.min(linked, total);
   const general = Math.max(0, received - linked);
   const due = inv.voided ? 0 : status ? status.due : Math.max(0, total - received);
-  const raw = inv.voided ? "VOID" : isDraftInvoice(inv) ? "DRAFT" : status?.label || (due > 0.5 ? "UNPAID" : "PAID");
-  const label = raw.endsWith(" OVERDUE") ? `OVERDUE BY ${raw.replace(" OVERDUE", "")}` : raw;
+  const label = inv.voided ? "VOID" : isDraftInvoice(inv) ? "DRAFT" : status?.label || (due > 0.5 ? "UNPAID" : "PAID");
   const isPaid = !inv.voided && !isDraftInvoice(inv) && due < 0.5;
   return (
     <Modal transparent visible animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>

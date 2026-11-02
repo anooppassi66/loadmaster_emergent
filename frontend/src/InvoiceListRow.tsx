@@ -27,7 +27,7 @@ export function InvoiceListRow({ rec, ps, ewbColor, creditAmt = 0, onCreditPress
       ? { label: "DRAFT", color: colors.muted }
       : ps
         ? {
-            label: ps.label.endsWith("OVERDUE") ? `OVERDUE BY ${ps.label.replace(" OVERDUE", "")}` : ps.label,
+            label: ps.label,
             color:
               ps.tone === "paid"
                 ? colors.success
