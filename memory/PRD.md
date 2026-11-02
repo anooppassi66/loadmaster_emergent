@@ -4597,3 +4597,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Forgot PIN phone input now uses shared Field (registration style, call icon) with new prefix='+91' prop.
 - Login + Registration phone fields show fixed +91 prefix (matches Forgot PIN).
 - Create Invoice from Customer page: on save shows SaveSuccessOverlay (animated green tick, 'Invoice Added'/'Draft Saved'), then returns to customer page.
+- Create New Trip: compact material cards (no 'Pick a material' hint, tighter spacing); Total Loads hint text removed.

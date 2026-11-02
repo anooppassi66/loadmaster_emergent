@@ -433,26 +433,21 @@ export default function CreateNewTripScreen() {
                       </Pressable>
                     ) : null}
                   </View>
-                ) : (
-                  <View style={styles.matCountRow}>
-                    <Text style={styles.pickMatHint}>
-                      Pick a material to enter loads.
-                    </Text>
-                    {matRows.length > 1 ? (
-                      <Pressable
-                        testID={`new-trip-remove-material-${idx}`}
-                        onPress={() => removeMaterialRow(row.id)}
-                        hitSlop={8}
-                        style={({ pressed }) => [
-                          styles.matRemoveBtn,
-                          pressed && { opacity: 0.7 },
-                        ]}
-                      >
-                        <Ionicons name="trash-outline" size={16} color={colors.error} />
-                      </Pressable>
-                    ) : null}
+                ) : matRows.length > 1 ? (
+                  <View style={[styles.matCountRow, { minHeight: 0, justifyContent: "flex-end" }]}>
+                    <Pressable
+                      testID={`new-trip-remove-material-${idx}`}
+                      onPress={() => removeMaterialRow(row.id)}
+                      hitSlop={8}
+                      style={({ pressed }) => [
+                        styles.matRemoveBtn,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={colors.error} />
+                    </Pressable>
                   </View>
-                )}
+                ) : null}
               </View>
             ))}
             <View style={styles.totalRow}>
@@ -466,10 +461,6 @@ export default function CreateNewTripScreen() {
                 {totalTrips}
               </Text>
             </View>
-            <Text style={styles.countHint}>
-              Customer, date and site stay common. A DC number is generated
-              only after Trip End — never at creation.
-            </Text>
           </View>
 
           <Pressable
@@ -626,20 +617,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceSecondary,
     padding: spacing.sm,
+    paddingBottom: 0,
     marginBottom: spacing.sm,
   },
   matCountRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: 2,
+    // Pull up into the SelectRow's bottom margin — compact card.
+    marginTop: -spacing.sm,
+    marginBottom: spacing.sm,
     minHeight: 40,
-  },
-  pickMatHint: {
-    flex: 1,
-    fontSize: 11,
-    color: colors.muted,
-    fontWeight: "600",
   },
   matCountLabel: {
     fontSize: 11,
@@ -727,12 +715,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "900",
     color: colors.brandPrimary,
-  },
-  countHint: {
-    fontSize: 11,
-    color: colors.muted,
-    lineHeight: 16,
-    marginBottom: spacing.sm,
   },
   cta: {
     marginTop: spacing.lg,

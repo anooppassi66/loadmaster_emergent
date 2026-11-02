@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Create New Trip compact layout as admin Task (6363636363/2288, device e2e-test-device-1) at 375x667 on /create-new-trip. Material card (new-trip-material-row-0): the 'Pick a material to enter loads.' text is gone. With no material picked, the space between the bottom of the select and the bottom of the card is 13px (row height 98). After picking Robo Sand, the Loads stepper sits 4px below the select row with no overlap (row height 138, 9px bottom padding). Steppers work: pick gives 1, ++ gives 3, - gives 2, and the - button is disabled at 1. Add row: trash icons show on both rows, with and without a material, with no overlap (8px gap between + and trash). Removing the row with a material leaves 20MM and total 1. Removing the empty row works. Total Loads: icon, label and count (new-trip-total-trips) are on one line (centerY difference 0px), and the 'Customer, date and site stay common...' text is gone. No trip was created (0 POST /api/trips).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "create-new-trip", "issues": [
+        "Minor: an extra material row with no material picked still has a 40px-tall line just for the trash button (new-trip-remove-material-N). Its card is as tall as a row with a picked material. Putting the trash button next to the Material label or the select would make it more compact.",
+        "Minor, existed before this change: the CTA reads 'Create 0 Trips' when no material is picked (totalTrips=0). Something like 'Create New Trip' would read better."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: put the trash button for a row with no material on the same line as the select or label, instead of on its own 40px line.",
+    "Optional: when totalTrips is 0, show 'Create New Trip' instead of 'Create 0 Trips'."
+  ],
+  "critical_code_review_comments": [
+    "matCountRow marginTop -8 combined with SelectRow proWrap marginBottom 12 leaves a 4px gap. Measured: no overlap."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No trips created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Create New Trip: log in as Task with localStorage gsm:device_id=e2e-test-device-1, then goto /create-new-trip. Materials available: 'Robo Sand' and '20MM' (pick via get_by_text(...).last inside the picker-new-trip-material modal)."
+}
