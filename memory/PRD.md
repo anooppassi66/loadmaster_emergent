@@ -4625,3 +4625,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## Bill of Supply workflow (Jun 2026)
 - Invoices page FAB 'New Bill' → sheet: Tax Invoice (GST biz only) / Bill of Supply (/quote?type=invoice&bos=1) / Quote. Type filter chips All Types / Tax Invoice / Bill of Supply.
 - quote.tsx: BOS toggle for GST businesses (new invoices), BOS badge, number preview follows BOS, customer without GSTIN forces BOS. Ledger BOS icon; statement PDF Type column.
+
+## E-Way Bill Zoho-style upgrade (Jun 2026)
+- Rules: inter-state ₹50,000 fixed; intra-state limit from Business Settings `ewbIntraThreshold` (default 50,000). Consignment value excludes 0%-GST (exempt) lines. src/ewayBill.ts setEwbRules/ewbLimit/ewbInterState/ewbValue.
+- /eway-bills: All tab, Inter/Intra-State + limit line, (Other Invoice picker removed per user: EWB only for invoices above limit; ewbStatus returns null below limit unless an EWB number exists). Duplicate EWB number check on manual save. Void blocked while EWB active. BOS stays out of EWB.

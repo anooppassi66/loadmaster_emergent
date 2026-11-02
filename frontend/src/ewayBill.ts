@@ -34,12 +34,42 @@ export function ewbApplies(rec: QuoteRecord): boolean {
 }
 
 export function ewbRequired(rec: QuoteRecord): boolean {
-  return (Number(rec.total) || 0) > EWB_THRESHOLD;
+  return ewbValue(rec) > ewbLimit(rec);
+}
+
+// ---- Threshold rules (Zoho-style) ----
+// Inter-state: ₹50,000 (national rule, fixed). Intra-state: state-specific,
+// set in Business Settings (default ₹50,000).
+let RULES = { intraLimit: EWB_THRESHOLD, bizState: "" };
+export function setEwbRules(s: { gstin?: string | null; ewbIntraThreshold?: number | null }) {
+  const n = Number(s?.ewbIntraThreshold);
+  RULES = { intraLimit: n > 0 ? n : EWB_THRESHOLD, bizState: (s?.gstin || "").trim().slice(0, 2) };
+}
+
+/** Destination state differs from the business's GSTIN state. */
+export function ewbInterState(rec: QuoteRecord): boolean {
+  const to = posStateCode(rec.placeOfSupply) || (rec.billToGstin || "").trim().slice(0, 2);
+  return !!RULES.bizState && !!to && to !== RULES.bizState;
+}
+
+export function ewbLimit(rec: QuoteRecord): number {
+  return ewbInterState(rec) ? EWB_THRESHOLD : RULES.intraLimit;
+}
+
+/** Consignment value = invoice total minus exempt / nil-rated (0% GST) goods. */
+export function ewbValue(rec: QuoteRecord): number {
+  const exempt = (rec.items || []).reduce((s, it) => {
+    const gst = (Number(it.cgstPct) || 0) + (Number(it.sgstPct) || 0) + (Number(it.igstPct) || 0);
+    return gst === 0 ? s + (Number(it.qty) || 0) * (Number(it.rate) || 0) : s;
+  }, 0);
+  return Math.max(0, (Number(rec.total) || 0) - exempt);
 }
 
 export function ewbStatus(rec: QuoteRecord, now = Date.now()): EwbStatus | null {
   if (!ewbApplies(rec)) return null;
   const e = rec.ewb;
+  // Only invoices above the limit get E-Way Bills (bills already made stay visible).
+  if (!ewbRequired(rec) && !e?.number) return null;
   let key: EwbStatusKey;
   if (e?.status === "cancelled") key = "cancelled";
   else if (e?.status === "excluded") key = "excluded";

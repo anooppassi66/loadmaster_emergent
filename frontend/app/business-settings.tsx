@@ -38,6 +38,8 @@ export default function BusinessSettingsScreen() {
   const [bankAcc, setBankAcc] = useState("");
   const [bankIfsc, setBankIfsc] = useState("");
   const [bankBranch, setBankBranch] = useState("");
+  // Intra-state E-Way Bill limit (state rule; inter-state is fixed ₹50,000).
+  const [ewbIntra, setEwbIntra] = useState("50000");
   const [gstRegistered, setGstRegistered] = useState(true);
   const [busy, setBusy] = useState(false);
   useLoadingPopup(busy, "Uploading logo...");
@@ -59,6 +61,7 @@ export default function BusinessSettingsScreen() {
       setBankAcc(s.bankAccountNumber || "");
       setBankIfsc(s.bankIfsc || "");
       setBankBranch(s.bankBranch || "");
+      setEwbIntra(String((s as any).ewbIntraThreshold || 50000));
     } catch (e: any) {
       toast.show(e?.message || "Failed to load settings", "error");
     }
@@ -87,6 +90,7 @@ export default function BusinessSettingsScreen() {
         bankAccountNumber: bankAcc.trim(),
         bankIfsc: bankIfsc.trim().toUpperCase(),
         bankBranch: bankBranch.trim(),
+        ewbIntraThreshold: Number(ewbIntra) > 0 ? Number(ewbIntra) : 50000,
       }, scope);
       toast.success("Business settings saved");
       if (router.canGoBack()) router.back();
@@ -287,6 +291,21 @@ export default function BusinessSettingsScreen() {
             maxLength={15}
             mono
           />
+          ) : null}
+          {gstRegistered ? (
+          <Field
+            testID="business-ewb-intra"
+            icon="car-outline"
+            label="E-Way Bill limit – within state (₹)"
+            placeholder="50000"
+            value={ewbIntra}
+            onChangeText={(t) => setEwbIntra(t.replace(/[^\d]/g, "").slice(0, 8))}
+            keyboardType="number-pad"
+            mono
+          />
+          ) : null}
+          {gstRegistered ? (
+            <Text style={styles.gstRegHint}>Other state: fixed ₹50,000. Within state: as per your state rule.</Text>
           ) : null}
           <Field
             testID="business-phone"

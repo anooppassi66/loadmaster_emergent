@@ -27,7 +27,7 @@ import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
 import { hasRoleAtLeast, useAuth } from "./auth";
 import type { QuoteRecord, QuoteStatus, Trip } from "./types";
 import { InvoiceAttachmentsSheet, invoiceAttachmentCount, invoiceLoadPhotos } from "./InvoiceAttachmentsSheet";
-import { ewbRequired, ewbStatus } from "./ewayBill";
+import { ewbRequired, ewbStatus, setEwbRules } from "./ewayBill";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
 import { bizFixRoute, missingBizFields } from "./bizDetails";
@@ -187,6 +187,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       setBizMissing(missingBizFields(s));
       setBizLoaded(true);
       setBizGst(s.gstRegistered !== false);
+      setEwbRules(s as any);
       setBiz((b) => ({
         name: s.businessName || b.name,
         address: s.address || "",
@@ -516,6 +517,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             if (lockMsg) return appAlert("GST month locked", lockMsg, [{ text: "OK" }]);
             if (credited.get(r.id))
               appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then void the invoice.`, [{ text: "OK" }]);
+            else if (r.ewb?.status === "generated" && ["active", "expiring"].includes(ewbStatus(r)?.key || ""))
+              appAlert("E-Way Bill is active", `${formatInvNo(r.number)} has an active E-Way Bill. Cancel the E-Way Bill first (within 24 hours of generation), then void the invoice.`, [{ text: "OK" }]);
             else setVoidRec(r);
           }) }]
       : [];

@@ -19,7 +19,7 @@ import {
 import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, reservedTripIdSet, releaseTripsFromInvoice, saveQuote } from "../src/store";
+import { formatCurrency, formatInvNo, getQuote, getMyAdminScope, gstLockedMessage, cacheGstLock, listCustomers, listMaterials, listQuotes, listTripsForCustomer, reservedTripIdSet, releaseTripsFromInvoice, saveQuote } from "../src/store";
 import { DateField } from "../src/DateField";
 import type { Customer, Material, QuoteRecord, QuoteStatus, Trip } from "../src/types";
 import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../src/InvoiceAttachmentsSheet";
@@ -31,7 +31,7 @@ import { Button, Field, SelectRow } from "../src/ui";
 import { CollapsibleSection } from "../src/CollapsibleSection";
 import { PickerModal } from "../src/Picker";
 import { GST_STATES, gstStateLabel, isInterState } from "../src/gstStates";
-import { EWB_THRESHOLD } from "../src/ewayBill";
+import { ewbLimit, ewbStatus } from "../src/ewayBill";
 
 import { useToast } from "../src/Toast";
 import { useFormDraft } from "../src/useFormDraft";
@@ -839,10 +839,10 @@ export default function QuoteScreen() {
         quoteDraft.clear();
         // Big GST invoice → nudge for the E-Way Bill right away.
         const nudgeEwb = () => {
-          if (status === "sent" && !p.record.billOfSupply && (Number(p.record.total) || 0) > EWB_THRESHOLD && !p.record.ewb?.number) {
+          if (status === "sent" && ewbStatus(p.record)?.key === "pending") {
             appAlert(
               "E-Way Bill required",
-              `${p.number} is above ₹50,000. Create the E-Way Bill now?`,
+              `${p.number} is above ${formatCurrency(ewbLimit(p.record))}. Create the E-Way Bill now?`,
               [
                 { text: "Later", style: "cancel" },
                 { text: "Create Now", onPress: () => router.push(`/eway-bill?invoiceId=${p.record.id}` as any) },

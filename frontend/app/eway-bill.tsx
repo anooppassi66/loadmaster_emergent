@@ -22,7 +22,9 @@ import {
   formatEwbNo,
   pinFromAddress,
   shareEwbJson,
-  EWB_THRESHOLD,
+  ewbInterState,
+  ewbLimit,
+  setEwbRules,
   apiEwbAction,
   apiEwbConfig,
   apiEwbGenerate,
@@ -30,7 +32,7 @@ import {
 } from "../src/ewayBill";
 import { useSafeAreaInsets } from "../src/safeArea";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { formatCurrency, formatDate, formatInvNo, getMyAdminScope, getQuote, listCustomers, listTrips, listVehicles, saveQuote } from "../src/store";
+import { formatCurrency, formatDate, formatInvNo, getMyAdminScope, getQuote, listCustomers, listQuotes, listTrips, listVehicles, saveQuote } from "../src/store";
 import { emitSync } from "../src/sync";
 import { colors, radius, spacing } from "../src/theme";
 import { useToast } from "../src/Toast";
@@ -86,6 +88,7 @@ export default function EwayBillScreen() {
       let b = { name: "", gstin: "", address: "" };
       try {
         const s = await apiGetBusinessSettings(await getMyAdminScope());
+        setEwbRules(s as any);
         b = { name: s.businessName || "", gstin: (s.gstin || "").toUpperCase(), address: s.address || "" };
       } catch {
         /* offline — fields stay editable */
@@ -224,10 +227,14 @@ export default function EwayBillScreen() {
     }
   };
 
-  const onMarkGenerated = () => {
+  const onMarkGenerated = async () => {
     const err = problems();
     if (err) return toast.show(err, "error");
     if (!/^\d{12}$/.test(ewbNo)) return toast.show("Enter the 12-digit E-Way Bill number from the portal", "error");
+    // One EWB number → one invoice only.
+    const all = await listQuotes({ includeVoid: true, includeDraft: true });
+    const dup = all.find((q) => q.id !== inv?.id && q.ewb?.number === ewbNo && q.ewb?.status !== "cancelled");
+    if (dup) return toast.show(`EWB ${formatEwbNo(ewbNo)} is already linked to ${formatInvNo(dup.number)}`, "error");
     const gen = fromDmy(genDate);
     if (!gen) return toast.show("Enter the generated date", "error");
     const until = ewbValidUntil(gen, km);
@@ -283,6 +290,15 @@ export default function EwayBillScreen() {
         <Text style={styles.blocked}>E-Way Bills are only for issued GST tax invoices.</Text>
       </View>
     );
+  if (inv && !st)
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="E-Way Bill" subtitle={formatInvNo(inv.number)} />
+        <Text style={styles.blocked} testID="ewb-not-required">
+          E-Way Bill is not required — consignment value is not above {formatCurrency(ewbLimit(inv))}.
+        </Text>
+      </View>
+    );
 
   const locked = cancelled || excluded || isDirectEwb;
   return (
@@ -303,8 +319,8 @@ export default function EwayBillScreen() {
                       : generated || cancelled
                       ? `EWB ${formatEwbNo(inv.ewb?.number)}${cancelled ? ` · ${inv.ewb?.cancelReason || "Cancelled"}` : ` · Valid till ${fmtDateTime(inv.ewb?.validUntil)}`}`
                       : ewbRequired(inv)
-                        ? `Invoice value is above ${formatCurrency(EWB_THRESHOLD)} — required before the load moves`
-                        : `Below ${formatCurrency(EWB_THRESHOLD)} — optional`}
+                        ? `Value above ${formatCurrency(ewbLimit(inv))} (${ewbInterState(inv) ? "inter-state" : "intra-state"}) — required before the load moves`
+                        : `Below ${formatCurrency(ewbLimit(inv))} (${ewbInterState(inv) ? "inter-state" : "intra-state"}) — optional`}
                   </Text>
                 </View>
               </View>
@@ -466,7 +482,7 @@ export default function EwayBillScreen() {
                 </>
               ) : null}
 
-              {cancelled ? (
+              {cancelled && inv && ewbRequired(inv) ? (
                 <View style={{ marginTop: spacing.lg }}>
                   <Button testID="ewb-regenerate" label="Create New E-Way Bill" onPress={onRegenerate} disabled={saving} variant="primary" fullWidth />
                 </View>

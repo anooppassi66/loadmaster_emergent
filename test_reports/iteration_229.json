@@ -1,0 +1,36 @@
+{
+  "summary": "Backend and frontend test of the Zoho-style E-Way Bill rules: inter/intra-state limits, the ewbIntraThreshold business setting, the below-limit 'Other Invoice' picker, duplicate-EWB guard, void block and regressions. Run as Admin Ravi at 390x844 with 11 seeded INV-T229-* invoices and a temporary business GSTIN 36AABCU9603R1ZM. All requested flows PASS. Backend: 7/7 pytest pass. PATCH ewbIntraThreshold persists, 0/-5/2e7/'abc' are rejected with 422, and other patches keep the value. /eway-bills: tab counts All 7 = NG 3 + Gen 1 + Exp 1 + Canc 1 + Excl 1, and each row is in the correct tab. Draft invoices and Bill of Supply never appear. Limit lines read 'Intra-State · limit ₹50,000.00' / 'Inter-State · limit ₹50,000.00' / '... · Optional (below limit)'. Chips read Not Generated / Not Generated (optional) / Generated. Rows that have an EWB number show no limit line. ewbs-other-invoice opens ewbs-other-modal listing SMALL plus EXEMPT; EXEMPT has total ₹61,500 but its consignment value is ₹31,500 because 0% lines are excluded. Selecting an invoice opens /eway-bill?invoiceId=... with the strip 'Below ₹50,000.00 (intra-state) — optional'. Business Settings: business-ewb-intra changed to 200000 and saved. INTRA105 (₹1,05,000) then left Not Generated (NG 3→2, All 7→6), moved into the picker, and its strip read 'Below ₹2,00,000.00 (intra-state) — optional'. INTER63 stayed 'Value above ₹50,000.00 (inter-state) — required'. Restored to 50000 through the UI, NG went back to 3. Mark generated: the number of an active EWB and the number of an expired EWB each gave the error toast 'already linked to INV-T229-ACTIVE/EXPIRED'. A fresh number saved and the status became EWB Active. Invoices: Void Invoice on INTRA105 and on ACTIVE shows the 'E-Way Bill is active' alert and the void is blocked. The EWB filter shows inter63/expired/canc (and never bos or smalldraft). Exclude → Restore on INTER63 works. All test data has been deleted and Ravi's GSTIN/address are back to empty with ewbIntraThreshold 50000.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PUT /api/quotes (ewb.number)", "issue": "One-EWB-number-per-invoice is enforced only in the client (onMarkGenerated in app/eway-bill.tsx:236-238 does a listQuotes scan). The backend accepts duplicate ewb.number values, so the check can be bypassed or lost to a race. A server-side check (or unique index) is recommended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/eway-bills Other Invoice picker", "issues": ["The hint shows the invoice total (e.g. ₹61,500 · limit ₹50,000) for invoices with exempt 0% lines. It looks as if the invoice is above the limit while sitting in the 'below limit' list. Show the consignment value from ewbValue() (and maybe '(excl. exempt)')."]},
+      {"screen": "/eway-bills header", "issues": ["ewbs-other-invoice is 36px tall. hitSlop 8 makes it acceptable, but minHeight 44 would be cleaner."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter229_ewb_intra_threshold.py", "/app/backend/tests/seed_iter229_ewb_rules.py", "/app/test_reports/pytest/pytest_iter229.xml"],
+  "action_items": [
+    "(Minor) Enforce unique non-cancelled ewb.number on the backend (quotes create/update).",
+    "(Minor) Picker hint and row amount in eway-bills.tsx: show ewbValue(rec) next to the limit instead of rec.total when exempt lines exist.",
+    "(Minor) business-settings.tsx allows 8 digits (up to 99,999,999) but the backend allows at most 10,000,000, so a large value returns a 422. Cap the input at 10000000 or show a friendly error.",
+    "(Minor/UX) If the business GSTIN is empty, every invoice is treated as intra-state, so raising the intra limit hides real inter-state invoices (seen: the Karnataka invoice showed 'Intra-State'). Consider a hint on /eway-bills when the GSTIN is missing."
+  ],
+  "critical_code_review_comments": [
+    "ewayBill.ts: setEwbRules uses module-level mutable RULES. Screens that do not call setEwbRules before ewbStatus (e.g. other consumers of ewbRequired) will use stale or default limits. This is fine for eway-bills/eway-bill/QuotesList, which each call it.",
+    "ewbValue subtracts qty*rate for 0% GST lines but ignores line discounts; acceptable for now.",
+    "The duplicate check treats an EWB number on a voided invoice as still linked (includeVoid: true). This is fine because a portal EWB cannot be reused anyway."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter229_ewb_intra_threshold.py", "/app/backend/tests/seed_iter229_ewb_rules.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created 11 INV-T229-* invoices under Ravi (seed_iter229_ewb_rules.py seed) and deleted them all with 'cleanup'. The GSTIN was set temporarily with 'gstin' and reverted with 'restore' (gstin '', address '', ewbIntraThreshold 50000).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Ravi has 0 quotes and an empty business GSTIN by default. Use 'python backend/tests/seed_iter229_ewb_rules.py gstin|seed|show|cleanup|restore' (needs EXPO_PUBLIC_BACKEND_URL exported) to seed EWB scenarios. Invoices row menu: qh-more-<id> → qh-void-<id>. Invoices EWB filter: qh-pay-filter-ewb. Picker options: picker-option-<id>. Saving Business Settings redirects to /profile with the toast 'Business settings saved'."
+}

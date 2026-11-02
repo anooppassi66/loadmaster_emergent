@@ -273,6 +273,8 @@ export type BusinessSettings = {
   bankAccountNumber?: string;
   bankIfsc?: string;
   bankBranch?: string;
+  /** Intra-state E-Way Bill limit (₹). Inter-state is fixed ₹50,000. */
+  ewbIntraThreshold?: number;
 };
 export const apiGetBusinessSettings = (adminId?: string | null) =>
   api

@@ -978,6 +978,7 @@ class BusinessSettings(BaseModel):
     bankAccountNumber: Optional[str] = ""
     bankIfsc: Optional[str] = ""
     bankBranch: Optional[str] = ""
+    ewbIntraThreshold: Optional[float] = 50000
     updatedAt: str = Field(default_factory=now_iso)
 
 
@@ -998,6 +999,7 @@ class BusinessPatch(BaseModel):
     bankAccountNumber: Optional[str] = None
     bankIfsc: Optional[str] = None
     bankBranch: Optional[str] = None
+    ewbIntraThreshold: Optional[float] = Field(default=None, gt=0, le=10_000_000)
 
 
 # ---------- Security helpers ----------

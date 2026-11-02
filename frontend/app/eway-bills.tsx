@@ -6,14 +6,16 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "../src/AppText";
-import { ewbApplies, ewbStatus, formatEwbNo, type EwbStatusKey } from "../src/ewayBill";
+import { ewbApplies, ewbInterState, ewbLimit, ewbStatus, formatEwbNo, setEwbRules, type EwbStatusKey } from "../src/ewayBill";
+import { apiGetBusinessSettings } from "../src/api";
 import { ScreenHeader } from "../src/ScreenHeader";
-import { formatCurrency, formatDate, formatInvNo, listQuotes } from "../src/store";
+import { formatCurrency, formatDate, formatInvNo, getMyAdminScope, listQuotes } from "../src/store";
 import { colors, radius, spacing } from "../src/theme";
 import type { QuoteRecord } from "../src/types";
 
-type Tab = "not_generated" | "generated" | "expired" | "cancelled" | "excluded";
+type Tab = "all" | "not_generated" | "generated" | "expired" | "cancelled" | "excluded";
 const TABS: { key: Tab; label: string }[] = [
+  { key: "all", label: "All" },
   { key: "not_generated", label: "Not Generated" },
   { key: "generated", label: "Generated" },
   { key: "expired", label: "Expired" },
@@ -24,8 +26,7 @@ const TABS: { key: Tab; label: string }[] = [
 function tabOf(rec: QuoteRecord): Tab | null {
   const k: EwbStatusKey | undefined = ewbStatus(rec)?.key;
   if (k === "pending") return "not_generated";
-  // Below ₹50,000 only shows once the user started an E-Way Bill for it.
-  if (k === "not_required") return rec.ewb?.status === "draft" ? "not_generated" : null;
+  if (k === "not_required") return null;
   if (k === "active" || k === "expiring") return "generated";
   return (k as Tab) || null;
 }
@@ -37,6 +38,11 @@ export default function EwayBillsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
+    try {
+      setEwbRules((await apiGetBusinessSettings(await getMyAdminScope())) as any);
+    } catch {
+      /* offline — default ₹50,000 limits */
+    }
     const list = await listQuotes({ includeVoid: false, includeDraft: false });
     setRows(list.filter(ewbApplies).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.number || "").localeCompare(a.number || "", undefined, { numeric: true })));
   }, []);
@@ -47,10 +53,13 @@ export default function EwayBillsScreen() {
   );
 
   const grouped = useMemo(() => {
-    const g: Record<Tab, QuoteRecord[]> = { not_generated: [], generated: [], expired: [], cancelled: [], excluded: [] };
+    const g: Record<Tab, QuoteRecord[]> = { all: [], not_generated: [], generated: [], expired: [], cancelled: [], excluded: [] };
     for (const r of rows) {
       const t = tabOf(r);
-      if (t) g[t].push(r);
+      if (t) {
+        g[t].push(r);
+        g.all.push(r);
+      }
     }
     return g;
   }, [rows]);
@@ -58,7 +67,10 @@ export default function EwayBillsScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="E-Way Bills" subtitle={`${grouped.not_generated.length} pending · ${grouped.generated.length} active`} />
+      <ScreenHeader
+        title="E-Way Bills"
+        subtitle={`${grouped.not_generated.length} not generated · ${grouped.generated.length} generated`}
+      />
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
           {TABS.map((t) => {
@@ -105,7 +117,7 @@ export default function EwayBillsScreen() {
                 <Text style={styles.invNo}>{formatInvNo(item.number)}</Text>
                 <View style={[styles.chip, { backgroundColor: st.bg }]}>
                   <Ionicons name={st.icon as any} size={13} color={st.color} />
-                  <Text style={[styles.chipText, { color: st.color }]}>{st.key === "not_required" ? "Draft (optional)" : st.label.replace("EWB ", "")}</Text>
+                  <Text style={[styles.chipText, { color: st.color }]}>{st.key === "pending" ? "Not Generated" : st.key === "active" || st.key === "expiring" ? (st.key === "expiring" ? "Generated · Expiring" : "Generated") : st.label.replace("EWB ", "")}</Text>
                 </View>
               </View>
               <Text style={styles.cust} numberOfLines={1}>{item.billToLegalName || item.billToName}</Text>
@@ -113,6 +125,11 @@ export default function EwayBillsScreen() {
                 <Text style={styles.muted}>{formatDate(item.date + "T00:00:00")}</Text>
                 <Text style={styles.amount}>{formatCurrency(item.total)}</Text>
               </View>
+              {!e?.number ? (
+                <Text style={styles.muted} testID={`ewbs-limit-${item.id}`}>
+                  {ewbInterState(item) ? "Inter-State" : "Intra-State"} · limit {formatCurrency(ewbLimit(item))}
+                </Text>
+              ) : null}
               {e?.number ? (
                 <View style={styles.ewbLine}>
                   <Text style={styles.ewbNo} numberOfLines={1}>EWB {formatEwbNo(e.number)}</Text>
@@ -121,7 +138,7 @@ export default function EwayBillsScreen() {
                     {e.vehicleNo ? ` · ${e.vehicleNo}` : ""}
                   </Text>
                 </View>
-              ) : tab === "not_generated" ? (
+              ) : tabOf(item) === "not_generated" ? (
                 <View style={styles.ewbLine}>
                   <Text style={styles.cta}>Create E-Way Bill</Text>
                   <Ionicons name="chevron-forward" size={16} color={colors.brandPrimary} />

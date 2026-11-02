@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend test of the rule that E-Way Bills apply only when consignment value > Rs 50,000. Ran as Admin Ravi at 390x844 with 13 seeded INV-T230-* invoices (11 from iter229 plus SMALLEXCL = below-limit excluded with no number, and SMALLCANC = below-limit cancelled with a number), with a temporary GSTIN. All 6 requested flows PASS. /eway-bills: there is no 'Other Invoice' button. Tabs: All 7 = Not Generated 2 (INTRA105, INTER63) + Generated 1 + Expired 1 + Cancelled 2 (CANC, SMALLCANC) + Excluded 1 (EXCL). SMALL, SMALLDRAFT, SMALLEXCL, EXEMPT (total 61,500 but consignment 31,500), DRAFTINV and BOS appear in no tab. Limit lines read 'Intra-State/Inter-State · limit Rs 50,000.00'. Invoices menu: qh-ewb-<id> shows 'Create E-Way Bill' only for INTRA105, INTER63 and EXCL, 'View E-Way Bill' for rows with a number, and is absent for all below-limit, draft and BoS invoices. EWB chips (qh-ewb-chip, detailed view) follow the same rule. EWB pay filter shows only INTRA105, INTER63, EXPIRED and CANC (SMALLCANC is correctly hidden). Direct /eway-bill?invoiceId=<SMALL/SMALLDRAFT/SMALLEXCL/EXEMPT> shows ewb-not-required ('...not above Rs 50,000.00') with no form. Above-limit flow: Not Generated row → form with strip 'Value above Rs 50,000.00 (intra-state) — required' and prefilled PINs → Save EWB Number 230012345678 → EWB Active → Generated tab shows 'EWB 2300 1234 5678'. Counts move NG 2→1 and Gen 1→2. Found 2 minor rule leaks (see issues). Test data cleaned up and business settings restored.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ewb/generate", "issue": "Only the frontend enforces the consignment-value limit. The backend has no check (server.py has only an ewbIntraThreshold setting), so a direct API call can still generate an EWB for a below-limit invoice. Not tested: direct GSP is not configured."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "quote.tsx save nudge", "issue": "After saving a sent invoice, the 'E-Way Bill required … Create Now?' alert checks the raw total against the fixed EWB_THRESHOLD instead of ewbRequired(). So an invoice whose total is above 50k but whose consignment value is at or below 50k (because of exempt/0% lines), or an intra-state invoice under a higher custom intra limit, still gets the EWB prompt. 'Create Now' then lands on the 'not required' page. Found by code review; not run in the UI. Reference: /app/frontend/app/quote.tsx:842", "testID": "n/a (appAlert)", "priority": "MEDIUM"},
+      {"component": "eway-bill.tsx Create New E-Way Bill on below-limit cancelled bill", "issue": "SMALLCANC (Rs 42,000, cancelled EWB with a number) shows ewb-regenerate. Tapping it clears the number and cancel history, and the page becomes the ewb-not-required dead end, so the cancelled EWB record is lost. This was verified in the UI. Fix: show ewb-regenerate only when cancelled && ewbRequired(inv). Reference: /app/frontend/app/eway-bill.tsx:486", "testID": "ewb-regenerate", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices", "issues": ["The type/pay filter chips (All Types / Tax Invoice / Bill of Supply and All / Unpaid / Partial / Paid / EWB / Void) are about 24-28px tall, below the 44px touch target (existing issue)"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter230_ewb_limit_only.py"],
+  "action_items": [
+    "quote.tsx:842: replace `(Number(p.record.total)||0) > EWB_THRESHOLD` with `ewbRequired(p.record)` (after setEwbRules has been loaded from business settings), so the save nudge follows the consignment-value and intra-limit rules",
+    "eway-bill.tsx: show ewb-regenerate only when `cancelled && ewbRequired(inv)`, so a below-limit cancelled bill keeps its record",
+    "Optional: enforce the consignment-value limit on the backend for /api/ewb/generate as well"
+  ],
+  "critical_code_review_comments": [
+    "ewbStatus() returns null for !ewbRequired && no number, and eway-bills / QuotesList / eway-bill all go through it, which is consistent",
+    "The 'not_required' STATUS key can now only appear for a below-limit invoice that has a number but a non-generated/cancelled/excluded status (practically unreachable). tabOf() still handles it.",
+    "QuotesList.tsx is 1925 lines and eway-bill.tsx is 625; QuotesList should be split"
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter230_ewb_limit_only.py (new seed script, test only)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows (6/6); 2 minor rule leaks found outside the requested scope"},
+  "seed_data_creation": "13 INV-T230-* invoices under Ravi plus a temporary business GSTIN/address. All deleted; GSTIN/address reset to empty and ewbIntraThreshold to 50000.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Seed with 'EXPO_PUBLIC_BACKEND_URL=... python backend/tests/seed_iter230_ewb_limit_only.py gstin|seed|show|cleanup|restore'; ids go to /tmp/ewb230_ids.json. Invoice EWB chips qh-ewb-chip-<id> render only in Detailed view (qh-view-detailed); the compact view shows a car icon instead. Menu: qh-more-<id> → qh-ewb-<id>. Save flow needs ewb-distance and ewb-vehicle filled, then ewb-number → ewb-mark-generated.",
+  "rca_of_issue": "quote.tsx keeps its own threshold check (total > EWB_THRESHOLD) instead of the shared ewbRequired() helper, so it ignores exempt lines and the custom intra limit. eway-bill.tsx gates the regenerate button only on status === 'cancelled'."
+}
