@@ -23,7 +23,7 @@ import { colors, radius, spacing } from "./theme";
 export type SheetAction = {
   key: string;
   label: string;
-  tone?: "default" | "danger" | "success" | "brand";
+  tone?: "default" | "danger" | "success" | "brand" | "primary";
   icon?: string;
   /** Ionicons glyph name — rendered at a uniform size before the label. */
   ionicon?: string;
@@ -40,6 +40,7 @@ export function ActionSheet({
   testID,
   children,
   closeIcon,
+  horizontal,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -51,6 +52,8 @@ export function ActionSheet({
   children?: React.ReactNode;
   /** Show a ✕ at the top-right instead of the bottom Cancel button. */
   closeIcon?: boolean;
+  /** Lay the actions out side by side (equal width, compact). */
+  horizontal?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
@@ -98,9 +101,27 @@ export function ActionSheet({
         {title ? <Text style={[styles.title, closeIcon && { paddingHorizontal: 44 }]}>{title}</Text> : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         {children}
-        <View style={{ marginTop: spacing.md }}>
+        <View style={[{ marginTop: spacing.md }, horizontal && styles.hRow]}>
           {actions.map((a) => {
             const palette = getTone(a.tone || "default");
+            if (horizontal)
+              return (
+                <Pressable
+                  key={a.key}
+                  testID={a.testID}
+                  onPress={() => {
+                    onClose();
+                    setTimeout(a.onPress, 60);
+                  }}
+                  style={({ pressed }) => [styles.hAction, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
+                  accessibilityRole="button"
+                >
+                  {a.ionicon ? <Ionicons name={a.ionicon as any} size={15} color={palette.fg} /> : null}
+                  <Text style={[styles.hLabel, { color: palette.fg }]} numberOfLines={1}>
+                    {a.label}
+                  </Text>
+                </Pressable>
+              );
             return (
               <Pressable
                 key={a.key}
@@ -158,6 +179,8 @@ function getTone(tone: NonNullable<SheetAction["tone"]>) {
       return { bg: colors.successBg, fg: colors.success, border: colors.successBg };
     case "brand":
       return { bg: colors.brandTertiary, fg: colors.brand, border: colors.brandSecondary };
+    case "primary":
+      return { bg: colors.brandPrimary, fg: colors.onSurfaceInverse, border: colors.brandPrimary };
     default:
       return { bg: colors.surfaceSecondary, fg: colors.onSurface, border: colors.border };
   }
@@ -221,6 +244,20 @@ const styles = StyleSheet.create({
   actionIcon: { fontSize: 18, fontWeight: "800", width: 20, textAlign: "center" },
   actionLabel: { fontSize: 15, fontWeight: "700" },
   ionBox: { width: 24, alignItems: "center", justifyContent: "center" },
+  hRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
+  hAction: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 4,
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
+  hLabel: { fontSize: 12.5, fontWeight: "700", flexShrink: 1 },
   cancel: {
     marginTop: spacing.sm,
     minHeight: 50,

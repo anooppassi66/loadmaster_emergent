@@ -2059,7 +2059,6 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <div class="k">Total In Words:</div>
       <div class="v">${esc(words)}</div>
     </div>
-    ${isBos && !cn ? `<div class="words"><div class="v" style="font-style:italic;">Supplier not registered under GST — no tax charged on this supply.</div></div>` : ""}
 
     ${notesText || (isInvoice && hasBank) ? `<div class="notes">
       ${notesText ? `<div class="notes-label">Notes</div><div class="notes-body">${esc(notesText)}</div>` : ""}

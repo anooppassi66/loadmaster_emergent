@@ -793,9 +793,9 @@ export default function TripsScreen() {
     if (!isDraft) {
       actions.push({
         key: "open",
-        label: "Open Customer Ledger",
-        icon: "▤",
-        tone: "brand",
+        label: "View Ledger",
+        ionicon: "book-outline",
+        tone: "primary",
         testID: "trip-open-ledger",
         onPress: () => router.push(`/customer/${trip.customerId}`),
       });
@@ -805,9 +805,9 @@ export default function TripsScreen() {
       // Admin/Super: Approve & Publish
       actions.push({
         key: "approve",
-        label: "Approve & Publish",
-        icon: "✓",
-        tone: "brand",
+        label: "Approve",
+        ionicon: "checkmark-circle-outline",
+        tone: "primary",
         testID: "trip-approve",
         onPress: () => {
           // Always open the Approve & Publish page so the draft is
@@ -823,8 +823,8 @@ export default function TripsScreen() {
     if (!isSupervisor || isOwnDraft) {
       actions.push({
         key: "edit",
-        label: isDraft ? "Edit Draft" : "Edit Trip",
-        icon: "✎",
+        label: "Edit",
+        ionicon: "create-outline",
         tone: "brand",
         testID: "trip-edit",
         onPress: () => router.push(isDraft ? `/add-trip?editId=${trip.id}&mode=edit` : `/add-trip?editId=${trip.id}`),
@@ -839,8 +839,8 @@ export default function TripsScreen() {
     if (!isSupervisor || isDraft) {
       actions.push({
         key: "delete",
-        label: isDraft ? "Delete Draft" : "Delete Trip",
-        icon: "🗑",
+        label: "Delete",
+        ionicon: "trash-outline",
         tone: "danger",
         testID: "trip-delete",
         onPress: () => setConfirmDel({ open: true, trip }),
@@ -1457,6 +1457,7 @@ export default function TripsScreen() {
             : undefined
         }
         actions={buildRowActions()}
+        horizontal
         closeIcon
       >
         {rowSheet.trip ? renderTripDetails(rowSheet.trip) : null}

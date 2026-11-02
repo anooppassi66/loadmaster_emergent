@@ -4647,3 +4647,5 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## New Bill → Create Credit Note (Jun 2026)
 - Popup has 4 options (Create Invoice / Bill of Supply / Create Quotation / Create Credit Note). /credit-note without invoiceId shows Reference Invoice picker (issued non-void invoices) then the existing CN form. Home Total Credit card CN chip removed. Offline restore: refresh token kept through Sign Out; /session/restore takes userId (403 on other account, no rotation).
 - Invoices → Filter popup: 'Credit Notes' option lists all credit notes (incl. cancelled), searchable, tap opens CN sheet (DONE, iteration 238)
+- All Trips row popup: View Ledger / Edit / Delete in one equal-width row (ActionSheet horizontal prop)
+- PDF: removed 'Supplier not registered under GST' line from Bill of Supply PDF
