@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { AppText as Text, AppTextInput } from "../src/AppText";
+import { AppText as Text } from "../src/AppText";
 import { useSafeAreaInsets } from "../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
@@ -162,26 +162,22 @@ export default function ForgotPinScreen() {
                 Enter the mobile number registered with your account.
               </Text>
 
-              {/* Country code is fixed — this app is India-only. */}
-              <Text style={styles.fieldLabel}>Registered Mobile Number</Text>
-              <View style={[styles.phoneRow, error ? styles.phoneRowErr : null]}>
-                <View style={styles.ccBox}>
-                  <Text style={styles.ccText}>+91</Text>
-                </View>
-                <AppTextInput
-                  testID="forgot-phone"
-                  value={phone}
-                  onChangeText={(t) => {
-                    setPhone(t.replace(/\D/g, "").slice(0, 10));
-                    setError(undefined);
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={10}
-                  placeholder="10-digit mobile"
-                  placeholderTextColor={colors.muted}
-                  style={styles.phoneInput}
-                />
-              </View>
+              {/* Same input as Registration's phone Field; +91 fixed (India-only). */}
+              <Field
+                testID="forgot-phone"
+                label="Registered Mobile Number"
+                icon="call-outline"
+                prefix="+91"
+                value={phone}
+                onChangeText={(t) => {
+                  setPhone(t.replace(/\D/g, "").slice(0, 10));
+                  setError(undefined);
+                }}
+                keyboardType="number-pad"
+                maxLength={10}
+                placeholder="Enter 10-digit phone number"
+                inputWrapStyle={error ? { borderColor: colors.error, backgroundColor: colors.errorBg } : undefined}
+              />
 
               {error ? <Text style={styles.errText}>{error}</Text> : null}
               {error && /No Gmail ID linked/i.test(error) ? (
@@ -466,48 +462,6 @@ const styles = StyleSheet.create({
     ...type.body,
     color: colors.muted,
     marginBottom: spacing.md,
-  },
-  // Label matches the shared <Field> label (src/ui.tsx) exactly.
-  fieldLabel: {
-    ...type.fieldLabel,
-    color: colors.onSurfaceSecondary,
-    marginBottom: spacing.xs + 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-  },
-  // Phone row matches the shared <Field> input wrapper (radius.md,
-  // 1px border, 52px min height) — only the +91 prefix box is extra.
-  phoneRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    marginBottom: spacing.sm,
-    overflow: "hidden",
-    minHeight: 52,
-  },
-  phoneRowErr: { borderColor: colors.error },
-  ccBox: {
-    alignSelf: "stretch",
-    justifyContent: "center",
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surfaceTertiary,
-    borderRightWidth: 1,
-    borderRightColor: colors.border,
-  },
-  ccText: {
-    ...type.input,
-    color: colors.onSurface,
-  },
-  phoneInput: {
-    flex: 1,
-    minWidth: 0,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-    ...type.input,
-    color: colors.onSurface,
   },
   gmailBox: {
     flexDirection: "row",

@@ -96,9 +96,11 @@ type FieldProps = TextInputProps & {
   /** Leading Ionicons name — opts into the registration-style input
    *  (icon, bold label, 14px radius). Screens without it are unchanged. */
   icon?: string;
+  /** Fixed text before the input (e.g. "+91" country code). */
+  prefix?: string;
 };
 
-export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, ...rest }: FieldProps) {
+export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapStyle, testID, error, locked, editable, icon, prefix, ...rest }: FieldProps) {
   // Focus ring (design review, Oct 2026): a 1.5px brand-blue border while
   // the field is active so the user can tell which box they're typing in,
   // even outdoors in glare. Error state still wins over the focus ring.
@@ -125,6 +127,7 @@ export function Field({ label, right, mono: _mono, style, labelStyle, inputWrapS
         {icon ? (
           <Ionicons name={icon as any} size={18} color={colors.onSurface} style={s.proIcon} />
         ) : null}
+        {prefix ? <Text style={[s.fieldInput, s.fieldPrefix]}>{prefix}</Text> : null}
         <TextInput
           testID={testID}
           placeholderTextColor={colors.muted}
@@ -348,6 +351,7 @@ const s = StyleSheet.create({
   },
   // Registration-style variant (opt-in via the `icon` prop).
   proWrap: { marginBottom: spacing.md },
+  fieldPrefix: { flex: 0, flexGrow: 0, marginRight: spacing.sm, fontWeight: "700" },
   proLabel: {
     fontWeight: "800",
     color: colors.onSurface,

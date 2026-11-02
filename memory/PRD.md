@@ -4594,3 +4594,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Non-GST Statement PDF: only trip POD photos (View POD), never purchase/bill/royalty photos; respects 'Show POD photos in PDF' toggle; public page no billPhoto fallback. Tested iteration_209.
 - Picker popups: '+ Add New' button now named after popup ('+ Add New Customer/Material/Vehicle/Driver...'), derived from title in src/Picker.tsx; quote.tsx header actions too.
 - Add Material page inputs now have leading icons (cube / barcode / document).
+- Forgot PIN phone input now uses shared Field (registration style, call icon) with new prefix='+91' prop.
