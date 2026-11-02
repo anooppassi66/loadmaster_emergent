@@ -1,0 +1,21 @@
+{
+  "summary": "Retested the three iteration 233 fixes for Invoices row tap → customer ledger + InvoiceSummarySheet (frontend only, Admin Ravi, viewport 390x844, seeds iter231 + iter232 + iter233_extra plus TEST_231 payments on TWIN). All 3 fixes pass and nothing regressed. (1) VOID row → /customer/<zeta>?summary=<void>. The sheet opens with status VOID, Invoice Amount ₹15,750 struck through, Received ₹0.00, Due ₹0.00, and no inv-summary-pay or inv-summary-edit. (2) DRAFT row → sheet shows DRAFT, Due ₹5,250, Edit Invoice visible, Record Payment hidden. (3) TWIN ₹3,150 with an unlinked ₹1,000 payment → Received ₹1,000, Due ₹2,150, PARTIALLY PAID, and inv-summary-general 'From customer's general payments (oldest bills first)' ₹1,000. After adding a linked ₹500 payment: Received ₹1,500, Due ₹1,650, the linked CASH ₹500 row is listed plus general ₹1,000. Amount = Received + Due holds in every case (PARTIAL 10,000/32,000, PAID 52,500/0, DUEIN CN 5,250/15,750, OVERDUE 0/10,500). (4) The overdue sheet label reads 'OVERDUE BY 5 DAYS', matching the Invoices row qh-status. Regression PASS: same-name TWIN opens the twin customer's ledger; the customerId guard (foreign summary id → no sheet) works; inv-summary-close closes the sheet and stays on the ledger; NOCUST row → qh-menu-sheet and stays on /invoices; ⋮ menu opens without navigating; deleting DUEIN with an active CN shows the 'Credit notes exist' alert; search T231 gives 11 rows; tabs all 11 / unpaid 8 / bos 1; the ▾ overdue filter gives 1 row and 11 when turned off; all 6 sort options work, with drafts pinned on top by design. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer ledger invoice cards", "issues": ["The ledger invoice card status still reads '5 DAYS OVERDUE' while the Invoices row and the sheet now read 'OVERDUE BY 5 DAYS'. A minor wording mismatch; optionally apply the same transform in the customer/[id].tsx card label."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter231_invoice_rows.py", "/app/backend/tests/seed_iter232_credit_notes.py", "/app/backend/tests/seed_iter233_extra.py", "/app/backend/tests/seed_iter234_twin_payment.py"],
+  "action_items": ["Optional: make the ledger card overdue label ('X DAYS OVERDUE') match 'OVERDUE BY X DAYS'."],
+  "critical_code_review_comments": ["InvoiceSummarySheet.tsx: received/due now use status.paid/status.due, and general = received − linked, which is correct. customer/[id].tsx (4290 lines) still needs splitting."],
+  "updated_files": ["/app/backend/tests/seed_iter234_twin_payment.py (new helper: adds a TEST_231 payment to TWIN; edit the amount/invoiceId as needed)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (all requested checks pass)"},
+  "seed_data_creation": "Created with seed_iter231 + seed_iter232 + seed_iter233_extra, plus TEST_231 payments of ₹1,000 unlinked and ₹500 linked to TWIN. All cleaned up: CN delete returned 409, but the DUEIN invoice and CN were removed by the customer delete cascade. Verified no INV-T231 or TEST_232 records remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Seed order: iter231 seed → iter232 seed → iter233_extra; IDs are in /tmp/inv231_ids.json. Tap rows via qh-number-<id> (force). Drafts are always pinned at the top of the list regardless of sort. Cleanup: seed_iter231_invoice_rows.py cleanup (the customer cascade removes the DUEIN invoice and its CN)."
+}

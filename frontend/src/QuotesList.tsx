@@ -28,6 +28,7 @@ import { hasRoleAtLeast, useAuth } from "./auth";
 import type { QuoteRecord, QuoteStatus, Trip } from "./types";
 import { InvoiceAttachmentsSheet, invoiceAttachmentCount, invoiceLoadPhotos } from "./InvoiceAttachmentsSheet";
 import { ewbRequired, ewbStatus, setEwbRules } from "./ewayBill";
+import { InvoiceListRow } from "./InvoiceListRow";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
 import { bizFixRoute, missingBizFields } from "./bizDetails";
@@ -48,7 +49,16 @@ const CARD_VIEW_KEY = "lm.invoiceCardView";
 
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
-type PayFilter = "all" | "draft" | "unpaid" | "partial" | "paid" | "void" | "ewb";
+type PayFilter = "all" | "draft" | "unpaid" | "overdue" | "partial" | "paid" | "void" | "ewb";
+type SortKey = "date_desc" | "date_asc" | "amt_desc" | "amt_asc" | "due" | "cust";
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "date_desc", label: "Date — Newest first" },
+  { key: "date_asc", label: "Date — Oldest first" },
+  { key: "amt_desc", label: "Amount — High to Low" },
+  { key: "amt_asc", label: "Amount — Low to High" },
+  { key: "due", label: "Due Date" },
+  { key: "cust", label: "Customer Name (A–Z)" },
+];
 
 const todayKey = () => {
   const n = new Date();
@@ -95,6 +105,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   // Invoices page: Tax Invoice vs Bill of Supply filter + "+ New" chooser.
   const [kindFilter, setKindFilter] = useState<"all" | "tax" | "bos">("all");
   const [newOpen, setNewOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>("date_desc");
   const [bizGst, setBizGst] = useState(true);
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
@@ -245,10 +258,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         } else if (payFilter !== "all") {
           if (it.voided || isDraftInvoice(it)) return false;
           const ps = payStatus.get(it.id);
-          const tone = ps
-            ? ps.tone === "paid" ? "paid" : ps.tone === "partial" ? "partial" : "unpaid"
-            : it.status === "paid" ? "paid" : "unpaid";
-          if (tone !== payFilter) return false;
+          if (payFilter === "overdue") {
+            if (ps?.tone !== "overdue") return false;
+          } else {
+            const tone = ps
+              ? ps.tone === "paid" ? "paid" : ps.tone === "partial" ? "partial" : "unpaid"
+              : it.status === "paid" ? "paid" : "unpaid";
+            // Unpaid (Zoho-style) = anything with a balance due, incl. partially paid.
+            if (payFilter === "unpaid" ? tone === "paid" : tone !== payFilter) return false;
+          }
         }
       } else {
         const st = (it.status as QuoteStatus) || "draft";
@@ -263,8 +281,20 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     });
     // Invoices page: unsent drafts are pinned to the top so they're never lost.
     if (fixedType !== "invoice") return out;
+    {
+      const amt = (r: QuoteRecord) => Number(r.total) || 0;
+      const cmp: Record<SortKey, (a: QuoteRecord, b: QuoteRecord) => number> = {
+        date_desc: (a, b) => (b.date || "").localeCompare(a.date || "") || (b.number || "").localeCompare(a.number || "", undefined, { numeric: true }),
+        date_asc: (a, b) => (a.date || "").localeCompare(b.date || "") || (a.number || "").localeCompare(b.number || "", undefined, { numeric: true }),
+        amt_desc: (a, b) => amt(b) - amt(a),
+        amt_asc: (a, b) => amt(a) - amt(b),
+        due: (a, b) => (a.dueDate || a.date || "").localeCompare(b.dueDate || b.date || ""),
+        cust: (a, b) => (a.billToName || "").localeCompare(b.billToName || ""),
+      };
+      out.sort(cmp[sortKey]);
+    }
     return [...out.filter(isDraftInvoice), ...out.filter((x) => !isDraftInvoice(x))];
-  }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus, kindFilter]);
+  }, [items, effectiveType, statusFilter, query, fixedType, payFilter, payStatus, kindFilter, sortKey]);
 
   const draftCount = useMemo(
     () => (fixedType === "invoice" ? items.filter((x) => !x.voided && isDraftInvoice(x)).length : 0),
@@ -466,6 +496,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   };
 
   const confirmDelete = async (rec: QuoteRecord) => {
+    if (credited.get(rec.id)) {
+      appAlert("Credit notes exist", `${formatInvNo(rec.number)} has active credit notes. Cancel them first, then delete the invoice.`, [{ text: "OK" }]);
+      return;
+    }
     const doAction = async () => {
       setFadingId(rec.id);
       await waitCardFadeOut();
@@ -678,42 +712,37 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </View>
         )}
         {fixedType === "invoice" ? (
-          <>
-          <View style={styles.statusFilterRow}>
-            {(["all", "tax", "bos"] as const).map((k) => (
-              <Pressable
-                key={k}
-                testID={`qh-kind-filter-${k}`}
-                onPress={() => setKindFilter(k)}
-                style={[styles.statusChip, kindFilter === k && styles.statusChipActive]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.statusChipText, kindFilter === k && styles.statusChipTextActive]}
-                >
-                  {k === "all" ? "All Types" : k === "tax" ? "Tax Invoice" : "Bill of Supply"}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={styles.invTabsBar}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.invTabs}>
+              {(["all", "unpaid", "bos"] as const).map((t) => {
+                const on = t === "bos" ? kindFilter === "bos" && payFilter === "all" : kindFilter === "all" && payFilter === t;
+                return (
+                  <Pressable
+                    key={t}
+                    testID={`qh-inv-tab-${t}`}
+                    onPress={() => {
+                      setKindFilter(t === "bos" ? "bos" : "all");
+                      setPayFilter(t === "bos" ? "all" : t);
+                    }}
+                    style={[styles.invTab, on && styles.invTabOn]}
+                  >
+                    <Text style={[styles.invTabText, on && styles.invTabTextOn]} numberOfLines={1}>
+                      {t === "all" ? "All" : t === "unpaid" ? "Unpaid" : "Bills of Supply"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <View style={styles.invTabSep} />
+            <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
+              <Ionicons name="caret-down" size={16} color={colors.onSurface} />
+              {kindFilter === "tax" || ["overdue", "partial", "paid", "ewb", "void", "draft"].includes(payFilter) ? <View style={styles.invDot} /> : null}
+            </Pressable>
+            <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
+              <Ionicons name="swap-vertical" size={18} color={colors.onSurface} />
+              {sortKey !== "date_desc" ? <View style={styles.invDot} /> : null}
+            </Pressable>
           </View>
-          <View style={styles.statusFilterRow}>
-            {(["all", "unpaid", "partial", "paid", "ewb", "void"] as const).map((s) => (
-              <Pressable
-                key={s}
-                testID={`qh-pay-filter-${s}`}
-                onPress={() => setPayFilter(s)}
-                style={[styles.statusChip, payFilter === s && styles.statusChipActive]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[styles.statusChipText, payFilter === s && styles.statusChipTextActive]}
-                >
-                  {s === "all" ? "All" : s === "unpaid" ? "Unpaid" : s === "partial" ? "Partial" : s === "paid" ? "Paid" : s === "ewb" ? "EWB" : "Void"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          </>
         ) : (
         <View style={styles.statusFilterRow}>
           {(["all", "draft", "sent", "paid"] as const).map((s) => (
@@ -835,6 +864,32 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ) : null}
           </View>
         ) : (
+          <>
+          {fixedType === "invoice" ? (
+            <View style={styles.invList}>
+              {filtered.map((rec) => {
+                const es = ewbStatus(rec);
+                return (
+                  <NewTripHighlight key={rec.id} active={rec.id === flashId} removing={rec.id === fadingId}>
+                    <InvoiceListRow
+                      rec={rec}
+                      ps={!rec.voided ? payStatus.get(rec.id) : undefined}
+                      ewbColor={es && es.key !== "not_required" ? es.color : null}
+                      creditAmt={credited.get(rec.id) || 0}
+                      onCreditPress={() => setCnRec(rec)}
+                      onMore={() => setMenuRec(rec)}
+                      onPress={() =>
+                        rec.customerId
+                          ? router.push(`/customer/${rec.customerId}?highlight=${rec.id}&summary=${rec.id}` as any)
+                          : setMenuRec(rec)
+                      }
+                    />
+                  </NewTripHighlight>
+                );
+              })}
+            </View>
+          ) : null}
+          {fixedType === "invoice" ? null : (
           <>
           <View style={styles.viewToggleRow}>
             {(["compact", "detailed"] as const).map((m) => {
@@ -1225,6 +1280,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             );
           })}
           </>
+          )}
+          </>
         )}
       </ScrollView>
 
@@ -1265,6 +1322,59 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           </Pressable>
         ) : null}
       </View>
+
+      <ActionSheet
+        testID="qh-more-sheet"
+        visible={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Filter invoices"
+        actions={([
+          { k: "overdue", label: "Overdue" },
+          { k: "tax", label: "Tax Invoice" },
+          { k: "partial", label: "Partially Paid" },
+          { k: "paid", label: "Paid" },
+          { k: "ewb", label: "E-Way Bill Pending" },
+          { k: "draft", label: "Drafts" },
+          { k: "void", label: "Void" },
+        ] as const).map((o) => {
+          const on = o.k === "tax" ? kindFilter === "tax" : payFilter === o.k;
+          return {
+            key: o.k,
+            label: o.label,
+            ionicon: on ? "checkmark-circle" : "ellipse-outline",
+            tone: on ? ("brand" as const) : undefined,
+            testID: `qh-more-${o.k}`,
+            onPress: () => {
+              setMoreOpen(false);
+              if (o.k === "tax") {
+                setKindFilter(on ? "all" : "tax");
+                setPayFilter("all");
+              } else {
+                setKindFilter("all");
+                setPayFilter(on ? "all" : o.k);
+              }
+            },
+          };
+        })}
+      />
+
+      <ActionSheet
+        testID="qh-sort-sheet"
+        visible={sortOpen}
+        onClose={() => setSortOpen(false)}
+        title="Sort by"
+        actions={SORTS.map((o) => ({
+          key: o.key,
+          label: o.label,
+          ionicon: sortKey === o.key ? "checkmark-circle" : "ellipse-outline",
+          tone: sortKey === o.key ? ("brand" as const) : undefined,
+          testID: `qh-sort-${o.key}`,
+          onPress: () => {
+            setSortOpen(false);
+            setSortKey(o.key);
+          },
+        }))}
+      />
 
       <ActionSheet
         testID="qh-new-sheet"
@@ -1445,6 +1555,16 @@ const styles = StyleSheet.create({
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
+  invTabsBar: { flexDirection: "row", alignItems: "center", marginTop: spacing.sm, marginBottom: -spacing.sm, minHeight: 44 },
+  invTabs: { gap: spacing.md, paddingRight: spacing.sm },
+  invTab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4 },
+  invTabOn: { borderBottomColor: colors.brandPrimary },
+  invTabText: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
+  invTabTextOn: { color: colors.brandPrimary, fontWeight: "800" },
+  invTabSep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: 6 },
+  invIconBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  invDot: { position: "absolute", top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.brandPrimary },
+  invList: { marginHorizontal: -spacing.lg, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   filters: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,

@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend retest of the Zoho-style Invoices page and its credit notes. Ran as Admin Ravi at 390x844 with the iter231 seed (9 INV-T231-* invoices), a CN seeded through the API and CNs created in the UI. ALL requested items PASS. (1) Default sort 'Date — Newest first' puts the draft first (pinned), then DUEIN 01/11, TODAY 31/10, PARTIAL, PAID, VOID, BOS, LONG and OVERDUE 13/10, i.e. invoice date descending. (2) Tabs are qh-inv-tab-all (44x44), qh-inv-tab-unpaid (57x44) and qh-inv-tab-bos (107x44, ending at x=248). There is no Overdue tab. The tab container does not overflow and page scrollWidth is 390. qh-more-overdue filters to the overdue row only. (3) The Unpaid tab shows 6 rows: overdue, duein, today, partial, bos and long. Partial is included; paid, void and draft are not. (4) The long customer name wraps fully over 3 lines with no clamp. (5) CREDIT NOTES: qh-cn-<id> shows a red pill (rgb 220,38,38 on a light red background) reading 'CN −₹5,250.00'. Due goes from ₹21,000 to ₹15,750 and the status becomes PARTIALLY PAID. Tapping the pill opens cn-sheet only, without the row menu. In the action sheet, Create Credit Note and View Credit Notes both work. Void is blocked with the 'Credit notes exist' alert. Creating a CN from the row menu (discount ₹1,000 + GST = ₹1,050) returns to /invoices and the row shows 'CN −₹1,050.00', Due ₹30,450. The row count stays 9 and no CN rows appear. A fully credited invoice shows PAID with no Due line, drops out of Unpaid and hides Create CN. Cancelling a CN from the sheet updates the row at once. The backend rejects over-crediting with 409. (6) Regression PASS: all 7 ▾ filters, toggling a filter off, the underline only on the active tab, all 6 ⇅ sorts (drafts pinned), search by name, number and no-match, New Bill FAB → qh-new-sheet → /quote?type=invoice, and the E-Way Bill button → /eway-bills. No red screens and no console errors (only RN-web deprecation warnings). Test data cleaned up: invoices, payments and customers deleted; the CNs were removed by the customer-delete cascade.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/quotes/{id}", "issue": "An invoice with ACTIVE credit notes can be deleted (200). The CNs stay active and point at a deleted invoice. Void is blocked for this case but delete is not, in both the UI (row menu 'Delete') and the API."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices list", "issues": [
+        "The CN pill qh-cn-<id> is 101x18px. With hitSlop 8 the touch area is only about 34px tall, under the 44px minimum.",
+        "qh-inv-more and qh-inv-sort are 40x44, slightly under 44px wide (hitSlop 6 makes up for it).",
+        "A credit note changes the status from 'DUE TODAY' / 'DUE IN X DAYS' to 'PARTIALLY PAID', so the due-date hint is lost. Overdue still takes precedence, which is OK. Product decision."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter231_invoice_rows.py", "/app/backend/tests/seed_iter232_credit_notes.py"],
+  "action_items": [
+    "Block deleting an invoice that has active credit notes, the same way Void is blocked ('Credit notes exist'). Do this in confirmDelete in QuotesList.tsx (~line 498) and in the backend DELETE /api/quotes/{id}.",
+    "Optional: give the CN pill in InvoiceListRow.tsx a larger hit area (paddingVertical or hitSlop of about 14).",
+    "Optional: the pill shows the gross CN total (`credited`), while Due uses the net after refunds (`creditedNet`). After a CN refund the pill and the Due line will not reconcile. Consider showing the net amount or labelling it."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx is still 2037 lines; it should be split (invoice row path vs quote card path).",
+    "In load(), cMap (`credited`) adds c.total without subtracting refunds. listCreditNotes already drops cancelled CNs, so cancelled ones are excluded correctly."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter232_credit_notes.py (new test seed helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Seeded with seed_iter231_invoice_rows.py and seed_iter232_credit_notes.py. All of it is cleaned up. CNs can't be deleted (409 'cancel it instead'), so they were removed by the customer-delete cascade.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /login, set localStorage gsm:device_id=e2e-test-device-1, Ravi 9666505054/2288. Seed with seed_iter231_invoice_rows.py seed, then PATCH INV-T231-VOID {voided:true} (the seed does not set voided), then seed_iter232_credit_notes.py seed (CN ₹5,250 on DUEIN). Clean up with seed_iter231_invoice_rows.py cleanup; the customer delete cascades the CNs. The FAB testID on the invoices page is qh-fab-invoice. CN sheet: cn-sheet, cn-cancel-<id>, cn-cancel-reason, cn-cancel-confirm."
+}

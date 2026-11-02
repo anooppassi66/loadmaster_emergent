@@ -4247,6 +4247,8 @@ def make_crud(name: str, collection: str, ModelCls):
         await _assert_collection_allowed(actor, collection)
         if collection in ("credit_notes", "credit_note_refunds"):
             raise HTTPException(409, "This can't be deleted — cancel it instead")
+        if collection == "quotes" and await _credited_total(oid) > 0:
+            raise HTTPException(409, "This invoice has active credit notes — cancel them first, then delete the invoice")
         # Soft-delete so the deletion propagates to other devices through
         # the /sync delta (which returns rows updated after `since`).
         await db[collection].update_one(

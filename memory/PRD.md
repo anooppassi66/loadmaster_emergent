@@ -4629,3 +4629,9 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 ## E-Way Bill Zoho-style upgrade (Jun 2026)
 - Rules: inter-state ₹50,000 fixed; intra-state limit from Business Settings `ewbIntraThreshold` (default 50,000). Consignment value excludes 0%-GST (exempt) lines. src/ewayBill.ts setEwbRules/ewbLimit/ewbInterState/ewbValue.
 - /eway-bills: All tab, Inter/Intra-State + limit line, (Other Invoice picker removed per user: EWB only for invoices above limit; ewbStatus returns null below limit unless an EWB number exists). Duplicate EWB number check on manual save. Void blocked while EWB active. BOS stays out of EWB.
+
+## Invoices page Zoho-style list (Jun 2026)
+- Text tabs All/Unpaid/Overdue/Bills of Supply + ▾ more filters sheet (Tax Invoice, Partially Paid, Paid, EWB Pending, Drafts, Void) + ⇅ sort sheet. Flat rows src/InvoiceListRow.tsx (UPPERCASE customer, date • number, status colour, amount + Due). Tap row → existing action menu. Quotes page unchanged.
+
+## Invoices row → Customer ledger (Jun 2026)
+- Row tap → /customer/{customerId}?highlight=<inv>&summary=<inv> opens ledger + src/InvoiceSummarySheet.tsx (amount, received, due, status, linked payments, Record Payment, Edit). Unlinked invoice → actions menu. Row ⋮ (qh-more-btn-<id>) → actions menu. Delete blocked when credit notes exist (UI + DELETE /api/quotes).

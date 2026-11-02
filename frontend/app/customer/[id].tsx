@@ -73,6 +73,7 @@ import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, build
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 import { CreditNotesSheet } from "../../src/CreditNotesSheet";
+import { InvoiceSummarySheet } from "../../src/InvoiceSummarySheet";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -98,11 +99,14 @@ export default function CustomerLedgerScreen() {
   const { user: me } = useAuth();
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
-  const { id, openFollowUp, highlight } = useLocalSearchParams<{
+  const { id, openFollowUp, highlight, summary } = useLocalSearchParams<{
     id: string;
     openFollowUp?: string;
     highlight?: string;
+    summary?: string;
   }>();
+  // Opened from the Invoices page → show that invoice's summary sheet once.
+  const [summaryId, setSummaryId] = useState<string | null>(summary || null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -1259,6 +1263,22 @@ export default function CustomerLedgerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
+      <InvoiceSummarySheet
+        inv={summaryId ? [...invoices, ...draftInvoices, ...voidedInvoices].find((q) => q.id === summaryId && q.customerId === id) || null : null}
+        status={summaryId ? tripStatus.get(summaryId) : undefined}
+        payments={summaryId ? payments.filter((p) => p.invoiceId === summaryId) : []}
+        onClose={() => setSummaryId(null)}
+        onRecordPayment={() => {
+          const sid = summaryId;
+          setSummaryId(null);
+          router.push(`/add-payment?customerId=${id}&invoiceId=${sid}` as any);
+        }}
+        onEdit={() => {
+          const sid = summaryId;
+          setSummaryId(null);
+          router.push(`/quote?editId=${sid}`);
+        }}
+      />
       <ScreenHeader
         title={customer?.name || "Customer"}
         subtitle={customer?.phone || "Statement"}

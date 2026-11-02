@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend test of the Zoho-style Invoices page redesign. Ran as Admin Ravi at 390x844 with 9 seeded INV-T231-* invoices (OVERDUE, DUEIN, TODAY, PARTIAL with a linked payment, PAID with a full linked payment, VOID, DRAFT, BOS with a long name, LONG with a long name and a value of Rs 10.49L) and 1 QT-T231 quote. Core flows PASS. (1) Tabs: All 9, Unpaid 5, Overdue 1 and BoS 1. Only the active tab gets the blue underline (rgb 37,99,235). (2) The ▾ sheet: tax, partial, paid, ewb, draft and void each filter correctly. Selecting the same option again clears it. The dot shows while a filter is active, and no tab is underlined then. (3) The ⇅ sheet: date_asc, amt_desc, amt_asc, due and cust order rows correctly, drafts stay pinned at the top, and the sort dot appears. (4) Rows show UPPERCASE names, 'date • number' and correct status text and colours: OVERDUE BY 5 DAYS red, DUE IN 3 DAYS and DUE TODAY orange, PARTIALLY PAID blue, PAID green, VOID and DRAFT grey. The 'Due: ₹…' line shows only on unpaid rows. The VOID amount is struck through. BOS badge and EWB car icon show correctly. (5) Tapping a row opens qh-menu-sheet. Preview, Edit, View Customer Ledger and Void (a UI void turns the row VOID) all work, and draft rows show Mark as Sent. (6) Search works (name, number, GSTIN, no match → empty state), and the drafts banner toggles. The New Bill FAB opens qh-new-sheet and Tax Invoice goes to /quote?type=invoice. The E-Way Bill header button goes to /eway-bills. (7) The Quotes page still uses the old cards, status chips and Compact/Detailed toggle. (8) No horizontal overflow (scrollWidth 390). Found 1 functional sort bug and some minor layout issues. All test data cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/customers, POST /api/payments (generic make_crud)", "issue": "When an admin's session creates a record without adminId, the backend does not stamp the tenant. The record is saved with adminId=null and then disappears from that admin's own GET list. Only seen with direct API seeding; the frontend sends adminId. Low priority."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Invoices default sort 'Date — Newest first'", "issue": "date_desc does no sorting (comparator returns 0). The list keeps listQuotes() order, which is createdAt desc (store.ts:896). So back-dated invoices appear out of date order. Seen: 25/10, 26/10, 27/10, 29/10, 30/10, 31/10, 01/11, 13/10. date_asc does sort by the invoice date, so the two options are not mirror images. Fix: give date_desc a real comparator, (b.date).localeCompare(a.date) then number desc. Reference: /app/frontend/src/QuotesList.tsx:283-293", "testID": "qh-sort-date_desc", "priority": "MEDIUM"},
+      {"component": "InvoiceListRow customer name", "issue": "numberOfLines={2} cuts long names with '…'. The request said 'never cut'. Example: 'TEST_231 SRI VENKATESWARA CONSTRUCTIONS AND …' (scrollHeight 114 vs clientHeight 38). When the amount column is wide (₹10,48,950.00) only 'TEST_231 SRI / VENKATESWARA …' is visible. Consider numberOfLines 3 or none, or moving Due under the name to give it more width. Reference: /app/frontend/src/InvoiceListRow.tsx:47", "testID": "qh-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices tabs bar (390px)", "issues": [
+        "The 'Bills of Supply' tab is cut off on first view ('Bills of Su', right edge 313 vs ▾ at 286). It scrolls horizontally but looks broken; consider the shorter label 'BoS' / 'Bill of Supply' or a smaller gap.",
+        "The 'All' tab touch target is 23x44, below the 44pt width; add minWidth 44 or more horizontal padding.",
+        "Unpaid tab semantics: PARTIALLY PAID (not yet overdue) invoices are left out of Unpaid, but partially-paid invoices that are overdue are included (QuotesList.tsx:264-267). In Zoho, Unpaid includes partially paid. Decide whether this is intended."
+      ]},
+      {"screen": "Invoices row", "issues": ["Voided rows no longer show the void reason / info icon (qh-void-info was only on the old cards). Optional: show the reason in a sub-line."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_iter231_invoice_rows.py"],
+  "action_items": [
+    "Make the 'Date — Newest first' sort actually sort by invoice date desc (QuotesList.tsx:283-293), not by createdAt.",
+    "Avoid cutting long customer names in InvoiceListRow (numberOfLines=2 → 3 or unlimited).",
+    "Make the 'Bills of Supply' tab fit at 390px, and widen the 'All' tab touch target to at least 44px.",
+    "Decide whether the Unpaid tab should include PARTIALLY PAID invoices (Zoho behaviour).",
+    "Clean-up (optional): QuotesList.tsx is 2033 lines and keeps dead invoice-only branches in the quote-card path. tsc reports TS2367 at QuotesList.tsx:994 (fixedType !== 'invoice' inside a branch where fixedType can never be 'invoice'). Split the file into smaller components."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx:994 has a TS2367 compile error. It is dead invoice code left in the quotes-only card branch.",
+    "QuotesList.tsx is over 700 lines (2033). Extract the invoice list, the sheets and the quote cards into separate modules.",
+    "ledgerStatus: an invoice that is partially paid and overdue shows OVERDUE (red) with Due, not PARTIALLY PAID. This is consistent with Zoho."
+  ],
+  "updated_files": ["/app/backend/tests/seed_iter231_invoice_rows.py (new seed/cleanup helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "94% (8/8 requested flows work; 1 sort bug and minor layout issues)"},
+  "seed_data_creation": "seed_iter231_invoice_rows.py seed|show|cleanup creates 3 TEST_231 customers (with adminId), 9 INV-T231-* invoices, 2 linked payments (note TEST_231) and, ad hoc, quote QT-T231-1. After seeding, VOID needs PATCH {voided:true} because POST drops it. All were cleaned up (customers soft-deleted).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: go to /login (root shows registration). First set localStorage gsm:device_id=e2e-test-device-1. Ravi has no other invoices, so seed with seed_iter231_invoice_rows.py. Customers and payments must include adminId or they are hidden. Void via PATCH /api/quotes/{id} {voided:true}. Credit notes endpoint is /api/credit_notes.",
+  "rca_of_issue": "date_desc: the comparator map has date_desc: () => 0 and the sort is skipped when sortKey === 'date_desc'. The order therefore comes from store.listQuotes, which sorts by createdAt desc. Reproduce: create an invoice dated 13/10 first, then one dated 01/11 and one dated 25/10. 'Newest first' shows 25/10 above 01/11."
+}
