@@ -223,8 +223,10 @@ export function buildLedgerHTML(input: {
       return {
         dateLabel: dayMon(r.date),
         details: `${materialName(r.materialId, r.materialName)}${qtyRate}${site ? ` ${site}` : ""}`,
-        bill: !!r.billPhoto,
-        pod: podFront(r) || r.billPhoto || undefined,
+        // Customer statement shows ONLY the trip's POD photo — purchase
+        // (bill / weigh-slip) photos never appear here.
+        bill: false,
+        pod: input.showPod === false ? undefined : podFront(r),
         link: BILL_BASE
           ? `${BILL_BASE}/api/public/bill/${encodeURIComponent(r.id)}?k=${encodeURIComponent((r as any).createdAt || "")}`
           : undefined,
@@ -307,7 +309,7 @@ export function buildLedgerHTML(input: {
     const idx = bills.length;
     if (hasBill) bills.push(r.pod!);
     return `${esc(r.main)}${tick}<div class="sub-line"><span class="site">🏢 ${esc(r.site || "—")}</span>${
-      hasBill ? `<a class="viewbill" data-bill="${idx}" href="${esc(r.link || "#")}">View Bill</a>` : ""
+      hasBill ? `<a class="viewbill" data-bill="${idx}" href="${esc(r.link || "#")}">View POD</a>` : ""
     }</div>`;
   };
 
@@ -510,7 +512,7 @@ export function buildLedgerHTML(input: {
         if (!src) return;
         var body = document.getElementById("bmBody");
         body.innerHTML = "";
-        var img = document.createElement("img"); img.src = src; img.alt = "Bill"; body.appendChild(img);
+        var img = document.createElement("img"); img.src = src; img.alt = "POD"; body.appendChild(img);
         document.getElementById("bm").classList.add("open");
       });
     })();

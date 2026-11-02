@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Non-GST Customer Statement PDF change (POD photos only, no purchase-photo fallback) on the backend and the frontend. Seeded data: customer TEST_PODCust (non_gst, admin Task). Trip A has a billPhoto (red), a royalty photo (blue) and purchasePhotos, but no POD. Trip B has the same purchase photos plus podPhotos=[green] with podPhotoLabels=['Front']. Backend: 6/6 pytest passed. /api/public/bill for trip A shows 'POD photo not available' with no <img> and no bill or royalty image. For trip B it shows the POD image, never the bill image. A wrong or missing k hides the POD. An unknown trip returns 'POD photo not available'. With labels=['Back'] it falls back to the first POD photo, never billPhoto. Frontend (390x844, logged in as Task, Customer → View Statements → Download opens the statement HTML in a new tab on web): trip A row shows only the site line, with no View POD link and no ✓ tick. Trip B row shows a View POD link. Clicking it opens the in-page modal, and the image pixel is the green POD (30,180,60), not the red bill. The statement HTML contains the POD data URL and none of the bill or royalty data URLs. The saved-PDF href points to /api/public/bill/<tripB>?k=<createdAt>. With 'Show POD photos in PDF' OFF there are 0 View POD links, the BILLS array is empty, and no photo data appears anywhere. The toggle state persists across reloads. TEST data was soft-deleted afterwards. No deprecated Expo packages were checked or found in the scope of this change.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips, POST /api/customers (make_crud generic create)", "issue": "adminId is not stamped from the admin session when the client omits it. Records created through the API without adminId were saved with adminId=null and did not show in the admin's app until adminId was set. This is pre-existing and not related to this fix; the app client always sends adminId."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Statement PDF popup / public bill page", "issues": ["Cosmetic: the modal img alt is 'Bill' (pdf.ts:515) and the public page <title> is 'Bill' (server.py:3469). The docstring still says 'View Bill'. Rename to 'POD' for consistency with the 'View POD' label."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_209_statement_pod_only.py",
+    "/app/test_reports/pytest/pytest_iter209.xml"
+  ],
+  "action_items": [
+    "Optional cosmetic: rename alt='Bill' (src/pdf.ts:515) and <title>Bill</title> (server.py:3469) to 'POD'.",
+    "Optional (pre-existing): stamp adminId from the session for admin-role creates in make_crud._create when the body has none."
+  ],
+  "critical_code_review_comments": [
+    "pdf.ts buildLedgerHTML (the function the review calls buildStatementHTML) never reads billPhoto, royaltyPhoto or purchasePhotos. pod = showPod===false ? undefined : podFront(r), bill is always false, so the ✓ tick never renders for trips. This is correct.",
+    "Backend public_trip_bill projection no longer includes billPhoto. Its Front → first POD → podPhoto fallback mirrors the frontend podFront. This is correct.",
+    "pdf.ts (2516 lines), server.py (5527 lines) and customer/[id].tsx (4219 lines) are all well over the 700-line guideline. This is pre-existing."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_209_statement_pod_only.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_PODCust and 2 trips (TEST_SiteA, TEST_SiteB) under admin Task. All were soft-deleted via the API afterwards. The pytest module creates and deletes its own data. `python tests/test_iteration_209_statement_pod_only.py` seeds the data and writes /tmp/iter209_seed.json; `CLEANUP_ONLY=1` deletes it.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "On web, the statement 'Download' (stmt-act-download) opens the HTML in a new tab; capture it with page.context.expect_page(). Open the statement list via ledger-view-pdf-btn. The toggle testID is stmt-pod-toggle and is persisted in localStorage (lm.statementPdf.showPod). Send adminId in the POST body when seeding via the API. Log in at /login, because the root route lands on the registration screen when there is no session."
+}

@@ -4591,3 +4591,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Removed 'Ton' unit everywhere in trip/ledger/transaction displays → 'QTY: x × ₹rate'; input labels 'Quantity *' / 'Rate (₹) *'; invoice PDF qty no forced decimals.
 - QTY format extended: All Trips (GST/Non-GST) cards + sheet, statement PDF rows, invoice card items, customer report (MT removed, raw qty). Rates via formatCurrency.
 - Customer page invoice card items now 'QTY: x × ₹rate'.
+- Non-GST Statement PDF: only trip POD photos (View POD), never purchase/bill/royalty photos; respects 'Show POD photos in PDF' toggle; public page no billPhoto fallback. Tested iteration_209.

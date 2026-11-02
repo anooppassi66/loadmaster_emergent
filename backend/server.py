@@ -3452,21 +3452,21 @@ async def public_trip_bill(trip_id: str, k: str = ""):
     """Bill photo page opened from a statement PDF's "View Bill" link.
     `k` must match the trip's createdAt so ids alone can't be enumerated."""
     t = await db.trips.find_one({"id": trip_id}, {"_id": 0, "createdAt": 1, "podPhotos": 1,
-                                                   "podPhotoLabels": 1, "podPhoto": 1, "billPhoto": 1})
+                                                   "podPhotoLabels": 1, "podPhoto": 1})
     src = None
     if t and k and str(t.get("createdAt") or "") == k:
         photos = [p for p in (t.get("podPhotos") or []) if p]
         labels = t.get("podPhotoLabels") or []
         fi = labels.index("Front") if "Front" in labels else -1
         src = (photos[fi] if 0 <= fi < len(photos) else None) or (photos[0] if photos else None) \
-            or t.get("podPhoto") or t.get("billPhoto")
+            or t.get("podPhoto")
     if src and not (src.startswith("data:image/") or src.startswith("http")):
         src = None
-    body = (f'<img src="{html_escape(src)}" alt="Bill"/>' if src
-            else '<div class="na">Bill image not available</div>')
+    body = (f'<img src="{html_escape(src)}" alt="POD"/>' if src
+            else '<div class="na">POD photo not available</div>')
     return HTMLResponse(
         "<!doctype html><html><head><meta charset='utf-8'/>"
-        "<meta name='viewport' content='width=device-width, initial-scale=1'/><title>Bill</title><style>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'/><title>POD Photo</title><style>"
         "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
         "background:rgba(15,23,42,0.85);font-family:-apple-system,Arial,sans-serif;padding:16px;box-sizing:border-box}"
         ".card{background:#fff;border-radius:12px;padding:12px;max-width:94vw;display:flex;flex-direction:column;align-items:center;gap:10px}"
