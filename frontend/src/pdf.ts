@@ -1,5 +1,5 @@
 import { startLoading } from "./globalLoading";
-import { pdfBrandParts } from "./pdfBrand";
+import { pdfBrandParts, pdfLogoImgStyle, pdfLogoLayout } from "./pdfBrand";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
@@ -706,7 +706,7 @@ export function buildGstStatementHTML(input: {
     <div class="head">
       <div>
         ${pdfBrandParts(!!biz.logo).showLogo
-          ? `<img class="brand-logo" src="${esc(biz.logo || "")}" />`
+          ? `<img class="brand-logo" style="${pdfLogoImgStyle(pdfLogoLayout().size, "left")}" src="${esc(biz.logo || "")}" />`
           : ""}
       </div>
       <div class="biz">
@@ -1981,12 +1981,22 @@ export function buildQuoteHTML(input: QuoteInput): string {
   <button class="save-btn" onclick="window.print()">💾 Save as PDF</button>
   ${input.voided || cn?.cancelled ? `<div style="position:fixed;top:40%;left:0;right:0;text-align:center;font-size:${cn?.cancelled ? 90 : 120}px;font-weight:900;color:rgba(220,38,38,0.18);transform:rotate(-30deg);pointer-events:none;z-index:999;letter-spacing:12px">${cn?.cancelled ? "CANCELLED" : "VOID"}</div>` : ""}
   <div class="container">
+    ${(() => {
+      // Logo centred / right-aligned → brand sits on its own row above the header.
+      const bp = pdfBrandParts(!!business.logo);
+      const { align } = pdfLogoLayout();
+      if (align === "left" || (!bp.showLogo && !bp.showName)) return "";
+      return `<div class="brand-top" style="text-align:${align};margin-bottom:10px;">
+        ${bp.showLogo ? `<img class="brand-logo" style="${pdfLogoImgStyle()}" src="${esc(business.logo || "")}" />` : ""}
+        ${bp.showName ? `<div style="font-weight:800;font-size:18px;color:#0F172A;margin:${bp.showLogo ? "4px" : "0"} 0 0;">${esc(business.name)}</div>` : ""}
+      </div>`;
+    })()}
     <div class="head">
       <div>
-        ${pdfBrandParts(!!business.logo).showLogo
-          ? `<img class="brand-logo" src="${esc(business.logo || "")}" />`
+        ${pdfLogoLayout().align === "left" && pdfBrandParts(!!business.logo).showLogo
+          ? `<img class="brand-logo" style="${pdfLogoImgStyle()}" src="${esc(business.logo || "")}" />`
           : ""}
-        ${pdfBrandParts(!!business.logo).showName
+        ${pdfLogoLayout().align === "left" && pdfBrandParts(!!business.logo).showName
           ? `<div style="font-weight:800;font-size:18px;color:#0F172A;margin:${pdfBrandParts(!!business.logo).showLogo ? "4px" : "0"} 0 0;">${esc(business.name)}</div>`
           : ""}
         <div class="biz-info">

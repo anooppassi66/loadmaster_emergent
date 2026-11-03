@@ -1,0 +1,46 @@
+{
+  "summary": "PDF Logo & Header settings (new feature) tested on backend and frontend (375x667). Backend: 9/10 pytest pass. The only failure is that pdfLogoSize has no range check (5000 is accepted and stored). Frontend: navigation Profile → pdf-logo-settings-link → /pdf-logo-settings works. The live preview iframe srcdoc re-renders on every change. Modes logo/name/both work and the switches stay in sync. When only one part is on, its switch is disabled, so turning both off is impossible (verified by clicking it). Presets S/M/L give 80/120/180 px with max-height 60/90/135 and object-fit:contain. The slider works with click and drag (60 to 220, steps of 5). The size card is dimmed (opacity 0.45, pointer-events none) in Name Only, and tapping Large there does nothing. Align center/right puts the brand in <div class=\"brand-top\" style=\"text-align:center|right\">. Align left puts the logo in the .head left column with no brand-top. Reset gives Both / 120 / Left. Save sends PATCH 200 and the values persist after reload. Saving Both/Large/Center applies to GST invoice INV-086, BOS-003 and CN-188 previews (width:180px, max-height:135px, brand-top center). Logo Only/Left/60 and Name Only/Right also render correctly in real invoice previews. One bug: the Profile PDF Display Settings radio list is stale after saving on the sub-page. No deprecated Expo packages detected. No quotes exist for this tenant, so the Quotation PDF was not previewed. It uses the same buildQuoteHTML as the settings preview.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/business-settings", "issue": "pdfLogoSize is a plain Optional[int] with no range check. 5000, 0 and negatives are accepted and stored (test_size_out_of_range). The frontend clamps it to 60-220, so PDFs are safe, but the API should validate. Fix: Field(None, ge=60, le=220) in BusinessPatch (server.py:991)."},
+      {"endpoint": "PATCH /api/business-settings", "issue": "None values are filtered out (`if v is not None`), so pdfLogoSize/pdfLogoAlign can never be cleared through the API. This is acceptable because Reset sends 120/left explicitly."},
+      {"endpoint": "POST /api/signin", "issue": "Security (out of scope, observed): the signin response returns the user's pinHash (bcrypt) plus other internal fields. Strip pinHash from the response."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PdfDisplaySettings (Profile)", "issue": "Stale state. Profile → Logo Size & Position → choose Logo Only → Save → Back: the Profile radio list still shows 'Logo + Business Name' but the backend has 'logo'. Worse, tapping the stale 'Both' option does nothing because choose() returns early when m === mode, so the user cannot switch back without picking another option first. Fix: reload the mode with useFocusEffect in src/PdfDisplaySettings.tsx (lines 26-37).", "testID": "pdf-brand-both", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/pdf-logo-settings", "issues": [
+        "The DocPreviewFrame '– Fit +' zoom pill covers the bottom-left of the 260px live preview and hides part of the sample PDF.",
+        "The header subtitle 'Invoice, Bill of Supply, Quote, Credit Note' is cut off at 375px width.",
+        "The ALIGNS icon field is defined but not rendered, so the position buttons are text-only (dead code at pdf-logo-settings.tsx:37-41).",
+        "There is no unsaved-changes guard: leaving with Back silently discards changes.",
+        "On web the slider does not respond to ArrowRight/Left keys (library limitation). Minor accessibility issue."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration_242_pdf_logo_settings.py", "/app/test_reports/pytest/pytest_iter242.xml"],
+  "action_items": [
+    "In src/PdfDisplaySettings.tsx, refetch business settings on focus (useFocusEffect) so the radio list matches the mode saved on /pdf-logo-settings. Also, do not ignore a tap when the shown mode may be stale.",
+    "Add a range check for pdfLogoSize in BusinessPatch: Field(None, ge=60, le=220).",
+    "(Security) Remove pinHash from the /api/signin response.",
+    "Optional: move or shrink the Fit zoom pill on the small settings preview, and show the align icons or remove them."
+  ],
+  "critical_code_review_comments": [
+    "The trimmed pdfLogo returned by GET is about 289KB while the original logo is about 87KB. The 'trimmed' version is 3x bigger, which bloats every settings GET and PDF HTML. Consider JPEG/WebP output or caching.",
+    "buildGstStatementHTML (pdf.ts:709) uses the saved size but always aligns left. This looks intentional (out of scope), but please confirm.",
+    "withPdfBrandPreview swaps module globals synchronously and restores them in finally. This is safe because buildQuoteHTML is synchronous."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration_242_pdf_logo_settings.py"],
+  "success_rate": {"backend": "90%", "frontend": "95%"},
+  "seed_data_creation": "None. No invoices or credit notes were created, cancelled or deleted. The tenant logo was not modified (it already existed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Task tenant (mvrlsc83-iyunfoj) originally has pdfBrandMode=name with pdfLogoSize/pdfLogoAlign unset. These were restored with a direct mongo $unset, because PATCH cannot unset fields. The row menu button testID is qh-more-btn-{id} (not qh-more-{id}). Test records: GST inv-mvzl7kni (INV-086, has CN-187/188), BOS inv-mvzdpl5f (BOS-003). The CN list opens via qh-cn-list-{id}, then cn-preview-{cnId}. No quotes exist for this tenant.",
+  "rca_of_issue": "Stale Profile radio: PdfDisplaySettings loads pdfBrandMode once in useEffect([]). Expo Router keeps /profile mounted under /pdf-logo-settings, so going back does not re-run the effect. choose() has `if (m === mode) return`, so tapping the stale-selected option is a no-op."
+}

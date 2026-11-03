@@ -964,6 +964,8 @@ class BootstrapIn(BaseModel):
 class BusinessSettings(BaseModel):
     businessName: Optional[str] = "LoadMaster"
     pdfBrandMode: Optional[str] = "name"  # PDF header: logo | name | both
+    pdfLogoSize: Optional[int] = None
+    pdfLogoAlign: Optional[str] = None
     gstRegistered: Optional[bool] = True  # False → invoices become Bill of Supply
     tagline: Optional[str] = "Good Service & Materials"
     logo: Optional[str] = None  # data URI or URL
@@ -986,6 +988,8 @@ class BusinessSettings(BaseModel):
 class BusinessPatch(BaseModel):
     businessName: Optional[str] = None
     pdfBrandMode: Optional[Literal["logo", "name", "both"]] = None
+    pdfLogoSize: Optional[int] = Field(default=None, ge=60, le=220)  # PDF logo width in px
+    pdfLogoAlign: Optional[Literal["left", "center", "right"]] = None
     gstRegistered: Optional[bool] = None
     tagline: Optional[str] = None
     logo: Optional[str] = None

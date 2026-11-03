@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
@@ -17,22 +18,29 @@ const OPTIONS: { key: PdfBrandMode; label: string; hint: string; icon: string }[
 /** My Profile → PDF Display Settings (saved to Business Settings). */
 export function PdfDisplaySettings() {
   const toast = useToast();
+  const router = useRouter();
   // null until the saved value loads → no option looks selected (and taps
   // are ignored) during that first moment.
   const [mode, setMode] = useState<PdfBrandMode | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const s = await apiGetBusinessSettings(await getMyAdminScope());
-        const m = s?.pdfBrandMode;
-        setMode(m === "logo" || m === "both" ? m : "name");
-      } catch {
-        /* offline — fall back to the default */
-        setMode("name");
-      }
-    })();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      (async () => {
+        try {
+          const s = await apiGetBusinessSettings(await getMyAdminScope());
+          const m = s?.pdfBrandMode;
+          if (alive) setMode(m === "logo" || m === "both" ? m : "name");
+        } catch {
+          /* offline — fall back to the default */
+          if (alive) setMode((cur) => cur ?? "name");
+        }
+      })();
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   const choose = async (m: PdfBrandMode) => {
     if (mode === null || m === mode) return;
@@ -77,6 +85,19 @@ export function PdfDisplaySettings() {
           </Pressable>
         );
       })}
+      <Pressable
+        testID="pdf-logo-settings-link"
+        onPress={() => router.push("/pdf-logo-settings" as any)}
+        style={({ pressed }) => [styles.opt, pressed && { opacity: 0.9 }]}
+        accessibilityRole="button"
+      >
+        <Ionicons name="resize-outline" size={18} color={colors.brandPrimary} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.optLabel, { color: colors.brandPrimary }]}>Logo Size & Position</Text>
+          <Text style={styles.optHint}>Resize the logo, align it, with live PDF preview</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
     </View>
   );
 }

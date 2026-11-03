@@ -61,10 +61,12 @@ export function DocPreviewFrame({
   html,
   docWidth = 720,
   title = "Document Preview",
+  hideZoom = false,
 }: {
   html: string;
   docWidth?: number;
   title?: string;
+  hideZoom?: boolean;
 }) {
   const frame = useRef<any>(null);
   const [scale, setScale] = useState(1);
@@ -105,7 +107,7 @@ export function DocPreviewFrame({
           }}
         />
       </div>
-      <View style={s.zoomBar}>
+      {hideZoom ? null : <View style={s.zoomBar}>
         <Pressable testID="doc-zoom-out" onPress={() => call("__zoomBy", 1 / 1.25)} style={s.zoomBtn} accessibilityLabel="Zoom out">
           <Ionicons name="remove" size={20} color={colors.onSurface} />
         </Pressable>
@@ -115,7 +117,7 @@ export function DocPreviewFrame({
         <Pressable testID="doc-zoom-in" onPress={() => call("__zoomBy", 1.25)} style={s.zoomBtn} accessibilityLabel="Zoom in">
           <Ionicons name="add" size={20} color={colors.onSurface} />
         </Pressable>
-      </View>
+      </View>}
     </View>
   );
 }
