@@ -4656,3 +4656,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices row: DUE TODAY / DUE IN status uses same blue (#408DFB) as Customer Ledger
 - PDF Logo & Header page (/pdf-logo-settings): display mode, show logo/name toggles, size presets + slider (60-220px, aspect kept), position L/C/R, live preview, reset, saved to business settings (pdfLogoSize/pdfLogoAlign); applies to Invoice/BOS/Quote/CN PDFs + GST statement size
 - Customer Ledger invoice row popup: added Preview, Create/View Credit Notes, Print, WhatsApp, POD/Bill Attachments, Void Invoice (same guards as Invoices page)
+- Customer Report: trips billed in VOIDED invoices are hidden

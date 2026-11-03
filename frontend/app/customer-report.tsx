@@ -47,6 +47,7 @@ import {
   listCustomers,
   listMaterials,
   listTrips,
+  listQuotes,
   listUsers,
   listVehicles,
 } from "../src/store";
@@ -243,18 +244,28 @@ export default function CustomerReportScreen() {
   }, []);
 
   const load = useCallback(async () => {
-    const [c, m, v, t, users, adminId] = await Promise.all([
+    const [c, m, v, t, users, adminId, allQ] = await Promise.all([
       listCustomers(),
       listMaterials(),
       listVehicles(),
       listTrips(),
       listUsers(),
       getMyAdminScope(),
+      listQuotes({ includeVoid: true, includeDraft: true }),
     ]);
     setCustomers(c);
     setMaterials(m);
     setVehicles(v);
-    setTrips(t);
+    // Void trips (billed in a VOIDED invoice) are hidden from the report.
+    const voidedInv = allQ.filter((q) => q.documentType === "invoice" && q.voided);
+    const voidIds = new Set(voidedInv.map((q) => q.id));
+    const voidTripIds = new Set(
+      voidedInv.flatMap((q) => [
+        ...(q.pendingTripIds || []),
+        ...(q.items || []).map((i: any) => String(i.id || "")).filter((s) => s.endsWith("-item")).map((s) => s.slice(0, -5)),
+      ]),
+    );
+    setTrips(t.filter((x) => !voidTripIds.has(x.id) && !(x.invoicedInInvoiceId && voidIds.has(x.invoicedInInvoiceId))));
     // Resolve the tenant admin's businessName so the report banner reads
     // "<Business Name> Aggregate Details Received – <Customer>" instead
     // of a canned "LoadMaster" fallback. Super admin viewing without
