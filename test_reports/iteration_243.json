@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the new invoice-row actions in the Customer Ledger ActionSheet (ledger-row-sheet). Tested as admin Task (6363636363), mobile viewport 375x667. Customer Ramya Krishnan Krishna (mvrmisuh-s4hskzg): INV-088 (inv-mw088ee7, no CNs) and INV-086 (inv-mvzl7kni, active CN-188). Customer Gopi (mvrxc8ul-06t2toh) used for the trip/payment regression check. ALL PASS: the 10 actions appear in exactly the order requested (Preview, Create Credit Note, View Credit Notes, Print, Share on WhatsApp, POD / Bill Attachments, Record Payment, Edit Invoice, Void Invoice, Delete Invoice), and each touch target is about 52px tall. Preview opens the invoice preview (ledger-pdf-preview-close, Record Payment, Share to Customer). Create Credit Note goes to /credit-note?invoiceId=inv-mw088ee7 and the form is prefilled. View Credit Notes opens cn-sheet: it lists CN-188 (active) and CN-187 (cancelled) for INV-086, and shows 'No credit notes yet' for INV-088. POD / Bill Attachments opens inv-att-sheet with the load photo. Print opens a blob print window with no error toast. WhatsApp opens api.whatsapp.com with the customer phone and summary, with no error toast. Void on INV-088 opens void-sheet (chips, reason, cancel, confirm); I closed it with void-cancel. Void on INV-086 shows the 'Credit notes exist' alert and no void sheet. Record Payment goes to /add-payment with the prefilled amount, note and invoiceId. Edit Invoice goes to /quote?editId=. Delete Invoice opens confirm-delete-row, which I closed without confirming. Regression: trip rows show View Bill Photo (when a photo exists), Edit Trip and Delete Trip. Payment rows show Edit Payment and Delete Payment. No page errors. Afterwards I checked the DB: no invoice was voided or deleted, and the active credit notes are unchanged (CN-004, CN-188, CN-189).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customer Ledger · ledger-row-sheet (invoice)", "issues": [
+        "Mixed icon styles: the new actions use Ionicons, but Edit Invoice ('✎') and Delete Invoice ('🗑') still use emoji/text glyphs. The label of the Edit Invoice row is offset by about 4px compared with the other rows. Consider using Ionicons create-outline and trash-outline, as the Invoices page does."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter243_ledger_invoice_actions_helper.py"],
+  "action_items": [
+    "(Minor, parity) On the ledger, Create Credit Note and View Credit Notes are always shown to owners. QuotesList hides Create CN when the invoice is fully credited (left <= 0) and hides View CNs when the invoice has no CNs. Consider using the same conditions in /app/frontend/app/customer/[id].tsx:2727-2746.",
+    "(Minor) Switch the Edit/Delete icons on the ledger invoice row to Ionicons so they match the other actions."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/app/customer/[id].tsx is 4455 lines long. Split the row ActionSheet actions builder and the invoice handlers (onPrintInvoice, onShareInvoice, onVoidPressed, saveAttachments) into a separate hook or module.",
+    "onVoidPressed copies the guard logic (GST lock, CNs, EWB) from QuotesList menuActions. Move it into a shared helper so the two pages don't drift apart.",
+    "Not tested: the supervisor role (Create CN / View CNs / Void should be hidden), the GST-month-locked alert, and the active E-Way Bill alert. No test data was available for these."
+  ],
+  "updated_files": ["/app/backend/tests/iter243_ledger_invoice_actions_helper.py (new read-only helper)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Only existing data was used, read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ledger rows have testID ledger-row-{id}. Tap them with the element scrolled to the centre (scrollIntoView block:center) and a normal click. A force click near the bottom is intercepted by the New Invoice FAB and the bottom bar. Ramya (mvrmisuh-s4hskzg) has INV-088 inv-mw088ee7 (no CNs), INV-086 inv-mvzl7kni (active CN-188 mvzpp15h-d7okxt1) and BOS-005. Gopi (mvrxc8ul-06t2toh) has trip rows (tmvxycd9pqf8ejk has a bill photo), payment rows (mvtdwxxr-680g824, mvzci0wi-n0xhrem) and BOS-004 inv-mvzjb2vz. Credit notes are not exposed at GET /api/credit-notes (404); read them from mongo db.credit_notes.",
+  "rca_of_issue": ""
+}

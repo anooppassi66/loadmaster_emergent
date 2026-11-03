@@ -4655,3 +4655,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoices tabs: All/Unpaid/Bills of Supply never truncate (no shrink, capped font scale, scrolls on tiny screens)
 - Invoices row: DUE TODAY / DUE IN status uses same blue (#408DFB) as Customer Ledger
 - PDF Logo & Header page (/pdf-logo-settings): display mode, show logo/name toggles, size presets + slider (60-220px, aspect kept), position L/C/R, live preview, reset, saved to business settings (pdfLogoSize/pdfLogoAlign); applies to Invoice/BOS/Quote/CN PDFs + GST statement size
+- Customer Ledger invoice row popup: added Preview, Create/View Credit Notes, Print, WhatsApp, POD/Bill Attachments, Void Invoice (same guards as Invoices page)

@@ -49,6 +49,8 @@ import {
   settleInvoicesForCustomer,
   getCustomerAllocations,
   updateCustomer,
+  gstLockedMessage,
+  voidInvoice,
 } from "../../src/store";
 import type { AllocationResult } from "../../src/store";
 import type {
@@ -69,10 +71,13 @@ import { DateField } from "../../src/DateField";
 import { useAuth } from "../../src/auth";
 import { apiGetBusinessSettings, apiNextInvoiceNumber } from "../../src/api";
 import { useToast } from "../../src/Toast";
-import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, downloadPdf, sharePdf, shareToWhatsApp } from "../../src/pdf";
+import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, buildQuoteHTML, buildQuoteSummary, buildStatementSummary, docFileName, downloadPdf, printPdf, sharePdf, sharePodPhotos, shareToWhatsApp } from "../../src/pdf";
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 import { CreditNotesSheet } from "../../src/CreditNotesSheet";
+import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../../src/InvoiceAttachmentsSheet";
+import { VoidInvoiceSheet } from "../../src/VoidInvoiceSheet";
+import { ewbStatus } from "../../src/ewayBill";
 import { InvoiceSummarySheet } from "../../src/InvoiceSummarySheet";
 
 type Row =
@@ -99,6 +104,7 @@ export default function CustomerLedgerScreen() {
   const { user: me } = useAuth();
   const toast = useToast();
   const isSupervisor = me?.role === "supervisor";
+  const isOwner = me?.role === "admin" || me?.role === "super_admin";
   const { id, openFollowUp, highlight, summary } = useLocalSearchParams<{
     id: string;
     openFollowUp?: string;
@@ -111,6 +117,10 @@ export default function CustomerLedgerScreen() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [cnInvoice, setCnInvoice] = useState<QuoteRecord | null>(null);
+  const [attRec, setAttRec] = useState<QuoteRecord | null>(null);
+  const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
+  /** invoiceId → total of its ACTIVE credit notes (drives the CN actions). */
+  const [cnByInv, setCnByInv] = useState<Map<string, number>>(new Map());
   // GST invoices raised for this customer (from Create Invoice) — shown as
   // debit rows in the ledger with a View Bill action.
   const [invoices, setInvoices] = useState<QuoteRecord[]>([]);
@@ -251,6 +261,9 @@ export default function CustomerLedgerScreen() {
     // their invoice) — see creditNotesAsPayments in store.ts.
     const liveInv = q.filter((x) => x.documentType === "invoice" && x.customerId === id && !isDraftInvoice(x));
     const cns = (await listCreditNotes()).filter((x) => x.customerId === id);
+    const cm = new Map<string, number>();
+    for (const c of cns) if (c.invoiceId) cm.set(c.invoiceId, (cm.get(c.invoiceId) || 0) + (Number(c.total) || 0));
+    setCnByInv(cm);
     setPayments([...p.filter((x) => !isPendingDelete(x.id)), ...creditNotesAsPayments(cns, liveInv)]);
     setMaterials(m);
     setVehicles(v);
@@ -1172,6 +1185,52 @@ export default function CustomerLedgerScreen() {
       phone: customer.phone,
       filename: docFileName(brandName, customer.name, "GST-Invoice", rec.number),
     });
+  };
+
+  /** Print one invoice — read-only (same as Invoices page ⋮ → Print). */
+  const onPrintInvoice = async (rec: QuoteRecord) => {
+    try {
+      await printPdf(buildQuoteHTML(buildInvoiceInput(rec)), docFileName(brandName, customer?.name || rec.billToName, "GST-Invoice", rec.number));
+    } catch (e: any) {
+      toast.show(e?.message || "Print failed", "error");
+    }
+  };
+
+  const onShareInvoice = async (rec: QuoteRecord) => {
+    try {
+      const inp = buildInvoiceInput(rec);
+      await shareToWhatsApp({
+        html: buildQuoteHTML(inp),
+        summary: buildQuoteSummary(inp),
+        phone: customer?.phone,
+        filename: docFileName(brandName, customer?.name || rec.billToName, "GST-Invoice", rec.number),
+      });
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to share", "error");
+    }
+  };
+
+  /** Same guards as the Invoices page: GST lock, active credit notes, live E-Way Bill. */
+  const onVoidPressed = async (r: QuoteRecord) => {
+    const lockMsg = await gstLockedMessage(r.date);
+    if (lockMsg) return appAlert("GST month locked", lockMsg, [{ text: "OK" }]);
+    const cns = await listCreditNotes();
+    if (cns.some((c) => c.invoiceId === r.id))
+      return appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then void the invoice.`, [{ text: "OK" }]);
+    if (r.ewb?.status === "generated" && ["active", "expiring"].includes(ewbStatus(r)?.key || ""))
+      return appAlert("E-Way Bill is active", `${formatInvNo(r.number)} has an active E-Way Bill. Cancel the E-Way Bill first (within 24 hours of generation), then void the invoice.`, [{ text: "OK" }]);
+    setVoidRec(r);
+  };
+
+  const saveAttachments = async (rec: QuoteRecord, next: string[]) => {
+    const updated = { ...rec, attachments: next };
+    setAttRec(updated);
+    setInvoices((list) => list.map((q) => (q.id === rec.id ? updated : q)));
+    try {
+      await saveQuote(updated);
+    } catch (e: any) {
+      toast.show(e?.message || "Couldn't save the photo", "error");
+    }
   };
 
   const onDeleteCustomerConfirmed = async () => {
@@ -2559,6 +2618,39 @@ export default function CustomerLedgerScreen() {
         canManage={me?.role === "admin" || me?.role === "super_admin"}
       />
 
+      <InvoiceAttachmentsSheet
+        visible={!!attRec}
+        onClose={() => setAttRec(null)}
+        title={attRec ? `${formatInvNo(attRec.number)} · ${attRec.billToName}` : ""}
+        loadPhotos={attRec ? invoiceLoadPhotos(attRec, trips) : []}
+        manual={attRec?.attachments || []}
+        canEdit={isOwner}
+        onChange={(next) => attRec && saveAttachments(attRec, next)}
+        onShare={(photos) => {
+          if (!attRec) return;
+          sharePodPhotos({
+            heading: `${formatInvNo(attRec.number)} · ${attRec.billToName}`,
+            photos,
+            filename: docFileName(brandName, attRec.billToName, "POD", formatInvNo(attRec.number)),
+          }).catch((e: any) => toast.show(e?.message || "Failed to share", "error"));
+        }}
+      />
+
+      <VoidInvoiceSheet
+        rec={voidRec}
+        onClose={() => setVoidRec(null)}
+        onConfirm={async (r, reason) => {
+          setVoidRec(null);
+          try {
+            await voidInvoice(r.id, reason, me?.id);
+            toast.success(`${formatInvNo(r.number)} voided`);
+          } catch (e: any) {
+            toast.show(e?.message || "Couldn't void the invoice", "error");
+          }
+          load();
+        }}
+      />
+
       {/* Row edit/delete sheet */}
       <ActionSheet
         testID="ledger-row-sheet"
@@ -2629,18 +2721,70 @@ export default function CustomerLedgerScreen() {
             ? [
                 {
                   key: "view",
-                  label: "View Invoice Bill",
-                  icon: "📄",
+                  label: "Preview",
+                  ionicon: "eye-outline",
                   tone: "brand" as const,
                   testID: "row-view-invoice",
                   onPress: () =>
                     rowSheet.row &&
                     onViewInvoice(rowSheet.row as QuoteRecord & { kind: "invoice" }),
                 },
+                ...(isOwner
+                  ? [
+                      ...((cnByInv.get(rowSheet.row?.id || "") || 0) < (Number((rowSheet.row as QuoteRecord | undefined)?.total) || 0) - 0.5
+                        ? [
+                            {
+                              key: "cn-new",
+                              label: "Create Credit Note",
+                              ionicon: "remove-circle-outline",
+                              tone: "brand" as const,
+                              testID: "row-cn-new",
+                              onPress: () => rowSheet.row && router.push(`/credit-note?invoiceId=${rowSheet.row.id}` as any),
+                            },
+                          ]
+                        : []),
+                      ...(cnByInv.has(rowSheet.row?.id || "")
+                        ? [
+                            {
+                              key: "cn-list",
+                              label: "View Credit Notes",
+                              ionicon: "documents-outline",
+                              tone: "brand" as const,
+                              testID: "row-cn-list",
+                              onPress: () => rowSheet.row && setCnInvoice(invoices.find((q) => q.id === rowSheet.row?.id) || null),
+                            },
+                          ]
+                        : []),
+                    ]
+                  : []),
+                {
+                  key: "print",
+                  label: "Print",
+                  ionicon: "print-outline",
+                  tone: "brand" as const,
+                  testID: "row-print-invoice",
+                  onPress: () => rowSheet.row && onPrintInvoice(rowSheet.row as QuoteRecord),
+                },
+                {
+                  key: "wa",
+                  label: "Share on WhatsApp",
+                  ionicon: "logo-whatsapp",
+                  tone: "success" as const,
+                  testID: "row-wa-invoice",
+                  onPress: () => rowSheet.row && onShareInvoice(rowSheet.row as QuoteRecord),
+                },
+                {
+                  key: "attach",
+                  label: "POD / Bill Attachments",
+                  ionicon: "attach-outline",
+                  tone: "brand" as const,
+                  testID: "row-attach-invoice",
+                  onPress: () => rowSheet.row && setAttRec(invoices.find((q) => q.id === rowSheet.row?.id) || null),
+                },
                 {
                   key: "pay",
                   label: "Record Payment",
-                  icon: "💰",
+                  ionicon: "cash-outline",
                   tone: "brand" as const,
                   testID: "row-record-payment",
                   onPress: () => {
@@ -2661,11 +2805,26 @@ export default function CustomerLedgerScreen() {
                 : rowSheet.row?.kind === "invoice"
                   ? "Edit Invoice"
                   : "Edit Payment",
-            icon: "✎",
+            ...(rowSheet.row?.kind === "invoice" ? { ionicon: "create-outline" } : { icon: "✎" }),
             tone: "brand",
             testID: "row-edit",
             onPress: () => rowSheet.row && onEditRow(rowSheet.row),
           },
+          ...(rowSheet.row?.kind === "invoice" && !isSupervisor
+            ? [
+                {
+                  key: "void",
+                  label: "Void Invoice",
+                  ionicon: "ban-outline",
+                  tone: "danger" as const,
+                  testID: "row-void-invoice",
+                  onPress: () => {
+                    const inv = invoices.find((q) => q.id === rowSheet.row?.id);
+                    if (inv) onVoidPressed(inv);
+                  },
+                },
+              ]
+            : []),
           {
             key: "delete",
             label:
@@ -2674,7 +2833,7 @@ export default function CustomerLedgerScreen() {
                 : rowSheet.row?.kind === "invoice"
                   ? "Delete Invoice"
                   : "Delete Payment",
-            icon: "🗑",
+            ...(rowSheet.row?.kind === "invoice" ? { ionicon: "trash-outline" } : { icon: "🗑" }),
             tone: "danger",
             testID: "row-delete",
             onPress: async () => {
