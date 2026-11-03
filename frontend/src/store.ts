@@ -997,6 +997,14 @@ export async function linkedPaymentsTotal(invoiceId: string): Promise<number> {
 export async function deleteQuote(id: string): Promise<void> {
   const list = await readList<QuoteRecord>(K.quotes);
   const rec = list.find((q) => q.id === id);
+  // Guard: an invoice with active credit notes can't be deleted (Zoho rule) —
+  // otherwise the credit notes are left pointing at a missing invoice.
+  if (rec?.documentType === "invoice") {
+    const cns = await readList<CreditNote>(K.creditNotes);
+    if (cns.some((c) => c.invoiceId === id && c.status !== "cancelled")) {
+      throw new Error("This invoice has active credit notes. Cancel them first, then delete the invoice.");
+    }
+  }
   const next = list.filter((q) => q.id !== id);
   await writeList(K.quotes, next);
   pushDelete("quotes", id);

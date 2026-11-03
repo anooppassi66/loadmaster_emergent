@@ -1,5 +1,5 @@
 import { useLoadingPopup } from "../../src/globalLoading";
-import { ConfirmPopup } from "../../src/ActionPopup";
+import { appAlert, ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { cancelDelete, isPendingDelete, scheduleDelete, UNDO_MS } from "../../src/undoDelete";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -884,7 +884,13 @@ export default function CustomerLedgerScreen() {
     setFadingId(row.id);
     await waitCardFadeOut();
     if (row.kind === "invoice") {
-      await deleteQuote(row.id);
+      try {
+        await deleteQuote(row.id);
+      } catch (e: any) {
+        setFadingId(null);
+        appAlert("Credit notes exist", e?.message || "Cancel the credit notes first, then delete the invoice.", [{ text: "OK" }]);
+        return;
+      }
       await load();
       setFadingId(null);
       toast.success(`${formatInvNo(row.number)} deleted`);
@@ -2671,8 +2677,18 @@ export default function CustomerLedgerScreen() {
             icon: "🗑",
             tone: "danger",
             testID: "row-delete",
-            onPress: () =>
-              rowSheet.row && setConfirmDelRow({ open: true, row: rowSheet.row }),
+            onPress: async () => {
+              const r = rowSheet.row;
+              if (!r) return;
+              if (r.kind === "invoice") {
+                const cns = await listCreditNotes();
+                if (cns.some((c) => c.invoiceId === r.id)) {
+                  appAlert("Credit notes exist", `${formatInvNo(r.number)} has active credit notes. Cancel them first, then delete the invoice.`, [{ text: "OK" }]);
+                  return;
+                }
+              }
+              setConfirmDelRow({ open: true, row: r });
+            },
           },
         ]}
       />

@@ -528,7 +528,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     const doAction = async () => {
       setFadingId(rec.id);
       await waitCardFadeOut();
-      await deleteQuote(rec.id);
+      try {
+        await deleteQuote(rec.id);
+      } catch (e: any) {
+        setFadingId(null);
+        appAlert("Credit notes exist", e?.message || "Cancel the credit notes first, then delete the invoice.", [{ text: "OK" }]);
+        return;
+      }
       toast.success(`${rec.number} deleted`);
       await load();
       setFadingId(null);

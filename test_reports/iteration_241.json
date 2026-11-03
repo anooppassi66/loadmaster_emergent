@@ -1,0 +1,32 @@
+{
+  "summary": "Delete Invoice Guard: all checks pass. Backend: 5 of 5 pytest tests pass. DELETE /api/quotes/inv-mvz46dgw (INV-083, which has active CN-189) returns 409 'This invoice has active credit notes — cancel them first, then delete the invoice', and the invoice is not deleted. A test invoice with an active CN also returns 409. After that CN is cancelled (PATCH status=cancelled), DELETE returns 200 {ok:true} and the row is soft-deleted. An invoice with no CN deletes normally. Frontend (Expo web, 375x667, admin Task): On the Invoices page, qh-more-btn-inv-mvz46dgw -> qh-delete-inv-mvz46dgw shows the 'Credit notes exist' popup with the message 'INV-083 has active credit notes. Cancel them first, then delete the invoice.' No 'Delete this record?' confirm opens, and INV-083 stays in the list after OK. A test invoice with an active CN behaves the same way. A test invoice with no CN (TEST-DG-C) opens the normal confirm, and Delete removes it from the list and soft-deletes it in the DB. On the Customer Ledger page, ledger-row-inv-mvz46dgw -> row-delete shows the same popup, confirm-delete-row does not open, and the row stays. A test invoice with no CN (TEST-DG-D) opens 'Delete this invoice?', and confirm-delete-row-btn deletes it. For a test invoice whose CN was cancelled (TEST-DG-E), no guard shows, the confirm opens, and the delete succeeds. All test data was cleaned up. INV-083 and CN-189 were left unchanged (CN-189 is still active). No deprecated expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_241_delete_invoice_cn_guard.py",
+    "/app/backend/tests/seed_iter241_delguard.py",
+    "/app/test_reports/pytest/pytest_iter241.xml"
+  ],
+  "action_items": [
+    "(Low) QuotesList confirmDelete doAction: deleteQuote can throw because of the new store guard, for example when a CN arrives from sync after the list loaded. doAction has no try/catch, so fadingId stays set and the rejection is unhandled. Wrap it in try/catch, show the 'Credit notes exist' alert, and clear fadingId.",
+    "(Low) If the local cache is stale (a CN created on another device and not yet synced), the client deletes the invoice locally and the server then rejects pushDelete with 409. Check that the outbox handles that 409 by restoring the invoice locally (re-pull it) instead of retrying forever or leaving it hidden."
+  ],
+  "critical_code_review_comments": [
+    "backend server.py:4310 guards quotes deletes with _credited_total(oid) > 0. That only counts CNs that are not cancelled and not deleted, so it is correct. It applies to any quotes row, but only invoices can have CNs, so this is fine.",
+    "customer/[id].tsx:2678 uses listCreditNotes(), which already filters out cancelled CNs (store.ts:1200), so a cancelled CN correctly allows the delete. This was verified in the UI."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_241_delete_invoice_cn_guard.py",
+    "/app/backend/tests/seed_iter241_delguard.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary customer TEST_cust_dg241 with invoices TEST_dgC/D/E and CN TEST_dgCN (CN-991). All of it was hard-deleted afterwards (seed_iter241_delguard.py cleanup). The pytest tests create and clean up their own TEST_ data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: POST /api/signin {phone:'6363636363', pin:'2288', deviceId:'e2e-test-device-1'}. INV-083 = inv-mvz46dgw, customer mvw3w5u6-lr6v9h2, active CN-189 (do not cancel it). seed_iter241_delguard.py seed|cancelcn|status|cleanup creates a disposable customer at /customer/TEST_cust_dg241. On the Invoices page, tap qh-delete-* with element.click() via evaluate after opening qh-more-btn-*. Customer ledger: ledger-row-{id} -> row-delete -> confirm-delete-row-btn."
+}
