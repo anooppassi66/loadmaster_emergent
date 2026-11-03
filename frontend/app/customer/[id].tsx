@@ -3885,7 +3885,7 @@ const styles = StyleSheet.create({
   },
   footerBtn: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     alignItems: "center",
@@ -4264,7 +4264,7 @@ const styles = StyleSheet.create({
   },
   stmtActBtn: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 44,
     borderRadius: radius.md,
     flexDirection: "row",
     alignItems: "center",

@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.md },
   wait: { fontSize: 13, color: colors.muted, fontWeight: "600" },
   primary: {
-    marginTop: spacing.md, minHeight: 48, alignSelf: "stretch", borderRadius: radius.md,
+    marginTop: spacing.md, minHeight: 44, alignSelf: "stretch", borderRadius: radius.md,
     backgroundColor: colors.brandPrimary, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
   },
   primaryText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },

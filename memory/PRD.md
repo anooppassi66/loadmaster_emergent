@@ -4663,3 +4663,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Home Quick Actions renamed: Create Trip, Assign Trip, Add Trip, Drivers, Invoices, Expenses, Manage, Give Advance, Users
 - Customer Ledger: removed New Invoice FAB; footer buttons 'Add Trip' (red) + 'Record Payment' (green), equal width, safe bottom spacing
 - All Trips popup: Delete removed (View Ledger + Edit only); delete still on Customer Ledger / Assign Trip
+- Compact buttons: shared Button, ActionSheet rows, footers, sheet CTAs → 44px min height / 10px vertical padding

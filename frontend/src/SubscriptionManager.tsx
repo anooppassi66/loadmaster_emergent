@@ -1190,7 +1190,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     backgroundColor: colors.brandPrimary,
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     borderRadius: radius.md,
   },
   activateBtnDisabled: {

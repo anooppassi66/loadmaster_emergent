@@ -2445,7 +2445,8 @@ const styles = StyleSheet.create({
   loadingCta: {
     marginTop: spacing.md,
     backgroundColor: "#7C3AED",
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",

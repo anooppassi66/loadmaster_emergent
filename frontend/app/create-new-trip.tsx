@@ -719,7 +719,8 @@ const styles = StyleSheet.create({
   cta: {
     marginTop: spacing.lg,
     backgroundColor: colors.brandPrimary,
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",

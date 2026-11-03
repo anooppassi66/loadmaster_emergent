@@ -67,7 +67,7 @@ const s = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

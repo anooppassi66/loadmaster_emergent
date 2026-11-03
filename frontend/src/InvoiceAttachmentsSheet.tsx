@@ -157,8 +157,8 @@ const s = StyleSheet.create({
   thumbImg: { width: "100%", height: "100%" },
   removeBtn: { position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.error, alignItems: "center", justifyContent: "center" },
   empty: { color: colors.muted, fontSize: 13 },
-  waBtn: { marginTop: spacing.md, backgroundColor: "#128C7E", borderRadius: radius.md, minHeight: 46, flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" },
+  waBtn: { marginTop: spacing.md, backgroundColor: "#128C7E", borderRadius: radius.md, minHeight: 44, flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" },
   waText: { color: "#FFFFFF", fontWeight: "800", fontSize: 15 },
-  closeBtn: { marginTop: spacing.md, backgroundColor: colors.brand, borderRadius: radius.md, minHeight: 46, alignItems: "center", justifyContent: "center" },
+  closeBtn: { marginTop: spacing.md, backgroundColor: colors.brand, borderRadius: radius.md, minHeight: 44, alignItems: "center", justifyContent: "center" },
   closeText: { color: colors.onBrand, fontWeight: "800", fontSize: 15 },
 });

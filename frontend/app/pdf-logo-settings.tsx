@@ -252,6 +252,6 @@ const styles = StyleSheet.create({
   sliderRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   hint: { fontSize: 12, color: colors.muted },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  saveBtn: { minHeight: 48, borderRadius: radius.md, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
+  saveBtn: { minHeight: 44, borderRadius: radius.md, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
   saveText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
 });

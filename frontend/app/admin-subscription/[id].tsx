@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   manageBtn: {
-    minHeight: 50,
+    minHeight: 44,
     borderRadius: radius.md,
     backgroundColor: colors.brandPrimary,
     flexDirection: "row",

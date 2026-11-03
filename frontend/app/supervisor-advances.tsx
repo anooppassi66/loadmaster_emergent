@@ -2184,7 +2184,8 @@ const modalStyles = StyleSheet.create({
   btn: {
     flex: 1,
     borderRadius: 14,
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
   },

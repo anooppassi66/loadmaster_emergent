@@ -302,7 +302,8 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.brand,
     borderRadius: radius.pill,
-    paddingVertical: 14,
+    paddingVertical: 10,
+    minHeight: 44,
     marginTop: spacing.sm,
   },
   exportText: {

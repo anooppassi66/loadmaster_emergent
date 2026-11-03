@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   payText: { flex: 1, fontSize: 13, color: colors.onSurfaceSecondary },
   payAmt: { fontSize: 13, fontWeight: "800", color: colors.success },
   actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  btn: { flex: 1, minHeight: 48, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  btn: { flex: 1, minHeight: 44, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   btnPrimary: { backgroundColor: colors.brandPrimary },
   btnPrimaryText: { color: colors.onBrandPrimary, fontWeight: "800", fontSize: 14 },
   btnGhost: { borderWidth: 1, borderColor: colors.brandPrimary, backgroundColor: colors.surface },

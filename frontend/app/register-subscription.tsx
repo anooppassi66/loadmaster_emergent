@@ -524,7 +524,7 @@ const s = StyleSheet.create({
   totalLabel: { fontSize: 15, fontWeight: "900", color: colors.onSurface },
   totalValue: { fontSize: 20, fontWeight: "900", color: LM_NAVY },
   bottomBar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  payBtn: { minHeight: 54, borderRadius: radius.md, backgroundColor: LM_NAVY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  payBtn: { minHeight: 44, borderRadius: radius.md, backgroundColor: LM_NAVY, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm },
   payText: { color: "#FFFFFF", fontWeight: "900", fontSize: 15.5, letterSpacing: 0.4 },
   secure: { textAlign: "center", color: colors.muted, fontSize: 11.5, marginTop: 6 },
   linkBtn: { alignItems: "center", justifyContent: "center", minHeight: 44, marginTop: spacing.md },
@@ -541,7 +541,7 @@ const s = StyleSheet.create({
   typeText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.onSurface },
   note: { fontSize: 12, color: colors.muted },
   sheetBtns: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.lg },
-  ghostBtn: { flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  ghostBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   ghostText: { color: colors.onSurface, fontWeight: "800" },
-  saveBtn: { flex: 1, minHeight: 48, borderRadius: radius.md, backgroundColor: LM_NAVY, alignItems: "center", justifyContent: "center" },
+  saveBtn: { flex: 1, minHeight: 44, borderRadius: radius.md, backgroundColor: LM_NAVY, alignItems: "center", justifyContent: "center" },
 });
