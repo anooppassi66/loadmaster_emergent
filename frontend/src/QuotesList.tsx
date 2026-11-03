@@ -51,8 +51,9 @@ const CARD_VIEW_KEY = "lm.invoiceCardView";
 type Tab = "all" | "quote" | "invoice";
 /** Invoices page filter — payment status computed from the ledger. */
 type PayFilter = "all" | "draft" | "unpaid" | "overdue" | "partial" | "paid" | "void" | "ewb" | "cn";
-type SortKey = "date_desc" | "date_asc" | "amt_desc" | "amt_asc" | "due" | "cust";
+type SortKey = "created_desc" | "date_desc" | "date_asc" | "amt_desc" | "amt_asc" | "due" | "cust";
 const SORTS: { key: SortKey; label: string }[] = [
+  { key: "created_desc", label: "Recently Created (default)" },
   { key: "date_desc", label: "Date — Newest first" },
   { key: "date_asc", label: "Date — Oldest first" },
   { key: "amt_desc", label: "Amount — High to Low" },
@@ -109,7 +110,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [newOpen, setNewOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [sortKey, setSortKey] = useState<SortKey>("date_desc");
+  const [sortKey, setSortKey] = useState<SortKey>("created_desc");
   const [bizGst, setBizGst] = useState(true);
   const [menuRec, setMenuRec] = useState<QuoteRecord | null>(null);
   const [voidRec, setVoidRec] = useState<QuoteRecord | null>(null);
@@ -297,6 +298,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     {
       const amt = (r: QuoteRecord) => Number(r.total) || 0;
       const cmp: Record<SortKey, (a: QuoteRecord, b: QuoteRecord) => number> = {
+        // Latest created entry first (any bill type: Tax Invoice, BOS, …).
+        created_desc: (a, b) =>
+          (b.createdAt || b.date || "").localeCompare(a.createdAt || a.date || "") ||
+          (b.number || "").localeCompare(a.number || "", undefined, { numeric: true }),
         date_desc: (a, b) => (b.date || "").localeCompare(a.date || "") || (b.number || "").localeCompare(a.number || "", undefined, { numeric: true }),
         date_asc: (a, b) => (a.date || "").localeCompare(b.date || "") || (a.number || "").localeCompare(b.number || "", undefined, { numeric: true }),
         amt_desc: (a, b) => amt(b) - amt(a),
@@ -780,7 +785,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             </Pressable>
             <Pressable testID="qh-inv-sort" onPress={() => setSortOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="Sort">
               <Ionicons name="swap-vertical" size={18} color={colors.onSurface} />
-              {sortKey !== "date_desc" ? <View style={styles.invDot} /> : null}
+              {sortKey !== "created_desc" ? <View style={styles.invDot} /> : null}
             </Pressable>
           </View>
         ) : (
