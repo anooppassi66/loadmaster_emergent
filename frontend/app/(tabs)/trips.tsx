@@ -6,7 +6,6 @@ import {
   Pressable,
   SectionList,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { Modal } from "../../src/AppModal";
@@ -175,7 +174,6 @@ export default function TripsScreen() {
   }, [me]);
   const [rowSheet, setRowSheet] = useState<{ open: boolean; trip?: Trip }>({ open: false });
   const photoClosedAt = useRef(0);
-  const { width: winW } = useWindowDimensions();
   // Linked expenses of the trip open in the details sheet (Net Profit).
   const [sheetExp, setSheetExp] = useState<{ count: number; total: number } | null>(null);
   useEffect(() => {
@@ -690,19 +688,18 @@ export default function TripsScreen() {
   };
 
   const renderTripDetails = (t: Trip) => {
-    // Short labels on narrow phones so all three fit on one row.
-    const narrow = winW < 400;
     const veh = vehicles.find((v) => v.id === t.vehicleId);
     const drv = drivers.find((d) => d.id === t.driverId);
     const km =
       t.distanceKm != null && t.distanceKm > 0 ? t.distanceKm : tripRouteKm(t, loadingPoints);
     const pAmt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
+    const topRows: [string, string][] = [];
     const rows: [string, string][] = [];
     const vNum = veh?.number || t.vehicleNumber;
     const dName = drv?.name || t.driverName;
-    if (vNum) rows.push(["Vehicle", vNum]);
-    if (dName) rows.push(["Driver", dName]);
-    if (t.siteLandmark) rows.push(["Site", t.siteLandmark]);
+    if (vNum) topRows.push(["Vehicle", vNum]);
+    if (dName) topRows.push(["Driver", dName]);
+    if (t.siteLandmark) topRows.push(["Site", t.siteLandmark]);
     if (t.purchaseQuantity != null || t.purchaseRate != null)
       rows.push(["Purchase", `QTY: ${t.purchaseQuantity ?? 0} × ${formatCurrency(t.purchaseRate ?? 0)} = ${formatCurrency(pAmt)}`]);
     if (!isSupervisor && t.status !== "draft")
@@ -715,33 +712,51 @@ export default function TripsScreen() {
     // Net Profit = Sale − Purchase − linked Expenses (admin, approved trips).
     const showProfit = !isSupervisor && t.status !== "draft";
     const profit = +((t.amount || 0) - pAmt - expTotal).toFixed(2);
-    const docBtn = (
+    // Slip / Royalty / POD sit inside the same details card as plain
+    // label → value rows; the value opens the photo viewer.
+    const docRow = (
       id: string,
       label: string,
-      icon: string,
+      linkText: string,
       field: "billPhoto" | "royaltyPhoto" | "podPhoto",
     ) => (
-      <Pressable
-        key={id}
-        testID={id}
-        onPress={() => fromSheet(() => setPhotoView(openTripPhotos(t, field)))}
-        style={({ pressed }) => [styles.viewDocBtn, styles.sheetDocBtn, pressed && { opacity: 0.85 }]}
-      >
-        <Ionicons name={icon as any} size={18} color={colors.brand} />
-        <Text style={[styles.viewDocText, { fontSize: 14, fontWeight: "500" }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
-      </Pressable>
+      <View key={id} style={styles.detRow}>
+        <Text style={styles.detLabel}>{label}</Text>
+        {t[field] ? (
+          <Pressable
+            testID={id}
+            hitSlop={10}
+            onPress={() => fromSheet(() => setPhotoView(openTripPhotos(t, field)))}
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
+          >
+            <Text style={[styles.detValue, { color: colors.brand }]}>{linkText}</Text>
+          </Pressable>
+        ) : (
+          <Text
+            testID={`${id}-missing`}
+            style={[styles.detValue, field === "billPhoto" ? { color: colors.error } : { color: colors.muted }]}
+          >
+            {field === "billPhoto" ? "No Slip" : "—"}
+          </Text>
+        )}
+      </View>
+    );
+    const renderRow = ([k, v]: [string, string]) => (
+      <View key={k} style={styles.detRow}>
+        <Text style={styles.detLabel}>{k}</Text>
+        <Text style={styles.detValue} numberOfLines={1}>
+          {v}
+        </Text>
+      </View>
     );
     return (
       <View testID="trip-details-sheet">
         <View style={styles.detBox}>
-          {rows.map(([k, v]) => (
-            <View key={k} style={styles.detRow}>
-              <Text style={styles.detLabel}>{k}</Text>
-              <Text style={styles.detValue} numberOfLines={1}>
-                {v}
-              </Text>
-            </View>
-          ))}
+          {topRows.map(renderRow)}
+          {docRow("sheet-view-slip", "Slip", "View Photo", "billPhoto")}
+          {t.royaltyPhoto ? docRow("sheet-view-royalty", "Royalty", "View", "royaltyPhoto") : null}
+          {docRow("sheet-view-pod", "POD", "View", "podPhoto")}
+          {rows.map(renderRow)}
           {km != null && km > 0 ? (
             <Pressable
               testID={`trip-route-${t.id}`}
@@ -763,16 +778,6 @@ export default function TripsScreen() {
               </Text>
             </View>
           ) : null}
-        </View>
-        <View style={styles.detDocs}>
-          {t.billPhoto ? docBtn("sheet-view-slip", narrow ? "Slip" : "View Slip", "image-outline", "billPhoto") : (
-            <View style={[styles.missSlipChip, styles.sheetDocBtn]}>
-              <Ionicons name="alert-circle" size={18} color={colors.error} />
-              <Text style={[styles.missSlipText, { fontSize: 14, fontWeight: "500", letterSpacing: 0 }]} maxFontSizeMultiplier={1.15}>No Slip</Text>
-            </View>
-          )}
-          {t.royaltyPhoto ? docBtn("sheet-view-royalty", narrow ? "Royalty" : "View Royalty", "image-outline", "royaltyPhoto") : null}
-          {t.podPhoto ? docBtn("sheet-view-pod", narrow ? "POD" : "View POD", "checkmark-done-outline", "podPhoto") : null}
         </View>
         {createdInfo(t) ? (
           <Text style={styles.detCreated} testID="trip-sheet-created">
@@ -2345,7 +2350,6 @@ const styles = StyleSheet.create({
   detLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
   detValue: { fontSize: 13, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
   detProfitRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 2 },
-  detDocs: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
   createdLine: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
   createdText: { flex: 1, fontSize: 11, color: colors.muted, fontWeight: "600" },
@@ -2506,51 +2510,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "800",
     color: colors.brand,
-  },
-  viewDocBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    borderWidth: 1,
-    borderColor: colors.brandSecondary,
-    backgroundColor: colors.brandTertiary,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-  },
-  sheetDocBtn: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 40,
-    justifyContent: "center",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 0,
-    gap: spacing.sm,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  viewDocText: {
-    color: colors.brand,
-    fontWeight: "800",
-    fontSize: 10,
-    letterSpacing: 0.2,
-  },
-  missSlipChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    borderWidth: 1,
-    borderColor: "#FCA5A5",
-    backgroundColor: colors.errorBg,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-  },
-  missSlipText: {
-    color: colors.error,
-    fontWeight: "800",
-    fontSize: 10,
-    letterSpacing: 0.2,
   },
   rowTop: {
     flexDirection: "row",

@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the Trip Details bottom sheet (Trips tab → tap card) for admin Task 6363636363, mobile 390x844. PASS: rows are Vehicle, Driver, Site, Slip, POD, Purchase, Sale, Expenses, Distance, Net Profit, all in one details card (left label, right value). Slip with photo shows 'View Photo' (testID sheet-view-slip, brand rgb(26,54,93)); tapping it closes the sheet and opens BillPhotoPreview at index 1/2 ('Purchase Photo (1)'). POD with photo shows 'View' (sheet-view-pod) and opens at 2/2 'POD Front'. Without photos: red 'No Slip' (sheet-view-slip-missing, rgb(220,38,38)) and grey '—' (sheet-view-pod-missing, rgb(100,116,139)); tapping these does nothing. A mixed trip (No Slip + POD View) also renders correctly. The old Slip/POD button row below the card is gone; the sheet contains only the card, the Created-by line, and View Ledger/Edit. Distance row opens the route popup. View Ledger goes to /customer/{id} and Edit goes to /add-trip?editId=... Purchase/Sale/Expenses/Net Profit look the same as before. The Royalty row was NOT tested in the UI: no live (non-deleted) Task trip has a royaltyPhoto, and my attempt to inject one by intercepting the response had no effect. Code review shows it only renders when t.royaltyPhoto exists, between Slip and POD.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trip Details sheet", "issues": ["Minor: the 'View Photo' / 'View' link text is 73x16 / 33x16 px. hitSlop=10 brings the tap area to about 36px tall, still under 44px. Acceptable for an inline link."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter248_sheet_docs_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "trips.tsx is 2620 lines, well over 700. Consider extracting renderTripDetails/docRow into its own component later.",
+    "docRow is a clean replacement. No leftover references to the old sheet buttons."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of executed checks (Royalty row not exercised in UI)"},
+  "seed_data_creation": "None. No trips created, edited or saved (Edit was only opened, not saved).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task tenant (adminId mvrlsc83-iyunfoj), November 2026, Non-GST: tmvzjzqmwidjvkb has slip+POD; tmvzilqm46t75o6 has neither; mvzc42p4-wgwzspj has POD only plus distance 15.4 km. No live trip has a royaltyPhoto.",
+  "rca_of_issue": ""
+}

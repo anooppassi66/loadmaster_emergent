@@ -4670,3 +4670,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 
 - [DONE 2026-06] Add Trip save validation: auto-scroll to first invalid field in on-screen order (verified iteration_247).
 - [KNOWN] 'Trip synced successfully' toast may show before an offline/failed sync is queued (store.ts addTrip not awaited).
+- [DONE 2026-06] Trip Details popup: Slip/POD moved into details card as label/value rows (View Photo / View), separate doc buttons removed (iteration_248).
