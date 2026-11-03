@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the 3-dot menu on Home customer cards, logged in as admin Task 6363636363/2288 at 360x780, with layout checked at 320/360/390. ALL PASS. All 5 Home cards show home-customer-row-<id>-more (32x38). Tapping it opens home-customer-row-sheet and does not navigate. The sheet shows the name and phone, then Open Ledger, Mark for Follow-up, Edit Customer, Remove Customer and Cancel. Open Ledger goes to /customer/<id>. Edit goes to /add-customer?editId=<id> with the form prefilled. Mark for Follow-up goes to /customer/<id>?openFollowUp=1 and the Set Follow-up modal opens by itself. Gopi (mvrxc8ul-06t2toh) was marked via that modal; the Home sheet label then read 'Clear Follow-up Flag' (☆). Clearing it kept the user on Home, and after the onChanged reload the label read 'Mark for Follow-up' again. The flag is restored (unflagged). Remove opens home-customer-confirm-delete ('Remove <name>?', Cancel/Remove, with home-customer-confirm-delete-btn present). Cancel closes it and the customer is kept. The Customers tab regression passes with the old testIDs: customer-row-sheet, customer-open-ledger, customer-edit, customer-toggle-followup (opens the modal), customer-remove and customer-confirm-delete (cancelled). Layout: the GST tag never sits under the call button. The gap from GST to the call button is 31px at 360, 61px at 390 and 5-7px at 320. The call-to-3-dot gap is 10px (6px at 320) and the 3-dot has 15px right padding. The phone number is not cut and the balance pill does not overflow. No page errors. One temporary 502 happened when Expo was restarted by the environment (SIGTERM / empty ~/.expo/state.json); this is not an app bug and the retest passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerRowMenu confirm title", "issue": "The title reads 'Remove Ramya Krishnan Krishna ?' with a stray space before '?' because the stored name has a trailing space. Use confirmDel?.customer.name?.trim(); ideally trim names on save in add-customer.", "testID": "home-customer-confirm-delete", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home / Customers card", "issues": ["The 3-dot touch target is 32x38, under the 44x44 guideline. Consider a hitSlop of about 6."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/home_sheet.jpg", ".screenshots/home_confirm.jpg", ".screenshots/home_followup.jpg", ".screenshots/home_clear.jpg"],
+  "action_items": [
+    "LOW: In CustomerRowMenu, wrap the updateCustomer (clear follow-up) and deleteCustomer calls in try/catch and show toast.error on failure. Right now an error is an unhandled rejection that gives no feedback (src/CustomerRowMenu.tsx:57,103).",
+    "LOW: Trim the customer name in the confirm-delete title (src/CustomerRowMenu.tsx:92).",
+    "LOW: Add hitSlop to the 3-dot button in CustomerCard so the touch target reaches 44px."
+  ],
+  "critical_code_review_comments": [
+    "Moving the logic into the shared CustomerRowMenu is clean. The testIDPrefix keeps the Customers testIDs unchanged and adds a home- prefix on Home.",
+    "The clear-follow-up and delete actions have no error handling and no loading state.",
+    "app/(tabs)/index.tsx is 2292 lines and customers.tsx is 854 lines, both over the 700-line guideline. Consider splitting them."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Gopi's follow-up flag was set and then cleared again (followUp=false, followUpAt=null, note=''). No customer was deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in with 6363636363 / 2288. Home card testIDs are home-customer-row-<id>(-more|-call|-gst-tag|-phone|-balance). The Home sheet uses the home-customer-* prefix: row-sheet, open-ledger, toggle-followup, edit, remove, confirm-delete, confirm-delete-btn. To cancel, use sheet-cancel for the sheet and popup-cancel for the confirm popup. The follow-up modal testIDs are followup-note, followup-mark and followup-cancel. All 5 customers are currently unflagged."
+}

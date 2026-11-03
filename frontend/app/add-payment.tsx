@@ -75,7 +75,7 @@ export default function AddPaymentScreen() {
   // Invoice-wise payment (client request, Jun 2026): null = Auto (oldest
   // pending invoice first); an id = settle THAT invoice first.
   const [invoiceId, setInvoiceId] = useState<string | null>(params.invoiceId || null);
-  const [pendingInv, setPendingInv] = useState<{ id: string; label: string; due: number }[]>([]);
+  const [pendingInv, setPendingInv] = useState<{ id: string; label: string; due: number; bos?: boolean }[]>([]);
 
   // Preserve the in-progress payment across App Lock / process death
   // (client request, Oct 2026). Create mode only — editing reloads from
@@ -145,15 +145,20 @@ export default function AddPaymentScreen() {
           const back = own.filter((a) => a.invoiceId === q.id).reduce((x, a) => x + a.amount, 0);
           const due = (Number(q.total) || 0) - (alloc.invoicePaid[q.id] || 0) + back;
           const digits = (q.number || "").replace(/[^0-9]/g, "");
+          // Bill of Supply → "BOS 005", GST tax invoice → "INV 003".
+          const isBos = !!q.billOfSupply || (q.number || "").toUpperCase().startsWith("BOS");
+          const pre = isBos ? "BOS" : "INV";
           return {
             id: q.id,
-            label: digits ? `INV ${String(parseInt(digits, 10)).padStart(3, "0")}` : q.number,
+            label: digits ? `${pre} ${String(parseInt(digits, 10)).padStart(3, "0")}` : q.number,
+            bos: isBos,
+            num: digits ? parseInt(digits, 10) : 0,
             due: +due.toFixed(2),
             date: q.date || "",
           };
         })
         .filter((x) => x.due > 0.004 || x.id === invoiceId)
-        .sort((a, b) => (a.date < b.date ? -1 : 1));
+        .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.num - b.num));
       setPendingInv(list);
     })();
     return () => {
@@ -361,7 +366,13 @@ export default function AddPaymentScreen() {
 
           {pendingInv.length ? (
             <>
-              <Text style={styles.groupLabel}>AGAINST INVOICE</Text>
+              <Text style={styles.groupLabel}>
+                {pendingInv.some((x) => x.bos)
+                  ? pendingInv.some((x) => !x.bos)
+                    ? "AGAINST INVOICE / BILL OF SUPPLY"
+                    : "AGAINST BILL OF SUPPLY"
+                  : "AGAINST INVOICE"}
+              </Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}

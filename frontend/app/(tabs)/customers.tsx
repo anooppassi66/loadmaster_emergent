@@ -1,4 +1,3 @@
-import { ConfirmPopup } from "../../src/ActionPopup";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -11,30 +10,26 @@ import { AppText as Text, AppTextInput as TextInput } from "../../src/AppText";
 import { useSafeAreaInsets } from "../../src/safeArea";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import {
-  deleteCustomer,
   getAllCustomerBalances,
   signOut,
-  updateCustomer,
 } from "../../src/store";
 import type { CustomerBalance } from "../../src/store";
 import { colors, radius, spacing } from "../../src/theme";
 import { ActionSheet } from "../../src/ActionSheet";
 import { CustomerCard } from "../../src/CustomerCard";
+import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { useAuth } from "../../src/auth";
 import { useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
-import { useToast } from "../../src/Toast";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const toast = useToast();
   const { user: me, refresh: refreshAuth } = useAuth();
   const isSupervisor = me?.role === "supervisor";
   const [rows, setRows] = useState<CustomerBalance[]>([]);
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
-  const [confirmDel, setConfirmDel] = useState<{ open: boolean; row?: CustomerBalance }>({ open: false });
   // Sort + Filter UI state — bottom sheets, one open at a time.
   type SortKey = "recent" | "oldest" | "name" | "highest" | "least";
   const [sortBy, setSortBy] = useState<SortKey>("recent");
@@ -451,94 +446,11 @@ export default function CustomersScreen() {
         </Pressable>
       ) : null}
 
-      <ActionSheet
-        testID="customer-row-sheet"
-        visible={sheet.open}
+      <CustomerRowMenu
+        row={sheet.open ? sheet.row : undefined}
         onClose={() => setSheet({ open: false })}
-        title={sheet.row?.customer.name}
-        subtitle={sheet.row?.customer.phone || undefined}
-        actions={[
-          {
-            key: "open",
-            label: "Open Ledger",
-            icon: "▤",
-            tone: "brand",
-            testID: "customer-open-ledger",
-            onPress: () =>
-              sheet.row && router.push(`/customer/${sheet.row.customer.id}`),
-          },
-          {
-            key: "followup",
-            label: sheet.row?.customer.followUp
-              ? "Clear Follow-up Flag"
-              : "Mark for Follow-up",
-            icon: sheet.row?.customer.followUp ? "☆" : "★",
-            tone: sheet.row?.customer.followUp ? "default" : "brand",
-            testID: "customer-toggle-followup",
-            onPress: async () => {
-              if (!sheet.row) return;
-              const c = sheet.row.customer;
-              if (c.followUp) {
-                // Already flagged → clear silently
-                await updateCustomer(c.id, {
-                  followUp: false,
-                  followUpAt: null,
-                  followUpNote: "",
-                });
-                await load();
-              } else {
-                // Not flagged → open ledger with the follow-up modal auto-opened
-                router.push(`/customer/${c.id}?openFollowUp=1`);
-              }
-            },
-          },
-          ...(!isSupervisor
-            ? [
-                {
-                  key: "edit",
-                  label: "Edit Customer",
-                  icon: "✎",
-                  tone: "brand" as const,
-                  testID: "customer-edit",
-                  onPress: () =>
-                    sheet.row &&
-                    router.push(`/add-customer?editId=${sheet.row.customer.id}`),
-                },
-                {
-                  key: "delete",
-                  label: "Remove Customer",
-                  icon: "🗑",
-                  tone: "danger" as const,
-                  testID: "customer-remove",
-                  onPress: () =>
-                    sheet.row && setConfirmDel({ open: true, row: sheet.row }),
-                },
-              ]
-            : []),
-        ]}
-      />
-
-      <ConfirmPopup
-        testID="customer-confirm-delete"
-        visible={confirmDel.open}
-        onClose={() => setConfirmDel({ open: false })}
-        title={`Remove ${confirmDel.row?.customer.name || "customer"}?`}
-        subtitle="This removes the customer along with every trip and payment. This cannot be undone."
-        actions={[
-          {
-            key: "confirm",
-            label: "Remove",
-            icon: "🗑",
-            tone: "danger",
-            testID: "customer-confirm-delete-btn",
-            onPress: async () => {
-              if (!confirmDel.row) return;
-              await deleteCustomer(confirmDel.row.customer.id);
-              toast.success("Customer deleted.");
-              await load();
-            },
-          },
-        ]}
+        onChanged={load}
+        isSupervisor={isSupervisor}
       />
 
       {/* Sort By — single-select radio-style sheet */}

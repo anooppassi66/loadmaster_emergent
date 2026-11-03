@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of Add Payment 'Against Invoice' labels (Task admin 6363636363, 375x667). PASS: Gopi (only BOS-004) -> heading 'AGAINST BILL OF SUPPLY', chip 'BOS 004 ₹7,675 due'; Twins Canduer & Ramya (GST + BOS) -> 'AGAINST INVOICE / BILL OF SUPPLY' with 'INV 0xx' and 'BOS 006'/'BOS 005' chips; Priyanka (only INV-089) -> 'AGAINST INVOICE', 'INV 089 ₹3.15 due'. Tapping BOS chips fills amount with due (7675, 3); INV 086 fills 18585. No payment saved. Home 3-dot -> Remove Customer confirm title 'Remove Ramya Krishnan Krishna?' (DB name has trailing space; trim works). Cancelled, nothing deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "add-payment", "issues": [
+        "Chip order is sort-by-date only; same-date docs appear in arbitrary order (Twins: INV 048 before INV 047, INV 084 before 083). Add secondary sort by number.",
+        "Invoice chips have no accessibilityState selected (selection only visible via colour)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Low) add-payment.tsx ~158: add tie-breaker sort by number when dates equal.",
+    "(Low) Heading logic relies on label.startsWith('BOS'); if a BOS number has no digits the label falls back to q.number and may misclassify. Carry an isBos flag on each pendingInv item instead."
+  ],
+  "critical_code_review_comments": [
+    "add-payment.tsx: label derivation correct (billOfSupply flag or BOS- prefix). Heading derived from label string rather than explicit flag - fragile but works for current data."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No payments saved, no customers removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task tenant (adminId mvrlsc83-iyunfoj): Gopi mvrxc8ul-06t2toh (BOS-004 only), Twins Canduer mvw3w5u6-lr6v9h2 (INV + BOS-006), Ramya mvrmisuh-s4hskzg (INV + BOS-005, name has trailing space), Priyanka mvrmeseh-d01c9a3 (INV-089 only). testIDs: add-payment-invoice-<quoteId>, home-customer-row-<id>-more, home-customer-remove, home-customer-confirm-delete."
+}

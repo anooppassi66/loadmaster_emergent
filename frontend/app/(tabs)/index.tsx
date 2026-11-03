@@ -48,6 +48,7 @@ import { colors, monoFont, radius, spacing } from "../../src/theme";
 import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
+import { CustomerRowMenu } from "../../src/CustomerRowMenu";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
@@ -72,6 +73,8 @@ export default function HomeScreen() {
     customerCount: 0,
   });
   const [customers, setCustomers] = useState<CustomerBalance[]>([]);
+  // Customer card three-dot menu (same actions as the Customers tab).
+  const [menuRow, setMenuRow] = useState<CustomerBalance | undefined>();
   const [allCustomers, setAllCustomers] = useState<CustomerBalance[]>([]);
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -1048,6 +1051,7 @@ export default function HomeScreen() {
                 net={c.net}
                 lastActivity={c.lastActivity}
                 onPress={() => router.push(`/customer/${c.customer.id}`)}
+                onMore={() => setMenuRow(c)}
               />
             ))
           )}
@@ -1082,6 +1086,14 @@ export default function HomeScreen() {
           }}
         />
       ) : null}
+
+      <CustomerRowMenu
+        testIDPrefix="home-customer"
+        row={menuRow}
+        onClose={() => setMenuRow(undefined)}
+        onChanged={load}
+        isSupervisor={me?.role === "supervisor"}
+      />
 
       <ActionSheet
         testID="home-cn-sheet"
