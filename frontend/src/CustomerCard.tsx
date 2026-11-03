@@ -117,12 +117,11 @@ export function CustomerCard({
             {seed.charAt(0).toUpperCase()}
           </Text>
         </View>
-        <View style={styles.vDivider} />
 
         {/* Name / phone / time */}
         <View style={{ flex: 1, minWidth: 0 }}>
-          {/* Full name always visible — wraps onto extra lines, never cut. */}
-          <Text style={styles.name}>
+          {/* Single line — ellipsis at the end only when space runs out. */}
+          <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.15}>
             {name}
           </Text>
           {/* Phone + GST tag share one line (reference design). */}
@@ -132,18 +131,19 @@ export function CustomerCard({
                 testID={testID ? `${testID}-phone` : undefined}
                 style={styles.phone}
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.05}
               >
                 {phone}
               </Text>
             ) : (
-              <Text style={styles.phoneMuted} numberOfLines={1}>No phone on file</Text>
+              <Text style={styles.phoneMuted} numberOfLines={1} maxFontSizeMultiplier={1.15}>No phone on file</Text>
             )}
             {gstin ? (
               <View
                 style={styles.gstTag}
                 testID={testID ? `${testID}-gst-tag` : undefined}
               >
-                <Text style={styles.gstTagText}>GST</Text>
+                <Text style={styles.gstTagText} maxFontSizeMultiplier={1}>GST</Text>
               </View>
             ) : null}
           </View>
@@ -154,13 +154,13 @@ export function CustomerCard({
               testID={testID ? `${testID}-gst-pending` : undefined}
             >
               <Ionicons name="alert-circle" size={11} color="#B45309" />
-              <Text style={styles.gstPendingText}>
+              <Text style={styles.gstPendingText} maxFontSizeMultiplier={1.1}>
                 {pendingGstCount} GST Pending
               </Text>
             </View>
           ) : null}
           {rel ? (
-            <Text style={styles.updatedText} numberOfLines={1}>
+            <Text style={styles.updatedText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
               {rel}
             </Text>
           ) : null}
@@ -206,7 +206,7 @@ export function CustomerCard({
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
           <MaterialCommunityIcons name="truck" size={16} color={colors.brand} />
-          <Text style={styles.tripPillText}>
+          <Text style={styles.tripPillText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {(() => {
               // 1 invoice item = 1 trip in the count.
               const total = tripCount + invoiceCount;
@@ -218,7 +218,7 @@ export function CustomerCard({
           style={[styles.balancePill, { backgroundColor: balanceBg }]}
           testID={testID ? `${testID}-balance` : undefined}
         >
-          <Text style={[styles.balanceLabel, { color: balanceFg }]} numberOfLines={1}>
+          <Text style={[styles.balanceLabel, { color: balanceFg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {balanceLabel}
           </Text>
           <View
@@ -230,6 +230,7 @@ export function CustomerCard({
           <Text
             style={[styles.balanceValue, { color: balanceFg, fontSize: amtFont }]}
             numberOfLines={1}
+            maxFontSizeMultiplier={1.15}
           >
             {amtText}
           </Text>
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 20,
+    borderRadius: 22,
     paddingHorizontal: 14,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
@@ -258,24 +259,18 @@ const styles = StyleSheet.create({
   top: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: 10,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
     fontSize: 22,
     fontWeight: "800",
-  },
-  vDivider: {
-    width: 1,
-    alignSelf: "stretch",
-    backgroundColor: colors.divider,
-    marginVertical: 2,
   },
   name: {
     fontSize: 16,
@@ -290,6 +285,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   gstTag: {
+    flexShrink: 0,
     backgroundColor: "#DBEAFE",
     borderRadius: 6,
     paddingHorizontal: 8,
@@ -301,9 +297,10 @@ const styles = StyleSheet.create({
     color: "#1E40AF",
     letterSpacing: 0.5,
   },
-  // Phone never truncates — the GST tag sits right after it.
+  // Phone never shrinks — the GST tag sits right beside it; the name
+  // column above ellipsizes instead.
   phone: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.brandPrimary,
     fontWeight: "700",
     flexShrink: 0,
@@ -316,7 +313,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   callWrap: { alignItems: "center" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10, marginLeft: 4 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
   callBtn: {
     width: 44,
     height: 44,
@@ -326,9 +323,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#DCFCE7",
   },
   moreBtn: {
-    width: 36,
+    width: 40,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
@@ -341,14 +338,14 @@ const styles = StyleSheet.create({
   bottom: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: spacing.sm,
   },
   tripPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     height: 40,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
@@ -371,33 +368,36 @@ const styles = StyleSheet.create({
     borderColor: "#F59E0B",
   },
   gstPendingText: {
-    fontSize: 9,
-    fontWeight: "900",
+    fontSize: 10,
+    fontWeight: "800",
     color: "#B45309",
     letterSpacing: 0.2,
   },
+  // Reference layout: label left · divider centred · amount right.
   balancePill: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     height: 40,
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     borderRadius: radius.pill,
-    gap: 4,
+    gap: spacing.sm,
   },
   balanceLabel: {
+    flexGrow: 1,
+    flexShrink: 0,
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 0.5,
-    flexShrink: 0,
   },
   balanceDivider: {
     width: 1.5,
     height: 18,
   },
   balanceValue: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
     textAlign: "right",
     fontFamily: monoFont,

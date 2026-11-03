@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only retest of the iteration_253 HIGH bug in CustomerCard, logged in as admin Task 6363636363. Checked by DOM measurement and screenshots on the Customers and Home tabs at 360x780 and 390x844. FIXED: the phone numbers of all 3 GST customers (Ramya 6464949499, Priyanka 9494949948, Twins Canduer 9764548848) now show in full (scrollWidth <= clientWidth, about 84px wide at 13px). The GST tag sits beside each phone, and its right edge is left of the call button in every case: 19-20px gap on Customers at 360, 49px on Customers at 390, about 67px on Home at 360 and about 97px on Home at 390. Other checks that PASS at both widths: the avatar is a 46px circle; the name is one line (20px high) with a tail ellipsis ('Ramya Krishna…'); every amount shows in full (₹1,70,809.96 at 13px, ₹1,39,647.50, ₹76,823.10, ₹59,675.00, ₹3.15); 'WILL GIVE' is on one line (15px high); the call button is 44x44 and the 3-dot is 40x44 with an 8px gap between them. Tapping call does not navigate (Customers and Home), the 3-dot opens customer-row-sheet (Open Ledger / Follow-up / Edit / Remove), and tapping a card opens /customer/<id> from both tabs. Extra check outside the request, at 320px width: on Customers the GST tag overlaps the call button by about 21px and the amounts are cut off ('₹76,…').",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard at 320px width (Customers tab, outside the request)", "issue": "With the phone set to flexShrink 0, the phone plus the GST tag (about 132px) is wider than the name column (about 100px) at 320px. The GST tag runs out of the column and sits under the call button (gstGapToCall -21px). The balance amounts are also cut off ('₹76,…', '₹1,70,…'). At 360px the slack is only about 8px, so 1.05x font scaling (+4px) still fits, but any larger scale or narrower screen will overlap. Reference: /app/frontend/src/CustomerCard.tsx:128-149, 302-307", "testID": "customer-row-<id>-gst-tag", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Data", "issues": ["The customer name 'Ramya Krishnan Krishna ' still has a trailing space in the DB. Trim names on save."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/measure2.js (DOM measurement helper)"],
+  "action_items": [
+    "LOW (optional): For screens narrower than 340px, let the phone row wrap (flexWrap: 'wrap' on phoneRow) so the GST tag drops below the phone instead of running under the call button. The balance pill amount could also scale down further on very narrow screens."
+  ],
+  "critical_code_review_comments": [
+    "The phone has flexShrink 0 and the GST tag has maxFontSizeMultiplier 1. Correct for 360px and wider.",
+    "phoneRow has no flexWrap, so when the column is too narrow the GST tag overflows into the actions area instead of wrapping.",
+    "No deprecated Expo packages in CustomerCard. Linking.openURL has a .catch."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% for the requested checks at 360 and 390 (the 320px overlap is outside the request)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (6363636363 / 2288). GST customers: Ramya mvrmisuh-s4hskzg, Priyanka mvrmeseh-d01c9a3, Twins Canduer mvw3w5u6-lr6v9h2. testIDs: customer-row-<id>(-phone|-gst-tag|-call|-more|-balance), and home-customer-row-<id> on Home (no -more button). The measurement helper is /tmp/measure2.js (pass it a testID prefix)."
+}

@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only retest of the CustomerCard reference layout, logged in as admin Task 6363636363. Checked the Customers and Home tabs at 360x780 and 390x844 by measuring the DOM and taking screenshots. PASS: (1) The avatar is a 52x52 circle with no vertical divider. (2) The name is on one line (20px high, white-space nowrap, text-overflow ellipsis). 'Ramya Krishnan Krishna' is cut to 'Ramya Krish…' on Customers at 360, to 'Ramya Krishnan …' on Customers at 390 and on Home at 360, and shows in full on Home at 390. (3) Phone and GST are on the same line. At 360 the GST tag ends 12px before the call button on Customers and about 49px before it on Home, so it never overlaps. (4) Call is 44x44 and the 3-dot is 40x44 with a 12px radius and a 12px gap. Tapping call does not navigate on either tab, the 3-dot opens customer-row-sheet, and tapping the card opens /customer/mvw3w5u6-lr6v9h2 from both tabs. (5) Every real amount shows in full at both widths: ₹1,70,809.96 at 13px (83/83px at 360), ₹1,39,647.50 and ₹76,823.10. 'WILL GIVE' is on one line (15px high). FAIL: On the Customers tab at 360px, the phone number of every GST customer is cut off ('646494…', '949494…', '976454…'). The name column is only 122px wide, and the phone (about 89px) plus the 8px gap plus the GST tag (39px) needs about 136px. Customers without GST and all Home cards show the full phone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard phone (Customers tab, GST customers, 360px)", "issue": "The phone has flexShrink 1 and the GST tag has flexShrink 0, so on the Customers tab at 360px (which has both the call and 3-dot buttons) the phone shrinks to 75px and is cut off as '646494…' for all 3 GST customers. A cut-off phone number is useless to the user. At 390px it just fits (152px column, 136px needed), but with the user's large system font (1.15x) it needs about 155px, so it will be cut at 390 too. Reference: /app/frontend/src/CustomerCard.tsx:128-149, 302-307, 316", "testID": "customer-row-<id>-phone", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers tab 360px", "issues": [
+        "The name column is only 122px wide, so ordinary names like 'Ramya Krishnan Krishna' show only 'Ramya Krish…'. With 1.15x font scaling even shorter names will be cut.",
+        "The 3-dot button background (surfaceSecondary) is very faint against the white card, so the grey rounded-square shape in the reference is barely visible."
+      ]},
+      {"screen": "Data", "issues": ["The customer name 'Ramya Krishnan Krishna ' has a trailing space in the DB. Consider trimming names on save."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/measure2.js (DOM measurement helper used in the browser automation)"],
+  "action_items": [
+    "HIGH: Keep the phone visible in full on the Customers tab at 360px, including at 1.15x font scale. Add flexShrink: 0 to the phone so the full number always shows, and get the missing ~14-35px back by tightening the layout: actions gap 12→8, top-row gap 12→10, avatar 52→46, card paddingHorizontal 16→14, phone fontSize 14→13. Alternatively, let the GST tag wrap/move only when it cannot fit, but the full phone must not be cut. Then re-measure: on Customers at 360, phone scrollWidth must be <= clientWidth for the GST customers (Ramya, Priyanka, Twins Canduer)."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx:306: flexShrink 1 on the phone plus numberOfLines 1 means the phone loses space before the name or actions do. The phone is the most important item here and should not shrink.",
+    "maxFontSizeMultiplier 1.15 is applied to all Text elements. The GST and pending tags use 1.1. Good.",
+    "No deprecated Expo packages in CustomerCard. Linking.openURL has a .catch."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all name, GST overlap, button size and gap, navigation and amount checks pass; the GST customers' phones are cut off on Customers at 360px)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (6363636363 / 2288). GST customers: Ramya mvrmisuh-s4hskzg, Priyanka mvrmeseh-d01c9a3, Twins Canduer mvw3w5u6-lr6v9h2. testIDs: customer-row-<id>(-phone|-gst-tag|-call|-more|-balance), and home-customer-row-<id> on Home (no -more button). The measurement helper /tmp/measure2.js takes a testID prefix: in a card, the second div[dir=auto] is the name and the last div[dir=auto] in -balance is the amount."
+}

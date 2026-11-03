@@ -4673,3 +4673,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Trip Details popup: Slip/POD moved into details card as label/value rows (View Photo / View), separate doc buttons removed (iteration_248).
 - [DONE 2026-06] Draft trip popup: only Approve / Edit / Delete; Delete only for drafts (iteration_249).
 - [DONE 2026-06] CustomerCard redesign per user reference (full name wrap, phone+GST tag, call+menu spacing, auto-sized amount) (iterations 250-252).
+- [DONE 2026-06] CustomerCard v2 per first reference: single-line name ellipsis, no vertical divider, phone+GST one line, call/menu spacing (iteration_254).
