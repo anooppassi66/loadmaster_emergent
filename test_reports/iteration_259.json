@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the business-details banner fix on backend and frontend (375x667). Backend: 8/8 pytest pass. GET /api/business-settings for Gsm1 (9666666669, material_supplier) returns businessName 'Gsm1' with nothing missing. When the Super Admin creates an admin (material_supplier or vehicle_owner), the businessName is synced into business_settings. Self-heal works: a blank settings name is refilled from the owner's profile and saved. A fresh settings row takes the owner's name. Creating a customer as Super Admin left business_settings unchanged. Frontend: Task 6363636363 /invoices shows no qh-biz-banner. For a TEST_ material_supplier admin, the banner reads 'Missing: Address, GSTIN' (no Business Name); Add Now -> /business-settings -> fill address+GSTIN -> Save goes back to /invoices and the banner is gone. For a TEST_ vehicle_owner admin, the banner reads 'Missing: Address, GSTIN'; after an own-session PATCH (address+gstin) and leaving/returning to /invoices, the banner is gone. Super Admin (All tenants) /invoices shows no banner. PDF branding was checked by code review only (quote.tsx/QuotesList set biz.name = s.businessName); no invoice PDF was generated.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/users/{uid}", "issue": "Deleting an admin leaves its db.business_settings row behind. About 10 such rows from earlier TEST_ runs remain (e.g. TEST_NewNameCo_c9508, TEST_Biz84, TEST_UI Biz). I removed the rows my own tests created."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices banner", "issues": ["Add Now button (qh-biz-banner-fix) is 78x40, below the 44pt minimum height. hitSlop=6 helps, but the visible button is small."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_259_biz_banner.py",
+    "/app/backend/tests/iter259_biz_banner_helper.py",
+    "/app/backend/tests/iter259_ui_setup.py",
+    "/app/test_reports/pytest/iter259.xml"
+  ],
+  "action_items": [
+    "Optional: in DELETE /api/users/{uid}, also delete business_settings {_id: uid} when the user is an admin.",
+    "Optional: make the banner Add Now button at least 44pt tall."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx:89, quote.tsx:167, CreditNotesSheet.tsx:40/47, customer/[id].tsx:296 fall back to 'LoadMaster' as biz.name when the settings name is empty, so a tenant without a name would get the parent brand on its PDF header. The self-heal makes this unlikely, but an empty-name fallback would be safer.",
+    "quote.tsx:246 calls missingBizFields(s) without the scope check QuotesList uses. Harmless today because the singleton row is complete (LoadMaster, address, GSTIN).",
+    "The self-heal on GET writes to the DB inside a read endpoint (one-time per tenant). Acceptable, but note it."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration_259_biz_banner.py",
+    "/app/backend/tests/iter259_biz_banner_helper.py",
+    "/app/backend/tests/iter259_ui_setup.py"
+  ],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (5/5 flows tested)"},
+  "seed_data_creation": "Temporary TEST_ admins (phones 78<ts>0x, 7859259001/2) plus their business_settings rows, one TEST_Cust customer, and 3 directly-minted sessions tagged iter259test. All deleted by id afterwards. No real user PINs or data were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To get an admin session without its PIN (e.g. Gsm1 9666666669): `python /app/backend/tests/iter259_biz_banner_helper.py mint <phone>` inserts a 3h session tagged iter259test; remove with `... cleanup`. Injecting only gsm_session_token into localStorage does NOT restore a UI session (the app redirects to login/register), so for UI tests create a TEST_ admin with a known PIN through Super Admin POST /api/users. Run pytest with -n0 (pytest.ini enables xdist). While I was testing, someone else created a real invoice INV-003 for Gsm1 at 15:12:42; this was not from the tests.",
+  "rca_of_issue": "RCA confirmed: business_settings.businessName was only filled on the auto-trial registration path, so admins created manually by the Super Admin kept '' and the banner said 'Missing: Business Name'. Fix verified: sync in create_user, self-heal in GET, and the fresh seed uses the owner's name."
+}

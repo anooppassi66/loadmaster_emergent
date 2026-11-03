@@ -211,7 +211,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
       cacheGstLock((s as any).gstLockedUntil);
-      setBizMissing(missingBizFields(s));
+      // Super Admin "All Tenants" view has no single business → no banner.
+      setBizMissing(scope ? missingBizFields(s) : []);
       setBizLoaded(true);
       setBizGst(s.gstRegistered !== false);
       setEwbRules(s as any);
@@ -2014,7 +2015,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: radius.pill,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: "center",
   },
   bizBannerBtnText: { color: colors.onBrand, fontWeight: "900", fontSize: 12 },

@@ -4677,3 +4677,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] CustomerCard compact: pills 36h, call 38, menu 32x38, narrow-screen (<340) sizing so amount + GST always fit (iteration_256).
 - [DONE 2026-06] Home customer cards 3-dot menu (shared src/CustomerRowMenu.tsx) (iteration_257).
 - [DONE 2026-06] Add Payment: Against section labels BOS vs INV chips + dynamic heading (iteration_258).
+- [DONE 2026-06] Business details banner fix: businessName synced from owner profile for manually created admins + self-heal on GET /business-settings (iteration_259).

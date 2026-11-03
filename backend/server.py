@@ -1367,12 +1367,27 @@ async def get_business_settings(key: str = Depends(_settings_key)):
             # Super admin / global fallback keeps the parent brand.
             seed = BusinessSettings().model_dump()
         else:
-            # Fresh Admin tenant — blank branding to be filled in by them.
+            # Fresh Admin tenant — blank branding to be filled in by them,
+            # except the Business Name they already gave at registration.
             seed = _empty_business_settings()
+            owner = await db.users.find_one({"id": key}, {"_id": 0, "businessName": 1})
+            seed["businessName"] = ((owner or {}).get("businessName") or "").strip()
         seed["_id"] = key
         await db.business_settings.insert_one(seed)
         return strip_mongo_id(seed)
     out = strip_mongo_id(doc)
+    # Self-heal: the owner's Business Name lives on their user profile too.
+    # Admins created manually by the Super Admin (or before the sync existed)
+    # had it on the profile only → invoices banner wrongly said "Missing:
+    # Business Name". Copy it over once and persist.
+    if key != "singleton" and not (out.get("businessName") or "").strip():
+        owner = await db.users.find_one({"id": key}, {"_id": 0, "businessName": 1})
+        name = ((owner or {}).get("businessName") or "").strip()
+        if name:
+            await db.business_settings.update_one(
+                {"_id": key}, {"$set": {"businessName": name, "updatedAt": now_iso()}}
+            )
+            out["businessName"] = name
     out["pdfLogo"] = _trimmed_logo(out.get("logo"))
     return out
 
@@ -2295,13 +2310,16 @@ async def create_user(
             "paymentStatus": "free", "amountDue": 0.0, "amountPaid": 0.0,
         })
         await _register_trial(doc, doc["id"])
-        if (doc.get("businessName") or "").strip():
-            await db.business_settings.update_one(
-                {"_id": doc["id"]},
-                {"$set": {"businessName": doc["businessName"].strip(), "updatedAt": now_iso()}},
-                upsert=True,
-            )
         _sub_cache.clear()
+    # Every new Admin (self-registered OR created manually by the Super
+    # Admin) gets their Business Name copied into their business settings
+    # so invoice headers / the "Complete your business details" banner see it.
+    if u.role == "admin" and (doc.get("businessName") or "").strip():
+        await db.business_settings.update_one(
+            {"_id": doc["id"]},
+            {"$set": {"businessName": doc["businessName"].strip(), "updatedAt": now_iso()}},
+            upsert=True,
+        )
     # If a new Admin just landed in "pending" state (self-registration via
     # OTP), fire off a heads-up email to the Super Admin so they get
     # pinged even when the app is closed. Fire-and-forget: the email must
