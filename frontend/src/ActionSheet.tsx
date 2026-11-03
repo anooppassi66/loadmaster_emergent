@@ -116,8 +116,8 @@ export function ActionSheet({
                   style={({ pressed }) => [styles.hAction, { backgroundColor: palette.bg, borderColor: palette.border }, pressed && { opacity: 0.85 }]}
                   accessibilityRole="button"
                 >
-                  {a.ionicon ? <Ionicons name={a.ionicon as any} size={15} color={palette.fg} /> : null}
-                  <Text style={[styles.hLabel, { color: palette.fg }]} numberOfLines={1}>
+                  {a.ionicon ? <Ionicons name={a.ionicon as any} size={18} color={palette.fg} /> : null}
+                  <Text style={[styles.hLabel, { color: palette.fg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
                     {a.label}
                   </Text>
                 </Pressable>
@@ -139,7 +139,7 @@ export function ActionSheet({
               >
                 {a.ionicon ? (
                   <View style={styles.ionBox}>
-                    <Ionicons name={a.ionicon as any} size={20} color={palette.fg} />
+                    <Ionicons name={a.ionicon as any} size={18} color={palette.fg} />
                   </View>
                 ) : a.icon ? (
                   <Text style={[styles.actionIcon, { color: palette.fg }]}>
@@ -236,14 +236,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.md,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: spacing.md,
     minHeight: 44,
     marginBottom: spacing.sm,
   },
   actionIcon: { fontSize: 16, fontWeight: "800", width: 20, textAlign: "center" },
-  actionLabel: { fontSize: 14, fontWeight: "700" },
+  actionLabel: { fontSize: 14, fontWeight: "500" },
   ionBox: { width: 24, alignItems: "center", justifyContent: "center" },
   hRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   hAction: {
@@ -253,12 +253,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: 4,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 10,
   },
-  hLabel: { fontSize: 12.5, fontWeight: "700", flexShrink: 1 },
+  hLabel: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
   cancel: {
     marginTop: spacing.sm,
     minHeight: 44,

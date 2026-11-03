@@ -316,13 +316,13 @@ const s = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: 10,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: 10,
     borderWidth: 1,
     minHeight: 44,
   },
   btnLabel: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "500",
     letterSpacing: 0.2,
   },
   fieldWrap: {

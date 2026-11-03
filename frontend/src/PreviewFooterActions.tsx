@@ -37,7 +37,7 @@ export function PreviewFooterActions({
           style={({ pressed }) => [s.btn, s.payBtn, pressed && { opacity: 0.85 }]}
           accessibilityRole="button"
         >
-          <Ionicons name="cash-outline" size={17} color={colors.brand} />
+          <Ionicons name="cash-outline" size={18} color={colors.brand} />
           <Text style={[s.text, { color: colors.brand }]} numberOfLines={1}>Record Payment</Text>
         </Pressable>
       ) : null}
@@ -48,7 +48,7 @@ export function PreviewFooterActions({
         style={({ pressed }) => [s.btn, s.shareBtn, pressed && { opacity: 0.85 }]}
         accessibilityRole="button"
       >
-        <Ionicons name="logo-whatsapp" size={17} color="#FFFFFF" />
+        <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
         <Text style={[s.text, { color: "#FFFFFF" }]} numberOfLines={1}>Share to Customer</Text>
       </Pressable>
     </View>
@@ -71,12 +71,12 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: spacing.sm,
     paddingHorizontal: 8,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   payBtn: { backgroundColor: colors.surface, borderColor: colors.brand },
   shareBtn: { backgroundColor: "#25D366", borderColor: "#25D366" }, // WhatsApp brand green
-  text: { fontSize: 13.5, fontWeight: "800", letterSpacing: 0.2 },
+  text: { fontSize: 14, fontWeight: "500", letterSpacing: 0.2 },
 });

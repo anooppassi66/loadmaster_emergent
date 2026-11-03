@@ -727,8 +727,8 @@ export default function TripsScreen() {
         onPress={() => fromSheet(() => setPhotoView(openTripPhotos(t, field)))}
         style={({ pressed }) => [styles.viewDocBtn, styles.sheetDocBtn, pressed && { opacity: 0.85 }]}
       >
-        <Ionicons name={icon as any} size={16} color={colors.brand} />
-        <Text style={[styles.viewDocText, { fontSize: 13 }]} numberOfLines={1}>{label}</Text>
+        <Ionicons name={icon as any} size={18} color={colors.brand} />
+        <Text style={[styles.viewDocText, { fontSize: 14, fontWeight: "500" }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
       </Pressable>
     );
     return (
@@ -767,8 +767,8 @@ export default function TripsScreen() {
         <View style={styles.detDocs}>
           {t.billPhoto ? docBtn("sheet-view-slip", narrow ? "Slip" : "View Slip", "image-outline", "billPhoto") : (
             <View style={[styles.missSlipChip, styles.sheetDocBtn]}>
-              <Ionicons name="alert-circle" size={11} color={colors.error} />
-              <Text style={styles.missSlipText}>No Slip</Text>
+              <Ionicons name="alert-circle" size={18} color={colors.error} />
+              <Text style={[styles.missSlipText, { fontSize: 14, fontWeight: "500", letterSpacing: 0 }]} maxFontSizeMultiplier={1.15}>No Slip</Text>
             </View>
           )}
           {t.royaltyPhoto ? docBtn("sheet-view-royalty", narrow ? "Royalty" : "View Royalty", "image-outline", "royaltyPhoto") : null}
@@ -2523,9 +2523,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: 4,
-    gap: 4,
-    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 0,
+    gap: spacing.sm,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   viewDocText: {
     color: colors.brand,
