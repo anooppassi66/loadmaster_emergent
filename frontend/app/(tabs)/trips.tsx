@@ -831,21 +831,8 @@ export default function TripsScreen() {
       });
     }
 
-    // Delete rules:
-    // - Admin/Super: any trip
-    // - Supervisor: any draft (own OR another supervisor's) so they can
-    //   clean up before an Admin approves it. Deletion propagates to Admin
-    //   & Super Admin devices through the sync layer.
-    if (!isSupervisor || isDraft) {
-      actions.push({
-        key: "delete",
-        label: "Delete",
-        ionicon: "trash-outline",
-        tone: "danger",
-        testID: "trip-delete",
-        onPress: () => setConfirmDel({ open: true, trip }),
-      });
-    }
+    // Delete removed from this popup per client request (Nov 2026) — trips
+    // can still be deleted from the Customer Ledger and Assign Trip screens.
 
     if (actions.length === 0) {
       // Supervisor viewing a draft that isn't theirs (very rare)
