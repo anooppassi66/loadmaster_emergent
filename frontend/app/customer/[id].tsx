@@ -1972,21 +1972,25 @@ export default function CustomerLedgerScreen() {
       {/* Sticky footer actions — hidden for supervisors (view-only ledger,
           they can only manage follow-ups via the header menu). */}
       {!isSupervisor ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.sm) + spacing.sm }]}>
           <Pressable
             testID="ledger-add-trip"
             onPress={() => router.push(`/add-trip?customerId=${id}`)}
-            style={[styles.footerBtn, { backgroundColor: colors.error }]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.error }, pressed && { opacity: 0.88 }]}
+            accessibilityRole="button"
           >
-            <Text style={styles.footerBtnText}>+ Trip</Text>
+            <Ionicons name="add-circle-outline" size={18} color="#fff" />
+            <Text style={styles.footerBtnText} numberOfLines={1}>Add Trip</Text>
           </Pressable>
           <View style={{ width: spacing.sm }} />
           <Pressable
             testID="ledger-add-payment"
             onPress={() => router.push(`/add-payment?customerId=${id}`)}
-            style={[styles.footerBtn, { backgroundColor: colors.success }]}
+            style={({ pressed }) => [styles.footerBtn, { backgroundColor: colors.success }, pressed && { opacity: 0.88 }]}
+            accessibilityRole="button"
           >
-            <Text style={styles.footerBtnText}>+ Payment</Text>
+            <Ionicons name="cash-outline" size={18} color="#fff" />
+            <Text style={styles.footerBtnText} numberOfLines={1}>Record Payment</Text>
           </Pressable>
           {/* Footer "Invoices" button removed per client request (Oct
               2026) — invoice cards stay tappable in the timeline, and
@@ -2525,18 +2529,6 @@ export default function CustomerLedgerScreen() {
         </Pressable>
       </Modal>
 
-      {/* New Invoice FAB — GST customers only (GST invoices need a GSTIN). */}
-      {!isSupervisor && isGstCust && customer ? (
-        <Pressable
-          testID="ledger-new-invoice-fab"
-          onPress={() => (uninvoicedTrips.length ? setNewInvOpen(true) : router.push(`/quote?type=invoice&customerId=${customer.id}` as any))}
-          style={[styles.newInvFab, { bottom: insets.bottom + 88 }]}
-          accessibilityLabel="New Invoice"
-        >
-          <Ionicons name="add" size={22} color="#fff" />
-          <Text style={styles.newInvFabText}>New Invoice</Text>
-        </Pressable>
-      ) : null}
       <ActionSheet
         testID="ledger-new-invoice-sheet"
         visible={newInvOpen}
@@ -3497,23 +3489,6 @@ function Metric({
 }
 
 const styles = StyleSheet.create({
-  newInvFab: {
-    position: "absolute",
-    right: spacing.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 52,
-    paddingHorizontal: 18,
-    borderRadius: 26,
-    backgroundColor: colors.brandPrimary,
-    shadowColor: colors.onSurface,
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  newInvFabText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   summary: {
     backgroundColor: colors.surface,
     margin: spacing.lg,
@@ -3910,14 +3885,15 @@ const styles = StyleSheet.create({
   },
   footerBtn: {
     flex: 1,
-    paddingVertical: 12,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 6,
   },
-  footerBtnText: { color: "#fff", fontWeight: "700", fontSize: 13.5 },
+  footerBtnText: { color: "#fff", fontWeight: "800", fontSize: 14.5, letterSpacing: 0.2 },
   menuBtn: {
     width: 40,
     height: 40,

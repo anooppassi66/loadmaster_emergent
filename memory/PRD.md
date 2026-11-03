@@ -4661,3 +4661,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Invoice preview footer (Record Payment + Share to Customer) shared component on Customer Ledger & Invoices page; PDF Total In Words aligned inside totals column
 - Invoice popups: no WhatsApp (share via Preview footer), Create Credit Note always, View Credit Notes only if CN exists; BOS own menu; ledger Record Payment uses amount due
 - Home Quick Actions renamed: Create Trip, Assign Trip, Add Trip, Drivers, Invoices, Expenses, Manage, Give Advance, Users
+- Customer Ledger: removed New Invoice FAB; footer buttons 'Add Trip' (red) + 'Record Payment' (green), equal width, safe bottom spacing
