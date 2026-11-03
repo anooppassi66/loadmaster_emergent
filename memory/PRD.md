@@ -4678,3 +4678,6 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Home customer cards 3-dot menu (shared src/CustomerRowMenu.tsx) (iteration_257).
 - [DONE 2026-06] Add Payment: Against section labels BOS vs INV chips + dynamic heading (iteration_258).
 - [DONE 2026-06] Business details banner fix: businessName synced from owner profile for manually created admins + self-heal on GET /business-settings (iteration_259).
+- [DONE 2026-06] Admin delete removes business_settings; startup orphan purge; GET/PATCH business-settings never create records for unknown/non-admin ids (iterations 260-261).
+- [DONE 2026-06] Home BizSetupChecklist for admins (src/BizSetupChecklist.tsx), dismissible per user.
+- [DONE 2026-06] Invoice/statement brand uses owner businessName (ownerBrandName in src/bizDetails.ts) instead of LoadMaster.

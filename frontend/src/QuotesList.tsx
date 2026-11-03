@@ -33,7 +33,7 @@ import { ewbRequired, ewbStatus, setEwbRules } from "./ewayBill";
 import { InvoiceListRow } from "./InvoiceListRow";
 import { ScreenHeader } from "./ScreenHeader";
 import { apiGetBusinessSettings } from "./api";
-import { bizFixRoute, missingBizFields } from "./bizDetails";
+import { bizFixRoute, missingBizFields, ownerBrandName } from "./bizDetails";
 import {
   buildQuoteHTML,
   buildQuoteSummary,
@@ -86,7 +86,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [biz, setBiz] = useState({
-    name: "LoadMaster",
+    name: "",
     address:
       "",
     gstin: "",
@@ -216,8 +216,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       setBizLoaded(true);
       setBizGst(s.gstRegistered !== false);
       setEwbRules(s as any);
+      const brand = await ownerBrandName(s.businessName);
       setBiz((b) => ({
-        name: s.businessName || b.name,
+        name: brand || b.name,
         address: s.address || "",
         gstin: s.gstin || "",
         phone: s.phone || "",

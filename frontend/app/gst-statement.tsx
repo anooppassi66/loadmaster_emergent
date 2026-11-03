@@ -28,6 +28,7 @@ import type { CreditNote, QuoteRecord } from "../src/types";
 import { CreditNotesSheet } from "../src/CreditNotesSheet";
 import { useAuth } from "../src/auth";
 import { apiGetBusinessSettings, apiSetGstLock } from "../src/api";
+import { ownerBrandName } from "../src/bizDetails";
 import { ActionSheet } from "../src/ActionSheet";
 import {
   buildQuoteHTML,
@@ -157,7 +158,7 @@ export default function GstStatementScreen() {
     }
   };
   const [biz, setBiz] = useState({
-    name: "LoadMaster",
+    name: "",
     address: "",
     gstin: "",
     phone: "",
@@ -176,8 +177,9 @@ export default function GstStatementScreen() {
       cacheGstLock(lock);
       setGstLock(lock);
       setLockHistory(((s as any).gstLockHistory || []).slice().reverse());
+      const brand = await ownerBrandName(s.businessName);
       setBiz((b) => ({
-        name: s.businessName || b.name,
+        name: brand || b.name,
         address: s.address || "",
         gstin: s.gstin || "",
         phone: s.phone || "",

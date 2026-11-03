@@ -159,7 +159,7 @@ export default function CustomerReportScreen() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
   // Admin (tenant owner) whose `businessName` becomes the report brand.
-  const [brandName, setBrandName] = useState<string>("LoadMaster");
+  const [brandName, setBrandName] = useState<string>("");
   // Company logo (base64 data URI or remote URL) — shown on the PDF
   // above the brand name and also on the on-screen report banner.
   const [brandLogo, setBrandLogo] = useState<string | undefined>(undefined);

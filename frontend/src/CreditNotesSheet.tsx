@@ -32,19 +32,21 @@ import { colors, radius, spacing } from "./theme";
 import { useToast } from "./Toast";
 import type { CreditNote, CreditNoteRefund, QuoteRecord } from "./types";
 import { useAuth } from "./auth";
+import { ownerBrandName } from "./bizDetails";
 
 type Biz = QuoteInput["business"];
 
-/** Business details for document PDFs (falls back to the app name offline). */
+/** Business details for document PDFs (falls back to the owner's registered
+ *  business name offline — never the parent "LoadMaster" brand). */
 export function useBizForPdf(): Biz {
-  const [biz, setBiz] = useState<Biz>({ name: "LoadMaster", address: "", gstin: "", phone: "", email: "" });
+  const [biz, setBiz] = useState<Biz>({ name: "", address: "", gstin: "", phone: "", email: "" });
   useEffect(() => {
     (async () => {
       try {
         const s = await apiGetBusinessSettings(await getMyAdminScope());
         cacheGstLock((s as any).gstLockedUntil);
         setBiz({
-          name: s.businessName || "LoadMaster",
+          name: await ownerBrandName(s.businessName),
           address: s.address || "",
           gstin: s.gstin || "",
           phone: s.phone || "",
@@ -53,7 +55,9 @@ export function useBizForPdf(): Biz {
           signature: s.signature || undefined,
         });
       } catch {
-        /* offline — keep defaults */
+        // offline — owner's registered business name from the cached session
+        const n = await ownerBrandName();
+        if (n) setBiz((b) => ({ ...b, name: n }));
       }
     })();
   }, []);

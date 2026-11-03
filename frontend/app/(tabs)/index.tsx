@@ -49,6 +49,7 @@ import { Card } from "../../src/ui";
 import { apiGetBusinessSettings, apiBackfillPaymentSerials } from "../../src/api";
 import { CustomerCard } from "../../src/CustomerCard";
 import { CustomerRowMenu } from "../../src/CustomerRowMenu";
+import { BizSetupChecklist } from "../../src/BizSetupChecklist";
 import { TenantSwitchSheet } from "../../src/TenantSwitchSheet";
 import { ActionSheet } from "../../src/ActionSheet";
 import { useToast } from "../../src/Toast";
@@ -643,6 +644,8 @@ export default function HomeScreen() {
             onChanged={load}
           />
         ) : null}
+
+        {me?.role === "admin" ? <BizSetupChecklist userId={me.id} /> : null}
 
         {/* Search bar removed per user request (Sep 2026) — Home stays
             focused on the balance hero + quick actions; full search

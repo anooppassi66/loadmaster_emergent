@@ -80,6 +80,7 @@ import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../../src/InvoiceAtt
 import { VoidInvoiceSheet } from "../../src/VoidInvoiceSheet";
 import { ewbStatus } from "../../src/ewayBill";
 import { InvoiceSummarySheet } from "../../src/InvoiceSummarySheet";
+import { ownerBrandName } from "../../src/bizDetails";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -205,7 +206,7 @@ export default function CustomerLedgerScreen() {
   );
 
   // Business branding (loaded from admin's business_settings)
-  const [brandName, setBrandName] = useState<string>("LoadMaster");
+  const [brandName, setBrandName] = useState<string>("");
   const [brandLogo, setBrandLogo] = useState<string>("");
 
   // Date range filter for the ledger (also drives the PDF export).
@@ -290,10 +291,11 @@ export default function CustomerLedgerScreen() {
     try {
       const scope = await getMyAdminScope();
       const s = await apiGetBusinessSettings(scope);
-      if (s?.businessName) setBrandName(s.businessName);
+      const brand = await ownerBrandName(s?.businessName);
+      if (brand) setBrandName(brand);
       if (s?.logo) setBrandLogo(s.logo);
       setBiz({
-        name: s.businessName || "LoadMaster",
+        name: brand,
         address: s.address || "",
         gstin: s.gstin || "",
         phone: s.phone || "",

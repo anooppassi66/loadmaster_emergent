@@ -18,3 +18,14 @@ export function bizFixRoute(missing: string[]): "/profile" | "/business-settings
     ? "/profile"
     : "/business-settings";
 }
+
+/** Brand name for invoice headers: the tenant's settings name, else the
+ *  signed-in owner's registered business name — never the parent
+ *  "LoadMaster" brand. */
+export async function ownerBrandName(fromSettings?: string): Promise<string> {
+  const s = (fromSettings || "").trim();
+  if (s) return s;
+  const { getCurrentUser } = await import("./store");
+  const u = await getCurrentUser();
+  return ((u as any)?.businessName || "").trim();
+}

@@ -1369,9 +1369,12 @@ async def get_business_settings(key: str = Depends(_settings_key)):
         else:
             # Fresh Admin tenant — blank branding to be filled in by them,
             # except the Business Name they already gave at registration.
+            owner = await db.users.find_one({"id": key, "role": "admin"}, {"_id": 0, "businessName": 1})
+            if not owner:
+                # Deleted / unknown admin → never recreate an orphan record.
+                return _empty_business_settings()
             seed = _empty_business_settings()
-            owner = await db.users.find_one({"id": key}, {"_id": 0, "businessName": 1})
-            seed["businessName"] = ((owner or {}).get("businessName") or "").strip()
+            seed["businessName"] = (owner.get("businessName") or "").strip()
         seed["_id"] = key
         await db.business_settings.insert_one(seed)
         return strip_mongo_id(seed)
@@ -1400,6 +1403,8 @@ async def update_business_settings(
 ):
     if (me or {}).get("role") not in ("admin", "super_admin"):
         raise HTTPException(status_code=403, detail="Only the business owner can change these settings")
+    if key != "singleton" and not await db.users.find_one({"id": key, "role": "admin"}, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Business not found")
     patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     patch["updatedAt"] = now_iso()
     await db.business_settings.update_one(
@@ -3933,6 +3938,10 @@ async def delete_user(uid: str, me: Optional[Dict[str, Any]] = Depends(session_u
     await db.users.delete_one({"id": uid})
     await db.sessions.delete_many({"uid": uid})
     await db.device_refresh.delete_many({"uid": uid})
+    # An Admin owns a business → drop their business settings too so no
+    # orphaned branding / bank / GST details stay on the server.
+    if target.get("role") == "admin":
+        await db.business_settings.delete_one({"_id": uid})
     return {"ok": True}
 
 
@@ -5758,6 +5767,24 @@ async def _backfill_business_settings_from_admin_user():
             "Backfilled business_settings.businessName from user record on %d admin(s)",
             updated,
         )
+
+
+@app.on_event("startup")
+async def _purge_orphan_business_settings():
+    """One-time-per-boot cleanup: business settings whose Admin no longer
+    exists (deleted before the delete endpoint cleaned them up)."""
+    try:
+        ids = set(await db.users.distinct("id"))
+        orphans = [
+            d["_id"]
+            async for d in db.business_settings.find({}, {"_id": 1})
+            if d["_id"] != "singleton" and d["_id"] not in ids
+        ]
+        if orphans:
+            await db.business_settings.delete_many({"_id": {"$in": orphans}})
+            logger.info("Removed %d orphaned business_settings doc(s)", len(orphans))
+    except Exception as e:
+        logger.warning("orphan business_settings purge failed: %s", e)
 
 
 @app.on_event("startup")

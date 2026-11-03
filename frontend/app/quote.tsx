@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, KeyboardAwareScrollView } from "react-native-keyb
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { consumeLastAdded } from "../src/pickerHints";
 import { appAlert } from "../src/ActionPopup";
-import { bizFixRoute, missingBizFields } from "../src/bizDetails";
+import { bizFixRoute, missingBizFields, ownerBrandName } from "../src/bizDetails";
 import { ReorderItem, useReorder } from "../src/ReorderItem";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -164,7 +164,7 @@ export default function QuoteScreen() {
   const [existingDate, setExistingDate] = useState<string | null>(null);
   const [existingStatus, setExistingStatus] = useState<QuoteStatus | null>(null);
   const [biz, setBiz] = useState({
-    name: "LoadMaster",
+    name: "",
     address:
       "",
     gstin: "",
@@ -245,8 +245,9 @@ export default function QuoteScreen() {
       cacheGstLock((s as any).gstLockedUntil);
       const missing = missingBizFields(s);
       setBizMissing(missing);
+      const brand = await ownerBrandName(s.businessName);
       setBiz((b) => ({
-        name: s.businessName || b.name,
+        name: brand || b.name,
         address: s.address || "",
         gstin: s.gstin || "",
         phone: s.phone || "",
