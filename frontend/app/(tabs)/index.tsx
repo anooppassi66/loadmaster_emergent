@@ -695,7 +695,7 @@ export default function HomeScreen() {
                   testID="home-sup-create-new-trip"
                   iconSet="mdi"
                   iconName="clipboard-plus-outline"
-                  label="Create New Trip"
+                  label="Create Trip"
                   onPress={() => router.push("/create-new-trip")}
                   iconColor="#2563EB"
                   disabled={!hasAccess(me, "canAccessTrips")}
@@ -705,7 +705,7 @@ export default function HomeScreen() {
                   testID="home-sup-trip-overview"
                   iconSet="mdi"
                   iconName="clipboard-list-outline"
-                  label="Trip Overview"
+                  label="Assign Trip"
                   onPress={() => router.push("/trip-overview")}
                   iconColor="#7C3AED"
                   badge={newTripCount}
@@ -815,7 +815,7 @@ export default function HomeScreen() {
                 testID="home-action-create-new-trip"
                 iconSet="mdi"
                 iconName="clipboard-plus-outline"
-                label="Create New Trip"
+                label="Create Trip"
                 onPress={() => router.push("/create-new-trip")}
                 iconColor="#2563EB"
               />
@@ -825,7 +825,7 @@ export default function HomeScreen() {
                 testID="home-action-trip-overview"
                 iconSet="mdi"
                 iconName="clipboard-list-outline"
-                label="Trip Overview"
+                label="Assign Trip"
                 onPress={() => router.push("/trip-overview")}
                 iconColor="#7C3AED"
                 badge={newTripCount}
@@ -846,7 +846,7 @@ export default function HomeScreen() {
                 testID="home-action-driver"
                 iconSet="mdi"
                 iconName="steering"
-                label="Driver"
+                label="Drivers"
                 onPress={() => setDriverSheetOpen(true)}
                 iconColor="#EA580C"
               />
@@ -869,7 +869,7 @@ export default function HomeScreen() {
                 testID="home-action-invoices"
                 iconSet="ion"
                 iconName="receipt-outline"
-                label="Invoice"
+                label="Invoices"
                 onPress={() => router.push("/invoices")}
                 iconColor="#16A34A"
               />
@@ -900,7 +900,7 @@ export default function HomeScreen() {
                 testID="home-action-advance-give"
                 iconSet="mdi"
                 iconName="hand-coin-outline"
-                label="Advance Give"
+                label="Give Advance"
                 onPress={() => setAdvanceChooserOpen(true)}
                 iconColor="#14B8A6"
               />
