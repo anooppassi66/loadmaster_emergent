@@ -753,7 +753,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         )}
         {fixedType === "invoice" ? (
           <View style={styles.invTabsBar}>
-            <View style={styles.invTabs}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.invTabs}>
               {(["all", "unpaid", "bos"] as const).map((t) => {
                 const on = t === "bos" ? kindFilter === "bos" && payFilter === "all" : kindFilter === "all" && payFilter === t;
                 return (
@@ -766,13 +766,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                     }}
                     style={[styles.invTab, on && styles.invTabOn]}
                   >
-                    <Text style={[styles.invTabText, on && styles.invTabTextOn]} numberOfLines={1}>
+                    <Text style={[styles.invTabText, on && styles.invTabTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
                       {t === "all" ? "All" : t === "unpaid" ? "Unpaid" : "Bills of Supply"}
                     </Text>
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
             <View style={styles.invTabSep} />
             <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
               <Ionicons name="caret-down" size={16} color={colors.onSurface} />
@@ -1628,13 +1628,13 @@ const styles = StyleSheet.create({
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
   invTabsBar: { flexDirection: "row", alignItems: "center", marginBottom: -spacing.sm, minHeight: 44 },
-  invTabs: { flex: 1, flexDirection: "row", gap: spacing.md, minWidth: 0 },
-  invTab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4, flexShrink: 1 },
+  invTabs: { flexDirection: "row", gap: spacing.sm, flexGrow: 1 },
+  invTab: { minHeight: 44, minWidth: 36, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4, flexShrink: 0 },
   invTabOn: { borderBottomColor: colors.brandPrimary },
-  invTabText: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
+  invTabText: { fontSize: 13.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   invTabTextOn: { color: colors.brandPrimary, fontWeight: "800" },
   invTabSep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: 6 },
-  invIconBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  invIconBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   invDot: { position: "absolute", top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.brandPrimary },
   invList: { marginHorizontal: -spacing.lg, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   filters: {
