@@ -755,6 +755,7 @@ export function StartTripSheet({
           icon, M.Ton/KG unit toggle, Weigh Slip + Royalty / E-Way Bill
           photos, quantity & rate fields, Total Cost pill. */}
       <PurchaseQuantityCard
+        required
         purchaseQty={purchaseQty}
         purchaseRate={purchaseRate}
         onChangePurchaseQty={(v) => {

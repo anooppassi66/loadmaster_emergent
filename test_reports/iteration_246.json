@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of Add Trip validation auto-scroll, the optional purchase Quantity/Rate fields, and the required purchase fields in the Start Trip sheet. Logged in as admin Task (6363636363, device e2e-test-device-1), viewport 375x667. 4 of 5 checks pass. One partial fail: the scroll goes to the first invalid field in the validation order, but that order does not match the order on screen. (1) PASS: with Customer empty, scrolling to the bottom and tapping Save scrolls back up. add-trip-customer is at top=96 and visible, with the error 'Please select a customer' and a red border. (2) PARTIAL FAIL: the next steps go site → material → driver → sale qty. Each Save scrolls to the next invalid field and stops there. But Site Location is drawn BELOW Material, Vehicle, Driver and the Loading Point/Site route card. So when customer is set and site, material and driver are all empty, Save scrolls DOWN to Site and skips the invalid Material and Driver fields above it (material top=-373, driver top=-176 at that moment). This does not meet the user's 'FIRST invalid field' requirement, even though it matches E1's '(site, then material)' expectation. (3) PASS: the purchase card labels are exactly 'Quantity' and 'Rate (₹)' with no '*'. With both purchase fields blank there are no purchase errors. The trip saved ('Trip Added Successfully!'), and the POST /api/trips payload had no purchaseQuantity/purchaseRate. The DB stored them as null. (4) PASS: Total Cost shows ₹0.00 with qty only (10), ₹0.00 with rate only (5), ₹62.50 for 12.5×5, and ₹0.00 when both are blank. (5) PASS: Start Trip / Loading sheet for the 'new' trip mvznr8a7-fkipazi shows the labels 'Quantity *' and 'Rate (₹) *'. Tapping start-trip-submit with them blank shows the inline errors 'Enter the quantity' and 'Enter the rate' (red borders) plus the toast 'Fill all required fields marked *'. Typing a qty clears only its own error. No trip write request was sent, and the trip is still status=new and unchanged. Sheet closed with Escape.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Add Trip Save → scroll to first invalid field",
+        "issue": "The onSave order array (add-trip.tsx:906-918) is customer, date, dcNo, site, material, vehicle, driver, quantity, rate. On screen the order is customer, date/DC, material (anchor line 1361), vehicle, driver (1388), route card, site (1576), purchase, sale qty. So with customer filled and site, material and driver empty, Save scrolls DOWN past the invalid Material and Driver fields to Site Location. The toast says 'Please select or enter a site location' while the red Material and Driver errors are off-screen above.",
+        "affected_testIDs": ["add-trip-site", "add-trip-material", "add-trip-driver", "add-trip-save"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/at_customer_err.png", ".screenshots/at_material.png", ".screenshots/at_saleqty.png", ".screenshots/at_saved.png", ".screenshots/st_errors.png"],
+  "action_items": [
+    "add-trip.tsx onSave (line ~906): change the order array to match the on-screen order: ['customer','date','dcNo','material','vehicle','driver','site','quantity','rate']. Then the first invalid field on screen is always the one scrolled to. (Optionally remove the dead 'purchaseQuantity'/'purchaseRate' keys, because purchase is no longer validated.)",
+    "Optional/clarify: validate() sets ALL errors at once, so every invalid field turns red on the first Save. Only the scroll stops at the first one. If the user meant 'show only the first error', set only that one error. The current behaviour is probably acceptable."
+  ],
+  "critical_code_review_comments": [
+    "scrollToField uses scrollRef.measureInWindow + the anchor's measureInWindow + scrollY from onScroll (throttle 32). This works on web (verified). onScroll gives scrollY accurately on native too, but verify on a device that KeyboardAwareScrollView's ref exposes measureInWindow. If it does not, the code falls back to scrollTo({y:0}).",
+    "StartTripSheet (TripFlowSheets.tsx:757-772) passes `required` and keeps the qty/rate validation at lines 522-525. Verified."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "80% (4/5 checks pass; scroll order only partially correct)"},
+  "seed_data_creation": "Created one test trip tmw0jiazq2rwysz (customer Gopi, site TEST_Site_E2E, purchase blank). It got DC 50 and an auto-attendance auto:mvrxd7mu-wm6l2mh:2026-11-03. CLEANED UP: both were soft-deleted via DELETE /api/trips/{id} and /api/attendances/{id}, and counter dc:mvrlsc83-iyunfoj was reset from 50 to 49 (next-dc preview shows 50 again).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Add Trip testIDs: add-trip-customer/site/material/driver (SelectRow; errors are {testID}-error), add-trip-qty/rate (sale), add-trip-purchase-qty/rate/amount, add-trip-save (fixed footer). Picker options are picker-option-{id}. Site picker option 0 is 'Type new location…', which turns add-trip-site into a text Field. Saving a trip consumes a DC number: reset db.counters {_id:'dc:mvrlsc83-iyunfoj'} seq afterwards, and delete the auto attendance. Task's 'new' trip for Start Trip tests is mvznr8a7-fkipazi (button trip-loading-mvznr8a7-fkipazi on /trip-overview; sheet start-trip-sheet; submit start-trip-submit).",
+  "rca_of_issue": "Scroll-order mismatch: the order array was written in the logical order of validate(), but Site Location is rendered further down the page (after the route card), below Material, Vehicle and Driver. Repro: open /add-trip, pick a customer, leave everything else empty, tap Save. The page scrolls to Site Location while the Material and Driver errors are above it, off-screen. Fix: reorder the array to match the render order."
+}

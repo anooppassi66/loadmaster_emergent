@@ -45,7 +45,10 @@ export function PurchaseQuantityCard({purchaseQty,
   children,
   withIcons,
   showPayNow = true,
+  required = false,
 }: {
+  /** Start Trip sheet: Quantity & Rate are mandatory (shows the * marks). */
+  required?: boolean;
   /** Pay Now button — shown only on the Loading sheet, never on Add Trip. */
   showPayNow?: boolean;
   /** Registration-style inputs with leading icons (Add Trip page). */
@@ -132,7 +135,7 @@ export function PurchaseQuantityCard({purchaseQty,
           ⓘ icon on the PURCHASE QUANTITY badge is toggled on. */}
       {showPurchaseInfo ? (
         <Text style={styles.groupHint} testID="purchase-info-text">
-          Required — what you paid the seller. Used to track profit per trip.
+          {required ? "Required" : "Optional"} — what you paid the seller. Used to track profit per trip.
         </Text>
       ) : null}
       {/* OPTIONAL purchase photos (weigh slip, royalty / e-way bill,
@@ -155,7 +158,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-qty"
             icon={withIcons ? "scale-outline" : undefined}
-            label="Quantity *"
+            label={required ? "Quantity *" : "Quantity"}
             placeholder="0.00"
             value={purchaseQty}
             // Plain entry — exactly what the user types (2 → 2, 33900 → 33900).
@@ -170,7 +173,7 @@ export function PurchaseQuantityCard({purchaseQty,
           <Field
             testID="add-trip-purchase-rate"
             icon={withIcons ? "pricetag-outline" : undefined}
-            label="Rate (₹) *"
+            label={required ? "Rate (₹) *" : "Rate (₹)"}
             placeholder="0.00"
             value={purchaseRate}
             onChangeText={onChangePurchaseRate}

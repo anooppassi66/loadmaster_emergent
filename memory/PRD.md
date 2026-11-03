@@ -4666,3 +4666,7 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - Compact buttons: shared Button, ActionSheet rows, footers, sheet CTAs → 44px min height / 10px vertical padding
 - Button design system: 44px height, 14px/500 text, 18px icons, radius 10, 1px border, 8px gap (ui Button, ActionSheet, preview footer, ledger footer, trip popup doc buttons)
 - Button height standardized to 40px (matches All Trips 'Add New Trip' FAB) across shared Button, ActionSheet, footers, sheets, CTAs
+- Add Trip: Save validation scrolls to first invalid field (screen order); purchase Qty/Rate optional on Add Trip, still required (*) on Start Trip sheet
+
+- [DONE 2026-06] Add Trip save validation: auto-scroll to first invalid field in on-screen order (verified iteration_247).
+- [KNOWN] 'Trip synced successfully' toast may show before an offline/failed sync is queued (store.ts addTrip not awaited).

@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of the iteration_246 scroll-order bug in Add Trip, plus purchase fields optional in Add Trip and required in the Start Trip sheet. Logged in as admin Task (6363636363 / 2288, device e2e-test-device-1), viewport 375x667. ALL 6 checks PASS. (1) All fields empty, scrolled to the bottom, Save: the page scrolls back so add-trip-customer is at top=96, toast 'Please select a customer'. (2) Only customer picked, Save from the bottom: scrolls to Material (material top=96, site=565 below it), toast 'Please select a material'. The Site scroll from iteration_246 is fixed. (3) Customer, material and driver picked, site empty: scrolls DOWN to Site Location (site top=96), toast 'Please select or enter a site location', no material/driver errors. (4) Everything filled except sale qty (site typed, rate 100), Save from the top: scrolls to sale Quantity (top=132), toast 'Enter a valid quantity'. (5) Purchase qty/rate blank: validation passed and POST /api/trips was sent with no purchase fields. The request was ABORTED via Playwright route interception, so no trip was created and DC counter stays at 49. (6) Start Trip sheet for trip mvznr8a7-fkipazi shows 'Quantity *' and 'Rate (₹) *'. Submitting blank gives 'Enter the quantity', 'Enter the rate' and toast 'Fill all required fields marked *', with no write request sent. Side finding (existing bug, not in scope): the success popup said 'Trip synced successfully' even though the trip POST failed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Add Trip save → sync status in the success popup",
+        "issue": "Existing race, not in scope. store.addTrip calls pushEntity('trips', t) without await (it is fire-and-forget). add-trip.tsx:1160 then calls isEntityPending() right away, before the push has failed and written to the outbox. So the popup shows 'Trip synced successfully' even when the network request failed. Repro: abort POST /api/trips, then Save. The popup says synced, but the DB has no trip. The trip only sits in the local outbox. The auto-attendance POST went through anyway.",
+        "affected_testIDs": ["add-trip-save"]
+      }
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/t1.png", ".screenshots/t2.png", ".screenshots/t3.png", ".screenshots/t4.png", ".screenshots/t5.png", ".screenshots/st.png"],
+  "action_items": [
+    "Optional, low priority: make the 'synced' message honest. Either await the push in addTrip for the full-form save, or have pushEntity return a success flag that you check before calling setSaveSynced(true)."
+  ],
+  "critical_code_review_comments": [
+    "The onSave order array (add-trip.tsx ~906) now matches the on-screen order. There is no 'vehicle' anchor, but Vehicle is optional and never gets an error, so this does not matter.",
+    "The 'purchaseQuantity'/'purchaseRate' keys are no longer in the order array. validate() correctly skips the purchase fields."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% (6/6)"},
+  "seed_data_creation": "No trip was created, because the POST /api/trips was aborted. Counter dc:mvrlsc83-iyunfoj is still 49. The auto-attendance POST auto:mvrxd7mu-wm6l2mh:2026-11-03 brought back the soft-deleted record from iteration_246. CLEANED UP: soft-deleted it again via DELETE /api/attendances/{id} (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To test a save without consuming a DC, use page.route('**/api/**') and abort POST /api/trips. The attendance POST still fires, so delete auto:{driverId}:{date} afterwards. Driver used: mvrxd7mu-wm6l2mh. Trip mvznr8a7-fkipazi is still status=new for Start Trip tests.",
+  "rca_of_issue": "Iteration_246 bug fixed: the validation order array now matches the render order (customer, date, dcNo, material, vehicle, driver, site, quantity, rate)."
+}

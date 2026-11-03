@@ -330,6 +330,23 @@ export default function AddTripScreen() {
     null,
   );
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+  // Save validation → scroll the FIRST invalid field into view (stops there).
+  const anchors = useRef<Record<string, View | null>>({});
+  const anchorRef = (k: string) => (el: View | null) => {
+    anchors.current[k] = el;
+  };
+  const scrollY = useRef(0);
+  const scrollToField = (k: string) => {
+    const key = k === "dcNo" ? "date" : k === "rate" ? "quantity" : k;
+    const el = anchors.current[key];
+    const sv: any = scrollRef.current;
+    if (!el || !sv?.measureInWindow) return sv?.scrollTo?.({ y: 0, animated: true });
+    sv.measureInWindow((_x: number, svTop: number) => {
+      el.measureInWindow((_x2: number, y: number) => {
+        sv.scrollTo({ y: Math.max(0, scrollY.current + (y - svTop) - 16), animated: true });
+      });
+    });
+  };
 
   // Remove a stale site from the recent-locations picker (shared with
   // the Create New Trip page via the "hidden_site_locations" key).
@@ -851,16 +868,8 @@ export default function AddTripScreen() {
       if (isNaN(q) || q <= 0) e.quantity = "Enter a valid quantity";
       if (isNaN(r) || r <= 0) e.rate = "Enter a valid rate";
     }
-    // Purchase qty + rate are REQUIRED for every role — profit per trip
-    // is the core metric, and an empty purchase side breaks it.
-    {
-      const pq = parseFloat(purchaseQty);
-      const pr = parseFloat(purchaseRate);
-      if (!purchaseQty || isNaN(pq) || pq <= 0)
-        e.purchaseQuantity = "Enter purchase quantity";
-      if (!purchaseRate || isNaN(pr) || pr <= 0)
-        e.purchaseRate = "Enter purchase rate";
-    }
+    // Purchase qty + rate are OPTIONAL (client request, Nov 2026) — a
+    // trip can be saved with the purchase side blank.
     const iso = parseDate(dateText);
     if (!iso) e.date = "Enter a valid date";
     // Manual DC number (client request, Oct 2026): optional — blank means
@@ -895,26 +904,21 @@ export default function AddTripScreen() {
       // offending field is scrolled off-screen. Also scroll the ScrollView
       // to the top so the earliest error is immediately visible.
       const order: (keyof Errors)[] = [
+        // Same top-to-bottom order as the fields appear on screen.
         "customer",
         "date",
         "dcNo",
-        "site",
         "material",
         "vehicle",
         "driver",
+        "site",
         "quantity",
         "rate",
-        "purchaseQuantity",
-        "purchaseRate",
       ];
       const firstKey = order.find((k) => e[k]);
       const firstMsg = firstKey ? e[firstKey] : "Please fix highlighted fields";
       toast.error(firstMsg || "Please fix highlighted fields");
-      try {
-        scrollRef.current?.scrollTo({ y: 0, animated: true });
-      } catch {
-        /* noop */
-      }
+      if (firstKey) scrollToField(firstKey);
       return;
     }
 
@@ -1283,9 +1287,14 @@ export default function AddTripScreen() {
         <KeyboardAwareScrollView
           bottomOffset={120}
           ref={scrollRef}
+          onScroll={(ev) => {
+            scrollY.current = ev.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={32}
           contentContainerStyle={{ padding: spacing.lg, paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
+          <View ref={anchorRef("customer")} collapsable={false} />
           <SelectRow
             testID="add-trip-customer"
             icon="person-outline"
@@ -1298,6 +1307,7 @@ export default function AddTripScreen() {
           />
           {/* DC Date + DC No side-by-side (50/50) — same inputs, just
               sharing one row so the form stays shorter on phones. */}
+          <View ref={anchorRef("date")} collapsable={false} />
           <View style={styles.dcRow}>
             <View style={styles.dcCol}>
               <DateField
@@ -1347,6 +1357,7 @@ export default function AddTripScreen() {
               → Material → Vehicle → Driver. Same single pickers as before,
               only moved here (no duplicates). Driver bhatta renders right
               under Driver once a driver is selected. */}
+          <View ref={anchorRef("material")} collapsable={false} />
           <SelectRow
             testID="add-trip-material"
             icon="cube-outline"
@@ -1373,6 +1384,7 @@ export default function AddTripScreen() {
             error={errors.vehicle}
           />
           ) : null}
+          <View ref={anchorRef("driver")} collapsable={false} />
           {showDriverSection ? (
             <SelectRow
             testID="add-trip-driver"
@@ -1560,6 +1572,7 @@ export default function AddTripScreen() {
               GPS route card (client request, Oct 2026). Picking or typing
               writes into siteLandmark; the GPS pin above still auto-fills
               it when empty. */}
+          <View ref={anchorRef("site")} collapsable={false} />
           {siteTyped ? (
             <View>
               <Field
@@ -1819,6 +1832,7 @@ export default function AddTripScreen() {
                 </Pressable>
               </Pressable>
             </Modal>
+            <View ref={anchorRef("quantity")} collapsable={false} />
             <View style={styles.row}>
               <View style={{ flex: 1 }}>
                 <Field
