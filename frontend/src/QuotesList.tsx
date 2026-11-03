@@ -21,6 +21,7 @@ import { WebView } from "react-native-webview";
 import { cacheGstLock, countInvoicedTrips, creditNotesAsPayments, deleteQuote, formatCurrency, formatDate, formatInvNo, getAllCustomerBalances, getMyAdminScope, gstLockedMessage, isDraftInvoice, listCreditNotes, listCustomers, listPayments, listQuotes, listTrips, saveQuote, voidInvoice } from "./store";
 import { CreditNotesSheet } from "./CreditNotesSheet";
 import { CreditNoteListRow } from "./CreditNoteListRow";
+import { PreviewFooterActions } from "./PreviewFooterActions";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
@@ -558,10 +559,12 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     );
   };
 
-  /** ⋮ menu — one consistent rule set per status:
-   *  Draft: Mark as Sent, Preview, Print, WhatsApp, Edit, Delete
-   *  Sent/Unpaid/Partial: Ledger, Print, WhatsApp, Edit, Void, Delete
-   *  Paid: Ledger, Print, WhatsApp, Void, Delete (no Edit — totals locked)
+  /** ⋮ menu — one consistent rule set per status (invoice WhatsApp sharing
+   *  lives in the Preview footer, not here):
+   *  Draft: Mark as Sent, Preview, Print, Attachments, Edit, Delete
+   *  Sent/Unpaid/Partial: Preview, Ledger, Credit Notes, Print, Attachments, Edit, Void, Delete
+   *  Paid: same without Edit (totals locked)
+   *  Bill of Supply: Preview, Print, Record Payment, Attachments, Edit Bill, Delete Bill
    *  Void: Ledger, Preview, Print, Attachments, Delete.  Quotes: Print, WhatsApp, Edit, Delete. */
   const menuActions = (rec: QuoteRecord) => {
     const run = (fn: (r: QuoteRecord) => void) => () => {
@@ -578,6 +581,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       : [];
     const preview = { key: "preview", label: "Preview", ionicon: "eye-outline", tone: "brand" as const, testID: `qh-menu-preview-${rec.id}`, onPress: run(openPreview) };
     const print = { key: "print", label: "Print", ionicon: "print-outline", tone: "brand" as const, testID: `qh-print-${rec.id}`, onPress: run(printDoc) };
+    // WhatsApp sharing for invoices lives in the Preview footer ("Share to Customer").
     const wa = { key: "wa", label: "Share on WhatsApp", ionicon: "logo-whatsapp", tone: "success" as const, testID: `qh-wa-${rec.id}`, onPress: run(shareWa) };
     const edit = { key: "edit", label: isInv ? "Edit Invoice" : "Edit Quote", ionicon: "create-outline", tone: "brand" as const, testID: `qh-edit-${rec.id}`,
       onPress: run((r) => router.push(`/quote?editId=${r.id}`)) };
@@ -597,13 +601,10 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       : [];
     // Credit Notes (Admin only) — never on drafts / void invoices.
     const isOwner = me?.role === "admin" || me?.role === "super_admin";
-    const left = (Number(rec.total) || 0) - (credited.get(rec.id) || 0);
     const cnA = isInv && !rec.voided && !draft && isOwner
       ? [
-          ...(left > 0.004
-            ? [{ key: "cn-new", label: "Create Credit Note", ionicon: "remove-circle-outline", tone: "brand" as const, testID: `qh-cn-new-${rec.id}`,
-                onPress: run((r) => router.push(`/credit-note?invoiceId=${r.id}`)) }]
-            : []),
+          { key: "cn-new", label: "Create Credit Note", ionicon: "remove-circle-outline", tone: "brand" as const, testID: `qh-cn-new-${rec.id}`,
+            onPress: run((r) => router.push(`/credit-note?invoiceId=${r.id}`)) },
           ...(credited.has(rec.id)
             ? [{ key: "cn-list", label: "View Credit Notes", ionicon: "documents-outline", tone: "brand" as const, testID: `qh-cn-list-${rec.id}`, onPress: run(setCnRec) }]
             : []),
@@ -611,6 +612,15 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       : [];
     if (!isInv) return [preview, print, wa, edit, del];
     if (rec.voided) return [...ledger, preview, print, att, del];
+    // Bill of Supply — its own menu: no Credit Note, WhatsApp or Void.
+    if (rec.billOfSupply && !draft) {
+      const due = ps ? ps.due : Number(rec.total) || 0;
+      const payA = rec.customerId && due > 0.5
+        ? [{ key: "pay", label: "Record Payment", ionicon: "cash-outline", tone: "brand" as const, testID: `qh-pay-${rec.id}`,
+            onPress: run((r) => router.push(`/add-payment?customerId=${r.customerId}&amount=${due}&note=${encodeURIComponent(`Bill ${r.number}`)}&invoiceId=${r.id}` as any)) }]
+        : [];
+      return [preview, print, ...payA, att, { ...edit, label: "Edit Bill" }, { ...del, label: "Delete Bill" }];
+    }
     if (draft) {
       const markSentA = { key: "sent", label: "Mark as Sent", ionicon: "send-outline", tone: "brand" as const, testID: `qh-mark-sent-${rec.id}`,
         onPress: run((r) =>
@@ -625,7 +635,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
             ),
           ),
         ) };
-      return [markSentA, preview, print, wa, att, edit, del];
+      return [markSentA, preview, print, att, edit, del];
     }
     // No customer → no ledger payments; allow marking paid/unpaid by hand.
     const manual = !rec.customerId && !ps
@@ -647,8 +657,8 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       ? [{ key: "ewb", label: rec.ewb?.number ? "View E-Way Bill" : "Create E-Way Bill", ionicon: "car-outline", tone: "brand" as const, testID: `qh-ewb-${rec.id}`,
           onPress: run((r) => router.push(`/eway-bill?invoiceId=${r.id}` as any)) }]
       : [];
-    if (paid) return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, ...voidA, del];
-    return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, wa, att, edit, ...voidA, del];
+    if (paid) return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, att, ...voidA, del];
+    return [preview, ...ledger, ...manual, ...ewbA, ...cnA, print, att, edit, ...voidA, del];
   };
 
   const title =
@@ -1594,6 +1604,24 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
               style={{ flex: 1, backgroundColor: "#FFFFFF" }}
             />
           )}
+          {preview.rec && preview.rec.documentType === "invoice" ? (
+            <PreviewFooterActions
+              bottomInset={insets.bottom}
+              onShare={() => preview.rec && shareWa(preview.rec)}
+              onRecordPayment={
+                preview.rec.customerId && !preview.rec.voided && !isDraftInvoice(preview.rec) && (payStatus.get(preview.rec.id)?.due ?? Number(preview.rec.total)) > 0.5
+                  ? () => {
+                      const rec = preview.rec!;
+                      const due = payStatus.get(rec.id)?.due ?? Number(rec.total);
+                      setPreview({ open: false, html: "" });
+                      router.push(
+                        `/add-payment?customerId=${rec.customerId}&amount=${due}&note=${encodeURIComponent(`Invoice ${rec.number}`)}&invoiceId=${rec.id}` as any,
+                      );
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
         </View>
       </Modal>
     </View>

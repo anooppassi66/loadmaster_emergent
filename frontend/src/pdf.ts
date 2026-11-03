@@ -1926,9 +1926,13 @@ export function buildQuoteHTML(input: QuoteInput): string {
   .totals .total-row td { font-weight: 800; color: #1A1A1A; }
   .totals .bal-row td { background: #E9F3FA; font-weight: 800; color: #1A1A1A; padding: 12px; }
 
-  .words { margin-top: 18px; display: flex; justify-content: flex-end; gap: 16px; }
-  .words .k { color: #333; white-space: nowrap; }
-  .words .v { font-style: italic; font-weight: 700; color: #1A1A1A; max-width: 300px; line-height: 1.45; }
+  .totals-col { width: 340px; max-width: 100%; }
+  .totals-col table { width: 100%; }
+  /* Total In Words — aligned to the same left/right edges as the totals box. */
+  .words { margin-top: 10px; padding: 8px 12px; font-size: 12.5px; box-sizing: border-box; width: 100%; }
+  .totals .words, .totals .words .k, .totals .words .v { text-align: left; }
+  .words .k { color: #333; }
+  .words .v { display: block; margin-top: 2px; font-style: italic; font-weight: 700; color: #1A1A1A; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
 
   .notes { margin-top: 48px; }
   .notes-label { color: #444; font-size: 12.5px; margin-bottom: 6px; }
@@ -1966,8 +1970,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
     .meta-table .k { text-align: left; padding-right: 16px; }
     .items th, .items td { padding: 8px 6px; font-size: 11px; }
     .totals { justify-content: stretch; }
-    .totals table { width: 100%; }
-    .words { justify-content: flex-start; }
+    .totals table, .totals-col { width: 100%; }
     .sig { margin-top: 48px; }
   }
   @media print {
@@ -2052,7 +2055,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
       <tbody>${rows}</tbody>
     </table>
 
-    <div class="totals">
+    <div class="totals"><div class="totals-col">
       <table>
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
         ${isBos ? "" : isIgst ? `<tr><td class="k">${mixedRates ? "IGST" : `IGST${igstRate} (${igstRate}%)`}</td><td class="v">${fmt(totalIgst)}</td></tr>` : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
@@ -2066,12 +2069,11 @@ export function buildQuoteHTML(input: QuoteInput): string {
         ${isInvoice && !input.voided ? `<tr class="bal-row"><td class="k">Balance Due</td><td class="v">₹${fmt(Math.max(0, +(total - (input.amountPaid || 0)).toFixed(2)))}</td></tr>` : ""}
         ${isInvoice && !input.voided && (input.creditBalance || 0) > 0.004 ? `<tr><td class="k">Customer Credit Balance</td><td class="v">₹${fmt(input.creditBalance || 0)}</td></tr>` : ""}
       </table>
-    </div>
-
-    <div class="words">
-      <div class="k">Total In Words:</div>
-      <div class="v">${esc(words)}</div>
-    </div>
+      <div class="words">
+        <div class="k">Total In Words:</div>
+        <div class="v">${esc(words)}</div>
+      </div>
+    </div></div>
 
     ${notesText || (isInvoice && hasBank) ? `<div class="notes">
       ${notesText ? `<div class="notes-label">Notes</div><div class="notes-body">${esc(notesText)}</div>` : ""}

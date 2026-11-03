@@ -75,6 +75,7 @@ import { buildGstStatementHTML, buildGstStatementSummary, buildLedgerHTML, build
 import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/BillPhotoPreview";
 import { useSyncedLoader } from "../../src/sync";
 import { CreditNotesSheet } from "../../src/CreditNotesSheet";
+import { PreviewFooterActions } from "../../src/PreviewFooterActions";
 import { InvoiceAttachmentsSheet, invoiceLoadPhotos } from "../../src/InvoiceAttachmentsSheet";
 import { VoidInvoiceSheet } from "../../src/VoidInvoiceSheet";
 import { ewbStatus } from "../../src/ewayBill";
@@ -1187,26 +1188,33 @@ export default function CustomerLedgerScreen() {
     });
   };
 
+  /** Amount still due on an invoice (payments + credit notes applied). */
+  const invDue = (r: QuoteRecord) => tripStatus.get(r.id)?.due ?? (Number(r.total) || 0);
+  const goRecordPayment = (r: QuoteRecord) => {
+    const note = `${r.billOfSupply ? "Bill" : "Invoice"} ${r.number}`;
+    router.push(`/add-payment?customerId=${id}&amount=${invDue(r)}&note=${encodeURIComponent(note)}&invoiceId=${r.id}` as any);
+  };
+
+  /** Bill of Supply rows get their own, smaller menu — no Credit Note,
+   *  WhatsApp or Void (those are GST-invoice features). */
+  const bosActions = <A extends { key: string; label: string }>(row: Row | undefined, list: A[]): A[] => {
+    if (!row || row.kind !== "invoice") return list;
+    const inv = invoices.find((q) => q.id === row.id);
+    if (!(inv?.billOfSupply ?? (row as any).billOfSupply)) return list;
+    const order = ["view", "print", "pay", "attach", "edit", "delete"];
+    const rename: Record<string, string> = { edit: "Edit Bill", delete: "Delete Bill" };
+    return order
+      .map((k) => list.find((a) => a.key === k))
+      .filter((a): a is A => !!a)
+      .map((a) => (rename[a.key] ? { ...a, label: rename[a.key] } : a));
+  };
+
   /** Print one invoice — read-only (same as Invoices page ⋮ → Print). */
   const onPrintInvoice = async (rec: QuoteRecord) => {
     try {
       await printPdf(buildQuoteHTML(buildInvoiceInput(rec)), docFileName(brandName, customer?.name || rec.billToName, "GST-Invoice", rec.number));
     } catch (e: any) {
       toast.show(e?.message || "Print failed", "error");
-    }
-  };
-
-  const onShareInvoice = async (rec: QuoteRecord) => {
-    try {
-      const inp = buildInvoiceInput(rec);
-      await shareToWhatsApp({
-        html: buildQuoteHTML(inp),
-        summary: buildQuoteSummary(inp),
-        phone: customer?.phone,
-        filename: docFileName(brandName, customer?.name || rec.billToName, "GST-Invoice", rec.number),
-      });
-    } catch (e: any) {
-      toast.show(e?.message || "Failed to share", "error");
     }
   };
 
@@ -2660,13 +2668,13 @@ export default function CustomerLedgerScreen() {
           rowSheet.row?.kind === "trip"
             ? `Trip  ${formatCurrency(rowSheet.row.amount)}`
             : rowSheet.row?.kind === "invoice"
-              ? `Invoice ${formatInvNo(rowSheet.row.number)}  ${formatCurrency(rowSheet.row.total)}`
+              ? `${(rowSheet.row as QuoteRecord).billOfSupply ? "Bill" : "Invoice"} ${formatInvNo(rowSheet.row.number)}  ${formatCurrency(rowSheet.row.total)}`
               : rowSheet.row
                 ? `Payment  ${formatCurrency(rowSheet.row.amount)}`
                 : "Row"
         }
         subtitle={rowSheet.row ? formatDate(rowSheet.row.date) : undefined}
-        actions={[
+        actions={bosActions(rowSheet.row, [
           ...(rowSheet.row && rowSheet.row.kind === "trip" && rowSheet.row.billPhoto
             ? [
                 {
@@ -2731,18 +2739,14 @@ export default function CustomerLedgerScreen() {
                 },
                 ...(isOwner
                   ? [
-                      ...((cnByInv.get(rowSheet.row?.id || "") || 0) < (Number((rowSheet.row as QuoteRecord | undefined)?.total) || 0) - 0.5
-                        ? [
-                            {
-                              key: "cn-new",
-                              label: "Create Credit Note",
-                              ionicon: "remove-circle-outline",
-                              tone: "brand" as const,
-                              testID: "row-cn-new",
-                              onPress: () => rowSheet.row && router.push(`/credit-note?invoiceId=${rowSheet.row.id}` as any),
-                            },
-                          ]
-                        : []),
+                      {
+                        key: "cn-new",
+                        label: "Create Credit Note",
+                        ionicon: "remove-circle-outline",
+                        tone: "brand" as const,
+                        testID: "row-cn-new",
+                        onPress: () => rowSheet.row && router.push(`/credit-note?invoiceId=${rowSheet.row.id}` as any),
+                      },
                       ...(cnByInv.has(rowSheet.row?.id || "")
                         ? [
                             {
@@ -2766,14 +2770,6 @@ export default function CustomerLedgerScreen() {
                   onPress: () => rowSheet.row && onPrintInvoice(rowSheet.row as QuoteRecord),
                 },
                 {
-                  key: "wa",
-                  label: "Share on WhatsApp",
-                  ionicon: "logo-whatsapp",
-                  tone: "success" as const,
-                  testID: "row-wa-invoice",
-                  onPress: () => rowSheet.row && onShareInvoice(rowSheet.row as QuoteRecord),
-                },
-                {
                   key: "attach",
                   label: "POD / Bill Attachments",
                   ionicon: "attach-outline",
@@ -2781,20 +2777,21 @@ export default function CustomerLedgerScreen() {
                   testID: "row-attach-invoice",
                   onPress: () => rowSheet.row && setAttRec(invoices.find((q) => q.id === rowSheet.row?.id) || null),
                 },
-                {
-                  key: "pay",
-                  label: "Record Payment",
-                  ionicon: "cash-outline",
-                  tone: "brand" as const,
-                  testID: "row-record-payment",
-                  onPress: () => {
-                    const r = rowSheet.row as (QuoteRecord & { kind: "invoice" }) | null;
-                    if (!r) return;
-                    router.push(
-                      `/add-payment?customerId=${id}&amount=${r.total}&note=${encodeURIComponent(`Invoice ${r.number}`)}&invoiceId=${r.id}`,
-                    );
-                  },
-                },
+                ...(invDue(rowSheet.row as QuoteRecord) > 0.5
+                  ? [
+                      {
+                        key: "pay",
+                        label: "Record Payment",
+                        ionicon: "cash-outline",
+                        tone: "brand" as const,
+                        testID: "row-record-payment",
+                        onPress: () => {
+                          const r = rowSheet.row as (QuoteRecord & { kind: "invoice" }) | null;
+                          if (r) goRecordPayment(r);
+                        },
+                      },
+                    ]
+                  : []),
               ]
             : []),
           {
@@ -2849,7 +2846,7 @@ export default function CustomerLedgerScreen() {
               setConfirmDelRow({ open: true, row: r });
             },
           },
-        ]}
+        ])}
       />
 
       {/* Confirm delete customer */}
@@ -2927,23 +2924,19 @@ export default function CustomerLedgerScreen() {
       <PdfPreviewModal
         visible={invoicePreview.open}
         html={invoicePreview.html}
-        title={`Invoice ${formatInvNo(invoicePreview.rec?.number || "")}`}
+        title={`${invoicePreview.rec?.billOfSupply ? "Bill" : "Invoice"} ${formatInvNo(invoicePreview.rec?.number || "")}`}
         onClose={() => setInvoicePreview({ open: false, html: "" })}
         onShare={onShareInvoiceFromPreview}
-        actionLabel={
-          invoicePreview.rec && (invoicePreview.rec.status as string) !== "paid"
-            ? "Record Payment"
+        onRecordPayment={
+          invoicePreview.rec && invDue(invoicePreview.rec) > 0.5
+            ? () => {
+                const rec = invoicePreview.rec;
+                if (!rec) return;
+                setInvoicePreview({ open: false, html: "" });
+                goRecordPayment(rec);
+              }
             : undefined
         }
-        actionTestID="invoice-preview-record-payment"
-        onAction={() => {
-          const rec = invoicePreview.rec;
-          if (!rec) return;
-          setInvoicePreview({ open: false, html: "" });
-          router.push(
-            `/add-payment?customerId=${id}&amount=${rec.total}&note=${encodeURIComponent(`Invoice ${rec.number}`)}&invoiceId=${rec.id}`,
-          );
-        }}
       />
 
       {/* Convert Trips → GST Invoice bottom sheet (checkbox list of uninvoiced trips) */}
@@ -3396,33 +3389,18 @@ function PdfPreviewModal({
   title,
   onClose,
   onShare,
-  actionLabel,
-  actionTestID,
-  onAction,
+  onRecordPayment,
 }: {
   visible: boolean;
   html: string;
   title: string;
   onClose: () => void;
   onShare: () => void | Promise<void>;
-  /** Optional secondary footer button (e.g. Record Payment on an unpaid invoice). */
-  actionLabel?: string;
-  actionTestID?: string;
-  onAction?: () => void;
+  /** Optional Record Payment footer button (unpaid invoice). */
+  onRecordPayment?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const winW = useWindowDimensions().width;
-  const [sharing, setSharing] = useState(false);
-  useLoadingPopup(sharing, "Generating PDF...");
-  const handleShare = async () => {
-    if (sharing) return;
-    setSharing(true);
-    try {
-      await onShare();
-    } finally {
-      setSharing(false);
-    }
-  };
   return (
     <Modal
         statusBarTranslucent
@@ -3465,41 +3443,11 @@ function PdfPreviewModal({
             style={{ flex: 1, backgroundColor: "#FFFFFF" }}
           />
         )}
-        <View
-          style={[
-            styles.pdfPreviewFooter,
-            { paddingBottom: Math.max(insets.bottom, spacing.md) },
-          ]}
-        >
-          {actionLabel && onAction ? (
-            <Pressable
-              testID={actionTestID || "pdf-preview-action"}
-              onPress={onAction}
-              style={({ pressed }) => [
-                styles.pdfActionBtn,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Ionicons name="cash-outline" size={16} color={colors.brand} />
-              <Text style={styles.pdfActionBtnText}>{actionLabel}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            testID="ledger-pdf-share-btn"
-            onPress={handleShare}
-            disabled={sharing}
-            style={({ pressed }) => [
-              styles.pdfShareBtn,
-              { flex: 1 },
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Ionicons name="logo-whatsapp" size={16} color="#FFFFFF" />
-            <Text style={styles.pdfShareBtnText}>
-              {"Share to Customer"}
-            </Text>
-          </Pressable>
-        </View>
+        <PreviewFooterActions
+          bottomInset={insets.bottom}
+          onShare={onShare}
+          onRecordPayment={onRecordPayment}
+        />
       </View>
     </Modal>
   );
@@ -3730,48 +3678,6 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     letterSpacing: 0.2,
     paddingHorizontal: spacing.sm,
-  },
-  pdfPreviewFooter: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  pdfActionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 5,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.brand,
-    backgroundColor: colors.surface,
-  },
-  pdfActionBtnText: {
-    color: colors.brand,
-    fontSize: 12.5,
-    fontWeight: "900",
-    letterSpacing: 0.3,
-  },
-  pdfShareBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#25D366",
-    paddingVertical: 9,
-    borderRadius: radius.md,
-  },
-  pdfShareBtnText: {
-    color: "#FFFFFF",
-    fontSize: 12.5,
-    fontWeight: "900",
-    letterSpacing: 0.2,
   },
   // --- Card timeline (Oct 2026) -------------------------------------------
   // Replaces the old wide table. Trips/Payments/Invoices each get their

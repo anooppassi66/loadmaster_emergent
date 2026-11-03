@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of the invoice popup menus. Logged in as admin Task (6363636363, device e2e-test-device-1), viewport 375x667. ALL 9 REQUESTED CHECKS PASS. (1) Invoices page, INV-083 (inv-mvz46dgw, active CN-189): the ⋮ menu has qh-cn-new and qh-cn-list, and no qh-wa. Items: Preview, View Customer Ledger, Create Credit Note, View Credit Notes, Print, POD / Bill Attachments, Edit Invoice, Void Invoice, Delete. (2) INV-088 (inv-mw088ee7, no CN): has qh-cn-new, no qh-cn-list, no qh-wa. Also checked: INV-086 (active CN-188) shows cn-new and cn-list. INV-084 (only the cancelled CN-190) shows cn-new but not cn-list, so only active CNs count. (3) There are no draft invoices in Task's data. No qh-wa-* element exists anywhere on the Invoices page. (4) BOS-006 (mw0bxgv4-38ifwfo) and BOS-004 show exactly: Preview, Print, Record Payment, POD / Bill Attachments, Edit Bill, Delete Bill. (5) Customer Ledger for Ramya (mvrmisuh-s4hskzg): the INV-086 row has row-cn-new and row-cn-list. The INV-088 row has row-cn-new and no row-cn-list. No row-wa-invoice on either. row-record-payment on INV-086 goes to /add-payment?amount=18585 (the due, not the 19824 total), and Add Payment shows 18585 with the INV 086 chip (₹18,585 due) selected. (6) The BOS-005 ledger row shows exactly Preview, Print, Record Payment, POD / Bill Attachments, Edit Bill, Delete Bill. Its Record Payment uses amount=3 with note 'Bill BOS-005'. (7) Ledger invoice Preview: the footer has invoice-preview-record-payment and ledger-pdf-share-btn ('Share to Customer'), both 167.5x46 and side by side. Record Payment from the preview uses the due: 18585 for INV-086 and 37023 for INV-088. (8) The Quotes page QT-003 menu still has qh-wa ('Share on WhatsApp'). (9) Nothing was saved, voided, deleted or created. Afterwards the DB shows active CNs unchanged (CN-004, CN-188, CN-189), 0 payments on the tested invoices, and none voided. Not tested: hiding Record Payment when due <= 0.5, because Task has no fully paid or fully credited invoice. The code path (invDue > 0.5) was only reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Customer Ledger row sheet title", "issue": "The sheet header for a Bill of Supply row reads 'Invoice BOS-005 ₹3.00'. It should say 'Bill' or 'Bill of Supply', as the Invoices page menu does (it shows just 'BOS-006').", "testID": "ledger-row-sheet", "priority": "LOW"},
+      {"component": "Add Payment invoice chips", "issue": "The Against Invoice chip for BOS-005 is labelled 'INV 005' instead of 'BOS 005'. This makes it ambiguous next to INV-0xx invoices.", "testID": "add-payment chips", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/menu_inv-mvz46dgw.jpeg", "/app/.screenshots/menu_inv-mw088ee7.jpeg", "/app/.screenshots/menu_mw0bxgv4-38ifwfo.jpeg", "/app/.screenshots/ledger_inv-mvzl7kni.jpeg", "/app/.screenshots/ledger_mvzl8jae-2gskp35.jpeg", "/app/.screenshots/ledger_pay_086.jpeg", "/app/.screenshots/preview_inv-mvzl7kni.jpeg", "/app/.screenshots/quote_menu.jpeg"],
+  "action_items": [
+    "LOW: For billOfSupply rows, change the ledger row-sheet title from 'Invoice <no>' to 'Bill <no>'.",
+    "LOW: On the add-payment Against Invoice chips, label Bills of Supply 'BOS xxx' instead of 'INV xxx'.",
+    "LOW: Update the stale doc comment above menuActions (QuotesList.tsx:562-566). It still lists WhatsApp for invoice statuses."
+  ],
+  "critical_code_review_comments": [
+    "QuotesList.tsx:562-566 doc comment still says Draft/Sent/Paid menus include WhatsApp; the code no longer does. The comment is misleading.",
+    "QuotesList.tsx:583: the `wa` action object is still built for every record but only used for quotes. Harmless.",
+    "QuotesList.tsx (2149 lines) and app/customer/[id].tsx (4373 lines) are far above the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (9/9 requested checks)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On the Invoices page the ⋮ button is qh-more-btn-{id} (list view). On the Quotes page (compact cards) it is qh-more-{id}, or use aria-label 'More actions'. Menu container: qh-menu-sheet. Ledger rows are ledger-row-{id}; the sheet is ledger-row-sheet. Ids: INV-083 inv-mvz46dgw (CN-189), INV-086 inv-mvzl7kni (CN-188, due 18585), INV-088 inv-mw088ee7, BOS-006 mw0bxgv4-38ifwfo, BOS-005 (Ramya) mvzl8jae-2gskp35, INV-084 mvz4727v-f9q0up9 (only cancelled CN-190), quote QT-003 mw0drwmd-5zbzpnj. Task has no draft and no fully paid invoices."
+}
