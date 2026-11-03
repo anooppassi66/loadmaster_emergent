@@ -4651,3 +4651,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - PDF: removed 'Supplier not registered under GST' line from Bill of Supply PDF
 - Business Settings: Signature/Stamp image upload; shown above 'Authorized Signature' on Invoice/BOS/Credit Note PDFs (iterations 239-240)
 - Delete Invoice Guard: invoice with active credit notes can't be deleted (Invoices page, Customer Ledger, store, backend 409) (iteration 241)
+- Invoices page: tighter search/tab spacing, month card even spacing, month summary follows BOS/Tax filter, header shows 'X of Y records' when filtered

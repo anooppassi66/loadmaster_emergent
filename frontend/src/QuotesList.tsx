@@ -359,6 +359,9 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     let due = 0;
     for (const it of items) {
       if (it.documentType !== "invoice" || it.voided || isDraftInvoice(it) || !(it.date || "").startsWith(ym)) continue;
+      // Follow the active kind tab (Bills of Supply / Tax Invoice).
+      if (kindFilter === "bos" && !it.billOfSupply) continue;
+      if (kindFilter === "tax" && it.billOfSupply) continue;
       const total = Number(it.total) || 0;
       const ps = payStatus.get(it.id);
       const manualPaid = !ps && it.status === "paid";
@@ -370,7 +373,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
       due += ps ? ps.due : manualPaid ? 0 : total;
     }
     return { billed, received, due };
-  }, [items, payStatus, creditList]);
+  }, [items, payStatus, creditList, kindFilter]);
 
   const buildInput = (rec: QuoteRecord) => ({
     documentType: rec.documentType,
@@ -658,7 +661,13 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={title}
-        subtitle={fixedType === "invoice" && payFilter === "cn" ? `${allCns.length} credit notes` : `${typeCount} saved records`}
+        subtitle={
+          fixedType === "invoice" && payFilter === "cn"
+            ? `${allCns.length} credit notes`
+            : fixedType === "invoice" && (payFilter !== "all" || kindFilter !== "all" || query.trim())
+              ? `${filtered.length} of ${typeCount} records`
+              : `${typeCount} saved records`
+        }
         right={
           <View style={styles.headerBtnRow}>
             {fixedType !== "invoice" ? (
@@ -744,7 +753,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         )}
         {fixedType === "invoice" ? (
           <View style={styles.invTabsBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.invTabs}>
+            <View style={styles.invTabs}>
               {(["all", "unpaid", "bos"] as const).map((t) => {
                 const on = t === "bos" ? kindFilter === "bos" && payFilter === "all" : kindFilter === "all" && payFilter === t;
                 return (
@@ -763,7 +772,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
             <View style={styles.invTabSep} />
             <Pressable testID="qh-inv-more" onPress={() => setMoreOpen(true)} hitSlop={6} style={styles.invIconBtn} accessibilityLabel="More filters">
               <Ionicons name="caret-down" size={16} color={colors.onSurface} />
@@ -1618,9 +1627,9 @@ const styles = StyleSheet.create({
   attChipText: { color: colors.brand, fontWeight: "800", fontSize: 13 },
   ewbChip: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 10, minHeight: 40, borderRadius: radius.pill ?? 999 },
   ewbChipText: { fontWeight: "900", fontSize: 10.5, letterSpacing: 0.3 },
-  invTabsBar: { flexDirection: "row", alignItems: "center", marginTop: spacing.sm, marginBottom: -spacing.sm, minHeight: 44 },
-  invTabs: { gap: spacing.md, paddingRight: spacing.sm },
-  invTab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4 },
+  invTabsBar: { flexDirection: "row", alignItems: "center", marginBottom: -spacing.sm, minHeight: 44 },
+  invTabs: { flex: 1, flexDirection: "row", gap: spacing.md, minWidth: 0 },
+  invTab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", borderBottomWidth: 2.5, borderBottomColor: "transparent", paddingHorizontal: 4, flexShrink: 1 },
   invTabOn: { borderBottomColor: colors.brandPrimary },
   invTabText: { fontSize: 14, fontWeight: "600", color: colors.onSurfaceSecondary },
   invTabTextOn: { color: colors.brandPrimary, fontWeight: "800" },
@@ -1857,11 +1866,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    marginVertical: spacing.md,
   },
-  monthTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
-  monthRow: { flexDirection: "row", gap: spacing.sm, marginTop: 6 },
+  monthTitle: { fontSize: 10.5, fontWeight: "800", color: colors.muted, letterSpacing: 0.6, lineHeight: 14 },
+  monthRow: { flexDirection: "row", gap: spacing.sm, marginTop: 8 },
   monthLabel: { fontSize: 11, color: colors.muted, fontWeight: "700" },
   monthValue: { fontSize: 15, fontWeight: "900", marginTop: 2 },
   itemsBlock: {
