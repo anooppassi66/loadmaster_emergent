@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend test of the Trips tab action sheet (trip-row-sheet), logged in as admin Task 6363636363 at a 390x844 viewport. I seeded 2 test draft trips through the API. Draft sheet: shows exactly Approve (trip-approve), Edit (trip-edit) and Delete (trip-delete). There is no View Ledger or any other button. Delete opens a confirm popup titled 'Delete this draft?' with Cancel and 'Delete Draft' (trip-confirm-delete-btn). Confirming hides the row and shows a 'Trip deleted' toast with UNDO. The Drafts badge drops from 2 to 1. UNDO puts the row back, the badge returns to 2 and the backend still has the trip. If Undo is not tapped, the draft is deleted on the backend after the 5 s window. Approve goes to /add-trip?editId=<id> ('Approve Trip' / 'Approve & Publish'). Edit goes to /add-trip?editId=<id>&mode=edit ('Edit Draft' / 'Save Draft'). Approved trips, both Non-GST and GST: the sheet shows only View Ledger (trip-open-ledger) and Edit, with no Delete. View Ledger goes to /customer/<id> and Edit goes to /add-trip?editId=<id>. All requested checks passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips row sheet", "issues": ["The sheet action buttons are 40px tall, below the 44pt minimum touch target (Approve, Edit and Delete each measure 114x40)."]},
+      {"screen": "Trips delete toast", "issues": ["After deleting a draft, the toast says 'Trip deleted' while the confirm popup says 'Delete Draft'. Wording could match ('Draft deleted'). Cosmetic."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter249_draft_sheet_helper.py"],
+  "action_items": [
+    "Optional: raise the trip-row-sheet action button height to at least 44px.",
+    "Optional: make the toast say 'Draft deleted' when the deleted trip was a draft."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx buildRowActions (~791): the logic matches the request. A draft shows Approve (admin/super only), Edit, and Delete (admin, or a supervisor on their own draft). A non-draft shows View Ledger and Edit, with no Delete.",
+    "trips.tsx is 2631 lines, far over the 700-line guideline. Consider splitting the sheet/details/actions into separate modules."
+  ],
+  "updated_files": ["/app/backend/tests/iter249_draft_sheet_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created 2 draft trips for Task's tenant by copying an existing published trip (ids fa181ca0-..., de5868f5-...). One was deleted through the UI. The other was restored with Undo and then deleted through the API. Net change: 0; the tenant is back to 23 trips and 0 drafts.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Task tenant has 0 drafts by default. Seed one with `python3 /app/backend/tests/iter249_draft_sheet_helper.py seed`, with EXPO_PUBLIC_BACKEND_URL exported from frontend/.env. Delete it afterwards with `... delete <id>`; the notes field is not persisted, so the cleanup-by-notes branch finds nothing. To log in through the UI, go to /login directly; the root URL lands on User Registration when logged out."
+}

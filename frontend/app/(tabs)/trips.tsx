@@ -836,8 +836,18 @@ export default function TripsScreen() {
       });
     }
 
-    // Delete removed from this popup per client request (Nov 2026) — trips
-    // can still be deleted from the Customer Ledger and Assign Trip screens.
+    // Delete shows for DRAFT trips only (client request) — approved trips
+    // are deleted from the Customer Ledger / Assign Trip screens.
+    if (isDraft && (!isSupervisor || isOwnDraft)) {
+      actions.push({
+        key: "delete",
+        label: "Delete",
+        ionicon: "trash-outline",
+        tone: "danger",
+        testID: "trip-delete",
+        onPress: () => fromSheet(() => setConfirmDel({ open: true, trip })),
+      });
+    }
 
     if (actions.length === 0) {
       // Supervisor viewing a draft that isn't theirs (very rare)
@@ -1478,13 +1488,14 @@ export default function TripsScreen() {
             onPress: async () => {
               if (!confirmDel.trip) return;
               const tid = confirmDel.trip.id;
+              const wasDraft = confirmDel.trip.status === "draft";
               // Smooth fade-out first, then the row leaves the list.
               setFadingId(tid);
               await waitCardFadeOut();
               scheduleDelete(tid, () => deleteTrip(tid));
               setTrips((l) => l.filter((x) => x.id !== tid));
               setFadingId(null);
-              toast.show("Trip deleted", "info", {
+              toast.show(wasDraft ? "Draft deleted" : "Trip deleted", "info", {
                 durationMs: UNDO_MS,
                 action: {
                   label: "Undo",
