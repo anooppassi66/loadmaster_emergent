@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only retest of the CustomerCard narrow mode (width < 340), logged in as admin Task 6363636363 / 2288. Used DOM measurement (/tmp/measure3.js), elementFromPoint and screenshots on the Customers and Home tabs at 320x700, 360x780 and 390x844, across all 5 real customers. The two failures from iteration_255 are FIXED. (1) At 320, the Twins Canduer amount (now ₹1,71,833.96, 14 trips; the data changed since 255) stays inside the pill on both tabs: amount at 11px, value right 279 vs pill right 289 (10px padding), scrollWidth == clientWidth (166). Every other 320 card also keeps its 10px right padding, with no overflowPill or overflowCard. (2) At 320 on Customers, the GST tag right edge (207-209) now sits 5-7px left of the call button, so there is no overlap. elementFromPoint at the GST's right edge returns the gst-tag, not the call button. On Home the gap is 43-45px. Regression at 360 and 390 passes on both tabs. All amounts are fully visible with 12px right padding (12px font for 11-char amounts, 13px for ₹59,675.00, 14px for ₹3.15). 'WILL GIVE' is one line (11px, 14px high, not cut). Phone and GST tag are on one line and the phone is not cut. The call button is 38x38, the 3-dot is 32x38, the gap is 10px (6px at 320), and the pills are 36px high. Taps at all 3 widths: call does not navigate, the 3-dot opens customer-row-sheet (Open Ledger / Mark for Follow-up / Edit / Remove / Cancel), and tapping the card opens /customer/mvw3w5u6-lr6v9h2. Home at 320: call does not navigate and a card tap opens the ledger. DOM stress (₹12,34,56,789.00 + '128 trips'): at 360 it fits with 12px padding (better than the 0px in 255). At 320 it overflows by 13px. This is a hypothetical edge case, low priority. No deprecated Expo packages in CustomerCard.tsx.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CustomerCard @320px (edge case only)", "issues": ["Hypothetical: a 16-character amount (₹12,34,56,789.00 at 10px) together with a 3-digit trip count ('128 trips') overflows the balance pill by about 13px at 320 (scrollWidth 171 > clientWidth 158). No real data triggers this today. If needed, let balanceLabel/balanceValue shrink (flexShrink 1 + adjustsFontSizeToFit) as a last resort."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/measure3.js", "/app/test_reports/iteration_256.json"],
+  "action_items": [
+    "None blocking. Optional: handle the extreme 320px case (crore-level amount + 100+ trips), e.g. allow the amount to shrink or use adjustsFontSizeToFit."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx:106 — useWindowDimensions narrow (<340) mode works as intended. The font choice is still based on string length plus a fixed step, not on the measured width, so very large values at 320 can still overflow (edge case only)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% of requested checks (both iteration_255 failures at 320 fixed; 360/390 regression and all taps pass)"},
+  "seed_data_creation": "None. The stress test only edited the DOM in the browser; no data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Log in at /login with 6363636363 / 2288. Twins Canduer mvw3w5u6-lr6v9h2 (GST, ₹1,71,833.96, 14 trips) is the worst case at 320. testIDs: customer-row-<id>(-phone|-gst-tag|-call|-more|-balance), and home-customer-row-<id> on Home (no -more). Measurement helper: /tmp/measure3.js (pass a testID prefix). Element screenshots in the browser tool need type='jpeg'."
+}

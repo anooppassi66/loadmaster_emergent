@@ -3,6 +3,7 @@ import {
   Linking,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { AppText as Text } from "./AppText";
@@ -102,7 +103,9 @@ export function CustomerCard({
   const rel = timeAgo(lastActivity);
   // Amount font steps down with length so big balances never get cut.
   const amtText = formatCurrency(Math.abs(net));
-  const amtFont = amtText.length <= 10 ? 15 : amtText.length <= 12 ? 13 : amtText.length <= 14 ? 12 : 11;
+  const narrow = useWindowDimensions().width < 340;
+  const amtFont =
+    (amtText.length <= 9 ? 14 : amtText.length <= 11 ? 13 : amtText.length <= 13 ? 12 : 11) - (narrow ? 1 : 0);
 
   return (
     <Pressable
@@ -129,7 +132,7 @@ export function CustomerCard({
             {phone ? (
               <Text
                 testID={testID ? `${testID}-phone` : undefined}
-                style={styles.phone}
+                style={[styles.phone, narrow && { fontSize: 12 }]}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.05}
               >
@@ -140,7 +143,7 @@ export function CustomerCard({
             )}
             {gstin ? (
               <View
-                style={styles.gstTag}
+                style={[styles.gstTag, narrow && { paddingHorizontal: 5 }]}
                 testID={testID ? `${testID}-gst-tag` : undefined}
               >
                 <Text style={styles.gstTagText} maxFontSizeMultiplier={1}>GST</Text>
@@ -167,7 +170,7 @@ export function CustomerCard({
         </View>
 
         {/* Right actions: Call + 3-dot menu with even spacing */}
-        <View style={styles.actions}>
+        <View style={[styles.actions, narrow && { gap: 6 }]}>
         {phone ? (
           <Pressable
             testID={testID ? `${testID}-call` : undefined}
@@ -175,11 +178,11 @@ export function CustomerCard({
               e.stopPropagation?.();
               Linking.openURL(`tel:${phone}`).catch(() => {});
             }}
-            hitSlop={6}
+            hitSlop={4}
             style={styles.callWrap}
           >
             <View style={styles.callBtn}>
-              <Ionicons name="call" size={20} color="#16A34A" />
+              <Ionicons name="call" size={17} color="#16A34A" />
             </View>
           </Pressable>
         ) : null}
@@ -192,10 +195,10 @@ export function CustomerCard({
               e.stopPropagation?.();
               onMore();
             }}
-            hitSlop={8}
+            hitSlop={4}
             style={styles.moreBtn}
           >
-            <Ionicons name="ellipsis-vertical" size={18} color={colors.muted} />
+            <Ionicons name="ellipsis-vertical" size={16} color={colors.muted} />
           </Pressable>
         ) : null}
         </View>
@@ -205,7 +208,7 @@ export function CustomerCard({
 
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
-          <MaterialCommunityIcons name="truck" size={16} color={colors.brand} />
+          <MaterialCommunityIcons name="truck" size={15} color={colors.brand} />
           <Text style={styles.tripPillText} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {(() => {
               // 1 invoice item = 1 trip in the count.
@@ -215,7 +218,7 @@ export function CustomerCard({
           </Text>
         </View>
         <View
-          style={[styles.balancePill, { backgroundColor: balanceBg }]}
+          style={[styles.balancePill, { backgroundColor: balanceBg }, narrow && { paddingHorizontal: 10, gap: 6 }]}
           testID={testID ? `${testID}-balance` : undefined}
         >
           <Text style={[styles.balanceLabel, { color: balanceFg }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
@@ -247,8 +250,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 22,
     paddingHorizontal: 14,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingTop: 14,
+    paddingBottom: 12,
     marginBottom: spacing.md,
     shadowColor: "#1E3A8A",
     shadowOpacity: 0.08,
@@ -313,19 +316,19 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   callWrap: { alignItems: "center" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 0 },
   callBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#DCFCE7",
   },
   moreBtn: {
-    width: 40,
-    height: 44,
-    borderRadius: 12,
+    width: 32,
+    height: 38,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
@@ -333,7 +336,7 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: colors.divider,
-    marginVertical: spacing.md,
+    marginVertical: 12,
   },
   bottom: {
     flexDirection: "row",
@@ -341,16 +344,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tripPill: {
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    height: 40,
-    paddingHorizontal: 12,
+    height: 36,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
   tripPillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.brand,
   },
@@ -379,15 +383,15 @@ const styles = StyleSheet.create({
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    height: 40,
-    paddingHorizontal: 14,
+    height: 36,
+    paddingHorizontal: 12,
     borderRadius: radius.pill,
     gap: spacing.sm,
   },
   balanceLabel: {
     flexGrow: 1,
     flexShrink: 0,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "800",
     letterSpacing: 0.5,
   },
@@ -397,7 +401,7 @@ const styles = StyleSheet.create({
   },
   balanceValue: {
     flexGrow: 1,
-    flexShrink: 1,
+    flexShrink: 0,
     minWidth: 0,
     textAlign: "right",
     fontFamily: monoFont,

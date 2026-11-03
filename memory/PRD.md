@@ -4674,3 +4674,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Draft trip popup: only Approve / Edit / Delete; Delete only for drafts (iteration_249).
 - [DONE 2026-06] CustomerCard redesign per user reference (full name wrap, phone+GST tag, call+menu spacing, auto-sized amount) (iterations 250-252).
 - [DONE 2026-06] CustomerCard v2 per first reference: single-line name ellipsis, no vertical divider, phone+GST one line, call/menu spacing (iteration_254).
+- [DONE 2026-06] CustomerCard compact: pills 36h, call 38, menu 32x38, narrow-screen (<340) sizing so amount + GST always fit (iteration_256).
