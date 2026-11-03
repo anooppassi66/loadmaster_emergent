@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend UI test of the redesigned shared CustomerCard, logged in as admin Task 6363636363. Checked the Customers tab at 390x844 and 360x800 and the Home tab at 390 and 360. At 390 the layout matches the reference: round letter avatar, thin vertical divider, bold name, blue phone with the GST tag on the same line, a relative time below, a green round call button (44x44), a grey rounded-square more button (40x44), a horizontal divider, a light-blue 'N trips' pill, and a red 'WILL GIVE | amount' pill that fills the rest of the row. The GST tag shows only for GST customers (3 of 5). The '1 GST Pending' pill shows on Twins Canduer. Interactions work: the more button opens customer-row-sheet (Open Ledger, Follow-up, Edit, Remove, Cancel) without navigating; the call button does not trigger the card's onPress; tapping the card opens /customer/<id> on both tabs. Problems at 360 width: (1) the phone number is cut off ('64649...'), (2) the 'WILL GIVE' label wraps to 2 lines when the amount is 6+ digits ('14 trips' + '₹1,70,809.96', real data), and (3) with an amount in crores the value spills about 6px past the pill's right edge. The ADVANCE (green) pill could not be checked in the UI because Task's tenant has no customer with a negative balance; by code review it is correct (green background #DCFCE7, text #16A34A, label 'ADVANCE').",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard phone", "issue": "At 360 width the phone number is cut off ('64649...', '97645...'). The 44px call button, 40px more button, the gaps and the GST tag leave about 62px for the phone, which needs about 89px. The phone is the card's key information and should never be cut off.", "testID": "customer-row-<id>-phone", "priority": "HIGH"},
+      {"component": "CustomerCard balance pill", "issue": "At 360 width the 'WILL GIVE' label wraps to 2 lines ('WILL / GIVE', 30px tall) when the trips pill is 2+ digits and the amount is ₹1,70,809.96 or more. Seen on real data (Twins Canduer). With an amount like ₹12,34,56,789.00 and '128 trips', the value text overflows the pill's right edge by about 6px.", "testID": "customer-row-<id>-balance", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers + Home", "issues": [
+        "The divider inside the balance pill moves from card to card (justifyContent space-between puts it in the middle of the free space), so the 'WILL GIVE | amount' pills do not line up visually from card to card. Use a fixed gap after the label, or right-align the value with the divider attached to the label.",
+        "At 360 width the name is cut off heavily ('Ramya Kris...', 'Twins Cand...'). This is acceptable with numberOfLines=1, but it gets worse because the phone row and the call/more buttons squeeze the middle column.",
+        "Home tab cards do not show the grey 3-dot more button (index.tsx:1039 does not pass onMore), so they differ from the reference and from the Customers tab. Confirm this is intentional.",
+        "The GST Pending text is 9px with weight 900, which is below the readable minimum (11-12px)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CustomerCard.tsx: stop the phone being cut off at 360px. Options: add flexShrink:0 to the phone and let the name and GST tag absorb the shrink; use adjustsFontSizeToFit; or reduce the call/more button sizes or the gaps on narrow screens (e.g. gap 8 instead of 12, more button 36 wide).",
+    "CustomerCard.tsx balancePill: add numberOfLines={1} (plus flexShrink:0) to balanceLabel so 'WILL GIVE' never wraps. Give balanceValue numberOfLines={1}, adjustsFontSizeToFit and flexShrink:1 so crore amounts do not overflow. Consider a smaller paddingHorizontal on the trips pill at narrow widths.",
+    "Optional: replace justifyContent:'space-between' in balancePill with a fixed label-divider gap and marginLeft:'auto' on the value, so the divider sits in the same place on every card.",
+    "Decide whether Home tab cards should show the more button (onMore) to match the reference."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx:82 docstring says the GST tag is shown 'beside the name + the number below', but the tag is now on the phone line and no GSTIN number is rendered. Update the comment.",
+    "The call button's Linking.openURL('tel:') has no .catch, so on devices or emulators without a dialer the promise rejection goes unhandled."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "85%"},
+  "seed_data_creation": "None. Only read-only UI checks. The stress test edited DOM text in the browser and did not change any data.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (Task 6363636363 / 2288). Customers tab has 5 customers. GST customers: mvrmisuh-s4hskzg, mvrmeseh-d01c9a3 and mvw3w5u6-lr6v9h2 (Twins Canduer, has 1 GST Pending, ₹1,70,809.96, 14 trips: the best card for the 360px wrap check). No customer has a negative balance, so to check the ADVANCE pill, use a TEST_ customer with an advance payment. Home card testIDs are home-customer-row-<id>, and Home cards have no -more button."
+}

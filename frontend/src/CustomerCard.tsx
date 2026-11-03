@@ -79,7 +79,7 @@ export function CustomerCard({
 }: {
   name: string;
   phone?: string;
-  /** Customer GST number — shows a GST tag beside the name + the number below. */
+  /** Customer GST number — shows a GST tag beside the phone number. */
   gstin?: string;
   tripCount: number;
   /** Billed invoice items — 1 item counts as 1 trip in the count pill. */
@@ -100,6 +100,9 @@ export function CustomerCard({
   const balanceFg = positive ? "#DC2626" : "#16A34A";
   const balanceLabel = positive ? "WILL GIVE" : "ADVANCE";
   const rel = timeAgo(lastActivity);
+  // Amount font steps down with length so big balances never get cut.
+  const amtText = formatCurrency(Math.abs(net));
+  const amtFont = amtText.length <= 10 ? 15 : amtText.length <= 12 ? 13 : amtText.length <= 14 ? 12 : 11;
 
   return (
     <Pressable
@@ -114,13 +117,27 @@ export function CustomerCard({
             {seed.charAt(0).toUpperCase()}
           </Text>
         </View>
+        <View style={styles.vDivider} />
 
         {/* Name / phone / time */}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={styles.nameRow}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
+          {/* Full name always visible — wraps onto extra lines, never cut. */}
+          <Text style={styles.name}>
+            {name}
+          </Text>
+          {/* Phone + GST tag share one line (reference design). */}
+          <View style={styles.phoneRow}>
+            {phone ? (
+              <Text
+                testID={testID ? `${testID}-phone` : undefined}
+                style={styles.phone}
+                numberOfLines={1}
+              >
+                {phone}
+              </Text>
+            ) : (
+              <Text style={styles.phoneMuted} numberOfLines={1}>No phone on file</Text>
+            )}
             {gstin ? (
               <View
                 style={styles.gstTag}
@@ -130,17 +147,6 @@ export function CustomerCard({
               </View>
             ) : null}
           </View>
-          {phone ? (
-            <Text
-              testID={testID ? `${testID}-phone` : undefined}
-              style={styles.phone}
-              numberOfLines={1}
-            >
-              {phone}
-            </Text>
-          ) : (
-            <Text style={styles.phoneMuted}>No phone on file</Text>
-          )}
           {/* GST Pending badge — own line, right below the phone number. */}
           {gstin && pendingGstCount > 0 ? (
             <View
@@ -160,19 +166,20 @@ export function CustomerCard({
           ) : null}
         </View>
 
-        {/* Call button (right side, prominent) */}
+        {/* Right actions: Call + 3-dot menu with even spacing */}
+        <View style={styles.actions}>
         {phone ? (
           <Pressable
             testID={testID ? `${testID}-call` : undefined}
             onPress={(e) => {
               e.stopPropagation?.();
-              Linking.openURL(`tel:${phone}`);
+              Linking.openURL(`tel:${phone}`).catch(() => {});
             }}
             hitSlop={6}
             style={styles.callWrap}
           >
             <View style={styles.callBtn}>
-              <Ionicons name="call" size={18} color="#16A34A" />
+              <Ionicons name="call" size={20} color="#16A34A" />
             </View>
           </Pressable>
         ) : null}
@@ -188,16 +195,17 @@ export function CustomerCard({
             hitSlop={8}
             style={styles.moreBtn}
           >
-            <Ionicons name="ellipsis-vertical" size={16} color={colors.muted} />
+            <Ionicons name="ellipsis-vertical" size={18} color={colors.muted} />
           </Pressable>
         ) : null}
+        </View>
       </View>
 
       <View style={styles.divider} />
 
       <View style={styles.bottom}>
         <View style={styles.tripPill}>
-          <MaterialCommunityIcons name="truck" size={13} color={colors.brand} />
+          <MaterialCommunityIcons name="truck" size={16} color={colors.brand} />
           <Text style={styles.tripPillText}>
             {(() => {
               // 1 invoice item = 1 trip in the count.
@@ -210,7 +218,7 @@ export function CustomerCard({
           style={[styles.balancePill, { backgroundColor: balanceBg }]}
           testID={testID ? `${testID}-balance` : undefined}
         >
-          <Text style={[styles.balanceLabel, { color: balanceFg }]}>
+          <Text style={[styles.balanceLabel, { color: balanceFg }]} numberOfLines={1}>
             {balanceLabel}
           </Text>
           <View
@@ -219,8 +227,11 @@ export function CustomerCard({
               { backgroundColor: `${balanceFg}55` },
             ]}
           />
-          <Text style={[styles.balanceValue, { color: balanceFg }]}>
-            {formatCurrency(Math.abs(net))}
+          <Text
+            style={[styles.balanceValue, { color: balanceFg, fontSize: amtFont }]}
+            numberOfLines={1}
+          >
+            {amtText}
           </Text>
         </View>
       </View>
@@ -233,124 +244,118 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
     marginBottom: spacing.md,
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 1,
+    shadowColor: "#1E3A8A",
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
   },
   top: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.xs,
+    gap: spacing.sm,
   },
   avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    fontSize: 18,
-    fontWeight: "900",
-    letterSpacing: -0.3,
+    fontSize: 22,
+    fontWeight: "800",
+  },
+  vDivider: {
+    width: 1,
+    alignSelf: "stretch",
+    backgroundColor: colors.divider,
+    marginVertical: 2,
   },
   name: {
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 16,
+    fontWeight: "800",
     color: colors.onSurface,
     letterSpacing: -0.2,
-    flexShrink: 1,
   },
-  nameRow: {
+  phoneRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    // No wrapping (client request, Oct 2026): the GST chip stays pinned
-    // right next to the customer name on the SAME line — the name
-    // ellipsizes (flexShrink:1 + numberOfLines=1) instead of pushing
-    // the chip onto the next row, no matter how long the name is.
+    gap: spacing.sm,
+    marginTop: 3,
   },
   gstTag: {
     backgroundColor: "#DBEAFE",
-    borderRadius: 4,
-    paddingHorizontal: 6,
+    borderRadius: 6,
+    paddingHorizontal: 8,
     paddingVertical: 2,
   },
   gstTagText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: "#1E40AF",
-    letterSpacing: 0.6,
-  },
-  phone: {
-    fontSize: 12,
-    color: colors.brandPrimary,
-    fontWeight: "800",
-    marginTop: 2,
-  },
-  phoneMuted: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  updatedText: {
     fontSize: 11,
+    fontWeight: "800",
+    color: "#1E40AF",
+    letterSpacing: 0.5,
+  },
+  // Phone never truncates — the GST tag sits right after it.
+  phone: {
+    fontSize: 14,
+    color: colors.brandPrimary,
+    fontWeight: "700",
+    flexShrink: 0,
+  },
+  phoneMuted: { fontSize: 12, color: colors.muted, flexShrink: 1 },
+  updatedText: {
+    fontSize: 12,
     color: colors.muted,
-    fontWeight: "600",
+    fontWeight: "500",
     marginTop: 3,
   },
-  callWrap: { alignItems: "center", gap: 2, marginLeft: 4 },
+  callWrap: { alignItems: "center" },
+  actions: { flexDirection: "row", alignItems: "center", gap: 10, marginLeft: 4 },
   callBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#DCFCE7",
   },
-  callLabel: {
-    fontSize: 10,
-    color: "#16A34A",
-    fontWeight: "800",
-    letterSpacing: 0.3,
-  },
   moreBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 36,
+    height: 44,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
-    marginLeft: 4,
   },
   divider: {
     height: 1,
     backgroundColor: colors.divider,
-    marginVertical: spacing.xs,
+    marginVertical: spacing.md,
   },
   bottom: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingTop: 2,
+    gap: 6,
   },
   tripPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
     backgroundColor: colors.brandTertiary,
   },
   tripPillText: {
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.brand,
-    letterSpacing: 0.2,
   },
   gstPendingPill: {
     flexDirection: "row",
@@ -376,24 +381,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 7,
+    height: 40,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
-    gap: spacing.xs,
+    gap: 4,
   },
   balanceLabel: {
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 0.6,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    flexShrink: 0,
   },
   balanceDivider: {
     width: 1.5,
-    alignSelf: "stretch",
-    marginVertical: 2,
+    height: 18,
   },
   balanceValue: {
+    flex: 1,
+    minWidth: 0,
+    textAlign: "right",
     fontFamily: monoFont,
-    fontSize: 13,
-    fontWeight: "900",
+    fontSize: 15,
+    fontWeight: "800",
   },
 });

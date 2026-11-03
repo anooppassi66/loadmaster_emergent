@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only retest of the CustomerCard redesign, logged in as admin Task 6363636363. Checked the Customers and Home tabs at 360x780 and 390x844 by measuring the DOM and taking screenshots. PASS: (1) Names wrap in full with no ellipsis: text-overflow is clip, white-space is pre-wrap, no line clamp. 'Ramya Krishnan Krishna' and 'Priyanka and add the following' take 2 lines, and a fake 75-character name took 4 lines on Home and 7 on the Customers tab without being cut. (2) All 5 phones show in full, and the GST tag sits on the same line right after the phone (x 193-234). (3) Every real amount shows in full at both widths, including Twins Canduer ₹1,70,809.96 at 13px (box 101px at 360) and Gopi ₹1,39,647.50. 'WILL GIVE' is on one line everywhere (15px high). (4) The call button is 44x44 and the more button is 36x44, with a 10px gap between them on the Customers tab. The more button opens customer-row-sheet without navigating and Cancel closes it. Tapping call does not navigate on either tab. Tapping the card opens /customer/mvw3w5u6-lr6v9h2 from both tabs. FAIL (stress case only): ₹12,34,56,789.00 with '128 trips' at 360px renders as '₹12,34,56,78...' on both tabs, even at the 12px font the code picks for 16 characters: the text needs 106px and the box is 94px. At 390px it fits (124px box).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard balance value (crore amounts)", "issue": "At 360 width, a crore amount (₹12,34,56,789.00, 16 chars, 12px font) next to a '128 trips' pill is cut off as '₹12,34,56,78...' (needs 106px, gets 94px) on both the Customers and Home tabs. Real data (lakh amounts) all fits. Reference: /app/frontend/src/CustomerCard.tsx:105, 230-235", "testID": "customer-row-<id>-balance / home-customer-row-<id>-balance", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers tab 360px", "issues": [
+        "The name column is only about 130px wide because call and more take about 90px, so very long names wrap to many lines (the 75-character test name took 7 lines and made the card 140px taller). This matches the 'never truncate' requirement, but it is worth knowing.",
+        "There is only about 5px between the right edge of the GST tag (x=234) and the call button (x=239) at 360px. Tight but not overlapping."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/measure.js (DOM measurement helper used in the browser automation)"],
+  "action_items": [
+    "CustomerCard.tsx:105: add an 11px step for amounts of 15+ characters (crores), and/or reduce the balancePill inner gap from spacing.sm (8) to 4. Together these recover about 17px, which covers the 12px shortfall. Another option is a compact crore format (e.g. '₹12.35 Cr'). Then check that ₹12,34,56,789.00 with 128 trips fits in full at 360px."
+  ],
+  "critical_code_review_comments": [
+    "The font-size step-down by string length (15/13/12) works for all real data. Linking.openURL now has a .catch. No deprecated Expo packages found in CustomerCard."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95% (all real-data checks and interactions pass; only the crore stress case at 360px fails)"},
+  "seed_data_creation": "None. The stress test edited DOM text in the browser only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (6363636363 / 2288). Test card: Twins Canduer mvw3w5u6-lr6v9h2. The Home testID is home-customer-row-<id> (no -more button). The second div[dir=auto] in a card is the name and the last div[dir=auto] in -balance is the value. When simulating crores through the DOM, also set fontSize to 12px to match the code. Do not use a forced Cancel click after Escape: the click falls through to the Trips tab."
+}

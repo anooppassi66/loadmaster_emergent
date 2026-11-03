@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the iteration_250 CustomerCard issues, logged in as admin Task 6363636363. Checked the Customers and Home tabs at 390x844 and 360x780 and measured the DOM. FIXED: (1) The phone is no longer cut off at either width. All 5 phones (e.g. 6464949499) show in full, the GST tag sits beside them, and the tag ends at x=234, before the call button at x=243 on the 360 Customers tab. (2) 'WILL GIVE' stays on one line on every card (label height 15px), including the stress case. (3) The amount no longer spills past the pill (it ends 12px inside the pill's right edge in every case). (4) The value is right-aligned and the divider sits right after the label. (5) Long names cut off cleanly with '...' ('Ramya Krishna...', 'Priyanka and ad...'). (6) The more button is 36x44 and the call button is 44x44. Interactions all work: the more button opens customer-row-sheet without navigating and Cancel closes it; tapping call on either tab does not trigger the card's onPress; tapping the card opens /customer/<id> on both tabs. NEW REGRESSION at 360px: because the value now has numberOfLines=1 and adjustsFontSizeToFit does nothing on web, the amount gets cut off instead. On real data, Twins Canduer (14 trips, ₹1,70,809.96) shows '₹1,70,809...' on both the Customers and Home tabs. The value box is 91px wide but the text needs 99px. In the stress case (₹12,34,56,789.00 at the 13px crore font, '128 trips') the box is 84px and the text needs 112px. At 390px every value shows in full.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CustomerCard balance value", "issue": "At 360 width, amounts of ₹1 lakh or more with 10+ trips are cut off with '...' (real data: Twins Canduer '₹1,70,809...' on the Customers and Home tabs; the text needs 99px but gets 91px). Crore amounts are much worse: 112px needed, 84px available, even at 13px. adjustsFontSizeToFit/minimumFontScale have no effect on react-native-web, so this also happens in the web preview. A cut-off money amount is a serious problem for a ledger app. Reference: /app/frontend/src/CustomerCard.tsx:224-231", "testID": "customer-row-mvw3w5u6-lr6v9h2-balance / home-customer-row-mvw3w5u6-lr6v9h2-balance", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Customers + Home", "issues": [
+        "The divider's x-position still changes from card to card (185 / 194 / 201px) because it follows the trips pill width (1 trip vs 14 trips). The value is right-aligned, so this is acceptable.",
+        "The GST Pending text is still 9px with weight 900 (unchanged from iteration_250, minor)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CustomerCard.tsx balance pill: make the amount fit at 360px without being cut off. Do not rely on adjustsFontSizeToFit, which does nothing on web. Suggested: base the font size on the formatted string length (e.g. <=10 chars 15px, 11-12 chars 13px, >=13 chars 12px), and/or reduce balancePill and tripPill paddingHorizontal from 12 to 10 and the pill gap from 8 to 6 at narrow widths. For crores, consider a compact format (e.g. '₹12.35 Cr'). Check that ₹1,70,809.96 with 14 trips and ₹12,34,56,789.00 with 128 trips both fit in full at 360px."
+  ],
+  "critical_code_review_comments": [
+    "CustomerCard.tsx:225: the fontSize 13 override applies only when the amount is >= 1e7 (1 crore). Lakh amounts with paise (12 characters) already overflow at 360px.",
+    "CustomerCard.tsx:171: Linking.openURL('tel:') still has no .catch (from iteration_250)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90%"},
+  "seed_data_creation": "None. The stress test edited DOM text only in the browser.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login (6363636363 / 2288). The best card for the 360px check is Twins Canduer (mvw3w5u6-lr6v9h2: 14 trips, ₹1,70,809.96, GST, 1 GST Pending). Home card testIDs are home-customer-row-<id> (no -more button). In the card, the first div[dir=auto] is the avatar letter, not the name. Measure the value element as the last div[dir=auto] inside the -balance testID and compare scrollWidth with clientWidth."
+}
