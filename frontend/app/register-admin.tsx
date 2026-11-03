@@ -695,8 +695,8 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: "#FDB913",
     borderRadius: 14,
-    paddingVertical: 10,
-    minHeight: 44,
+    paddingVertical: 8,
+    minHeight: 40,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 4,
@@ -862,8 +862,8 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     backgroundColor: LM_NAVY,
     borderRadius: 14,
-    paddingVertical: 10,
-    minHeight: 44,
+    paddingVertical: 8,
+    minHeight: 40,
   },
   pendingBtnText: {
     color: "#FFFFFF",

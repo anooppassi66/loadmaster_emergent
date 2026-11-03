@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.45 },
   section: { fontSize: 11, fontWeight: "800", color: colors.muted, letterSpacing: 0.6 },
   seg: { flexDirection: "row", borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, overflow: "hidden" },
-  segBtn: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: colors.surface },
+  segBtn: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, backgroundColor: colors.surface },
   segOn: { backgroundColor: colors.brandTertiary },
   segText: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
   segTextOn: { color: colors.brandPrimary, fontWeight: "800" },
@@ -252,6 +252,6 @@ const styles = StyleSheet.create({
   sliderRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   hint: { fontSize: 12, color: colors.muted },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  saveBtn: { minHeight: 44, borderRadius: radius.md, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
+  saveBtn: { minHeight: 40, borderRadius: radius.md, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
   saveText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
 });

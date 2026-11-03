@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.error, borderColor: colors.error },
   chipText: { fontSize: 12, fontWeight: "700", color: colors.onSurfaceSecondary },
   row: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  btn: { flex: 1, minHeight: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  btn: { flex: 1, minHeight: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
   btnGhost: { borderWidth: 1, borderColor: colors.border },
   btnGhostText: { fontWeight: "800", color: colors.onSurface },
   btnDanger: { backgroundColor: colors.error },

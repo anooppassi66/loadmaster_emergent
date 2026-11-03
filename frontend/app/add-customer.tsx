@@ -548,7 +548,7 @@ const styles = StyleSheet.create({
   },
   typeBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,

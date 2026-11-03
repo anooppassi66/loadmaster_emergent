@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   btnCol: { width: "100%", marginTop: spacing.lg, gap: spacing.sm },
   btnRow: { flexDirection: "row", gap: spacing.sm },
   btn: {
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",

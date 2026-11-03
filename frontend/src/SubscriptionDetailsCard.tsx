@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   warnText: { flex: 1, fontSize: 12, fontWeight: "700", lineHeight: 17 },
   renewBtn: {
     marginTop: spacing.md,
-    minHeight: 44,
+    minHeight: 40,
     borderRadius: radius.md,
     backgroundColor: colors.brandPrimary,
     flexDirection: "row",

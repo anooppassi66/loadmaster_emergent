@@ -4665,3 +4665,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - All Trips popup: Delete removed (View Ledger + Edit only); delete still on Customer Ledger / Assign Trip
 - Compact buttons: shared Button, ActionSheet rows, footers, sheet CTAs → 44px min height / 10px vertical padding
 - Button design system: 44px height, 14px/500 text, 18px icons, radius 10, 1px border, 8px gap (ui Button, ActionSheet, preview footer, ledger footer, trip popup doc buttons)
+- Button height standardized to 40px (matches All Trips 'Add New Trip' FAB) across shared Button, ActionSheet, footers, sheets, CTAs

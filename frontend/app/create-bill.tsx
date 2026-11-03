@@ -1728,8 +1728,8 @@ const styles = StyleSheet.create({
   },
   saveBtn: {
     backgroundColor: colors.brand,
-    paddingVertical: 10,
-    minHeight: 44,
+    paddingVertical: 8,
+    minHeight: 40,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",

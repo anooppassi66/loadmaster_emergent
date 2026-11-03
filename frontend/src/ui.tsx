@@ -314,11 +314,11 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    paddingVertical: 10,
+    paddingVertical: 8,
     paddingHorizontal: spacing.lg,
     borderRadius: 10,
     borderWidth: 1,
-    minHeight: 44,
+    minHeight: 40,
   },
   btnLabel: {
     fontSize: 14,

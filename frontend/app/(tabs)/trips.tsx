@@ -2521,7 +2521,7 @@ const styles = StyleSheet.create({
   sheetDocBtn: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: 40,
     justifyContent: "center",
     paddingHorizontal: spacing.sm,
     paddingVertical: 0,

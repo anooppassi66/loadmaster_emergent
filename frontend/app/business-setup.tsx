@@ -248,6 +248,6 @@ const s = StyleSheet.create({
   gstRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   gstNote: { fontSize: 12, color: colors.muted, fontWeight: "600" },
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  btn: { minHeight: 44, borderRadius: radius.md, backgroundColor: LM_NAVY, flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" },
+  btn: { minHeight: 40, borderRadius: radius.md, backgroundColor: LM_NAVY, flexDirection: "row", gap: spacing.sm, alignItems: "center", justifyContent: "center" },
   btnText: { color: "#FFFFFF", fontWeight: "900", fontSize: 16 },
 });
