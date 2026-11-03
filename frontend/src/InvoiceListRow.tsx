@@ -35,7 +35,9 @@ export function InvoiceListRow({ rec, ps, ewbColor, creditAmt = 0, onCreditPress
                   ? colors.error
                   : ps.tone === "partial"
                     ? colors.brandPrimary
-                    : colors.warningStrong,
+                    : ps.tone === "due"
+                      ? "#408DFB" // same as Customer Ledger STATUS_COLORS.due
+                      : colors.warningStrong,
           }
         : rec.status === "paid"
           ? { label: "PAID", color: colors.success }
