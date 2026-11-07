@@ -1394,22 +1394,48 @@ export default function TripsScreen() {
                     ) : null}
                   </View>
                   <View style={styles.infoLine}>
-                    <Ionicons name="cube-outline" size={14} color={colors.muted} />
-                    <Text style={styles.compactMat} numberOfLines={1}>
-                      <Text style={styles.compactMatName}>
+                    <Ionicons name="cube-outline" size={14} color={colors.muted} style={styles.lineIcon} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.compactMat, styles.compactMatName]} numberOfLines={1}>
                         {mat?.name || item.materialName || "⚠ Fix material"}
                       </Text>
-                      <Text style={styles.compactQty}>{`  QTY: ${displayQty} × ${formatCurrency(Number(displayRate) || 0)}`}</Text>
-                    </Text>
-                  </View>
-                  {item.loadingPointName || item.siteLandmark ? (
-                    <View style={styles.infoLine}>
-                      <Ionicons name="location" size={14} color={colors.brand} />
-                      <Text style={styles.infoText} numberOfLines={1}>
-                        {[item.loadingPointName, item.siteLandmark].filter(Boolean).join("  →  ")}
+                      <Text style={styles.compactQty} numberOfLines={1}>
+                        {(() => {
+                          // At least 2 decimals (25.60); keep a 3rd when the
+                          // stored quantity has one (23.699) — never round data away.
+                          const q = Number(displayQty || 0);
+                          const dp = Math.abs(q * 100 - Math.round(q * 100)) < 1e-6 ? 2 : 3;
+                          return `QTY: ${q.toFixed(dp)} × ${formatCurrency(Number(displayRate) || 0)}`;
+                        })()}
                       </Text>
                     </View>
-                  ) : null}
+                  </View>
+                  {(() => {
+                    // Loading Point and Site always shown, each on its own line.
+                    const lp =
+                      item.loadingPointName ||
+                      loadingPoints.find((l) => l.id === item.loadingPointId)?.name ||
+                      "";
+                    return (
+                      <View style={styles.routeBox} testID={`trip-route-lines-${item.id}`}>
+                        <View style={styles.routeLine}>
+                          <Ionicons name="location" size={14} color={colors.brand} />
+                          <Text style={[styles.infoText, !lp && styles.routeMissing]} numberOfLines={1}>
+                            {lp || "Loading point not set"}
+                          </Text>
+                        </View>
+                        <View style={styles.routeLine}>
+                          <Ionicons name="arrow-forward" size={14} color={colors.muted} />
+                          <Text
+                            style={[styles.infoText, !item.siteLandmark && styles.routeMissing]}
+                            numberOfLines={1}
+                          >
+                            {item.siteLandmark || "Site not set"}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })()}
                   <View style={styles.infoLine}>
                     {(() => {
                       const c = createdInfo(item);
@@ -2397,6 +2423,10 @@ const styles = StyleSheet.create({
   },
   vehPillText: { fontSize: 11, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
+  lineIcon: { alignSelf: "flex-start", marginTop: 2 },
+  routeBox: { gap: 2 },
+  routeLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  routeMissing: { color: colors.muted, fontStyle: "italic", fontWeight: "500", paddingRight: 2 },
   infoText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
   footSep: { width: 1, height: 12, backgroundColor: colors.border },
@@ -2429,7 +2459,7 @@ const styles = StyleSheet.create({
   },
   compactMat: { flex: 1, minWidth: 0, fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "600" },
   compactMatName: { fontWeight: "700", color: colors.onSurface },
-  compactQty: { fontFamily: monoFont, fontSize: 11, fontWeight: "600", color: colors.muted },
+  compactQty: { fontFamily: monoFont, fontSize: 11, fontWeight: "600", color: colors.muted, marginTop: 1 },
   docIcons: { flexDirection: "row", gap: 6 },
   docIcon: {
     width: 28,

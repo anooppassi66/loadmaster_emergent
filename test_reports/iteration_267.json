@@ -1,0 +1,29 @@
+{
+  "summary": "Read-only UI test of the Trips card change (QTY line under material + 2-line route block), logged in as admin 6363636363 at 360x780 and 390x844, on the NON-GST (10), GST (9) and ALL (12) tabs. PASS: every card shows the material name (12.5px bold), with 'QTY: <qty> × ₹<rate>' (11px muted mono) 1px below it, never cut off. That includes 'QTY: 23.699 × ₹750.00' (tmvznmoyeebt1id) at 360, and a long value I forced in, 'QTY: 1234.567 × ₹12,345.50'. trip-route-lines-<id> always has 2 lines, each 15px, 17px apart: a location icon plus the loading point, then a → arrow plus the site. Placeholders 'Loading point not set' and 'Site not set' render italic in muted color rgb(100,116,139). The loadingPointId fallback works: I removed loadingPointName on mvzc42p4-wgwzspj through route interception and the card still showed 'Koti'. Long names end in '…' at the route box edge, and the page has no horizontal overflow (docW=360). Tapping a card opens trip-details-sheet, and the doc icon (trip-pod-*) opens the photo viewer without opening the sheet. Scrolled to the bottom, the last card's icons end at y=538 and the FAB starts at 633 (at 390: 602 vs 697), so the FAB covers nothing. One minor cosmetic issue: the italic placeholder loses the right edge of its last letter (the 't' in 'not set' looks like 'sel'), because the overflow:hidden text box cuts off the italic glyph's slant.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip card route placeholder", "issue": "The overflow:hidden ellipsis Text cuts about 1px off the last letter of the italic 'Loading point not set' / 'Site not set', so 't' reads like 'l' at both viewports. Fix: add paddingRight: 2 to styles.routeMissing (trips.tsx:2423).", "testID": "trip-route-lines-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips", "issues": ["Spec example shows 'QTY: 25.60', but the raw quantity is printed ('QTY: 25.6', 'QTY: 23.9'). If 2 decimals are wanted, format displayQty (trips.tsx:1403). Not shortening 3-decimal values like 23.699 is fine.", "Loading point names of the trips mvz3iqso-4cy0y50 / mvz2vpjh-61ntyv6 are stored as coordinates ('17.49068', '17.48581') in the loading_points collection. This is user data, not a UI bug."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/long.png", "/app/.screenshots/card_360.png", "/app/.screenshots/card_390.png"],
+  "action_items": [
+    "LOW: add paddingRight: 2 to styles.routeMissing so the italic placeholder's last letter isn't clipped.",
+    "OPTIONAL: format QTY to 2 decimals if 'QTY: 25.60' is the exact intended format."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx:1407-1432: the route block is built correctly. The LP fallback uses item.loadingPointName first, then loadingPoints.find(id). If a trip's denormalized loadingPointName is stale after a rename, the old name will show. Consider preferring the lookup."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% functional (1 low cosmetic issue)"},
+  "seed_data_creation": "None. Read-only. Fallback/placeholder/long-text cases simulated via Playwright route interception of GET /api/trips (no DB writes).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login at /login (root goes to registration) after setting localStorage gsm:device_id=e2e-test-device-1. testIDs: login-phone/login-pin/login-submit, trips-tab-non_gst/gst/all, trip-row-<id>, trip-route-lines-<id> (children: line view → [icon, Text]), trip-details-sheet, trip-pod-/trip-weigh-slip-/trip-royalty-<id>. FAB has aria-label 'Add New Trip' (no testID). In real data, no admin trip has a loadingPointId without a loadingPointName, so intercept /api/trips to test the fallback.",
+  "rca_of_issue": ""
+}

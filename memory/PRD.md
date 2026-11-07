@@ -4683,3 +4683,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Invoice/statement brand uses owner businessName (ownerBrandName in src/bizDetails.ts) instead of LoadMaster.
 - [DONE 2026-06] Customer Details: transaction-type select beside View Statements (src/TxnFilterSelect.tsx), GST: All/Invoices/Payments/Trips, Non-GST: All/BOS/Payments/Trips (iterations 262-263).
 - [DONE 2026-06] All Trips page redesign (truck avatar cards, day header pill, icon rows) + Trip details popup redesign (icon rows, pills, Net Profit banner) (iterations 265-266).
+- [DONE 2026-06] Trip card: QTY line under material (2dp, 3dp if stored), Loading Point / → Site on two lines with placeholders (iteration_267).
