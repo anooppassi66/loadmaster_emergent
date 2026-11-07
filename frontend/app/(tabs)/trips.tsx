@@ -1411,28 +1411,24 @@ export default function TripsScreen() {
                     </View>
                   </View>
                   {(() => {
-                    // Loading Point and Site always shown, each on its own line.
+                    // Loading Point → Site always shown, side by side on one line.
                     const lp =
                       item.loadingPointName ||
                       loadingPoints.find((l) => l.id === item.loadingPointId)?.name ||
                       "";
                     return (
-                      <View style={styles.routeBox} testID={`trip-route-lines-${item.id}`}>
-                        <View style={styles.routeLine}>
-                          <Ionicons name="location" size={14} color={colors.brand} />
-                          <Text style={[styles.infoText, !lp && styles.routeMissing]} numberOfLines={1}>
-                            {lp || "Loading point not set"}
-                          </Text>
-                        </View>
-                        <View style={styles.routeLine}>
-                          <Ionicons name="arrow-forward" size={14} color={colors.muted} />
-                          <Text
-                            style={[styles.infoText, !item.siteLandmark && styles.routeMissing]}
-                            numberOfLines={1}
-                          >
-                            {item.siteLandmark || "Site not set"}
-                          </Text>
-                        </View>
+                      <View style={styles.routeLine} testID={`trip-route-lines-${item.id}`}>
+                        <Ionicons name="location" size={14} color={colors.brand} />
+                        <Text style={[styles.routeText, styles.routeFrom, !lp && styles.routeMissing]} numberOfLines={1}>
+                          {lp || "Loading point not set"}
+                        </Text>
+                        <Ionicons name="arrow-forward" size={13} color={colors.muted} style={styles.routeArrow} />
+                        <Text
+                          style={[styles.routeText, !item.siteLandmark && styles.routeMissing]}
+                          numberOfLines={1}
+                        >
+                          {item.siteLandmark || "Site not set"}
+                        </Text>
                       </View>
                     );
                   })()}
@@ -2424,8 +2420,12 @@ const styles = StyleSheet.create({
   vehPillText: { fontSize: 11, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
   lineIcon: { alignSelf: "flex-start", marginTop: 2 },
-  routeBox: { gap: 2 },
-  routeLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  routeLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
+  // Each side shrinks (with …) so both names stay on the one line.
+  routeText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  routeArrow: { marginHorizontal: 2, flexShrink: 0 },
+  // Loading point gives up space first so the site name stays readable.
+  routeFrom: { flexShrink: 3 },
   routeMissing: { color: colors.muted, fontStyle: "italic", fontWeight: "500", paddingRight: 2 },
   infoText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },

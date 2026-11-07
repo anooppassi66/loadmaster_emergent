@@ -1,0 +1,25 @@
+{
+  "summary": "Read-only UI test of the Trips card route line (admin Task 6363636363) at 360x780 and 390x844. All 10 rendered cards have trip-route-lines-<id> as ONE row (height 18px, 4 children: location icon, loading-point text, arrow-forward, site text, all sharing the same top). Real data: 'Loading point not set → Achampet/Koti/Lake Scape' on one line with placeholder italic muted. DOM-simulated 'Koti → Lake Scape', 'Koti → Site not set' and very long names (both sides ellipsize ~50/50, arrow always visible, nothing overflows card bounds). Material/QTY, vehicle, DC, driver, time, amount unchanged; card tap opens trip-details-sheet. Frontend 100%.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips card at 360px", "issues": ["When loading point is missing, the 'Loading point not set' placeholder (equal flexShrink:1) squeezes short site names: 'Achampet' -> 'Acha…', 'Kondapur' -> 'Kond…', 'Lake Scape' truncated. At 390px they fit. Optional: give site text priority (e.g. site flexShrink:0.5 / placeholder flexShrink:2) or shorter placeholder like 'LP not set'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/route_360.jpg", ".screenshots/route_390.jpg", ".screenshots/route_dom_360.jpg", ".screenshots/route_dom_390.jpg", ".screenshots/sheet.jpg"],
+  "action_items": [
+    "Optional: prioritise site text over 'Loading point not set' placeholder at 360px so short site names aren't ellipsized.",
+    "Nit: stale comment at trips.tsx:1414 says 'each on its own line' — update to 'single line'."
+  ],
+  "critical_code_review_comments": ["trips.tsx:1414 comment outdated (says two lines)."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Variants simulated via DOM text replacement only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login /login with localStorage gsm:device_id=e2e-test-device-1, admin 6363636363/2288. trip-route-lines-<id> now a single row: children [location icon, LP Text, arrow icon, site Text]. page.route('**/api/trips*') interception did NOT alter rendered data (trips likely loaded via a different endpoint/URL), so simulate variants by editing DOM textContent of children[1]/[3].",
+  "rca_of_issue": ""
+}
