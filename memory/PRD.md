@@ -4686,3 +4686,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Trip card: QTY line under material (2dp, 3dp if stored), Loading Point / → Site on two lines with placeholders (iteration_267).
 - [DONE 2026-06] Trip card route: Loading Point → Site on ONE line (per user).
 - [FIXED 2026-06] Root cause: backend Trip model lacked loadingPointId/Name/Lat/Lng, siteLat/Lng, deliveryLat/Lng/Address -> POST /api/trips dropped them. Added fields. Trip card route line equal-shrink single line.
+- [DONE 2026-06] Trip details sheet spacing ~12% tighter (detRow 32/4, detBox 2/6, pills 3, profit 10).
