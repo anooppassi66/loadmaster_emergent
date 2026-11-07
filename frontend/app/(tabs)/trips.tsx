@@ -934,7 +934,7 @@ export default function TripsScreen() {
                 All Trips
               </Text>
               <Text style={styles.subtitle} numberOfLines={1}>
-                Manage your trips, deliveries & vehicle activities.
+                Manage your trips
               </Text>
             </>
           )}

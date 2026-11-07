@@ -199,7 +199,7 @@ export default function CustomersScreen() {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.title}>Customers</Text>
           <Text style={styles.subtitle} numberOfLines={2}>
-            Manage your customers, transactions & outstanding balances.
+            Manage your customers
           </Text>
         </View>
         <View style={styles.headerActions}>
