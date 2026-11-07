@@ -1724,6 +1724,8 @@ export type QuoteInput = {
   documentType?: "quote" | "invoice"; // defaults to "quote"
   /** Invoice from a non-GST business → "BILL OF SUPPLY", no tax lines. */
   billOfSupply?: boolean;
+  /** Quote for a non-GST customer → no tax lines (title stays QUOTATION). */
+  noTax?: boolean;
   quoteNumber: string; // e.g. "QT-000006" or "INV-000006"
   quoteDate: string; // "YYYY-MM-DD"
   /** Invoice: customer PO number + payment due date ("YYYY-MM-DD"). */
@@ -2058,7 +2060,7 @@ export function buildQuoteHTML(input: QuoteInput): string {
     <div class="totals"><div class="totals-col">
       <table>
         <tr><td class="k">Sub Total</td><td class="v">${fmt(subTotal)}</td></tr>
-        ${isBos ? "" : isIgst ? `<tr><td class="k">${mixedRates ? "IGST" : `IGST${igstRate} (${igstRate}%)`}</td><td class="v">${fmt(totalIgst)}</td></tr>` : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
+        ${isBos || input.noTax ? "" : isIgst ? `<tr><td class="k">${mixedRates ? "IGST" : `IGST${igstRate} (${igstRate}%)`}</td><td class="v">${fmt(totalIgst)}</td></tr>` : `<tr><td class="k">${mixedRates ? "CGST" : `CGST${cgstRate} (${cgstRate}%)`}</td><td class="v">${fmt(totalCgst)}</td></tr>
         <tr><td class="k">${mixedRates ? "SGST" : `SGST${sgstRate} (${sgstRate}%)`}</td><td class="v">${fmt(totalSgst)}</td></tr>`}
         <tr class="total-row"><td class="k">${cn ? "Total Credit" : "Total"}</td><td class="v">₹${fmt(total)}</td></tr>
         ${isInvoice && !input.voided ? (() => {

@@ -4691,3 +4691,10 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] Invoice create/edit (quote.tsx) line item cards redesign: numbered circle, QTY sub-line, amount right, tools only when open, softer add button.
 - [DONE 2026-06] Invoice items: one-tap quick delete on collapsed cards (quote-quick-remove-line-<i>), sub line '23.699 × ₹750' (iterations 273-274).
 - [DONE 2026-06] Invoice item header: name+amount top row, full-width 'QTY: 25.600 × ₹750.00' line below.
+- [DONE 2026-06] Invoice item cards match user reference on >=380px (amount centred right); <380px keeps amount in name row.
+- [DONE 2026-06] Invoice item wide layout only when room (430 with trash / 380 without, amount < 1 crore) (iteration_277).
+
+## Jun 2026 — Get Quote footer + GST/Non-GST routing
+- Get Quote footer: Save Quote PDF (saves, stays on page) + View PDF (opens saved quote PDF). WhatsApp & Convert to Invoice removed.
+- Quotes allowed for any customer; Non-GST customer → no tax lines (PDF stays QUOTATION).
+- New invoice: picker lists all customers; GST customer → Tax Invoice, Non-GST → Bill of Supply automatically.

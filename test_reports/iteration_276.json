@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the reference-style invoice item card (quote.tsx wideItems layout), logged in as admin Task 6363636363/2288. Nothing was saved and the draft gsm:formDraft:quote:invoice was cleared (null). PASS: (1) At 390 and 414 the amount testID quote-line-<i>-amount sits outside the name column (it is not inside the column), and it is vertically centred on the header: amount centre 181.5 vs header centre 181.0. (2) At 360 the fallback puts the amount in the name row, and the QTY line is fully visible for every line, including 'QTY: 12345.678 × ₹99999.00' at 175/175. (3) Long names ellipsize. (4) The Add another item button is dashed, brand rgb(37,99,235), transparent background rgba(0,0,0,0), 46px tall. (5) Chevron expand and collapse work, and the open line hides its quick trash. (6) Dragging the drag handle reordered the lines (A,Long,C -> Long,A,C). (7) Quick delete followed by Cancel kept all lines. Quick delete followed by Delete on an unsaved TEST_ line went from 3 lines to 2. FAIL: at the wide widths (390 and 414) the QTY line is TRUNCATED whenever the card also shows the quick-delete trash, which happens on every card when there are 2 or more items. Measured values (scrollWidth/clientWidth): EDIT INV-087 @390 has 'QTY: 23.699 × ₹750.00' at 138/131 and 'QTY: 25.900 × ₹750.00' at 137/123, shown as 'QTY: 23.699 × ₹750...'. CREATE @390 has the reference values 'QTY: 25.600 × ₹800.00' at 139/118 and 'QTY: 10.000 × ₹100.00' at 135/130. CREATE @414 has 'QTY: 12345.678 × ₹99999.00' at 175/87. INV-091 (only 1 item, so no trash) fits at 390 (139/139), and INV-087 fits at 414. The result is backwards: the narrow 360 fallback shows the full QTY line, while the 'wide' 390 layout cuts it.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Collapsed invoice item card, wide layout (wideItems, width >= 380)", "issue": "The QTY line ellipsizes at 390x844 for multi-item invoices, including the user's exact reference 'QTY: 25.600 × ₹800.00' with ₹20,480.00 (139px needed, 118px available). At 390 the column gets only about 118-131px, because the drag handle (40), circle (30), 3 gaps of 8, the amount (73-86), chevron (18) and trash (32) take up the rest of the 358px card. At 414 the large values truncate too (175/87).", "testID": "quote-line-<i>-qtyline", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/quote item cards", "issues": ["Each row's amount has a different width (₹17,774.25 is 73px, ₹19,425.00 is 81px), so the name/QTY column width also changes from row to row in the wide layout. The amounts' right edges do line up at x=307.", "Computed border width of Add another item is 1px on web; the style sets 1.5, which the browser rounds at DPR 1. This is cosmetic only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Make the QTY line fit in the wide layout when the quick trash is shown. Option A: decide wideItems per card, for example wideItems = width >= 380 && !(collapsed && lines.length > 1), or raise the breakpoint to about 430 when the trash is visible. Option B: free about 21px or more at 390 by making lineQuickDel width 32 -> 26, using gap 6 inside lineHeadMain, setting the chevron size to 16, reducing the lineIconWrap circle from 30 to 26, and/or using lineSub fontSize 11.5. Option C: measure with onLayout/onTextLayout and fall back to the stacked (360-style) layout when the QTY text would overflow. Re-check at 390 with 'QTY: 25.600 × ₹800.00' / ₹20,480.00 and 2 or more items, and at 414 with 12345.678 × ₹99999.00."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:198 sets wideItems from window width only. It ignores the 32px quick-delete button (quote.tsx:1178), which is present on every collapsed card when there are 2 or more items. That is why the 380px breakpoint is too low.",
+    "The duplicate testID from iteration 275 is resolved: the header uses quote-line-<i>-qtyline and the input uses quote-line-<i>-qty."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "75%"},
+  "seed_data_creation": "None. TEST_A, TEST_VeryLong... and TEST_C existed only in the unsaved Create Invoice form, and the draft was cleared. INV-087 and INV-091 were not saved. Only Cancel was used on real invoices.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. INV-087 is /quote?editId=inv-mvzo71hg (2 lines, total ₹39,059.21). INV-091 is /quote?editId=inv-mw0s1mjv (1 line: Robo Sand 25.6 × 800, total ₹21,504, so no quick trash). Create is /quote?type=invoice. Measure scrollWidth vs clientWidth of [data-testid=quote-line-<i>-qtyline] inside quote-line-<i>-header. Inputs are input[data-testid=quote-line-<i>-mat|qty|rate]. Clear gsm:formDraft:quote:invoice afterwards.",
+  "rca_of_issue": "Cause: in the wide layout the amount moves out of the name row into its own column next to the chevron and the trash, so it takes width away from the QTY line. The breakpoint (>=380) was tuned without the trash button. Steps to reproduce: viewport 390x844, open INV-087 or create 2 or more items; the collapsed QTY line shows '…'."
+}

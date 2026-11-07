@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only retest at 390px, logged in as admin Task 6363636363/2288. ALL PASS. (1) iteration_278 bug FIXED: after 'Save Quote PDF' the toast reads 'Quote QT-xxx saved', the URL stays /quote, the title stays 'Get Quote', the footer still has quote-share-pdf + quote-view-pdf, and quote-save-update is absent. View PDF before saving shows the toast 'Save Quote PDF first, then View PDF'. View PDF after saving opens a new tab (blob) with a QUOTATION PDF. Changing the rate and pressing Save Quote PDF again re-saved the SAME number: QT-009 appeared once in /quotes, total updated 1050 -> 1260, and a second View PDF showed the new totals. (2) The Get Quote picker lists all 5 customers, including non-GST Gopi and Mathru. Picking Gopi changes the subtitle to 'Quote without GST — non-GST customer', hides the GST % field and the tax-type hint, shows only Sub Total + Total (1,000.00 = subtotal), and saves. Its PDF has the title QUOTATION and no CGST/SGST/IGST lines. (3) GST customer Twins Canduer (state 36, same as the business) shows CGST (2.5%) + SGST (2.5%) and a total of 1,050 for 1,000. Changing Place of Supply to Karnataka shows a single IGST (5%) row and a total of 525 for 500. The PDF has the CGST/SGST rows. (4) New Invoice (/quote?type=invoice): the picker lists all 5 customers. Gopi gives 'Create Bill of Supply', quote-bos-badge, BOS-007, no tax rows, total 1,000, and it saved as a Draft BOS (billOfSupply=true in the DB). Switching to Twins gives 'Create Invoice', INV-093, CGST+SGST, and saved INV-093 with total 1,050. Switching customers back and forth flips correctly between BOS and INV. (5) Editing QT-009 from the Quotations list (qh-more -> qh-edit) shows 'Edit Quote QT-009' with a single 'Save & Update' footer. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter279_inspect.py"],
+  "action_items": [
+    "None blocking. Optional (from iteration_278, still open): on web, sharePdf calls window.open after awaiting buildPayload, which is outside the user gesture, so Safari popup blockers may block it. The fallback then sends the current tab to the blob URL. On native, View PDF opens the share sheet, not a preview."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1878 lines, far over the 700-line guideline. Split out the footer/actions, line items, and buildPayload.",
+    "onSharePdf (View PDF) calls buildPayload('quote') each time, so viewing silently re-saves the quote. This matches 'with latest edits', but View PDF counts as a write.",
+    "noGst for quotes depends on billToGstin.trim(). A customer with a junk GSTIN (e.g. Priyanka 'JSJSJWJWJSBBSBS', no valid state code) is treated as GST and gets no Place of Supply auto-fill. Validating the GSTIN format could be considered."
+  ],
+  "updated_files": ["/app/backend/tests/iter279_inspect.py (new helper: list Task's customers/quotes, delete by id)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 requested flows plus the IGST check)"},
+  "seed_data_creation": "Created under Task: QT-008 (Gopi, non-GST, id mw6mjuxf-e8j6tzf), QT-009 (Twins, GST, id mw6mkrc4-treorx5), BOS-007 draft (id mw6mlwsj-8yl8i1g), and INV-093 draft (id mw6mmr9k-c6y2bjj). All have TEST_iter279_* notes, and all were deleted by id (HTTP 200). Side effect: the counters moved forward (the next quote will be QT-010 or later, the next BOS is BOS-008, the next INV is INV-094). QT-007 (total 3) was not created by me and was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. Customers under Task: GST = Twins Canduer mvw3w5u6-lr6v9h2 (state 36, intra-state), Priyanka/Ramya (junk GSTINs). Non-GST = Gopi mvrxc8ul-06t2toh, Mathru mvwgpt0c-agideuu. Picker option testID is picker-option-<customerId>. Open the line's tax-toggle (quote-line-0-tax-toggle) to see quote-line-0-gst. The Place of Supply picker is quote-place, then picker-search. Edit from /quotes: qh-more-<id> -> qh-edit-<id>. Screenshot jpg paths need a .jpg extension when using quality. Env note: at the start of the run expo had crashed once (EJSONEMPTY /root/.expo/state.json) and gave a transient 502. Supervisor restarted it.",
+  "rca_of_issue": "iteration_278 bug verified fixed: the getQuoteSaved flag (quote.tsx:197, set in onSaveQuotePdf) now gates the title/subtitle (quote.tsx:924/935) and the footer branches (quote.tsx:1459/1467), so the Get Quote footer stays after saving, while opening via editId still shows Save & Update."
+}

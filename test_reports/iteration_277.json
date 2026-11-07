@@ -1,0 +1,25 @@
+{
+  "summary": "RETEST of the iteration_276 HIGH bug (QTY line truncation on invoice item cards). Frontend-only test, logged in as admin Task 6363636363/2288, at widths 360, 390, 414 and 430. Nothing was saved and the draft gsm:formDraft:quote:invoice was cleared (null). PASS: quote-line-<i>-qtyline is never truncated (scrollWidth == clientWidth) for normal values. Edit INV-087 (2 items): 'QTY: 23.699 × ₹750.00' at 138/138 and 'QTY: 25.900 × ₹750.00' at 137/137. INV-091 (1 item): 'QTY: 25.600 × ₹800.00' at 139/139. Create Invoice with 3 items (23.699×750, 25.6×800, 10×100): 138/138, 139/139 and 135/135 at all four widths. Amount placement is correct. The amount sits centred on the right of the header (amount centre = header centre) for INV-091 at 390, 414 and 430, for multi-item cards at 430, and for an open card at 390. Otherwise (multi-item collapsed cards at 360, 390 and 414) it sits in the name row. Chevron expand and collapse work, and the open card hides its quick trash. Quick delete then Cancel kept all lines, both on INV-087 and on the Create form. Quick delete then Delete on an unsaved TEST_ line went from 3 lines to 2. Dragging the drag handle reordered the lines (A,B,C -> B,A,C). Minor stress observation, outside the 'normal values' scope: at 430 with 2+ items, 'QTY: 12345.678 × ₹99999.00' next to ₹1,23,45,55,454.32 truncates (175/103). The same values fit at 360 and 390.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Collapsed item card, wide layout at 430+ with quick trash", "issue": "Extreme values (12345.678 × 99999 = ₹1,23,45,55,454.32) still truncate the QTY line at 430 (175/103), because the very wide amount takes up the column. Normal values fit. Optional fix: also fall back to the name-row layout when the amount string is long (e.g. more than 12 chars), or measure the text width.", "testID": "quote-line-0-qtyline", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW (optional): for very large amounts at widths of 430 and above, choose wideItems from the amount length as well as the width, so extreme QTY lines don't truncate."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx:1117-1118 sets wideItems per card: winW >= (showQuickDel ? 430 : 380). This resolves the iteration_276 HIGH issue for realistic values."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (requested scope)"},
+  "seed_data_creation": "None. TEST_A, TEST_B, TEST_C and TEST_BIG existed only in the unsaved Create form, and the draft was cleared. INV-087 and INV-091 were not modified; only Cancel was used on them.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. INV-087 is /quote?editId=inv-mvzo71hg (2 lines) and INV-091 is /quote?editId=inv-mw0s1mjv (1 line). Create is /quote?type=invoice. Drag needs a slow mouse drag: mouse.down, wait 300ms, about 30 small moves 30ms apart, then mouse.up. A fast 10-step move does not trigger RNGH Pan."
+}

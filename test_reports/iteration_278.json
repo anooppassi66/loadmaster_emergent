@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the new Get Quote (/quote) footer, logged in as admin Task 6363636363/2288, at 390px and 320px. PASS: before saving, the footer shows only 'Save Quote PDF' (quote-share-pdf, navy) and 'View PDF' (quote-view-pdf, green pill rgb(5,150,105), radius 999). There is no 'Share on WhatsApp' and no 'Convert to Invoice'. Tapping View PDF before saving shows the error toast 'Save Quote PDF first, then View PDF'. Save Quote PDF with a customer and one line showed 'Quote QT-006 saved', the URL stayed /quote, no new tab opened (pages 1 -> 1), and QT-006 appeared in the /quotes list once. The form draft was cleared. The invoice create footer (/quote?type=invoice) is unaffected: only Save as Draft and Save as Sent. FAIL (HIGH): right after the save, the footer turns into a single 'Save & Update' button (quote-save-update) and the header turns into 'Edit Quote QT-006'. Both quote-share-pdf and quote-view-pdf are removed from the DOM, so View PDF after saving, and saving the same quote number again with Save Quote PDF, cannot be done from the UI.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Get Quote footer after Save Quote PDF", "issue": "After onSaveQuotePdf, buildPayload sets editingId (setEditingId(record.id), quote.tsx:736) and existingDocType='quote'. The footer condition `editingId && !(existingDocType==='invoice' && existingStatus==='draft')` (quote.tsx:1435) is then true, so the Save Quote PDF / View PDF pair is replaced by a single 'Save & Update' button and the header changes to 'Edit Quote QT-xxx'. View PDF can't be reached after saving, which breaks the main requirement.", "testID": "quote-view-pdf", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Get Quote footer at 320px", "issues": ["'Save Quote PDF' wraps to 2 lines ('Save Quote' / 'PDF') and both buttons grow to 52px tall. At 390px it is a single line, 40px tall. Not truncated, just wrapped."]}
+    ],
+    "react_native_issues": [
+      {"component": "View PDF on native", "issue": "On native, onSharePdf -> sharePdf() calls Sharing.shareAsync, which opens the share sheet and not a PDF preview. The user asked for 'View PDF opens the PDF preview'. Consider Print.printAsync({html}) or a preview screen on native. Reference: /app/frontend/src/pdf.ts:1084-1092"}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Keep the 'Save Quote PDF' + 'View PDF' footer after a new quote is saved from /quote. Example: add a `savedFromGetQuote` state set to true in onSaveQuotePdf, and render the two-button branch when `!startAsInvoice && (!editingId || savedFromGetQuote)` (quote.tsx:1435). Also keep the 'Get Quote' title and do not switch to 'Edit Quote'. Then a second Save Quote PDF re-saves with the same id and number (isReissuingSameDoc), and View PDF works.",
+    "Native: make View PDF show a preview (e.g. Print.printAsync) and not the share sheet, if 'preview' is required on device.",
+    "Web (minor): sharePdf calls window.open after awaiting buildPayload, so it is no longer inside the user gesture. Popup blockers (Safari) can block it, and the fallback then sets window.location.href to the blob URL and leaves the app. Consider opening the window synchronously first and then writing to it."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1854 lines, well over the 700-line guideline. It should be split (footer/actions, line items, payload builder).",
+    "onSharePdf (View PDF) calls buildPayload('quote'), so viewing also re-saves the record silently. This is acceptable but not obvious. Name and comment it accordingly.",
+    "The testID 'quote-share-pdf' is now on the Save Quote PDF button. This is kept for compatibility but the name is misleading."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "5/7 checks passed (post-save View PDF and re-save the same number are unreachable)"},
+  "seed_data_creation": "Created quote QT-006 (id mw6mb3uj-iyxx808, customer Priyanka, item TEST_Sand 1x500, notes TEST_quote_note) under Task and deleted it by id from the Quotations list. Side effect: the quote counter moved on, so the next quote is QT-007.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. /quote is a new quote. Customer: tap quote-cust-picker, then '[data-testid^=picker-option-]'.first. Material: quote-line-0-mat is a text INPUT (fill it). Then fill quote-line-0-rate. The toast text is 'Quote QT-xxx saved'. To delete: on /quotes, qh-more-<id> -> qh-delete-<id> -> text 'Delete'.last. Verify the footer after saving: quote-view-pdf must still exist, and clicking it should open a new page (context.expect_page).",
+  "rca_of_issue": "Reproduction: /quote -> pick a customer -> type a material -> rate 500 -> Save Quote PDF. The toast appears and the footer becomes 'Save & Update'. Root cause: the shared buildPayload syncs editing state (editingId, existingDocType='quote'), and the footer branch at quote.tsx:1435 treats any editingId as an edit of an existing quote. Fix: separate 'saved in this Get Quote session' from 'opened via editId'."
+}

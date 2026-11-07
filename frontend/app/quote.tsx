@@ -44,7 +44,7 @@ import {
   apiEnsureDocCounter,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
-import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
+import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos } from "../src/pdf";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -190,8 +190,29 @@ export default function QuoteScreen() {
     (startAsInvoice || existingDocType === "invoice") &&
     (bosRecord ?? !biz.gstRegistered);
   const isInvoiceDoc = startAsInvoice || existingDocType === "invoice";
+  // No GST on the lines/totals: Bill of Supply, or a quote for a
+  // customer without a GSTIN (normal non-GST quotation).
+  const noGst = isBos || (!isInvoiceDoc && !!customerId && !billToGstin.trim());
+  // New GST Get Quote saved with "Save Quote PDF" — keeps the Get Quote footer.
+  const [getQuoteSaved, setGetQuoteSaved] = useState(false);
+  // Quotes accept any customer; a NEW invoice too (GST customer → Tax
+  // Invoice, non-GST customer → Bill of Supply, picked automatically).
+  const newInvoice = startAsInvoice && !params.editId;
+  const allCust = isBos || !isInvoiceDoc || (newInvoice && biz.gstRegistered);
+  const routeInvoiceType = useCallback(
+    (c: Customer) => {
+      if (!newInvoice || !biz.gstRegistered) return;
+      if (!(c.gstin || "").trim()) setBosRecord(true);
+      else if (params.bos !== "1") setBosRecord(null);
+    },
+    [newInvoice, biz.gstRegistered, params.bos],
+  );
   // Narrow phones: date icons dropped so DD/MM/YYYY always fits.
   const narrowDates = useWindowDimensions().width < 360;
+  // Item cards: reference layout (amount centred on the right) only when
+  // there's room for the full QTY line beside it; otherwise the amount sits
+  // in the name row so "QTY: 25.600 × ₹800.00" is never cut.
+  const winW = useWindowDimensions().width;
   const creditDays = Math.max(0, Number(customers.find((c) => c.id === customerId)?.creditDays) || 0);
   // Suggest Due Date = Invoice Date + customer's credit days (editable).
   useEffect(() => {
@@ -312,10 +333,11 @@ export default function QuoteScreen() {
       listCustomers().then((cs) => {
         setCustomers(cs);
         const c = cs.find((x) => x.id === newId);
-        if (c && (isBos || (c.gstin || "").trim())) {
+        if (c && (isBos || allCust || (c.gstin || "").trim())) {
           setCustomerId(c.id);
           setBillToName(c.name);
           setBillToGstin(c.gstin || "");
+          routeInvoiceType(c);
         } else if (c) {
           toast.show(
             `${c.name} has no GSTIN, so it can't be billed on a GST invoice. Edit the customer to add one.`,
@@ -323,7 +345,7 @@ export default function QuoteScreen() {
           );
         }
       });
-    }, [toast, isBos]),
+    }, [toast, isBos, allCust, routeInvoiceType]),
   );
 
   // Back from Select Material → Add New: refresh materials and fill the
@@ -456,7 +478,7 @@ export default function QuoteScreen() {
   }, [params.editId, params.copyId]);
 
   // Place of Supply outside the business's state → IGST (full rate).
-  const interState = !isBos && isInterState(biz.gstin, placeOfSupply);
+  const interState = !noGst && isInterState(biz.gstin, placeOfSupply);
   const totals = useMemo(() => {
     let sub = 0;
     let cgst = 0;
@@ -464,7 +486,7 @@ export default function QuoteScreen() {
     let igst = 0;
     for (const l of lines) {
       const amt = (parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0);
-      const rate = isBos ? 0 : parseFloat(l.gstPct) || 0;
+      const rate = noGst ? 0 : parseFloat(l.gstPct) || 0;
       sub += amt;
       if (interState) igst += (amt * rate) / 100;
       else {
@@ -473,7 +495,7 @@ export default function QuoteScreen() {
       }
     }
     return { sub, cgst, sgst, igst, total: sub + cgst + sgst + igst };
-  }, [lines, isBos, interState]);
+  }, [lines, noGst, interState]);
 
   const updateLine = (idx: number, patch: Partial<LineDraft>) => {
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
@@ -504,13 +526,13 @@ export default function QuoteScreen() {
       let changed = false;
       const next = lines.map((l, i) => {
         const g = parseFloat(l.gstPct);
-        const bad = !l.hsn.trim() || (!isBos && (isNaN(g) || g < 0 || g > 40));
+        const bad = !l.hsn.trim() || (!noGst && (isNaN(g) || g < 0 || g > 40));
         if (bad && !prev[i]) changed = true;
         return bad || !!prev[i];
       });
       return changed ? next : prev;
     });
-  }, [lines, isBos]);
+  }, [lines, noGst]);
   const moveLine = (from: number, to: number) => {
     if (to < 0 || to >= lines.length || from === to) return;
     const mv = <T,>(arr: T[]) => {
@@ -563,9 +585,11 @@ export default function QuoteScreen() {
     }
     // Converting a quote also follows the business GST setting.
     const bosDoc = docType === "invoice" && (bosRecord ?? !biz.gstRegistered);
-    const igstDoc = !bosDoc && isInterState(biz.gstin, placeOfSupply);
+    // Quote for a non-GST customer → normal quotation without GST.
+    const noTaxQuote = docType === "quote" && !billToGstin.trim();
+    const igstDoc = !bosDoc && !noTaxQuote && isInterState(biz.gstin, placeOfSupply);
     const items: QuoteItem[] = lines.map((l) => {
-      const gst = bosDoc ? 0 : parseFloat(l.gstPct) || 0;
+      const gst = bosDoc || noTaxQuote ? 0 : parseFloat(l.gstPct) || 0;
       return {
         ...(l.tripId ? { id: `${l.tripId}-item` } : {}),
         name: l.name.trim(),
@@ -743,6 +767,7 @@ export default function QuoteScreen() {
     const input = {
       documentType: docType,
       billOfSupply: bosDoc,
+      noTax: noTaxQuote,
       quoteNumber: number,
       quoteDate: date,
       ...(docType === "invoice"
@@ -768,7 +793,31 @@ export default function QuoteScreen() {
     };
   };
 
+  // Save Quote PDF — saves the quotation (shows in the Quotations list)
+  // and stays on this Get Quote page; error only if saving fails.
+  const onSaveQuotePdf = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const p = await buildPayload("quote");
+      if (!p) return;
+      setGetQuoteSaved(true);
+      quoteDraft.clear();
+      markNewTrip(p.record.id);
+      toast.show(`Quote ${p.number} saved`, "success");
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to save quote", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // View PDF — opens the saved quotation's PDF (with any latest edits).
   const onSharePdf = async () => {
+    if (!editingId) {
+      toast.show("Save Quote PDF first, then View PDF", "error");
+      return;
+    }
     setBusy(true);
     try {
       const p = await buildPayload("quote");
@@ -803,30 +852,6 @@ export default function QuoteScreen() {
       else router.replace("/invoices" as any);
     } catch (e: any) {
       toast.show(e?.message || "Failed to save", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onShareWa = async () => {
-    setBusy(true);
-    try {
-      const p = await buildPayload("quote");
-      if (!p) return;
-      const cust = customers.find((c) => c.id === customerId);
-      await shareToWhatsApp({
-        html: p.html,
-        summary: p.summary,
-        phone: cust?.phone,
-        filename: docFileName(
-          biz.name,
-          cust?.name,
-          existingDocType === "invoice" ? (isBos ? "Bill-of-Supply" : "GST-Invoice") : "Quote",
-          p.number,
-        ),
-      });
-    } catch (e: any) {
-      toast.show(e?.message || "Failed to share quote", "error");
     } finally {
       setBusy(false);
     }
@@ -892,33 +917,11 @@ export default function QuoteScreen() {
     );
   };
 
-  const onConvertToInvoice = async () => {
-    setBusy(true);
-    try {
-      const p = await buildPayload("invoice");
-      if (!p) return;
-      const custName = customers.find((c) => c.id === customerId)?.name;
-      await sharePdf(
-        p.html,
-        docFileName(biz.name, custName, isBos ? "Bill-of-Supply" : "GST-Invoice", p.number),
-      );
-      toast.success(
-        `${p.number.startsWith("BOS") ? "Bill of Supply" : "Tax Invoice"} ${p.number} generated`,
-      );
-      quoteDraft.clear();
-      markNewTrip(p.record.id);
-    } catch (e: any) {
-      toast.show(e?.message || "Failed to generate invoice", "error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={
-          editingId
+          editingId && !getQuoteSaved
             ? existingDocType === "invoice"
               ? `Edit Invoice ${existingNumber || ""}`
               : `Edit Quote ${existingNumber || ""}`
@@ -929,13 +932,15 @@ export default function QuoteScreen() {
               : "Get Quote"
         }
         subtitle={
-          editingId
+          editingId && !getQuoteSaved
             ? "Update details and re-save"
             : startAsInvoice
               ? isBos
                 ? "Non-GST bill — no tax charged"
                 : "Create a GST tax invoice PDF"
-              : "Create a GST quote PDF"
+              : noGst
+                ? "Quote without GST — non-GST customer"
+                : "Create a GST quote PDF"
         }
       />
       <KeyboardAvoidingView
@@ -1092,7 +1097,7 @@ export default function QuoteScreen() {
             value={placeOfSupply}
             onPress={() => setShowPos(true)}
           />
-          {!isBos ? (
+          {!noGst ? (
             <Text style={styles.dueHint} testID="quote-tax-type">
               {interState ? "Other state → IGST will be charged" : "Same state → CGST + SGST will be charged"}
             </Text>
@@ -1106,9 +1111,12 @@ export default function QuoteScreen() {
             const gstVal = parseFloat(l.gstPct);
             // Tax details stay open when something needs fixing, so GST
             // data can never be left blank unnoticed.
-            const taxBad = !l.hsn.trim() || (!isBos && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
+            const taxBad = !l.hsn.trim() || (!noGst && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
             const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
             const open = openIdx === idx;
+            // Trash (32px) shows on collapsed cards when 2+ items → needs a wider screen.
+            const showQuickDel = !open && lines.length > 1;
+            const wideItems = winW >= (showQuickDel ? 430 : 380) && amt < 1e7;
             const askDelete = () =>
               appAlert(
                 "Delete this item?",
@@ -1149,9 +1157,11 @@ export default function QuoteScreen() {
                         <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
                           {l.name.trim() || "Select material"}
                         </Text>
-                        <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
-                          ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </Text>
+                        {!wideItems ? (
+                          <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
+                            ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </Text>
+                        ) : null}
                       </View>
                       <View style={styles.lineSubRow}>
                         <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-qtyline`}>
@@ -1160,11 +1170,16 @@ export default function QuoteScreen() {
                         {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
                       </View>
                     </View>
+                    {wideItems ? (
+                      <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
+                        ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </Text>
+                    ) : null}
                     <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
                   </Pressable>
                   {/* One-tap delete on collapsed items (open items use the
                       tool row below). Hidden when only one item is left. */}
-                  {!open && lines.length > 1 ? (
+                  {showQuickDel ? (
                     <Pressable
                       testID={`quote-quick-remove-line-${idx}`}
                       onPress={askDelete}
@@ -1252,7 +1267,7 @@ export default function QuoteScreen() {
                 >
                   <Text style={[styles.taxToggleText, taxBad && { color: colors.error }]} numberOfLines={1}>
                     Tax Details: HSN {l.hsn.trim() || "—"}
-                    {isBos ? "" : `  ·  GST ${l.gstPct.trim() || "—"}%`}
+                    {noGst ? "" : `  ·  GST ${l.gstPct.trim() || "—"}%`}
                   </Text>
                   {taxBad ? (
                     <Ionicons name="alert-circle" size={16} color={colors.error} />
@@ -1273,7 +1288,7 @@ export default function QuoteScreen() {
                       mono
                     />
                   </View>
-                  {isBos ? null : (
+                  {noGst ? null : (
                   <>
                   <View style={{ width: spacing.md }} />
                   <View style={{ flex: 1 }}>
@@ -1351,7 +1366,7 @@ export default function QuoteScreen() {
           {/* Totals preview */}
           <View style={styles.totalsCard}>
             <Row label="Sub Total" value={totals.sub} />
-            {isBos ? null : interState ? (
+            {noGst ? null : interState ? (
               <Row
                 label={mixedGst ? "IGST" : `IGST (${parseFloat(lines[0]?.gstPct) || 0}%)`}
                 value={totals.igst}
@@ -1441,7 +1456,7 @@ export default function QuoteScreen() {
             { paddingBottom: insets.bottom + spacing.sm },
           ]}
         >
-          {editingId && !(existingDocType === "invoice" && existingStatus === "draft") ? (
+          {editingId && !getQuoteSaved && !(existingDocType === "invoice" && existingStatus === "draft") ? (
             // Editing an existing quote / sent invoice — a single Save & Update button.
             <Button
               testID="quote-save-update"
@@ -1449,7 +1464,7 @@ export default function QuoteScreen() {
               onPress={onSaveOnly}
               fullWidth
             />
-          ) : startAsInvoice || editingId ? (
+          ) : startAsInvoice || (editingId && !getQuoteSaved) ? (
             // New invoice, or editing a DRAFT invoice: save as Draft (not yet
             // counted in the ledger / GST) or Save & Mark as Sent.
             <View style={styles.twoBtnRow}>
@@ -1473,41 +1488,29 @@ export default function QuoteScreen() {
               </View>
             </View>
           ) : (
-            <>
-              <View style={styles.footerRow}>
+            <View style={styles.twoBtnRow}>
+              <View style={{ flex: 1 }}>
                 <Button
-                  testID="quote-share-wa"
-                  label={"Share on WhatsApp"}
-                  onPress={onShareWa}
-                  variant="secondary"
+                  testID="quote-share-pdf"
+                  label={"Save Quote PDF"}
+                  onPress={onSaveQuotePdf}
                   fullWidth
                 />
               </View>
-              <View style={{ height: spacing.sm }} />
-              <View style={styles.twoBtnRow}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    testID="quote-share-pdf"
-                    label={"Save Quote PDF"}
-                    onPress={onSharePdf}
-                    fullWidth
-                  />
-                </View>
-                <View style={{ width: spacing.sm }} />
-                <Pressable
-                  testID="quote-convert-invoice"
-                  onPress={onConvertToInvoice}
-                  disabled={busy}
-                  style={({ pressed }) => [
-                    styles.invoiceBtn,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Ionicons name="receipt-outline" size={16} color="#fff" />
-                  <Text style={styles.invoiceBtnText}>Convert to Invoice</Text>
-                </Pressable>
-              </View>
-            </>
+              <View style={{ width: spacing.sm }} />
+              <Pressable
+                testID="quote-view-pdf"
+                onPress={onSharePdf}
+                disabled={busy}
+                style={({ pressed }) => [
+                  styles.invoiceBtn,
+                  pressed && { opacity: 0.85 },
+                ]}
+              >
+                <Ionicons name="document-text-outline" size={16} color="#fff" />
+                <Text style={styles.invoiceBtnText}>View PDF</Text>
+              </Pressable>
+            </View>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -1535,20 +1538,20 @@ export default function QuoteScreen() {
           icon: <Ionicons name="add" size={18} color={colors.success} />,
           onPress: () => {
             setShowCust(false);
-            router.push(isBos ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
+            router.push(allCust ? "/add-customer?pickerReturn=1" : "/add-customer?type=gst&pickerReturn=1");
           },
         }}
-        // Only GST-registered customers can be billed on a GST quote/invoice —
-        // their GSTIN auto-fills (locked) once picked.
+        // Quotes / new invoices: any customer. Editing a GST invoice: only
+        // GST-registered customers (their GSTIN auto-fills once picked).
         options={customers
-          .filter((c) => isBos || (c.gstin || "").trim().length > 0)
+          .filter((c) => allCust || (c.gstin || "").trim().length > 0)
           .map((c) => ({
             id: c.id,
             label: c.name,
             hint: customerPickerHint(c),
           }))}
         emptyText={
-          isBos
+          allCust
             ? "No customers yet. Tap Add New Customer to create one."
             : "No GST customers yet. Add a GSTIN to the customer first (Customers → Edit)."
         }
@@ -1560,6 +1563,7 @@ export default function QuoteScreen() {
             // Auto-fill the customer's saved GSTIN onto the invoice —
             // the field stays editable if this bill needs a different one.
             setBillToGstin(c.gstin || "");
+            routeInvoiceType(c);
             // Place of Supply follows the GSTIN's state code.
             const st = GST_STATES.find((s) => s.code === (c.gstin || "").trim().slice(0, 2));
             if (st) setPlaceOfSupply(gstStateLabel(st));
@@ -1656,8 +1660,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 8,
-    paddingVertical: 6,
-    marginBottom: 10,
+    paddingVertical: 8,
+    marginBottom: 12,
     shadowColor: "#1E3A8A",
     shadowOpacity: 0.05,
     shadowRadius: 8,
@@ -1688,7 +1692,7 @@ const styles = StyleSheet.create({
   lineName: { fontSize: 14.5, fontWeight: "800", color: colors.onSurface },
   lineTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   lineSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  lineSub: { flexShrink: 1, fontSize: 11.5, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
+  lineSub: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, fontFamily: monoFont },
   lineBody: {
     marginTop: 4,
     paddingTop: spacing.sm,
@@ -1782,7 +1786,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderWidth: 1.5,
     borderColor: colors.brandPrimary,
-    backgroundColor: colors.brandTertiary,
+    backgroundColor: "transparent",
     marginBottom: spacing.md,
   },
   addLineText: {
@@ -1851,7 +1855,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
   },
-  footerRow: {},
   twoBtnRow: {
     flexDirection: "row",
     alignItems: "stretch",
