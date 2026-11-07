@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only retest of the iteration_273 minor issue, logged in as admin Task 6363636363/2288. New layout confirmed at 360x780: header 232->246px, trash 32x44, card pad 8, circle 30. PARTIALLY FIXED. Short lines now show in full: 'QTY 10 × ₹100' (84/84px), 'QTY 5 × ₹1000' (86/86px). Lines with a decimal quantity and a 5-digit amount still ellipsize at 360px: INV-087 line 0 'QTY 23.699 × ₹750' (needs 115px, has 101px, 14px short) and line 1 'QTY 25.9 × ₹750' (needs 98px, has 93px, 5px short), so 'QTY 23.699 × …' and 'QTY 25.9 × ₹…' are shown. Create Invoice TEST_B 'QTY 23.699 × ₹750' is also cut. Amounts are never cut. Quick delete works. EDIT INV-087: the trash is visible on both collapsed cards (inside the card, right edge 335 < 344). Tapping it shows the 'Delete this item?' popup and Cancel keeps both lines (total ₹39,059.21 unchanged), with the card staying collapsed. Nothing was saved. CREATE: 1 line shows no trash. With 3 collapsed lines there are 3 trash buttons. Quick delete on TEST_A (10×100) lowered the total by exactly 1050 (₹24,962.96 -> ₹23,912.96). REGRESSION 390x844: all sub-lines show in full ('QTY 23.699 × ₹750' 115/115). The open line hides its trash and the collapsed line keeps it. The draft key gsm:formDraft:quote:invoice was cleared (null).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/quote collapsed item cards @360px", "issues": ["The sub-line still ellipsizes for typical values: a decimal qty with a 5-digit amount. 'QTY 23.699 × ₹750' is 14px short (115 needed vs 101 available) and 'QTY 25.9 × ₹750' on INV-087 is 5px short, so the rate is hidden. Short values like 'QTY 10 × ₹100' now fit. Fully visible at 390px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Minor: at 360px about 14px more is needed for 'QTY 23.699 × ₹750'. Options: (a) drop the 'QTY ' prefix from the lineSub template (quote.tsx:1151), which saves about 29px in the mono 12px font and is the simplest fix; (b) reduce lineHeadMain gap from 8 to 6 and the drag-handle width (about 33px today) to about 24; (c) allow lineSub numberOfLines={2}."
+  ],
+  "critical_code_review_comments": [
+    "The quick-delete Pressable is still a sibling of the header Pressable, so no tap bubbles up. The 32x44 target with hitSlop 6 is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all functional checks pass; truncation only partly fixed)"},
+  "seed_data_creation": "None. TEST_A/B/C lines existed only in the unsaved Create Invoice form. The draft was cleared and INV-087 was not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. Edit invoice: /quote?editId=inv-mvzo71hg (INV-087, total ₹39,059.21). Measure truncation by comparing scrollWidth and clientWidth of the leaf div inside quote-line-{i}-header whose text starts with 'QTY'. Clear localStorage gsm:formDraft:quote:invoice afterwards.",
+  "rca_of_issue": "At 360px the header has 246px: 33px handle + 30px circle + 3×8px gaps + amount (73-81px) + 18px chevron. That leaves about 93-101px for the text column, while the mono 12px 'QTY 23.699 × ₹750' needs 115px."
+}

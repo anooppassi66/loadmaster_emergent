@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the Quick Delete button on collapsed invoice item cards (quote.tsx), logged in as admin Task 6363636363/2288. EDIT (INV-087, inv-mvzo71hg, 2 lines) at 360x780: both collapsed cards show quote-quick-remove-line-<i> (40x44) to the right of the chevron, inside the card (card right 344, trash right 333). Tapping it opens the 'Delete this item?' popup ('Item #2: 20MM | 25.9 × ₹750 = ₹19,425.00 | This item will be removed from the invoice.'). Cancel keeps both lines, the total stays ₹39,059.21 and the card does not expand (height stays 66). Opening line 0 hides its quick trash, shows the tool row quote-remove-line-0 and widens the header (232 -> 274px). Line 1 keeps its quick trash. Nothing was saved. CREATE (/quote?type=invoice) at 390x844 and then 360x780: 1 line shows no quick trash. With 3 TEST_ lines the collapsed lines 0 and 1 show the trash and the open line 2 does not. Cancel keeps the line. Delete on TEST_B lowers the total by exactly 105 (100 + 5% GST). The open card index shifts correctly and the card stays open. Delete on TEST_A lowers it by 1050. With 1 line left no quick trash shows (count 0). Long name, QTY and a huge amount ellipsize without overflowing the card, and the amount always stays fully visible. The draft key gsm:formDraft:quote:invoice was removed afterwards. One minor design trade-off: at 360px the trash takes 42px from the name column, so even short sub-lines like 'QTY 10 × ₹100' and 'QTY 23.699 × ₹750' are cut to 'QTY 10 × ₹…'. The rate is no longer visible on collapsed cards at 360 (at 390 it fits).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/quote item cards @360px", "issues": ["After adding the 40px+2px quick-delete button, the collapsed sub-line 'QTY n × ₹rate' ellipsizes even for short values (e.g. 'QTY 10 × ₹100' -> 'QTY 10 × ₹…', INV-087 'QTY 23.69…'). In iteration 272 these lines were fully visible. Consider shrinking lineQuickDel to width 36 / marginLeft 0, the chevron to 16, or the drag handle width. It is not an overflow, it only cuts off information."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional (minor): at 360px width, win back some horizontal space in the collapsed card header so the 'QTY × ₹rate' sub-line fits for typical values. For example, narrow lineQuickDel (quote.tsx:1755) to about 36px, or reduce the chevron or drag handle width."
+  ],
+  "critical_code_review_comments": [
+    "The quick-delete Pressable is a sibling of the header Pressable, not nested inside it, so a tap cannot bubble up and toggle the card. Verified.",
+    "askDelete is shared by the quick button and the tool-row button (DRY). removeLine(idx) correctly keeps openIdx on the same item after a delete."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. The TEST_A/B/C lines existed only in the unsaved Create Invoice form. The local draft key was removed and no real invoice was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via /login after setting localStorage gsm:device_id=e2e-test-device-1 (Task 6363636363/2288). The 2-line edit invoice is /quote?editId=inv-mvzo71hg (INV-087, total ₹39,059.21). Quick delete testID: quote-quick-remove-line-{i}, shown only on collapsed cards when there are 2 or more lines. The popup buttons are the texts 'Cancel' and 'Delete'. Create Invoice stores its draft in localStorage gsm:formDraft:quote:invoice, so clear it afterwards.",
+  "rca_of_issue": ""
+}

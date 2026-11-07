@@ -1109,6 +1109,15 @@ export default function QuoteScreen() {
             const taxBad = !l.hsn.trim() || (!isBos && (isNaN(gstVal) || gstVal < 0 || gstVal > 40));
             const showTax = !!taxOpen[idx] || (taxBad && taxOpen[idx] === undefined);
             const open = openIdx === idx;
+            const askDelete = () =>
+              appAlert(
+                "Delete this item?",
+                `Item #${idx + 1}: ${l.name.trim() || "Material"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
+                [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
+                ],
+              );
             return (
               <ReorderItem
                 key={idx}
@@ -1139,7 +1148,7 @@ export default function QuoteScreen() {
                       </Text>
                       <View style={styles.lineSubRow}>
                         <Text style={styles.lineSub} numberOfLines={1}>
-                          {`QTY ${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
+                          {`${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
                         </Text>
                         {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
                       </View>
@@ -1149,6 +1158,19 @@ export default function QuoteScreen() {
                     </Text>
                     <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
                   </Pressable>
+                  {/* One-tap delete on collapsed items (open items use the
+                      tool row below). Hidden when only one item is left. */}
+                  {!open && lines.length > 1 ? (
+                    <Pressable
+                      testID={`quote-quick-remove-line-${idx}`}
+                      onPress={askDelete}
+                      hitSlop={6}
+                      style={styles.lineQuickDel}
+                      accessibilityLabel="Delete item"
+                    >
+                      <Ionicons name="trash-outline" size={18} color={colors.error} />
+                    </Pressable>
+                  ) : null}
                 </View>
                 {open ? (
                 <View style={styles.lineBody}>
@@ -1296,16 +1318,7 @@ export default function QuoteScreen() {
                       </Pressable>
                       <Pressable
                         testID={`quote-remove-line-${idx}`}
-                        onPress={() =>
-                          appAlert(
-                            "Delete this item?",
-                            `Item #${idx + 1}: ${l.name.trim() || "Material"}${l.qty || l.rate ? `\n${l.qty || 0} × ₹${l.rate || 0} = ₹${amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""}\nThis item will be removed from the invoice.`,
-                            [
-                              { text: "Cancel", style: "cancel" },
-                              { text: "Delete", style: "destructive", onPress: () => removeLine(idx) },
-                            ],
-                          )
-                        }
+                        onPress={askDelete}
                         hitSlop={6}
                         style={styles.lineIconBtn}
                       >
@@ -1638,7 +1651,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     marginBottom: 10,
     shadowColor: "#1E3A8A",
@@ -1656,13 +1669,13 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     minHeight: 52,
   },
   lineIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
@@ -1739,6 +1752,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   lineHeadActions: { flexDirection: "row", alignItems: "center", gap: 4 },
+  lineQuickDel: { width: 32, height: 44, alignItems: "center", justifyContent: "center" },
   lineIconBtn: { width: 44, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceSecondary },
   taxToggle: {
     flexDirection: "row",
