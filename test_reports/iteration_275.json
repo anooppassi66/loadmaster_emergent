@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the new item-card layout, logged in as admin Task 6363636363/2288. Name and amount now share the top row, and the 'QTY: x × ₹y' line sits below. ALL PASS. EDIT INV-087 @360x780: line 0 'QTY: 23.699 × ₹750.00' measures 132/132 and line 1 'QTY: 25.900 × ₹750.00' measures 134/134, so neither is truncated. Amounts ₹17,774.25 (73/73) and ₹19,425.00 (81/81) show in full and are right-aligned at x=277. The drag handle (40x44), number circle, chevron and trash (32x44, inside the card, left=303 < card right 344) are all present. Quick delete opens the 'Delete this item?' popup, and Cancel keeps both lines (total ₹39,059.21 unchanged). The open line hides its trash and the collapsed line keeps it. The same results hold @390x844. CREATE INVOICE @360 and @390: 'QTY: 25.600 × ₹750.00' 134/134 and 'QTY: 10.000 × ₹100.00' 133/133. The very large line 'QTY: 12345.678 × ₹99999.00' (165/165) and amount '₹1,23,45,55,454.32' (141/141) both show in full. In that case only the name shrinks to 'T…' at 360px (33px wide), which is acceptable. Quick delete + Delete on unsaved TEST_C removed the line (3 -> 2). Nothing was saved, and the draft gsm:formDraft:quote:invoice was cleared (null).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/quote collapsed item cards @360px", "issues": ["Very large values: the amount has flexShrink 0, so the name can shrink to almost nothing. With ₹1,23,45,55,454.32 the name shows only 'T…' (33px). This is acceptable per the request. The QTY line has about 182px available at 360px, so values even larger than 12345.678 × ₹99999.00 (for example 6-digit qty and 6-digit rate) would start to ellipsize."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional/minor: the testID quote-line-{idx}-qty is used twice, by the header sub-line Text (quote.tsx:1157) and by the Qty input Field (quote.tsx:1217) when the line is open. Rename one, e.g. the header one to quote-line-{idx}-qtyline, to avoid ambiguous selectors."
+  ],
+  "critical_code_review_comments": [
+    "Duplicate testID quote-line-{idx}-qty when a line is open (header text plus input).",
+    "The layout is correct: the text column has flex:1 and minWidth:0, the name has flex:1 with numberOfLines 1, and the amount has flexShrink:0, so the QTY line gets the full column width."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. TEST_A/B/C lines existed only in the unsaved Create Invoice form. The draft was cleared and INV-087 was not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. Edit invoice: /quote?editId=inv-mvzo71hg (INV-087, total ₹39,059.21). Create: /quote?type=invoice. Measure inside quote-line-{i}-header: [data-testid=quote-line-{i}-qty] and quote-line-{i}-amount, comparing scrollWidth vs clientWidth. Fill inputs with input[data-testid=quote-line-{i}-qty] (the testID is duplicated). Clear localStorage gsm:formDraft:quote:invoice afterwards.",
+  "rca_of_issue": "N/A. The iteration_274 truncation is fixed: moving the amount to the name row gives the QTY line the full column width (182px at 360px)."
+}

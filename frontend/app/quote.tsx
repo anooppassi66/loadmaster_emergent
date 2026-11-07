@@ -1143,19 +1143,23 @@ export default function QuoteScreen() {
                       <Text style={[styles.lineIdx, open && { color: colors.onBrand }]}>{idx + 1}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.lineName} numberOfLines={1}>
-                        {l.name.trim() || "Select material"}
-                      </Text>
+                      {/* Name + amount share the top row so the QTY line
+                          below gets the full width (rate never truncates). */}
+                      <View style={styles.lineTopRow}>
+                        <Text style={[styles.lineName, { flex: 1 }]} numberOfLines={1}>
+                          {l.name.trim() || "Select material"}
+                        </Text>
+                        <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
+                          ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </Text>
+                      </View>
                       <View style={styles.lineSubRow}>
-                        <Text style={styles.lineSub} numberOfLines={1}>
-                          {`${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
+                        <Text style={styles.lineSub} numberOfLines={1} testID={`quote-line-${idx}-qtyline`}>
+                          {`QTY: ${(parseFloat(l.qty) || 0).toFixed(3)}\u00A0×\u00A0₹${(parseFloat(l.rate) || 0).toFixed(2)}`}
                         </Text>
                         {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
                       </View>
                     </View>
-                    <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
-                      ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </Text>
                     <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
                   </Pressable>
                   {/* One-tap delete on collapsed items (open items use the
@@ -1682,8 +1686,9 @@ const styles = StyleSheet.create({
   },
   lineIconWrapOpen: { backgroundColor: colors.brandPrimary },
   lineName: { fontSize: 14.5, fontWeight: "800", color: colors.onSurface },
+  lineTopRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   lineSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  lineSub: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
+  lineSub: { flexShrink: 1, fontSize: 11.5, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
   lineBody: {
     marginTop: 4,
     paddingTop: spacing.sm,
