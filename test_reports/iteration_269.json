@@ -1,0 +1,42 @@
+{
+  "summary": "Tested whether Trip loading points persist on the backend and how the Trips card route line looks. Backend: 6/6 pytest passed. POST /api/trips (admin Task) now keeps loadingPointId, loadingPointName='Koti', loadingLat/Lng, siteLat/Lng, deliveryLat/Lng and deliveryAddress. GET /api/trips returns them as floats/strings, PATCH updates them, a trip saved without a loading point has null fields, a bad loadingLat returns 422 and DELETE hides the trip. gstTrip=true used no DC. Frontend at 360x780 and 390x844: all trip-route-lines-<id> are one row 18px high, with icon, LP, arrow and site all at the same top. DC 42 shows 'Koti → Lake Scape' in full. A TEST_ trip created through the API (LP Koti) shows 'Koti → TEST_Achampet' in full, not italic, at both widths. Trips with no loading point show 'Loading point not set → Achampet/Koti/Lake Scape' in italic. At 390 this fits in full. At 360 'Loading point not set → Achampet' is clipped by about 7px and 4px, both sides shrinking roughly equally. DB check: 6 of 26 live Task trips have a loading point. Old trips still show 'not set', as expected. Not tested: the optional Add Trip UI flow, because it needs the Google Maps picker and could use up a DC serial. Code review instead: add-trip.tsx:972-978 sends loadingPointId/Name/Lat/Lng plus delivery coords, and TripFlowSheets.tsx:539-542 sends LP fields on start/edit loading.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/trips", "issue": "Server does not set adminId from the admin session. My first test run left adminId out by mistake, and the server stored the trips with adminId=null. They were invisible to the tenant (orphaned) until I soft-deleted them. The create path should set adminId from the actor when the caller is an admin, or from createdBy for supervisors and drivers."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Trips tab card (360px)", "issues": ["'Loading point not set → Achampet' needs about 220px but the route line is 209px wide, because of the right chevron column. Both texts get an ellipsis ('Loading point not…' / 'Acham…'). Fine at 390px. Option: use a shorter placeholder such as 'No loading point', or reduce the gap from 5 to 4."]},
+      {"screen": "Loading points data", "issues": ["Task's loading_points include names that are raw coordinates ('17.48581', '17.49068'), so cards show '17.49068 → Lake Scape'. Add Loading Point probably falls back to lat as the name when reverse-geocode fails. Use a readable fallback or ask the user for a name."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration_269_trip_loading_point.py",
+    "/app/backend/tests/iter269_db.py",
+    "/app/backend/tests/iter269_ui_setup.py",
+    "/app/test_reports/pytest/pytest_iter269.xml"
+  ],
+  "action_items": [
+    "Optional: set adminId on the server in POST /{collection} from the session actor (admin → me.id, supervisor/driver → createdBy) so tenantless trips can't be created.",
+    "Optional: make 'Loading point not set → <site>' fit at 360px (shorter placeholder or smaller gap).",
+    "Optional: stop saving coordinate strings as loading point names."
+  ],
+  "critical_code_review_comments": [
+    "Trip model (server.py:638-646) now has loadingPointId/Name, loadingLat/Lng, siteLat/Lng, deliveryLat/Lng and deliveryAddress. This fixes the root cause: Pydantic model_dump dropped the unknown keys on create.",
+    "trips.tsx:1414-1418 falls back to loadingPoints.find(id).name when loadingPointName is missing. Good.",
+    "make_crud create accepts a client-supplied adminId with no server default (see minor backend issue).",
+    "add-trip.tsx is 2670 lines and server.py is 5913 lines, well over the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Made 5 TEST_ trips for admin Task: siteLandmark TEST_Achampet_<ts>, TEST_NoLP_<ts> and TEST_Achampet, all gstTrip and with no DC used. Also 2 with adminId=null from a mistaken first run. All 7 were soft-deleted by id; DB check shows no live TEST_ trips. No seed or user data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/signin {phone, pin, deviceId:'e2e-test-device-1'}. The response IS the user object, with sessionToken at the top level. Always send adminId=<user id> on POST /api/trips, or the row is orphaned. DC 42 trip id is mvzc42p4-wgwzspj (LP Koti → Lake Scape). Koti loading point id is mvzc4ms8-9oqytio. iter269_ui_setup.py create/delete makes a visible Nov-2026 TEST_ trip with LP Koti.",
+  "rca_of_issue": "The Trip Pydantic model had no loading point or coordinate fields. On POST /api/trips, ModelCls(**body).model_dump() silently dropped them, so new trips never stored a loading point, and the card fell back to 'Loading point not set'. Fixed by adding the fields (verified). Old trips can't be recovered."
+}

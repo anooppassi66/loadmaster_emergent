@@ -1418,11 +1418,11 @@ export default function TripsScreen() {
                       "";
                     return (
                       <View style={styles.routeLine} testID={`trip-route-lines-${item.id}`}>
-                        <Ionicons name="location" size={14} color={colors.brand} />
+                        <Ionicons name="location" size={13} color={colors.brand} />
                         <Text style={[styles.routeText, styles.routeFrom, !lp && styles.routeMissing]} numberOfLines={1}>
                           {lp || "Loading point not set"}
                         </Text>
-                        <Ionicons name="arrow-forward" size={13} color={colors.muted} style={styles.routeArrow} />
+                        <Ionicons name="arrow-forward" size={12} color={colors.muted} style={styles.routeArrow} />
                         <Text
                           style={[styles.routeText, !item.siteLandmark && styles.routeMissing]}
                           numberOfLines={1}
@@ -2420,12 +2420,11 @@ const styles = StyleSheet.create({
   vehPillText: { fontSize: 11, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
   infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
   lineIcon: { alignSelf: "flex-start", marginTop: 2 },
-  routeLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
-  // Each side shrinks (with …) so both names stay on the one line.
-  routeText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
-  routeArrow: { marginHorizontal: 2, flexShrink: 0 },
-  // Loading point gives up space first so the site name stays readable.
-  routeFrom: { flexShrink: 3 },
+  routeLine: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: 18 },
+  // Both sides share the line and shrink equally (… only when needed).
+  routeText: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary },
+  routeArrow: { flexShrink: 0 },
+  routeFrom: { flexShrink: 1 },
   routeMissing: { color: colors.muted, fontStyle: "italic", fontWeight: "500", paddingRight: 2 },
   infoText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
   footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },

@@ -4685,3 +4685,4 @@ Small polish pass on top of the recent Trip Overview / Create-New-Trip work.
 - [DONE 2026-06] All Trips page redesign (truck avatar cards, day header pill, icon rows) + Trip details popup redesign (icon rows, pills, Net Profit banner) (iterations 265-266).
 - [DONE 2026-06] Trip card: QTY line under material (2dp, 3dp if stored), Loading Point / → Site on two lines with placeholders (iteration_267).
 - [DONE 2026-06] Trip card route: Loading Point → Site on ONE line (per user).
+- [FIXED 2026-06] Root cause: backend Trip model lacked loadingPointId/Name/Lat/Lng, siteLat/Lng, deliveryLat/Lng/Address -> POST /api/trips dropped them. Added fields. Trip card route line equal-shrink single line.

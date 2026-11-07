@@ -631,6 +631,19 @@ class Trip(BaseModel):
     # Edit Delivery keeps the original.
     completedAt: Optional[str] = None
     siteLandmark: Optional[str] = ""
+    # Loading point + map coordinates picked on Add Trip / Start Trip.
+    # Were missing from the model, so NEW trips silently lost them on
+    # create (only later edits kept them) → cards showed "Loading point
+    # not set" even when one was selected.
+    loadingPointId: Optional[str] = None
+    loadingPointName: Optional[str] = None
+    loadingLat: Optional[float] = None
+    loadingLng: Optional[float] = None
+    siteLat: Optional[float] = None
+    siteLng: Optional[float] = None
+    deliveryLat: Optional[float] = None
+    deliveryLng: Optional[float] = None
+    deliveryAddress: Optional[str] = None
     distanceKm: Optional[float] = None
     materialId: str
     materialName: Optional[str] = None
