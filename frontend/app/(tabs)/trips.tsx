@@ -1,7 +1,7 @@
 import { ConfirmPopup } from "../../src/ActionPopup";
 import { useTripExpenseDeleteNote } from "../../src/useTripExpenseDeleteNote";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   SectionList,
@@ -40,6 +40,7 @@ import { BillPhotoPreview, openTripPhotos, type PreviewPhoto } from "../../src/B
 import { tripRouteKm } from "../../src/TripDistanceRow";
 import { useAuth } from "../../src/auth";
 import Ionicons from "@react-native-vector-icons/ionicons";
+import MaterialCommunityIcons from "@react-native-vector-icons/material-design-icons";
 import { fullResync, pendingEntityIds, usePoll, useSyncedLoader } from "../../src/sync";
 import { ListSkeleton } from "../../src/ListSkeleton";
 import { useToast } from "../../src/Toast";
@@ -693,96 +694,138 @@ export default function TripsScreen() {
     const km =
       t.distanceKm != null && t.distanceKm > 0 ? t.distanceKm : tripRouteKm(t, loadingPoints);
     const pAmt = (t.purchaseQuantity || 0) * (t.purchaseRate || 0);
-    const topRows: [string, string][] = [];
-    const rows: [string, string][] = [];
     const vNum = veh?.number || t.vehicleNumber;
     const dName = drv?.name || t.driverName;
-    if (vNum) topRows.push(["Vehicle", vNum]);
-    if (dName) topRows.push(["Driver", dName]);
-    if (t.siteLandmark) topRows.push(["Site", t.siteLandmark]);
-    if (t.purchaseQuantity != null || t.purchaseRate != null)
-      rows.push(["Purchase", `QTY: ${t.purchaseQuantity ?? 0} × ${formatCurrency(t.purchaseRate ?? 0)} = ${formatCurrency(pAmt)}`]);
-    if (!isSupervisor && t.status !== "draft")
-      rows.push(["Sale", `QTY: ${t.quantity} × ${formatCurrency(t.rate)} = ${formatCurrency(t.amount)}`]);
     const expTotal = sheetExp?.total || 0;
-    rows.push([
-      "Expenses",
-      sheetExp ? `${formatCurrency(expTotal)}${sheetExp.count ? ` · ${sheetExp.count}` : ""}` : "…",
-    ]);
     // Net Profit = Sale − Purchase − linked Expenses (admin, approved trips).
     const showProfit = !isSupervisor && t.status !== "draft";
     const profit = +((t.amount || 0) - pAmt - expTotal).toFixed(2);
-    // Slip / Royalty / POD sit inside the same details card as plain
-    // label → value rows; the value opens the photo viewer.
-    const docRow = (
-      id: string,
+    // Icon · label on the left, value (or pill) on the right.
+    const detLine = (
+      key: string,
+      icon: string,
       label: string,
-      linkText: string,
-      field: "billPhoto" | "royaltyPhoto" | "podPhoto",
-    ) => (
-      <View key={id} style={styles.detRow}>
-        <Text style={styles.detLabel}>{label}</Text>
-        {t[field] ? (
-          <Pressable
-            testID={id}
-            hitSlop={10}
-            onPress={() => fromSheet(() => setPhotoView(openTripPhotos(t, field)))}
-            style={({ pressed }) => pressed && { opacity: 0.6 }}
-          >
-            <Text style={[styles.detValue, { color: colors.brand }]}>{linkText}</Text>
-          </Pressable>
-        ) : (
-          <Text
-            testID={`${id}-missing`}
-            style={[styles.detValue, field === "billPhoto" ? { color: colors.error } : { color: colors.muted }]}
-          >
-            {field === "billPhoto" ? "No Slip" : "—"}
-          </Text>
-        )}
-      </View>
-    );
-    const renderRow = ([k, v]: [string, string]) => (
-      <View key={k} style={styles.detRow}>
-        <Text style={styles.detLabel}>{k}</Text>
-        <Text style={styles.detValue} numberOfLines={1}>
-          {v}
+      value: React.ReactNode,
+      opts?: { testID?: string; onPress?: () => void; highlight?: boolean; mid?: string },
+    ) => {
+      const Wrap: any = opts?.onPress ? Pressable : View;
+      return (
+        <Wrap
+          key={key}
+          testID={opts?.testID}
+          onPress={opts?.onPress}
+          style={[styles.detRow, opts?.highlight && styles.detRowSale]}
+        >
+          <Ionicons name={icon as any} size={17} color={opts?.highlight ? colors.success : colors.muted} />
+          <Text style={[styles.detLabel, opts?.highlight && { color: colors.success }]}>{label}</Text>
+          <View style={styles.detValWrap}>
+            {opts?.mid ? <Text style={styles.detMid} numberOfLines={1}>{opts.mid}</Text> : null}
+            {typeof value === "string" ? (
+              <Text
+                style={[styles.detValue, opts?.highlight && { color: colors.success }]}
+                numberOfLines={1}
+              >
+                {value}
+              </Text>
+            ) : (
+              value
+            )}
+          </View>
+        </Wrap>
+      );
+    };
+    const pill = (text: string, tone: "brand" | "error", icon?: string) => (
+      <View style={[styles.detPill, tone === "error" && styles.detPillErr]}>
+        {icon ? <Ionicons name={icon as any} size={14} color={tone === "error" ? colors.error : colors.brand} /> : null}
+        <Text style={[styles.detPillText, tone === "error" && { color: colors.error }]} numberOfLines={1}>
+          {text}
         </Text>
       </View>
     );
+    const docLine = (
+      id: string,
+      icon: string,
+      label: string,
+      linkText: string,
+      field: "billPhoto" | "royaltyPhoto" | "podPhoto",
+    ) =>
+      t[field]
+        ? detLine(id, icon, label, pill(linkText, "brand", "eye-outline"), {
+            testID: id,
+            onPress: () => fromSheet(() => setPhotoView(openTripPhotos(t, field))),
+          })
+        : detLine(
+            id,
+            icon,
+            label,
+            field === "billPhoto" ? (
+              <View testID={`${id}-missing`}>{pill("No Slip", "error")}</View>
+            ) : (
+              <Text testID={`${id}-missing`} style={[styles.detValue, { color: colors.muted }]}>—</Text>
+            ),
+          );
     return (
       <View testID="trip-details-sheet">
         <View style={styles.detBox}>
-          {topRows.map(renderRow)}
-          {docRow("sheet-view-slip", "Slip", "View Photo", "billPhoto")}
-          {t.royaltyPhoto ? docRow("sheet-view-royalty", "Royalty", "View", "royaltyPhoto") : null}
-          {docRow("sheet-view-pod", "POD", "View", "podPhoto")}
-          {rows.map(renderRow)}
-          {km != null && km > 0 ? (
-            <Pressable
-              testID={`trip-route-${t.id}`}
-              onPress={() => fromSheet(() => setRouteInfo(t))}
-              style={styles.detRow}
-            >
-              <Text style={styles.detLabel}>Distance</Text>
-              <Text style={[styles.detValue, { color: colors.brand }]}>📏 {km} km ›</Text>
-            </Pressable>
-          ) : null}
-          {showProfit && sheetExp ? (
-            <View style={[styles.detRow, styles.detProfitRow]} testID="trip-sheet-net-profit">
-              <Text style={[styles.detLabel, { color: profit < 0 ? colors.error : colors.success }]}>
-                {profit < 0 ? "Loss" : "Net Profit"}
-              </Text>
-              <Text style={[styles.detValue, { fontSize: 15, color: profit < 0 ? colors.error : colors.success }]}>
-                {profit < 0 ? "−" : ""}
-                {formatCurrency(Math.abs(profit))}
-              </Text>
-            </View>
-          ) : null}
+          {vNum ? detLine("veh", "car-outline", "Vehicle", pill(vNum, "brand")) : null}
+          {dName ? detLine("drv", "person-outline", "Driver", dName) : null}
+          {t.loadingPointName ? detLine("lp", "location-outline", "Loading Point", t.loadingPointName) : null}
+          {t.siteLandmark ? detLine("site", "business-outline", "Site", t.siteLandmark) : null}
+          {docLine("sheet-view-slip", "document-text-outline", "Slip", "View Photo", "billPhoto")}
+          {t.royaltyPhoto ? docLine("sheet-view-royalty", "ribbon-outline", "Royalty", "View", "royaltyPhoto") : null}
+          {docLine("sheet-view-pod", "image-outline", "POD", "View", "podPhoto")}
         </View>
+        <View style={styles.detBox}>
+          {t.purchaseQuantity != null || t.purchaseRate != null
+            ? detLine("pur", "cart-outline", "Purchase", formatCurrency(pAmt), {
+                mid: `QTY: ${t.purchaseQuantity ?? 0} × ${formatCurrency(t.purchaseRate ?? 0)}`,
+              })
+            : null}
+          {!isSupervisor && t.status !== "draft"
+            ? detLine("sale", "cart-outline", "Sale", formatCurrency(t.amount), {
+                mid: `QTY: ${t.quantity} × ${formatCurrency(t.rate)}`,
+                highlight: true,
+              })
+            : null}
+          {detLine(
+            "exp",
+            "wallet-outline",
+            "Expenses",
+            sheetExp ? `${formatCurrency(expTotal)}${sheetExp.count ? ` · ${sheetExp.count}` : ""}` : "…",
+          )}
+          {km != null && km > 0
+            ? detLine("km", "trail-sign-outline", "Distance", pill(`${km} km  ›`, "brand"), {
+                testID: `trip-route-${t.id}`,
+                onPress: () => fromSheet(() => setRouteInfo(t)),
+              })
+            : null}
+        </View>
+        {showProfit && sheetExp ? (
+          <View
+            style={[styles.profitBanner, profit < 0 && { backgroundColor: "#FEF2F2", borderColor: "#FECACA" }]}
+            testID="trip-sheet-net-profit"
+          >
+            <Ionicons
+              name={profit < 0 ? "trending-down" : "trending-up"}
+              size={20}
+              color={profit < 0 ? colors.error : colors.success}
+            />
+            <Text style={[styles.profitLabel, { color: profit < 0 ? colors.error : colors.success }]}>
+              {profit < 0 ? "Loss" : "Net Profit"}
+            </Text>
+            <Text style={[styles.profitValue, { color: profit < 0 ? colors.error : colors.success }]}>
+              {profit < 0 ? "−" : ""}
+              {formatCurrency(Math.abs(profit))}
+            </Text>
+          </View>
+        ) : null}
         {createdInfo(t) ? (
-          <Text style={styles.detCreated} testID="trip-sheet-created">
-            Created by: {createdInfo(t)}
-          </Text>
+          <View style={styles.detCreatedRow}>
+            <Ionicons name="calendar-outline" size={13} color={colors.muted} />
+            <Text style={styles.detCreated} testID="trip-sheet-created">
+              Created by: {createdInfo(t)}
+            </Text>
+          </View>
         ) : null}
       </View>
     );
@@ -1175,7 +1218,7 @@ export default function TripsScreen() {
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           // Room so the last trip can scroll clear of the floating button.
-          paddingBottom: 96,
+          paddingBottom: 128,
         }}
         ListEmptyComponent={
           // Skeleton until the first fetch answers — the "No trips yet"
@@ -1224,18 +1267,19 @@ export default function TripsScreen() {
           const supApproved = isSupervisor && tripTab !== "draft";
           return (
             <View style={styles.sectionHeader} testID={`trips-section-${s.key}`}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sectionTitle}>{s.title}</Text>
-                <Text style={styles.sectionSub}>
+              <Ionicons name="calendar-outline" size={18} color={colors.brand} />
+              <Text style={styles.sectionTitle} numberOfLines={1}>{s.title}</Text>
+              <View style={styles.sectionPill}>
+                <Text style={styles.sectionSub} numberOfLines={1}>
                   {isSupervisor
                     ? tripTab === "draft"
-                      ? `${drafts} ${drafts === 1 ? "draft" : "drafts"} pending approval`
-                      : `${published} approved ${published === 1 ? "trip" : "trips"}`
-                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? `  ${drafts} pending` : ""}`}
+                      ? `${drafts} ${drafts === 1 ? "draft" : "drafts"}`
+                      : `${published} approved`
+                    : `${published} ${published === 1 ? "load" : "loads"}${drafts > 0 ? ` · ${drafts} pending` : ""}`}
                 </Text>
               </View>
               {!isSupervisor || supApproved ? (
-                <Text style={styles.sectionTotal}>
+                <Text style={styles.sectionTotal} numberOfLines={1}>
                   {formatCurrency(s.total)}
                 </Text>
               ) : null}
@@ -1301,126 +1345,141 @@ export default function TripsScreen() {
                   </View>
                 </View>
               ) : null}
-              <View style={styles.rowTop}>
-                <Text style={styles.custName} numberOfLines={2}>
-                  {cust?.name || item.customerName || "Unknown"}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.amount,
-                    isDraft && { color: "#92400E" },
-                  ]}
-                >
-                  {/* Drafts show the PURCHASE amount (qty × purchase rate)
-                      — the real money on the load — per user request. */}
-                  {formatCurrency(displayAmount)}
-                </Text>
-              </View>
-              {/* Compact card (Jun 2026): 3 lines only — customer + amount,
-                  DC/date/site, material + qty × rate with document icons.
-                  Vehicle, driver, distance, created-by and full document
-                  buttons live in the bottom sheet opened by tapping. */}
-              <View style={styles.rowMid}>
-                {item.dcNo ? (
-                  <Text style={styles.metaPill}>DC {formatDcNo(item.dcNo)}</Text>
-                ) : null}
-                {(() => {
-                  const raw =
-                    item.invoicedInInvoiceNumber ||
-                    (item.invoicedInInvoiceId
-                      ? invoiceNumberById[item.invoicedInInvoiceId]
-                      : "") ||
-                    "";
-                  if (!raw) return null;
-                  const digits = raw.replace(/\D/g, "");
-                  const short = digits
-                    ? String(parseInt(digits, 10)).padStart(3, "0")
-                    : raw;
-                  return (
-                    <Text style={styles.metaPill} testID={`trip-invoice-no-${item.id}`}>
-                      INV {short}
-                    </Text>
-                  );
-                })()}
-                {isDraft ? (
-                  <Text style={[styles.metaPill, styles.metaPillMuted]}>{draftHasSale ? "Sale" : "Purchase"}</Text>
-                ) : null}
-                <View style={styles.metaItem}>
-                  <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-                  <Text style={styles.meta}>{formatDate(item.date)}</Text>
+              <View style={styles.cardRow}>
+                <View style={[styles.truckAvatar, isDraft && { backgroundColor: "#FEF3C7" }]}>
+                  <MaterialCommunityIcons name="truck" size={22} color={isDraft ? "#92400E" : colors.brand} />
                 </View>
-                {item.siteLandmark ? (
-                  <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
-                    <Ionicons name="business-outline" size={12} color={colors.muted} />
-                    <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={1}>
-                      {item.siteLandmark}
+                <View style={styles.cardBody}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.custName} numberOfLines={1}>
+                      {cust?.name || item.customerName || "Unknown"}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.amount, isDraft && { color: "#92400E" }]}
+                    >
+                      {/* Drafts show the PURCHASE amount (qty × purchase rate). */}
+                      {formatCurrency(displayAmount)}
                     </Text>
                   </View>
-                ) : null}
-              </View>
-              <View style={styles.compactLine}>
-                <Text style={styles.compactMat} numberOfLines={2}>
-                  <Text style={styles.compactMatName}>
-                    {mat?.name || item.materialName || "⚠ Fix material"}
-                  </Text>
-                  <Text style={styles.compactQty}>{`  (QTY: ${displayQty} × ${formatCurrency(Number(displayRate) || 0)})`}</Text>
-                </Text>
-                <View style={styles.docIcons}>
-                  {item.billPhoto ? (
-                    <Pressable
-                      testID={`trip-weigh-slip-${item.id}`}
-                      onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
-                      accessibilityLabel="View Slip"
-                    >
-                      <Ionicons name="document-text-outline" size={15} color={colors.brand} />
-                    </Pressable>
-                  ) : (
-                    <View testID={`trip-miss-slip-${item.id}`} style={[styles.docIcon, styles.docIconMiss]}>
-                      <Ionicons name="alert-circle-outline" size={15} color={colors.error} />
+                  <View style={styles.rowMid}>
+                    {item.dcNo ? (
+                      <Text style={styles.metaPill} numberOfLines={1}>DC {formatDcNo(item.dcNo)}</Text>
+                    ) : null}
+                    {(() => {
+                      const vNum = vehicles.find((v) => v.id === item.vehicleId)?.number || item.vehicleNumber;
+                      return vNum ? (
+                        <View style={styles.vehPill}>
+                          <MaterialCommunityIcons name="truck-outline" size={13} color={colors.brand} />
+                          <Text style={styles.vehPillText} numberOfLines={1}>{vNum}</Text>
+                        </View>
+                      ) : null;
+                    })()}
+                    {(() => {
+                      const raw =
+                        item.invoicedInInvoiceNumber ||
+                        (item.invoicedInInvoiceId ? invoiceNumberById[item.invoicedInInvoiceId] : "") ||
+                        "";
+                      if (!raw) return null;
+                      const digits = raw.replace(/\D/g, "");
+                      const short = digits ? String(parseInt(digits, 10)).padStart(3, "0") : raw;
+                      return (
+                        <Text style={styles.metaPill} numberOfLines={1} testID={`trip-invoice-no-${item.id}`}>
+                          INV {short}
+                        </Text>
+                      );
+                    })()}
+                    {isDraft ? (
+                      <Text style={[styles.metaPill, styles.metaPillMuted]}>{draftHasSale ? "Sale" : "Purchase"}</Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.infoLine}>
+                    <Ionicons name="cube-outline" size={14} color={colors.muted} />
+                    <Text style={styles.compactMat} numberOfLines={1}>
+                      <Text style={styles.compactMatName}>
+                        {mat?.name || item.materialName || "⚠ Fix material"}
+                      </Text>
+                      <Text style={styles.compactQty}>{`  QTY: ${displayQty} × ${formatCurrency(Number(displayRate) || 0)}`}</Text>
+                    </Text>
+                  </View>
+                  {item.loadingPointName || item.siteLandmark ? (
+                    <View style={styles.infoLine}>
+                      <Ionicons name="location" size={14} color={colors.brand} />
+                      <Text style={styles.infoText} numberOfLines={1}>
+                        {[item.loadingPointName, item.siteLandmark].filter(Boolean).join("  →  ")}
+                      </Text>
                     </View>
-                  )}
-                  {item.royaltyPhoto ? (
-                    <Pressable
-                      testID={`trip-royalty-${item.id}`}
-                      onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
-                      accessibilityLabel="View Royalty"
-                    >
-                      <Ionicons name="ribbon-outline" size={15} color={colors.brand} />
-                    </Pressable>
                   ) : null}
-                  {item.podPhoto ? (
-                    <Pressable
-                      testID={`trip-pod-${item.id}`}
-                      onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
-                      accessibilityLabel="View POD"
-                    >
-                      <Ionicons name="checkmark-done-outline" size={15} color={colors.success} />
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-              {(() => {
-                const c = createdInfo(item);
-                return c ? (
-                  <View style={styles.createdLine} testID={`trip-created-${item.id}`}>
-                    <Ionicons
-                      name={c.includes(" · ") ? "person-circle-outline" : "time-outline"}
-                      size={13}
-                      color={colors.muted}
-                    />
-                    <Text style={styles.createdText} numberOfLines={1}>
-                      {c}
-                    </Text>
+                  <View style={styles.infoLine}>
+                    {(() => {
+                      const c = createdInfo(item);
+                      const who =
+                        drivers.find((d) => d.id === item.driverId)?.name ||
+                        item.driverName ||
+                        (c.includes(" · ") ? c.split(" · ")[0] : "");
+                      const dt = item.createdAt ? new Date(item.createdAt) : null;
+                      const time =
+                        dt && !isNaN(dt.getTime())
+                          ? `${String(((dt.getHours() + 11) % 12) + 1).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")} ${dt.getHours() < 12 ? "AM" : "PM"}`
+                          : "";
+                      return (
+                        <View style={styles.footLeft} testID={`trip-created-${item.id}`}>
+                          <Ionicons name="person-circle-outline" size={15} color={colors.muted} />
+                          <Text style={styles.infoText} numberOfLines={1}>
+                            {who || "—"}
+                          </Text>
+                          {time ? (
+                            <>
+                              <View style={styles.footSep} />
+                              <Text style={styles.footTime} numberOfLines={1}>{time}</Text>
+                            </>
+                          ) : null}
+                        </View>
+                      );
+                    })()}
+                    <View style={styles.docIcons}>
+                      {item.billPhoto ? (
+                        <Pressable
+                          testID={`trip-weigh-slip-${item.id}`}
+                          onPress={() => setPhotoView(openTripPhotos(item, "billPhoto"))}
+                          hitSlop={8}
+                          style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                          accessibilityLabel="View Slip"
+                        >
+                          <Ionicons name="document-text-outline" size={14} color={colors.brand} />
+                        </Pressable>
+                      ) : (
+                        <View testID={`trip-miss-slip-${item.id}`} style={[styles.docIcon, styles.docIconMiss]}>
+                          <Ionicons name="alert-circle-outline" size={14} color={colors.error} />
+                        </View>
+                      )}
+                      {item.royaltyPhoto ? (
+                        <Pressable
+                          testID={`trip-royalty-${item.id}`}
+                          onPress={() => setPhotoView(openTripPhotos(item, "royaltyPhoto"))}
+                          hitSlop={8}
+                          style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                          accessibilityLabel="View Royalty"
+                        >
+                          <Ionicons name="ribbon-outline" size={14} color={colors.brand} />
+                        </Pressable>
+                      ) : null}
+                      {item.podPhoto ? (
+                        <Pressable
+                          testID={`trip-pod-${item.id}`}
+                          onPress={() => setPhotoView(openTripPhotos(item, "podPhoto"))}
+                          hitSlop={8}
+                          style={({ pressed }) => [styles.docIcon, pressed && { opacity: 0.7 }]}
+                          accessibilityLabel="View POD"
+                        >
+                          <Ionicons name="checkmark-done-outline" size={14} color={colors.success} />
+                        </Pressable>
+                      ) : null}
+                    </View>
                   </View>
-                ) : null;
-              })()}
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} style={{ alignSelf: "center" }} />
+              </View>
             </Pressable>
             </NewTripHighlight>
           );
@@ -2299,11 +2358,49 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    borderRadius: 18,
+    paddingHorizontal: 12,
     paddingVertical: 12,
-    marginBottom: spacing.sm,
+    marginBottom: 10,
+    shadowColor: "#1E3A8A",
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
   },
+  cardRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  truckAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandTertiary,
+  },
+  cardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
+    paddingLeft: 10,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.divider,
+  },
+  vehPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.brandTertiary,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    flexShrink: 1,
+  },
+  vehPillText: { fontSize: 11, fontWeight: "800", color: colors.brand, letterSpacing: 0.3 },
+  infoLine: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 },
+  infoText: { flexShrink: 1, fontSize: 12.5, fontWeight: "600", color: colors.onSurfaceSecondary },
+  footLeft: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
+  footSep: { width: 1, height: 12, backgroundColor: colors.border },
+  footTime: { flexShrink: 0, fontSize: 12, fontWeight: "600", color: colors.muted },
   cardDraft: {
     borderColor: "#FDE68A",
     backgroundColor: "#FFFBEB",
@@ -2330,14 +2427,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: 4,
   },
-  compactMat: { flex: 1, minWidth: 0, fontSize: 13, color: colors.onSurfaceSecondary, fontWeight: "600" },
-  compactMatName: { fontWeight: "800", color: colors.brandPrimary },
-  compactQty: { fontFamily: monoFont, fontSize: 12, fontWeight: "600", color: colors.muted },
+  compactMat: { flex: 1, minWidth: 0, fontSize: 12.5, color: colors.onSurfaceSecondary, fontWeight: "600" },
+  compactMatName: { fontWeight: "700", color: colors.onSurface },
+  compactQty: { fontFamily: monoFont, fontSize: 11, fontWeight: "600", color: colors.muted },
   docIcons: { flexDirection: "row", gap: 6 },
   docIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.brandTertiary,
@@ -2346,24 +2443,56 @@ const styles = StyleSheet.create({
   detBox: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
+    borderRadius: 14,
     paddingHorizontal: spacing.md,
     paddingVertical: 4,
     marginTop: spacing.sm,
+    backgroundColor: colors.surface,
   },
   detRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 7,
-    gap: spacing.sm,
+    paddingVertical: 5,
+    gap: 10,
+    minHeight: 36,
   },
-  detLabel: { fontSize: 12, fontWeight: "700", color: colors.muted },
-  detValue: { fontSize: 13, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
-  detProfitRow: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: 2 },
-  detCreated: { fontSize: 11, fontStyle: "italic", color: colors.muted, marginTop: spacing.sm },
-  createdLine: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
-  createdText: { flex: 1, fontSize: 11, color: colors.muted, fontWeight: "600" },
+  detRowSale: {
+    backgroundColor: colors.successBg,
+    marginHorizontal: -spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  detLabel: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  detValWrap: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  detMid: { flexShrink: 1, fontSize: 11, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
+  detValue: { fontSize: 13.5, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
+  detPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: colors.brandTertiary,
+    flexShrink: 1,
+  },
+  detPillErr: { backgroundColor: "#FEF2F2" },
+  detPillText: { fontSize: 12.5, fontWeight: "800", color: colors.brand },
+  profitBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    backgroundColor: colors.successBg,
+  },
+  profitLabel: { flex: 1, fontSize: 15, fontWeight: "800" },
+  profitValue: { fontFamily: monoFont, fontSize: 18, fontWeight: "900" },
+  detCreatedRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
+  detCreated: { flex: 1, fontSize: 11, fontStyle: "italic", color: colors.muted },
   metaPillMuted: {
     backgroundColor: "#FEF3C7",
     color: "#92400E",
@@ -2494,40 +2623,47 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 6,
     paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.md,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-    borderBottomColor: colors.border,
-    borderBottomWidth: 1,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    marginTop: spacing.xs,
   },
   sectionTitle: {
-    fontSize: 15,
+    flexShrink: 1,
+    fontSize: 14,
     fontWeight: "800",
     color: colors.onSurface,
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
+  },
+  sectionPill: {
+    backgroundColor: colors.brandTertiary,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    flexShrink: 1,
   },
   sectionSub: {
-    marginTop: 2,
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.muted,
+    fontSize: 10.5,
+    fontWeight: "800",
+    color: colors.brand,
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
   sectionTotal: {
+    marginLeft: "auto",
+    flexShrink: 0,
     fontFamily: monoFont,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: "800",
     color: colors.brand,
   },
   rowTop: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
+    alignItems: "center",
+    gap: spacing.sm,
   },
-  custName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: "800", color: colors.onSurface },
+  custName: { flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: "800", color: colors.onSurface, textTransform: "uppercase", letterSpacing: 0.2 },
   amount: {
     fontFamily: monoFont,
     fontSize: 15,
@@ -2539,12 +2675,12 @@ const styles = StyleSheet.create({
   rowMid: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    marginTop: 4,
+    gap: 6,
   },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   meta: { fontSize: 11, color: colors.muted },
   metaPill: {
+    flexShrink: 0,
     fontSize: 10,
     fontWeight: "700",
     color: colors.onSurfaceSecondary,

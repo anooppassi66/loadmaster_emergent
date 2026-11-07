@@ -1,0 +1,22 @@
+{
+  "summary": "Read-only retest of the iteration_265 bugs on the All Trips page (/trips) and trip popup, logged in as admin 6363636363 at 360x780 and 390x844. All 4 bugs are fixed. (1) Day headers at 360 show in full: 'Sun, 01/11/2026 | 9 LOADS | ₹1,61,072.50' on NON-GST; '₹74,596.25' and '₹1,29,630.00' on GST. No header text overflows. (2) Card trip-row-tmvzilqm46t75o6: 'DC 46' (44px) and 'INV 004' (55px) are on one line at 16px height. Only the vehicle pill shrinks ('TS31TA05…', 71 vs 65), as intended. (3) All 10 footer times are on one line (15px); only the driver name cuts off with '…'. (4) The QTY line is fine: 20 of 21 cards show the rate in full. Popup at 360x780: on the worst case (mvzc42p4-wgwzspj, which has Loading Point + Distance rows), View Ledger/Edit sit at y=720–760 and the GST trip popup is the same. Both are visible without scrolling. List bottom padding (128): when scrolled to the bottom, the last card's doc icon (y=510–538) is well clear of the FAB (y=633–673) on both NON-GST and GST. Regression at 390x844 passed: no unintended overflow; the popup buttons are at y=784–824; sheet-view-slip opens trips-bill-preview; trip-edit goes to /add-trip?editId=tmvzjzqmwidjvkb; trip-open-ledger goes to /customer/mvrxc8ul-06t2toh; trip-route-<id> opens trip-route-popup. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Trip card QTY line (compactMat)", "issue": "At 360px, a quantity with 3 decimals (GST trip tmvznmoyeebt1id: 'Robo Sand QTY: 23.699 × ₹750.00') is cut off by 6px (scrollWidth 195 vs clientWidth 189), so the end of the rate shows as '…'. All other cards fit. Optional fix: drop '.00' from whole-number rates.", "testID": "trip-row-tmvznmoyeebt1id", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/r360_list.png", "/app/.screenshots/r360_card.png", "/app/.screenshots/p360_route.png", "/app/.screenshots/p360_gst.png", "/app/.screenshots/b360_nongst.png", "/app/.screenshots/b360_gst.png", "/app/.screenshots/r390_list.png", "/app/.screenshots/p390.png", "/app/.screenshots/p390_slip.png"],
+  "action_items": ["Optional (LOW): stop 3-decimal QTY values from cutting off the rate at 360px, e.g. drop '.00' from whole-number rates."],
+  "critical_code_review_comments": ["trips.tsx is still 2,767 lines. Consider splitting out TripCard, DaySectionHeader and TripDetailsSheet."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the retested items pass (1 LOW edge case noted)"},
+  "seed_data_creation": "None. Read-only test; the edit screen was opened but not saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Tab testIDs are trips-tab-non_gst, trips-tab-gst and trips-tab-all. Log in with testIDs login-phone, login-pin and login-submit, after setting localStorage gsm:device_id=e2e-test-device-1. The list has contentContainerStyle paddingBottom 128.",
+  "rca_of_issue": ""
+}

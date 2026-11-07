@@ -1,0 +1,43 @@
+{
+  "summary": "Read-only frontend test of the redesigned All Trips page (/trips) and trip details popup, logged in as admin 6363636363. Tested at 360x780 and 390x844 on the NON-GST and GST tabs. At 390 everything renders cleanly. Card lines, day headers and the popup show no overflow, and long customer names cut off with '…' as designed. At 360 there are 4 layout bugs: (1) the day header cuts off the date, the 'N LOADS' pill and the total once the day total is about ₹70k or more; (2) on cards with DC + vehicle + INV pills, the DC and INV pills wrap onto 2 lines and the vehicle number is cut off; (3) the time in the card footer wraps onto 2 lines and the driver name is cut off; (4) the rate at the end of the QTY line is cut off. All popup behaviour passed: the rows match the spec, sheet-view-slip/-missing, sheet-view-pod/-missing and trip-route-<id> each open the right popup, the trip-sheet-net-profit banner and the created-by line show, trip-edit goes to /add-trip?editId=<id> and trip-open-ledger goes to /customer/<id>. Tapping the card doc icons (trip-weigh-slip-<id>, trip-pod-<id>) opens the photo preview without opening the popup, and no stray tap goes through when the preview closes. No console errors. The admin tenant has no draft trips and this was a read-only test, so the draft pill, amber avatar and the draft popup actions (Approve/Edit/Delete) were only checked in the code, not in the browser.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/signin", "issue": "SECURITY (outside the scope of this UI test): the sign-in response includes the user's bcrypt 'pinHash' (seen in the response for 6363636363). Remove pinHash (and plaintext pin) from the response.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Day section header (renderSectionHeader ~1262)", "issue": "At 360px, when the day total is about ₹70k or more, the header overflows and 3 parts get cut off. Sun 01/11 NON-GST: title 'Sun, 01/11/20…' (scrollWidth 117 vs clientWidth 114), pill '9 LOA…', total '₹1,61,072.…' (93 vs 91). GST tab: total '₹1,29,630.00' (99 vs 95); even '₹74,596.25' is short by 1px (83 vs 82) and its title by 2px (124 vs 122). Space needed: icon 18 + title about 120 + pill about 66 + total 93–99 + 4 gaps of 8 (the empty flex:1 spacer View adds a 2nd gap) + padding 8 = 337–343px, but only 328px is available. Root cause: sectionTotal has no flexShrink:0, and the spacer View wastes 8px of gap. Fix: remove the spacer and give sectionTotal marginLeft:'auto' and flexShrink:0; cut the gap to 6; use font 14 for the title and total (or drop the trailing '.00' from the day total).", "testID": "trips-section-<date>", "priority": "HIGH"},
+      {"component": "Trip card pill row (rowMid ~1366)", "issue": "At 360px, on cards with DC + vehicle + INV pills (e.g. trip-row-tmvzilqm46t75o6), 'DC 46' and 'INV 004' wrap onto 2 lines (text height 28px instead of 16px) and the vehicle number is cut off ('TS31TA05…', 71 vs 68). Root cause: the metaPill Text has no numberOfLines={1} and no flexShrink:0, and rowMid does not wrap. Fix: add numberOfLines={1} and flexShrink:0 to the DC and INV pills and let only vehPill shrink, or add flexWrap:'wrap' to rowMid.", "testID": "trip-invoice-no-<id>", "priority": "HIGH"},
+      {"component": "Trip card footer (driver | time + doc icons ~1414)", "issue": "At 360px, on cards with 2 doc icons (slip/miss-slip + POD), the time wraps onto 2 lines ('06:48 / AM', height 30px instead of 15px) and the driver name is cut off ('Param…', 60 vs 54). Seen on trip-row-tmw1r86d1pzaglm, tmvzjzqmwidjvkb and mvzc42p4-wgwzspj. Root cause: footTime has no numberOfLines={1} and no flexShrink:0. Fix: give footTime numberOfLines={1} and flexShrink:0, and let the driver name be the part that shrinks.", "testID": "trip-created-<id>", "priority": "MEDIUM"},
+      {"component": "Trip card QTY line (~1397)", "issue": "At 360px, when the material name is 'Robo Sand', the rate is cut off: 'Robo Sand QTY: 23.9 × ₹750.…'. The rate is key information. Fix: drop the '.00' decimals for whole-number rates or use a slightly smaller font for the QTY text. It shows in full at 390.", "testID": "trip-row-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "trip-row-sheet at 360x780", "issues": ["On trips that have both Loading Point and Distance rows, the View Ledger/Edit buttons start below the visible area (button top at about 748px, bottom about 788px, screen height 780). The user has to scroll inside the popup to reach them. Consider pinning the action row below the scroll area (as is done for Cancel).", "The FAB 'Add New Trip' sits on top of the doc icons of a card near the bottom of the list (icon at y=628 under the FAB at about y=633–673). A tap there opened Add Trip instead of the photo preview. The list needs bottom padding of at least the FAB height plus 16px so the last card can scroll clear of it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/t360_list.png", "/app/.screenshots/t390_list.png", "/app/.screenshots/s360_sheet.png", "/app/.screenshots/s390.png", "/app/.screenshots/g360.png"],
+  "action_items": [
+    "Fix the day header overflow at 360: remove the spacer View, give sectionTotal flexShrink:0 and marginLeft:'auto', cut the gap to 6, use font 14 for the title and total.",
+    "Fix the card pills: add numberOfLines={1} and flexShrink:0 to the DC and INV pills (styles.metaPill), and let only vehPill shrink (or wrap rowMid).",
+    "Fix the footer time: add numberOfLines={1} and flexShrink:0 to footTime.",
+    "Optional: stop the QTY rate from being cut off at 360 (drop the '.00' decimals or use a smaller font).",
+    "Optional: pin the popup action row so View Ledger/Edit show without scrolling at 360x780; add bottom padding to the list so the FAB does not cover the doc icons on the last card.",
+    "Security: remove pinHash from the POST /api/signin response."
+  ],
+  "critical_code_review_comments": [
+    "trips.tsx is 2,766 lines, far over the 700-line limit. Split out TripCard, DaySectionHeader and TripDetailsSheet (renderTripDetails) into separate components.",
+    "renderItem runs customers.find, materials.find, vehicles.find and drivers.find on every row render. Memoise id→entity maps.",
+    "The draft card and draft popup code paths (amber avatar #FEF3C7, draft pill, Approve/Edit/Delete actions) look correct in the code but were not run in the browser because no draft data exists."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "about 80%: all popup and doc-icon flows pass, 390 layout passes, 4 layout bugs at 360"},
+  "seed_data_creation": "None. Read-only test; no data was created, edited or deleted. The edit form was opened but not saved.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Base URL https://customer-trips.preview.emergentagent.com. Set localStorage gsm:device_id=e2e-test-device-1, then log in at /login with 6363636363 / 2288 (the profile name shows as 'Ravindar'). Default tab is NON-GST; tap trips-tab-gst for GST trips. Useful trips: tmvzjzqmwidjvkb (slip + POD), mvzc42p4-wgwzspj (no slip, POD, 15.4 km route), tmvyyrcdglcowe3 (no slip, no POD), tmvzilqm46t75o6 (DC + vehicle + INV pills, shows the pill-wrap bug), tmvyyhl3ao662na (GST tab, long name 'Ramya Krishnan Krishna'). The admin tenant has no draft trips. Before tapping a card, scroll it to the centre with scrollIntoView({block:'center'}) so the FAB does not catch the tap. Measure overflow by comparing scrollWidth to clientWidth on the leaf text divs.",
+  "rca_of_issue": "At 360 the card body is only about 209px wide (card 328 − padding 24 − avatar 44 − gap 10 − divider/padding 11 − chevron 18 − gap 10). Text nodes without numberOfLines={1} and flexShrink:0 (metaPill, footTime) wrap instead of keeping their size. The section header has no element that is allowed to absorb the shortfall."
+}
