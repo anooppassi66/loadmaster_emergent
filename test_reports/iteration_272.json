@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the redesigned invoice item cards in quote.tsx. Logged in as admin Task (6363636363/2288). EDIT test on INV-087 (inv-mvzo71hg, 2 lines) at 360x780. Collapsed cards are 66px high with a 16px radius and shadow rgba(30,58,138,0.05) 0 2px 8px. Each shows the drag handle (40x44), a 34px numbered circle (tinted #EFF6FF, solid brand #2563EB when open), the name on 1 line, 'QTY 23.699 × ₹750' below it, the amount on the right (fully visible, no clipping) and a chevron. No child element overflows the card. Tapping quote-line-1-header opens that card (mat/desc/qty/rate fields show) and keeps line 0 closed. The up/down/remove tools appear only on the open card: down is aria-disabled on the last item and up on the first. Collapsing hides the tools again. Delete opens the 'Delete this item?' popup with the item details. Cancel keeps the line and totals stay the same (Sub 37,199.25 / CGST 929.98 / SGST 929.98 / Total ₹39,059.21). The invoice was NOT saved. CREATE test (/quote?type=invoice) at 390x844 and 360x780. A long TEST_ material name ellipsizes on both the name and QTY lines, while a huge amount ₹1,23,45,55,454.32 stays fully visible. quote-add-line adds item #2, opens it and closes #1. Totals update correctly. Move-down swaps the items and the moved item stays open. Delete -> Delete removes the line and totals become 200/5/5/210. With only one line left the delete tool is hidden (minimum 1 item). The Add another item button is 46px, dashed 1.5px brand border, tinted bg, radius 14. The local draft key gsm:formDraft:quote:invoice created by the test was removed. No functional regressions.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "quote.tsx item card", "issues": [
+        "Move up/down/delete tool buttons are 40x36 (lineIconBtn). This is under the 44pt guideline. hitSlop 6 makes the tap area about 52x48, so this is minor.",
+        "Very large amounts (e.g. ₹1,23,45,55,454.32) shrink the name column to about 81px at 390 and less at 360, because amount is flexShrink:0. Real amounts (₹17,774.25 / ₹19,425.00) leave plenty of space. Cosmetic only."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/edit360_collapsed.png", ".screenshots/edit360_open1.png", ".screenshots/edit360_delconfirm.png", ".screenshots/create390_collapsed.png", ".screenshots/create390_moved.png", ".screenshots/create360_long.png"],
+  "action_items": [
+    "Optional: raise lineIconBtn height to 40-44 for visible touch-target compliance."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1857 lines (>700). Consider extracting the line card into its own component (e.g. QuoteLineCard).",
+    "lineFooter View is rendered even when lines.length===1 (empty row). Harmless, but it could be skipped."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No invoices saved. Temporary local draft removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login via /login after setting localStorage gsm:device_id=e2e-test-device-1. Task's 2-line invoice: /quote?editId=inv-mvzo71hg (INV-087, Robo Sand + 20MM, total ₹39,059.21). Card testIDs: quote-line-{i}-header, -amount, -drag, -up, -down, quote-remove-line-{i}, quote-add-line. The delete popup buttons are the texts 'Cancel'/'Delete'. Creating an invoice stores the draft in localStorage gsm:formDraft:quote:invoice."
+}

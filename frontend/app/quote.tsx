@@ -1122,7 +1122,6 @@ export default function QuoteScreen() {
               <View style={[styles.lineCard, open && styles.lineCardOpen]}>
                 <View style={styles.lineHeader}>
                   {handle}
-                  <Text style={styles.lineIdx}>#{idx + 1}</Text>
                   <Pressable
                     testID={`quote-line-${idx}-header`}
                     onPress={() => setOpenIdx(open ? null : idx)}
@@ -1130,23 +1129,24 @@ export default function QuoteScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ expanded: open }}
                   >
-                    <View style={styles.lineIconWrap}>
-                      <Ionicons name="cube-outline" size={18} color={colors.brandPrimary} />
+                    {/* Numbered circle replaces the separate "#n" + cube icon. */}
+                    <View style={[styles.lineIconWrap, open && styles.lineIconWrapOpen]}>
+                      <Text style={[styles.lineIdx, open && { color: colors.onBrand }]}>{idx + 1}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.lineName}>
+                      <Text style={styles.lineName} numberOfLines={1}>
                         {l.name.trim() || "Select material"}
                       </Text>
                       <View style={styles.lineSubRow}>
-                        <Text style={styles.lineSub}>
-                          {`${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
+                        <Text style={styles.lineSub} numberOfLines={1}>
+                          {`QTY ${l.qty || 0}\u00A0×\u00A0₹${l.rate || 0}`}
                         </Text>
                         {taxBad && !open ? <Ionicons name="alert-circle" size={16} color={colors.error} /> : null}
-                        <Text style={styles.lineHeadAmt} numberOfLines={1} adjustsFontSizeToFit testID={`quote-line-${idx}-amount`}>
-                          ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        </Text>
                       </View>
                     </View>
+                    <Text style={styles.lineHeadAmt} numberOfLines={1} testID={`quote-line-${idx}-amount`}>
+                      ₹{amt.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </Text>
                     <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
                   </Pressable>
                 </View>
@@ -1266,7 +1266,9 @@ export default function QuoteScreen() {
                 </View>
                 ) : null}
                 <View style={styles.lineFooter}>
-                  {lines.length > 1 ? (
+                  {/* Move / delete tools appear only on the open item so the
+                      collapsed list stays clean. */}
+                  {open && lines.length > 1 ? (
                     <View style={styles.lineHeadActions}>
                       <Pressable
                         testID={`quote-line-${idx}-up`}
@@ -1633,13 +1635,19 @@ const styles = StyleSheet.create({
   bosBadgeText: { fontSize: 11, fontWeight: "800", color: colors.brandPrimary, letterSpacing: 0.4 },
   lineCard: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginBottom: 10,
+    shadowColor: "#1E3A8A",
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  lineCardOpen: { borderColor: colors.brandPrimary },
+  lineCardOpen: { borderColor: colors.brandPrimary, borderWidth: 1.5 },
   lineHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1648,32 +1656,32 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    minHeight: 48,
+    gap: 10,
+    minHeight: 52,
   },
   lineIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceTertiary,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.brandTertiary,
     alignItems: "center",
     justifyContent: "center",
   },
-  lineName: { fontSize: 15, fontWeight: "800", color: colors.onSurface },
-  lineSubRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
-  lineSub: { flex: 1, fontSize: 12, fontWeight: "600", color: colors.onSurfaceSecondary, fontFamily: monoFont },
+  lineIconWrapOpen: { backgroundColor: colors.brandPrimary },
+  lineName: { fontSize: 14.5, fontWeight: "800", color: colors.onSurface },
+  lineSubRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+  lineSub: { flexShrink: 1, fontSize: 12, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
   lineBody: {
-    marginTop: spacing.sm,
+    marginTop: 4,
     paddingTop: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  lineFooter: { flexDirection: "row", justifyContent: "flex-end", marginTop: 4 },
+  lineFooter: { flexDirection: "row", justifyContent: "flex-end" },
   lineIdx: {
     fontSize: 13,
     fontWeight: "900",
     color: colors.brandPrimary,
-    marginRight: spacing.sm,
   },
   unbilledNote: {
     flexDirection: "row",
@@ -1726,12 +1734,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     textAlign: "right",
     fontFamily: monoFont,
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "900",
     color: colors.brandPrimary,
   },
-  lineHeadActions: { flexDirection: "row", alignItems: "center" },
-  lineIconBtn: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  lineHeadActions: { flexDirection: "row", alignItems: "center", gap: 4 },
+  lineIconBtn: { width: 44, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceSecondary },
   taxToggle: {
     flexDirection: "row",
     alignItems: "center",
@@ -1750,11 +1758,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
-    borderRadius: radius.md,
+    minHeight: 46,
+    borderRadius: 14,
     borderStyle: "dashed",
     borderWidth: 1.5,
     borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
     marginBottom: spacing.md,
   },
   addLineText: {
