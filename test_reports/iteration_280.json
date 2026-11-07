@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test at 390px, logged in as admin Task 6363636363/2288. ALL 6 requested flows PASS. (1) View PDF on an unsaved new quote (Twins, 10x100) opened the in-app full-screen modal titled 'Quote QT-011'. The iframe shows QUOTATION #QT-011 with CGST 2.5% + SGST 2.5% and a total of 1,050. There was no error toast, and the old 'Save Quote PDF first' text never appeared. Zero POST/PUT/PATCH /api requests were made during the preview, and the API quote count stayed at 24. quote-preview-close returned to /quote with every field intact (material, qty, rate, notes, total, number). (2) The preview footer shows a green 'Share on WhatsApp' button (ledger-pdf-share-btn). Clicking it opened a popup (wa.me → api.whatsapp.com/send?phone=91<customer phone>&text=*PRASARA AGGREGATES — Quote* Quote #: QT-011 … Bill To Twins Canduer …). (3) Save Quote PDF showed the toast 'Quote QT-011 saved' and moved to /quotes, with the new quote first in the list. This worked both on direct entry to /quote, where dismissTo fell back to /quotes and browser back then went to /, and from /quotes → qh-new-quote, where QT-012 ended up on top. (4) View PDF with no customer showed the toast 'Please add a Bill To (customer)'. (5) The non-GST customer Gopi gave a preview with Sub Total + Total 1,000 and no CGST/SGST/IGST. The GST customer Twins had CGST and SGST. (6) /quote?type=invoice shows 'Create Invoice' with INV-094 and only the Save as Draft / Save as Sent buttons (no View PDF or Save Quote PDF). In-app invoice preview in /quotes-history (INV-091) shows 'Record Payment' + 'Share to Customer'. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/iter279_inspect.py"],
+  "action_items": [
+    "None blocking.",
+    "Optional: on the /quotes page, previewing a QUOTE (qh-preview-<id>) shows no footer at all, because PreviewFooterActions only renders for documentType==='invoice' (QuotesList.tsx:1609). The new Get Quote preview does have a 'Share on WhatsApp' footer. Consider adding the same footer to saved-quote previews for consistency."
+  ],
+  "critical_code_review_comments": [
+    "quote.tsx is 1890 lines, far over the 700-line guideline. Split out the footer/actions, line items, and buildPayload.",
+    "The preview number is the peeked counter (typedNumber, quote.tsx:615). If another user saves a quote between preview and save, the saved number can differ from the previewed one. This is acceptable, but worth knowing.",
+    "previewOnly falls back to the literal 'QT' as the number if both the peek and the offline-derived number failed (quote.tsx:615). This is an edge case only.",
+    "onViewPdf has no loading state. That is fine for now because the build is synchronous apart from validate. A double tap just sets the preview twice."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (6/6 requested flows)"},
+  "seed_data_creation": "Created under Task via UI Save Quote PDF: QT-011 (Gopi, non-GST, id mw6n98ns-6bxzwga, notes TEST_iter280 nongst) and QT-012 (Twins, GST, id mw6nagso-t09iu6w, notes TEST_iter280 gst save). Both were deleted by id (HTTP 200), and the quote count is back to 24. Side effect: the quote counter moved forward, so the next quote will be QT-013. Previews created no records.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: set localStorage gsm:device_id=e2e-test-device-1, then /login with 6363636363/2288. Run the helper with `export EXPO_PUBLIC_BACKEND_URL=<frontend .env value>; python /app/backend/tests/iter279_inspect.py [delete <id>...]`. Customers: Twins (GST) picker-option-mvw3w5u6-lr6v9h2, Gopi (non-GST) picker-option-mvrxc8ul-06t2toh. quote-line-0-mat is a fillable INPUT. Read the preview iframe via page.frame_locator('iframe'). The /invoices list row (qh-row-*) opens the customer page sheet, not a preview. Use /quotes-history + qh-view-detailed + qh-preview-<id> for the in-app invoice preview.",
+  "rca_of_issue": "N/A. Verified implementation: onViewPdf calls buildPayload('quote', undefined, previewOnly=true), which skips number allocation and saveQuote (quote.tsx:614, 705). The result feeds QuotePreviewModal. onSaveQuotePdf saves, then calls router.dismissTo('/quotes') (quote.tsx:813)."
+}

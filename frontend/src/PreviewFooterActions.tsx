@@ -11,8 +11,10 @@ export function PreviewFooterActions({
   bottomInset,
   onShare,
   onRecordPayment,
+  label = "Share to Customer",
 }: {
   bottomInset: number;
+  label?: string;
   onShare: () => void | Promise<void>;
   /** Omitted → only the Share button is shown (e.g. fully paid invoice). */
   onRecordPayment?: () => void;
@@ -49,7 +51,7 @@ export function PreviewFooterActions({
         accessibilityRole="button"
       >
         <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
-        <Text style={[s.text, { color: "#FFFFFF" }]} numberOfLines={1}>Share to Customer</Text>
+        <Text style={[s.text, { color: "#FFFFFF" }]} numberOfLines={1}>{label}</Text>
       </Pressable>
     </View>
   );

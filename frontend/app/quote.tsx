@@ -44,7 +44,8 @@ import {
   apiEnsureDocCounter,
 } from "../src/api";
 import type { QuoteItem } from "../src/pdf";
-import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePdf, sharePodPhotos } from "../src/pdf";
+import { buildQuoteHTML, buildQuoteSummary, docFileName, sharePodPhotos, shareToWhatsApp } from "../src/pdf";
+import { QuotePreviewModal } from "../src/QuotePreviewModal";
 
 const POS_OPTIONS = GST_STATES.map((s) => ({ id: gstStateLabel(s), label: gstStateLabel(s) }));
 
@@ -193,8 +194,8 @@ export default function QuoteScreen() {
   // No GST on the lines/totals: Bill of Supply, or a quote for a
   // customer without a GSTIN (normal non-GST quotation).
   const noGst = isBos || (!isInvoiceDoc && !!customerId && !billToGstin.trim());
-  // New GST Get Quote saved with "Save Quote PDF" — keeps the Get Quote footer.
-  const [getQuoteSaved, setGetQuoteSaved] = useState(false);
+  // View PDF preview of the current form (no save needed).
+  const [previewDoc, setPreviewDoc] = useState<{ html: string; summary: string; number: string } | null>(null);
   // Quotes accept any customer; a NEW invoice too (GST customer → Tax
   // Invoice, non-GST customer → Bill of Supply, picked automatically).
   const newInvoice = startAsInvoice && !params.editId;
@@ -574,6 +575,8 @@ export default function QuoteScreen() {
   const buildPayload = async (
     docType: "quote" | "invoice" = "quote",
     statusOverride?: QuoteStatus,
+    /** Build the PDF only — no number allocation, no save. */
+    previewOnly = false,
   ): Promise<
     | { number: string; html: string; summary: string; record: QuoteRecord }
     | null
@@ -608,7 +611,10 @@ export default function QuoteScreen() {
     let date: string;
     const isReissuingSameDoc =
       editingId && existingDocType === docType && existingNumber;
-    if (isReissuingSameDoc) {
+    if (previewOnly) {
+      number = typedNumber || existingNumber || "QT";
+      date = existingDate || todayIso();
+    } else if (isReissuingSameDoc) {
       // Keep same number when re-saving an existing quote/invoice as the same doc type
       number = typedNumber || existingNumber!;
       date = existingDate || todayIso();
@@ -686,7 +692,7 @@ export default function QuoteScreen() {
     // Invoices always carry the Invoice Date picked on the form.
     if (docType === "invoice" && invDate) date = invDate;
     // GST filing lock: a filed month's invoices can't be created / edited.
-    if (docType === "invoice") {
+    if (docType === "invoice" && !previewOnly) {
       const orig = editingId ? (await getQuote(editingId))?.date : undefined;
       const lockMsg = await gstLockedMessage(date, orig);
       if (lockMsg) {
@@ -696,7 +702,7 @@ export default function QuoteScreen() {
     }
 
     // Persist to store
-    const record = await saveQuote({
+    const record = previewOnly ? (null as unknown as QuoteRecord) : await saveQuote({
       id: isReissuingSameDoc ? editingId! : undefined,
       number,
       documentType: docType,
@@ -743,7 +749,7 @@ export default function QuoteScreen() {
 
     // Sent invoice edited: a trip whose line was removed goes back to
     // being a normal trip card (otherwise its amount vanishes).
-    if (editLinked.length) {
+    if (!previewOnly && editLinked.length) {
       const keep = new Set(lines.map((l) => l.tripId).filter(Boolean) as string[]);
       const removed = editLinked.filter((tid) => !keep.has(tid));
       if (removed.length) {
@@ -752,7 +758,7 @@ export default function QuoteScreen() {
       }
     }
     // Sync in-memory edit state with newly saved record
-    if (!isReissuingSameDoc) {
+    if (!previewOnly && !isReissuingSameDoc) {
       setEditingId(record.id);
       setExistingNumber(number);
       setExistingDocType(docType);
@@ -794,17 +800,17 @@ export default function QuoteScreen() {
   };
 
   // Save Quote PDF — saves the quotation (shows in the Quotations list)
-  // and stays on this Get Quote page; error only if saving fails.
+  // and opens the Quotations page; error only if saving fails.
   const onSaveQuotePdf = async () => {
     if (busy) return;
     setBusy(true);
     try {
       const p = await buildPayload("quote");
       if (!p) return;
-      setGetQuoteSaved(true);
       quoteDraft.clear();
       markNewTrip(p.record.id);
       toast.show(`Quote ${p.number} saved`, "success");
+      router.dismissTo("/quotes" as any);
     } catch (e: any) {
       toast.show(e?.message || "Failed to save quote", "error");
     } finally {
@@ -812,30 +818,28 @@ export default function QuoteScreen() {
     }
   };
 
-  // View PDF — opens the saved quotation's PDF (with any latest edits).
-  const onSharePdf = async () => {
-    if (!editingId) {
-      toast.show("Save Quote PDF first, then View PDF", "error");
-      return;
-    }
-    setBusy(true);
+  // View PDF — preview of the current form; works without saving.
+  const onViewPdf = async () => {
     try {
-      const p = await buildPayload("quote");
-      if (!p) return;
-      const custName = customers.find((c) => c.id === customerId)?.name;
-      await sharePdf(
-        p.html,
-        docFileName(
-          biz.name,
-          custName,
-          existingDocType === "invoice" ? (isBos ? "Bill-of-Supply" : "GST-Invoice") : "Quote",
-          p.number,
-        ),
-      );
+      const p = await buildPayload("quote", undefined, true);
+      if (p) setPreviewDoc({ html: p.html, summary: p.summary, number: p.number });
     } catch (e: any) {
-      toast.show(e?.message || "Failed to generate quote", "error");
-    } finally {
-      setBusy(false);
+      toast.show(e?.message || "Failed to open PDF", "error");
+    }
+  };
+
+  const onShareWa = async () => {
+    if (!previewDoc) return;
+    const cust = customers.find((c) => c.id === customerId);
+    try {
+      await shareToWhatsApp({
+        html: previewDoc.html,
+        summary: previewDoc.summary,
+        phone: cust?.phone,
+        filename: docFileName(biz.name, cust?.name, "Quote", previewDoc.number),
+      });
+    } catch (e: any) {
+      toast.show(e?.message || "Failed to share quote", "error");
     }
   };
 
@@ -921,7 +925,7 @@ export default function QuoteScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surfaceSecondary }}>
       <ScreenHeader
         title={
-          editingId && !getQuoteSaved
+          editingId
             ? existingDocType === "invoice"
               ? `Edit Invoice ${existingNumber || ""}`
               : `Edit Quote ${existingNumber || ""}`
@@ -932,7 +936,7 @@ export default function QuoteScreen() {
               : "Get Quote"
         }
         subtitle={
-          editingId && !getQuoteSaved
+          editingId
             ? "Update details and re-save"
             : startAsInvoice
               ? isBos
@@ -1456,7 +1460,7 @@ export default function QuoteScreen() {
             { paddingBottom: insets.bottom + spacing.sm },
           ]}
         >
-          {editingId && !getQuoteSaved && !(existingDocType === "invoice" && existingStatus === "draft") ? (
+          {editingId && !(existingDocType === "invoice" && existingStatus === "draft") ? (
             // Editing an existing quote / sent invoice — a single Save & Update button.
             <Button
               testID="quote-save-update"
@@ -1464,7 +1468,7 @@ export default function QuoteScreen() {
               onPress={onSaveOnly}
               fullWidth
             />
-          ) : startAsInvoice || (editingId && !getQuoteSaved) ? (
+          ) : startAsInvoice || editingId ? (
             // New invoice, or editing a DRAFT invoice: save as Draft (not yet
             // counted in the ledger / GST) or Save & Mark as Sent.
             <View style={styles.twoBtnRow}>
@@ -1500,7 +1504,7 @@ export default function QuoteScreen() {
               <View style={{ width: spacing.sm }} />
               <Pressable
                 testID="quote-view-pdf"
-                onPress={onSharePdf}
+                onPress={onViewPdf}
                 disabled={busy}
                 style={({ pressed }) => [
                   styles.invoiceBtn,
@@ -1514,6 +1518,13 @@ export default function QuoteScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <QuotePreviewModal
+        html={previewDoc?.html || null}
+        title={`Quote ${previewDoc?.number || ""}`}
+        onClose={() => setPreviewDoc(null)}
+        onShare={onShareWa}
+      />
 
       <PickerModal
         testID="quote-pos-modal"
