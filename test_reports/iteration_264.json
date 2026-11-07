@@ -1,0 +1,21 @@
+{
+  "summary": "Read-only frontend retest of the iteration_263 failure on /customer/[id], logged in as admin Task 6363636363. All checks PASS. (1) At 360x780 and 390x844 for both Gopi (non-GST) and Twins Canduer (GST), the 'View Statements' label is not cut off: the text node is scrollWidth 103 = clientWidth 103 at font 12.5px. At 360 the text ends 10px before the button's right edge; at 390 it ends 17.5px before. (2) ledger-txn-filter and ledger-view-pdf-btn are exactly the same size (360: 143x46 and 143x46; 390: 158x46 and 158x46; difference 0px) and sit on the same row. (3) Regression at 360: the select menu opens. Options follow GST status: Gopi has All/BOS/Payments/Trips and Twins has All/Invoices/Payments/Trips. Choosing an option closes the menu and updates the label. Gopi filters correctly: BOS 1, Payments 2, Trips 9. Twins filters correctly: Invoices shows 10 GST plus 1 BOS, Payments shows 1 CN, Trips shows the empty state. View Statements opens the Statement screen for both customers.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/it264_Gopi_360.png", ".screenshots/it264_Gopi_390.png", ".screenshots/it264_Twins_360.png", ".screenshots/it264_Twins_390.png", ".screenshots/it264_menu_gopi.png", ".screenshots/it264_stmt_Gopi.png", ".screenshots/it264_stmt_Twins.png"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Minor, cosmetic only: the chevron in TxnFilterButton is still size 18, while the View Statements icon is 16. The note said 'icon 16'. The box sizes still match because both use flex:1 and flexBasis 0."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login via /login after setting localStorage gsm:device_id=e2e-test-device-1. Customers: Twins Canduer mvw3w5u6-lr6v9h2 (GST), Gopi mvrxc8ul-06t2toh (non-GST). Check truncation by comparing scrollWidth and clientWidth on the leaf text div inside ledger-view-pdf-btn."
+}

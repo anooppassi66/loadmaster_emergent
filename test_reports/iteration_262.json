@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend-only read-only test of the new Transaction-type Select beside 'View Statements' on /customer/[id] (admin Task 6363636363). Tested GST customers Priyanka and Twins Canduer, and non-GST customers Gopi and Mathru, at 390 and 360 widths. Filtering, GST/non-GST option sets, label updates, active checkmark, empty state, unchanged running balances, and View Statements all work. One requirement fails: the two buttons have the same height but NOT the same width (select is 24px wider than View Statements).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/signin", "issue": "Out of scope but seen: the sign-in response returns pinHash, deviceRefreshToken and trustedDevices for the user. pinHash should never be sent to the client."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TxnFilterButton + View Statements row", "issue": "Widths are not 50/50. Measured at 390px: select 170px vs View Statements 146px. At 360px: 155px vs 131px. Height matches (49px). Cause: both use flex:1 (flex-basis 0%), but the select box has paddingHorizontal 12 (spacing.md) while shareCta has no horizontal padding. With flex-basis 0, each item's padding is added before the free space is split, so the select ends up exactly 24px wider. Fix: give both the same horizontal padding, e.g. add paddingHorizontal: spacing.md to styles.shareCtaFlex in app/customer/[id].tsx (~line 3669), or remove the padding from TxnFilterSelect box and pad the inner content instead.", "testID": "ledger-txn-filter / ledger-view-pdf-btn", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/customer/[id]", "issues": [
+        "At 360px the 'View Statements' label is cut off to 'View Statem…'. At 390px the label touches the button's right border because shareCta has no horizontal padding. With equal widths (~158px at 390, ~143px at 360) plus padding it will still be cut off at 360. Consider a smaller font or icon at narrow widths, or the label 'Statements'.",
+        "GST customer Twins Canduer has a 'BOS 006' Bill of Supply row. GST customers have no BOS option, and the Invoices filter correctly excludes BOS rows, so this row only appears under 'All' and can't be reached from any other filter. Product decision: either include it under Invoices for GST customers or accept it.",
+        "The Payments filter also shows Credit Note rows (payment kind with isCreditNote). Twins Canduer: Payments filter shows only CN-189 while the 'Total Payments' tile says 0. Decide whether credit notes belong under Payments; if so, consider the label 'Payments & Credits'.",
+        "Twins Canduer: the 'Total Trips' tile shows 14 but the Trips filter shows 'No entries of this type.' because every trip has been converted into an invoice. This is expected from the ledger logic but may confuse users."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/gst_closed.png", ".screenshots/gst_closed_360.png", ".screenshots/gst_menu.png", ".screenshots/Twins_menu_payments.png", ".screenshots/Gopi_menu_payments.png", ".screenshots/twins_trips_empty.png", ".screenshots/view_statements.png"],
+  "action_items": [
+    "HIGH: Make the select and View Statements exactly 50/50 by giving both buttons the same horizontal padding (e.g. paddingHorizontal: spacing.md on styles.shareCtaFlex), then re-measure at 360 and 390.",
+    "Handle the 'View Statements' label being cut off at 360px.",
+    "Decide how BOS rows on GST-typed customers and Credit Notes under Payments should be filtered."
+  ],
+  "critical_code_review_comments": [
+    "TxnFilterSelect.tsx is clean: Pressable and AppText, StyleSheet, testIDs on box, menu and items, 44px minimum item height.",
+    "isBosRow checks billOfSupply or the BOS number prefix, but typeLabel in the row card checks only the number prefix. Minor inconsistency if an invoice has billOfSupply=true without the BOS prefix.",
+    "The menu renders inline and does not close when tapping outside it; it closes on selection or when the box is tapped again. Acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~90% (6 of 7 checks pass; equal width fails)"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via the UI after setting localStorage gsm:device_id=e2e-test-device-1. Customer ids under Task: Priyanka mvrmeseh-d01c9a3 (GST, 1 invoice), Twins Canduer mvw3w5u6-lr6v9h2 (GST, 10 INV + 1 BOS + 1 CN, trips empty), Gopi mvrxc8ul-06t2toh (non-GST, 9 trips, 1 BOS, 2 payments), Mathru mvwgpt0c-agideuu (non-GST, 3 trips, opening balance). The row type is the first text in the typePill of each ledger-row-<id>.",
+  "rca_of_issue": "Unequal width: in a flex row where both children have flex:1 1 0% and box-sizing is border-box, each child's flex base size is clamped to its padding plus border. The select has 24px of horizontal padding and View Statements has 0, so the select ends up 24px wider."
+}

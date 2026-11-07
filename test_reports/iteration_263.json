@@ -1,0 +1,26 @@
+{
+  "summary": "Read-only frontend retest of the transaction-type select beside 'View Statements' on /customer/[id] (admin Task 6363636363). PASS: the two boxes now have exactly equal width and height (390px: 158x46 and 158x46; 360px: 143x46 and 143x46). PASS: at 390 the 'View Statements' text has 10px of padding before the right border. PASS: Twins Canduer (GST) 'Invoices' now shows 11 rows (10 GST INVOICE plus BILL OF SUPPLY BOS 006). PASS: options follow GST status, filtering works, the label updates, the empty state shows, and View Statements opens the Statement screen. FAIL: at 360 the label is still cut off to 'View Statem…' (text scrollWidth 111px vs clientWidth 97px).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "View Statements button (app/customer/[id].tsx ~line 1553, styles.stmtHalf ~line 3673)", "issue": "At 360px the label is still cut off ('View Statem…'). The box is 143px wide and its content needs about 157px: 2px border + 20px padding + 18px icon + 6px gap + 111px text at font 13. That is about 14px too much. Possible fixes: (a) fontSize 12 with paddingHorizontal 6 and gap 4 (about 138px fits), (b) hide the icon below about 380px width, or (c) shorten the label to 'Statements'. Apply the same padding to TxnFilterSelect.box so the widths stay equal.", "testID": "ledger-view-pdf-btn", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/row_Twins_390.png", ".screenshots/row_Twins_360.png", ".screenshots/row_Gopi_360.png", ".screenshots/twins_invoices.png", ".screenshots/view_stmt.png"],
+  "action_items": [
+    "Fix the 'View Statements' label being cut off at 360px: about 14px short (see ui_bugs). Keep the same padding on both boxes so they stay 50/50."
+  ],
+  "critical_code_review_comments": [
+    "The displayRows filter for 'invoices' and 'bos' now uses r.kind === 'invoice' for both, so all billed documents are listed. Correct.",
+    "Both boxes use flex:1, flexBasis 0 and paddingHorizontal 10, and shareCtaRow uses alignItems stretch. Equal sizes confirmed at both widths."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~90% (equal size, 390 spacing, Twins Invoices including BOS, and regression pass; label at 360 fails)"},
+  "seed_data_creation": "None. Read-only test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via /login after setting localStorage gsm:device_id=e2e-test-device-1. Customers: Twins Canduer mvw3w5u6-lr6v9h2 (GST: All 12, Invoices 11 including BOS, Payments 1 CN, Trips empty), Gopi mvrxc8ul-06t2toh (non-GST: All 12, BOS 1, Payments 2, Trips 9). Check truncation on the leaf div's scrollWidth vs clientWidth inside ledger-view-pdf-btn."
+}

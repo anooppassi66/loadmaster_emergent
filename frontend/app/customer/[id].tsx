@@ -81,6 +81,12 @@ import { VoidInvoiceSheet } from "../../src/VoidInvoiceSheet";
 import { ewbStatus } from "../../src/ewayBill";
 import { InvoiceSummarySheet } from "../../src/InvoiceSummarySheet";
 import { ownerBrandName } from "../../src/bizDetails";
+import {
+  TxnFilterButton,
+  TxnFilterMenu,
+  txnFilterOptions,
+  type TxnFilter,
+} from "../../src/TxnFilterSelect";
 
 type Row =
   | ({ kind: "trip" } & Trip)
@@ -214,6 +220,8 @@ export default function CustomerLedgerScreen() {
   // START/END date cards (custom From→To range). Client request Oct 2026.
   type FilterMode = "all" | "last_month" | "custom";
   const [filterMode, setFilterMode] = useState<FilterMode>("all");
+  const [txnFilter, setTxnFilter] = useState<TxnFilter>("all");
+  const [txnMenuOpen, setTxnMenuOpen] = useState(false);
   const [filterFrom, setFilterFrom] = useState<string>(""); // DD-MM-YYYY
   const [filterTo, setFilterTo] = useState<string>(""); // DD-MM-YYYY
   // Active date-range selection shown in the ALL dropdown — "custom"
@@ -975,6 +983,21 @@ export default function CustomerLedgerScreen() {
    *  Driven by the Customer Type field; legacy customers without it fall
    *  back to GSTIN presence. */
   const isGstCust = isGstCustomer(customer);
+  // Rows for the on-screen ledger after the transaction-type select.
+  // Running balances still come from the full `rows` list. Only one of
+  // Invoices / BOS is offered per customer (by GST status), so that
+  // option lists every billed document — a stray BOS on a GST customer
+  // (or vice-versa) is never hidden.
+  const displayRows =
+    txnFilter === "all"
+      ? rows
+      : rows.filter((r) =>
+          txnFilter === "trips"
+            ? r.kind === "trip"
+            : txnFilter === "payments"
+              ? r.kind === "payment"
+              : r.kind === "invoice",
+        );
 
   /** Open the convert modal — preselects every uninvoiced trip (or just `onlyId`). */
   const openConvertModal = (onlyId?: string) => {
@@ -1519,14 +1542,33 @@ export default function CustomerLedgerScreen() {
           {/* View Statements → opens the full Statement List screen
               directly. Date-range presets are inline chips on that
               screen (client request Oct 2026). */}
-          <Pressable
-            testID="ledger-view-pdf-btn"
-            onPress={() => setStmtListOpen(true)}
-            style={styles.shareCta}
-          >
-            <Ionicons name="document-text" size={20} color={colors.brand} />
-            <Text style={styles.shareCtaText}>View Statements</Text>
-          </Pressable>
+          {/* Transaction-type select (50/50 beside View Statements);
+              options follow the customer's GST status. */}
+          <View style={styles.shareCtaRow}>
+            <TxnFilterButton
+              value={txnFilter}
+              open={txnMenuOpen}
+              onToggle={() => setTxnMenuOpen((o) => !o)}
+            />
+            <Pressable
+              testID="ledger-view-pdf-btn"
+              onPress={() => setStmtListOpen(true)}
+              style={[styles.shareCta, styles.shareCtaFlex, styles.stmtHalf]}
+            >
+              <Ionicons name="document-text" size={16} color={colors.brand} />
+              <Text style={[styles.shareCtaText, { fontSize: 12.5 }]} numberOfLines={1}>View Statements</Text>
+            </Pressable>
+          </View>
+          {txnMenuOpen ? (
+            <TxnFilterMenu
+              options={txnFilterOptions(isGstCust)}
+              value={txnFilter}
+              onSelect={(v) => {
+                setTxnFilter(v);
+                setTxnMenuOpen(false);
+              }}
+            />
+          ) : null}
 
           {/* Convert Trips → GST Invoice — shown only for GST-typed
               customers with at least one uninvoiced trip. Keeps the
@@ -1616,8 +1658,13 @@ export default function CustomerLedgerScreen() {
                   </Text>
                 </View>
               ) : null}
-              {rows.map((row, idx) => {
-                const prev = rows[idx - 1];
+              {txnFilter !== "all" && displayRows.length === 0 ? (
+                <View style={styles.emptyBox} testID="ledger-txn-filter-empty">
+                  <Text style={styles.emptyText}>No entries of this type.</Text>
+                </View>
+              ) : null}
+              {displayRows.map((row, idx) => {
+                const prev = displayRows[idx - 1];
                 // Group by the LOCAL day of the REAL creation time —
                 // the same key the list is sorted by (client request,
                 // Oct 2026) — so a backdated trip added today still sits
@@ -3621,6 +3668,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginTop: 0,
   },
+  // Half-width View Statements beside the transaction select — same
+  // padding as the select so the two boxes are exactly 50/50.
+  stmtHalf: { flexBasis: 0, paddingHorizontal: 6, gap: 4 },
   shareQuickBtn: {
     width: 48,
     borderRadius: radius.md,
