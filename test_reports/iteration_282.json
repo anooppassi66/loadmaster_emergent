@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only test of the compact 'Layout A' summary on /customer/[id], logged in as admin Task 6363636363. Customers tested: Twins (GST), Ramya (GST, opening 7,55,555), Gopi (non-GST, with payments) and Mathru (non-GST, opening 5,000), each at 390x844, 360x780 and 320x640. All requested checks passed. (1) Nothing overflows horizontally: document scrollWidth equals the viewport at every width, and no tested element has scrollWidth larger than clientWidth. Debit, Credit, Trips and Payments always sit in one row, all at the same y. (2) The Customer Details header is one line, 44px high: 'Customer Details · phone', a GST or NON-GST badge and a chevron. (3) Net Balance is one row: the label and '<name> will give' on the left, the large amount on the right (ledger-net). It is red when the customer owes. Twins: debit 2,12,411.96 minus credit 2,478 gives net 2,09,933.96, which matches the Statement screen. Ramya: opening 7,55,555 plus debit 95.8K gives net 8,51,317.10. The totals computation is unchanged in the git diff; only formatting changed. (4) Debit and credit are abbreviated (₹2.1L, ₹2.5K, ₹95.8K, ₹11K, ₹0). Tapping Debit shows the toast 'Debit: ₹2,12,411.96' and tapping Credit shows 'Credit: ₹2,478.00'. Tapping Trips shows no toast, as intended. (5) The opening line (ledger-opening-banner / ledger-opening-amount) shows for Ramya ('₹7,55,555.00 (Dr)', red) and Mathru, and is hidden for Twins and Gopi. No customer has an advance, so ledger-advance-banner was not exercised. (6) The first transaction card is on the first screen at 390x844: y=348 (Gopi), 397 (Twins), 430 (Mathru), 479 (Ramya). (7) The details toggle expands to show name, phone, GSTIN, address and Edit, and collapses again. Edit opens /add-customer?editId=<id> and Back returns to the ledger. (8) The ledger-txn-filter dropdown shows 6 options for GST customers. Choosing Trips shows only TRIP rows (2 of 14) and All restores all 14. View Statements opens the statement screen and closes. Convert Trips to GST Invoice (2) opens the convert sheet (2 trips, INV-094, ₹40,005.00) and closes. Minor findings only. No deprecated Expo packages are involved in these files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "compactInr (app/customer/[id].tsx:3502)", "issue": "Rounding at unit boundaries gives awkward labels: 99,960 shows '₹100K' (should be ₹1L), 99,99,999 shows '₹100L' (should be ₹1Cr), and 999.6 shows '₹1000' (should be ₹1K). The value is rounded before the unit is chosen.", "testID": "ledger-total-debit", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/customer/[id] compact summary", "issues": [
+        "The tappable Debit and Credit metric cells (Pressable) are only about 82x32px, below the 44px minimum touch target. Add minHeight 44 or hitSlop to metricCard.",
+        "At 320px the phone in the Customer Details line is truncated ('Customer Details · 64…') and disappears completely for Gopi when the NON-GST badge is shown. Acceptable, but the phone is then hidden.",
+        "At 320px 'View Statements' is truncated to 'View Statem…'. This is pre-existing from the 50/50 row.",
+        "Ramya: the opening balance appears twice above the first transaction, once in the new slim Opening line and again in the 'Opening Balance' ledger row (ledger-opening-row). This is pre-existing, but it takes vertical space that the compact layout is meant to save."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_282.json"],
+  "action_items": [
+    "(Low) In compactInr, choose the unit after rounding, so 99,960 shows ₹1L, 99,99,999 shows ₹1Cr and 999.6 shows ₹1K.",
+    "(Low) Give the Metric Pressable a minHeight of 44 (or hitSlop) for touch-target compliance, and a testID on the Pressable itself (for example ledger-total-debit-cell).",
+    "(Optional) Consider hiding the duplicate 'Opening Balance' ledger row, or the slim Opening line, to save more vertical space."
+  ],
+  "critical_code_review_comments": [
+    "app/customer/[id].tsx is 4,400+ lines and should be split. Metric, compactInr and the summary block could move to a separate component.",
+    "Net = 0 renders red with '<name> will give ₹0.00' because of the `totals.net >= 0` check. This was pre-existing and unchanged."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (advance line not exercised: no customer has an advance)"},
+  "seed_data_creation": "None. No data was created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On a fresh browser the app opens on registration, so go to /login. Customer ids: Twins mvw3w5u6-lr6v9h2 (GST, 2 uninvoiced trips), Ramya mvrmisuh-s4hskzg (GST, opening 755555), Gopi mvrxc8ul-06t2toh (non-GST, 2 payments), Mathru mvwgpt0c-agideuu (non-GST, opening 5000). No customer has advanceBalance, so the advance line is untested. Toasts use testID toast-<kind>. Metric testIDs are on the value Text; clicking it triggers the parent Pressable."
+}

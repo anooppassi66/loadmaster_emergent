@@ -1451,9 +1451,16 @@ export default function CustomerLedgerScreen() {
               (client request, Oct 2026) — no on-page filter UI here. */}
 
           <View style={styles.netHeroCard}>
-            <Text style={styles.metricLabel}>Net Balance</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.metricLabel, { marginBottom: 2 }]}>Net Balance</Text>
+              <Text style={styles.netHint} numberOfLines={1}>
+                {customer?.name || "Customer"}{" "}
+                {totals.net >= 0 ? "will give" : "gets refund"}
+              </Text>
+            </View>
             <Text
               testID="ledger-net"
+              numberOfLines={1}
               style={[
                 styles.netValue,
                 { color: totals.net >= 0 ? colors.error : colors.success },
@@ -1461,32 +1468,29 @@ export default function CustomerLedgerScreen() {
             >
               {formatCurrency(Math.abs(totals.net))}
             </Text>
-            <Text style={styles.netHint}>
-              {customer?.name || "Customer"}{" "}
-              {totals.net >= 0 ? "will give" : "gets refund"}
-            </Text>
           </View>
 
           <View style={styles.metricsRow}>
             <Metric
-              icon="arrow-down-circle"
-              label="Total Debit"
+              label="Debit"
               suffix="(-)"
-              value={formatCurrency(totals.totalDebit)}
+              value={compactInr(totals.totalDebit)}
+              full={formatCurrency(totals.totalDebit)}
               tint={colors.error}
               testID="ledger-total-debit"
             />
+            <View style={styles.vDiv} />
             <Metric
-              icon="arrow-up-circle"
-              label="Total Credit"
+              label="Credit"
               suffix="(+)"
-              value={formatCurrency(totals.totalCredit)}
+              value={compactInr(totals.totalCredit)}
+              full={formatCurrency(totals.totalCredit)}
               tint={colors.success}
               testID="ledger-total-credit"
             />
+            <View style={styles.vDiv} />
             <Metric
-              icon="cube"
-              label="Total Trips"
+              label="Trips"
               value={String(
                 // 1 invoice item = 1 trip in the count.
                 totals.tripCount +
@@ -1495,50 +1499,47 @@ export default function CustomerLedgerScreen() {
               tint={colors.brand}
               testID="ledger-trip-count"
             />
+            <View style={styles.vDiv} />
             <Metric
-              icon="wallet"
-              label="Total Payments"
+              label="Payments"
               value={String(filteredPayments.filter((p) => !(p as any).isCreditNote).length)}
               tint={colors.success}
               testID="ledger-payment-count"
             />
           </View>
 
-          {totals.opening !== 0 ? (
-            <View style={styles.openingBanner} testID="ledger-opening-banner">
-              <Text style={styles.openingLabel}>Opening Balance</Text>
-              <Text
-                testID="ledger-opening-amount"
-                style={[
-                  styles.openingValue,
-                  {
-                    color:
-                      totals.opening > 0 ? colors.error : colors.success,
-                  },
-                ]}
-              >
-                {formatCurrency(Math.abs(totals.opening))}{" "}
-                {totals.opening > 0 ? "(Dr)" : "(Cr)"}
-              </Text>
-            </View>
-          ) : null}
-          {totals.advance !== 0 ? (
-            <View
-              style={[
-                styles.openingBanner,
-                { borderColor: "#86EFAC", backgroundColor: "#F0FDF4" },
-              ]}
-              testID="ledger-advance-banner"
-            >
-              <Text style={[styles.openingLabel, { color: colors.success }]}>
-                Advance Payment
-              </Text>
-              <Text
-                testID="ledger-advance-amount"
-                style={[styles.openingValue, { color: colors.success }]}
-              >
-                {formatCurrency(totals.advance)} (Cr)
-              </Text>
+          {/* Opening + Advance share one slim line (compact summary). */}
+          {totals.opening !== 0 || totals.advance !== 0 ? (
+            <View style={styles.openingBanner}>
+              {totals.opening !== 0 ? (
+                <View style={styles.openingItem} testID="ledger-opening-banner">
+                  <Text style={styles.openingLabel}>Opening</Text>
+                  <Text
+                    testID="ledger-opening-amount"
+                    numberOfLines={1}
+                    style={[
+                      styles.openingValue,
+                      { color: totals.opening > 0 ? colors.error : colors.success },
+                    ]}
+                  >
+                    {formatCurrency(Math.abs(totals.opening))}{" "}
+                    {totals.opening > 0 ? "(Dr)" : "(Cr)"}
+                  </Text>
+                </View>
+              ) : null}
+              {totals.opening !== 0 && totals.advance !== 0 ? <View style={styles.openingDiv} /> : null}
+              {totals.advance !== 0 ? (
+                <View style={styles.openingItem} testID="ledger-advance-banner">
+                  <Text style={[styles.openingLabel, { color: colors.success }]}>Advance</Text>
+                  <Text
+                    testID="ledger-advance-amount"
+                    numberOfLines={1}
+                    style={[styles.openingValue, { color: colors.success }]}
+                  >
+                    {formatCurrency(totals.advance)} (Cr)
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -1582,16 +1583,16 @@ export default function CustomerLedgerScreen() {
               onPress={() => openConvertModal()}
               style={[
                 styles.shareCta,
-                { backgroundColor: "#DBEAFE", borderColor: "#93C5FD", marginTop: spacing.sm },
+                { backgroundColor: "#DBEAFE", borderColor: "#93C5FD", marginTop: spacing.sm, paddingVertical: 10 },
               ]}
             >
               <Ionicons
                 name="receipt-outline"
-                size={20}
+                size={17}
                 color={colors.info}
               />
-              <Text style={[styles.shareCtaText, { color: colors.info }]}>
-                Convert Trips to GST Invoice
+              <Text style={[styles.shareCtaText, { color: colors.info, fontSize: 13 }]} numberOfLines={1}>
+                Convert Trips to GST Invoice ({uninvoicedTrips.length})
               </Text>
             </Pressable>
           ) : null}
@@ -3497,30 +3498,53 @@ function PdfPreviewModal({
   );
 }
 
+/** ₹ amount short enough for a 4-column metric cell: ₹950, ₹85K, ₹2.1L, ₹1.2Cr. */
+function compactInr(n: number): string {
+  const a = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  const fix = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, ""));
+  // Pick the unit after rounding so ₹99,960 reads ₹1L (not ₹100K).
+  const units: [number, string][] = [[1e3, "K"], [1e5, "L"], [1e7, "Cr"]];
+  let i = -1;
+  while (i + 1 < units.length && a >= units[i + 1][0]) i++;
+  if (i < 0) {
+    const r = Math.round(a);
+    return r >= 1000 ? `${sign}₹1K` : `${sign}₹${r}`;
+  }
+  const [d, u] = units[i];
+  const s = fix(a / d);
+  const up = units[i + 1];
+  if (up && parseFloat(s) * d >= up[0]) return `${sign}₹1${up[1]}`;
+  return `${sign}₹${s}${u}`;
+}
+
 function Metric({
-  icon,
   label,
   suffix,
   value,
+  full,
   testID,
   tint,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
   suffix?: string;
   value: string;
+  /** Full value shown on tap when `value` is abbreviated. */
+  full?: string;
   testID?: string;
   tint?: string;
 }) {
-  const iconBg = tint
-    ? `${tint}22` // 13% alpha via hex — works for hex tints
-    : colors.surfaceSecondary;
+  const toast = useToast();
   return (
-    <View style={styles.metricCard}>
-      <View style={[styles.metricIconWrap, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={16} color={tint || colors.brand} />
-      </View>
-      <Text style={styles.metricLabel} numberOfLines={2}>
+    <Pressable
+      testID={testID ? `${testID}-cell` : undefined}
+      style={styles.metricCard}
+      hitSlop={{ top: 8, bottom: 8 }}
+      disabled={!full}
+      onPress={() => full && toast.show(`${label}: ${full}`, "info")}
+      accessibilityLabel={`${label} ${full || value}`}
+    >
+      <Text style={styles.metricLabel} numberOfLines={1}>
         {label}
         {suffix ? (
           <Text style={[styles.metricLabel, tint ? { color: tint } : null]}>
@@ -3536,40 +3560,49 @@ function Metric({
       >
         {value}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // Compact summary (client request, Jun 2026) — Net Balance in one row,
+  // 4 metrics in one row, so transactions show sooner.
   summary: {
     backgroundColor: colors.surface,
-    margin: spacing.lg,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
     borderRadius: radius.md,
     borderColor: colors.border,
     borderWidth: 1,
-    padding: spacing.lg,
+    padding: spacing.md,
   },
   netHeroCard: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: radius.md,
-    padding: spacing.lg,
-    alignItems: "center",
-    marginBottom: spacing.md,
-  },
-  openingBanner: {
-    marginTop: spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  openingBanner: {
+    marginTop: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
     borderWidth: 1,
     borderColor: colors.brandSecondary,
     backgroundColor: colors.brandTertiary,
-    paddingVertical: 10,
+    paddingVertical: 6,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
+    gap: spacing.sm,
   },
+  openingItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0 },
+  openingDiv: { width: 1, alignSelf: "stretch", backgroundColor: colors.brandSecondary },
   openingLabel: {
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: "800",
     color: colors.brand,
     letterSpacing: 0.4,
@@ -3577,40 +3610,30 @@ const styles = StyleSheet.create({
   },
   openingValue: {
     fontFamily: monoFont,
-    fontSize: 14,
+    fontSize: 12.5,
     fontWeight: "800",
+    flexShrink: 1,
   },
   metricsRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "stretch",
+    alignItems: "center",
     borderRadius: radius.md,
-    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 8,
   },
   vDiv: {
     width: 1,
-    height: 46,
+    alignSelf: "stretch",
     backgroundColor: colors.divider,
-    marginHorizontal: spacing.sm,
   },
   metricCard: {
-    // 2×2 grid (client request, Jun 2026) — two cards per row.
-    flexBasis: "45%",
-    flexGrow: 1,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: 10,
-    minHeight: 84,
-  },
-  metricIconWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
+    paddingHorizontal: 4,
   },
   metricLabel: {
     fontSize: 9.5,
@@ -3618,7 +3641,7 @@ const styles = StyleSheet.create({
     color: colors.muted,
     letterSpacing: 0.4,
     textTransform: "uppercase",
-    marginBottom: 6,
+    marginBottom: 3,
     lineHeight: 12,
   },
   metricValue: {
@@ -3630,16 +3653,13 @@ const styles = StyleSheet.create({
   },
   netValue: {
     fontFamily: monoFont,
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: "700",
-    textAlign: "center",
-    marginTop: 4,
+    flexShrink: 0,
   },
   netHint: {
     fontSize: 11,
     color: colors.muted,
-    textAlign: "center",
-    marginTop: 2,
   },
   tripCount: {
     fontFamily: monoFont,
