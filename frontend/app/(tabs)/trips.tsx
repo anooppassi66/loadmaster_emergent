@@ -763,7 +763,7 @@ export default function TripsScreen() {
               <Text testID={`${id}-missing`} style={[styles.detValue, { color: colors.muted }]}>—</Text>
             ),
           );
-    // Purchase / Sale: label + total on top, full "QTY × Rate = Total"
+    // Purchase / Sale: label + total on top (shown once), "QTY × Rate"
     // underneath (wraps instead of truncating on narrow phones).
     const amtLine = (key: string, label: string, qty: number, rate: number, total: number, sale?: boolean) => (
       <View key={key} testID={`sheet-${key}-row`} style={[styles.amtRow, sale && styles.detRowSale]}>
@@ -775,7 +775,7 @@ export default function TripsScreen() {
           </Text>
         </View>
         <Text style={styles.amtCalc} testID={`sheet-${key}-calc`}>
-          {`QTY: ${(+qty || 0).toFixed(2)} × ${formatCurrency(rate)} = ${formatCurrency(total)}`}
+          {`QTY: ${(+qty || 0).toFixed(2)} × ${formatCurrency(rate)}`}
         </Text>
       </View>
     );
