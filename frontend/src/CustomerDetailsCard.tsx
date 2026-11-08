@@ -15,7 +15,7 @@ export function isGstCustomer(c?: Pick<Customer, "customerType" | "gstin"> | nul
 }
 
 /** Collapsible Customer Details card for the Ledger page. Collapsed it shows
- *  one line (phone · GST badge); expanded it lists GSTIN, address and site. */
+ *  one line ("Customer Details"); expanded it lists phone, GSTIN, address and site. */
 export function CustomerDetailsCard({
   customer,
   onEdit,
@@ -57,12 +57,6 @@ export function CustomerDetailsCard({
         <Ionicons name="person-circle-outline" size={20} color={colors.brandPrimary} />
         <View style={styles.headText}>
           <Text style={styles.title} numberOfLines={1}>Customer Details</Text>
-          <Text style={styles.sub} numberOfLines={1}>{phone || "No phone on file"}</Text>
-        </View>
-        <View style={[styles.badge, isGst ? styles.badgeGst : styles.badgeNon]}>
-          <Text style={[styles.badgeText, { color: isGst ? colors.brandPrimary : colors.muted }]}>
-            {isGst ? "GST" : "NON-GST"}
-          </Text>
         </View>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
       </Pressable>
@@ -163,11 +157,6 @@ const styles = StyleSheet.create({
   },
   headText: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
   title: { fontSize: 13.5, fontWeight: "800", color: colors.onSurface, flexShrink: 1 },
-  sub: { fontSize: 12, color: colors.muted, fontWeight: "500", flexShrink: 0 },
-  badge: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1 },
-  badgeGst: { borderColor: colors.brandPrimary, backgroundColor: colors.brandTertiary },
-  badgeNon: { borderColor: colors.border, backgroundColor: colors.surfaceTertiary },
-  badgeText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.3 },
   body: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
