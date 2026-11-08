@@ -687,17 +687,6 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         }
         right={
           <View style={styles.headerBtnRow}>
-            {fixedType !== "invoice" ? (
-              <Pressable
-                testID="qh-new-quote"
-                onPress={() => router.push("/quote")}
-                hitSlop={8}
-                style={styles.headerNewBtn}
-              >
-                <Ionicons name="add" size={16} color="#fff" />
-                <Text style={styles.headerNewBtnText}>Quote</Text>
-              </Pressable>
-            ) : null}
             {fixedType === "invoice" ? (
               <Pressable
                 testID="qh-eway-bills"
