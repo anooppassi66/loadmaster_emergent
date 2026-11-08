@@ -706,7 +706,7 @@ export default function TripsScreen() {
       icon: string,
       label: string,
       value: React.ReactNode,
-      opts?: { testID?: string; onPress?: () => void; highlight?: boolean; mid?: string },
+      opts?: { testID?: string; onPress?: () => void; highlight?: boolean },
     ) => {
       const Wrap: any = opts?.onPress ? Pressable : View;
       return (
@@ -719,7 +719,6 @@ export default function TripsScreen() {
           <Ionicons name={icon as any} size={17} color={opts?.highlight ? colors.success : colors.muted} />
           <Text style={[styles.detLabel, opts?.highlight && { color: colors.success }]}>{label}</Text>
           <View style={styles.detValWrap}>
-            {opts?.mid ? <Text style={styles.detMid} numberOfLines={1}>{opts.mid}</Text> : null}
             {typeof value === "string" ? (
               <Text
                 style={[styles.detValue, opts?.highlight && { color: colors.success }]}
@@ -764,6 +763,22 @@ export default function TripsScreen() {
               <Text testID={`${id}-missing`} style={[styles.detValue, { color: colors.muted }]}>—</Text>
             ),
           );
+    // Purchase / Sale: label + total on top, full "QTY × Rate = Total"
+    // underneath (wraps instead of truncating on narrow phones).
+    const amtLine = (key: string, label: string, qty: number, rate: number, total: number, sale?: boolean) => (
+      <View key={key} testID={`sheet-${key}-row`} style={[styles.amtRow, sale && styles.detRowSale]}>
+        <View style={styles.amtTop}>
+          <Ionicons name="cart-outline" size={17} color={sale ? colors.success : colors.muted} />
+          <Text style={[styles.detLabel, { flex: 1 }, sale && { color: colors.success }]}>{label}</Text>
+          <Text style={[styles.detValue, { flexShrink: 0 }, sale && { color: colors.success }]}>
+            {formatCurrency(total)}
+          </Text>
+        </View>
+        <Text style={styles.amtCalc} testID={`sheet-${key}-calc`}>
+          {`QTY: ${(+qty || 0).toFixed(2)} × ${formatCurrency(rate)} = ${formatCurrency(total)}`}
+        </Text>
+      </View>
+    );
     return (
       <View testID="trip-details-sheet">
         <View style={styles.detBox}>
@@ -777,15 +792,10 @@ export default function TripsScreen() {
         </View>
         <View style={styles.detBox}>
           {t.purchaseQuantity != null || t.purchaseRate != null
-            ? detLine("pur", "cart-outline", "Purchase", formatCurrency(pAmt), {
-                mid: `QTY: ${t.purchaseQuantity ?? 0} × ${formatCurrency(t.purchaseRate ?? 0)}`,
-              })
+            ? amtLine("pur", "Purchase", t.purchaseQuantity ?? 0, t.purchaseRate ?? 0, pAmt)
             : null}
           {!isSupervisor && t.status !== "draft"
-            ? detLine("sale", "cart-outline", "Sale", formatCurrency(t.amount), {
-                mid: `QTY: ${t.quantity} × ${formatCurrency(t.rate)}`,
-                highlight: true,
-              })
+            ? amtLine("sale", "Sale", t.quantity, t.rate, t.amount, true)
             : null}
           {detLine(
             "exp",
@@ -2491,8 +2501,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   detLabel: { fontSize: 13, fontWeight: "600", color: colors.onSurfaceSecondary },
+  amtRow: { paddingVertical: 6, gap: 2 },
+  amtTop: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 24 },
+  amtCalc: { marginLeft: 27, fontSize: 12, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
   detValWrap: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
-  detMid: { flexShrink: 1, fontSize: 11, fontWeight: "600", color: colors.muted, fontFamily: monoFont },
   detValue: { fontSize: 13.5, fontWeight: "800", color: colors.onSurface, flexShrink: 1, textAlign: "right" },
   detPill: {
     flexDirection: "row",
