@@ -1457,6 +1457,12 @@ export default function CustomerLedgerScreen() {
                 {customer?.name || "Customer"}{" "}
                 {totals.net >= 0 ? "will give" : "gets refund"}
               </Text>
+              {totals.opening !== 0 ? (
+                <Text style={styles.netHint} numberOfLines={2} testID="ledger-net-opening-hint">
+                  incl. Opening {compactInr(Math.abs(totals.opening))}{" "}
+                  {totals.opening > 0 ? "(Dr)" : "(Cr)"}
+                </Text>
+              ) : null}
             </View>
             <Text
               testID="ledger-net"
@@ -1508,38 +1514,19 @@ export default function CustomerLedgerScreen() {
             />
           </View>
 
-          {/* Opening + Advance share one slim line (compact summary). */}
-          {totals.opening !== 0 || totals.advance !== 0 ? (
+          {/* Advance shows in one slim line; Opening lives only in the list. */}
+          {totals.advance !== 0 ? (
             <View style={styles.openingBanner}>
-              {totals.opening !== 0 ? (
-                <View style={styles.openingItem} testID="ledger-opening-banner">
-                  <Text style={styles.openingLabel}>Opening</Text>
-                  <Text
-                    testID="ledger-opening-amount"
-                    numberOfLines={1}
-                    style={[
-                      styles.openingValue,
-                      { color: totals.opening > 0 ? colors.error : colors.success },
-                    ]}
-                  >
-                    {formatCurrency(Math.abs(totals.opening))}{" "}
-                    {totals.opening > 0 ? "(Dr)" : "(Cr)"}
-                  </Text>
-                </View>
-              ) : null}
-              {totals.opening !== 0 && totals.advance !== 0 ? <View style={styles.openingDiv} /> : null}
-              {totals.advance !== 0 ? (
-                <View style={styles.openingItem} testID="ledger-advance-banner">
-                  <Text style={[styles.openingLabel, { color: colors.success }]}>Advance</Text>
-                  <Text
-                    testID="ledger-advance-amount"
-                    numberOfLines={1}
-                    style={[styles.openingValue, { color: colors.success }]}
-                  >
-                    {formatCurrency(totals.advance)} (Cr)
-                  </Text>
-                </View>
-              ) : null}
+              <View style={styles.openingItem} testID="ledger-advance-banner">
+                <Text style={[styles.openingLabel, { color: colors.success }]}>Advance</Text>
+                <Text
+                  testID="ledger-advance-amount"
+                  numberOfLines={1}
+                  style={[styles.openingValue, { color: colors.success }]}
+                >
+                  {formatCurrency(totals.advance)} (Cr)
+                </Text>
+              </View>
             </View>
           ) : null}
 
@@ -1635,33 +1622,6 @@ export default function CustomerLedgerScreen() {
             </View>
           ) : (
             <>
-              {totals.opening !== 0 ? (
-                <View style={styles.ledgerBanner} testID="ledger-opening-row">
-                  <View style={styles.ledgerBannerDot} />
-                  <Text style={styles.ledgerBannerLabel}>Opening Balance</Text>
-                  <Text
-                    style={[
-                      styles.ledgerBannerAmt,
-                      { color: totals.opening > 0 ? colors.error : colors.success },
-                    ]}
-                  >
-                    {totals.opening > 0 ? "−" : "+"}
-                    {formatCurrency(Math.abs(totals.opening))}
-                  </Text>
-                </View>
-              ) : null}
-              {totals.advance !== 0 ? (
-                <View
-                  style={[styles.ledgerBanner, { backgroundColor: colors.successBg }]}
-                  testID="ledger-advance-row"
-                >
-                  <View style={[styles.ledgerBannerDot, { backgroundColor: colors.success }]} />
-                  <Text style={styles.ledgerBannerLabel}>Advance Payment</Text>
-                  <Text style={[styles.ledgerBannerAmt, { color: colors.success }]}>
-                    +{formatCurrency(totals.advance)}
-                  </Text>
-                </View>
-              ) : null}
               {txnFilter !== "all" && displayRows.length === 0 && !(txnFilter === "void" && voidedInvoices.length) ? (
                 <View style={styles.emptyBox} testID="ledger-txn-filter-empty">
                   <Text style={styles.emptyText}>No entries of this type.</Text>
@@ -1992,6 +1952,30 @@ export default function CustomerLedgerScreen() {
                   </View>
                 );
               })}
+              {/* Opening Balance — the oldest ledger entry, so it sits at
+                  the END of the newest-first list (shown once; the summary
+                  only hints it under Net Balance). */}
+              {txnFilter === "all" && totals.opening !== 0 ? (
+                <View style={styles.ledgerBanner} testID="ledger-opening-row">
+                  <View
+                    style={[
+                      styles.ledgerBannerDot,
+                      totals.opening < 0 && { backgroundColor: colors.success },
+                    ]}
+                  />
+                  <Text style={styles.ledgerBannerLabel}>Opening Balance</Text>
+                  <Text
+                    testID="ledger-opening-amount"
+                    style={[
+                      styles.ledgerBannerAmt,
+                      { color: totals.opening > 0 ? colors.error : colors.success },
+                    ]}
+                  >
+                    {formatCurrency(Math.abs(totals.opening))}{" "}
+                    {totals.opening > 0 ? "(Dr)" : "(Cr)"}
+                  </Text>
+                </View>
+              ) : null}
             </>
           )}
           {rows.length > 0 ? (
@@ -3600,7 +3584,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   openingItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0 },
-  openingDiv: { width: 1, alignSelf: "stretch", backgroundColor: colors.brandSecondary },
   openingLabel: {
     fontSize: 10.5,
     fontWeight: "800",

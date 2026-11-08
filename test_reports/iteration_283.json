@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the Opening Balance de-duplication on /customer/[id]. Logged in as admin Task 6363636363. Customers tested: Ramya (GST, opening 7,55,555 Dr), Mathru (non-GST, opening 5,000 Dr), Twins (GST, no opening) and Gopi (non-GST, no opening), at 390, 360 and 320px. All requested behaviour works. (1) ledger-opening-banner is gone from the summary for every customer, and 'Opening' appears exactly twice in the page text for Ramya and Mathru: once in the hint and once in the list row. (2) The Net Balance hint ledger-net-opening-hint shows 'incl. Opening ₹7.6L (Dr)' for Ramya and 'incl. Opening ₹5K (Dr)' for Mathru. It is absent for Twins and Gopi. (3) ledger-opening-row appears exactly once and is the last row: in the DOM it follows every ledger-row-*, and it sits about 8px below the bottom of the last card. ledger-opening-amount reads '₹7,55,555.00 (Dr)' / '₹5,000.00 (Dr)' in red rgb(220,38,38). After it come the 'Tap a card' hint and the Voided box. (4) The opening row shows only with the filter set to All. It is hidden for Invoices, BOS, Payments, Trips and Void (Ramya, 6 options) and for BOS, Payments and Trips (Mathru, 4 options). It reappears when All is chosen again. (5) Net values: Ramya ₹8,51,317.10 (the same as iteration_282) and Mathru ₹59,675.00; the net does not change with the filter. Running balance: Ramya's oldest card INV 086 shows Bal ₹7,75,379.00, which is the opening 7,55,555 plus 19,824, so it is correct. The git diff confirms the totals and running-balance logic are untouched; only JSX was moved. Twins' net differs from iteration_282 (₹2,11,838.96 now, 13 rows instead of 14) because the data changed, not the code. (6) No horizontal overflow at 320, 360 or 390px (document scrollWidth equals the viewport); the opening row is 37px high and fits. One minor issue: at 320px the hint text is truncated.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Net Balance opening hint", "issue": "At 320px the hint is cut off by numberOfLines={1}: Ramya shows 'incl. Opening ₹7.6…' (scrollWidth 123 vs clientWidth 105) and Mathru shows 'incl. Opening ₹5…' (116 vs 108). The amount and the (Dr)/(Cr) marker are lost, and the name line is also truncated ('Ramya Krishnan K…'). At 360 and 390px it fits. Reference: app/customer/[id].tsx:1461", "testID": "ledger-net-opening-hint", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/customer/[id] at 320px", "issues": ["The Opening hint is truncated (see ui_bugs). Use a shorter label such as 'Opening ₹7.6L Dr', drop 'incl.', or allow 2 lines / adjustsFontSizeToFit.", "Pre-existing: 'View Statem…' and 'Record Pay…' are truncated at 320px."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_283.json"],
+  "action_items": [
+    "(Low) Make ledger-net-opening-hint fit at 320px: shorten the text (for example 'Opening ₹7.6L Dr') or let it wrap to 2 lines, so the amount and Dr/Cr are not cut off."
+  ],
+  "critical_code_review_comments": [
+    "The opening row sits inside the `rows.length === 0 && !opening && !advance` else-branch, after displayRows.map, which is correct. A customer with an opening balance but no rows still sees the opening row; a customer with only an advance and no rows sees an empty list with the advance shown only in the summary. That is acceptable but untested, because no customer has an advance.",
+    "ledger-advance-banner could not be exercised (no customer has advancePayment), and the ledger-advance-row list item is confirmed removed from the code.",
+    "The hint stays visible when the filter is not All, while the opening row is hidden. This is consistent, because the net balance does not change with the filter.",
+    "The hint uses compactInr, which still has the boundary-rounding quirk reported in iteration_282 (for example 99,960 shows '₹100K').",
+    "The file is now 4,400+ lines and should be split."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 low-priority truncation at 320px)"},
+  "seed_data_creation": "None. No data was created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Go to /login, then use phone 6363636363 and PIN 2288. Customer ids: Ramya mvrmisuh-s4hskzg (GST, opening 755555, 5 rows, net ₹8,51,317.10), Mathru mvwgpt0c-agideuu (non-GST, opening 5000, 3 rows, net ₹59,675.00), Twins mvw3w5u6-lr6v9h2, Gopi mvrxc8ul-06t2toh. Filter testIDs: ledger-txn-filter and ledger-txn-filter-{all|invoices|bos|payments|trips|void}. List rows: ledger-row-<id>, then ledger-opening-row last. No customer has an advance."
+}
