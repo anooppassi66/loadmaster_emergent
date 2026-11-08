@@ -984,20 +984,23 @@ export default function CustomerLedgerScreen() {
    *  back to GSTIN presence. */
   const isGstCust = isGstCustomer(customer);
   // Rows for the on-screen ledger after the transaction-type select.
-  // Running balances still come from the full `rows` list. Only one of
-  // Invoices / BOS is offered per customer (by GST status), so that
-  // option lists every billed document — a stray BOS on a GST customer
-  // (or vice-versa) is never hidden.
+  // Running balances still come from the full `rows` list. GST customers
+  // split Invoices / BOS; a non-GST customer's BOS option lists every
+  // billed document. "Void" shows only the voided-invoices box below.
+  const showDocs = txnFilter === "all" || txnFilter === "invoices" || txnFilter === "bos";
   const displayRows =
     txnFilter === "all"
       ? rows
-      : rows.filter((r) =>
-          txnFilter === "trips"
-            ? r.kind === "trip"
-            : txnFilter === "payments"
-              ? r.kind === "payment"
-              : r.kind === "invoice",
-        );
+      : txnFilter === "void"
+        ? []
+        : rows.filter((r) =>
+            txnFilter === "trips"
+              ? r.kind === "trip"
+              : txnFilter === "payments"
+                ? r.kind === "payment"
+                : r.kind === "invoice" &&
+                  (!isGstCust || !!r.billOfSupply === (txnFilter === "bos")),
+          );
 
   /** Open the convert modal — preselects every uninvoiced trip (or just `onlyId`). */
   const openConvertModal = (onlyId?: string) => {
@@ -1601,7 +1604,7 @@ export default function CustomerLedgerScreen() {
             Running balance under each amount; day dividers between
             different dates; opening + advance stay as top summary pills. */}
         <View style={styles.timelineWrap}>
-          {draftInvoices.length ? (
+          {showDocs && draftInvoices.length ? (
             <View style={[styles.voidBox, styles.draftBox]} testID="ledger-drafts">
               <Text style={styles.voidTitle}>DRAFT INVOICES · not sent, not in balance</Text>
               {draftInvoices.map((v) => (
@@ -1658,7 +1661,7 @@ export default function CustomerLedgerScreen() {
                   </Text>
                 </View>
               ) : null}
-              {txnFilter !== "all" && displayRows.length === 0 ? (
+              {txnFilter !== "all" && displayRows.length === 0 && !(txnFilter === "void" && voidedInvoices.length) ? (
                 <View style={styles.emptyBox} testID="ledger-txn-filter-empty">
                   <Text style={styles.emptyText}>No entries of this type.</Text>
                 </View>
@@ -1993,7 +1996,7 @@ export default function CustomerLedgerScreen() {
           {rows.length > 0 ? (
             <Text style={styles.tapHint}>Tap a card to edit or view details</Text>
           ) : null}
-          {voidedInvoices.length ? (
+          {(txnFilter === "all" || txnFilter === "void") && voidedInvoices.length ? (
             <View style={styles.voidBox} testID="ledger-voided">
               <Text style={styles.voidTitle}>VOIDED INVOICES · not in balance</Text>
               {voidedInvoices.map((v) => (

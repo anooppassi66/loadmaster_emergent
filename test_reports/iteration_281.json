@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of Customer Details transaction-type select (ledger-txn-filter) as admin Task 6363636363 at 375x667, plus label checks at 360/320. GST customers (Twins Canduer, Ramya Krishnan) show 6 options in order All/Invoices/Bill of Supply (BOS)/Payments/Trips/Void. Invoices = only GST INVOICE rows (Twins 10, Ramya 3), BOS = only BILL OF SUPPLY rows (Twins BOS-006, Ramya BOS-005), Payments = payment-kind rows only (Twins: 1 credit note; Ramya: empty-state), Trips = only trip rows, Void = voided box only (Ramya: INV-082, 0 rows) or 'No entries of this type.' (Twins, no voided). Voided box hidden under Invoices/BOS/Payments/Trips. Non-GST (Gopi, Mathru) show 4 options All/BOS/Payments/Trips; Gopi BOS shows BOS-004, Mathru BOS shows empty state. Closed box at 360px reads 'Bill of Supply (…' and at 320px 'Bill of Suppl…' with ellipsis, no horizontal overflow (scrollWidth == viewport), 50/50 next to View Statements. All requested checks passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "customer/[id]", "issues": [
+        "Minor: at 375x667 the open menu runs below the fixed Add Trip/Record Payment bar, so the lower options (Payments/Trips/Void) are covered until the user scrolls. Could auto-scroll the menu into view when it opens (optional).",
+        "Minor: the Opening Balance / Advance banners stay visible under every filter, Void included. This may be intended."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: auto-scroll the menu into view when it opens, so the fixed bottom action bar does not cover its lower options on short screens",
+    "Optional: decide whether Opening/Advance banners should be hidden under the Void/Trips filters"
+  ],
+  "critical_code_review_comments": [
+    "customer/[id].tsx lines 990-1003: the filter logic is correct. showDocs gates drafts to All/Invoices/BOS. Void returns []. Non-GST BOS uses !isGstCust to show every invoice-kind doc.",
+    "Credit notes are kind 'payment', so they appear under the Payments filter (Twins CN). This seems acceptable; confirm it matches the product intent.",
+    "The draft box hides under Payments/Trips/Void is confirmed in code only. No draft invoices exist in the test data, so this was not checked in the UI.",
+    "customer/[id].tsx is 4400+ lines and should be split (pre-existing)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. No data created or modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login via POST /api/signin {phone,pin} returns sessionToken. GST customers: Twins mvw3w5u6-lr6v9h2 (no voided), Ramya mvrmisuh-s4hskzg (voided INV-082, BOS-005). Non-GST: Gopi mvrxc8ul-06t2toh (BOS-004, 2 payments), Mathru mvwgpt0c-agideuu (no bills). Menu options can sit under the fixed bottom bar, so a force-click misses. Run scrollIntoView({block:'center'}) first, then a normal click."
+}

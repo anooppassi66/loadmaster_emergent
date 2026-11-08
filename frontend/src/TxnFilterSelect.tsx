@@ -4,20 +4,23 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { AppText as Text } from "./AppText";
 import { colors, radius, spacing } from "./theme";
 
-export type TxnFilter = "all" | "invoices" | "bos" | "payments" | "trips";
+export type TxnFilter = "all" | "invoices" | "bos" | "payments" | "trips" | "void";
 
 const OPTS: Record<TxnFilter, { label: string; icon: string }> = {
   all: { label: "All", icon: "layers-outline" },
   invoices: { label: "Invoices", icon: "document-text-outline" },
-  bos: { label: "BOS", icon: "cube-outline" },
+  bos: { label: "Bill of Supply (BOS)", icon: "cube-outline" },
   payments: { label: "Payments", icon: "cash-outline" },
   trips: { label: "Trips", icon: "bus-outline" },
+  void: { label: "Void", icon: "close-circle-outline" },
 };
 
 /** Options shown depend on the customer's GST status: GST customers get
- *  Invoices, non-GST customers get BOS — never both. */
+ *  Invoices + BOS + Void, non-GST customers get BOS. */
 export function txnFilterOptions(isGst: boolean): TxnFilter[] {
-  return isGst ? ["all", "invoices", "payments", "trips"] : ["all", "bos", "payments", "trips"];
+  return isGst
+    ? ["all", "invoices", "bos", "payments", "trips", "void"]
+    : ["all", "bos", "payments", "trips"];
 }
 
 /** The closed select box (sits beside "View Statements"). */
