@@ -954,8 +954,8 @@ export default function CustomerLedgerScreen() {
   };
 
   /** Trips that haven't been billed on a GST invoice yet — the pool for the
-   *  "Convert to GST Invoice" flow. Always shown latest → oldest DC so the
-   *  highest DC number sits on top every time the popup opens. */
+   *  "Convert to GST Invoice" flow. Billing sequence: oldest → latest trip
+   *  date, earlier time first within a day (createdAt as tiebreak). */
   const uninvoicedTrips = useMemo(
     () =>
       trips
@@ -967,14 +967,11 @@ export default function CustomerLedgerScreen() {
           const st = t.status || "published";
           return st === "published" || st === "completed";
         })
-        .sort((a, b) => {
-          const na = parseInt(String(a.dcNo || "").replace(/[^\d]/g, ""), 10);
-          const nb = parseInt(String(b.dcNo || "").replace(/[^\d]/g, ""), 10);
-          const va = isNaN(na) ? -1 : na;
-          const vb = isNaN(nb) ? -1 : nb;
-          if (va !== vb) return vb - va; // highest DC first
-          return (b.date || "").localeCompare(a.date || ""); // newest date tiebreak
-        }),
+        .sort(
+          (a, b) =>
+            (a.date || "").localeCompare(b.date || "") ||
+            (a.createdAt || "").localeCompare(b.createdAt || ""),
+        ),
     [trips, reservedTripIds],
   );
 
@@ -3080,7 +3077,6 @@ export default function CustomerLedgerScreen() {
                           }}
                           numberOfLines={1}
                         >
-                          {t.dcNo ? `DC ${formatDcNo(t.dcNo)}` : "Load"} {" "}
                           {materialName(t.materialId, t.materialName)}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.muted, marginTop: 2 }}>
