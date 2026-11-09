@@ -24,6 +24,7 @@ import { CreditNoteListRow } from "./CreditNoteListRow";
 import { PreviewFooterActions } from "./PreviewFooterActions";
 import { computeDebitStatus, type DebitStatus } from "./ledgerStatus";
 import { ActionSheet } from "./ActionSheet";
+import { FabSpeedDial } from "./FabSpeedDial";
 import { VoidInvoiceSheet } from "./VoidInvoiceSheet";
 import { InvoiceMetaTiles } from "./InvoiceMetaTiles";
 import { hasRoleAtLeast, useAuth } from "./auth";
@@ -1447,7 +1448,7 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
         }))}
       />
 
-      <ActionSheet
+      <FabSpeedDial
         testID="qh-new-sheet"
         visible={newOpen}
         onClose={() => setNewOpen(false)}
@@ -1455,45 +1456,36 @@ export function QuotesList({ fixedType }: { fixedType?: "quote" | "invoice" }) {
           ...(bizGst
             ? [{
                 key: "tax",
-                label: "Create Invoice",
-                ionicon: "receipt-outline",
-                tone: "brand" as const,
+                label: "Invoice",
+                icon: "receipt-outline",
+                color: "#F5A524",
                 testID: "qh-new-tax",
-                onPress: () => {
-                  setNewOpen(false);
-                  router.push("/quote?type=invoice");
-                },
+                onPress: () => router.push("/quote?type=invoice"),
               }]
             : []),
           {
             key: "bos",
             label: "Bill of Supply",
-            ionicon: "document-text-outline",
+            icon: "document-text-outline",
+            color: "#3B82F6",
             testID: "qh-new-bos",
-            onPress: () => {
-              setNewOpen(false);
-              router.push("/quote?type=invoice&bos=1" as any);
-            },
+            onPress: () => router.push("/quote?type=invoice&bos=1" as any),
           },
           {
             key: "quote",
             label: "Create Quotation",
-            ionicon: "chatbox-ellipses-outline",
+            icon: "chatbox-ellipses-outline",
+            color: "#22C55E",
             testID: "qh-new-quote-opt",
-            onPress: () => {
-              setNewOpen(false);
-              router.push("/quote");
-            },
+            onPress: () => router.push("/quote"),
           },
           {
             key: "cn",
             label: "Create Credit Note",
-            ionicon: "return-down-back-outline",
+            icon: "return-down-back-outline",
+            color: "#F2603F",
             testID: "qh-new-cn",
-            onPress: () => {
-              setNewOpen(false);
-              router.push("/credit-note" as any);
-            },
+            onPress: () => router.push("/credit-note" as any),
           },
         ]}
       />

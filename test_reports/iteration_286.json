@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the FabSpeedDial 'New Bill' speed-dial on /invoices, logged in as Task admin 6363636363 (GST business). All 5 requested checks pass. 1) Tapping qh-fab-invoice opens 4 options, bottom to top: Invoice (#F5A524 orange), Bill of Supply (#3B82F6 blue), Create Quotation (#22C55E green), Create Credit Note (#F2603F red). Labels are white with an icon tile to the right of each. The overlay is rgba(15,23,42,0.78). The close X is a white 56x56 circle at the bottom-right, placed over the FAB. 2) Each option closes the menu and goes to the right screen: qh-new-tax opens /quote?type=invoice (Create Invoice, INV-097); qh-new-bos opens /quote?type=invoice&bos=1 (Create Bill of Supply, toggle on, 'BILL OF SUPPLY · GST not charged' badge, BOS-008); qh-new-quote-opt opens /quote (Get Quote, QT-016); qh-new-cn opens /credit-note (reference invoice picker). 3) The close X (3 rounds) and the overlay tap (2 rounds) both close the menu, and it reopens every time. 4) Escape closes it (RN-web Modal onRequestClose, which is also the Android back path). 5) At 390x844 and 320x568 no label is clipped (scrollWidth equals clientWidth). Labels end 14px before the tiles, there is no horizontal overflow, and the top option sits at y=236 on 320x568. No page errors. No documents were saved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FabSpeedDial reopen during close animation", "issue": "If the user taps the FAB within about 130ms of closing, the tap is lost (seen at 50ms and 100ms; 200ms and later works). The modal stays mounted until the close timeout ends, so its overlay and close X still cover the FAB. Reference: /app/frontend/src/FabSpeedDial.tsx:52-55. Low impact.", "testID": "qh-fab-invoice", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/invoices speed-dial", "issues": ["Under the 0.78 overlay the bold list rows (PRIYANKA, ₹51,366.00) are still easy to read and sit right behind the white option labels, so the labels compete with them visually. Optional: make the overlay darker (about 0.85) to match Zoho."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Optional, LOW) In FabSpeedDial, set pointerEvents='none' on the root view while visible is false (during the 130ms close animation), so a quick FAB re-tap is not swallowed."
+  ],
+  "critical_code_review_comments": [
+    "FabSpeedDial.tsx is clean: StyleSheet.create is used, testIDs are on every option, the close button and the overlay, and onRequestClose is wired for Android back.",
+    "pick() calls onClose and then router.push synchronously. This works, and the menu is not visible after navigating."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 low-priority edge case)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Log in at /login with 6363636363 / 2288 and wait about 10s, then go to /invoices. qh-fab-invoice opens the speed-dial. Options: qh-new-tax, qh-new-bos, qh-new-quote-opt, qh-new-cn. Close: qh-new-sheet-close. Overlay: qh-new-sheet-overlay (full-screen; click around (60,200)). In each option Pressable, the label is children[0] and the tile is children[1]."
+}
